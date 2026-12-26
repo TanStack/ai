@@ -285,4 +285,45 @@ describe('structured output records', () => {
       })
     },
   )
+
+  // `@tanstack/ai` leaves an optional union out of `required`, so the adapter
+  // adds the null branch itself and can still drop a null inside a variant.
+  const variants = [
+    z.object({ kind: z.literal('circle'), radius: z.number().optional() }),
+    z.object({ kind: z.literal('square'), side: z.number() }),
+  ] as const
+  const adapters = [
+    ['chat-completions', chatCompletionsAdapter],
+    ['responses', responsesAdapter],
+  ] as const
+  const unions = [
+    ['z.union', z.union(variants)],
+    ['z.discriminatedUnion', z.discriminatedUnion('kind', variants)],
+  ] as const
+  it.each(
+    adapters.flatMap(([api, makeAdapter]) =>
+      unions.map(([name, union]) => ({ api, makeAdapter, name, union })),
+    ),
+  )(
+    'drops the strict nulls of an optional $name on $api',
+    async ({ api, makeAdapter, union }) => {
+      const requests: Array<Record<string, any>> = []
+      const ask = (answer: string) =>
+        chat({
+          threadId: 'thread-1',
+          adapter: makeAdapter(requests, answer),
+          messages: [{ role: 'user', content: 'Return a shape' }],
+          outputSchema: z.object({ shape: union.optional() }),
+        })
+
+      expect(await ask('{"shape":{"kind":"circle","radius":null}}')).toEqual({
+        shape: { kind: 'circle' },
+      })
+      expect(await ask('{"shape":null}')).toEqual({})
+      const { shape } = wireSchema(requests[0]!, api).properties
+      expect(shape.oneOf).toBeUndefined()
+      expect(shape.anyOf).toHaveLength(3)
+      expect(shape.anyOf[2]).toEqual({ type: 'null' })
+    },
+  )
 })

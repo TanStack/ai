@@ -221,6 +221,7 @@ import { Route as ApiOpenaiComputerUseWireRouteImport } from './routes/api.opena
 import { Route as ApiOpenaiImage25ModelsRouteImport } from './routes/api.openai-image-2-5-models'
 import { Route as ApiOpenaiLateArgsDeltaWireRouteImport } from './routes/api.openai-late-args-delta-wire'
 import { Route as ApiOpenaiMalformedToolArgumentsRouteImport } from './routes/api.openai-malformed-tool-arguments'
+import { Route as ApiOpenaiOptionalUnionOutputWireRouteImport } from './routes/api.openai-optional-union-output-wire'
 import { Route as ApiOpenaiResponsesReasoningSignatureRouteImport } from './routes/api.openai-responses-reasoning-signature'
 import { Route as ApiOpenaiResponsesUsageRouteImport } from './routes/api.openai-responses-usage'
 import { Route as ApiOpenaiShellSkillsWireRouteImport } from './routes/api.openai-shell-skills-wire'
@@ -1420,6 +1421,12 @@ const ApiOpenaiMalformedToolArgumentsRoute =
     path: '/api/openai-malformed-tool-arguments',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiOpenaiOptionalUnionOutputWireRoute =
+  ApiOpenaiOptionalUnionOutputWireRouteImport.update({
+    id: '/api/openai-optional-union-output-wire',
+    path: '/api/openai-optional-union-output-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiOpenaiResponsesReasoningSignatureRoute =
   ApiOpenaiResponsesReasoningSignatureRouteImport.update({
     id: '/api/openai-responses-reasoning-signature',
@@ -2078,6 +2085,7 @@ export interface FileRoutesByFullPath {
   '/api/openai-image-2-5-models': typeof ApiOpenaiImage25ModelsRoute
   '/api/openai-late-args-delta-wire': typeof ApiOpenaiLateArgsDeltaWireRoute
   '/api/openai-malformed-tool-arguments': typeof ApiOpenaiMalformedToolArgumentsRoute
+  '/api/openai-optional-union-output-wire': typeof ApiOpenaiOptionalUnionOutputWireRoute
   '/api/openai-responses-reasoning-signature': typeof ApiOpenaiResponsesReasoningSignatureRoute
   '/api/openai-responses-usage': typeof ApiOpenaiResponsesUsageRoute
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
@@ -2374,6 +2382,7 @@ export interface FileRoutesByTo {
   '/api/openai-image-2-5-models': typeof ApiOpenaiImage25ModelsRoute
   '/api/openai-late-args-delta-wire': typeof ApiOpenaiLateArgsDeltaWireRoute
   '/api/openai-malformed-tool-arguments': typeof ApiOpenaiMalformedToolArgumentsRoute
+  '/api/openai-optional-union-output-wire': typeof ApiOpenaiOptionalUnionOutputWireRoute
   '/api/openai-responses-reasoning-signature': typeof ApiOpenaiResponsesReasoningSignatureRoute
   '/api/openai-responses-usage': typeof ApiOpenaiResponsesUsageRoute
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
@@ -2671,6 +2680,7 @@ export interface FileRoutesById {
   '/api/openai-image-2-5-models': typeof ApiOpenaiImage25ModelsRoute
   '/api/openai-late-args-delta-wire': typeof ApiOpenaiLateArgsDeltaWireRoute
   '/api/openai-malformed-tool-arguments': typeof ApiOpenaiMalformedToolArgumentsRoute
+  '/api/openai-optional-union-output-wire': typeof ApiOpenaiOptionalUnionOutputWireRoute
   '/api/openai-responses-reasoning-signature': typeof ApiOpenaiResponsesReasoningSignatureRoute
   '/api/openai-responses-usage': typeof ApiOpenaiResponsesUsageRoute
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
@@ -2969,6 +2979,7 @@ export interface FileRouteTypes {
     | '/api/openai-image-2-5-models'
     | '/api/openai-late-args-delta-wire'
     | '/api/openai-malformed-tool-arguments'
+    | '/api/openai-optional-union-output-wire'
     | '/api/openai-responses-reasoning-signature'
     | '/api/openai-responses-usage'
     | '/api/openai-shell-skills-wire'
@@ -3265,6 +3276,7 @@ export interface FileRouteTypes {
     | '/api/openai-image-2-5-models'
     | '/api/openai-late-args-delta-wire'
     | '/api/openai-malformed-tool-arguments'
+    | '/api/openai-optional-union-output-wire'
     | '/api/openai-responses-reasoning-signature'
     | '/api/openai-responses-usage'
     | '/api/openai-shell-skills-wire'
@@ -3561,6 +3573,7 @@ export interface FileRouteTypes {
     | '/api/openai-image-2-5-models'
     | '/api/openai-late-args-delta-wire'
     | '/api/openai-malformed-tool-arguments'
+    | '/api/openai-optional-union-output-wire'
     | '/api/openai-responses-reasoning-signature'
     | '/api/openai-responses-usage'
     | '/api/openai-shell-skills-wire'
@@ -3858,6 +3871,7 @@ export interface RootRouteChildren {
   ApiOpenaiImage25ModelsRoute: typeof ApiOpenaiImage25ModelsRoute
   ApiOpenaiLateArgsDeltaWireRoute: typeof ApiOpenaiLateArgsDeltaWireRoute
   ApiOpenaiMalformedToolArgumentsRoute: typeof ApiOpenaiMalformedToolArgumentsRoute
+  ApiOpenaiOptionalUnionOutputWireRoute: typeof ApiOpenaiOptionalUnionOutputWireRoute
   ApiOpenaiResponsesReasoningSignatureRoute: typeof ApiOpenaiResponsesReasoningSignatureRoute
   ApiOpenaiResponsesUsageRoute: typeof ApiOpenaiResponsesUsageRoute
   ApiOpenaiShellSkillsWireRoute: typeof ApiOpenaiShellSkillsWireRoute
@@ -5424,6 +5438,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOpenaiMalformedToolArgumentsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/openai-optional-union-output-wire': {
+      id: '/api/openai-optional-union-output-wire'
+      path: '/api/openai-optional-union-output-wire'
+      fullPath: '/api/openai-optional-union-output-wire'
+      preLoaderRoute: typeof ApiOpenaiOptionalUnionOutputWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/openai-responses-reasoning-signature': {
       id: '/api/openai-responses-reasoning-signature'
       path: '/api/openai-responses-reasoning-signature'
@@ -6282,6 +6303,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOpenaiImage25ModelsRoute: ApiOpenaiImage25ModelsRoute,
   ApiOpenaiLateArgsDeltaWireRoute: ApiOpenaiLateArgsDeltaWireRoute,
   ApiOpenaiMalformedToolArgumentsRoute: ApiOpenaiMalformedToolArgumentsRoute,
+  ApiOpenaiOptionalUnionOutputWireRoute: ApiOpenaiOptionalUnionOutputWireRoute,
   ApiOpenaiResponsesReasoningSignatureRoute:
     ApiOpenaiResponsesReasoningSignatureRoute,
   ApiOpenaiResponsesUsageRoute: ApiOpenaiResponsesUsageRoute,

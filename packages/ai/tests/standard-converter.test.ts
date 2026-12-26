@@ -1,7 +1,9 @@
-﻿import { type } from 'arktype'
+﻿import { undoNullWidening } from '@tanstack/ai-utils'
+import { type } from 'arktype'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import {
+  convertSchemaForStructuredOutput,
   convertSchemaToJsonSchema,
   isStandardJSONSchema,
   isStandardSchema,
@@ -124,6 +126,438 @@ describe('convertSchemaToJsonSchema', () => {
       enum: ['celsius', 'fahrenheit', null],
     })
     expect(result?.required).toContain('unit')
+  })
+
+  it('gives an optional union a null branch for structured output', () => {
+    const schema = z.object({
+      value: z.union([z.string(), z.number()]).optional(),
+      nullish: z.union([z.string(), z.number()]).nullish(),
+      nullableBranch: z.union([z.string(), z.number().nullable()]).optional(),
+    })
+    const result = convertSchemaToJsonSchema(schema, {
+      forStructuredOutput: true,
+    })
+
+    expect(result?.properties?.['value']).toEqual({
+      anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'null' }],
+    })
+    // A union that already allows null gets no second null branch.
+    expect(
+      result?.properties?.['nullish']?.anyOf?.filter(
+        (variant) => variant.type === 'null',
+      ),
+    ).toHaveLength(1)
+    // A null already allowed inside a branch is a real value: no null branch.
+    expect(result?.properties?.['nullableBranch']?.anyOf).toHaveLength(2)
+    expect(result?.required).toEqual(['value', 'nullish', 'nullableBranch'])
+  })
+
+  it('keeps a real null that an optional field already accepts', () => {
+    const result = convertSchemaToJsonSchema(
+      {
+        type: 'object',
+        properties: {
+          anything: { anyOf: [{ type: 'string' }, {}] },
+          choice: { $ref: '#/$defs/Choice' },
+        },
+        $defs: { Choice: { enum: ['a', null] } },
+      },
+      { forStructuredOutput: true },
+    )
+
+    // `{}` and the referenced enum accept null, so no null is added.
+    expect(result?.properties?.['anything']).toEqual({
+      anyOf: [{ type: 'string' }, {}],
+    })
+    expect(result?.properties?.['choice']).toEqual({
+      $ref: '#/$defs/Choice',
+    })
+  })
+
+  it('reads a definition as nullable through a later definition', () => {
+    const result = convertSchemaToJsonSchema(
+      {
+        type: 'object',
+        properties: {
+          a: { anyOf: [{ $ref: '#/$defs/A' }, { type: 'boolean' }] },
+        },
+        $defs: {
+          A: { anyOf: [{ $ref: '#/$defs/B' }, { type: 'number' }] },
+          B: { type: ['string', 'null'] },
+        },
+      },
+      { forStructuredOutput: true },
+    )
+
+    expect(result?.properties?.['a']?.anyOf).toHaveLength(2)
+  })
+
+  it('lists null once in the type of a nullable field with an enum', () => {
+    const result = convertSchemaToJsonSchema(
+      {
+        type: 'object',
+        properties: { tag: { type: ['string', 'null'], enum: ['x'] } },
+      },
+      { forStructuredOutput: true },
+    )
+
+    expect(result?.properties?.['tag']).toEqual({
+      type: ['string', 'null'],
+      enum: ['x', null],
+    })
+  })
+
+  it('adds null to an optional enum or const without a type', () => {
+    const result = convertSchemaToJsonSchema(
+      {
+        type: 'object',
+        properties: { size: { enum: ['s', 1] }, mode: { const: 'on' } },
+      },
+      { forStructuredOutput: true },
+    )
+
+    expect(result?.properties?.['size']).toEqual({ enum: ['s', 1, null] })
+    expect(result?.properties?.['mode']).toEqual({ enum: ['on', null] })
+  })
+
+  it('adds null to the type of an optional field that also has anyOf', () => {
+    const result = convertSchemaToJsonSchema(
+      {
+        type: 'object',
+        properties: {
+          code: {
+            type: 'string',
+            anyOf: [{ minLength: 3 }, { pattern: '^x' }],
+          },
+        },
+      },
+      { forStructuredOutput: true },
+    )
+
+    expect(result?.properties?.['code']).toEqual({
+      type: ['string', 'null'],
+      anyOf: [{ minLength: 3 }, { pattern: '^x' }],
+    })
+  })
+
+  it('lets an optional literal be null for structured output', () => {
+    const schema = z.object({ confirmed: z.literal('yes').optional() })
+    const result = convertSchemaToJsonSchema(schema, {
+      forStructuredOutput: true,
+    })
+
+    // A `const` alone would let strict decoding send only "yes".
+    expect(result?.properties?.['confirmed']).toEqual({
+      type: ['string', 'null'],
+      enum: ['yes', null],
+    })
+  })
+
+  describe('an optional union the adapter rebuilds per variant', () => {
+    const circle = z.object({
+      kind: z.literal('circle'),
+      radius: z.number().optional(),
+    })
+    const square = z.object({ kind: z.literal('square'), side: z.number() })
+    const closed = z.union([
+      z.strictObject({ kind: z.literal('circle') }),
+      z.strictObject({ kind: z.literal('square') }),
+    ])
+
+    // A null branch would hide the discriminator from the adapter. It adds the
+    // null itself to a field that is not required.
+    it.each([
+      ['z.discriminatedUnion', z.discriminatedUnion('kind', [circle, square])],
+      ['z.union', z.union([circle, square])],
+    ])('is sent untouched and not required: %s', (_, shape) => {
+      const { jsonSchema, nullWideningMap } = convertSchemaForStructuredOutput(
+        z.object({ id: z.string(), shape: shape.optional() }),
+      )
+
+      expect(jsonSchema?.required).toEqual(['id'])
+      expect(jsonSchema?.properties?.['shape']).toEqual(
+        convertSchemaToJsonSchema(shape),
+      )
+      expect(nullWideningMap).toEqual({
+        properties: { shape: { widened: true } },
+      })
+    })
+
+    it('gets a null branch when its variants are strict already', () => {
+      const result = convertSchemaToJsonSchema(
+        z.object({ shape: closed.optional() }),
+        { forStructuredOutput: true },
+      )
+
+      expect(result?.required).toEqual(['shape'])
+      expect(result?.properties?.['shape']?.anyOf).toHaveLength(3)
+      expect(result?.properties?.['shape']?.anyOf?.[2]).toEqual({
+        type: 'null',
+      })
+    })
+  })
+
+  describe('the nulls inside a definition', () => {
+    const person: JSONSchema = {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        contact: { anyOf: [{ type: 'string' }, { type: 'number' }] },
+        next: { $ref: '#/$defs/Person' },
+      },
+      required: ['name'],
+    }
+    const convert = (field: JSONSchema) =>
+      convertSchemaForStructuredOutput({
+        type: 'object',
+        properties: { field },
+        required: ['field'],
+        $defs: { Person: person },
+      })
+    const ref: JSONSchema = { $ref: '#/$defs/Person' }
+    const nullable: JSONSchema = { anyOf: [ref, { type: 'null' }] }
+    const sent = {
+      name: 'a',
+      contact: null,
+      next: { name: 'b', contact: null, next: null },
+    }
+    const expected = { name: 'a', next: { name: 'b' } }
+
+    it.each<[string, JSONSchema, unknown, unknown]>([
+      ['a $ref', ref, sent, expected],
+      ['a nullable $ref', nullable, sent, expected],
+      [
+        'an array of nullable $refs',
+        { type: 'array', items: nullable },
+        [sent, null],
+        [expected, null],
+      ],
+    ])('are dropped through %s', (_, field, value, result) => {
+      const { nullWideningMap } = convert(field)
+      expect(undoNullWidening({ field: value }, nullWideningMap)).toEqual({
+        field: result,
+      })
+    })
+
+    it('are dropped at every level of a recursive root', () => {
+      const { nullWideningMap } = convertSchemaForStructuredOutput({
+        ...person,
+        properties: { ...person.properties, next: { $ref: '#' } },
+      })
+      expect(undoNullWidening(sent, nullWideningMap)).toEqual(expected)
+    })
+
+    // zod lists such a definition before the one it points to.
+    describe('are dropped through a definition that points to another', () => {
+      const owner = z
+        .object({
+          name: z.string(),
+          nick: z.string().optional(),
+          contact: z.union([z.string(), z.number()]).optional(),
+        })
+        .meta({ id: 'AliasOwner' })
+
+      it.each([
+        ['a renamed schema', owner.meta({ id: 'AliasRenamed' })],
+        ['a nullable schema', owner.nullable().meta({ id: 'AliasNullable' })],
+        ['a lazy schema', z.lazy(() => owner).meta({ id: 'AliasLazy' })],
+        [
+          'two names in a row',
+          owner
+            .meta({ id: 'AliasInner' })
+            .nullable()
+            .meta({ id: 'AliasOuter' }),
+        ],
+      ])('%s', (_, alias) => {
+        const schema = z.object({
+          one: alias,
+          maybe: alias.optional(),
+          list: z.array(alias),
+        })
+        const { jsonSchema, nullWideningMap } =
+          convertSchemaForStructuredOutput(schema)
+        const value = { name: 'a', nick: null, contact: null }
+        const undone = undoNullWidening(
+          { one: value, maybe: value, list: [value] },
+          nullWideningMap,
+        )
+
+        const clean = { name: 'a' }
+        expect(undone).toEqual({
+          one: clean,
+          maybe: clean,
+          list: [clean],
+        })
+        expect(schema.safeParse(undone).success).toBe(true)
+        expect(
+          jsonSchema?.definitions?.['AliasOwner']?.properties?.['contact']
+            ?.anyOf,
+        ).toContainEqual({ type: 'null' })
+      })
+
+      it('in a named tuple', () => {
+        const schema = z.object({
+          pair: z.tuple([owner, z.string(), owner]).meta({ id: 'AliasPair' }),
+        })
+        const { nullWideningMap } = convertSchemaForStructuredOutput(schema)
+        const value = { name: 'a', nick: null, contact: null }
+        const undone = undoNullWidening(
+          { pair: [value, 'x', value] },
+          nullWideningMap,
+        )
+
+        expect(undone).toEqual({ pair: [{ name: 'a' }, 'x', { name: 'a' }] })
+        expect(schema.safeParse(undone).success).toBe(true)
+      })
+
+      it('does not loop when definitions only point to each other', () => {
+        const { jsonSchema } = convertSchemaForStructuredOutput({
+          type: 'object',
+          properties: { a: { $ref: '#/$defs/A' } },
+          $defs: { A: { $ref: '#/$defs/B' }, B: { $ref: '#/$defs/A' } },
+        })
+        expect(jsonSchema?.properties?.['a']?.anyOf).toHaveLength(2)
+      })
+    })
+
+    // The undo can't tell which shape a value took, so a null would stay.
+    it.each<[string, JSONSchema]>([
+      ['a union', { anyOf: [ref, { type: 'object' }] }],
+      ['a record', { type: 'object', additionalProperties: ref }],
+      ['an escaped name', { $ref: '#/$defs/Per~1son' }],
+      [
+        'properties next to a nullable $ref',
+        { ...nullable, properties: { details: ref } },
+      ],
+    ])('are not offered to a union reached through %s', (_, field) => {
+      const { jsonSchema } = convert(field)
+      const converted = jsonSchema?.$defs?.['Person']
+      expect(converted?.properties?.['contact']).toEqual(
+        person.properties?.['contact'],
+      )
+      expect(converted?.required).toEqual(['name', 'contact', 'next'])
+    })
+  })
+
+  it('does not change the schema it converts', () => {
+    const schema: JSONSchema = {
+      type: 'object',
+      properties: {
+        box: { type: 'object', properties: { size: { type: 'number' } } },
+        ref: { $ref: '#/$defs/Box' },
+      },
+      $defs: {
+        Box: { type: 'object', properties: { size: { type: 'number' } } },
+      },
+    }
+    const before = structuredClone(schema)
+    convertSchemaToJsonSchema(schema, { forStructuredOutput: true })
+    expect(schema).toEqual(before)
+  })
+
+  it('checks unions that point to each other in a short time', () => {
+    const names = Array.from({ length: 30 }, (_, index) => `U${index}`)
+    const all = { anyOf: names.map((name) => ({ $ref: `#/$defs/${name}` })) }
+    const result = convertSchemaToJsonSchema(
+      {
+        type: 'object',
+        properties: { value: { $ref: '#/$defs/U0' } },
+        $defs: Object.fromEntries(names.map((name) => [name, all])),
+      },
+      { forStructuredOutput: true },
+    )
+    expect(result?.properties?.['value']?.anyOf).toHaveLength(2)
+  })
+
+  it.each<[string, JSONSchema, JSONSchema]>([
+    [
+      'type, enum and anyOf together',
+      { type: 'string', enum: ['a', 'b'], anyOf: [{ enum: ['a'] }] },
+      {
+        type: ['string', 'null'],
+        enum: ['a', 'b', null],
+        anyOf: [{ enum: ['a'] }, { type: 'null' }],
+      },
+    ],
+    [
+      'enum and anyOf without a type',
+      { enum: ['a', 'b'], anyOf: [{ type: 'string' }] },
+      {
+        enum: ['a', 'b', null],
+        anyOf: [{ type: 'string' }, { type: 'null' }],
+      },
+    ],
+    [
+      'const next to a wider enum',
+      { const: 'a', enum: ['a', 'b'] },
+      { enum: ['a', null] },
+    ],
+    [
+      'allOf (a zod intersection)',
+      { allOf: [{ type: 'object' }, { required: ['a'], type: 'object' }] },
+      {
+        anyOf: [
+          { allOf: [{ type: 'object' }, { required: ['a'], type: 'object' }] },
+          { type: 'null' },
+        ],
+      },
+    ],
+    [
+      'not (z.never())',
+      { not: {} },
+      { anyOf: [{ not: {} }, { type: 'null' }] },
+    ],
+    [
+      'a definition that excludes null with not',
+      { $ref: '#/$defs/NotNull' },
+      { anyOf: [{ $ref: '#/$defs/NotNull' }, { type: 'null' }] },
+    ],
+    [
+      'a definition where null matches two oneOf branches',
+      { $ref: '#/$defs/TwoNulls' },
+      { anyOf: [{ $ref: '#/$defs/TwoNulls' }, { type: 'null' }] },
+    ],
+    [
+      'a definition that excludes null with if/then',
+      { $ref: '#/$defs/IfThen' },
+      { anyOf: [{ $ref: '#/$defs/IfThen' }, { type: 'null' }] },
+    ],
+    [
+      'a definition that excludes null with if/else',
+      { $ref: '#/$defs/IfElse' },
+      { anyOf: [{ $ref: '#/$defs/IfElse' }, { type: 'null' }] },
+    ],
+    [
+      'a condition that null passes',
+      { type: 'string', if: { minLength: 3 }, then: { pattern: '^x' } },
+      {
+        type: ['string', 'null'],
+        if: { minLength: 3 },
+        then: { pattern: '^x' },
+      },
+    ],
+    [
+      'a definition that points back to itself',
+      { $ref: '#/$defs/Loop' },
+      { anyOf: [{ $ref: '#/$defs/Loop' }, { type: 'null' }] },
+    ],
+  ])('lets an optional field be null: %s', (_, field, expected) => {
+    const result = convertSchemaToJsonSchema(
+      {
+        type: 'object',
+        properties: { field },
+        $defs: {
+          NotNull: { not: { type: 'null' } },
+          TwoNulls: { oneOf: [{ enum: ['a', null] }, { enum: ['b', null] }] },
+          IfThen: { if: { type: 'null' }, then: { not: {} } },
+          IfElse: { if: { type: 'string' }, else: { type: 'number' } },
+          Loop: { anyOf: [{ $ref: '#/$defs/Loop' }, { type: 'string' }] },
+        },
+      },
+      { forStructuredOutput: true },
+    )
+
+    expect(result?.properties?.['field']).toEqual(expected)
   })
 
   it('should handle descriptions', () => {
