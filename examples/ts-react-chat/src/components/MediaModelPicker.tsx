@@ -7,6 +7,7 @@ const providers = {
   gemini: 'Gemini',
   byteplus: 'BytePlus',
   openrouter: 'OpenRouter',
+  pixelrouter: 'Pixel Router',
 }
 
 export function MediaModelPicker({
@@ -56,7 +57,8 @@ export function MediaModelPicker({
               </option>
             ))}
           <option value="all">
-            Compare all {models.length} models across providers
+            Compare {models.filter((m) => m.provider !== 'pixelrouter').length}{' '}
+            models (excludes Pixel Router)
           </option>
         </select>
       </label>

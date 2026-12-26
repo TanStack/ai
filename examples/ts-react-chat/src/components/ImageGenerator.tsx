@@ -2,6 +2,7 @@ import { MediaModelPicker } from './MediaModelPicker'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ImageIcon, Loader2, Plus, Shuffle, X } from 'lucide-react'
 import { useGenerateImage } from '@tanstack/ai-react'
+import type { createPixelRouterRequest } from '@/lib/pixelrouter-request'
 import type { MediaPrompt } from '@tanstack/ai/client'
 
 import { generateImageFn } from '@/lib/server-functions'
@@ -13,6 +14,7 @@ import { readMediaFile, toImagePart } from '@/lib/media'
 import type { AttachedMedia } from '@/lib/media'
 
 interface ImageGeneratorProps {
+  pixelRouterRequest: ReturnType<typeof createPixelRouterRequest>
   onImageGenerated?: (imageUrl: string) => void
 }
 
@@ -26,6 +28,7 @@ function getImageSrc(image: { url?: string; b64Json?: string }): string {
 }
 
 export default function ImageGenerator({
+  pixelRouterRequest,
   onImageGenerated,
 }: ImageGeneratorProps) {
   const [prompt, setPrompt] = useState('')
@@ -45,7 +48,7 @@ export default function ImageGenerator({
   const currentModel = IMAGE_MODELS.find((m) => m.id === selectedModel)
   const activeModels =
     selectedModel === 'all'
-      ? IMAGE_MODELS
+      ? IMAGE_MODELS.filter((m) => m.provider !== 'pixelrouter')
       : IMAGE_MODELS.filter((model) => model.id === selectedModel)
   // Each card owns its own generation, so the form's busy state is the union
   // of what the cards report.
@@ -88,8 +91,10 @@ export default function ImageGenerator({
     [],
   )
 
+  const unsupportedInput =
+    selectedModel === 'pixelrouter-image' && images.length > 0
   const handleGenerate = () => {
-    if (!prompt.trim()) return
+    if (!prompt.trim() || unsupportedInput) return
     const built = buildPrompt()
     setSubmitted(true)
     for (const model of activeModels) {
@@ -185,9 +190,15 @@ export default function ImageGenerator({
           />
         </div>
 
+        {unsupportedInput && (
+          <p role="alert">
+            Pixel Router accepts text only. Remove the reference images to
+            continue.
+          </p>
+        )}
         <button
           onClick={handleGenerate}
-          disabled={isLoading || !prompt.trim()}
+          disabled={isLoading || !prompt.trim() || unsupportedInput}
           className="w-full px-6 py-3 bg-purple-600 hover:bg-purple-700 disabled:bg-gray-700 disabled:cursor-not-allowed text-white font-medium rounded-lg transition-colors flex items-center justify-center gap-2"
         >
           {isLoading ? (
@@ -214,6 +225,9 @@ export default function ImageGenerator({
           <ImageModelCard
             key={model.id}
             model={model}
+            request={
+              model.provider === 'pixelrouter' ? pixelRouterRequest : undefined
+            }
             visible={submitted}
             showTitle={activeModels.length > 1}
             onRegister={registerRunner}
@@ -233,6 +247,7 @@ export default function ImageGenerator({
  */
 function ImageModelCard({
   model,
+  request,
   visible,
   showTitle,
   onRegister,
@@ -240,13 +255,14 @@ function ImageModelCard({
   onImageGenerated,
 }: {
   model: ImageModel
+  request?: ReturnType<typeof createPixelRouterRequest>
   visible: boolean
   showTitle: boolean
   onRegister: (modelId: string, run: ImageRunner | null) => void
   onRunningChange: (modelId: string, running: boolean) => void
   onImageGenerated?: (imageUrl: string) => void
 }) {
-  const { generate, result, isLoading, error } = useGenerateImage({
+  const { generate, result, isLoading, error, status } = useGenerateImage({
     threadId: `image:${model.id}`,
     // The model is fixed for this card, so the server function's per-model
     // switch is picked here rather than being sent as a request field.
@@ -257,16 +273,24 @@ function ImageModelCard({
     fetcher: (input, options) =>
       callWithByok(
         generateImageFn({
-          data: { prompt: input.prompt, model: model.id },
+          data: {
+            prompt: input.prompt,
+            model: model.id,
+            pixelRouterRequestId: request?.forPrompt(input.prompt),
+          },
           signal: options?.signal,
           headers: options?.headers,
         }),
       ),
-    onResult: (generated) => {
-      const image = generated.images[0]
-      if (image) onImageGenerated?.(getImageSrc(image))
-    },
   })
+
+  // A truncated stream can contain a result without a successful finish.
+  useEffect(() => {
+    const image = result?.images[0]
+    if (status !== 'success' || !image || isLoading || error) return
+    request?.complete()
+    onImageGenerated?.(getImageSrc(image))
+  }, [status, result, isLoading, error, request, onImageGenerated])
 
   const run = useCallback(
     (prompt: MediaPrompt) => {

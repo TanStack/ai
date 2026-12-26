@@ -821,3 +821,15 @@ To download an HTTP(S) URL, the server must keep the full file in memory. This c
 - Pass `allowUrlFetch: true` to `createOpenaiVideo` or `createGeminiVideo`. The adapter then downloads the URL.
 
 [Image Generation](./image-generation) has the same option for images.
+
+## Try Auto in the React media example
+
+1. Follow the [workspace setup steps](https://github.com/TanStack/ai/blob/main/CONTRIBUTING.md#initial-setup).
+2. From the repository root, run `pnpm --filter ts-react-chat dev:vite`. Open `/media` on the URL that Vite prints.
+3. Open **API keys**. Paste a [sandbox key](https://pixelrouter.ai/dashboard?mode=sandbox&tab=keys) under **Pixel Router** and select **Save**.
+4. Choose **Text-to-Video**. In the video picker, select **Auto (text to video)** under **Pixel Router**.
+5. Enter a text prompt and select **Generate**.
+
+Use your own key. The sandbox uses test credits and returns a saved sample. The multi-model comparison skips Pixel Router.
+
+A live request sends the prompt to a provider and can cost up to $2. If the connection drops, check [activity](https://pixelrouter.ai/dashboard) before you try again. Closing the page does not cancel a job. To retry a lost response, keep the same key and prompt in the same tab without reloading.

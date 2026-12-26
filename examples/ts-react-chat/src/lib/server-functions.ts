@@ -43,9 +43,11 @@ import {
   isReactorWorldModel,
 } from '@tanstack/ai-reactor'
 import { worldlabsWorld, isWorldLabsWorldModel } from '@tanstack/ai-worldlabs'
+import { PixelRouterImage, PixelRouterVideo } from '@/lib/pixelrouter'
 import { pickSplatUrl } from '@/lib/marble-splat'
 import {
   byteplusByok,
+  pixelRouterByok,
   falByok,
   geminiByok,
   grokByok,
@@ -277,11 +279,17 @@ function isWorldResolution(value: string): value is WorldResolution {
 }
 
 export const generateImageFn = createServerFn({ method: 'POST' })
-  .validator((data: { prompt: MediaPrompt; model: string }) => {
-    if (!hasPromptContent(data.prompt)) throw new Error('Prompt is required')
-    if (!data.model) throw new Error('Model is required')
-    return data
-  })
+  .validator(
+    (data: {
+      prompt: MediaPrompt
+      model: string
+      pixelRouterRequestId?: string
+    }) => {
+      if (!hasPromptContent(data.prompt)) throw new Error('Prompt is required')
+      if (!data.model) throw new Error('Model is required')
+      return data
+    },
+  )
   .handler(async ({ data }) => {
     // NOTE: Use string literals when instantiating adapters to preserve type safety
     // The Fal adapter also accepts any string for very latest models which is why new models appear to accept any parameter
@@ -405,6 +413,22 @@ export const generateImageFn = createServerFn({ method: 'POST' })
           size: '16:9_4K',
         })
       }
+      case 'pixelrouter-image': {
+        // Open the response immediately so the server observes disconnects
+        // while the adapter waits for the image.
+        return toServerSentEventsResponse(
+          generateImage({
+            threadId: 'media-image',
+            stream: true,
+            abortSignal: getRequest().signal,
+            adapter: new PixelRouterImage(
+              requireByok(pixelRouterByok),
+              data.pixelRouterRequestId ?? '',
+            ),
+            prompt: asTextPrompt(data.prompt),
+          }),
+        )
+      }
       case 'dola-seedream-5-0-pro-260628': {
         // BytePlus Seedream via ModelArk (ARK_API_KEY). `size` is either a
         // 1K/2K/4K token or an explicit WIDTHxHEIGHT string — never both.
@@ -451,6 +475,7 @@ export const generateNanoBanana3Fn = createServerFn({ method: 'POST' })
 
 /** What the browser sends for one video generation. */
 interface VideoRequest {
+  pixelRouterRequestId?: string
   prompt: MediaPrompt
   model: string
   /**
@@ -557,6 +582,20 @@ async function videoStreamForModel(
         prompt: asTextPrompt(data.prompt),
         size: '16:9_1080p',
         duration: 5,
+      })
+    }
+    case 'pixelrouter-video': {
+      return generateVideo({
+        threadId: 'media-video',
+        stream: true,
+        pollingInterval: VIDEO_POLL_INTERVAL_MS,
+        maxDuration: 30 * 60_000,
+        abortSignal: getRequest().signal,
+        adapter: new PixelRouterVideo(
+          requireByok(pixelRouterByok),
+          data.pixelRouterRequestId ?? '',
+        ),
+        prompt: asTextPrompt(data.prompt),
       })
     }
     case 'dreamina-seedance-2-0-260128': {

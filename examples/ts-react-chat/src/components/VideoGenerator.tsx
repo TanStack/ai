@@ -2,6 +2,7 @@ import { MediaModelPicker } from './MediaModelPicker'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Film, Loader2, Shuffle, Upload, Wand2, X } from 'lucide-react'
 import { useGenerateVideo } from '@tanstack/ai-react'
+import type { createPixelRouterRequest } from '@/lib/pixelrouter-request'
 import type { BilledUsage } from '@tanstack/ai'
 import type { VideoModel, VideoMode } from '@/lib/models'
 import type { AttachedMedia } from '@/lib/media'
@@ -16,6 +17,7 @@ import { imageUrlToPart, readMediaFile, toVideoPart } from '@/lib/media'
 import { readVideoBilling } from '@/lib/billing'
 
 interface VideoGeneratorProps {
+  pixelRouterRequest: ReturnType<typeof createPixelRouterRequest>
   initialImageUrl?: string | null
 }
 
@@ -77,6 +79,7 @@ function describeBilled({ quantity, unit }: BilledUsage): string {
 }
 
 export default function VideoGenerator({
+  pixelRouterRequest,
   initialImageUrl,
 }: VideoGeneratorProps) {
   const [mode, setMode] = useState<VideoMode>('text-to-video')
@@ -103,7 +106,7 @@ export default function VideoGenerator({
   )
   const activeModels =
     selectedModel === 'all'
-      ? filteredModels
+      ? filteredModels.filter((m) => m.provider !== 'pixelrouter')
       : filteredModels.filter((model) => model.id === selectedModel)
 
   // Gemini Omni Flash additionally accepts video prompt parts (a reference
@@ -383,6 +386,9 @@ export default function VideoGenerator({
           <VideoModelCard
             key={model.id}
             model={model}
+            request={
+              model.provider === 'pixelrouter' ? pixelRouterRequest : undefined
+            }
             visible={submitted}
             showTitle={activeModels.length > 1}
             onRegister={registerCard}
@@ -401,12 +407,14 @@ export default function VideoGenerator({
  */
 function VideoModelCard({
   model,
+  request,
   visible,
   showTitle,
   onRegister,
   onRunningChange,
 }: {
   model: VideoModel
+  request?: ReturnType<typeof createPixelRouterRequest>
   visible: boolean
   showTitle: boolean
   onRegister: (modelId: string, card: VideoCardHandle | null) => void
@@ -419,33 +427,49 @@ function VideoModelCard({
   // continued) has to be read from a ref at call time rather than captured.
   const previousInteractionRef = useRef<string | undefined>(undefined)
 
-  const { generate, reset, result, jobId, videoStatus, isLoading, error } =
-    useGenerateVideo({
-      threadId: `video:${model.id}`,
-      // `options.signal` is the hook's abort signal. Forwarding it matters
-      // more here than for images: cancelling the response is what ends the
-      // server's polling loop instead of leaving it running to the timeout.
-      byok,
-      byokProvider: () => toByokProvider(model.provider),
-      fetcher: (input, options) =>
-        callWithByok(
-          generateVideoFn({
-            data: {
-              prompt: input.prompt,
-              model: model.id,
-              ...(previousInteractionRef.current
-                ? { previousInteractionId: previousInteractionRef.current }
-                : {}),
-            },
-            signal: options?.signal,
-            headers: options?.headers,
-          }),
-        ),
-      onChunk: (chunk) => {
-        const usage = readVideoBilling(chunk)
-        if (usage) setBilling(usage)
-      },
-    })
+  const {
+    generate,
+    reset,
+    result,
+    jobId,
+    videoStatus,
+    status: runStatus,
+    isLoading,
+    error,
+  } = useGenerateVideo({
+    threadId: `video:${model.id}`,
+    // `options.signal` is the hook's abort signal. Forwarding it matters
+    // more here than for images: cancelling the response is what ends the
+    // server's polling loop instead of leaving it running to the timeout.
+    byok,
+    byokProvider: () => toByokProvider(model.provider),
+    fetcher: (input, options) =>
+      callWithByok(
+        generateVideoFn({
+          data: {
+            prompt: input.prompt,
+            model: model.id,
+            pixelRouterRequestId: request?.forPrompt(input.prompt),
+            ...(previousInteractionRef.current
+              ? { previousInteractionId: previousInteractionRef.current }
+              : {}),
+          },
+          signal: options?.signal,
+          headers: options?.headers,
+        }),
+      ),
+    onChunk: (chunk) => {
+      const usage = readVideoBilling(chunk)
+      if (usage) setBilling(usage)
+    },
+  })
+
+  // A result can arrive just before the stream drops. Preserve the replay
+  // key until the client has also received RUN_FINISHED.
+  useEffect(() => {
+    if (runStatus === 'success' && result && !isLoading && !error)
+      request?.complete()
+  }, [runStatus, result, isLoading, error, request])
 
   const clear = useCallback(() => {
     previousInteractionRef.current = undefined
@@ -500,6 +524,22 @@ function VideoModelCard({
       {showTitle && (
         <h4 className="text-sm font-medium text-gray-300">{model.name}</h4>
       )}
+      {model.provider === 'pixelrouter' &&
+        (isLoading || error || (jobId && !result)) && (
+          <p className="text-sm text-gray-300">
+            {jobId && <span>Job {jobId}. </span>}
+            Closing the stream does not cancel a paid job. Check{' '}
+            <a
+              className="underline"
+              href="https://pixelrouter.ai/dashboard"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Pixel Router activity
+            </a>{' '}
+            before starting another.
+          </p>
+        )}
       {isLoading && (
         <div className="flex items-center gap-2 p-4 bg-gray-800 rounded-lg border border-gray-700">
           <Loader2 className="w-5 h-5 animate-spin text-blue-400" />

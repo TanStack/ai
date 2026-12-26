@@ -2,6 +2,7 @@ import { falByok } from '@tanstack/ai-fal/byok'
 import { reactorByok } from '@tanstack/ai-reactor/byok'
 import { worldlabsByok } from '@tanstack/ai-worldlabs/byok'
 import {
+  defineByokProvider,
   ByokBlockedError,
   ByokMissingError,
   isByokMissingBody,
@@ -33,7 +34,13 @@ export {
   byteplusByok,
 }
 
+export const pixelRouterByok = defineByokProvider({
+  id: 'pixelrouter',
+  label: 'Pixel Router',
+})
+
 export const KEYED_PROVIDERS = [
+  pixelRouterByok,
   falByok,
   reactorByok,
   worldlabsByok,
@@ -77,7 +84,7 @@ export const byok = defineByok({
 byok.setServerCoverage(true)
 
 export function toByokProvider(
-  provider: Provider | 'xai' | 'fal' | 'reactor' | 'worldlabs',
+  provider: Provider | 'xai' | 'fal' | 'reactor' | 'worldlabs' | 'pixelrouter',
 ): ProviderId | undefined {
   if (provider === 'xai') return grokByok.id
   if (provider === 'gemini-interactions') return geminiByok.id

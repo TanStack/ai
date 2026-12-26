@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react'
 import { useByok } from '@tanstack/ai-react'
 import { ByokKeyDialog } from '@/components/ByokKeyDialog'
 import { byok, getEnvKeyStatus } from '@/lib/byok'
+import { createPixelRouterRequest } from '@/lib/pixelrouter-request'
 import ImageGenerator from '@/components/ImageGenerator'
 import { getSeedanceCapabilitiesFn } from '@/lib/server-functions'
 import type { SeedanceCapability } from '@/lib/seedance'
@@ -42,6 +43,9 @@ function MediaPage() {
   useEffect(() => {
     if (prompt) setOpen(true)
   }, [prompt])
+  // Preserve pending intents when switching tabs unmounts either panel.
+  const [imageRequest] = useState(createPixelRouterRequest)
+  const [videoRequest] = useState(createPixelRouterRequest)
   const [lastGeneratedImage, setLastGeneratedImage] = useState<string | null>(
     null,
   )
@@ -108,13 +112,19 @@ function MediaPage() {
               transports ? (
                 <ImageTransports />
               ) : (
-                <ImageGenerator onImageGenerated={setLastGeneratedImage} />
+                <ImageGenerator
+                  pixelRouterRequest={imageRequest}
+                  onImageGenerated={setLastGeneratedImage}
+                />
               )
             ) : activeTab === 'video' ? (
               transports ? (
                 <VideoTransports />
               ) : (
-                <VideoGenerator initialImageUrl={lastGeneratedImage} />
+                <VideoGenerator
+                  pixelRouterRequest={videoRequest}
+                  initialImageUrl={lastGeneratedImage}
+                />
               )
             ) : activeTab === 'live' ? (
               <LiveVideoStudio />
