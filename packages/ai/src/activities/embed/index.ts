@@ -11,6 +11,7 @@ import {
   abortReasonMessage,
   createActivityAbortControls,
   raceWithAbort,
+  toAbortError,
 } from '../../utilities/activity-abort'
 import {
   createGenerationContext,
@@ -243,6 +244,8 @@ export async function embed<
   })
 
   await runGenerationStart(middleware, mwCtx).catch((error: unknown) => {
+    // Let the abort check below handle cancellation even if onStart threw.
+    if (abortControls.signal?.aborted) return
     abortControls.clear()
     throw error
   })
@@ -265,6 +268,9 @@ export async function embed<
   })
 
   try {
+    if (abortControls.signal?.aborted) {
+      throw toAbortError(abortControls.signal.reason)
+    }
     const result = await raceWithAbort(
       adapter.createEmbeddings({
         model,

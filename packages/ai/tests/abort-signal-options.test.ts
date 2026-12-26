@@ -76,6 +76,36 @@ class HangingEmbeddingAdapter extends BaseEmbeddingAdapter<'mock-embed'> {
 }
 
 describe('embed() abortSignal and timeout', () => {
+  it.each(['returns', 'throws'])(
+    'skips the adapter when onStart cancels the request and %s',
+    async (outcome) => {
+      const adapter = new HangingEmbeddingAdapter()
+      const controller = new AbortController()
+      const rec = recorder()
+
+      await expect(
+        embed({
+          adapter,
+          input: 'a',
+          abortSignal: controller.signal,
+          middleware: [
+            rec.middleware,
+            {
+              name: 'cancel',
+              onStart: () => {
+                controller.abort('stop')
+                if (outcome === 'throws') throw new Error('startup failed')
+              },
+            },
+          ],
+        }),
+      ).rejects.toMatchObject({ name: 'AbortError', message: 'stop' })
+      expect(adapter.calls).toHaveLength(0)
+      expect(rec.aborts).toMatchObject([{ reason: 'stop' }])
+      expect(rec.errors).toHaveLength(0)
+    },
+  )
+
   it('forwards the signal to the adapter and rejects on abort', async () => {
     const adapter = new HangingEmbeddingAdapter()
     const controller = new AbortController()
