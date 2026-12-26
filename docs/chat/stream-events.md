@@ -521,7 +521,7 @@ You got a `RUN_ERROR` and want to know why the provider failed, or you want to s
   - Chat and structured output: the HTTP status, or the `code` of an error chunk in the response stream. With `httpOptions.retryOptions` set, the client throws a plain error for a failed response, so `status` is not set.
   - Interactions and agentic video: the HTTP status, also after the client's own retries. An `error` event inside the stream sets `code`, not `status`.
 - When an Ollama chat or structured output request gets a non-2xx HTTP response, the Ollama adapter sets `status`.
-- The OpenRouter Responses adapter sets `errorType` from the `error_type` of a `response.failed` event.
+- When the OpenRouter client reports a 4xx or 5xx error, both chat adapters set `status` and default `code` to the status string. This includes structured output. The Responses adapter sets `errorType` from the `error_type` of a `response.failed` event.
 - For an AWS SDK service exception, the Bedrock Converse adapter sets `errorType` to the exception name, for example `ValidationException`, and reads `status` and `requestId` from the exception's `$metadata`. This applies to chat and to structured output.
 
 On the server:
