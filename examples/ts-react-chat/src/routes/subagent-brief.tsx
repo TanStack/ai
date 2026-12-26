@@ -1,7 +1,7 @@
 import { createFileRoute, useHydrated } from '@tanstack/react-router'
 import { useState } from 'react'
 import { fetchServerSentEvents, useChat } from '@tanstack/ai-react'
-import { researcher } from '../lib/researcher-agent'
+import { researcher, searchErrors } from '../lib/researcher-agent'
 import type { UIMessage } from '@tanstack/ai-react'
 
 export const Route = createFileRoute('/subagent-brief')({
@@ -20,9 +20,24 @@ function childText(messages: ReadonlyArray<UIMessage>) {
 
 function SubagentBriefPage() {
   const hydrated = useHydrated()
+  const [hint, setHint] = useState('')
   const { messages, sendMessage, isLoading, error } = useChat({
     threadId: 'subagent-brief',
-    connection: fetchServerSentEvents('/api/subagent-brief'),
+    connection: fetchServerSentEvents('/api/subagent-brief', {
+      fetchClient: async (...args) => {
+        const response = await fetch(...args)
+        // Keep the original response for StreamHttpError. Only show known instructions.
+        const instruction = searchErrors[response.status]
+        if (instruction) {
+          const text = await response
+            .clone()
+            .text()
+            .catch(() => '')
+          if (text === instruction) setHint(instruction)
+        }
+        return response
+      },
+    }),
     // Types `part.subagent.input` from the researcher's inputSchema.
     subagents: [researcher],
   })
@@ -35,8 +50,9 @@ function SubagentBriefPage() {
     <div style={page}>
       <h1>Subagent brief</h1>
       <p style={{ color: '#555' }}>
-        Leave the site empty for a brief from the parent model. Enter a site to
-        give the <code>researcher</code> your exact question.
+        The parent model writes a brief for the <code>researcher</code>.
+        {import.meta.env.DEV &&
+          ' Enter a site to send your exact question instead.'}
       </p>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -82,16 +98,18 @@ function SubagentBriefPage() {
         ))}
       </div>
 
-      {error && <p role="alert">{error.message}</p>}
-      <label>
-        Search one site (optional){' '}
-        <input
-          placeholder="noaa.gov"
-          value={site}
-          onChange={(event) => setSite(event.target.value)}
-          disabled={!hydrated || isLoading}
-        />
-      </label>
+      {error && <p role="alert">{hint || error.message}</p>}
+      {import.meta.env.DEV && (
+        <label>
+          Search one site (optional){' '}
+          <input
+            placeholder="noaa.gov"
+            value={site}
+            onChange={(event) => setSite(event.target.value)}
+            disabled={!hydrated || isLoading}
+          />
+        </label>
+      )}
       {site.trim() && (
         <p>
           This send shares your question and site with Context.dev for one
@@ -106,6 +124,7 @@ function SubagentBriefPage() {
           if (!text || isLoading) return
           setInput('')
           const domain = site.trim()
+          setHint('')
           setSite('')
           void sendMessage(
             text,

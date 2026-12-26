@@ -707,6 +707,9 @@ Try the [React chat example](https://github.com/TanStack/ai/tree/main/examples/t
 4. Enter `noaa.gov` in **Search one site**.
 5. Send the question `How many hearts does an octopus have?`
 
+> [!WARNING]
+> Site search uses the credits of the server account. It accepts only local requests in development. Do not share the development server through a proxy or tunnel. Production builds disable site search.
+
 [Context.dev](https://docs.context.dev/search/web) receives your question and site for one English search. Keep private details out of the question. Pricing: 1 credit per 10 web results, +1 with highlights. The example requests five results without highlights.
 
 The card shows the matching sources. The site field clears after each send. Leave it empty to see the brief that the parent model writes.

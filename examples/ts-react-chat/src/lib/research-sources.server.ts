@@ -1,12 +1,26 @@
 import { defineAgent } from '@tanstack/ai'
 import { z } from 'zod'
-import { researcher } from './researcher-agent'
+import { researcher, searchErrors } from './researcher-agent'
 import type { SubagentsBag } from '@tanstack/ai'
 
 const limit = 5
+const textPart = z.object({ type: z.literal('text'), text: z.string() })
+
+export function canSearch(peer: string | undefined) {
+  return (
+    import.meta.env.DEV &&
+    (peer === '127.0.0.1' || peer === '::1' || peer === '::ffff:127.0.0.1')
+  )
+}
 
 const search = z.object({
-  query: z.string().trim().min(1).max(500),
+  query: z.preprocess(
+    (content) =>
+      Array.isArray(content)
+        ? content.map((part) => textPart.safeParse(part).data?.text).join('')
+        : content,
+    z.string().trim().min(1).max(500),
+  ),
   domain: z
     .hostname()
     .toLowerCase()
@@ -26,18 +40,11 @@ const response = z.object({
 export function sourcePlan(input: unknown): SubagentsBag | Response {
   const parsed = search.safeParse(input)
   if (!parsed.success) {
-    return new Response(
-      'Enter a domain and a question of 1 to 500 characters.',
-      {
-        status: 400,
-      },
-    )
+    return new Response(searchErrors[400], { status: 400 })
   }
   const key = process.env.CONTEXT_DEV_API_KEY?.trim()
   if (!key || !/^[!-~]+$/.test(key)) {
-    return new Response('Set CONTEXT_DEV_API_KEY on the server.', {
-      status: 503,
-    })
+    return new Response(searchErrors[503], { status: 503 })
   }
   const { query, domain } = parsed.data
   const agent = defineAgent({

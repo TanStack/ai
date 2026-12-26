@@ -68,3 +68,59 @@ test('rejects a site URL before calling either service', async ({
   expect(response.status()).toBe(400)
   expect(await response.text()).toContain('Enter a domain')
 })
+
+test('rejects cross-origin site searches before validation', async ({
+  request,
+}) => {
+  const response = await request.post('/api/subagent-brief', {
+    headers: {
+      Origin: 'https://other.example.org',
+      'Content-Type': 'text/plain',
+    },
+    data: {
+      runId: 'site-origin',
+      threadId: 'sea',
+      tools: [],
+      context: [],
+      forwardedProps: { searchDomain: 'https://example.org' },
+      messages: [
+        {
+          id: 'm1',
+          role: 'user',
+          content: [{ type: 'text', text: 'Squid hearts' }],
+        },
+      ],
+    },
+  })
+  expect(response.status()).toBe(403)
+})
+
+test('shows how to correct an invalid site', async ({ page }) => {
+  await page.goto('/subagent-brief')
+  await page.getByLabel('Search one site').fill('https://example.org')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText(
+    'Enter a domain and a question of 1 to 500 characters.',
+  )
+  await page.route('**/api/subagent-brief', (route) =>
+    route.fulfill({
+      status: 503,
+      body: 'Set CONTEXT_DEV_API_KEY on the server.',
+    }),
+  )
+  await page.getByLabel('Search one site').fill('example.org')
+  await page.getByLabel('Question').fill('Squid hearts')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.getByRole('alert')).toHaveText(
+    'Set CONTEXT_DEV_API_KEY on the server.',
+  )
+  await page.route('**/api/subagent-brief', (route) =>
+    route.fulfill({ status: 503, body: 'private upstream error' }),
+  )
+  await page.getByLabel('Question').fill('Another question')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('503')
+  await expect(page.getByRole('alert')).not.toContainText(
+    'private upstream error',
+  )
+})

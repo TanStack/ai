@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { getRequestIP } from '@tanstack/react-start/server'
 import {
   chat,
   chatParamsFromRequestBody,
@@ -6,8 +7,11 @@ import {
   toServerSentEventsResponse,
 } from '@tanstack/ai'
 import { openaiText } from '@tanstack/ai-openai'
-import { researcher as researcherDeclaration } from '../lib/researcher-agent'
-import { sourcePlan } from '../lib/research-sources.server'
+import {
+  researcher as researcherDeclaration,
+  searchErrors,
+} from '../lib/researcher-agent'
+import { canSearch, sourcePlan } from '../lib/research-sources.server'
 
 /**
  * The parent model writes the researcher's brief. The researcher's only
@@ -41,6 +45,9 @@ export const Route = createFileRoute('/api/subagent-brief')({
         const abortController = new AbortController()
         const params = await chatParamsFromRequestBody(await request.json())
         const domain = params.forwardedProps.searchDomain
+        if (domain !== undefined && !canSearch(getRequestIP())) {
+          return new Response(searchErrors[403], { status: 403 })
+        }
         const last = params.messages.at(-1)
         const sources =
           domain === undefined

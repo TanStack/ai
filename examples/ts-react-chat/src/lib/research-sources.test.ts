@@ -1,7 +1,7 @@
 import { chat, streamToText } from '@tanstack/ai'
 import { fakeText } from '@tanstack/ai/testing'
 import { afterEach, expect, it, vi } from 'vitest'
-import { sourcePlan } from './research-sources.server'
+import { canSearch, sourcePlan } from './research-sources.server'
 
 const search = { query: 'Squid hearts', domain: 'example.org' }
 const url = 'https://ocean.example.org/squid'
@@ -9,6 +9,16 @@ const url = 'https://ocean.example.org/squid'
 afterEach(() => {
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
+})
+
+it('allows search only from a local peer in development', () => {
+  expect(canSearch(undefined)).toBe(false)
+  expect(canSearch('192.0.2.1')).toBe(false)
+  for (const peer of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) {
+    expect(canSearch(peer)).toBe(true)
+  }
+  vi.stubEnv('DEV', false)
+  expect(canSearch('127.0.0.1')).toBe(false)
 })
 
 it('hands the parent only matching sources and keeps chat history out of search', async () => {
@@ -24,7 +34,14 @@ it('hands the parent only matching sources and keeps chat history out of search'
     }),
   )
   vi.stubGlobal('fetch', fetch)
-  const subagents = sourcePlan(search)
+  const subagents = sourcePlan({
+    domain: search.domain,
+    query: [
+      { type: 'text', text: 'Squid' },
+      { type: 'image', text: 'not a question' },
+      { type: 'text', text: ' hearts' },
+    ],
+  })
   if (subagents instanceof Response) throw new Error('Invalid plan')
   expect(fetch).not.toHaveBeenCalled()
   const adapter = fakeText()
@@ -76,6 +93,14 @@ it('rejects invalid input and missing credentials before calling fetch', () => {
     { ...search, domain: 'https://example.org' },
     { ...search, domain: 'example.org.' },
     { ...search, query: 'x'.repeat(501) },
+    { ...search, query: [null, { type: 'image' }] },
+    {
+      ...search,
+      query: [
+        { type: 'text', text: 'x'.repeat(500) },
+        { type: 'text', text: 'y' },
+      ],
+    },
   ]) {
     expect(sourcePlan(invalid)).toMatchObject({ status: 400 })
   }
