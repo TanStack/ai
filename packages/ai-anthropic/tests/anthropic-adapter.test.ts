@@ -785,14 +785,14 @@ describe('Anthropic adapter option mapping', () => {
     expect(payload).toMatchObject({
       model: 'claude-sonnet-4-5',
       max_tokens: 3000,
-      temperature: 0.4,
       container: providerOptions.container,
       mcp_servers: providerOptions.mcp_servers,
       service_tier: providerOptions.service_tier,
       stop_sequences: providerOptions.stop_sequences,
       thinking: { type: 'enabled', budget_tokens: 1500 },
-      top_k: providerOptions.top_k,
     })
+    expect(payload).not.toHaveProperty('temperature')
+    expect(payload).not.toHaveProperty('top_k')
     expect(payload.stream).toBe(true)
 
     expect(payload.messages).toEqual([
@@ -830,7 +830,7 @@ describe('Anthropic adapter option mapping', () => {
     })
   })
 
-  it('sources temperature and max_tokens from modelOptions', async () => {
+  it('keeps max_tokens and omits temperature from modelOptions', async () => {
     mocks.betaMessagesCreate.mockResolvedValueOnce(createTextStream('ok'))
 
     const adapter = createAdapter('claude-sonnet-4-5')
@@ -848,7 +848,7 @@ describe('Anthropic adapter option mapping', () => {
     }
 
     const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
-    expect(payload.temperature).toBe(0.4)
+    expect(payload).not.toHaveProperty('temperature')
     expect(payload.max_tokens).toBe(2048)
   })
 
@@ -993,7 +993,7 @@ describe('Anthropic adapter option mapping', () => {
     expect(payload.max_tokens).toBe(2048)
   })
 
-  it('sources top_p from modelOptions', async () => {
+  it('omits top_p from modelOptions', async () => {
     // top_p is mutually exclusive with temperature, so exercise it alone.
     mocks.betaMessagesCreate.mockResolvedValueOnce(createTextStream('ok'))
 
@@ -1011,7 +1011,7 @@ describe('Anthropic adapter option mapping', () => {
     }
 
     const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
-    expect(payload.top_p).toBe(0.7)
+    expect(payload).not.toHaveProperty('top_p')
   })
 
   it("defaults max_tokens to the model's max_output_tokens when not provided via modelOptions (#849)", async () => {

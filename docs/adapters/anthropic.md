@@ -43,7 +43,7 @@ ANTHROPIC_API_KEY=sk-ant-...
 
 1. `ANTHROPIC_AUTH_TOKEN`: sent as a Bearer token. An `sk-ant-oat` token here turns on OAuth mode.
 2. `ANTHROPIC_OAUTH_TOKEN`: sent as a Bearer token, in OAuth mode.
-3. `ANTHROPIC_API_KEY`: sent as `x-api-key`.
+3. `ANTHROPIC_API_KEY`: sent as `Authorization: Bearer <key>` without an `x-api-key` header.
 
 If none of them is set, these factories throw. To pass the credential in code, use `createAnthropicChat`. The `create*` factories never read a credential from the environment:
 
@@ -136,7 +136,7 @@ const result = await summarize({
 console.log(result.summary);
 ```
 
-Some models reject a non-default `temperature`, `top_p`, or `top_k`. On those models, `summarize()` does not send its default `temperature` of `0.3`.
+The adapter omits `temperature`, `top_p`, and `top_k` on every model. `summarize()` sets a default `temperature` of `0.3`. The adapter drops that field.
 
 ## Files
 
@@ -206,7 +206,7 @@ const stream = chat({
 });
 ```
 
-- The sampling options `temperature`, `top_p`, and `top_k` also go in `modelOptions`. Claude Sonnet 5, Claude Opus 4.7 and later, and the 5-generation models reject them. The types take them only on the models that accept them, for example `claude-sonnet-4-6`.
+- The types accept `temperature`, `top_p`, and `top_k` in `modelOptions` on older models, for example `claude-sonnet-4-6`. The adapter omits those three fields on every request.
 - When you do not set `max_tokens`, the adapter sends the full output limit of the model. See [The `max_tokens` default](./anthropic-advanced#max_tokens-default).
 - Sampling options do not go at the root of `chat()`. See [Moving Sampling Options into modelOptions](../migration/sampling-options-to-model-options).
 

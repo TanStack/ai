@@ -154,7 +154,6 @@ export const PROVIDER_MAP: Record<SyncedProvider, ProviderConfig> = {
     contextField: 'context_window',
     chatArrayName: 'ANTHROPIC_MODELS',
     reasoningMapName: 'ANTHROPIC_REASONING',
-    samplingRejectingSetName: 'ANTHROPIC_MODELS_REJECTING_SAMPLING',
     providerOptionsTypeName: 'AnthropicChatModelProviderOptionsByName',
     inputModalitiesTypeName: 'AnthropicModelInputModalitiesByName',
     toolCapabilitiesTypeName: 'AnthropicChatModelToolCapabilitiesByName',

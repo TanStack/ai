@@ -4,6 +4,7 @@ import {
   APIError,
   APIUserAbortError,
   AnthropicError,
+  CredentialsError,
 } from '@anthropic-ai/sdk/core/error'
 import {
   createHttpClient,
@@ -76,28 +77,15 @@ const BROWSER_ERROR =
 // The SDK's model tables (`resources/beta/messages/messages.mjs` and
 // `internal/constants.mjs`).
 const DEPRECATED_MODELS: Record<string, string> = {
-  'claude-sonnet-4-5': 'November 30th, 2026',
-  'claude-sonnet-4-5-20250929': 'November 30th, 2026',
+  'claude-opus-4-5': 'January 22nd, 2027',
+  'claude-opus-4-5-20251101': 'January 22nd, 2027',
 }
-const MODELS_TO_WARN_WITH_THINKING_ENABLED = [
-  'claude-mythos-preview',
-  'claude-opus-4-6',
-]
+const MODELS_TO_WARN_WITH_THINKING_ENABLED = ['claude-opus-4-6']
 const MODEL_NONSTREAMING_TOKENS: Record<string, number> = {
   'claude-opus-4@20250514': 8192,
   'anthropic.claude-opus-4-1-20250805-v1:0': 8192,
   'claude-opus-4-1@20250805': 8192,
 }
-
-// The stream events of the Messages API. The SDK skips every other name.
-const MESSAGE_EVENTS = new Set([
-  'message_start',
-  'message_delta',
-  'message_stop',
-  'content_block_start',
-  'content_block_delta',
-  'content_block_stop',
-])
 
 /** Same as the SDK `readEnv`: trimmed, and an empty value is no value. */
 function readEnv(name: string) {
@@ -157,7 +145,52 @@ function filePath(fileID: string) {
       `Path parameters result in path with invalid segments:\nValue "${encoded}" can't be safely passed as a path parameter`,
     )
   }
-  return `/v1/files/${encoded}?beta=true`
+  return `/v1/files/${encoded}`
+}
+
+/** The URL and method of one fetch attempt, for the SDK error message. */
+interface Attempt {
+  method: string
+  url: string
+  responseURL: string
+}
+
+/**
+ * The SDK `describeFetchFailure`: the cause's `code`, else its `name`. The
+ * message is left out, because it can quote the request.
+ */
+function describeFetchFailure(error: unknown) {
+  let innermost: unknown = error
+  const seen = new Set<unknown>()
+  while (
+    typeof innermost === 'object' &&
+    innermost !== null &&
+    'cause' in innermost &&
+    typeof innermost.cause === 'object' &&
+    innermost.cause !== null &&
+    !seen.has(innermost.cause)
+  ) {
+    seen.add(innermost)
+    innermost = innermost.cause
+  }
+  if (typeof innermost === 'object' && innermost !== null) {
+    const { code, name } = innermost as { code?: unknown; name?: unknown }
+    if (typeof code === 'string') return code
+    if (typeof name === 'string') return name
+  }
+  return 'Error'
+}
+
+/**
+ * The request the SDK puts on an `APIError`: origin and path from
+ * `Response.url` when it is set, and the query from the URL the client built.
+ */
+function errorRequest(attempt: Attempt) {
+  const final = new URL(attempt.responseURL || attempt.url, attempt.url)
+  return {
+    method: attempt.method,
+    url: final.origin + final.pathname + new URL(attempt.url).search,
+  }
 }
 
 /** True when the OpenTelemetry API has a global tracer, context, or propagator. */
@@ -209,12 +242,13 @@ async function readBody(response: Response) {
 
 /**
  * The SDK `Stream.fromSSEResponse` for the Messages API: yields the message
- * events, skips `ping` and unknown events, and throws an `APIError` for an
+ * events, skips `ping` and null events, and throws an `APIError` for an
  * `error` event. An abort ends the stream without an error.
  */
 async function* messageEvents(
   response: Response,
   signal: AbortSignal | null | undefined,
+  request: ReturnType<typeof errorRequest> | undefined,
 ) {
   if (!response.body) {
     throw new AnthropicError(
@@ -223,6 +257,7 @@ async function* messageEvents(
   }
   try {
     for await (const sse of parseSSE(response, signal ?? undefined)) {
+      if (sse.event === 'ping' || sse.event == null) continue
       if (sse.event === 'error') {
         // Like the SDK: the parsed JSON, else the raw text.
         const body: { error?: { type?: ErrorType } } | string =
@@ -233,12 +268,12 @@ async function* messageEvents(
           undefined,
           response.headers,
           typeof body === 'string' ? undefined : body.error?.type,
+          request ? { request } : undefined,
         )
       }
-      if (sse.event !== undefined && MESSAGE_EVENTS.has(sse.event)) {
-        const event: BetaRawMessageStreamEvent = JSON.parse(sse.data)
-        yield event
-      }
+      if (!sse.data) continue
+      const event: BetaRawMessageStreamEvent = JSON.parse(sse.data)
+      yield event
     }
   } catch (error) {
     if (isAbortError(error)) return
@@ -269,10 +304,10 @@ function assertAuth(sources: Array<HeadersLike>) {
   const headers = mergeHeaders(...sources)
   if (headers.get('x-api-key') || headers.get('authorization')) return
   // A probe value stays unless a later `null` removes the header.
-  const probe = mergeHeaders({ 'x-api-key': '', authorization: '' }, ...sources)
-  if (!probe.has('x-api-key') || !probe.has('authorization')) return
-  throw new Error(
-    'Could not resolve authentication method. Expected one of apiKey, authToken, credentials, config, or profile to be set. Or for one of the "X-Api-Key" or "Authorization" headers to be explicitly omitted',
+  const probe = mergeHeaders({ authorization: '' }, ...sources)
+  if (!probe.has('authorization')) return
+  throw new CredentialsError(
+    'Could not resolve authentication method. Expected one of apiKey, authToken, credentials, config, or profile to be set. Or for the "Authorization" header to be explicitly omitted',
   )
 }
 
@@ -301,7 +336,7 @@ function nonStreamingTimeout(maxTokens: number, model: string) {
     (maxNonStreamingTokens !== undefined && maxTokens > maxNonStreamingTokens)
   if (tooLong) {
     throw new AnthropicError(
-      'Streaming is required for operations that may take longer than 10 minutes. See https://github.com/anthropics/anthropic-sdk-typescript#long-requests for more details',
+      'Streaming is required for operations that may take longer than 10 minutes. See https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/typescript#long-requests for more details',
     )
   }
   return DEFAULT_TIMEOUT
@@ -363,37 +398,75 @@ function createFetchClient(options: ClientOptions): AnthropicClient {
   const clientHeaders: Array<HeadersLike> = [
     {
       accept: 'application/json',
-      'anthropic-version': '2023-06-01',
+      'anthropic-version': '2026-10-21',
       'anthropic-dangerous-direct-browser-access': dangerouslyAllowBrowser
         ? 'true'
         : undefined,
       // The SDK ignores an `apiKey` that is not a string.
-      'x-api-key': typeof apiKey === 'string' ? apiKey : undefined,
-      authorization: authToken == null ? undefined : `Bearer ${authToken}`,
+      authorization:
+        typeof apiKey === 'string'
+          ? `Bearer ${apiKey}`
+          : authToken == null
+            ? undefined
+            : `Bearer ${authToken}`,
     },
     customHeadersFromEnv(),
     options.defaultHeaders,
   ]
+  // The shared HTTP client does not pass the URL into `makeError`. Keep the
+  // attempt on the response headers, or on the thrown error, so the message
+  // can name the host and the path the way the SDK does.
+  const attempts = new WeakMap<object, Attempt>()
+  const userFetch = options.fetch
   const http = createHttpClient({
     baseURL,
     defaultQuery: options.defaultQuery,
-    fetch: options.fetch,
+    fetch: async (url, init) => {
+      const attempt = {
+        method: (init.method ?? 'GET').toLowerCase(),
+        url,
+        responseURL: '',
+      }
+      try {
+        const response = await (userFetch ?? globalThis.fetch)(url, init)
+        attempts.set(response.headers, {
+          ...attempt,
+          responseURL: response.url,
+        })
+        return response
+      } catch (error) {
+        if (typeof error === 'object' && error !== null) {
+          attempts.set(error, attempt)
+        }
+        throw error
+      }
+    },
     fetchOptions: options.fetchOptions,
     timeout: options.timeout ?? DEFAULT_TIMEOUT,
     maxRetries,
     // The Anthropic SDK obeys any positive `retry-after` up to 2^31 - 1 ms.
     maxRetryAfterMs: 2 ** 31 - 1,
-    makeError: (status, body, message, headers) =>
-      APIError.generate(
+    makeError: (status, body, message, headers) => {
+      const attempt = headers ? attempts.get(headers) : undefined
+      return APIError.generate(
         status,
         typeof body === 'object' && body !== null ? body : undefined,
         message,
         headers,
-      ),
-    makeConnectionError: (cause) =>
-      new APIConnectionError({
+        attempt ? { request: errorRequest(attempt) } : undefined,
+      )
+    },
+    makeConnectionError: (cause) => {
+      const attempt =
+        typeof cause === 'object' && cause !== null
+          ? attempts.get(cause)
+          : undefined
+      const host = new URL(attempt?.url ?? baseURL).host
+      return new APIConnectionError({
+        message: `Connection to ${host} failed: ${describeFetchFailure(cause)}`,
         cause: cause instanceof Error ? cause : new Error(String(cause)),
-      }),
+      })
+    },
     makeTimeoutError: () => new APIConnectionTimeoutError(),
     makeAbortError: () => new APIUserAbortError(),
   })
@@ -437,12 +510,17 @@ function createFetchClient(options: ClientOptions): AnthropicClient {
             (body.stream ? DEFAULT_TIMEOUT : undefined) ??
             nonStreamingTimeout(body.max_tokens, body.model)
           const response = await send(
-            { method: 'post', path: '/v1/messages?beta=true', body, timeout },
+            { method: 'post', path: '/v1/messages', body, timeout },
             transformed,
             requestOptions,
           )
           if (body.stream) {
-            return messageEvents(response, requestOptions?.signal)
+            const attempt = attempts.get(response.headers)
+            return messageEvents(
+              response,
+              requestOptions?.signal,
+              attempt && errorRequest(attempt),
+            )
           }
           return readBody(response)
         },
@@ -455,7 +533,7 @@ function createFetchClient(options: ClientOptions): AnthropicClient {
             await send(
               {
                 method: 'post',
-                path: '/v1/files?beta=true',
+                path: '/v1/files',
                 body: toFormData({ file }),
               },
               params,
@@ -494,8 +572,7 @@ function createFetchClient(options: ClientOptions): AnthropicClient {
 /**
  * Creates an Anthropic client with the SDK `ClientOptions`. It sends the same
  * requests as the SDK client (auth, `anthropic-version`, `anthropic-beta`,
- * `?beta=true`, retries, timeouts) with `fetch`, and throws the SDK error
- * classes.
+ * retries, timeouts) with `fetch`, and throws the SDK error classes.
  *
  * Options that only the SDK implements (`middleware`, OpenTelemetry tracing,
  * `logLevel` `info` or `debug`, and the credential chain) load the real SDK

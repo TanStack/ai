@@ -205,7 +205,7 @@ describe('neon request body', () => {
     ).toThrow(/uses the Anthropic Messages API/)
   })
 
-  it('drops rejected Claude sampling settings, including through wrapFetch', async () => {
+  it('omits Claude sampling settings on every model, including through wrapFetch', async () => {
     const { fetch, sent } = captureFetch()
     const modelOptions = { temperature: 0.2, top_p: 0.9 }
     const events = await drain(
@@ -233,7 +233,7 @@ describe('neon request body', () => {
       'claude-sonnet-4-5',
       { modelOptions: { temperature: 0.2 } },
     )
-    expect(accepts.sent[0]?.body.temperature).toBe(0.2)
+    expect(accepts.sent[0]?.body).not.toHaveProperty('temperature')
   })
 
   it('drops rejected Claude sampling settings on structured output', async () => {

@@ -51,7 +51,6 @@ import {
   ANTHROPIC_MODEL_INPUT_MODALITIES,
   ANTHROPIC_MODEL_MID_CONVERSATION_CHANNELS,
   ANTHROPIC_MODEL_REASONING,
-  ANTHROPIC_MODELS_REJECTING_SAMPLING,
   ANTHROPIC_NO_FORCED_TOOL_MODELS,
   getAnthropicDefaultMaxTokens,
 } from '../model-meta'
@@ -87,6 +86,7 @@ import type {
   BetaMessageParam,
   BetaPlainTextSource,
   BetaRequestDocumentBlock,
+  BetaRequestToolAdditionBlock,
   BetaTextBlockParam,
   BetaTool,
   BetaURLImageSource,
@@ -717,7 +717,7 @@ export class AnthropicTextAdapter<
    * headers, and the `claude-code-20250219` and `oauth-2025-04-20` betas.
    */
   private readonly oauth: boolean = false
-  /** True when the credential goes out as `Authorization: Bearer`. */
+  /** True in bearer and OAuth modes. */
   private readonly tokenAuthentication: boolean = false
   /** The OAuth identity headers, with the caller's own values on top. */
   private readonly oauthHeaders = new Headers(OAUTH_IDENTITY_HEADERS)
@@ -1280,10 +1280,8 @@ export class AnthropicTextAdapter<
 
     const validProviderOptions: Partial<InternalTextProviderOptions> = {}
     if (modelOptions) {
+      // API version 2026-10-21 returns 400 if any sampling field is sent.
       const samplingKeys = ['top_k', 'temperature', 'top_p'] as const
-      const modelAllowsSampling = !ANTHROPIC_MODELS_REJECTING_SAMPLING.has(
-        this.model,
-      )
       const validKeys: Array<keyof AnthropicTextProviderOptions> = [
         'cache_control',
         'container',
@@ -1293,7 +1291,6 @@ export class AnthropicTextAdapter<
         'service_tier',
         'stop_sequences',
         'tool_choice',
-        ...(modelAllowsSampling ? samplingKeys : []),
       ]
       // `max_tokens` is a legitimate public modelOptions field, but it is read
       // via a dedicated path (defaultMaxTokens below) rather than copied into
@@ -1303,8 +1300,7 @@ export class AnthropicTextAdapter<
       const droppedKeyExemptSet = new Set<string>([
         ...validKeys,
         'max_tokens',
-        // Dropped on purpose on these models, not unknown: no error log.
-        ...(modelAllowsSampling ? [] : samplingKeys),
+        ...samplingKeys,
       ])
       const droppedKeys = Object.keys(modelOptions).filter(
         (key) => !droppedKeyExemptSet.has(key),
@@ -1438,8 +1434,8 @@ export class AnthropicTextAdapter<
       }
     }
 
-    // `temperature`/`top_p` arrive via `...validProviderOptions` (sourced from
-    // `modelOptions`). `InternalTextProviderOptions` declares `system` and
+    // Sampling fields are not copied into `validProviderOptions`.
+    // `InternalTextProviderOptions` declares `system` and
     // `tools` as `T?: ...` (no `| undefined`), so spread them conditionally
     // rather than passing explicit `undefined` under exactOptionalPropertyTypes.
     const requestParams: InternalTextProviderOptions = {
@@ -1516,22 +1512,25 @@ export class AnthropicTextAdapter<
       )
     const systemMessages = new Map<number, BetaMessageParam>()
     for (const [before, change] of split.at) {
-      const content: Array<BetaContentBlockParam> = [
-        ...(channels.systemPrompts
-          ? change.systemPrompts.map(
-              (p): TextBlockParam => ({
-                type: 'text',
-                text: p.content,
-              }),
-            )
-          : []),
-        ...(toolMode
-          ? change.tools.map((tool) => ({
-              type: 'tool_addition' as const,
-              tool: { type: 'tool_reference' as const, name: tool.name },
-            }))
-          : []),
-      ]
+      const content: Array<BetaTextBlockParam | BetaRequestToolAdditionBlock> =
+        [
+          ...(channels.systemPrompts
+            ? change.systemPrompts.map(
+                (p): BetaTextBlockParam => ({
+                  type: 'text',
+                  text: p.content,
+                }),
+              )
+            : []),
+          ...(toolMode
+            ? change.tools.map(
+                (tool): BetaRequestToolAdditionBlock => ({
+                  type: 'tool_addition',
+                  tool: { type: 'tool_reference', name: tool.name },
+                }),
+              )
+            : []),
+        ]
       if (content.length === 0) continue
       systemMessages.set(before, { role: 'system', content })
     }
