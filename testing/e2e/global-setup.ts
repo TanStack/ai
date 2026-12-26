@@ -748,9 +748,26 @@ function elevenLabsSTTMount(): Mountable {
       pathname: string,
     ): Promise<boolean> {
       if (pathname !== '/' || req.method !== 'POST') return false
-      await drainBody(req)
+      const body = await readBody(req)
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/json')
+      // Scribe sends no `spacing` items for languages without spaces.
+      if (/name="language_code"\r\n\r\nja\r\n/.test(body)) {
+        res.end(
+          JSON.stringify({
+            language_code: 'jpn',
+            language_probability: 0.99,
+            text: '今日は晴れ',
+            audio_duration_secs: 0.9,
+            words: [
+              { text: '今日', start: 0, end: 0.3, type: 'word', logprob: 0 },
+              { text: 'は', start: 0.3, end: 0.4, type: 'word', logprob: 0 },
+              { text: '晴れ', start: 0.4, end: 0.9, type: 'word', logprob: 0 },
+            ],
+          }),
+        )
+        return true
+      }
       // Scribe wire format is snake_case (the SDK converts to camelCase
       // before handing the response to user code). Each word needs a
       // `logprob` field per the SDK's runtime validation. Keep "Fender
@@ -802,7 +819,14 @@ function elevenLabsSTTMount(): Mountable {
               type: 'word',
               logprob: -0.03,
             },
-          ],
+          ].flatMap((word, index) =>
+            index === 0
+              ? [word]
+              : [
+                  { ...word, text: ' ', end: word.start, type: 'spacing' },
+                  word,
+                ],
+          ),
         }),
       )
       return true
