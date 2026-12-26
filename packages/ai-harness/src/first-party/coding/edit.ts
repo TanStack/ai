@@ -28,9 +28,9 @@ const LEVELS: ReadonlyArray<Level> = [
   },
   // Spaces and tabs at the end of each line removed.
   {
-    pieces: /([^\S\n]+(?=\n|$))|[\s\S]/g,
+    pieces: /([^\S\r\n]+(?=\r?\n|$))|[\s\S]/g,
     change: (piece) => (piece[1] ? '' : piece[0]),
-    changes: (text) => /[^\S\n](?=\n|$)/.test(text),
+    changes: (text) => /[^\S\r\n](?=\r?\n|$)/.test(text),
   },
 ]
 
