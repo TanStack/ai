@@ -1661,6 +1661,10 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     // A refusal (or unknown content part) RUN_ERROR waits for the terminal
     // event, so it can carry the usage that only that event reports.
     let pendingRunError: AdapterYieldChunk | undefined
+    // A streamed refusal opens with an empty part, which already sets
+    // pendingRunError. Its words arrive in the deltas of that part.
+    let emptyRefusalPart: { item_id: string; content_index: number } | undefined
+    let streamedRefusal = ''
 
     const providerWebSearchCalls = new Map<
       string,
@@ -2187,6 +2191,18 @@ export abstract class OpenAIBaseResponsesTextAdapter<
             runFinishedEmitted = true
             return
           }
+          if (
+            emptyRefusalPart &&
+            chunk.type === 'response.refusal.delta' &&
+            chunk.item_id === emptyRefusalPart.item_id &&
+            chunk.content_index === emptyRefusalPart.content_index
+          ) {
+            streamedRefusal += chunk.delta
+            pendingRunError = handleContentPart({
+              type: 'refusal',
+              refusal: streamedRefusal,
+            })
+          }
           continue
         }
 
@@ -2462,6 +2478,9 @@ export abstract class OpenAIBaseResponsesTextAdapter<
           // terminal event (see pendingRunError).
           if (partChunk.type === 'RUN_ERROR') {
             pendingRunError = partChunk
+            if (contentPart.type === 'refusal' && !contentPart.refusal) {
+              emptyRefusalPart = chunk
+            }
             continue
           }
           yield partChunk
