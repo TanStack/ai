@@ -48,7 +48,7 @@ describe.each(apis)(
 
     it('sets the context_overflow code and keeps the provider message', async () => {
       const error = await runError(errorResponse(400, overflowMessage))
-      expect(error).toMatchObject({ code: CONTEXT_OVERFLOW_CODE })
+      expect(error).toMatchObject({ code: CONTEXT_OVERFLOW_CODE, status: 400 })
       expect(error?.message).toContain(overflowMessage)
     })
 
@@ -59,9 +59,15 @@ describe.each(apis)(
       expect(error?.code).not.toBe(CONTEXT_OVERFLOW_CODE)
     })
 
-    it('does not set it on a rate limit', async () => {
+    it('keeps the HTTP status on a rate limit', async () => {
       const error = await runError(errorResponse(429, 'Rate limit exceeded'))
-      expect(error?.code).not.toBe(CONTEXT_OVERFLOW_CODE)
+      expect(error).toMatchObject({ code: '429', status: 429 })
+    })
+
+    it('omits the status on a validation error after HTTP 200', async () => {
+      const error = await runError(() => Response.json({}))
+      expect(error?.message).toBe('Response validation failed')
+      expect(error).not.toHaveProperty('status')
     })
   },
 )
