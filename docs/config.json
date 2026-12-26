@@ -1318,7 +1318,8 @@
         {
           "label": "Run a tool without a model",
           "to": "harness/tool-runs",
-          "addedAt": "2026-10-15"
+          "addedAt": "2026-10-15",
+          "updatedAt": "2026-12-26"
         },
         {
           "label": "Durable sessions",
