@@ -149,7 +149,9 @@ pnpm test:pr
 ```
 
 This runs the exact target set the `PR` workflow runs in CI
-(`nx affected --targets=test:sherif,test:knip,test:docs,test:eslint,test:lib,test:types,test:build,build --exclude=examples/**,testing/**`).
+(`nx affected --targets=test:sherif,test:knip,test:docs,test:kiira,test:maintainer,test:ai-review,test:oxlint,test:lib,test:types,test:smoke,test:build,build`).
+There is no `--exclude=examples/**,testing/**` carve-out: the example apps and
+`testing/` packages are included (see `CLAUDE.md` and issue #820).
 
 If you can't run `test:pr` (e.g. it's too slow on your machine), at minimum run
 each of these and confirm they're green before pushing:
@@ -157,8 +159,10 @@ each of these and confirm they're green before pushing:
 - `pnpm test:sherif` — workspace consistency
 - `pnpm test:knip` — unused dependencies
 - `pnpm test:docs` — doc link verification
-- `pnpm test:eslint` — lint
-- `pnpm test:types` — typecheck
+- `pnpm test:oxlint` — lint (oxlint, incl. type-aware)
+- `pnpm test:types` — typecheck (packages)
+- `nx run-many --targets=test:types --projects=examples/**,testing/**` —
+  typecheck the example apps + `testing/` packages
 - `pnpm test:lib` — unit tests
 - `pnpm test:build` — build artifact verification
 - `pnpm build` — build all affected packages
