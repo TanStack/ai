@@ -385,6 +385,10 @@ function handlerFor(request: Request) {
     // Each request makes a new handler, so a fixed secret keeps a signed URL
     // working on the next request.
     media: { secret: 'e2e-media-secret-of-32-bytes-or-more' },
+    // `x-harness-refused: not_found` answers a refused thread as a missing one.
+    ...(request.headers.get('x-harness-refused') === 'not_found'
+      ? { refusedThread: 'not_found' as const }
+      : {}),
   })
 }
 

@@ -39,7 +39,7 @@ Each row has one of these results:
 | Client tools                                                         | ✅ Same                                                   | 🔄 Mapped. Their schemas go to the route in the body. Read them with `clientToolsFromAISDKBody`.   |
 | Tool approvals                                                       | 🔄 Mapped to `tool-approval-request` and back to `resume` | 🔄 Mapped to a `tool-approval` interrupt. The approval `signature` goes back to the route.         |
 | Tool errors and denials                                              | ✅ Same                                                   | ✅ Same                                                                                            |
-| Steps of a tool loop                                                 | 🔄 Mapped to `start-step` / `finish-step`                 | 🔄 Mapped to `STEP_*` events, and to `step-start` parts in the history                             |
+| Steps of a tool loop | 🔄 Mapped to `start-step` / `finish-step` | 🔄 Mapped to `step-start` parts in the history. The stream sends no `STEP_*` events, so one assistant message holds every step. |
 | Files and images from the user                                       | 🔄 Mapped to content parts                                | 🔄 Mapped to file parts                                                                            |
 | Web search sources                                                   | 🔄 Mapped to `source-url` chunks                          | 🔄 Mapped to custom events                                                                         |
 | Model, response ids and token usage                                  | 🔄 Mapped to message metadata under `tanstack`            | ❌ Dropped (the AI SDK stream has none)                                                            |
@@ -90,7 +90,8 @@ Each row has one of these results:
 | Approval inside a subagent                                               | `interruptIds` on the subagent card                                      | 🧩 Grouped                                                                                                          |
 | `CUSTOM`                                                                 | Transient `data-<name>`                                                  | 🔄 Mapped. It reaches `onData`, not the message.                                                                    |
 | `MESSAGES_SNAPSHOT`, `RAW`                                               |                                                                          | ❌ Dropped                                                                                                          |
-| `STEP_*` and `*_CHUNK` shorthand events                                  |                                                                          | ❌ Dropped. `chat()` does not send them.                                                                            |
+| `STEP_STARTED` / `STEP_FINISHED` | | ❌ Dropped. Each model call already maps to `start-step` and `finish-step`. |
+| `*_CHUNK` shorthand events | | ❌ Dropped. `chat()` does not send them. |
 
 ### ⬆️ Request: AI SDK message parts to `chat()` messages
 
@@ -117,7 +118,7 @@ Each row has one of these results:
 | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `start`                                                                                |                                                                                            | 🔄 Mapped. `RUN_STARTED` is sent before the chunks. A message id on `start` is the text message id. |
 | `messageMetadata` on `start`, `message-metadata`, `finish`                             | `metadata.aiSdk` on the message, at the end of the run                                         | 🔄 Mapped                                                                              |
-| `start-step` / `finish-step`                                                           | `STEP_STARTED` / `STEP_FINISHED`                                                               | ✅ Same                                                                                |
+| `start-step` / `finish-step` | | ❌ Dropped. One assistant message holds every step. |
 | `reset-step`                                                                           |                                                                                                | ❌ Dropped                                                                             |
 | `text-start` / `text-delta` / `text-end`                                               | `TEXT_MESSAGE_START` / `CONTENT` / `END`                                                       | 🧩 Grouped. All text parts go into one assistant message.                              |
 | Text of an `Output.object` answer, with `outputSchema`                                 | `structured-output.start`, the text, then `structured-output.complete` with the checked object | 🔄 Mapped. A schema failure ends the run with `RUN_ERROR`.                             |

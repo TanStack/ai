@@ -78,15 +78,15 @@ const NDJSON_FAKE_GROK = [
 
 /** A minimal ACP agent that replies "pong" and reports the SDK's protocol version. */
 const FAKE_GROK_ACP_AGENT = `
-import { AgentSideConnection, ndJsonStream, PROTOCOL_VERSION } from ${JSON.stringify(SDK_URL)}
+import { agent, ndJsonStream, PROTOCOL_VERSION } from ${JSON.stringify(SDK_URL)}
 import { Readable, Writable } from 'node:stream'
 
 const input = Readable.toWeb(process.stdin)
 const output = Writable.toWeb(process.stdout)
 const stream = ndJsonStream(output, input)
 
-new AgentSideConnection((conn) => ({
-  async initialize() {
+agent()
+  .onRequest('initialize', () => {
     return {
       protocolVersion: PROTOCOL_VERSION,
       agentCapabilities: { loadSession: true },
@@ -95,25 +95,25 @@ new AgentSideConnection((conn) => ({
         { id: 'grok.com', name: 'grok.com', description: null },
       ],
     }
-  },
-  async authenticate() {
+  })
+  .onRequest('authenticate', () => {
     return {}
-  },
-  async newSession() {
+  })
+  .onRequest('session/new', () => {
     return { sessionId: 'sess-1' }
-  },
-  async loadSession() {
+  })
+  .onRequest('session/load', () => {
     return {}
-  },
-  async prompt(params) {
-    await conn.sessionUpdate({
+  })
+  .onRequest('session/prompt', async ({ params, client }) => {
+    await client.notify('session/update', {
       sessionId: params.sessionId,
       update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'pong' } },
     })
     return { stopReason: 'end_turn' }
-  },
-  async cancel() {},
-}), stream)
+  })
+  .onNotification('session/cancel', () => {})
+  .connect(stream)
 `
 
 const baseDir = path.join(

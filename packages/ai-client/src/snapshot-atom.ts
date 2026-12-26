@@ -112,19 +112,6 @@ export function freezeSnapshotPart<TPart extends object>(
   return frozen
 }
 
-function cached<T extends object>(
-  cache: WeakMap<object, object>,
-  value: T,
-  freeze: (value: T) => T,
-): T {
-  let frozen = cache.get(value) as T | undefined
-  if (!frozen) {
-    frozen = freeze(value)
-    cache.set(value, frozen)
-  }
-  return frozen
-}
-
 /**
  * Freeze a copy of each message and its parts. The client replaces a message
  * or a part object when it changes, so `cache` gives an unchanged message or
@@ -136,21 +123,51 @@ export function freezeSnapshotMessages<
 >(
   cache: WeakMap<object, object>,
   messages: ReadonlyArray<TMessage>,
+  prevRaw?: ReadonlyArray<TMessage>,
+  prevFrozen?: ReadonlyArray<TMessage>,
 ): ReadonlyArray<TMessage> {
-  return Object.freeze(
-    messages.map((message) =>
-      cached(cache, message, () =>
-        Object.freeze({
-          ...message,
-          parts: Object.freeze(
-            message.parts.map((part) =>
-              cached(cache, part, () => freezeSnapshotPart(part, cache)),
-            ),
-          ),
-        }),
-      ),
-    ),
-  )
+  const len = messages.length
+  const out = new Array<TMessage>(len)
+  const hasPrev =
+    prevRaw !== undefined &&
+    prevFrozen !== undefined &&
+    prevRaw.length === len &&
+    prevFrozen.length === len
+
+  for (let i = 0; i < len; i++) {
+    const message = messages[i]
+    if (!message) continue
+    if (hasPrev && prevRaw[i] === message) {
+      const prevCopy = prevFrozen[i]
+      if (prevCopy) {
+        out[i] = prevCopy
+        continue
+      }
+    }
+    let frozenMessage = cache.get(message) as TMessage | undefined
+    if (!frozenMessage) {
+      const parts = message.parts
+      const pLen = parts.length
+      const frozenParts = new Array<object>(pLen)
+      for (let j = 0; j < pLen; j++) {
+        const part = parts[j]
+        if (!part) continue
+        let frozenPart = cache.get(part)
+        if (!frozenPart) {
+          frozenPart = freezeSnapshotPart(part, cache)
+          cache.set(part, frozenPart)
+        }
+        frozenParts[j] = frozenPart
+      }
+      frozenMessage = Object.freeze({
+        ...message,
+        parts: Object.freeze(frozenParts),
+      }) as TMessage
+      cache.set(message, frozenMessage)
+    }
+    out[i] = frozenMessage
+  }
+  return Object.freeze(out)
 }
 
 /**
@@ -162,14 +179,13 @@ export function patchAtom<T extends object>(
   patch: Partial<T>,
 ): void {
   atom.set((prev) => {
-    let changed = false
-    const next = { ...prev }
+    let next: T | undefined
     for (const key of Object.keys(patch) as Array<keyof T>) {
       if (Object.is(prev[key], patch[key])) continue
+      next ??= { ...prev }
       next[key] = patch[key] as T[keyof T]
-      changed = true
     }
-    return changed ? Object.freeze(next) : prev
+    return next ? Object.freeze(next) : prev
   })
 }
 

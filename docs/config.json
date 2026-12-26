@@ -13,13 +13,13 @@
           "label": "Overview",
           "to": "getting-started/overview",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-19"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Quick Start",
           "to": "getting-started/quick-start",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-19"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Quick Start: React Native",
@@ -96,7 +96,7 @@
           "label": "Persisted subagents",
           "to": "tutorials/subagents-persisted",
           "addedAt": "2026-09-22",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Build an MCP Server",
@@ -108,13 +108,19 @@
           "label": "Computer Use",
           "to": "tutorials/computer-use",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-03"
+          "updatedAt": "2026-12-16"
+        },
+        {
+          "label": "TanDive - SkyDive with TanStack AI",
+          "to": "tutorials/tandive",
+          "addedAt": "2026-12-16",
+          "updatedAt": "2026-12-23"
         },
         {
           "label": "Sign In Without the Model",
           "to": "tutorials/computer-use-login",
           "addedAt": "2026-11-03",
-          "updatedAt": "2026-11-06"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Subscribe to MCP Events",
@@ -193,6 +199,11 @@
           "addedAt": "2026-10-21"
         },
         {
+          "label": "TanDive",
+          "to": "framework/react/examples/tandive",
+          "addedAt": "2026-12-16"
+        },
+        {
           "label": "Computer Use Login",
           "to": "framework/react/examples/computer-use-login",
           "addedAt": "2026-11-03"
@@ -249,31 +260,31 @@
           "label": "Stream Events",
           "to": "chat/stream-events",
           "addedAt": "2026-08-26",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-25"
         },
         {
           "label": "Subagents",
           "to": "chat/subagents",
           "addedAt": "2026-09-21",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-21"
         },
         {
           "label": "Subagents: Advanced",
           "to": "chat/subagents-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-21"
         },
         {
           "label": "Agentic Cycle",
           "to": "chat/agentic-cycle",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-05"
+          "updatedAt": "2026-12-21"
         },
         {
           "label": "Thinking & Reasoning",
           "to": "chat/thinking-content",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-17"
+          "updatedAt": "2026-12-26"
         },
         {
           "label": "Reasoning",
@@ -375,7 +386,7 @@
           "label": "Streaming UIs",
           "to": "structured-outputs/streaming",
           "addedAt": "2026-05-19",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Multi-Turn Chat",
@@ -387,7 +398,7 @@
           "label": "With Tools",
           "to": "structured-outputs/with-tools",
           "addedAt": "2026-05-19",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Harness Agents",
@@ -433,7 +444,7 @@
           "label": "Client Tools",
           "to": "tools/client-tools",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-21"
         },
         {
           "label": "WebMCP Tools",
@@ -451,7 +462,7 @@
           "label": "Tool Approval Flow",
           "to": "tools/tool-approval",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-03"
+          "updatedAt": "2026-12-21"
         },
         {
           "label": "Provider Tools",
@@ -493,7 +504,7 @@
           "label": "Middleware: Advanced",
           "to": "advanced/middleware-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-16"
+          "updatedAt": "2026-12-21"
         },
         {
           "label": "Built-in Middleware",
@@ -590,7 +601,7 @@
           "label": "Custom Adapters",
           "to": "ui/custom-adapters",
           "addedAt": "2026-08-26",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Highlight markdown",
@@ -796,7 +807,7 @@
           "label": "Serve Tools over HTTP",
           "to": "mcp/server",
           "addedAt": "2026-09-22",
-          "updatedAt": "2026-12-08"
+          "updatedAt": "2026-12-25"
         },
         {
           "label": "Serve Resources and Prompts",
@@ -887,7 +898,7 @@
           "label": "Advanced",
           "to": "resumable-streams/advanced",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-12-04"
+          "updatedAt": "2026-12-18"
         },
         {
           "label": "WebSockets",
@@ -923,13 +934,13 @@
           "label": "Chat Persistence: Advanced",
           "to": "persistence/chat-persistence-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "Client Persistence",
           "to": "persistence/client-persistence",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-18"
         },
         {
           "label": "Generation Persistence",
@@ -1050,7 +1061,7 @@
           "label": "Voice Creation",
           "to": "media/voice-creation",
           "addedAt": "2026-09-16",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-22"
         },
         {
           "label": "Audio Recording",
@@ -1193,7 +1204,7 @@
           "label": "Code Mode Isolate Drivers",
           "to": "code-mode/code-mode-isolates",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-07"
+          "updatedAt": "2026-12-18"
         },
         {
           "label": "Code Mode Process Isolation",
@@ -1217,30 +1228,31 @@
           "label": "Computer Use",
           "to": "computer-use/computer-use",
           "addedAt": "2026-10-20",
-          "updatedAt": "2026-12-16"
+          "updatedAt": "2026-12-23"
         },
         {
           "label": "Drivers",
           "to": "computer-use/drivers",
           "addedAt": "2026-10-20",
-          "updatedAt": "2026-11-03"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "Safety Checks",
           "to": "computer-use/safety-checks",
           "addedAt": "2026-10-20",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Custom Driver",
           "to": "computer-use/custom-driver",
           "addedAt": "2026-10-20",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "Action Resolver",
           "to": "computer-use/action-resolver",
-          "addedAt": "2026-12-16"
+          "addedAt": "2026-12-16",
+          "updatedAt": "2026-12-17"
         }
       ],
       "tab": "guides"
@@ -1277,13 +1289,13 @@
           "label": "Write a client in any language",
           "to": "harness/protocol",
           "addedAt": "2026-10-17",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-15"
         },
         {
           "label": "Access and tenants",
           "to": "harness/access",
           "addedAt": "2026-10-17",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-15"
         },
         {
           "label": "Run in the terminal",
@@ -1360,7 +1372,7 @@
           "label": "Store settings per thread",
           "to": "harness/thread-settings",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Compact a long session",
@@ -1402,7 +1414,7 @@
           "label": "Give your agent coding tools",
           "to": "harness/coding-tools",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-12-10"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Sandbox and extend the coding tools",
@@ -1508,7 +1520,8 @@
         {
           "label": "Give your agent a computer",
           "to": "harness/computer-use",
-          "addedAt": "2026-10-21"
+          "addedAt": "2026-10-21",
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Use from any MCP client",
@@ -1544,7 +1557,7 @@
           "label": "Providers",
           "to": "sandbox/providers",
           "addedAt": "2026-06-29",
-          "updatedAt": "2026-12-10"
+          "updatedAt": "2026-12-25"
         },
         {
           "label": "Harnesses",
@@ -1568,7 +1581,7 @@
           "label": "Tools",
           "to": "sandbox/tools",
           "addedAt": "2026-06-29",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-22"
         },
         {
           "label": "Policy",
@@ -1670,7 +1683,7 @@
           "label": "Providers (Advanced)",
           "to": "sandbox/providers-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-10"
+          "updatedAt": "2026-12-25"
         },
         {
           "label": "The Run Journal",
@@ -1756,7 +1769,7 @@
           "label": "Adapters",
           "to": "memory/adapters",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-11-02"
+          "updatedAt": "2026-12-23"
         },
         {
           "label": "Custom Adapter",
@@ -1906,13 +1919,13 @@
           "label": "OpenAI",
           "to": "adapters/openai",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-23"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "OpenAI: Advanced",
           "to": "adapters/openai-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-25"
         },
         {
           "label": "Anthropic",
@@ -1930,13 +1943,13 @@
           "label": "Google Gemini",
           "to": "adapters/gemini",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-11"
+          "updatedAt": "2026-12-21"
         },
         {
           "label": "Google Gemini: Advanced",
           "to": "adapters/gemini-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-11"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Google Vertex AI",
@@ -1990,7 +2003,7 @@
           "label": "ElevenLabs",
           "to": "adapters/elevenlabs",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-22"
         },
         {
           "label": "Cartesia",
@@ -2168,7 +2181,7 @@
           "label": "Community Adapters Guide",
           "to": "community-adapters/guide",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-21"
         },
         {
           "label": "Decart",
@@ -2205,6 +2218,12 @@
           "to": "community-adapters/upstash",
           "addedAt": "2026-09-29",
           "updatedAt": "2026-12-08"
+        },
+        {
+          "label": "Claude-Mem",
+          "to": "community-adapters/claude-mem",
+          "addedAt": "2026-12-22",
+          "updatedAt": "2026-12-22"
         }
       ]
     },
@@ -2215,7 +2234,7 @@
           "label": "Upgrade to 1.0",
           "to": "migration/v1",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-25"
         },
         {
           "label": "Migration Guide",
@@ -2248,13 +2267,14 @@
         {
           "label": "AI SDK bridge compatibility",
           "to": "migration/ai-sdk-compatibility",
-          "addedAt": "2026-10-23"
+          "addedAt": "2026-10-23",
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "AG-UI Client Compliance",
           "to": "migration/ag-ui-compliance",
           "addedAt": "2026-05-16",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-21"
         },
         {
           "label": "Sampling â†’ modelOptions",
@@ -2360,7 +2380,7 @@
           "label": "Event metadata",
           "to": "protocol/metadata",
           "addedAt": "2026-08-21",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-21"
         },
         {
           "label": "Custom Events Reference",

@@ -1959,6 +1959,9 @@ export class SharedLog<TState = unknown> {
   private readonly resulted = new Set<string>()
   private timer: ReturnType<typeof setTimeout> | undefined
   private scheduled = false
+  private inFlight = 0
+  /** The flush that waits for the writes in flight. */
+  private deferred: symbol | undefined
   private chain: Promise<void> = Promise.resolve()
   private failure: unknown
   /**
@@ -2473,6 +2476,7 @@ export class SharedLog<TState = unknown> {
     if (this.timer !== undefined) clearTimeout(this.timer)
     this.timer = undefined
     this.scheduled = false
+    this.deferred = undefined
     this.pendingKey = undefined
     return { batch: this.pending.splice(0), consumes: this.consumes.splice(0) }
   }
@@ -2522,25 +2526,40 @@ export class SharedLog<TState = unknown> {
     if (this.scheduled) return
     this.scheduled = true
     if (this.coalesceMs <= 0) {
-      queueMicrotask(() => void this.flush().catch(() => {}))
+      queueMicrotask(() => this.flushAfterWrites())
       return
     }
-    this.timer = setTimeout(
-      () => void this.flush().catch(() => {}),
-      this.coalesceMs,
-    )
+    this.timer = setTimeout(() => this.flushAfterWrites(), this.coalesceMs)
     // A coalescing timer must not keep a CLI or a test process alive.
     if (typeof this.timer === 'object' && 'unref' in this.timer) {
       this.timer.unref()
     }
   }
 
+  /**
+   * Append the pending events, after the writes in flight. One append then
+   * takes all that came in meanwhile, so a slow store does not fall behind.
+   */
+  private flushAfterWrites() {
+    if (this.inFlight === 0) {
+      void this.flush().catch(() => {})
+      return
+    }
+    const deferred = Symbol()
+    this.deferred = deferred
+    void this.chain.then(() => {
+      // Else another write took the events, and newer ones have their own timer.
+      if (this.deferred === deferred) void this.flush().catch(() => {})
+    })
+  }
+
   private enqueue<T>(task: () => Promise<T>) {
+    this.inFlight++
     const run = this.chain.then(task)
-    this.chain = run.then(
-      () => {},
-      () => {},
-    )
+    const settle = () => {
+      this.inFlight--
+    }
+    this.chain = run.then(settle, settle)
     return run
   }
 

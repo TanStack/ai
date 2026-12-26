@@ -49,6 +49,7 @@ import type {
   SubagentStartedEvent,
   TokenUsage,
   Tool,
+  ToolCallResultEvent,
   ToolExecutionContext,
   UIMessage,
 } from '../../../types'
@@ -315,13 +316,33 @@ function isAbortError(error: unknown, signal?: AbortSignal) {
   )
 }
 
-function stoppedEvent(subagentRunId: string) {
+export function stoppedEvent(subagentRunId: string) {
   return {
     type: SUBAGENT_ERROR,
     subagentRunId,
     message: 'Stopped',
     timestamp: Date.now(),
   } satisfies SubagentErrorEvent
+}
+
+/** The cancelled result of a call that a stopped child waits on, on the
+ * child's stream. */
+export function cancelledCallEvent(subagentRunId: string, toolCallId: string) {
+  const result = {
+    type: EventType.TOOL_CALL_RESULT,
+    messageId: toolCallId,
+    toolCallId,
+    content: JSON.stringify({ error: 'Tool execution cancelled' }),
+    role: 'tool',
+    timestamp: Date.now(),
+  } satisfies ToolCallResultEvent
+  return attributeChunk(
+    withTanstackMetadata(result, {
+      state: 'output-error',
+      toolResultOutcome: 'cancelled',
+    }),
+    subagentRunId,
+  )
 }
 
 function childThreadId(
@@ -347,23 +368,48 @@ function linkAbort(parent?: AbortSignal) {
   }
 }
 
-function orAbort<T>(promise: Promise<T>, signal?: AbortSignal) {
-  if (!signal) return promise
-  if (signal.aborted) return Promise.reject(createAbortError())
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(createAbortError())
+function createAbortRace(signal?: AbortSignal) {
+  if (!signal) {
+    return {
+      race: <T>(promise: Promise<T>) => promise,
+      dispose: () => {},
+    }
+  }
+  let onAbortCallback: (() => void) | null = null
+  let aborted = signal.aborted
+  const onAbort = () => {
+    aborted = true
+    const cb = onAbortCallback
+    onAbortCallback = null
+    cb?.()
+  }
+  if (!aborted) {
     signal.addEventListener('abort', onAbort, { once: true })
-    promise.then(
-      (value) => {
-        signal.removeEventListener('abort', onAbort)
-        resolve(value)
-      },
-      (error: unknown) => {
-        signal.removeEventListener('abort', onAbort)
-        reject(error)
-      },
-    )
-  })
+  }
+  return {
+    race<T>(promise: Promise<T>): Promise<T> {
+      if (aborted || signal.aborted) {
+        return Promise.reject(createAbortError())
+      }
+      return new Promise<T>((resolve, reject) => {
+        onAbortCallback = () => reject(createAbortError())
+        promise.then(
+          (value) => {
+            onAbortCallback = null
+            resolve(value)
+          },
+          (error: unknown) => {
+            onAbortCallback = null
+            reject(error)
+          },
+        )
+      })
+    },
+    dispose() {
+      onAbortCallback = null
+      signal.removeEventListener('abort', onAbort)
+    },
+  }
 }
 
 function agentByName(agents: ReadonlyArray<DefinedAgent>, name: string) {
@@ -798,6 +844,7 @@ export async function* spawnAgentStream(
         }
       : binding,
   )
+  const abortRace = createAbortRace(ctx.abortSignal)
   let iterator: AsyncIterator<StreamChunk> | undefined
   let finished: StreamChunk | undefined
   try {
@@ -805,9 +852,8 @@ export async function* spawnAgentStream(
       yield stoppedEvent(id)
       return
     }
-    const produced: unknown = await orAbort(
+    const produced: unknown = await abortRace.race(
       Promise.resolve(agent.run(ctx)),
-      ctx.abortSignal,
     )
     const stream = isAsyncIterable(produced)
       ? produced
@@ -836,7 +882,7 @@ export async function* spawnAgentStream(
         yield stoppedEvent(id)
         return
       }
-      const result = await orAbort(iterator.next(), ctx.abortSignal)
+      const result = await abortRace.race(iterator.next())
       if (result.done) break
       const chunk = result.value
       // Run-scoped events describe the child run. The SUBAGENT_* events carry
@@ -933,6 +979,7 @@ export async function* spawnAgentStream(
     } catch {
       // Child stream may already be closed or aborted.
     }
+    abortRace.dispose()
     link.dispose()
   }
 }

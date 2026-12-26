@@ -88,7 +88,7 @@ Later, as you need them:
 
 - `REASONING_*` and `REASONING_ENCRYPTED_VALUE`: thinking content. See [Thinking and Reasoning](./thinking-content).
 - `TEXT_MESSAGE_CHUNK`, `TOOL_CALL_CHUNK`, and `REASONING_MESSAGE_CHUNK`: other forms of START / CONTENT / END. See [Chunk events](#chunk-events).
-- `STEP_STARTED` and `STEP_FINISHED`: `stepName` only.
+- `STEP_STARTED` and `STEP_FINISHED`: one model call. See [Model call steps](#model-call-steps).
 - `CUSTOM`: `name` and `value`. See [Custom Events](../protocol/custom-events).
 - `SUBAGENT_STARTED`, `SUBAGENT_FINISHED`, and `SUBAGENT_ERROR`: a child agent. See [Subagent events](#subagent-events).
 
@@ -234,12 +234,143 @@ Other AG-UI servers can send `TEXT_MESSAGE_CHUNK`, `TOOL_CALL_CHUNK`, or `REASON
 
 The client builds the same message from both forms.
 
+### Ids of unnamed messages
+
+Some model calls send only thinking or tool calls. No text event and no `parentMessageId` names their assistant message. That message gets the id of its first reasoning message or tool call:
+
+- If another message already has that id, the new message gets `-2`, `-3`, and so on, after the id.
+- The live message and the stored message have the same id.
+- A later text event or `parentMessageId` in the same model call replaces the id.
+- The id of a redacted thinking block loses its `redacted_thinking-` prefix. See [Redacted thinking](./thinking-content#redacted-thinking).
+
+### Model call steps
+
+`chat()` puts each model call in an AG-UI step. A run with tools calls the model more than once, so it has more than one step. A run with `outputSchema` has a step for the structured-output call too.
+
+A run with one server tool sends the events in this order:
+
+```text
+RUN_STARTED
+STEP_STARTED          stepName "model-call-1"
+TOOL_CALL_START / ARGS / END
+STEP_FINISHED         finishReason "tool_calls"
+RUN_FINISHED          finishReason "tool_calls"
+TOOL_CALL_RESULT
+STEP_STARTED          stepName "model-call-2"
+TEXT_MESSAGE_START / CONTENT / END
+STEP_FINISHED         finishReason "stop"
+RUN_FINISHED          finishReason "stop"
+```
+
+The rules for the start of a run:
+
+- Every run starts with one `RUN_STARTED`, before any other event. This is also true with `outputSchema`.
+- A resumed request sends `RUN_STARTED` before the results of the calls that it answers.
+- If the adapter does not send `RUN_STARTED` first, `chat()` sends its own.
+- If the adapter sends `RUN_STARTED` first, the stream sends that one. It keeps the fields of the adapter, such as the model name in `metadata.tanstack.model`.
+
+The rules for steps:
+
+- `STEP_STARTED` comes before the first output event of a model call. A model call that fails before any output has no step.
+- A model call that fails after it sends output ends with `RUN_ERROR`. It has no `STEP_FINISHED`, so do not wait for one after an error.
+- `STEP_FINISHED` comes when the model call ends. Its `metadata.tanstack` has the `finishReason`, `model`, and `responseId` of that call.
+- The `RUN_FINISHED` of a subagent run does not end the step of the parent.
+- `chat()` owns the step boundaries. It drops `STEP_STARTED` and `STEP_FINISHED` events that an adapter sends.
+- Middleware sees the step events in `onChunk`. Each model call adds two chunks, so `chunkIndex` counts them too.
+
+`StreamProcessor` and `useChat` end the assistant message on the `STEP_FINISHED` of a model call. The text or thinking of the next model call goes into a new message. One exception: a message that holds only thinking stays open, so the thinking and text of the next call join it. A step with another name, for example one step for each node of an AG-UI graph server, does not end the message.
+
+On the server, read the result of each model call:
+
+```typescript
+import { chat } from "@tanstack/ai";
+import { openaiText } from "@tanstack/ai-openai";
+
+const stream = chat({
+  adapter: openaiText("gpt-6.1-sol"),
+  messages: [{ role: "user", content: "Hello!" }],
+  threadId: "thread-1",
+});
+
+for await (const chunk of stream) {
+  if (chunk.type === "STEP_FINISHED") {
+    const tanstack = chunk.metadata?.tanstack;
+    console.log(chunk.stepName, tanstack?.finishReason, tanstack?.model);
+  }
+}
+```
+
+On the client, the same events reach `onChunk`:
+
+```typescript
+import { useChat, fetchServerSentEvents } from "@tanstack/ai-react";
+
+const { messages } = useChat({
+  connection: fetchServerSentEvents("/api/chat"),
+  threadId: "support-chat",
+  onChunk: (chunk) => {
+    if (chunk.type === "STEP_STARTED") {
+      console.log("Model call started:", chunk.stepName);
+    }
+  },
+});
+```
+
+### Watch the messages as they change
+
+Pass `events` to `StreamProcessor` to see the messages while the chunks arrive:
+
+- `onMessagesChange` runs only when the messages change. A chunk that changes nothing does not call it, for example a loop-stopped `RUN_FINISHED` that comes a second time after a reconnect.
+- `onStreamEnd` runs one time for each run. It gets the last assistant message that the chat shows. This is also true when a `MESSAGES_SNAPSHOT` replaced the streamed messages, for example at an interrupt.
+- If the run wrote no assistant message, `onStreamEnd` does not run. For example, a blank answer is removed, so the answer of an earlier turn is last. `onStreamEnd` does not report that answer again.
+- A `MESSAGES_SNAPSHOT` that comes with no run open loads the chat, as `setMessages` does. Its stream end does not run `onStreamEnd`.
+- At the end of a run, an assistant message with only blank text is removed. A reload does not show it either. If the run failed, the message stays.
+
+On the server:
+
+```typescript
+import { chat, StreamProcessor } from "@tanstack/ai";
+import { openaiText } from "@tanstack/ai-openai";
+
+const stream = chat({
+  adapter: openaiText("gpt-6.1-sol"),
+  messages: [{ role: "user", content: "Hello!" }],
+  threadId: "thread-1",
+});
+
+const processor = new StreamProcessor({
+  events: {
+    onMessagesChange: (messages) => console.log(messages.length, "messages"),
+    onStreamEnd: (message) => console.log("Last answer:", message.id),
+  },
+});
+for await (const chunk of stream) {
+  processor.processChunk(chunk);
+}
+processor.finalizeStream();
+```
+
+On the client, `useChat` uses the same rules. `onFinish` gets the message that `onStreamEnd` reports:
+
+```typescript
+import { useChat, fetchServerSentEvents } from "@tanstack/ai-react";
+
+const { messages } = useChat({
+  connection: fetchServerSentEvents("/api/chat"),
+  threadId: "support-chat",
+  onFinish: (message) => {
+    console.log("Last answer:", message.id);
+  },
+});
+```
+
 ### Subagent events
 
 `SUBAGENT_STARTED`, `SUBAGENT_FINISHED`, and `SUBAGENT_ERROR` frame a child agent.
 
 - The events of the child carry `subagentRunId`.
 - A child that waits for an interrupt ends with `SUBAGENT_FINISHED` and `outcome: { type: 'suspended' }`.
+- If a routed child fails, each sibling that waits gets `SUBAGENT_ERROR` with the message `Stopped`. Before that, its waiting tool call, if it has one, gets a cancelled `TOOL_CALL_RESULT`. Then the run ends with `RUN_ERROR`.
 - In request messages, each message of the child carries `subagentRunId`.
 
 See [Subagents](./subagents).
@@ -386,6 +517,10 @@ You got a `RUN_ERROR` and want to know why the provider failed, or you want to s
 - If the Anthropic SDK error has no `code`, the adapter sets `code` to the status string, for example `"529"`.
 - If the SDK error has a body code, an adapter on `@tanstack/openai-base` sets `code` to that code, for example `rate_limit_exceeded`.
 - When a Mistral chat request gets a non-2xx HTTP response, the Mistral adapter sets `status`. When the response body is a JSON object or array, the `rawEvent` of the `RUN_ERROR` is that body. `errorType` is set when the body has a valid `type`, for example `rate_limited`.
+- The Gemini adapter sets `status` when the failed request's error carries one. This applies to chat, structured output, agentic video and the experimental Interactions adapter.
+  - Chat and structured output: the HTTP status, or the `code` of an error chunk in the response stream. With `httpOptions.retryOptions` set, the client throws a plain error for a failed response, so `status` is not set.
+  - Interactions and agentic video: the HTTP status, also after the client's own retries. An `error` event inside the stream sets `code`, not `status`.
+- When an Ollama chat or structured output request gets a non-2xx HTTP response, the Ollama adapter sets `status`.
 - The OpenRouter Responses adapter sets `errorType` from the `error_type` of a `response.failed` event.
 - For an AWS SDK service exception, the Bedrock Converse adapter sets `errorType` to the exception name, for example `ValidationException`, and reads `status` and `requestId` from the exception's `$metadata`. This applies to chat and to structured output.
 

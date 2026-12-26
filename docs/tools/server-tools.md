@@ -113,7 +113,7 @@ sequenceDiagram
 1. The model sends a tool call. The arguments are a JSON string.
 2. `chat()` parses the arguments and checks them against `inputSchema`.
 3. `chat()` runs your `.server()` function with the parsed input.
-4. If you set an `outputSchema`, `chat()` checks the result against it. Then it adds the result to the conversation.
+4. If you set an `outputSchema`, `chat()` checks the result against it and awaits an async validator. Then it adds the result to the conversation.
 5. The model reads the result and continues.
 
 If the tool has `needsApproval: true`, the run pauses before step 3 until the user says yes. See [Tool Approval Flow](./tool-approval).

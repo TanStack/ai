@@ -321,6 +321,86 @@ const denied = message.parts.some(
 
 Use `outcome`, not the error text. When a result is saved as a `ModelMessage`, the outcome goes in `metadata.tanstack.toolResultOutcome`, and it comes back on the UI part. The AG-UI interrupt resume path also sends the outcome and keeps the error content.
 
+### After a reload
+
+With [chat persistence](../persistence/chat-persistence), a reload shows each answered approval as the live chat showed it, for a server tool and for a client tool. The stored tool row keeps the answer, and the reload puts it back on `part.approval`:
+
+| What happened | `part.state` | `part.approval.approved` | `tool-result` part |
+| --- | --- | --- | --- |
+| The user approved, and the tool ran | `complete`, or `error` if the tool failed | `true` | The output of the tool |
+| The user denied | `error` | `false` | `outcome: 'denied'` |
+| The user cancelled | `error` | Not set | `outcome: 'cancelled'` |
+| The user answered, and no result is stored yet | `approval-responded` | `true` or `false` | None |
+
+A request can also carry the answer only in its messages, with no `resume` entry. `chat()` reads each of these as the answer of the user:
+
+- A `tool-call` part in `approval-responded` state, with `approved: true` or `false`.
+- A marked reply row, for example from a stored thread: an approval reply (`toolResultKind: 'approval'`), or a denial reply (`toolResultOutcome: 'denied'` with no error text).
+
+An approved call then runs. A denied call gets the denied result, the same as for a `resume` entry.
+
+On the server, add `withPersistence` and a `GET` to the route from step 2:
+
+```diff
++ import { reconstructChat, withPersistence } from '@tanstack/ai-persistence'
++ import { persistence } from './persistence'
+
+  const stream = chat({
+    // ...the options from step 2
+    tools: [sendEmail],
++   middleware: [withPersistence(persistence)],
+  })
+
++ export function GET(request: Request): Promise<Response> {
++   return reconstructChat(persistence, request)
++ }
+```
+
+For `./persistence`, see [Chat Persistence](../persistence/chat-persistence#2-create-the-persistence-object).
+
+On the client, load the thread with `persistence: true`, and read `part.approval`:
+
+```tsx
+// app/email-history.tsx
+import { useChat, fetchServerSentEvents } from '@tanstack/ai-react'
+import { sendEmailDef } from '../tools/definitions'
+
+export function EmailHistory() {
+  const { messages } = useChat({
+    connection: fetchServerSentEvents('/api/chat'),
+    threadId: 'support-chat',
+    persistence: true,
+    tools: [sendEmailDef],
+  })
+
+  return (
+    <ul>
+      {messages.flatMap((message) =>
+        message.parts.map((part, index) => {
+          if (
+            part.type !== 'tool-call' ||
+            part.name !== 'send_email' ||
+            !part.approval
+          ) {
+            return null
+          }
+          const { approved } = part.approval
+          let label = 'Waiting for an answer'
+          if (approved === true) label = 'Approved'
+          if (approved === false) label = 'Denied'
+          if (approved === undefined && part.state === 'error') {
+            label = 'Cancelled'
+          }
+          return <li key={`${message.id}-${index}`}>{label}</li>
+        }),
+      )}
+    </ul>
+  )
+}
+```
+
+Approve one email and deny another. Then reload the page. Each call shows the same label as before the reload.
+
 ### Tips for approval prompts
 
 - **Use approval for actions that you cannot undo.** Emails, payments, and deletes are good examples.

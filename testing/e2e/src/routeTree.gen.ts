@@ -90,6 +90,7 @@ import { Route as ApiAzureOpenaiWireRouteImport } from './routes/api.azure-opena
 import { Route as ApiBedrockConverseCacheRouteImport } from './routes/api.bedrock-converse-cache'
 import { Route as ApiBedrockConverseErrorRouteImport } from './routes/api.bedrock-converse-error'
 import { Route as ApiBedrockConverseIncompleteStreamRouteImport } from './routes/api.bedrock-converse-incomplete-stream'
+import { Route as ApiBedrockConverseStructuredOverflowRouteImport } from './routes/api.bedrock-converse-structured-overflow'
 import { Route as ApiBedrockConverseTruncatedToolCallRouteImport } from './routes/api.bedrock-converse-truncated-tool-call'
 import { Route as ApiBedrockRerankRouteImport } from './routes/api.bedrock-rerank'
 import { Route as ApiByokChatRouteImport } from './routes/api.byok-chat'
@@ -100,6 +101,7 @@ import { Route as ApiCallOwnershipWireRouteImport } from './routes/api.call-owne
 import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as ApiChatCallerAbortRouteImport } from './routes/api.chat-caller-abort'
 import { Route as ApiChatCompletionsIncompleteStreamRouteImport } from './routes/api.chat-completions-incomplete-stream'
+import { Route as ApiChatCompletionsRefusalWireRouteImport } from './routes/api.chat-completions-refusal-wire'
 import { Route as ApiChatConsumerStopRouteImport } from './routes/api.chat-consumer-stop'
 import { Route as ApiClientToolAnswerRollbackRouteImport } from './routes/api.client-tool-answer-rollback'
 import { Route as ApiClientToolResumeStoreRouteImport } from './routes/api.client-tool-resume-store'
@@ -138,6 +140,7 @@ import { Route as ApiGeminiImageGaModelsRouteImport } from './routes/api.gemini-
 import { Route as ApiGeminiInteractionsSystemPromptsWireRouteImport } from './routes/api.gemini-interactions-system-prompts-wire'
 import { Route as ApiGeminiNanoBanana3RouteImport } from './routes/api.gemini-nano-banana-3'
 import { Route as ApiGeminiNativeImageWireRouteImport } from './routes/api.gemini-native-image-wire'
+import { Route as ApiGeminiRequestErrorRouteImport } from './routes/api.gemini-request-error'
 import { Route as ApiGeminiServerToolsWireRouteImport } from './routes/api.gemini-server-tools-wire'
 import { Route as ApiGenUiTestRouteImport } from './routes/api.gen-ui-test'
 import { Route as ApiGenerationPersistenceResumeRouteImport } from './routes/api.generation-persistence-resume'
@@ -197,6 +200,7 @@ import { Route as ApiMessageIdsRouteImport } from './routes/api.message-ids'
 import { Route as ApiMidConversationChangesWireRouteImport } from './routes/api.mid-conversation-changes-wire'
 import { Route as ApiMiddlewareTestRouteImport } from './routes/api.middleware-test'
 import { Route as ApiMistralIncompleteStreamRouteImport } from './routes/api.mistral-incomplete-stream'
+import { Route as ApiMistralReasoningStructuredOutputRouteImport } from './routes/api.mistral-reasoning-structured-output'
 import { Route as ApiMistralRequestErrorRouteImport } from './routes/api.mistral-request-error'
 import { Route as ApiMistralStrictToolNullWireRouteImport } from './routes/api.mistral-strict-tool-null-wire'
 import { Route as ApiMistralSystemPromptsWireRouteImport } from './routes/api.mistral-system-prompts-wire'
@@ -206,8 +210,12 @@ import { Route as ApiMotionRouteImport } from './routes/api.motion'
 import { Route as ApiMultimodalToolResultWireRouteImport } from './routes/api.multimodal-tool-result-wire'
 import { Route as ApiNeonWireRouteImport } from './routes/api.neon-wire'
 import { Route as ApiNonStreamingRunErrorRouteImport } from './routes/api.non-streaming-run-error'
+import { Route as ApiNullableOutputWireRouteImport } from './routes/api.nullable-output-wire'
+import { Route as ApiOllamaDoneChunkContentRouteImport } from './routes/api.ollama-done-chunk-content'
 import { Route as ApiOllamaEarlyStopRouteImport } from './routes/api.ollama-early-stop'
+import { Route as ApiOllamaImageUrlRouteImport } from './routes/api.ollama-image-url'
 import { Route as ApiOllamaLengthTruncationRouteImport } from './routes/api.ollama-length-truncation'
+import { Route as ApiOllamaSummarizeHostRouteImport } from './routes/api.ollama-summarize-host'
 import { Route as ApiOpenaiApplyPatchWireRouteImport } from './routes/api.openai-apply-patch-wire'
 import { Route as ApiOpenaiCompletedResponseTextRouteImport } from './routes/api.openai-completed-response-text'
 import { Route as ApiOpenaiComputerUseWireRouteImport } from './routes/api.openai-computer-use-wire'
@@ -220,6 +228,7 @@ import { Route as ApiOpenaiShellSkillsWireRouteImport } from './routes/api.opena
 import { Route as ApiOpenaiStrictToolNullWireRouteImport } from './routes/api.openai-strict-tool-null-wire'
 import { Route as ApiOpenaiUsageDetailsRouteImport } from './routes/api.openai-usage-details'
 import { Route as ApiOpencodeEventsRouteImport } from './routes/api.opencode-events'
+import { Route as ApiOpenrouterChatRefusalWireRouteImport } from './routes/api.openrouter-chat-refusal-wire'
 import { Route as ApiOpenrouterCostRouteImport } from './routes/api.openrouter-cost'
 import { Route as ApiOpenrouterDefaultModelOptionsWireRouteImport } from './routes/api.openrouter-default-model-options-wire'
 import { Route as ApiOpenrouterEarlyEofRouteImport } from './routes/api.openrouter-early-eof'
@@ -258,6 +267,7 @@ import { Route as ApiSandboxLocalProcessExecRouteImport } from './routes/api.san
 import { Route as ApiSandboxToolHistoryRouteImport } from './routes/api.sandbox-tool-history'
 import { Route as ApiSandboxedChatToolRouteImport } from './routes/api.sandboxed-chat-tool'
 import { Route as ApiServerToolStoreWireRouteImport } from './routes/api.server-tool-store-wire'
+import { Route as ApiStrayToolCallRowWireRouteImport } from './routes/api.stray-tool-call-row-wire'
 import { Route as ApiStructuredOutputLengthWireRouteImport } from './routes/api.structured-output-length-wire'
 import { Route as ApiSubagentsTestRouteImport } from './routes/api.subagents-test'
 import { Route as ApiSummarizeRouteImport } from './routes/api.summarize'
@@ -283,6 +293,7 @@ import { Route as ApiAiSdkResumeSplatRouteImport } from './routes/api.ai-sdk-res
 import { Route as ApiAudioStreamRouteImport } from './routes/api.audio.stream'
 import { Route as ApiGeminiAbnormalFinishReasonSplatRouteImport } from './routes/api.gemini-abnormal-finish-reason.$'
 import { Route as ApiGeminiIncompleteStreamSplatRouteImport } from './routes/api.gemini-incomplete-stream.$'
+import { Route as ApiGeminiToolUseUsageSplatRouteImport } from './routes/api.gemini-tool-use-usage.$'
 import { Route as ApiHarnessHandoffSplatRouteImport } from './routes/api.harness-handoff.$'
 import { Route as ApiHarnessObservabilitySplatRouteImport } from './routes/api.harness-observability.$'
 import { Route as ApiHarnessProtocolSplatRouteImport } from './routes/api.harness-protocol.$'
@@ -717,6 +728,12 @@ const ApiBedrockConverseIncompleteStreamRoute =
     path: '/api/bedrock-converse-incomplete-stream',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiBedrockConverseStructuredOverflowRoute =
+  ApiBedrockConverseStructuredOverflowRouteImport.update({
+    id: '/api/bedrock-converse-structured-overflow',
+    path: '/api/bedrock-converse-structured-overflow',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiBedrockConverseTruncatedToolCallRoute =
   ApiBedrockConverseTruncatedToolCallRouteImport.update({
     id: '/api/bedrock-converse-truncated-tool-call',
@@ -769,6 +786,12 @@ const ApiChatCompletionsIncompleteStreamRoute =
   ApiChatCompletionsIncompleteStreamRouteImport.update({
     id: '/api/chat-completions-incomplete-stream',
     path: '/api/chat-completions-incomplete-stream',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiChatCompletionsRefusalWireRoute =
+  ApiChatCompletionsRefusalWireRouteImport.update({
+    id: '/api/chat-completions-refusal-wire',
+    path: '/api/chat-completions-refusal-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiChatConsumerStopRoute = ApiChatConsumerStopRouteImport.update({
@@ -974,6 +997,11 @@ const ApiGeminiNativeImageWireRoute =
     path: '/api/gemini-native-image-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiGeminiRequestErrorRoute = ApiGeminiRequestErrorRouteImport.update({
+  id: '/api/gemini-request-error',
+  path: '/api/gemini-request-error',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiGeminiServerToolsWireRoute =
   ApiGeminiServerToolsWireRouteImport.update({
     id: '/api/gemini-server-tools-wire',
@@ -1278,6 +1306,12 @@ const ApiMistralIncompleteStreamRoute =
     path: '/api/mistral-incomplete-stream',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiMistralReasoningStructuredOutputRoute =
+  ApiMistralReasoningStructuredOutputRouteImport.update({
+    id: '/api/mistral-reasoning-structured-output',
+    path: '/api/mistral-reasoning-structured-output',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiMistralRequestErrorRoute = ApiMistralRequestErrorRouteImport.update({
   id: '/api/mistral-request-error',
   path: '/api/mistral-request-error',
@@ -1327,9 +1361,25 @@ const ApiNonStreamingRunErrorRoute = ApiNonStreamingRunErrorRouteImport.update({
   path: '/api/non-streaming-run-error',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNullableOutputWireRoute = ApiNullableOutputWireRouteImport.update({
+  id: '/api/nullable-output-wire',
+  path: '/api/nullable-output-wire',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOllamaDoneChunkContentRoute =
+  ApiOllamaDoneChunkContentRouteImport.update({
+    id: '/api/ollama-done-chunk-content',
+    path: '/api/ollama-done-chunk-content',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiOllamaEarlyStopRoute = ApiOllamaEarlyStopRouteImport.update({
   id: '/api/ollama-early-stop',
   path: '/api/ollama-early-stop',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOllamaImageUrlRoute = ApiOllamaImageUrlRouteImport.update({
+  id: '/api/ollama-image-url',
+  path: '/api/ollama-image-url',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiOllamaLengthTruncationRoute =
@@ -1338,6 +1388,11 @@ const ApiOllamaLengthTruncationRoute =
     path: '/api/ollama-length-truncation',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiOllamaSummarizeHostRoute = ApiOllamaSummarizeHostRouteImport.update({
+  id: '/api/ollama-summarize-host',
+  path: '/api/ollama-summarize-host',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOpenaiApplyPatchWireRoute = ApiOpenaiApplyPatchWireRouteImport.update({
   id: '/api/openai-apply-patch-wire',
   path: '/api/openai-apply-patch-wire',
@@ -1405,6 +1460,12 @@ const ApiOpencodeEventsRoute = ApiOpencodeEventsRouteImport.update({
   path: '/api/opencode-events',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOpenrouterChatRefusalWireRoute =
+  ApiOpenrouterChatRefusalWireRouteImport.update({
+    id: '/api/openrouter-chat-refusal-wire',
+    path: '/api/openrouter-chat-refusal-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiOpenrouterCostRoute = ApiOpenrouterCostRouteImport.update({
   id: '/api/openrouter-cost',
   path: '/api/openrouter-cost',
@@ -1616,6 +1677,11 @@ const ApiServerToolStoreWireRoute = ApiServerToolStoreWireRouteImport.update({
   path: '/api/server-tool-store-wire',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiStrayToolCallRowWireRoute = ApiStrayToolCallRowWireRouteImport.update({
+  id: '/api/stray-tool-call-row-wire',
+  path: '/api/stray-tool-call-row-wire',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStructuredOutputLengthWireRoute =
   ApiStructuredOutputLengthWireRouteImport.update({
     id: '/api/structured-output-length-wire',
@@ -1745,6 +1811,12 @@ const ApiGeminiIncompleteStreamSplatRoute =
   ApiGeminiIncompleteStreamSplatRouteImport.update({
     id: '/api/gemini-incomplete-stream/$',
     path: '/api/gemini-incomplete-stream/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiGeminiToolUseUsageSplatRoute =
+  ApiGeminiToolUseUsageSplatRouteImport.update({
+    id: '/api/gemini-tool-use-usage/$',
+    path: '/api/gemini-tool-use-usage/$',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiHarnessHandoffSplatRoute = ApiHarnessHandoffSplatRouteImport.update({
@@ -1882,6 +1954,7 @@ export interface FileRoutesByFullPath {
   '/api/bedrock-converse-cache': typeof ApiBedrockConverseCacheRoute
   '/api/bedrock-converse-error': typeof ApiBedrockConverseErrorRoute
   '/api/bedrock-converse-incomplete-stream': typeof ApiBedrockConverseIncompleteStreamRoute
+  '/api/bedrock-converse-structured-overflow': typeof ApiBedrockConverseStructuredOverflowRoute
   '/api/bedrock-converse-truncated-tool-call': typeof ApiBedrockConverseTruncatedToolCallRoute
   '/api/bedrock-rerank': typeof ApiBedrockRerankRoute
   '/api/byok-chat': typeof ApiByokChatRoute
@@ -1892,6 +1965,7 @@ export interface FileRoutesByFullPath {
   '/api/chat': typeof ApiChatRoute
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
   '/api/chat-completions-incomplete-stream': typeof ApiChatCompletionsIncompleteStreamRoute
+  '/api/chat-completions-refusal-wire': typeof ApiChatCompletionsRefusalWireRoute
   '/api/chat-consumer-stop': typeof ApiChatConsumerStopRoute
   '/api/client-tool-answer-rollback': typeof ApiClientToolAnswerRollbackRoute
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
@@ -1930,6 +2004,7 @@ export interface FileRoutesByFullPath {
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
+  '/api/gemini-request-error': typeof ApiGeminiRequestErrorRoute
   '/api/gemini-server-tools-wire': typeof ApiGeminiServerToolsWireRoute
   '/api/gen-ui-test': typeof ApiGenUiTestRoute
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
@@ -1989,6 +2064,7 @@ export interface FileRoutesByFullPath {
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
   '/api/mistral-incomplete-stream': typeof ApiMistralIncompleteStreamRoute
+  '/api/mistral-reasoning-structured-output': typeof ApiMistralReasoningStructuredOutputRoute
   '/api/mistral-request-error': typeof ApiMistralRequestErrorRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
   '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
@@ -1998,8 +2074,12 @@ export interface FileRoutesByFullPath {
   '/api/multimodal-tool-result-wire': typeof ApiMultimodalToolResultWireRoute
   '/api/neon-wire': typeof ApiNeonWireRoute
   '/api/non-streaming-run-error': typeof ApiNonStreamingRunErrorRoute
+  '/api/nullable-output-wire': typeof ApiNullableOutputWireRoute
+  '/api/ollama-done-chunk-content': typeof ApiOllamaDoneChunkContentRoute
   '/api/ollama-early-stop': typeof ApiOllamaEarlyStopRoute
+  '/api/ollama-image-url': typeof ApiOllamaImageUrlRoute
   '/api/ollama-length-truncation': typeof ApiOllamaLengthTruncationRoute
+  '/api/ollama-summarize-host': typeof ApiOllamaSummarizeHostRoute
   '/api/openai-apply-patch-wire': typeof ApiOpenaiApplyPatchWireRoute
   '/api/openai-completed-response-text': typeof ApiOpenaiCompletedResponseTextRoute
   '/api/openai-computer-use-wire': typeof ApiOpenaiComputerUseWireRoute
@@ -2012,6 +2092,7 @@ export interface FileRoutesByFullPath {
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
   '/api/openai-usage-details': typeof ApiOpenaiUsageDetailsRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
+  '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
   '/api/openrouter-early-eof': typeof ApiOpenrouterEarlyEofRoute
@@ -2050,6 +2131,7 @@ export interface FileRoutesByFullPath {
   '/api/sandbox-tool-history': typeof ApiSandboxToolHistoryRoute
   '/api/sandboxed-chat-tool': typeof ApiSandboxedChatToolRoute
   '/api/server-tool-store-wire': typeof ApiServerToolStoreWireRoute
+  '/api/stray-tool-call-row-wire': typeof ApiStrayToolCallRowWireRoute
   '/api/structured-output-length-wire': typeof ApiStructuredOutputLengthWireRoute
   '/api/subagents-test': typeof ApiSubagentsTestRoute
   '/api/summarize': typeof ApiSummarizeRoute
@@ -2076,6 +2158,7 @@ export interface FileRoutesByFullPath {
   '/api/audio/stream': typeof ApiAudioStreamRoute
   '/api/gemini-abnormal-finish-reason/$': typeof ApiGeminiAbnormalFinishReasonSplatRoute
   '/api/gemini-incomplete-stream/$': typeof ApiGeminiIncompleteStreamSplatRoute
+  '/api/gemini-tool-use-usage/$': typeof ApiGeminiToolUseUsageSplatRoute
   '/api/harness-handoff/$': typeof ApiHarnessHandoffSplatRoute
   '/api/harness-observability/$': typeof ApiHarnessObservabilitySplatRoute
   '/api/harness-protocol/$': typeof ApiHarnessProtocolSplatRoute
@@ -2168,6 +2251,7 @@ export interface FileRoutesByTo {
   '/api/bedrock-converse-cache': typeof ApiBedrockConverseCacheRoute
   '/api/bedrock-converse-error': typeof ApiBedrockConverseErrorRoute
   '/api/bedrock-converse-incomplete-stream': typeof ApiBedrockConverseIncompleteStreamRoute
+  '/api/bedrock-converse-structured-overflow': typeof ApiBedrockConverseStructuredOverflowRoute
   '/api/bedrock-converse-truncated-tool-call': typeof ApiBedrockConverseTruncatedToolCallRoute
   '/api/bedrock-rerank': typeof ApiBedrockRerankRoute
   '/api/byok-chat': typeof ApiByokChatRoute
@@ -2178,6 +2262,7 @@ export interface FileRoutesByTo {
   '/api/chat': typeof ApiChatRoute
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
   '/api/chat-completions-incomplete-stream': typeof ApiChatCompletionsIncompleteStreamRoute
+  '/api/chat-completions-refusal-wire': typeof ApiChatCompletionsRefusalWireRoute
   '/api/chat-consumer-stop': typeof ApiChatConsumerStopRoute
   '/api/client-tool-answer-rollback': typeof ApiClientToolAnswerRollbackRoute
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
@@ -2216,6 +2301,7 @@ export interface FileRoutesByTo {
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
+  '/api/gemini-request-error': typeof ApiGeminiRequestErrorRoute
   '/api/gemini-server-tools-wire': typeof ApiGeminiServerToolsWireRoute
   '/api/gen-ui-test': typeof ApiGenUiTestRoute
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
@@ -2275,6 +2361,7 @@ export interface FileRoutesByTo {
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
   '/api/mistral-incomplete-stream': typeof ApiMistralIncompleteStreamRoute
+  '/api/mistral-reasoning-structured-output': typeof ApiMistralReasoningStructuredOutputRoute
   '/api/mistral-request-error': typeof ApiMistralRequestErrorRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
   '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
@@ -2284,8 +2371,12 @@ export interface FileRoutesByTo {
   '/api/multimodal-tool-result-wire': typeof ApiMultimodalToolResultWireRoute
   '/api/neon-wire': typeof ApiNeonWireRoute
   '/api/non-streaming-run-error': typeof ApiNonStreamingRunErrorRoute
+  '/api/nullable-output-wire': typeof ApiNullableOutputWireRoute
+  '/api/ollama-done-chunk-content': typeof ApiOllamaDoneChunkContentRoute
   '/api/ollama-early-stop': typeof ApiOllamaEarlyStopRoute
+  '/api/ollama-image-url': typeof ApiOllamaImageUrlRoute
   '/api/ollama-length-truncation': typeof ApiOllamaLengthTruncationRoute
+  '/api/ollama-summarize-host': typeof ApiOllamaSummarizeHostRoute
   '/api/openai-apply-patch-wire': typeof ApiOpenaiApplyPatchWireRoute
   '/api/openai-completed-response-text': typeof ApiOpenaiCompletedResponseTextRoute
   '/api/openai-computer-use-wire': typeof ApiOpenaiComputerUseWireRoute
@@ -2298,6 +2389,7 @@ export interface FileRoutesByTo {
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
   '/api/openai-usage-details': typeof ApiOpenaiUsageDetailsRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
+  '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
   '/api/openrouter-early-eof': typeof ApiOpenrouterEarlyEofRoute
@@ -2336,6 +2428,7 @@ export interface FileRoutesByTo {
   '/api/sandbox-tool-history': typeof ApiSandboxToolHistoryRoute
   '/api/sandboxed-chat-tool': typeof ApiSandboxedChatToolRoute
   '/api/server-tool-store-wire': typeof ApiServerToolStoreWireRoute
+  '/api/stray-tool-call-row-wire': typeof ApiStrayToolCallRowWireRoute
   '/api/structured-output-length-wire': typeof ApiStructuredOutputLengthWireRoute
   '/api/subagents-test': typeof ApiSubagentsTestRoute
   '/api/summarize': typeof ApiSummarizeRoute
@@ -2362,6 +2455,7 @@ export interface FileRoutesByTo {
   '/api/audio/stream': typeof ApiAudioStreamRoute
   '/api/gemini-abnormal-finish-reason/$': typeof ApiGeminiAbnormalFinishReasonSplatRoute
   '/api/gemini-incomplete-stream/$': typeof ApiGeminiIncompleteStreamSplatRoute
+  '/api/gemini-tool-use-usage/$': typeof ApiGeminiToolUseUsageSplatRoute
   '/api/harness-handoff/$': typeof ApiHarnessHandoffSplatRoute
   '/api/harness-observability/$': typeof ApiHarnessObservabilitySplatRoute
   '/api/harness-protocol/$': typeof ApiHarnessProtocolSplatRoute
@@ -2455,6 +2549,7 @@ export interface FileRoutesById {
   '/api/bedrock-converse-cache': typeof ApiBedrockConverseCacheRoute
   '/api/bedrock-converse-error': typeof ApiBedrockConverseErrorRoute
   '/api/bedrock-converse-incomplete-stream': typeof ApiBedrockConverseIncompleteStreamRoute
+  '/api/bedrock-converse-structured-overflow': typeof ApiBedrockConverseStructuredOverflowRoute
   '/api/bedrock-converse-truncated-tool-call': typeof ApiBedrockConverseTruncatedToolCallRoute
   '/api/bedrock-rerank': typeof ApiBedrockRerankRoute
   '/api/byok-chat': typeof ApiByokChatRoute
@@ -2465,6 +2560,7 @@ export interface FileRoutesById {
   '/api/chat': typeof ApiChatRoute
   '/api/chat-caller-abort': typeof ApiChatCallerAbortRoute
   '/api/chat-completions-incomplete-stream': typeof ApiChatCompletionsIncompleteStreamRoute
+  '/api/chat-completions-refusal-wire': typeof ApiChatCompletionsRefusalWireRoute
   '/api/chat-consumer-stop': typeof ApiChatConsumerStopRoute
   '/api/client-tool-answer-rollback': typeof ApiClientToolAnswerRollbackRoute
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
@@ -2503,6 +2599,7 @@ export interface FileRoutesById {
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
+  '/api/gemini-request-error': typeof ApiGeminiRequestErrorRoute
   '/api/gemini-server-tools-wire': typeof ApiGeminiServerToolsWireRoute
   '/api/gen-ui-test': typeof ApiGenUiTestRoute
   '/api/generation-persistence-resume': typeof ApiGenerationPersistenceResumeRoute
@@ -2562,6 +2659,7 @@ export interface FileRoutesById {
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
   '/api/mistral-incomplete-stream': typeof ApiMistralIncompleteStreamRoute
+  '/api/mistral-reasoning-structured-output': typeof ApiMistralReasoningStructuredOutputRoute
   '/api/mistral-request-error': typeof ApiMistralRequestErrorRoute
   '/api/mistral-strict-tool-null-wire': typeof ApiMistralStrictToolNullWireRoute
   '/api/mistral-system-prompts-wire': typeof ApiMistralSystemPromptsWireRoute
@@ -2571,8 +2669,12 @@ export interface FileRoutesById {
   '/api/multimodal-tool-result-wire': typeof ApiMultimodalToolResultWireRoute
   '/api/neon-wire': typeof ApiNeonWireRoute
   '/api/non-streaming-run-error': typeof ApiNonStreamingRunErrorRoute
+  '/api/nullable-output-wire': typeof ApiNullableOutputWireRoute
+  '/api/ollama-done-chunk-content': typeof ApiOllamaDoneChunkContentRoute
   '/api/ollama-early-stop': typeof ApiOllamaEarlyStopRoute
+  '/api/ollama-image-url': typeof ApiOllamaImageUrlRoute
   '/api/ollama-length-truncation': typeof ApiOllamaLengthTruncationRoute
+  '/api/ollama-summarize-host': typeof ApiOllamaSummarizeHostRoute
   '/api/openai-apply-patch-wire': typeof ApiOpenaiApplyPatchWireRoute
   '/api/openai-completed-response-text': typeof ApiOpenaiCompletedResponseTextRoute
   '/api/openai-computer-use-wire': typeof ApiOpenaiComputerUseWireRoute
@@ -2585,6 +2687,7 @@ export interface FileRoutesById {
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
   '/api/openai-usage-details': typeof ApiOpenaiUsageDetailsRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
+  '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
   '/api/openrouter-early-eof': typeof ApiOpenrouterEarlyEofRoute
@@ -2623,6 +2726,7 @@ export interface FileRoutesById {
   '/api/sandbox-tool-history': typeof ApiSandboxToolHistoryRoute
   '/api/sandboxed-chat-tool': typeof ApiSandboxedChatToolRoute
   '/api/server-tool-store-wire': typeof ApiServerToolStoreWireRoute
+  '/api/stray-tool-call-row-wire': typeof ApiStrayToolCallRowWireRoute
   '/api/structured-output-length-wire': typeof ApiStructuredOutputLengthWireRoute
   '/api/subagents-test': typeof ApiSubagentsTestRoute
   '/api/summarize': typeof ApiSummarizeRoute
@@ -2649,6 +2753,7 @@ export interface FileRoutesById {
   '/api/audio/stream': typeof ApiAudioStreamRoute
   '/api/gemini-abnormal-finish-reason/$': typeof ApiGeminiAbnormalFinishReasonSplatRoute
   '/api/gemini-incomplete-stream/$': typeof ApiGeminiIncompleteStreamSplatRoute
+  '/api/gemini-tool-use-usage/$': typeof ApiGeminiToolUseUsageSplatRoute
   '/api/harness-handoff/$': typeof ApiHarnessHandoffSplatRoute
   '/api/harness-observability/$': typeof ApiHarnessObservabilitySplatRoute
   '/api/harness-protocol/$': typeof ApiHarnessProtocolSplatRoute
@@ -2743,6 +2848,7 @@ export interface FileRouteTypes {
     | '/api/bedrock-converse-cache'
     | '/api/bedrock-converse-error'
     | '/api/bedrock-converse-incomplete-stream'
+    | '/api/bedrock-converse-structured-overflow'
     | '/api/bedrock-converse-truncated-tool-call'
     | '/api/bedrock-rerank'
     | '/api/byok-chat'
@@ -2753,6 +2859,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/chat-caller-abort'
     | '/api/chat-completions-incomplete-stream'
+    | '/api/chat-completions-refusal-wire'
     | '/api/chat-consumer-stop'
     | '/api/client-tool-answer-rollback'
     | '/api/client-tool-resume-store'
@@ -2791,6 +2898,7 @@ export interface FileRouteTypes {
     | '/api/gemini-interactions-system-prompts-wire'
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
+    | '/api/gemini-request-error'
     | '/api/gemini-server-tools-wire'
     | '/api/gen-ui-test'
     | '/api/generation-persistence-resume'
@@ -2850,6 +2958,7 @@ export interface FileRouteTypes {
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
     | '/api/mistral-incomplete-stream'
+    | '/api/mistral-reasoning-structured-output'
     | '/api/mistral-request-error'
     | '/api/mistral-strict-tool-null-wire'
     | '/api/mistral-system-prompts-wire'
@@ -2859,8 +2968,12 @@ export interface FileRouteTypes {
     | '/api/multimodal-tool-result-wire'
     | '/api/neon-wire'
     | '/api/non-streaming-run-error'
+    | '/api/nullable-output-wire'
+    | '/api/ollama-done-chunk-content'
     | '/api/ollama-early-stop'
+    | '/api/ollama-image-url'
     | '/api/ollama-length-truncation'
+    | '/api/ollama-summarize-host'
     | '/api/openai-apply-patch-wire'
     | '/api/openai-completed-response-text'
     | '/api/openai-computer-use-wire'
@@ -2873,6 +2986,7 @@ export interface FileRouteTypes {
     | '/api/openai-strict-tool-null-wire'
     | '/api/openai-usage-details'
     | '/api/opencode-events'
+    | '/api/openrouter-chat-refusal-wire'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
     | '/api/openrouter-early-eof'
@@ -2911,6 +3025,7 @@ export interface FileRouteTypes {
     | '/api/sandbox-tool-history'
     | '/api/sandboxed-chat-tool'
     | '/api/server-tool-store-wire'
+    | '/api/stray-tool-call-row-wire'
     | '/api/structured-output-length-wire'
     | '/api/subagents-test'
     | '/api/summarize'
@@ -2937,6 +3052,7 @@ export interface FileRouteTypes {
     | '/api/audio/stream'
     | '/api/gemini-abnormal-finish-reason/$'
     | '/api/gemini-incomplete-stream/$'
+    | '/api/gemini-tool-use-usage/$'
     | '/api/harness-handoff/$'
     | '/api/harness-observability/$'
     | '/api/harness-protocol/$'
@@ -3029,6 +3145,7 @@ export interface FileRouteTypes {
     | '/api/bedrock-converse-cache'
     | '/api/bedrock-converse-error'
     | '/api/bedrock-converse-incomplete-stream'
+    | '/api/bedrock-converse-structured-overflow'
     | '/api/bedrock-converse-truncated-tool-call'
     | '/api/bedrock-rerank'
     | '/api/byok-chat'
@@ -3039,6 +3156,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/chat-caller-abort'
     | '/api/chat-completions-incomplete-stream'
+    | '/api/chat-completions-refusal-wire'
     | '/api/chat-consumer-stop'
     | '/api/client-tool-answer-rollback'
     | '/api/client-tool-resume-store'
@@ -3077,6 +3195,7 @@ export interface FileRouteTypes {
     | '/api/gemini-interactions-system-prompts-wire'
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
+    | '/api/gemini-request-error'
     | '/api/gemini-server-tools-wire'
     | '/api/gen-ui-test'
     | '/api/generation-persistence-resume'
@@ -3136,6 +3255,7 @@ export interface FileRouteTypes {
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
     | '/api/mistral-incomplete-stream'
+    | '/api/mistral-reasoning-structured-output'
     | '/api/mistral-request-error'
     | '/api/mistral-strict-tool-null-wire'
     | '/api/mistral-system-prompts-wire'
@@ -3145,8 +3265,12 @@ export interface FileRouteTypes {
     | '/api/multimodal-tool-result-wire'
     | '/api/neon-wire'
     | '/api/non-streaming-run-error'
+    | '/api/nullable-output-wire'
+    | '/api/ollama-done-chunk-content'
     | '/api/ollama-early-stop'
+    | '/api/ollama-image-url'
     | '/api/ollama-length-truncation'
+    | '/api/ollama-summarize-host'
     | '/api/openai-apply-patch-wire'
     | '/api/openai-completed-response-text'
     | '/api/openai-computer-use-wire'
@@ -3159,6 +3283,7 @@ export interface FileRouteTypes {
     | '/api/openai-strict-tool-null-wire'
     | '/api/openai-usage-details'
     | '/api/opencode-events'
+    | '/api/openrouter-chat-refusal-wire'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
     | '/api/openrouter-early-eof'
@@ -3197,6 +3322,7 @@ export interface FileRouteTypes {
     | '/api/sandbox-tool-history'
     | '/api/sandboxed-chat-tool'
     | '/api/server-tool-store-wire'
+    | '/api/stray-tool-call-row-wire'
     | '/api/structured-output-length-wire'
     | '/api/subagents-test'
     | '/api/summarize'
@@ -3223,6 +3349,7 @@ export interface FileRouteTypes {
     | '/api/audio/stream'
     | '/api/gemini-abnormal-finish-reason/$'
     | '/api/gemini-incomplete-stream/$'
+    | '/api/gemini-tool-use-usage/$'
     | '/api/harness-handoff/$'
     | '/api/harness-observability/$'
     | '/api/harness-protocol/$'
@@ -3315,6 +3442,7 @@ export interface FileRouteTypes {
     | '/api/bedrock-converse-cache'
     | '/api/bedrock-converse-error'
     | '/api/bedrock-converse-incomplete-stream'
+    | '/api/bedrock-converse-structured-overflow'
     | '/api/bedrock-converse-truncated-tool-call'
     | '/api/bedrock-rerank'
     | '/api/byok-chat'
@@ -3325,6 +3453,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/chat-caller-abort'
     | '/api/chat-completions-incomplete-stream'
+    | '/api/chat-completions-refusal-wire'
     | '/api/chat-consumer-stop'
     | '/api/client-tool-answer-rollback'
     | '/api/client-tool-resume-store'
@@ -3363,6 +3492,7 @@ export interface FileRouteTypes {
     | '/api/gemini-interactions-system-prompts-wire'
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
+    | '/api/gemini-request-error'
     | '/api/gemini-server-tools-wire'
     | '/api/gen-ui-test'
     | '/api/generation-persistence-resume'
@@ -3422,6 +3552,7 @@ export interface FileRouteTypes {
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
     | '/api/mistral-incomplete-stream'
+    | '/api/mistral-reasoning-structured-output'
     | '/api/mistral-request-error'
     | '/api/mistral-strict-tool-null-wire'
     | '/api/mistral-system-prompts-wire'
@@ -3431,8 +3562,12 @@ export interface FileRouteTypes {
     | '/api/multimodal-tool-result-wire'
     | '/api/neon-wire'
     | '/api/non-streaming-run-error'
+    | '/api/nullable-output-wire'
+    | '/api/ollama-done-chunk-content'
     | '/api/ollama-early-stop'
+    | '/api/ollama-image-url'
     | '/api/ollama-length-truncation'
+    | '/api/ollama-summarize-host'
     | '/api/openai-apply-patch-wire'
     | '/api/openai-completed-response-text'
     | '/api/openai-computer-use-wire'
@@ -3445,6 +3580,7 @@ export interface FileRouteTypes {
     | '/api/openai-strict-tool-null-wire'
     | '/api/openai-usage-details'
     | '/api/opencode-events'
+    | '/api/openrouter-chat-refusal-wire'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
     | '/api/openrouter-early-eof'
@@ -3483,6 +3619,7 @@ export interface FileRouteTypes {
     | '/api/sandbox-tool-history'
     | '/api/sandboxed-chat-tool'
     | '/api/server-tool-store-wire'
+    | '/api/stray-tool-call-row-wire'
     | '/api/structured-output-length-wire'
     | '/api/subagents-test'
     | '/api/summarize'
@@ -3509,6 +3646,7 @@ export interface FileRouteTypes {
     | '/api/audio/stream'
     | '/api/gemini-abnormal-finish-reason/$'
     | '/api/gemini-incomplete-stream/$'
+    | '/api/gemini-tool-use-usage/$'
     | '/api/harness-handoff/$'
     | '/api/harness-observability/$'
     | '/api/harness-protocol/$'
@@ -3602,6 +3740,7 @@ export interface RootRouteChildren {
   ApiBedrockConverseCacheRoute: typeof ApiBedrockConverseCacheRoute
   ApiBedrockConverseErrorRoute: typeof ApiBedrockConverseErrorRoute
   ApiBedrockConverseIncompleteStreamRoute: typeof ApiBedrockConverseIncompleteStreamRoute
+  ApiBedrockConverseStructuredOverflowRoute: typeof ApiBedrockConverseStructuredOverflowRoute
   ApiBedrockConverseTruncatedToolCallRoute: typeof ApiBedrockConverseTruncatedToolCallRoute
   ApiBedrockRerankRoute: typeof ApiBedrockRerankRoute
   ApiByokChatRoute: typeof ApiByokChatRoute
@@ -3612,6 +3751,7 @@ export interface RootRouteChildren {
   ApiChatRoute: typeof ApiChatRoute
   ApiChatCallerAbortRoute: typeof ApiChatCallerAbortRoute
   ApiChatCompletionsIncompleteStreamRoute: typeof ApiChatCompletionsIncompleteStreamRoute
+  ApiChatCompletionsRefusalWireRoute: typeof ApiChatCompletionsRefusalWireRoute
   ApiChatConsumerStopRoute: typeof ApiChatConsumerStopRoute
   ApiClientToolAnswerRollbackRoute: typeof ApiClientToolAnswerRollbackRoute
   ApiClientToolResumeStoreRoute: typeof ApiClientToolResumeStoreRoute
@@ -3650,6 +3790,7 @@ export interface RootRouteChildren {
   ApiGeminiInteractionsSystemPromptsWireRoute: typeof ApiGeminiInteractionsSystemPromptsWireRoute
   ApiGeminiNanoBanana3Route: typeof ApiGeminiNanoBanana3Route
   ApiGeminiNativeImageWireRoute: typeof ApiGeminiNativeImageWireRoute
+  ApiGeminiRequestErrorRoute: typeof ApiGeminiRequestErrorRoute
   ApiGeminiServerToolsWireRoute: typeof ApiGeminiServerToolsWireRoute
   ApiGenUiTestRoute: typeof ApiGenUiTestRoute
   ApiGenerationPersistenceResumeRoute: typeof ApiGenerationPersistenceResumeRoute
@@ -3709,6 +3850,7 @@ export interface RootRouteChildren {
   ApiMidConversationChangesWireRoute: typeof ApiMidConversationChangesWireRoute
   ApiMiddlewareTestRoute: typeof ApiMiddlewareTestRoute
   ApiMistralIncompleteStreamRoute: typeof ApiMistralIncompleteStreamRoute
+  ApiMistralReasoningStructuredOutputRoute: typeof ApiMistralReasoningStructuredOutputRoute
   ApiMistralRequestErrorRoute: typeof ApiMistralRequestErrorRoute
   ApiMistralStrictToolNullWireRoute: typeof ApiMistralStrictToolNullWireRoute
   ApiMistralSystemPromptsWireRoute: typeof ApiMistralSystemPromptsWireRoute
@@ -3718,8 +3860,12 @@ export interface RootRouteChildren {
   ApiMultimodalToolResultWireRoute: typeof ApiMultimodalToolResultWireRoute
   ApiNeonWireRoute: typeof ApiNeonWireRoute
   ApiNonStreamingRunErrorRoute: typeof ApiNonStreamingRunErrorRoute
+  ApiNullableOutputWireRoute: typeof ApiNullableOutputWireRoute
+  ApiOllamaDoneChunkContentRoute: typeof ApiOllamaDoneChunkContentRoute
   ApiOllamaEarlyStopRoute: typeof ApiOllamaEarlyStopRoute
+  ApiOllamaImageUrlRoute: typeof ApiOllamaImageUrlRoute
   ApiOllamaLengthTruncationRoute: typeof ApiOllamaLengthTruncationRoute
+  ApiOllamaSummarizeHostRoute: typeof ApiOllamaSummarizeHostRoute
   ApiOpenaiApplyPatchWireRoute: typeof ApiOpenaiApplyPatchWireRoute
   ApiOpenaiCompletedResponseTextRoute: typeof ApiOpenaiCompletedResponseTextRoute
   ApiOpenaiComputerUseWireRoute: typeof ApiOpenaiComputerUseWireRoute
@@ -3732,6 +3878,7 @@ export interface RootRouteChildren {
   ApiOpenaiStrictToolNullWireRoute: typeof ApiOpenaiStrictToolNullWireRoute
   ApiOpenaiUsageDetailsRoute: typeof ApiOpenaiUsageDetailsRoute
   ApiOpencodeEventsRoute: typeof ApiOpencodeEventsRoute
+  ApiOpenrouterChatRefusalWireRoute: typeof ApiOpenrouterChatRefusalWireRoute
   ApiOpenrouterCostRoute: typeof ApiOpenrouterCostRoute
   ApiOpenrouterDefaultModelOptionsWireRoute: typeof ApiOpenrouterDefaultModelOptionsWireRoute
   ApiOpenrouterEarlyEofRoute: typeof ApiOpenrouterEarlyEofRoute
@@ -3770,6 +3917,7 @@ export interface RootRouteChildren {
   ApiSandboxToolHistoryRoute: typeof ApiSandboxToolHistoryRoute
   ApiSandboxedChatToolRoute: typeof ApiSandboxedChatToolRoute
   ApiServerToolStoreWireRoute: typeof ApiServerToolStoreWireRoute
+  ApiStrayToolCallRowWireRoute: typeof ApiStrayToolCallRowWireRoute
   ApiStructuredOutputLengthWireRoute: typeof ApiStructuredOutputLengthWireRoute
   ApiSubagentsTestRoute: typeof ApiSubagentsTestRoute
   ApiSummarizeRoute: typeof ApiSummarizeRoute
@@ -3795,6 +3943,7 @@ export interface RootRouteChildren {
   ApiAiSdkResumeSplatRoute: typeof ApiAiSdkResumeSplatRoute
   ApiGeminiAbnormalFinishReasonSplatRoute: typeof ApiGeminiAbnormalFinishReasonSplatRoute
   ApiGeminiIncompleteStreamSplatRoute: typeof ApiGeminiIncompleteStreamSplatRoute
+  ApiGeminiToolUseUsageSplatRoute: typeof ApiGeminiToolUseUsageSplatRoute
   ApiHarnessHandoffSplatRoute: typeof ApiHarnessHandoffSplatRoute
   ApiHarnessObservabilitySplatRoute: typeof ApiHarnessObservabilitySplatRoute
   ApiHarnessProtocolSplatRoute: typeof ApiHarnessProtocolSplatRoute
@@ -4372,6 +4521,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBedrockConverseIncompleteStreamRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/bedrock-converse-structured-overflow': {
+      id: '/api/bedrock-converse-structured-overflow'
+      path: '/api/bedrock-converse-structured-overflow'
+      fullPath: '/api/bedrock-converse-structured-overflow'
+      preLoaderRoute: typeof ApiBedrockConverseStructuredOverflowRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/bedrock-converse-truncated-tool-call': {
       id: '/api/bedrock-converse-truncated-tool-call'
       path: '/api/bedrock-converse-truncated-tool-call'
@@ -4440,6 +4596,13 @@ declare module '@tanstack/react-router' {
       path: '/api/chat-completions-incomplete-stream'
       fullPath: '/api/chat-completions-incomplete-stream'
       preLoaderRoute: typeof ApiChatCompletionsIncompleteStreamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/chat-completions-refusal-wire': {
+      id: '/api/chat-completions-refusal-wire'
+      path: '/api/chat-completions-refusal-wire'
+      fullPath: '/api/chat-completions-refusal-wire'
+      preLoaderRoute: typeof ApiChatCompletionsRefusalWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/chat-consumer-stop': {
@@ -4706,6 +4869,13 @@ declare module '@tanstack/react-router' {
       path: '/api/gemini-native-image-wire'
       fullPath: '/api/gemini-native-image-wire'
       preLoaderRoute: typeof ApiGeminiNativeImageWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gemini-request-error': {
+      id: '/api/gemini-request-error'
+      path: '/api/gemini-request-error'
+      fullPath: '/api/gemini-request-error'
+      preLoaderRoute: typeof ApiGeminiRequestErrorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/gemini-server-tools-wire': {
@@ -5121,6 +5291,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMistralIncompleteStreamRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mistral-reasoning-structured-output': {
+      id: '/api/mistral-reasoning-structured-output'
+      path: '/api/mistral-reasoning-structured-output'
+      fullPath: '/api/mistral-reasoning-structured-output'
+      preLoaderRoute: typeof ApiMistralReasoningStructuredOutputRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/mistral-request-error': {
       id: '/api/mistral-request-error'
       path: '/api/mistral-request-error'
@@ -5184,6 +5361,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNonStreamingRunErrorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/nullable-output-wire': {
+      id: '/api/nullable-output-wire'
+      path: '/api/nullable-output-wire'
+      fullPath: '/api/nullable-output-wire'
+      preLoaderRoute: typeof ApiNullableOutputWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ollama-done-chunk-content': {
+      id: '/api/ollama-done-chunk-content'
+      path: '/api/ollama-done-chunk-content'
+      fullPath: '/api/ollama-done-chunk-content'
+      preLoaderRoute: typeof ApiOllamaDoneChunkContentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ollama-early-stop': {
       id: '/api/ollama-early-stop'
       path: '/api/ollama-early-stop'
@@ -5191,11 +5382,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOllamaEarlyStopRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ollama-image-url': {
+      id: '/api/ollama-image-url'
+      path: '/api/ollama-image-url'
+      fullPath: '/api/ollama-image-url'
+      preLoaderRoute: typeof ApiOllamaImageUrlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ollama-length-truncation': {
       id: '/api/ollama-length-truncation'
       path: '/api/ollama-length-truncation'
       fullPath: '/api/ollama-length-truncation'
       preLoaderRoute: typeof ApiOllamaLengthTruncationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ollama-summarize-host': {
+      id: '/api/ollama-summarize-host'
+      path: '/api/ollama-summarize-host'
+      fullPath: '/api/ollama-summarize-host'
+      preLoaderRoute: typeof ApiOllamaSummarizeHostRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/openai-apply-patch-wire': {
@@ -5280,6 +5485,13 @@ declare module '@tanstack/react-router' {
       path: '/api/opencode-events'
       fullPath: '/api/opencode-events'
       preLoaderRoute: typeof ApiOpencodeEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/openrouter-chat-refusal-wire': {
+      id: '/api/openrouter-chat-refusal-wire'
+      path: '/api/openrouter-chat-refusal-wire'
+      fullPath: '/api/openrouter-chat-refusal-wire'
+      preLoaderRoute: typeof ApiOpenrouterChatRefusalWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/openrouter-cost': {
@@ -5548,6 +5760,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiServerToolStoreWireRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/stray-tool-call-row-wire': {
+      id: '/api/stray-tool-call-row-wire'
+      path: '/api/stray-tool-call-row-wire'
+      fullPath: '/api/stray-tool-call-row-wire'
+      preLoaderRoute: typeof ApiStrayToolCallRowWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/structured-output-length-wire': {
       id: '/api/structured-output-length-wire'
       path: '/api/structured-output-length-wire'
@@ -5721,6 +5940,13 @@ declare module '@tanstack/react-router' {
       path: '/api/gemini-incomplete-stream/$'
       fullPath: '/api/gemini-incomplete-stream/$'
       preLoaderRoute: typeof ApiGeminiIncompleteStreamSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gemini-tool-use-usage/$': {
+      id: '/api/gemini-tool-use-usage/$'
+      path: '/api/gemini-tool-use-usage/$'
+      fullPath: '/api/gemini-tool-use-usage/$'
+      preLoaderRoute: typeof ApiGeminiToolUseUsageSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/harness-handoff/$': {
@@ -5940,6 +6166,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBedrockConverseErrorRoute: ApiBedrockConverseErrorRoute,
   ApiBedrockConverseIncompleteStreamRoute:
     ApiBedrockConverseIncompleteStreamRoute,
+  ApiBedrockConverseStructuredOverflowRoute:
+    ApiBedrockConverseStructuredOverflowRoute,
   ApiBedrockConverseTruncatedToolCallRoute:
     ApiBedrockConverseTruncatedToolCallRoute,
   ApiBedrockRerankRoute: ApiBedrockRerankRoute,
@@ -5953,6 +6181,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatCallerAbortRoute: ApiChatCallerAbortRoute,
   ApiChatCompletionsIncompleteStreamRoute:
     ApiChatCompletionsIncompleteStreamRoute,
+  ApiChatCompletionsRefusalWireRoute: ApiChatCompletionsRefusalWireRoute,
   ApiChatConsumerStopRoute: ApiChatConsumerStopRoute,
   ApiClientToolAnswerRollbackRoute: ApiClientToolAnswerRollbackRoute,
   ApiClientToolResumeStoreRoute: ApiClientToolResumeStoreRoute,
@@ -5992,6 +6221,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiGeminiInteractionsSystemPromptsWireRoute,
   ApiGeminiNanoBanana3Route: ApiGeminiNanoBanana3Route,
   ApiGeminiNativeImageWireRoute: ApiGeminiNativeImageWireRoute,
+  ApiGeminiRequestErrorRoute: ApiGeminiRequestErrorRoute,
   ApiGeminiServerToolsWireRoute: ApiGeminiServerToolsWireRoute,
   ApiGenUiTestRoute: ApiGenUiTestRoute,
   ApiGenerationPersistenceResumeRoute: ApiGenerationPersistenceResumeRoute,
@@ -6051,6 +6281,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMidConversationChangesWireRoute: ApiMidConversationChangesWireRoute,
   ApiMiddlewareTestRoute: ApiMiddlewareTestRoute,
   ApiMistralIncompleteStreamRoute: ApiMistralIncompleteStreamRoute,
+  ApiMistralReasoningStructuredOutputRoute:
+    ApiMistralReasoningStructuredOutputRoute,
   ApiMistralRequestErrorRoute: ApiMistralRequestErrorRoute,
   ApiMistralStrictToolNullWireRoute: ApiMistralStrictToolNullWireRoute,
   ApiMistralSystemPromptsWireRoute: ApiMistralSystemPromptsWireRoute,
@@ -6060,8 +6292,12 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMultimodalToolResultWireRoute: ApiMultimodalToolResultWireRoute,
   ApiNeonWireRoute: ApiNeonWireRoute,
   ApiNonStreamingRunErrorRoute: ApiNonStreamingRunErrorRoute,
+  ApiNullableOutputWireRoute: ApiNullableOutputWireRoute,
+  ApiOllamaDoneChunkContentRoute: ApiOllamaDoneChunkContentRoute,
   ApiOllamaEarlyStopRoute: ApiOllamaEarlyStopRoute,
+  ApiOllamaImageUrlRoute: ApiOllamaImageUrlRoute,
   ApiOllamaLengthTruncationRoute: ApiOllamaLengthTruncationRoute,
+  ApiOllamaSummarizeHostRoute: ApiOllamaSummarizeHostRoute,
   ApiOpenaiApplyPatchWireRoute: ApiOpenaiApplyPatchWireRoute,
   ApiOpenaiCompletedResponseTextRoute: ApiOpenaiCompletedResponseTextRoute,
   ApiOpenaiComputerUseWireRoute: ApiOpenaiComputerUseWireRoute,
@@ -6075,6 +6311,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOpenaiStrictToolNullWireRoute: ApiOpenaiStrictToolNullWireRoute,
   ApiOpenaiUsageDetailsRoute: ApiOpenaiUsageDetailsRoute,
   ApiOpencodeEventsRoute: ApiOpencodeEventsRoute,
+  ApiOpenrouterChatRefusalWireRoute: ApiOpenrouterChatRefusalWireRoute,
   ApiOpenrouterCostRoute: ApiOpenrouterCostRoute,
   ApiOpenrouterDefaultModelOptionsWireRoute:
     ApiOpenrouterDefaultModelOptionsWireRoute,
@@ -6118,6 +6355,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSandboxToolHistoryRoute: ApiSandboxToolHistoryRoute,
   ApiSandboxedChatToolRoute: ApiSandboxedChatToolRoute,
   ApiServerToolStoreWireRoute: ApiServerToolStoreWireRoute,
+  ApiStrayToolCallRowWireRoute: ApiStrayToolCallRowWireRoute,
   ApiStructuredOutputLengthWireRoute: ApiStructuredOutputLengthWireRoute,
   ApiSubagentsTestRoute: ApiSubagentsTestRoute,
   ApiSummarizeRoute: ApiSummarizeRoute,
@@ -6144,6 +6382,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGeminiAbnormalFinishReasonSplatRoute:
     ApiGeminiAbnormalFinishReasonSplatRoute,
   ApiGeminiIncompleteStreamSplatRoute: ApiGeminiIncompleteStreamSplatRoute,
+  ApiGeminiToolUseUsageSplatRoute: ApiGeminiToolUseUsageSplatRoute,
   ApiHarnessHandoffSplatRoute: ApiHarnessHandoffSplatRoute,
   ApiHarnessObservabilitySplatRoute: ApiHarnessObservabilitySplatRoute,
   ApiHarnessProtocolSplatRoute: ApiHarnessProtocolSplatRoute,

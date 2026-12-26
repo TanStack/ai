@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { fallback } from '@tanstack/zod-adapter'
 import type { SettlementCurrency } from './types'
 
 export const SETTLEMENT_CURRENCIES = [
@@ -30,7 +29,7 @@ export const settlementSchema = z.object({
 })
 
 export const settlementsSearchSchema = z.object({
-  currency: fallback(z.enum(SETTLEMENT_CURRENCIES).optional(), undefined),
-  from: fallback(z.string().optional(), undefined),
-  to: fallback(z.string().optional(), undefined),
+  currency: z.enum(SETTLEMENT_CURRENCIES).optional().catch(undefined),
+  from: z.string().optional().catch(undefined),
+  to: z.string().optional().catch(undefined),
 })

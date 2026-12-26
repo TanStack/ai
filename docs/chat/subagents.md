@@ -131,6 +131,12 @@ Send "Find three facts about squids". The parent model calls the `researcher` to
 
 A child can use tools, MCP, interrupts, and its own nested `subagents`. It can also return a plain value or make an image. See [Return a value, or call any activity](./subagents-advanced#return-a-value-or-call-any-activity).
 
+A grandchild that a child starts with an agent tool call reports to that child through the tool result. Its text does not go into the model history of the parent, as UI messages or on the AG-UI wire.
+
+An adapter can also run children of its own, for example a harness that you call with [`harnessText`](../harness/connect#use-it-as-the-model-of-another-chat). Their cards show in the same way.
+
+A card of such a child can come before the model call sends any output of its own. The card then stays on the message of that call. If no event named that message yet, the client opened it as a placeholder. The placeholder takes the id that `chat()` stores for the call: the id of its text, its reasoning, or its first tool call. A message that the server already named with `TEXT_MESSAGE_START` keeps its id.
+
 ## Route, or let the model pick
 
 Without a router, the parent model picks the child. With a router, your code picks it, and the library sends no subagent tools to the model.
@@ -185,6 +191,8 @@ The router returns `'main'` to keep the turn on the parent, or an agent name. `s
 
 - `exclusive` (default): the chosen child owns the turn. Main does not answer after it.
 - `handoff`: the child streams first. Then main runs with the new child text in the messages.
+
+A handoff is one run. The stream has one `RUN_STARTED`, and the `RUN_FINISHED` of main ends it. The cards of the children sit on the answer message of main. If main answers with blank text, the cards stay on the host message `assistant:<runId>`.
 
 A router can also start several agents, in parallel or one after another, and give each one an input. See [Router picks](./subagents-advanced#router-picks).
 
@@ -382,6 +390,12 @@ export function CleanupPanel() {
 ```
 
 While the child waits, its card has `status: 'suspended'` and `interruptIds`. After you approve, the card shows the tool result and the reply of the child. Client tools in a child work the same way.
+
+If a routed child fails while a sibling waits, `chat()` stops the sibling. This is true for any wait, for example on an approval, a client tool, or MCP input:
+
+1. The waiting tool call of the sibling gets a cancelled result (`outcome: 'cancelled'`). A wait on MCP input has no tool call, so it gets no result.
+2. The card gets `status: 'error'` with the error `Stopped`, and loses its `interruptIds`.
+3. The run ends with the error of the failed child.
 
 How the resume continues:
 

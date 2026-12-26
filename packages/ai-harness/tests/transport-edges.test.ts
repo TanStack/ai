@@ -164,7 +164,13 @@ describe('HTTP handler edges', () => {
       }),
     })
     expect(await response.text()).toContain('from parts')
-    expect(JSON.stringify(calls[0].messages)).toContain('part one, part two')
+    // The image is dropped. The two text parts stay separate parts, in order.
+    expect(JSON.stringify(calls[0].messages)).toContain(
+      JSON.stringify([
+        { type: 'text', content: 'part one, ' },
+        { type: 'text', content: 'part two' },
+      ]),
+    )
     await host.close()
   })
 

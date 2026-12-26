@@ -13,7 +13,11 @@ import type {
   WireAnswer,
   WireQuestion,
 } from '@tanstack/ai/adapters'
-import type { Decision, DecisionCreateParams } from 'openai/resources/decisions'
+import type {
+  Decision,
+  DecisionCreateParams,
+  DecisionInputImage,
+} from 'openai/resources/decisions'
 import type { OpenAIClientConfig } from '../utils/client'
 
 /** Models served by the OpenAI Decisions API. */
@@ -30,7 +34,10 @@ export type OpenAIEvaluateModel =
 export type OpenAIEvaluateProviderOptions = Omit<
   DecisionCreateParams,
   'model' | 'input' | 'questions'
->
+> & {
+  /** Inline image data URLs to send alongside the text or JSON state. */
+  images?: ReadonlyArray<Omit<DecisionInputImage, 'type'>>
+}
 
 /**
  * Configuration for OpenAI evaluate adapter
@@ -49,6 +56,27 @@ type DecisionAnswer = Decision['answers'][number]
 
 function toText(value: unknown): string {
   return typeof value === 'string' ? value : JSON.stringify(value)
+}
+
+function decisionInput(
+  state: unknown,
+  images: OpenAIEvaluateProviderOptions['images'],
+): DecisionCreateParams['input'] {
+  const text = toText(state)
+  if (!images?.length) return text
+  const parts = images.map(({ image_url, detail }): DecisionInputImage => {
+    if (
+      !/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/i.test(
+        image_url,
+      )
+    ) {
+      throw new TypeError(
+        'Decisions images must be inline base64 image data URLs.',
+      )
+    }
+    return { type: 'input_image', image_url, detail }
+  })
+  return [{ role: 'user', content: [{ type: 'input_text', text }, ...parts] }]
 }
 
 function toDecisionQuestion(
@@ -153,11 +181,12 @@ export class OpenAIEvaluateAdapter<
     )
 
     try {
+      const { images, ...providerOptions } = modelOptions ?? {}
       const decision = await this.client.decisions.create(
         {
-          ...modelOptions,
+          ...providerOptions,
           model,
-          input: toText(state),
+          input: decisionInput(state, images),
           questions: Object.entries(questions).map(([name, question]) =>
             toDecisionQuestion(name, question),
           ),

@@ -10,6 +10,7 @@ import {
   type SafetySetting,
 } from '@google/genai'
 import { GeminiTextAdapter } from '../src/adapters/text'
+import { ApiError } from '../src/client/api'
 import { codeExecutionTool, googleSearchTool } from '../src/tools'
 import { createGeminiSummarize } from '../src/adapters/summarize'
 import type { GeminiTextProviderOptions } from '../src/adapters/text'
@@ -62,6 +63,17 @@ const createSummarizeAdapter = () =>
 const weatherTool: Tool = {
   name: 'lookup_weather',
   description: 'Return the weather for a location',
+}
+
+const computerTool: Tool = {
+  name: 'computer',
+  description: 'Use a computer',
+  metadata: {
+    __kind: 'computer_use',
+    display: { width: 100, height: 100 },
+    environment: 'browser',
+    capabilities: { zoom: false, cursorPosition: false },
+  },
 }
 
 const createStream = (chunks: Array<Record<string, unknown>>) => {
@@ -543,6 +555,7 @@ describe('GeminiAdapter through AI', () => {
     expect(chunks.filter((chunk) => chunk.type === 'RUN_FINISHED')).toEqual([
       expect.objectContaining({
         finishReason: 'content_filter',
+        metadata: expect.objectContaining({ providerStopReason: finishReason }),
         usage: expect.objectContaining({
           promptTokens: 4,
           completionTokens: 2,
@@ -603,11 +616,12 @@ describe('GeminiAdapter through AI', () => {
     const [streamPayload] = mocks.generateContentStreamSpy.mock.calls[0]!
     expect(streamPayload.config?.topK).toBe(3)
 
-    // AG-UI events: RUN_STARTED, TEXT_MESSAGE_START, TEXT_MESSAGE_CONTENT..., TEXT_MESSAGE_END, RUN_FINISHED
+    // AG-UI events: RUN_STARTED, STEP_STARTED, TEXT_MESSAGE_START, TEXT_MESSAGE_CONTENT..., TEXT_MESSAGE_END, STEP_FINISHED, RUN_FINISHED
     expect(received[0]).toMatchObject({
       type: 'RUN_STARTED',
     })
-    expect(received[1]).toMatchObject({
+    expect(received[1]).toMatchObject({ type: 'STEP_STARTED' })
+    expect(received[2]).toMatchObject({
       type: 'TEXT_MESSAGE_START',
       role: 'assistant',
     })
@@ -775,6 +789,94 @@ describe('GeminiAdapter through AI', () => {
     const end = chunks.find((c) => c.type === 'TOOL_CALL_END')
     expect(end).toMatchObject({ args: '{"a":' })
     expect(end).not.toHaveProperty('input')
+  })
+
+  it('ends a malformed Gemini computer call without aborting the stream', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        {
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    functionCall: {
+                      id: 'call_bad',
+                      name: 'click',
+                      args: '{"a":',
+                    },
+                  },
+                ],
+              },
+              finishReason: 'STOP',
+            },
+          ],
+        },
+      ]),
+    )
+
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of createTextAdapter().chatStream({
+      threadId: 'thread-1',
+      model: 'gemini-2.5-pro',
+      logger: testLogger,
+      messages: [{ role: 'user', content: 'Go' }],
+      tools: [computerTool],
+    })) {
+      chunks.push(chunk)
+    }
+
+    expect(chunks.find((chunk) => chunk.type === 'RUN_ERROR')).toBeUndefined()
+    const end = chunks.find((chunk) => chunk.type === 'TOOL_CALL_END')
+    expect(end).toMatchObject({ toolCallName: 'computer', args: '{"a":' })
+    expect(end).not.toHaveProperty('input')
+  })
+
+  it('closes a blocked Gemini computer call with a tool error', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        {
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    functionCall: {
+                      id: 'call_block',
+                      name: 'click',
+                      args: { safety_decision: { decision: 'blocked' } },
+                    },
+                  },
+                ],
+              },
+              finishReason: 'STOP',
+            },
+          ],
+        },
+      ]),
+    )
+
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of createTextAdapter().chatStream({
+      threadId: 'thread-1',
+      model: 'gemini-2.5-pro',
+      logger: testLogger,
+      messages: [{ role: 'user', content: 'Go' }],
+      tools: [computerTool],
+    })) {
+      chunks.push(chunk)
+    }
+
+    expect(chunks.find((chunk) => chunk.type === 'RUN_ERROR')).toBeUndefined()
+    const ends = chunks.filter((chunk) => chunk.type === 'TOOL_CALL_END')
+    expect(ends).toHaveLength(1)
+    expect(ends[0]).toMatchObject({
+      toolCallName: 'computer',
+      state: 'output-error',
+      result: JSON.stringify({
+        error: 'Gemini blocked this computer action. No action was taken.',
+      }),
+    })
   })
 
   it('emits grounded web search sources and omits the provider call on the next turn', async () => {
@@ -2046,6 +2148,7 @@ describe('GeminiAdapter through AI', () => {
     expect(events.filter((event) => event.type === 'RUN_ERROR')).toEqual([
       expect.objectContaining({
         code: 'content_filter',
+        metadata: expect.objectContaining({ providerStopReason: 'SAFETY' }),
         usage: expect.objectContaining({ totalTokens: 6 }),
       }),
     ])
@@ -2255,12 +2358,15 @@ describe('Gemini adapter error handling', () => {
   })
 
   /** Runs one call that fails with an SDK error. Gives back its RUN_ERROR. */
-  async function runErrorFor(status: number, message: string) {
-    mocks.generateContentStreamSpy.mockRejectedValueOnce(
-      Object.assign(new Error(JSON.stringify({ error: { message } })), {
-        status,
-      }),
+  function runErrorFor(status: number, message: string) {
+    return runErrorWith(
+      new ApiError({ message: JSON.stringify({ error: { message } }), status }),
     )
+  }
+
+  /** Runs one call that fails with `error`. Gives back its RUN_ERROR. */
+  async function runErrorWith(error: unknown) {
+    mocks.generateContentStreamSpy.mockRejectedValueOnce(error)
     const chunks: AdapterYieldChunk[] = []
     for await (const chunk of createTextAdapter().chatStream({
       threadId: 'thread-1',
@@ -2294,6 +2400,19 @@ describe('Gemini adapter error handling', () => {
     const runError = await runErrorFor(400, 'Invalid JSON payload received.')
     expect(runError).not.toHaveProperty('code')
   })
+
+  it('keeps the HTTP status of a failed request on RUN_ERROR', async () => {
+    const runError = await runErrorFor(429, 'Resource has been exhausted')
+    expect(runError).toMatchObject({ type: 'RUN_ERROR', status: 429 })
+    expect(runError).not.toHaveProperty('errorType')
+    expect(runError).not.toHaveProperty('requestId')
+  })
+
+  it('leaves status out when the error has none', async () => {
+    const runError = await runErrorWith(new Error('offline'))
+    expect(runError?.type).toBe('RUN_ERROR')
+    expect(runError).not.toHaveProperty('status')
+  })
 })
 
 describe('Gemini adapter usage on error paths', () => {
@@ -2313,6 +2432,30 @@ describe('Gemini adapter usage on error paths', () => {
     messages: [{ role: 'user' as const, content: 'hi' }],
     logger: testLogger,
   }
+
+  it('keeps the original error when structuredOutput fails', async () => {
+    const error = Object.assign(new Error('Quota exceeded'), { status: 429 })
+    mocks.generateContentSpy.mockRejectedValueOnce(error)
+
+    await expect(
+      createTextAdapter().structuredOutput({
+        chatOptions,
+        outputSchema: cityJsonSchema,
+      }),
+    ).rejects.toBe(error)
+  })
+
+  it('keeps a non-Error rejection as the cause', async () => {
+    const cause = { reason: 'offline' }
+    mocks.generateContentSpy.mockRejectedValueOnce(cause)
+
+    await expect(
+      createTextAdapter().structuredOutput({
+        chatOptions,
+        outputSchema: cityJsonSchema,
+      }),
+    ).rejects.toMatchObject({ cause })
+  })
 
   it('puts usage on the max_tokens RUN_ERROR and sends no RUN_FINISHED after it', async () => {
     mocks.generateContentStreamSpy.mockResolvedValue(
@@ -2356,6 +2499,7 @@ describe('Gemini adapter usage on error paths', () => {
 
       expect(runErrorEvent(chunks)).toMatchObject({
         code,
+        metadata: expect.objectContaining({ providerStopReason: finishReason }),
         usage: expectedUsage,
       })
       expect(chunks.some((c) => c.type === EventType.RUN_FINISHED)).toBe(false)
@@ -2506,6 +2650,22 @@ describe('Gemini adapter usage on error paths', () => {
         usage: expectedUsage,
       })
     }
+  })
+
+  it('keeps the HTTP status of a failed structured stream request', async () => {
+    mocks.generateContentStreamSpy.mockRejectedValueOnce(
+      new ApiError({ message: 'Resource has been exhausted', status: 429 }),
+    )
+    const events = await collectChunks(
+      createTextAdapter().structuredOutputStream({
+        chatOptions,
+        outputSchema: cityJsonSchema,
+      }),
+    )
+    expect(runErrorEvent(events)).toMatchObject({
+      code: 'provider-error',
+      status: 429,
+    })
   })
 
   it('attaches usage to the errors structuredOutput throws after a response', async () => {

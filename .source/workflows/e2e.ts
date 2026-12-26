@@ -25,8 +25,6 @@ export default defineWorkflow('e2e', {
     // The tests talk to aimock on 127.0.0.1 only, so they need no provider host and no API key.
     egress: [
       'registry.npmjs.org',
-      // The pinned @tanstack/oracles tarball in pnpm-lock.yaml.
-      'pkg.pr.new',
       'nodejs.org',
       'cdn.playwright.dev',
       // cdn.playwright.dev redirects the Chrome download of Playwright 1.65 here.
@@ -67,6 +65,12 @@ export default defineWorkflow('e2e', {
         name: 'Run E2E Tests',
         do: (ctx) =>
           ctx.sh`SHARD=${ctx.matrix.shard} bash -ec ${'pnpm --filter @tanstack/ai-e2e test:e2e --shard="$SHARD/4"'}`,
+      },
+      {
+        // The React playground suite is small, so one shard runs it.
+        name: 'Run React playground E2E Tests',
+        do: (ctx) =>
+          ctx.sh`SHARD=${ctx.matrix.shard} bash -ec ${'test "$SHARD" != 1 || pnpm --filter @tanstack/ai-e2e test:e2e:react-demo'}`,
       },
     ],
   })

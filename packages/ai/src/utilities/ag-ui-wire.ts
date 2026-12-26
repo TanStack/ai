@@ -24,7 +24,11 @@ import type { MetadataRecord } from './merge-metadata'
 import { tanstackMetadata } from './merge-metadata'
 import { isProviderExecutedToolCall } from './provider-executed'
 import { REDACTED_THINKING_ID_PREFIX } from './reasoning-encrypted-value'
-import { normalizeToolResult } from './tool-result'
+import {
+  APPROVAL_REPLY_MARK,
+  approvalReplyContent,
+  normalizeToolResult,
+} from './tool-result'
 import { wireSubagentInfo, wireSubagentRunId } from './subagent-wire'
 import type { SubagentWireInfo } from './subagent-wire'
 import {
@@ -250,12 +254,18 @@ export function uiMessagesToWire(
       continues: boolean
       /** A tool result ended this segment. */
       closed: boolean
+      hasToolCall: boolean
+      hasProviderToolCall: boolean
+      hasText: boolean
     }
     const newSegment = (continues: boolean): Segment => ({
       thinking: [],
       parts: [],
       continues,
       closed: false,
+      hasToolCall: false,
+      hasProviderToolCall: false,
+      hasText: false,
     })
     let current = newSegment(false)
     const segments: Array<Segment> = [current]
@@ -269,16 +279,12 @@ export function uiMessagesToWire(
         current = newSegment(false)
         segments.push(current)
       }
-      const afterCall = current.parts.some((p) => p.type === 'tool-call')
+      const afterCall = current.hasToolCall
       if (part.type === 'thinking') {
-        if (
-          current.parts.some(
-            (p) => p.type === 'tool-call' && isProviderExecutedToolCall(p),
-          )
-        ) {
+        if (current.hasProviderToolCall) {
           current = newSegment(false)
           segments.push(current)
-        } else if (afterCall || current.parts.some((p) => p.type === 'text')) {
+        } else if (afterCall || current.hasText) {
           current = newSegment(true)
           segments.push(current)
         }
@@ -287,9 +293,19 @@ export function uiMessagesToWire(
         current = newSegment(true)
         segments.push(current)
         current.parts.push(part)
+        current.hasText = true
       } else {
         current.parts.push(part)
-        if (part.type === 'tool-result') current.closed = true
+        if (part.type === 'tool-call') {
+          current.hasToolCall = true
+          if (isProviderExecutedToolCall(part)) {
+            current.hasProviderToolCall = true
+          }
+        } else if (part.type === 'text') {
+          current.hasText = true
+        } else if (part.type === 'tool-result') {
+          current.closed = true
+        }
       }
     }
 
@@ -335,16 +351,11 @@ export function uiMessagesToWire(
           ) {
             continue
           }
+          const isApprovedReply = part.output === undefined && approved === true
           const result =
             part.output !== undefined
               ? normalizeToolResult(part.output)
-              : JSON.stringify({
-                  approved,
-                  ...(approved && { pendingExecution: true }),
-                  message: approved
-                    ? 'User approved this action'
-                    : 'User denied this action',
-                })
+              : approvalReplyContent(approved === true)
           const content =
             typeof result === 'string' ? result : JSON.stringify(result)
           wire.push({
@@ -353,7 +364,7 @@ export function uiMessagesToWire(
             toolCallId: part.id,
             content,
             metadata: rebuiltToolMetadata(
-              undefined,
+              isApprovedReply ? { tanstack: APPROVAL_REPLY_MARK } : undefined,
               undefined,
               undefined,
               result,
@@ -488,22 +499,28 @@ function messageMetadata(
   parts: ReadonlyArray<MessagePart>,
   includeSnapshotStructuredOutput: boolean,
 ): MetadataRecord | undefined {
-  const base: MetadataRecord = { ...(msg.metadata ?? {}) }
-  const previousTanstack = tanstackMetadata(msg)
-  const tanstack: TanStackMessageMetadata = { ...previousTanstack }
-  if (tanstack.run) {
-    tanstack.run = { ...tanstack.run }
-    delete tanstack.run.startedAt
-    delete tanstack.run.finishedAt
+  const { tanstack: _ignoredTanstack, ...baseRest } = msg.metadata ?? {}
+  const base: MetadataRecord = baseRest
+  const {
+    createdAt: _createdAt,
+    continues: _continues,
+    structuredOutput: _structuredOutput,
+    toolCallMetadata: _toolCallMetadata,
+    toolResult: _toolResult,
+    toolResultOutcome: _toolResultOutcome,
+    uiResources: _uiResources,
+    run: previousRun,
+    ...previousRest
+  } = tanstackMetadata(msg) ?? {}
+  const tanstack: TanStackMessageMetadata = previousRest
+  if (previousRun) {
+    const {
+      startedAt: _startedAt,
+      finishedAt: _finishedAt,
+      ...runRest
+    } = previousRun
+    tanstack.run = runRest
   }
-  // Rebuild fields that describe the current wire row from its parts.
-  delete tanstack.createdAt
-  delete tanstack.continues
-  delete tanstack.structuredOutput
-  delete tanstack.toolCallMetadata
-  delete tanstack.toolResult
-  delete tanstack.toolResultOutcome
-  delete tanstack.uiResources
   const createdAt = coerceCreatedAt(msg.createdAt)
   if (createdAt !== undefined) tanstack.createdAt = createdAt.toISOString()
 
@@ -529,7 +546,6 @@ function messageMetadata(
   if (uiResources.length > 0) tanstack.uiResources = uiResources
 
   if (Object.keys(tanstack).length > 0) base.tanstack = tanstack
-  else delete base.tanstack
   return Object.keys(base).length > 0 ? base : undefined
 }
 
@@ -672,7 +688,9 @@ function collectUserContent(
       p.type === 'video' ||
       p.type === 'document',
   )
-  if (!hasMultimodal) {
+  // One text part is a string. Several stay parts, so a reload shows them.
+  const textParts = parts.filter((p) => p.type === 'text').length
+  if (!hasMultimodal && textParts <= 1) {
     return collectText(parts)
   }
   const out: Array<InputContent> = []

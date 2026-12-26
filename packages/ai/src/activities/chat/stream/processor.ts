@@ -20,10 +20,12 @@
 import {
   aguiContentToContentParts,
   aguiSnapshotMessageToUIMessage,
-  coerceCreatedAt,
+  appendUiResources,
+  freeMessageId,
   generateMessageId,
   isWhitespaceOnlyMessage,
   uiMessageToModelMessages,
+  uiResourcePartFromCustomValue,
 } from '../messages.js'
 import { runErrorEventToError } from '../../../utilities/errors'
 import {
@@ -37,12 +39,14 @@ import {
   withTanstackMetadata,
 } from '../../../utilities/merge-metadata'
 import { getChunkRunId } from '../../../utilities/chunk-ids'
+import { isModelCallStep } from '../../../utilities/model-call-step'
 import {
-  finishToolCallArguments,
+  finishToolCallArgumentsDetailed,
   parseToolArguments,
 } from '../../../utilities/tool-call-arguments'
 import type { AdapterYieldChunk } from '../../../utilities/adapter-yield-chunk'
 import {
+  isApprovalReply,
   isContentPartArray,
   isToolResultOutcome,
   normalizeToolResult,
@@ -55,6 +59,7 @@ import {
   appendStructuredOutputDelta,
   completeStructuredOutputPart,
   errorStructuredOutputPart,
+  findMessageIndex,
   updateTextPart,
   updateThinkingPart,
   updateToolCallApproval,
@@ -67,7 +72,11 @@ import {
 import { ImmediateStrategy } from './strategies'
 import { INTERRUPT_BINDING_METADATA_KEY } from '../../../interrupt-resume'
 import { EventType } from '../../../types'
-import { splitSubagentWire } from '../../../utilities/subagent-wire'
+import {
+  splitSubagentWire,
+  subagentHostMessageId,
+} from '../../../utilities/subagent-wire'
+import { planOf } from '../agents/turn'
 import type { SubagentWireGroup } from '../../../utilities/subagent-wire'
 import type { Message as AGUIMessage } from '@ag-ui/core'
 import type {
@@ -96,8 +105,6 @@ import type {
   ToolResultPart,
   SubagentPart,
   UIMessage,
-  UIResourceEvent,
-  UIResourcePart,
 } from '../../../types'
 
 /**
@@ -180,6 +187,7 @@ export interface StreamProcessorOptions {
 }
 
 const STRUCTURED_OUTPUT_UPDATE_BATCH_SIZE = 12
+const STRUCTURED_OUTPUT_IMMEDIATE_FLUSH_BYTES = 256
 
 type ChunkFamily = 'TEXT_MESSAGE' | 'TOOL_CALL' | 'REASONING_MESSAGE'
 
@@ -248,6 +256,121 @@ interface ReasoningStart {
   knownIds?: Set<string>
 }
 
+/**
+ * The approval flow's reply in a snapshot is not a tool output: the user
+ * approved a call that has not run yet (a client tool that waits on the
+ * client). The call stays approval-responded, as a reload shows it, and the
+ * reply's tool-result part goes. chat() writes a denied result in place of a
+ * denial reply, so its snapshots hold none.
+ */
+function withApprovalAnswers(messages: Array<UIMessage>): Array<UIMessage> {
+  const approved = new Set<string>()
+  for (const message of messages)
+    for (const part of message.parts)
+      if (part.type === 'tool-result' && isApprovalReply(part))
+        approved.add(part.toolCallId)
+  return messages.map((message) => ({
+    ...message,
+    parts: message.parts.flatMap((part): Array<MessagePart> => {
+      if (part.type === 'tool-result')
+        return approved.has(part.toolCallId) ? [] : [part]
+      if (part.type !== 'tool-call' || !approved.has(part.id)) return [part]
+      const { output: _output, ...call } = part
+      return [
+        {
+          ...call,
+          state: 'approval-responded',
+          approval: {
+            id: `approval_${part.id}`,
+            needsApproval: true,
+            approved: true,
+          },
+        },
+      ]
+    }),
+  }))
+}
+
+/** Whether a RUN_FINISHED or a message has the loop-stop mark. */
+function marksLoopStop(value: { metadata?: Record<string, unknown> | null }) {
+  return tanstackMetadata(value)?.loopStopped === true
+}
+
+/**
+ * The host row id that chat() gave a message of routed cards: a routed
+ * child's card has the router plan and names the run that started it. The
+ * parent's answer can take the message over, under its own id.
+ */
+function routedHostId(message: UIMessage): string | undefined {
+  // A caller can pass ModelMessage-shaped history, which has no parts.
+  for (const part of message.parts ?? []) {
+    if (part.type !== 'subagent') continue
+    const { parentRunId, metadata } = part.subagent
+    if (parentRunId !== undefined && planOf(metadata) !== undefined)
+      return subagentHostMessageId(parentRunId)
+  }
+  return undefined
+}
+
+/**
+ * A snapshot row as the live chat shows it: when its message still holds its
+ * subagent cards, the text that chat() folded from those cards
+ * (metadata.tanstack.subagentText) is for the model, so the cards stay in
+ * its place. The mark itself is wire data and goes.
+ */
+function withoutCardText(message: UIMessage, live: UIMessage | undefined) {
+  const tanstack = tanstackMetadata(message)
+  const folded = tanstack?.subagentText
+  if (!tanstack || !Array.isArray(folded)) return message
+  const { subagentText: _wire, ...rest } = tanstack
+  const { tanstack: _old, ...others } = message.metadata ?? {}
+  const metadata =
+    Object.keys(rest).length > 0 ? { ...others, tanstack: rest } : others
+  const { metadata: _all, ...bare } = message
+  const kept: UIMessage =
+    Object.keys(metadata).length > 0 ? { ...bare, metadata } : bare
+  if (!live?.parts.some((part) => part.type === 'subagent')) return kept
+  let parts = kept.parts
+  for (const text of folded) {
+    const at = parts.findIndex(
+      (part) => part.type === 'text' && part.content.includes(text),
+    )
+    const part = parts[at]
+    if (part?.type !== 'text') continue
+    const content = part.content.replace(text, '')
+    parts = [
+      ...parts.slice(0, at),
+      ...(content === '' ? [] : [{ ...part, content }]),
+      ...parts.slice(at + 1),
+    ]
+  }
+  return { ...kept, parts }
+}
+
+/**
+ * The parts with a child's card where the live chat put it: after the first
+ * `after` parts that are not cards (all of them when absent) and the cards
+ * that follow them, and before the tool results. The card of an agent tool
+ * call starts before its result arrives.
+ */
+function withCardAt(
+  parts: Array<MessagePart>,
+  card: SubagentPart,
+  after?: number,
+) {
+  let own = 0
+  let index = 0
+  for (const part of parts) {
+    if (part.type === 'tool-result') break
+    if (part.type !== 'subagent') {
+      if (own === after) break
+      own++
+    }
+    index++
+  }
+  return [...parts.slice(0, index), card, ...parts.slice(index)]
+}
+
 export class StreamProcessor {
   private readonly chunkStrategy: ChunkStrategy
   private readonly events: StreamProcessorEvents
@@ -278,6 +401,17 @@ export class StreamProcessor {
 
   // Run tracking (for concurrent run safety)
   private readonly activeRuns = new Set<string>()
+  /**
+   * The run of a tool turn's RUN_FINISHED. chat() sends one RUN_STARTED and
+   * goes on with its next model call in the same run.
+   */
+  private toolTurnRunId: string | undefined
+  /**
+   * The messages that a harness card opened: the adapter passed the child
+   * through before its call's own output. The call's first own event (its
+   * reasoning or tool call) names the message, as chat() names that turn.
+   */
+  private readonly cardOpenedIds = new Set<string>()
   // The messages each model call (run) wrote to, so its terminal event tags
   // only them. Messages written with no known run wait in the unassigned set.
   private readonly callMessageIds = new Map<string, Set<string>>()
@@ -286,6 +420,15 @@ export class StreamProcessor {
   // file its reasoning or tools onto them. A `stop` finish does not seal,
   // so a trailing reasoning delta still joins that answer.
   private readonly sealedMessageIds = new Set<string>()
+  // Every message the stream started, kept after the app removes it, so a
+  // late TEXT_MESSAGE_END of a removed message stays silent.
+  // ponytail: grows by one id per streamed message; prune with the chat if a
+  // processor ever lives for an unbounded number of messages.
+  private readonly startedMessageIds = new Set<string>()
+  /** The `messages` array onMessagesChange last got. */
+  private emittedMessages: Array<UIMessage> | undefined
+  /** The messages of the last model call that STEP_FINISHED ended. */
+  private finishedStepIds = new Set<string>()
   // Step id and reasoning message id to the assistant message that owns
   // that thinking step. A later signature names one of those ids.
   private readonly thinkingOwners = new Map<
@@ -310,12 +453,30 @@ export class StreamProcessor {
   private readonly childProcessors = new Map<string, StreamProcessor>()
   // Child tool calls whose later events may omit subagentRunId.
   private readonly childToolCalls = new Map<string, string>()
+  // Fast O(1) indexes synced with `this.messages`.
+  private readonly activityMessageIds = new Set<string>()
+  private readonly terminalToolCallIds = new Set<string>()
+  private readonly subagentIndex = new Map<
+    string,
+    {
+      messageId: string
+      ownerRunId: string
+      status: SubagentPart['subagent']['status']
+    }
+  >()
+  // Unflushed raw structured-output deltas batched before calling parsePartialJSON.
+  private readonly pendingStructuredDeltas = new Map<string, string>()
 
   // Shared stream state
   private finishReason: string | null = null
   private hasError = false
   private isDone = false
   private streamEndEmitted = false
+  // The messages as the last stream end (or a load) left them. The blank
+  // sweep and the stream end act only on messages written since: by the run,
+  // or by the client between runs (an approval, a tool result). See
+  // wroteThisTurn().
+  private settledMessages = new Map<string, UIMessage>()
 
   // Recording
   private recording: ChunkRecording | null = null
@@ -334,7 +495,93 @@ export class StreamProcessor {
     // Initialize with provided messages
     if (options.initialMessages) {
       this.messages = [...options.initialMessages]
+      this.rebuildMessageIndexes()
     }
+    this.settle()
+  }
+
+  private settle(): void {
+    this.settledMessages = new Map(this.messages.map((m) => [m.id, m]))
+  }
+
+  /**
+   * Whether this turn created or changed the message since the last stream
+   * end or load. Updates replace a changed message object and keep the
+   * others, so an unchanged reference is a settled message. A snapshot sends
+   * new objects, so one that equals the settled message is not a write
+   * either.
+   */
+  private wroteThisTurn(message: UIMessage): boolean {
+    const before = this.settledMessages.get(message.id)
+    // A new message has no settled form: undefined never equals its JSON.
+    // ponytail: one stringify per message at each stream end; add a
+    // reference check first if long chats make the stream end slow.
+    return JSON.stringify(before) !== JSON.stringify(message)
+  }
+
+  private indexMessageParts(
+    messageId: string,
+    parts: ReadonlyArray<MessagePart>,
+    ownerRunId?: string,
+  ): void {
+    for (const part of parts) {
+      if (part.type === 'tool-call') {
+        if (part.state === 'error' || part.state === 'complete') {
+          this.terminalToolCallIds.add(part.id)
+        }
+      } else if (part.type === 'subagent') {
+        const directOwner = ownerRunId ?? part.subagent.id
+        this.subagentIndex.set(part.subagent.id, {
+          messageId,
+          ownerRunId: directOwner,
+          status: part.subagent.status,
+        })
+        for (const childMsg of part.subagent.messages) {
+          if (childMsg.parts) {
+            this.indexMessageParts(messageId, childMsg.parts, directOwner)
+          }
+        }
+      }
+    }
+  }
+
+  private rebuildMessageIndexes(): void {
+    this.activityMessageIds.clear()
+    this.terminalToolCallIds.clear()
+    this.subagentIndex.clear()
+    for (const msg of this.messages) {
+      if (msg.role === 'activity') {
+        this.activityMessageIds.add(msg.id)
+      }
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- initialMessages may carry ModelMessage-shaped entries without parts
+      if (msg.parts) {
+        this.indexMessageParts(msg.id, msg.parts)
+      }
+    }
+  }
+
+  private flushPendingStructuredDeltas(messageId?: string): boolean {
+    if (this.pendingStructuredDeltas.size === 0) return false
+    if (messageId !== undefined) {
+      const pending = this.pendingStructuredDeltas.get(messageId)
+      if (!pending) return false
+      this.pendingStructuredDeltas.delete(messageId)
+      this.messages = appendStructuredOutputDelta(
+        this.messages,
+        messageId,
+        pending,
+      )
+      return true
+    }
+    let changed = false
+    for (const [id, pending] of this.pendingStructuredDeltas) {
+      if (pending) {
+        this.messages = appendStructuredOutputDelta(this.messages, id, pending)
+        changed = true
+      }
+    }
+    this.pendingStructuredDeltas.clear()
+    return changed
   }
 
   // ============================================
@@ -345,7 +592,15 @@ export class StreamProcessor {
    * Set the messages array (e.g., from persisted state)
    */
   setMessages(messages: Array<UIMessage>): void {
+    this.pendingStructuredDeltas.clear()
+    // A message the app removed takes no more events that name no message:
+    // with no stream state, it is never the active message.
+    const kept = new Set(messages.map((message) => message.id))
+    for (const [id] of this.messageStates)
+      if (!kept.has(id)) this.messageStates.delete(id)
     this.messages = [...messages]
+    this.rebuildMessageIndexes()
+    this.settle()
     this.emitMessagesChange()
   }
 
@@ -375,8 +630,15 @@ export class StreamProcessor {
       }
       existingIds.add(message.id)
       olderMessages.push(message)
+      // Loaded history: no turn wrote it.
+      this.settledMessages.set(message.id, message)
     }
     this.messages = [...olderMessages, ...this.messages]
+    for (const msg of olderMessages) {
+      if (msg.role === 'activity') this.activityMessageIds.add(msg.id)
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- defensive guard for ModelMessage-shaped callers
+      if (msg.parts) this.indexMessageParts(msg.id, msg.parts)
+    }
     this.emitMessagesChange()
   }
 
@@ -387,6 +649,7 @@ export class StreamProcessor {
    * @param content - The message content (string or array of content parts)
    * @param id - Optional custom message ID (generated if not provided)
    * @param metadata - Optional AG-UI metadata bag
+   * @param name - Optional AG-UI sender name, kept on the message
    * @returns The created UIMessage
    *
    * @example
@@ -402,12 +665,16 @@ export class StreamProcessor {
    *
    * // With custom ID
    * processor.addUserMessage('Hello!', 'custom-id-123')
+   *
+   * // With a sender name
+   * processor.addUserMessage('Hello!', undefined, undefined, 'Dana')
    * ```
    */
   addUserMessage(
     content: string | Array<ContentPart>,
     id?: string,
     metadata?: UIMessage['metadata'],
+    name?: string,
   ): UIMessage {
     // Convert content to message parts
     const parts: Array<MessagePart> =
@@ -423,6 +690,7 @@ export class StreamProcessor {
       role: 'user',
       parts,
       createdAt: new Date(),
+      ...(name !== undefined && { name }),
       ...(metadata != null ? { metadata } : {}),
     }
 
@@ -466,14 +734,16 @@ export class StreamProcessor {
    * Add a tool result (called by client after handling onToolCall)
    */
   addToolResult(toolCallId: string, output: any, error?: string): void {
-    // Find the message containing this tool call
-    const messageWithToolCall = this.messages.find((msg) =>
-      msg.parts.some(
-        (p): p is ToolCallPart => p.type === 'tool-call' && p.id === toolCallId,
+    // Find the tool call and the message that holds it
+    const [found] = this.messages.flatMap((message) =>
+      message.parts.flatMap((part) =>
+        part.type === 'tool-call' && part.id === toolCallId
+          ? [{ message, call: part }]
+          : [],
       ),
     )
 
-    if (!messageWithToolCall) {
+    if (!found) {
       const owner = this.childOwningToolCall((part) => part.id === toolCallId)
       if (owner !== undefined) {
         this.updateChild(owner, (child) =>
@@ -496,11 +766,17 @@ export class StreamProcessor {
       error,
     )
 
-    // Step 2: Create a tool-result part (for LLM conversation history)
-    const content = normalizeToolResult(output)
+    // Step 2: Create a tool-result part (for LLM conversation history). A
+    // failed call keeps its error object, as the row of a server tool that
+    // throws does, so a reload shows the same result.
+    const result = error ? { error } : output
+    const content = normalizeToolResult(result)
     const toolResultState: ToolResultState = error ? 'error' : 'complete'
 
-    const textMark = textToolResultMark(output)
+    // A client tool that the user approved keeps the answer on its result,
+    // as chat() stores it for a server tool.
+    const { message: messageWithToolCall, call } = found
+    const answered = call.approval
     updatedMessages = updateToolResultPart(
       updatedMessages,
       messageWithToolCall.id,
@@ -509,10 +785,18 @@ export class StreamProcessor {
       toolResultState,
       error,
       undefined,
-      textMark && { tanstack: textMark },
+      {
+        tanstack: {
+          ...textToolResultMark(result),
+          ...(answered?.approved !== undefined && {
+            approval: { id: answered.id, approved: answered.approved },
+          }),
+        },
+      },
     )
 
     this.messages = updatedMessages
+    this.terminalToolCallIds.add(toolCallId)
     this.emitMessagesChange()
   }
 
@@ -552,6 +836,9 @@ export class StreamProcessor {
    * Get current messages
    */
   getMessages(): Array<UIMessage> {
+    if (this.pendingStructuredDeltas.size > 0) {
+      this.flushPendingStructuredDeltas()
+    }
     return this.messages
   }
 
@@ -615,6 +902,9 @@ export class StreamProcessor {
     for (const id of this.structuredOutputUpdateBatches.keys()) {
       if (!keptIds.has(id)) this.structuredOutputUpdateBatches.delete(id)
     }
+    for (const id of this.pendingStructuredDeltas.keys()) {
+      if (!keptIds.has(id)) this.pendingStructuredDeltas.delete(id)
+    }
     for (const id of this.messageStates.keys()) {
       if (!keptIds.has(id)) this.messageStates.delete(id)
     }
@@ -643,6 +933,7 @@ export class StreamProcessor {
       if (!keptIds.has(owner.messageId)) this.thinkingOwners.delete(key)
     }
     this.messages = this.messages.slice(0, index + 1)
+    this.rebuildMessageIndexes()
     this.emitMessagesChange()
   }
 
@@ -659,13 +950,20 @@ export class StreamProcessor {
     this.toolCallToMessage.clear()
     this.structuredMessageIds.clear()
     this.structuredOutputUpdateBatches.clear()
+    this.pendingStructuredDeltas.clear()
     this.pendingManualMessageId = null
     this.sealedMessageIds.clear()
+    this.finishedStepIds = new Set()
     this.thinkingOwners.clear()
     this.reasoningStarts.clear()
+    this.runToolCallIds = []
+    this.toolCallsSentToClient.clear()
     this.openChunk = null
     this.childProcessors.clear()
     this.childToolCalls.clear()
+    this.activityMessageIds.clear()
+    this.terminalToolCallIds.clear()
+    this.subagentIndex.clear()
     this.emitMessagesChange()
   }
 
@@ -721,6 +1019,18 @@ export class StreamProcessor {
     }
 
     if (this.routeToChild(chunk)) return
+
+    if (
+      this.openChunk === null &&
+      chunk.type !== 'TEXT_MESSAGE_CHUNK' &&
+      chunk.type !== 'TOOL_CALL_CHUNK' &&
+      chunk.type !== 'REASONING_MESSAGE_CHUNK' &&
+      (this.childProcessors.size === 0 ||
+        !RUN_LEVEL_CLOSES_LANES.has(chunk.type))
+    ) {
+      this.dispatchChunk(chunk)
+      return
+    }
 
     for (const event of this.expandChunk(chunk)) this.dispatchChunk(event)
   }
@@ -809,6 +1119,14 @@ export class StreamProcessor {
         )
         break
 
+      case 'STEP_FINISHED': {
+        // Only a model call of chat() ends a message. Another step (a graph
+        // node of another AG-UI server) changes no message.
+        const step = chunk as Extract<StreamChunk, { type: 'STEP_FINISHED' }>
+        if (isModelCallStep(step.stepName)) this.handleStepFinishedEvent(step)
+        break
+      }
+
       case 'REASONING_START':
       case 'REASONING_MESSAGE_END':
       case 'REASONING_END':
@@ -839,6 +1157,7 @@ export class StreamProcessor {
         const { messageId } = this.ensureAssistantMessage(
           target.id ?? undefined,
           !target.create,
+          start.messageId,
         )
         this.mergeMessageMetadata(messageId, start.metadata)
         break
@@ -1103,6 +1422,7 @@ export class StreamProcessor {
     messageId: string,
     role: 'user' | 'assistant' | 'system',
   ): MessageStreamState {
+    this.startedMessageIds.add(messageId)
     const state: MessageStreamState = {
       id: messageId,
       role,
@@ -1178,7 +1498,15 @@ export class StreamProcessor {
   /** Latest unsealed assistant message written by `runId`. */
   private openMessageOfRun(runId: string): string | null {
     const ids = this.callMessageIds.get(runId)
-    if (!ids) return null
+    if (!ids || ids.size === 0) return null
+    if (ids.size === 1) {
+      const id = ids.values().next().value
+      if (id !== undefined && !this.sealedMessageIds.has(id)) {
+        const state = this.messageStates.get(id)
+        if (state?.role === 'assistant') return id
+      }
+      return null
+    }
     for (const id of [...ids].reverse()) {
       if (this.sealedMessageIds.has(id)) continue
       const state = this.messageStates.get(id)
@@ -1197,7 +1525,9 @@ export class StreamProcessor {
   } {
     const explicit = getChunkRunId(chunk)
     const onlyRun =
-      this.activeRuns.size === 1 ? [...this.activeRuns][0] : undefined
+      this.activeRuns.size === 1
+        ? this.activeRuns.values().next().value
+        : undefined
     const runId = explicit ?? onlyRun
     if (runId !== undefined) {
       const open = this.openMessageOfRun(runId)
@@ -1269,10 +1599,14 @@ export class StreamProcessor {
    * hydrate state from the existing message rather than creating a duplicate.
    */
   private ensureAssistantMessage(
-    preferredId?: string,
+    preferredId?: string | null,
     // False when `preferredId` names its own message (a tool call's
     // `parentMessageId`), so a different active message never takes it.
     fallbackToActive = true,
+    // The event that opens a placeholder names it (its reasoning message or
+    // tool call), as chat() names a turn that nothing else names.
+    namingId?: string,
+    emitOnCreate = true,
   ): {
     messageId: string
     state: MessageStreamState
@@ -1289,6 +1623,13 @@ export class StreamProcessor {
       ) {
         this.renameMessage(pendingId, preferredId)
         this.pendingManualMessageId = preferredId
+      }
+      if (namingId !== undefined && this.cardOpenedIds.has(preferredId)) {
+        // The card opened the open placeholder, which takes this name.
+        const named = freeMessageId(namingId, this.messages)
+        this.renameMessage(preferredId, named)
+        this.pendingManualMessageId = named
+        preferredId = named
       }
       const state = this.getMessageState(preferredId)
       if (state) {
@@ -1315,32 +1656,41 @@ export class StreamProcessor {
     // Hydrate transient state from the existing message instead of duplicating it.
     // Activity messages occupy the same id space as text; do not steal their id.
     if (preferredId) {
-      const existingMsg = this.messages.find((m) => m.id === preferredId)
-      if (existingMsg?.role === 'activity') {
+      if (this.activityMessageIds.has(preferredId)) {
         preferredId = undefined
-      } else if (existingMsg) {
-        const state = this.createMessageState(preferredId, existingMsg.role)
-        this.activeMessageIds.add(preferredId)
+      } else {
+        const existingMsg = this.messages.find((m) => m.id === preferredId)
+        if (existingMsg?.role === 'activity') {
+          this.activityMessageIds.add(preferredId)
+          preferredId = undefined
+        } else if (existingMsg) {
+          const state = this.createMessageState(preferredId, existingMsg.role)
+          this.activeMessageIds.add(preferredId)
 
-        // Seed segment text from the existing last text part so that
-        // incoming deltas append correctly and updateTextPart produces
-        // the right content (existing text + new delta).
-        const lastPart =
-          existingMsg.parts.length > 0
-            ? existingMsg.parts[existingMsg.parts.length - 1]
-            : null
-        if (lastPart && lastPart.type === 'text') {
-          state.currentSegmentText = lastPart.content
-          state.lastEmittedText = lastPart.content
-          state.totalTextContent = lastPart.content
+          // Seed segment text from the existing last text part so that
+          // incoming deltas append correctly and updateTextPart produces
+          // the right content (existing text + new delta).
+          const lastPart =
+            existingMsg.parts.length > 0
+              ? existingMsg.parts[existingMsg.parts.length - 1]
+              : null
+          if (lastPart && lastPart.type === 'text') {
+            state.currentSegmentText = lastPart.content
+            state.lastEmittedText = lastPart.content
+            state.totalTextContent = lastPart.content
+          }
+
+          return { messageId: preferredId, state }
         }
-
-        return { messageId: preferredId, state }
       }
     }
 
     // Auto-create an assistant message (content before TEXT_MESSAGE_START)
-    const id = preferredId || generateMessageId()
+    const id =
+      preferredId ||
+      (namingId === undefined
+        ? generateMessageId()
+        : freeMessageId(namingId, this.messages))
     const assistantMessage: UIMessage = {
       id,
       role: 'assistant',
@@ -1353,7 +1703,9 @@ export class StreamProcessor {
     // Only a client id is a placeholder. A server id is already final.
     if (!preferredId) this.pendingManualMessageId = id
     this.events.onStreamStart?.()
-    this.emitMessagesChange()
+    if (emitOnCreate) {
+      this.emitMessagesChange()
+    }
     return { messageId: id, state }
   }
 
@@ -1364,68 +1716,86 @@ export class StreamProcessor {
   /**
    * Merge event metadata onto a UIMessage. `tanstack` is deep-merged so a
    * later delta does not wipe `tanstack.model`. High-frequency leftover
-   * keys (`content`, `args`) never stamp onto the message.
-   * Rebuilds `createdAt` when `tanstack.createdAt` is an ISO string.
+   * keys (`content`, `args`) never stamp onto the message. A message keeps
+   * its own `createdAt`: chat() sends no time on stream events.
    */
   private mergeMessageMetadata(messageId: string, incoming: unknown): void {
+    const incomingObj =
+      incoming !== null &&
+      typeof incoming === 'object' &&
+      !Array.isArray(incoming)
+        ? (incoming as NonNullable<UIMessage['metadata']>)
+        : undefined
+    const incomingTanstack = incomingObj
+      ? (incomingObj.tanstack as Record<string, unknown> | undefined)
+      : undefined
+    const rawRunId =
+      incomingTanstack && typeof incomingTanstack.runId === 'string'
+        ? incomingTanstack.runId
+        : undefined
     const runId =
-      tanstackMetadata({
-        metadata:
-          incoming !== null && typeof incoming === 'object'
-            ? { ...incoming }
-            : undefined,
-      })?.runId ??
-      (this.activeRuns.size === 1 ? [...this.activeRuns][0] : undefined)
+      rawRunId ??
+      (this.activeRuns.size === 1
+        ? this.activeRuns.values().next().value
+        : undefined)
     if (runId !== undefined) {
-      const ids = this.callMessageIds.get(runId) ?? new Set<string>()
+      let ids = this.callMessageIds.get(runId)
+      if (!ids) {
+        ids = new Set<string>()
+        this.callMessageIds.set(runId, ids)
+      }
       ids.add(messageId)
-      this.callMessageIds.set(runId, ids)
     } else {
       this.unassignedCallMessageIds.add(messageId)
     }
-    if (
-      incoming == null ||
-      typeof incoming !== 'object' ||
-      Array.isArray(incoming)
-    ) {
+    if (!incomingObj) {
       return
     }
-    const message = this.messages.find((msg) => msg.id === messageId)
+    const msgIndex = findMessageIndex(this.messages, messageId)
+    // A missing id is -1, and messages[-1] is undefined.
+    const message = this.messages[msgIndex]
     if (!message) return
 
-    const incomingRecord = incoming as NonNullable<UIMessage['metadata']>
-    const incomingTanstack = tanstackMetadata(incomingRecord)
     const toMerge =
       incomingTanstack != null &&
       ('content' in incomingTanstack || 'args' in incomingTanstack)
         ? {
-            ...incomingRecord,
+            ...incomingObj,
             tanstack: Object.fromEntries(
               Object.entries(incomingTanstack).filter(
                 ([key]) => key !== 'content' && key !== 'args',
               ),
             ),
           }
-        : incomingRecord
+        : incomingObj
     const metadata = mergeMetadata(message.metadata, toMerge)
-    const createdAt = coerceCreatedAt(
-      tanstackMetadata(incomingRecord)?.createdAt,
-    )
-    const createdAtValid = createdAt !== undefined
-    this.messages = this.messages.map((msg) =>
-      msg.id === messageId
-        ? {
-            ...msg,
-            ...(metadata !== undefined ? { metadata } : {}),
-            ...(createdAtValid ? { createdAt } : {}),
-          }
-        : msg,
-    )
+    // Metadata is plain JSON data.
+    if (JSON.stringify(metadata) === JSON.stringify(message.metadata)) return
+    const nextMessages = this.messages.slice()
+    nextMessages[msgIndex] = {
+      ...message,
+      ...(metadata !== undefined ? { metadata } : {}),
+    }
+    this.messages = nextMessages
     this.emitMessagesChange()
   }
 
   private findSubagentPart(subagentRunId: string) {
-    for (const message of this.messages) {
+    const indexed = this.subagentIndex.get(subagentRunId)
+    if (indexed && indexed.ownerRunId === subagentRunId) {
+      const idx = findMessageIndex(this.messages, indexed.messageId)
+      const msg = idx !== -1 ? this.messages[idx] : undefined
+      if (msg) {
+        for (const part of msg.parts) {
+          if (part.type === 'subagent' && part.subagent.id === subagentRunId) {
+            return { message: msg, part }
+          }
+        }
+      }
+    }
+    for (let i = this.messages.length - 1; i >= 0; i--) {
+      const message = this.messages[i]
+      if (!message) continue
       for (const part of message.parts) {
         if (part.type === 'subagent' && part.subagent.id === subagentRunId) {
           return { message, part }
@@ -1440,6 +1810,8 @@ export class StreamProcessor {
    * child inside its messages.
    */
   private childOwning(id: string): string | undefined {
+    const indexed = this.subagentIndex.get(id)
+    if (indexed) return indexed.ownerRunId
     const holds = (messages: ReadonlyArray<UIMessage>): boolean =>
       messages.some((message) =>
         message.parts.some(
@@ -1515,8 +1887,10 @@ export class StreamProcessor {
   ): void {
     const child = this.childProcessor(subagentRunId)
     if (!child) return
+    const prevMessages = child.getMessages()
     update(child)
     const messages = child.getMessages()
+    if (messages === prevMessages) return
     this.patchSubagent(subagentRunId, (subagent) => {
       subagent.messages = messages
     })
@@ -1528,6 +1902,8 @@ export class StreamProcessor {
     if (existing) {
       // A resume continues the same child. Start a fresh stream on its card.
       this.childProcessors.delete(chunk.subagentRunId)
+      const indexed = this.subagentIndex.get(chunk.subagentRunId)
+      if (indexed) indexed.status = 'running'
       this.patchSubagent(chunk.subagentRunId, (subagent) => {
         subagent.status = 'running'
         delete subagent.interruptIds
@@ -1536,7 +1912,45 @@ export class StreamProcessor {
       })
       return
     }
-    const { messageId } = this.ensureAssistantMessage()
+    // A child that a tool call started sits on the message of that call. A
+    // routed run names the card's message as its stored host row, and the
+    // parent's answer can still take that message over.
+    const caller = this.messages.find(
+      (message) =>
+        chunk.parentToolCallId !== undefined &&
+        message.parts.some(
+          (part) =>
+            part.type === 'tool-call' && part.id === chunk.parentToolCallId,
+        ),
+    )
+    const messageId =
+      caller?.id ??
+      this.ensureAssistantMessage(undefined, true, chunk.parentMessageId)
+        .messageId
+    // A card that opens the call's message (a harness child that comes
+    // before the call's own output) belongs to that call: the call's
+    // reasoning and tool calls join the message. Only the open placeholder
+    // takes the call's name: a message that the server named keeps its id.
+    if (
+      !caller &&
+      chunk.parentMessageId === undefined &&
+      messageId === this.pendingManualMessageId &&
+      !this.messages.some(
+        (message) => message.id === messageId && message.parts.length > 0,
+      )
+    ) {
+      this.cardOpenedIds.add(messageId)
+      this.mergeMessageMetadata(messageId, undefined)
+    }
+    // The run that started the child: the child that started it, or this
+    // stream's run, which goes on after a tool turn's RUN_FINISHED.
+    const streamRunId =
+      this.activeRuns.size === 1
+        ? [...this.activeRuns][0]
+        : this.activeRuns.size === 0
+          ? this.toolTurnRunId
+          : undefined
+    const parentRunId = chunk.parentSubagentRunId ?? streamRunId
     const part: SubagentPart = {
       type: 'subagent',
       subagent: {
@@ -1546,6 +1960,7 @@ export class StreamProcessor {
           description: chunk.description,
         }),
         status: 'running',
+        ...(parentRunId !== undefined && { parentRunId }),
         ...(chunk.parentSubagentRunId !== undefined && {
           parentSubagentRunId: chunk.parentSubagentRunId,
         }),
@@ -1556,12 +1971,28 @@ export class StreamProcessor {
         messages: [],
       },
     }
-    this.messages = this.messages.map((message) =>
-      message.id === messageId
-        ? { ...message, parts: [...message.parts, part] }
-        : message,
-    )
+    this.subagentIndex.set(chunk.subagentRunId, {
+      messageId,
+      ownerRunId: chunk.subagentRunId,
+      status: 'running',
+    })
+    const msgIndex = findMessageIndex(this.messages, messageId)
+    if (msgIndex !== -1) {
+      const msg = this.messages[msgIndex]
+      if (msg) {
+        const nextMessages = this.messages.slice()
+        nextMessages[msgIndex] = { ...msg, parts: [...msg.parts, part] }
+        this.messages = nextMessages
+      }
+    }
     this.emitMessagesChange()
+  }
+
+  private evictCompletedChild(subagentRunId: string): void {
+    // Drop the processor only. Finished and suspended children still accept
+    // a late tool result, and that result is routed through childToolCalls.
+    // childProcessor rebuilds from the card when the next event arrives.
+    this.childProcessors.delete(subagentRunId)
   }
 
   private handleSubagentFinishedEvent(chunk: StreamChunk): void {
@@ -1572,10 +2003,15 @@ export class StreamProcessor {
       if (chunk.outcome?.type === 'suspended') {
         subagent.status = 'suspended'
         subagent.interruptIds = chunk.outcome.interruptIds ?? []
+        const indexed = this.subagentIndex.get(chunk.subagentRunId)
+        if (indexed) indexed.status = 'suspended'
         return
       }
       subagent.status = 'finished'
+      const indexed = this.subagentIndex.get(chunk.subagentRunId)
+      if (indexed) indexed.status = 'finished'
     })
+    this.evictCompletedChild(chunk.subagentRunId)
   }
 
   private handleSubagentErrorEvent(chunk: StreamChunk): void {
@@ -1583,34 +2019,55 @@ export class StreamProcessor {
     this.updateChild(chunk.subagentRunId, (child) => child.finalizeStream())
     this.patchSubagent(chunk.subagentRunId, (subagent) => {
       subagent.status = 'error'
+      delete subagent.interruptIds
       subagent.error = {
         message: chunk.message,
         ...(chunk.code !== undefined && { code: chunk.code }),
       }
+      const indexed = this.subagentIndex.get(chunk.subagentRunId)
+      if (indexed) indexed.status = 'error'
     })
+    this.evictCompletedChild(chunk.subagentRunId)
   }
 
   private patchSubagent(
     subagentRunId: string,
     patch: (subagent: SubagentPart['subagent']) => void,
   ): void {
-    this.messages = this.messages.map((message) => {
-      const index = message.parts.findIndex(
+    const holds = (message: UIMessage) =>
+      message.parts.some(
         (part) =>
           part.type === 'subagent' && part.subagent.id === subagentRunId,
       )
-      if (index === -1) return message
-      const part = message.parts[index]
-      if (!part || part.type !== 'subagent') return message
-      const next: SubagentPart = {
-        type: 'subagent',
-        subagent: { ...part.subagent },
-      }
-      patch(next.subagent)
-      const parts = [...message.parts]
-      parts[index] = next
-      return { ...message, parts }
-    })
+    // A card can move to another message (a takeover): find it where it is.
+    const msgIndex = this.messages.findLastIndex(holds)
+    const message = this.messages[msgIndex]
+    if (!message) return
+    const index = message.parts.findIndex(
+      (part) => part.type === 'subagent' && part.subagent.id === subagentRunId,
+    )
+    const part = message.parts[index]
+    if (!part || part.type !== 'subagent') return
+    const next: SubagentPart = {
+      type: 'subagent',
+      subagent: { ...part.subagent },
+    }
+    patch(next.subagent)
+    // A patch that leaves the card equal is no change. updateChild sets a new
+    // transcript only when the child's changed, so the transcript compares by
+    // reference and the rest of the card (small) as data.
+    const { messages: nextTranscript, ...nextCard } = next.subagent
+    const { messages: transcript, ...card } = part.subagent
+    if (
+      nextTranscript === transcript &&
+      JSON.stringify(nextCard) === JSON.stringify(card)
+    )
+      return
+    const parts = [...message.parts]
+    parts[index] = next
+    const nextMessages = this.messages.slice()
+    nextMessages[msgIndex] = { ...message, parts }
+    this.messages = nextMessages
     this.emitMessagesChange()
   }
 
@@ -1622,6 +2079,9 @@ export class StreamProcessor {
    * childContinuing()).
    */
   private routeToChild(chunk: StreamChunk): boolean {
+    if (this.subagentIndex.size === 0 && chunk.type !== 'SUBAGENT_STARTED') {
+      return false
+    }
     let id: string | undefined
     if (chunk.type === 'SUBAGENT_STARTED') {
       id = chunk.parentSubagentRunId
@@ -1631,7 +2091,8 @@ export class StreamProcessor {
     ) {
       // A direct child's own lifecycle goes to dispatchChunk's switch, not to a
       // child.
-      if (this.findSubagentPart(chunk.subagentRunId)) return false
+      const indexed = this.subagentIndex.get(chunk.subagentRunId)
+      if (indexed?.ownerRunId === chunk.subagentRunId) return false
       id = chunk.subagentRunId
     } else if ('subagentRunId' in chunk && chunk.subagentRunId) {
       id = chunk.subagentRunId
@@ -1651,7 +2112,12 @@ export class StreamProcessor {
       )
       return true
     }
-    if (this.findSubagentPart(owner)?.part.subagent.status === 'error') {
+    const ownerEntry = this.subagentIndex.get(owner)
+    if (
+      ownerEntry
+        ? ownerEntry.status === 'error'
+        : this.findSubagentPart(owner)?.part.subagent.status === 'error'
+    ) {
       // An errored child, and its nested children, ignore late events.
       // Finished and suspended children still accept them, for a resume.
       return true
@@ -1661,6 +2127,28 @@ export class StreamProcessor {
       chunk.toolCallId !== undefined
     ) {
       this.childToolCalls.set(chunk.toolCallId, owner)
+    }
+    if (chunk.type === 'SUBAGENT_STARTED' && ownerEntry) {
+      this.subagentIndex.set(chunk.subagentRunId, {
+        messageId: ownerEntry.messageId,
+        ownerRunId: owner,
+        status: 'running',
+      })
+    } else if (
+      chunk.type === 'SUBAGENT_FINISHED' &&
+      chunk.subagentRunId !== owner
+    ) {
+      const nestedEntry = this.subagentIndex.get(chunk.subagentRunId)
+      if (nestedEntry && nestedEntry.status !== 'error') {
+        nestedEntry.status =
+          chunk.outcome?.type === 'suspended' ? 'suspended' : 'finished'
+      }
+    } else if (
+      chunk.type === 'SUBAGENT_ERROR' &&
+      chunk.subagentRunId !== owner
+    ) {
+      const nestedEntry = this.subagentIndex.get(chunk.subagentRunId)
+      if (nestedEntry) nestedEntry.status = 'error'
     }
     this.updateChild(owner, (child) => child.processChunk(chunk))
     return true
@@ -1724,7 +2212,29 @@ export class StreamProcessor {
     const batch = this.structuredOutputUpdateBatches.get(fromId)
     if (batch) {
       this.structuredOutputUpdateBatches.delete(fromId)
-      this.structuredOutputUpdateBatches.set(toId, batch)
+      const existing = this.structuredOutputUpdateBatches.get(toId)
+      this.structuredOutputUpdateBatches.set(
+        toId,
+        existing
+          ? {
+              delta: `${existing.delta}${batch.delta}`,
+              chunkCount: existing.chunkCount + batch.chunkCount,
+            }
+          : batch,
+      )
+    }
+    const pendingStructured = this.pendingStructuredDeltas.get(fromId)
+    if (pendingStructured !== undefined) {
+      this.pendingStructuredDeltas.delete(fromId)
+      this.pendingStructuredDeltas.set(
+        toId,
+        (this.pendingStructuredDeltas.get(toId) ?? '') + pendingStructured,
+      )
+    }
+    for (const entry of this.subagentIndex.values()) {
+      if (entry.messageId === fromId) {
+        entry.messageId = toId
+      }
     }
     // The renamed message stays a member of its model call.
     for (const ids of this.callMessageIds.values()) {
@@ -1753,9 +2263,7 @@ export class StreamProcessor {
     chunk: Extract<StreamChunk, { type: 'TEXT_MESSAGE_START' }>,
   ): void {
     const { messageId, role } = chunk
-    if (
-      this.messages.some((m) => m.id === messageId && m.role === 'activity')
-    ) {
+    if (this.activityMessageIds.has(messageId)) {
       console.warn(
         `TEXT_MESSAGE_START: Dropped text for '${messageId}', the id of an activity message`,
       )
@@ -1867,7 +2375,20 @@ export class StreamProcessor {
     chunk: Extract<StreamChunk, { type: 'TEXT_MESSAGE_END' }>,
   ): void {
     const { messageId } = chunk
+    // An end of a message the chat does not hold changes nothing. The app may
+    // have removed it (silent); a stream that never started it is broken.
+    if (
+      findMessageIndex(this.messages, messageId) === -1 &&
+      !this.startedMessageIds.has(messageId)
+    ) {
+      console.warn(
+        `[StreamProcessor] Ignored TEXT_MESSAGE_END of "${messageId}": the stream never started that message`,
+      )
+    }
     this.mergeMessageMetadata(messageId, chunk.metadata)
+    if (this.flushPendingStructuredDeltas(messageId)) {
+      this.emitMessagesChange()
+    }
     const state = this.getMessageState(messageId)
     if (!state) return
     if (state.isComplete) return
@@ -1887,8 +2408,10 @@ export class StreamProcessor {
     // A snapshot replaces the transcript. With no run open (a late join)
     // it also clears stream state. During a run, RUN_STARTED and
     // RUN_FINISHED own that state: clearing it drops the following
-    // RUN_FINISHED (#2391).
-    const duringRun = this.activeRuns.size > 0
+    // RUN_FINISHED (#2391). A run goes on after a tool turn's RUN_FINISHED,
+    // so it is still open then.
+    const duringRun =
+      this.activeRuns.size > 0 || this.toolTurnRunId !== undefined
     if (!duringRun) this.resetStreamState()
     // Normalize AG-UI snapshot messages to UIMessage[] so every message has a
     // `parts` array. AG-UI messages carry `content` but no `parts`, so casting
@@ -1911,21 +2434,57 @@ export class StreamProcessor {
     const normalized = this.mergeReasoningFanOut(
       top.map(aguiSnapshotMessageToUIMessage),
     )
-    const reconciled = this.reconcileSnapshotToolCalls(
-      normalized,
-      prevMessages,
-    ).map((msg) => {
-      if (msg.metadata != null) return msg
-      const prev = prevById.get(msg.id)
-      if (prev?.metadata == null) return msg
-      return { ...msg, metadata: prev.metadata }
-    })
-    this.messages = this.mergeOmittedActivity(
-      prevMessages,
-      this.attachSnapshotSubagents(reconciled, top, groups, prevMessages),
+    const reconciled = withApprovalAnswers(
+      this.reconcileSnapshotToolCalls(normalized, prevMessages),
     )
+      .map((msg) => withoutCardText(msg, prevById.get(msg.id)))
+      .map((msg) => {
+        if (msg.metadata != null) return msg
+        const prev = prevById.get(msg.id)
+        if (prev?.metadata == null) return msg
+        return { ...msg, metadata: prev.metadata }
+      })
+    const takenOver = this.takenOverHosts(reconciled)
+    const next = this.mergeOmittedActivity(
+      prevMessages,
+      this.attachSnapshotSubagents(
+        reconciled.filter((msg) => !takenOver.has(msg.id)),
+        top,
+        groups,
+        prevMessages,
+      ),
+    )
+    this.pendingStructuredDeltas.clear()
+    // A snapshot that shows the chat as it is changes nothing.
+    this.messages =
+      JSON.stringify(next) === JSON.stringify(prevMessages)
+        ? prevMessages
+        : next
+    this.rebuildMessageIndexes()
     if (duringRun) this.retainRunStateForSnapshot(this.messages)
+    // With no run open the snapshot is a load, as setMessages: no turn wrote
+    // it, so its stream end reports nothing.
+    else this.settle()
     this.emitMessagesChange()
+  }
+
+  /**
+   * The host rows of the card messages that the parent's answer took over,
+   * when the snapshot holds that answer. The answer shows the host's cards,
+   * and the stored host row is the children's text for the model.
+   */
+  private takenOverHosts(messages: ReadonlyArray<UIMessage>) {
+    const ids = new Set(messages.map((message) => message.id))
+    return new Set(
+      this.messages.flatMap((message) => {
+        const hostId = routedHostId(message)
+        return hostId !== undefined &&
+          hostId !== message.id &&
+          ids.has(message.id)
+          ? [hostId]
+          : []
+      }),
+    )
   }
 
   /**
@@ -2004,8 +2563,8 @@ export class StreamProcessor {
    * Put subagent cards back on a snapshot. Child wire messages (tagged with
    * `subagentRunId`) become a card on the nearest assistant message before
    * them, or a new assistant message when there is none. A card that the
-   * snapshot does not carry stays on its message, because a server snapshot
-   * can hold the parent history only.
+   * snapshot does not carry stays on its message, at the place it had, because
+   * a server snapshot can hold the parent history only.
    */
   private attachSnapshotSubagents(
     messages: Array<UIMessage>,
@@ -2018,8 +2577,17 @@ export class StreamProcessor {
       toolCallId?: string
       part: SubagentPart
       carried: boolean
+      /** The message's own parts before the card in the live chat. */
+      after?: number
     }> = []
     const children = new Map<string, StreamProcessor>()
+    const liveCards = new Map(
+      prevMessages
+        .flatMap((message) => message.parts)
+        .flatMap((part) =>
+          part.type === 'subagent' ? [[part.subagent.id, part.subagent]] : [],
+        ),
+    )
     for (const group of groups) {
       const child = new StreamProcessor({ subagentRunId: group.id })
       child.processChunk({
@@ -2030,20 +2598,28 @@ export class StreamProcessor {
       children.set(group.id, child)
       const { placeholder: _placeholder, ...info } = group.info
       void _placeholder
+      // The wire carries no parentRunId: the card keeps the run that the
+      // live card named.
+      const parentRunId = liveCards.get(group.id)?.parentRunId
       cards.push({
         hostId: top
           .slice(0, group.hostIndex + 1)
           .findLast((message) => message.role === 'assistant')?.id,
         part: {
           type: 'subagent',
-          subagent: { ...info, id: group.id, messages: child.getMessages() },
+          subagent: {
+            ...info,
+            ...(parentRunId !== undefined && { parentRunId }),
+            id: group.id,
+            messages: child.getMessages(),
+          },
         },
         carried: false,
       })
     }
     const inSnapshot = new Set(groups.map((group) => group.id))
     for (const message of prevMessages) {
-      for (const part of message.parts) {
+      for (const [index, part] of message.parts.entries()) {
         if (part.type !== 'subagent' || inSnapshot.has(part.subagent.id)) {
           continue
         }
@@ -2054,6 +2630,9 @@ export class StreamProcessor {
           }),
           part,
           carried: true,
+          after: message.parts
+            .slice(0, index)
+            .filter((before) => before.type !== 'subagent').length,
         })
         const kept = this.childProcessors.get(part.subagent.id)
         if (kept) children.set(part.subagent.id, kept)
@@ -2062,38 +2641,58 @@ export class StreamProcessor {
     this.childProcessors.clear()
     for (const [id, child] of children) this.childProcessors.set(id, child)
 
-    let out = messages
+    const out = messages.slice()
+    const outById = new Map<string, number>()
+    const toolCallToMsgIndex = new Map<string, number>()
+    let lastAssistantIndex = -1
+    for (let i = 0; i < out.length; i++) {
+      const m = out[i]
+      if (!m) continue
+      outById.set(m.id, i)
+      if (m.role === 'assistant') lastAssistantIndex = i
+      for (const p of m.parts) {
+        if (p.type === 'tool-call') {
+          toolCallToMsgIndex.set(p.id, i)
+        }
+      }
+    }
+
     for (const card of cards) {
-      let index = out.findIndex((message) => message.id === card.hostId)
+      let index =
+        card.hostId !== undefined ? (outById.get(card.hostId) ?? -1) : -1
       if (index === -1 && card.toolCallId !== undefined) {
-        index = out.findIndex((message) =>
-          message.parts.some(
-            (part) => part.type === 'tool-call' && part.id === card.toolCallId,
-          ),
-        )
+        index = toolCallToMsgIndex.get(card.toolCallId) ?? -1
       }
       if (index === -1 && !card.carried) {
-        index = out.findLastIndex((message) => message.role === 'assistant')
+        index = lastAssistantIndex
       }
       if (index === -1) {
         if (!card.carried) {
-          out = [
-            ...out,
-            { id: generateMessageId(), role: 'assistant', parts: [card.part] },
-          ]
+          const added: UIMessage = {
+            id: generateMessageId(),
+            role: 'assistant',
+            parts: [card.part],
+          }
+          outById.set(added.id, out.length)
+          lastAssistantIndex = out.length
+          out.push(added)
         }
         continue
       }
-      out = out.map((message, position) =>
-        position !== index ||
-        message.parts.some(
+      const target = out[index]
+      if (
+        target &&
+        !target.parts.some(
           (part) =>
             part.type === 'subagent' &&
             part.subagent.id === card.part.subagent.id,
         )
-          ? message
-          : { ...message, parts: [...message.parts, card.part] },
-      )
+      ) {
+        out[index] = {
+          ...target,
+          parts: withCardAt(target.parts, card.part, card.after),
+        }
+      }
     }
     return out
   }
@@ -2230,6 +2829,25 @@ export class StreamProcessor {
     }
 
     const reconciled: Array<UIMessage> = []
+    const toolCallOwners = new Map<string, UIMessage>()
+    let lastAnchorableAssistant: UIMessage | undefined
+    const indexReconciledMessage = (reconciledMsg: UIMessage) => {
+      for (const part of reconciledMsg.parts) {
+        if (part.type === 'tool-call') {
+          toolCallOwners.set(part.id, reconciledMsg)
+        }
+      }
+      if (
+        reconciledMsg.role === 'assistant' &&
+        !(
+          reconciledMsg.parts.length === 1 &&
+          reconciledMsg.parts[0]?.type === 'tool-result'
+        )
+      ) {
+        lastAnchorableAssistant = reconciledMsg
+      }
+    }
+
     for (const msg of snapshot) {
       let restoredToolResultMetadata = false
       const snapshotParts = msg.parts.map((part) => {
@@ -2261,6 +2879,7 @@ export class StreamProcessor {
 
       if (!toolResultPart) {
         reconciled.push(snapshotMessage)
+        indexReconciledMessage(snapshotMessage)
         continue
       }
 
@@ -2270,16 +2889,7 @@ export class StreamProcessor {
       // result from its call (and a later `addToolResult(toolCallId)`
       // would then append a duplicate result next to the call).
       const target =
-        reconciled.findLast((m) =>
-          m.parts.some(
-            (p) => p.type === 'tool-call' && p.id === toolResultPart.toolCallId,
-          ),
-        ) ??
-        reconciled.findLast(
-          (m) =>
-            m.role === 'assistant' &&
-            !(m.parts.length === 1 && m.parts[0]?.type === 'tool-result'),
-        )
+        toolCallOwners.get(toolResultPart.toolCallId) ?? lastAnchorableAssistant
 
       if (!target) {
         // No assistant to anchor into — keep the detached message intact.
@@ -2289,6 +2899,7 @@ export class StreamProcessor {
           )
         }
         reconciled.push(snapshotMessage)
+        indexReconciledMessage(snapshotMessage)
         continue
       }
 
@@ -2298,9 +2909,7 @@ export class StreamProcessor {
       // tool-call metadata of its own.
       if (
         !snapshotToolCallIds.has(toolResultPart.toolCallId) &&
-        !parts.some(
-          (p) => p.type === 'tool-call' && p.id === toolResultPart.toolCallId,
-        )
+        toolCallOwners.get(toolResultPart.toolCallId) !== target
       ) {
         const prev = prevToolCalls.get(toolResultPart.toolCallId)
         if (prev) {
@@ -2308,6 +2917,7 @@ export class StreamProcessor {
           // below) so call→result ordering matches the streaming fan-out.
           parts.push({ ...prev })
           snapshotToolCallIds.add(prev.id)
+          toolCallOwners.set(prev.id, target)
         } else {
           console.warn(
             `[StreamProcessor] MESSAGES_SNAPSHOT contains a tool-result for "${toolResultPart.toolCallId}" but no matching tool-call exists in the snapshot or the pre-snapshot state; addToolResult("${toolResultPart.toolCallId}") will not be able to locate this call`,
@@ -2315,11 +2925,13 @@ export class StreamProcessor {
         }
       }
       parts.push(...snapshotParts)
-      // Replace rather than push into `target.parts`: a snapshot message that
-      // arrived already carrying `parts` (TanStack server echoing UIMessages)
-      // shares its array with the incoming chunk, and mutating it in place
-      // would corrupt the caller's event object.
       target.parts = parts
+      if (
+        target.role === 'assistant' &&
+        !(parts.length === 1 && parts[0]?.type === 'tool-result')
+      ) {
+        lastAnchorableAssistant = target
+      }
     }
 
     return this.enrichSnapshotToolCallsFromResults(reconciled, prevToolCalls)
@@ -2420,11 +3032,7 @@ export class StreamProcessor {
   private handleTextMessageContentEvent(
     chunk: Extract<StreamChunk, { type: 'TEXT_MESSAGE_CONTENT' }>,
   ): void {
-    if (
-      this.messages.some(
-        (m) => m.id === chunk.messageId && m.role === 'activity',
-      )
-    ) {
+    if (this.activityMessageIds.has(chunk.messageId)) {
       console.warn(
         `TEXT_MESSAGE_CONTENT: Dropped text for '${chunk.messageId}', the id of an activity message`,
       )
@@ -2436,14 +3044,36 @@ export class StreamProcessor {
     if (this.structuredMessageIds.has(messageId)) {
       const delta = chunk.delta || ''
       if (delta !== '') {
-        this.messages = appendStructuredOutputDelta(
-          this.messages,
-          messageId,
-          delta,
-        )
+        const nextPending =
+          (this.pendingStructuredDeltas.get(messageId) ?? '') + delta
+        this.pendingStructuredDeltas.set(messageId, nextPending)
         state.totalTextContent += delta
-        this.queueStructuredOutputUpdate(messageId, delta)
-        this.emitMessagesChange()
+        const withinImmediateWindow =
+          state.totalTextContent.length <=
+          STRUCTURED_OUTPUT_IMMEDIATE_FLUSH_BYTES
+        let batchReady = false
+        if (this.events.onStructuredOutputChange) {
+          const existing = this.structuredOutputUpdateBatches.get(messageId)
+          const nextBatch = {
+            delta: existing ? `${existing.delta}${delta}` : delta,
+            chunkCount: (existing?.chunkCount ?? 0) + 1,
+          }
+          this.structuredOutputUpdateBatches.set(messageId, nextBatch)
+          batchReady =
+            withinImmediateWindow &&
+            nextBatch.chunkCount >= STRUCTURED_OUTPUT_UPDATE_BATCH_SIZE
+        }
+        const flushThreshold = Math.max(
+          STRUCTURED_OUTPUT_IMMEDIATE_FLUSH_BYTES,
+          state.totalTextContent.length >> 3,
+        )
+        if (withinImmediateWindow || nextPending.length >= flushThreshold) {
+          const flushed = this.flushPendingStructuredDeltas(messageId)
+          if (batchReady || nextPending.length >= flushThreshold) {
+            this.flushStructuredOutputUpdate(messageId)
+          }
+          if (flushed || batchReady) this.emitMessagesChange()
+        }
       }
       return
     }
@@ -2546,7 +3176,11 @@ export class StreamProcessor {
     const { messageId, state } = this.ensureAssistantMessage(
       targetMessageId ?? undefined,
       chunk.parentMessageId === undefined,
+      chunk.toolCallId,
+      false,
     )
+    const toolCallId = chunk.toolCallId
+    const existingToolCall = state.toolCalls.get(toolCallId)
     const tanstack = tanstackMetadata(chunk)
     this.mergeMessageMetadata(
       messageId,
@@ -2555,9 +3189,6 @@ export class StreamProcessor {
 
     // Mark that we've seen tool calls since the last text segment
     state.hasToolCallsSinceTextStart = true
-
-    const toolCallId = chunk.toolCallId
-    const existingToolCall = state.toolCalls.get(toolCallId)
 
     if (!existingToolCall) {
       // New tool call starting
@@ -2728,13 +3359,14 @@ export class StreamProcessor {
       // The END's arguments replace the streamed ones, so completeToolCall's
       // strict parse surfaces the canonical value on the ToolCallPart even
       // when the streamed deltas carried a provider-side reshaping of it.
-      existingToolCall.arguments = finishToolCallArguments(
+      const finished = finishToolCallArgumentsDetailed(
         existingToolCall.arguments,
         chunk,
-      ).args
+      )
+      existingToolCall.arguments = finished.args
 
       const index = msgState.toolCallOrder.indexOf(chunk.toolCallId)
-      this.completeToolCall(messageId, index, existingToolCall)
+      this.completeToolCall(messageId, index, existingToolCall, finished)
     }
   }
 
@@ -2781,7 +3413,7 @@ export class StreamProcessor {
         : chunk.content
     // The tool-call part gets only the app keys. The tool-result part below
     // keeps the full metadata, with the reserved `tanstack` key.
-    this.messages = updateToolCallWithOutput(
+    const withOutput = updateToolCallWithOutput(
       this.messages,
       chunk.toolCallId,
       output,
@@ -2792,8 +3424,8 @@ export class StreamProcessor {
 
     // Step 2: Create/update the tool-result part
     const resultState: ToolResultState = isOutputError ? 'error' : 'complete'
-    this.messages = updateToolResultPart(
-      this.messages,
+    const messages = updateToolResultPart(
+      withOutput,
       messageId,
       chunk.toolCallId,
       // The server sends a ContentPart[] result as a JSON string. Keep the
@@ -2806,6 +3438,13 @@ export class StreamProcessor {
       toolResultOutcome,
       chunk.metadata ?? {},
     )
+    this.terminalToolCallIds.add(chunk.toolCallId)
+    // A result the chat already shows is no change: a server that resumes
+    // from its stored thread sends the client's own answer back.
+    const owner = (list: Array<UIMessage>) =>
+      JSON.stringify(list.find((m) => m.id === messageId))
+    if (owner(messages) === owner(this.messages)) return
+    this.messages = messages
     this.emitMessagesChange()
   }
 
@@ -2820,6 +3459,7 @@ export class StreamProcessor {
   ): void {
     // A run that overlaps another keeps the calls both runs started.
     if (this.activeRuns.size === 0) {
+      this.finishedStepIds = new Set()
       this.runToolCallIds = []
       this.toolCallsSentToClient.clear()
       this.handOverAtStreamEnd = false
@@ -2827,7 +3467,48 @@ export class StreamProcessor {
       // resets between runs, so without this only its first run would end.
       this.streamEndEmitted = false
     }
+    this.toolTurnRunId = undefined
     this.activeRuns.add(chunk.runId)
+  }
+
+  /**
+   * Handle STEP_FINISHED: a model call ended. Its messages take the call's
+   * metadata (finish reason, model, response id) and then take no event
+   * that names no message, so the next call's thinking or structured output
+   * opens a message of its own. Reasoning that no message named yet stays
+   * open: the next named message takes it, as within one call.
+   */
+  private handleStepFinishedEvent(
+    chunk: Extract<StreamChunk, { type: 'STEP_FINISHED' }>,
+  ): void {
+    // An AG-UI step names no run: it is the open call of the active run,
+    // or, after a tool turn's RUN_FINISHED, of no run.
+    const ids = new Set(this.unassignedCallMessageIds)
+    for (const run of this.activeRuns)
+      for (const id of this.callMessageIds.get(run) ?? []) ids.add(id)
+    // Reasoning that no message named yet stays open: the next call's
+    // reasoning and named message join it. A placeholder that took tool calls
+    // is that call's message and closes. A child's card is not the call's
+    // own content.
+    const open = this.pendingManualMessageId
+    const isOnlyReasoning = this.messages
+      .find((message) => message.id === open)
+      ?.parts.every(
+        (part) => part.type === 'thinking' || part.type === 'subagent',
+      )
+    const pending = isOnlyReasoning === true ? open : null
+    this.pendingManualMessageId = pending
+    for (const id of ids) {
+      this.mergeMessageMetadata(id, chunk.metadata)
+      if (id !== pending) this.sealedMessageIds.add(id)
+    }
+    if (pending === null)
+      for (const run of this.activeRuns) this.callMessageIds.delete(run)
+    for (const id of ids) this.unassignedCallMessageIds.delete(id)
+    // The call ended: a later call that reuses a reasoning id names its own
+    // thinking.
+    this.thinkingOwners.clear()
+    this.finishedStepIds = ids
   }
 
   /**
@@ -2848,19 +3529,42 @@ export class StreamProcessor {
     const incoming = tanstackMetadata(chunk)
     const model = chunk.model ?? incoming?.model
     const responseId = chunk.responseId ?? incoming?.responseId
-    const ids =
+    const callIds =
       this.callMessageIds.get(chunk.runId) ??
       (this.activeRuns.has(chunk.runId)
         ? new Set<string>()
         : new Set(this.unassignedCallMessageIds))
-    for (const messageId of ids) {
-      this.mergeMessageMetadata(
-        messageId,
-        withTanstackMetadata(chunk, {
+    // STEP_FINISHED took the last call's messages out of its bucket. This
+    // RUN_FINISHED (a tool turn, a loop stop after it) is still about them.
+    const isAfterStep = callIds.size === 0
+    const ids = isAfterStep ? this.finishedStepIds : callIds
+    // After a step, the step put the call's metadata. The only news of this
+    // RUN_FINISHED for the step's messages is a loop stop: a tool turn's
+    // finish can say 'tool_calls' for the client's loop, and the finish of a
+    // later call that sent nothing describes that call.
+    const loopStopped = tanstackMetadata(chunk)?.loopStopped
+    const merged = isAfterStep
+      ? loopStopped === undefined
+        ? undefined
+        : { tanstack: { loopStopped } }
+      : withTanstackMetadata(chunk, {
           ...(model !== undefined ? { model } : {}),
           ...(responseId !== undefined ? { responseId } : {}),
-        }).metadata,
-      )
+        }).metadata
+    for (const messageId of ids) this.mergeMessageMetadata(messageId, merged)
+    // A loop stop can end a request that made no model call (middleware
+    // stops it after the resumed tools). chat() marks the last assistant
+    // message of the transcript it stores, so the chat marks that one too.
+    if (ids.size === 0 && loopStopped === true) {
+      const last = this.messages.findLast((m) => m.role === 'assistant')
+      if (last && !marksLoopStop(last)) {
+        this.messages = this.messages.map((message) =>
+          message === last
+            ? withTanstackMetadata(message, { loopStopped: true })
+            : message,
+        )
+        this.emitMessagesChange()
+      }
     }
     if (this.pendingManualMessageId && ids.has(this.pendingManualMessageId)) {
       this.pendingManualMessageId = null
@@ -2882,11 +3586,12 @@ export class StreamProcessor {
       const isIntermediateToolTurn =
         this.finishReason === 'tool_calls' &&
         chunk.outcome?.type !== 'interrupt' &&
-        tanstackMetadata(chunk)?.loopStopped !== true
+        !marksLoopStop(chunk)
       if (isIntermediateToolTurn) {
         // The next model call is a new assistant message. Leave this
         // call's messages closed so its reasoning cannot land here.
         for (const id of ids) this.sealedMessageIds.add(id)
+        this.toolTurnRunId = chunk.runId
         // Only the top-level stream can end here. A subagent run comes from
         // chat(), which goes on with its next run itself.
         this.handOverAtStreamEnd = this.subagentRunId === undefined
@@ -2908,30 +3613,50 @@ export class StreamProcessor {
    * runs it and continues.
    */
   private handlePendingToolCalls(pendingToolCallIds?: Array<string>): void {
-    const ids = pendingToolCallIds?.length
-      ? pendingToolCallIds.filter((id) => this.runToolCallIds.includes(id))
-      : this.runToolCallIds
-    // Read the parts, not the stream state: a MESSAGES_SNAPSHOT before
-    // RUN_FINISHED resets the stream state.
-    const parts = this.messages
+    const runIdSet =
+      pendingToolCallIds && pendingToolCallIds.length > 0
+        ? new Set(this.runToolCallIds)
+        : undefined
+    const ids =
+      pendingToolCallIds?.length && runIdSet
+        ? pendingToolCallIds.filter((id) => runIdSet.has(id))
+        : this.runToolCallIds
+    if (ids.length === 0) return
+
+    // Read the parts once in O(M*P), not per pending call.
+    const toolCallPartsById = new Map<string, ToolCallPart>()
+    const toolResultIds = new Set<string>()
+    const awaitingUserActionIds = new Set<string>()
+    for (const msg of this.messages) {
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `parts` is typed as required, but seeded ModelMessage-shaped messages can lack it at runtime.
-      .flatMap((msg) => msg.parts ?? [])
+      if (!msg.parts) continue
+      for (const p of msg.parts) {
+        if (p.type === 'tool-call') {
+          toolCallPartsById.set(p.id, p)
+          if (
+            p.state === 'approval-requested' ||
+            p.state === 'approval-responded'
+          ) {
+            awaitingUserActionIds.add(p.id)
+          }
+        } else if (p.type === 'tool-result') {
+          toolResultIds.add(p.toolCallId)
+        }
+      }
+    }
+
     for (const toolCallId of ids) {
       if (this.toolCallsSentToClient.has(toolCallId)) continue
-      const part = parts.find(
-        (p): p is ToolCallPart => p.type === 'tool-call' && p.id === toolCallId,
-      )
+      const part = toolCallPartsById.get(toolCallId)
       if (
         !part ||
         // The provider already ran it (e.g. Anthropic web_search).
         isProviderExecutedToolCall(part) ||
         // Answered, by the same rule as areAllToolsComplete().
         part.output !== undefined ||
-        parts.some(
-          (p) => p.type === 'tool-result' && p.toolCallId === toolCallId,
-        ) ||
+        toolResultIds.has(toolCallId) ||
         this.isToolCallPartTerminal(toolCallId) ||
-        this.isToolCallPartAwaitingUserAction(toolCallId)
+        awaitingUserActionIds.has(toolCallId)
       ) {
         continue
       }
@@ -3002,7 +3727,6 @@ export class StreamProcessor {
         // maps. Fall back to locating the assistant message that actually owns
         // the tool-call part so the approval UI (part.state) still updates.
         const resolvedMessageId =
-          this.getActiveAssistantMessageId() ??
           this.toolCallToMessage.get(toolCallId) ??
           this.messages.find(
             (m) =>
@@ -3010,7 +3734,8 @@ export class StreamProcessor {
               m.parts.some(
                 (p) => p.type === 'tool-call' && p.id === toolCallId,
               ),
-          )?.id
+          )?.id ??
+          this.getActiveAssistantMessageId()
         if (resolvedMessageId) {
           this.messages = updateToolCallApproval(
             this.messages,
@@ -3077,10 +3802,13 @@ export class StreamProcessor {
       runId !== undefined &&
       this.callMessageIds.has(runId) &&
       currentIds.size === 0
+    // An open placeholder is the failed call's message: it keeps its name
+    // (a routed run's card host keeps the id chat() sent). With neither, the
+    // error gets a new message.
     const messageId = discardedCall
       ? undefined
       : this.ensureAssistantMessage(
-          [...currentIds].at(-1) ?? generateMessageId(),
+          [...currentIds].at(-1) ?? this.pendingManualMessageId,
           false,
         ).messageId
     // Mark the messages of the failed call, so replay drops them.
@@ -3111,6 +3839,7 @@ export class StreamProcessor {
 
     if (messageId !== undefined && this.structuredMessageIds.has(messageId)) {
       this.flushStructuredOutputUpdate(messageId)
+      this.flushPendingStructuredDeltas(messageId)
       this.messages = errorStructuredOutputPart(
         this.messages,
         messageId,
@@ -3136,7 +3865,13 @@ export class StreamProcessor {
   private handleActivitySnapshotEvent(
     chunk: Extract<StreamChunk, { type: 'ACTIVITY_SNAPSHOT' }>,
   ): void {
-    this.messages = applyActivitySnapshotToUIMessages(this.messages, chunk)
+    const next = applyActivitySnapshotToUIMessages(this.messages, chunk)
+    // A snapshot that names an existing text message is ignored. Do not
+    // record that id, or later text for it is dropped as activity text.
+    if (next !== this.messages) {
+      this.activityMessageIds.add(chunk.messageId)
+    }
+    this.messages = next
     this.emitMessagesChange()
   }
 
@@ -3165,6 +3900,8 @@ export class StreamProcessor {
     const { messageId, state } = this.ensureAssistantMessage(
       target.id ?? undefined,
       !target.create,
+      chunk.messageId,
+      false,
     )
     this.mergeMessageMetadata(messageId, chunk.metadata)
 
@@ -3179,8 +3916,10 @@ export class StreamProcessor {
       state.thinkingSteps.set(stepId, '')
       state.thinkingStepOrder.push(stepId)
       state.currentThinkingStepId = stepId
+      this.rememberThinking(messageId, stepId, chunk.messageId)
+    } else if (!this.thinkingOwners.has(chunk.messageId)) {
+      this.rememberThinking(messageId, stepId, chunk.messageId)
     }
-    this.rememberThinking(messageId, stepId, chunk.messageId)
 
     const nextThinking = (state.thinkingSteps.get(stepId) ?? '') + delta
     state.thinkingSteps.set(stepId, nextThinking)
@@ -3228,6 +3967,7 @@ export class StreamProcessor {
     const { messageId, state } = this.ensureAssistantMessage(
       target.id ?? undefined,
       !target.create,
+      chunk.entityId,
     )
     const stepId =
       state.currentThinkingStepId !== null &&
@@ -3353,6 +4093,7 @@ export class StreamProcessor {
       )
       if (targetId) {
         this.flushStructuredOutputUpdate(targetId)
+        this.flushPendingStructuredDeltas(targetId)
         this.messages = completeStructuredOutputPart(
           this.messages,
           targetId,
@@ -3367,43 +4108,10 @@ export class StreamProcessor {
       // Fall through so user `onCustomEvent` callbacks still observe the event.
     }
 
-    // Handle MCP Apps ui-resource events — materialize a UIResourcePart on the
-    // active assistant message. Never falls through to onCustomEvent because
+    // MCP Apps ui-resource events never fall through to onCustomEvent:
     // ui-resource is a system event, not a user-defined custom event.
     if (chunk.name === 'ui-resource' && chunk.value) {
-      const v: UIResourceEvent['value'] = chunk.value
-      // Resolve the target assistant message. When a toolCallId is present, the
-      // tool call's OWNER message is authoritative, so prefer it first; fall
-      // back to the active assistant id only if the tool call isn't mapped.
-      // This avoids misattaching the widget to a different active message in a
-      // multi-message session.
-      const resolvedMessageId =
-        this.toolCallToMessage.get(v.toolCallId) ?? messageId
-      if (resolvedMessageId) {
-        const part: UIResourcePart = {
-          type: 'ui-resource',
-          resource: v.resource,
-          toolCallId: v.toolCallId,
-          toolName: v.toolName,
-          ...(v.serverId !== undefined && { serverId: v.serverId }),
-          ...(v.meta !== undefined && { meta: v.meta }),
-        }
-        this.messages = this.messages.map((msg) =>
-          msg.id === resolvedMessageId
-            ? { ...msg, parts: [...msg.parts, part] }
-            : msg,
-        )
-        this.emitMessagesChange()
-      } else {
-        // No owner message and no active assistant id — the server read and
-        // streamed a widget that has nowhere to attach (e.g. a toolCallId never
-        // registered, or the event arrived after the run cleared its active
-        // ids). Drop fail-soft, but warn: a vanished widget is otherwise
-        // undebuggable from the client.
-        console.warn(
-          `[mcp-apps] dropped ui-resource: no target message for toolCallId "${v.toolCallId}" (toolName "${v.toolName}")`,
-        )
-      }
+      this.handleUiResourceEvent(chunk.value, messageId)
       return
     }
 
@@ -3415,6 +4123,41 @@ export class StreamProcessor {
           : undefined
       this.events.onCustomEvent(chunk.name, chunk.value, { toolCallId })
     }
+  }
+
+  /**
+   * Show an MCP Apps ui-resource as a part of the message that owns its tool
+   * call, as `chat()` stores it: once per key (tool call id, tool name, uri),
+   * and never when the value does not have the `UIResourcePart` shape.
+   */
+  private handleUiResourceEvent(
+    value: unknown,
+    activeMessageId: string | null,
+  ): void {
+    const part = uiResourcePartFromCustomValue(value)
+    if (!part) return
+    // The tool call's owner message is authoritative; the active assistant id
+    // is the fallback, so the widget never lands on another active message.
+    const targetId =
+      this.toolCallToMessage.get(part.toolCallId) ?? activeMessageId
+    if (!targetId) {
+      // Nowhere to attach (a toolCallId never registered, or the event came
+      // after the run cleared its active ids). Drop fail-soft, but warn: a
+      // vanished widget is otherwise undebuggable from the client.
+      console.warn(
+        `[mcp-apps] dropped ui-resource: no target message for toolCallId "${part.toolCallId}" (toolName "${part.toolName}")`,
+      )
+      return
+    }
+    const messages = this.messages.map((msg) =>
+      msg.id === targetId ? appendUiResources(msg, [part]) : msg,
+    )
+    // A key the message already shows adds no part: no change.
+    const partCount = (list: Array<UIMessage>) =>
+      list.flatMap((msg) => msg.parts).length
+    if (partCount(messages) === partCount(this.messages)) return
+    this.messages = messages
+    this.emitMessagesChange()
   }
 
   // ============================================
@@ -3468,6 +4211,7 @@ export class StreamProcessor {
     messageId: string,
     _index: number,
     toolCall: InternalToolCallState,
+    preParsed?: { strictValid: boolean; strictValue: unknown },
   ): void {
     // Finalize the internal bookkeeping: the call's input arguments ARE
     // complete regardless of whether execution later failed, so the call still
@@ -3479,11 +4223,18 @@ export class StreamProcessor {
     // a plausible but wrong object (GitHub issue #1017). If parse fails,
     // `input` stays unset and consumers use the raw `arguments` string.
     let strictParseSucceeded = false
-    try {
-      toolCall.parsedArguments = JSON.parse(toolCall.arguments)
-      strictParseSucceeded = true
-    } catch {
-      toolCall.parsedArguments = undefined
+    if (preParsed) {
+      strictParseSucceeded = preParsed.strictValid
+      toolCall.parsedArguments = preParsed.strictValid
+        ? preParsed.strictValue
+        : undefined
+    } else {
+      try {
+        toolCall.parsedArguments = JSON.parse(toolCall.arguments)
+        strictParseSucceeded = true
+      } catch {
+        toolCall.parsedArguments = undefined
+      }
     }
 
     // Don't downgrade the rendered part of a call that already reached a
@@ -3541,18 +4292,7 @@ export class StreamProcessor {
    * safety net from downgrading a finished call back to 'input-complete'.
    */
   private isToolCallPartTerminal(toolCallId: string): boolean {
-    // `initialMessages` may be ModelMessage-shaped (no `parts`) — e.g. the
-    // common pattern of seeding a processor with the same messages passed to
-    // `chat()`. Guard the access so iterating them never throws.
-    return this.messages.some((msg) =>
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- `parts` is typed as required, but seeded ModelMessage-shaped messages can lack it at runtime.
-      msg.parts?.some(
-        (part) =>
-          part.type === 'tool-call' &&
-          part.id === toolCallId &&
-          (part.state === 'error' || part.state === 'complete'),
-      ),
-    )
+    return this.terminalToolCallIds.has(toolCallId)
   }
 
   /**
@@ -3582,25 +4322,12 @@ export class StreamProcessor {
     this.events.onTextUpdate?.(messageId, state.currentSegmentText)
   }
 
-  private queueStructuredOutputUpdate(messageId: string, delta: string): void {
-    const existing = this.structuredOutputUpdateBatches.get(messageId)
-    const next = {
-      delta: `${existing?.delta ?? ''}${delta}`,
-      chunkCount: (existing?.chunkCount ?? 0) + 1,
-    }
-
-    this.structuredOutputUpdateBatches.set(messageId, next)
-
-    if (next.chunkCount >= STRUCTURED_OUTPUT_UPDATE_BATCH_SIZE) {
-      this.flushStructuredOutputUpdate(messageId)
-    }
-  }
-
   private flushStructuredOutputUpdate(messageId: string): void {
     const batch = this.structuredOutputUpdateBatches.get(messageId)
     if (!batch || batch.chunkCount === 0) return
 
     this.structuredOutputUpdateBatches.delete(messageId)
+    this.flushPendingStructuredDeltas(messageId)
     this.emitStructuredOutputChange(messageId, 'update', batch.delta)
   }
 
@@ -3609,17 +4336,18 @@ export class StreamProcessor {
     phase: 'update' | 'complete' | 'error',
     delta?: string,
   ): void {
-    const part = this.messages
-      .find((message) => message.id === messageId)
-      ?.parts.find(
-        (
-          messagePart,
-        ): messagePart is Extract<MessagePart, { type: 'structured-output' }> =>
-          messagePart.type === 'structured-output',
-      )
+    if (!this.events.onStructuredOutputChange) return
+    const msgIdx = findMessageIndex(this.messages, messageId)
+    const msg = msgIdx !== -1 ? this.messages[msgIdx] : undefined
+    const part = msg?.parts.find(
+      (
+        messagePart,
+      ): messagePart is Extract<MessagePart, { type: 'structured-output' }> =>
+        messagePart.type === 'structured-output',
+    )
     if (!part) return
 
-    this.events.onStructuredOutputChange?.({
+    this.events.onStructuredOutputChange({
       phase,
       messageId,
       status: part.status,
@@ -3638,6 +4366,9 @@ export class StreamProcessor {
    * Emit messages change event
    */
   private emitMessagesChange(): void {
+    // Every change replaces `messages`: the same array is no change.
+    if (this.messages === this.emittedMessages) return
+    this.emittedMessages = this.messages
     this.events.onMessagesChange?.([...this.messages])
   }
 
@@ -3656,9 +4387,10 @@ export class StreamProcessor {
       if (!this.hasError) this.handlePendingToolCalls()
     }
     this.isDone = true
+    // The stream ended, so no run of it goes on after a tool turn.
+    this.toolTurnRunId = undefined
     for (const event of this.closeChunk()) this.dispatchChunk(event)
     this.closeChildChunkLanes()
-    let lastAssistantMessage: UIMessage | undefined
 
     // Finalize ALL active messages
     for (const messageId of this.activeMessageIds) {
@@ -3674,11 +4406,6 @@ export class StreamProcessor {
       }
 
       state.isComplete = true
-
-      const msg = this.messages.find((m) => m.id === messageId)
-      if (msg && msg.role === 'assistant') {
-        lastAssistantMessage = msg
-      }
     }
 
     // The stream closed but one or more structured-output runs never sent
@@ -3695,6 +4422,7 @@ export class StreamProcessor {
     // run-A errors, run-B is still streaming when finalize fires).
     for (const messageId of this.structuredMessageIds) {
       this.flushStructuredOutputUpdate(messageId)
+      this.flushPendingStructuredDeltas(messageId)
       this.messages = errorStructuredOutputPart(
         this.messages,
         messageId,
@@ -3704,27 +4432,76 @@ export class StreamProcessor {
     }
     this.structuredMessageIds.clear()
     this.structuredOutputUpdateBatches.clear()
+    this.pendingStructuredDeltas.clear()
 
     this.activeMessageIds.clear()
 
+    if (!this.hasError) this.restoreBlankCardHosts()
+
     // Remove whitespace-only assistant messages (handles models like Gemini
-    // that sometimes return just "\n" during auto-continuation).
-    // Preserve the message on errors so the UI can show error state.
-    if (lastAssistantMessage && !this.hasError) {
-      if (isWhitespaceOnlyMessage(lastAssistantMessage)) {
-        this.messages = this.messages.filter(
-          (m) => m.id !== lastAssistantMessage.id,
+    // that sometimes return just "\n" during auto-continuation). A blank
+    // agent answer before a structured output is not the last one.
+    // Preserve the messages on errors so the UI can show error state.
+    const blankIds = new Set(
+      this.messages
+        .filter(
+          (m) =>
+            m.role === 'assistant' &&
+            isWhitespaceOnlyMessage(m) &&
+            this.wroteThisTurn(m),
         )
-        this.emitMessagesChange()
-        return
-      }
+        .map((m) => m.id),
+    )
+    if (blankIds.size > 0 && !this.hasError) {
+      this.messages = this.messages.filter((m) => !blankIds.has(m.id))
+      this.emitMessagesChange()
     }
 
-    // Emit stream end for the last assistant message
-    if (lastAssistantMessage && !this.streamEndEmitted) {
+    // The stream end reports the last assistant message the chat shows, once
+    // per run, also when a snapshot replaced the streamed messages, and only
+    // when this turn wrote it: a turn that wrote none (a bare RUN_FINISHED,
+    // or a blank answer swept above) does not report an earlier turn again.
+    const lastShown = this.messages.findLast((m) => m.role === 'assistant')
+    if (lastShown && this.wroteThisTurn(lastShown) && !this.streamEndEmitted) {
       this.streamEndEmitted = true
-      this.events.onStreamEnd?.(lastAssistantMessage)
+      this.events.onStreamEnd?.(lastShown)
     }
+    this.settle()
+  }
+
+  /**
+   * A blank answer takes no card message over: a message that the parent's
+   * answer renamed, but that holds only cards and blank text, gets its host
+   * id back and loses the blank answer's text and call metadata, as the
+   * stored host row shows it.
+   */
+  private restoreBlankCardHosts(): void {
+    for (const message of [...this.messages]) {
+      const hostId = routedHostId(message)
+      const isBlankAnswer =
+        hostId !== undefined &&
+        hostId !== message.id &&
+        message.parts.every(
+          (part) =>
+            part.type === 'subagent' ||
+            (part.type === 'text' && part.content.trim() === ''),
+        )
+      if (!isBlankAnswer) continue
+      this.renameMessage(message.id, hostId)
+      this.messages = this.messages.map((m) => {
+        if (m.id !== hostId) return m
+        const { metadata: _answerCall, ...host } = m
+        return {
+          ...host,
+          parts: m.parts.filter((part) => part.type === 'subagent'),
+        }
+      })
+      this.emitMessagesChange()
+    }
+
+    this.reasoningStarts.clear()
+    this.runToolCallIds = []
+    this.toolCallsSentToClient.clear()
   }
 
   /**
@@ -3829,19 +4606,26 @@ export class StreamProcessor {
   /**
    * Reset stream state (but keep messages)
    */
-  private resetStreamState(): void {
+  private resetStreamState(clearRunToolTracking = true): void {
     this.messageStates.clear()
     this.callMessageIds.clear()
     this.unassignedCallMessageIds.clear()
     this.activeMessageIds.clear()
     this.activeRuns.clear()
+    this.toolTurnRunId = undefined
     this.toolCallToMessage.clear()
     this.structuredMessageIds.clear()
     this.structuredOutputUpdateBatches.clear()
+    this.pendingStructuredDeltas.clear()
     this.pendingManualMessageId = null
     this.sealedMessageIds.clear()
+    this.finishedStepIds = new Set()
     this.thinkingOwners.clear()
     this.reasoningStarts.clear()
+    if (clearRunToolTracking) {
+      this.runToolCallIds = []
+      this.toolCallsSentToClient.clear()
+    }
     this.openChunk = null
     this.finishReason = null
     this.handOverAtStreamEnd = false
@@ -3859,6 +4643,9 @@ export class StreamProcessor {
     this.messages = []
     this.childProcessors.clear()
     this.childToolCalls.clear()
+    this.activityMessageIds.clear()
+    this.terminalToolCallIds.clear()
+    this.subagentIndex.clear()
   }
 
   /**

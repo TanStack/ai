@@ -17,7 +17,10 @@ import {
   getGeminiProviderToolKind,
   getGeminiProviderToolMetadata,
 } from '../../tools/gemini-provider-tool'
-import { assertUniqueToolNames } from '@tanstack/ai/adapter-internals'
+import {
+  assertUniqueToolNames,
+  toRunErrorDetails,
+} from '@tanstack/ai/adapter-internals'
 import { interactionsThinking } from '../../text/reasoning'
 import { GEMINI_MODEL_REASONING } from '../../model-meta'
 import { buildGeminiInteractionsUsage } from '../../usage'
@@ -422,6 +425,7 @@ export class GeminiTextInteractionsAdapter<
         timestamp,
         message,
         ...(code && { code }),
+        ...toRunErrorDetails(error),
         error: { message, ...(code && { code }) },
       }
     } finally {
@@ -681,12 +685,15 @@ export class GeminiTextInteractionsAdapter<
         'gemini-text-interactions.structuredOutputStream fatal',
         { error, source: 'gemini-text-interactions.structuredOutputStream' },
       )
-      yield interactionsStructuredStreamError(
-        chatOptions,
-        runId,
-        message,
-        'provider-error',
-      )
+      yield {
+        ...interactionsStructuredStreamError(
+          chatOptions,
+          runId,
+          message,
+          'provider-error',
+        ),
+        ...toRunErrorDetails(error),
+      }
     }
   }
 }

@@ -152,7 +152,7 @@ interface ThinkingPart {
 }
 ```
 
-The thinking content comes from the `REASONING_*` events and from `REASONING_ENCRYPTED_VALUE`. `STEP_STARTED` and `STEP_FINISHED` carry only `stepName`. They do not carry thinking text.
+The thinking content comes from the `REASONING_*` events and from `REASONING_ENCRYPTED_VALUE`. `STEP_STARTED` and `STEP_FINISHED` mark one model call. They do not carry thinking text. See [Model call steps](./stream-events#model-call-steps).
 
 ### Signed thinking
 
@@ -171,6 +171,8 @@ Claude can send a redacted thinking block. It is encrypted, so it has no text. I
 - the encrypted data in `signature`
 
 Keep the part in your stored messages. The next request sends it back to Claude unchanged. In a UI, the part from `useChat` has an empty `content`. Show a short label such as "Thinking hidden" in place of the empty text.
+
+A redacted block can open an assistant message that no text or tool call names. That message takes the id of the block without the `redacted_thinking-` prefix. The live message and the stored message have the same id.
 
 ### The block order goes back to the model
 

@@ -12,7 +12,7 @@ Thanks for contributing! This guide covers everything you need to get from a fre
 
 ## Prerequisites
 
-- **pnpm**: 11.9.0 or newer. Use the version pinned in `packageManager` (`pnpm@11.9.0`).
+- **pnpm**: 11.29.1 or newer. Use the version pinned in `packageManager` (`pnpm@11.29.1`).
   - Recommended: install via [Corepack](https://nodejs.org/api/corepack.html). Run `corepack enable` once and pnpm is managed automatically.
 - **Node**: the Node 24 version in `.nvmrc`. On Node 22, Nx fails to load the workspace plugin.
 - **Git**.
@@ -201,6 +201,42 @@ Tests are included in typecheck. `vite.config.ts` / `vitest.config.ts` are not â
 | Client-side change (useChat etc.)      | Test covering the observable behavior change.                            |
 
 Run the suite locally with `pnpm test:e2e`. Record real LLM fixtures with `OPENAI_API_KEY=sk-... pnpm --filter @tanstack/ai-e2e record`.
+
+## Oracle tests
+
+An oracle test checks a law: a rule that the code must keep for every generated input. It compares the production code with a small model of that rule. The tests use `@tanstack/oracles` and `fast-check`. The oracle files are:
+
+- `packages/ai/tests/chat-reload*.oracle.test.ts`: 5 files. They share the histories, the model and the driver in `chat-reload.oracle-model.ts`.
+- `packages/ai/tests/chat-snapshot.oracle.test.ts`
+- `packages/ai-persistence/tests/subagent-reload.oracle.test.ts`
+
+The `oracles` CI job checks each package that has oracles, when your PR affects that package. It runs `oracle-gaps`, which also makes small changes to the code that the oracles own. On a PR it judges only the lines the PR changes. The `oracles-sweep` workflow judges every owned line after each push to `main`. A gap is one of these changes that no law notices. The job fails when:
+
+- `oracle-gaps` exits with a code that is not 0.
+- A law fails. The report is then provisional.
+- The check finds 1 gap or more.
+
+### If the `oracles` job is red
+
+1. Read the job log. It ends with `summary.md`, the report of the run.
+2. For a failed law, copy the `Replay:` line from the log. Run it from the repository root. It runs `pnpm exec oracle-replay` with the seed of the failure.
+3. Fix the production code. Then run the `Replay:` line again until it passes.
+4. For a gap, widen the histories or the check of the oracle until a law notices the change.
+5. Run the gap check again on your machine. Copy the `part` line for your source file from `oracleGapCheck` in `.source/oracle-gap-check.ts`. Add `--only <id>` to check one gap, or `--diff-base origin/main` to check only your changed lines. For `packages/ai`:
+
+   ```bash
+   pnpm exec oracle-gaps --package packages/ai --source src/activities/chat/messages.ts,src/activities/chat/stream/processor.ts,src/activities/chat/index.ts,src/utilities/subagent-wire.ts --config vitest.oracle.config.ts --seed 1 --contexts 2
+   ```
+
+Never weaken an oracle. Do not add a skip, a `test.fails`, or a loosened expectation. A change to a law needs the approval of a maintainer.
+
+### Add an oracle to another package
+
+1. Name the file `packages/<pkg>/tests/<name>.oracle.test.ts`. When the package's `vite.config.ts` includes `tests/**/*.test.ts`, `test:lib` also runs the file.
+2. Copy `packages/ai/vitest.oracle.config.ts` into the package. It selects only the oracle files.
+3. Add a `part` line for each owned source file to `oracleGapCheck` in `.source/oracle-gap-check.ts`: the project name, the package folder, the source file, and the workspace packages to build first. Then add one cell for each new part to the `matrix` of the `oracles` job in `.source/workflows/pr.ts` and of the `sweep` job in `.source/workflows/oracles-sweep.ts`.
+
+For the agent workflow and the oracle skills, read the oracles block in [AGENTS.md](./AGENTS.md).
 
 ## Documentation (required when relevant)
 

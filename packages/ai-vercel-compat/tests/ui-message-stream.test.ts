@@ -314,7 +314,6 @@ describe('AI SDK server, TanStack client', () => {
     for (const event of out) EventSchemas.parse(event)
     expect(out.map((e) => e.type)).toEqual([
       'RUN_STARTED',
-      'STEP_STARTED',
       'REASONING_MESSAGE_START',
       'REASONING_MESSAGE_CONTENT',
       'REASONING_ENCRYPTED_VALUE',
@@ -325,7 +324,6 @@ describe('AI SDK server, TanStack client', () => {
       'TOOL_CALL_START',
       'TOOL_CALL_ARGS',
       'TOOL_CALL_END',
-      'STEP_FINISHED',
       'RUN_FINISHED',
     ])
   })

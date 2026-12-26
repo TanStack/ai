@@ -271,7 +271,11 @@ export function Chat() {
 }
 ```
 
-The last assistant message that `chat()` stores on the server also gets `metadata.tanstack.loopStopped: true`. So a saved transcript keeps the signal.
+The last assistant message that `chat()` stores on the server also gets `metadata.tanstack.loopStopped: true`. So a saved transcript keeps the signal. Only that one message gets the mark.
+
+`useChat` puts the same mark on the live message. This is also true when a middleware stops the loop right after the resumed tools of a request, before any model call.
+
+With a streamed `outputSchema`, the structured-output call runs after the loop stops. Its message is the last one, so it gets the mark. Its `RUN_FINISHED` is the last one too.
 
 ## Advanced
 
