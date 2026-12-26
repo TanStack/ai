@@ -695,6 +695,26 @@ export function Briefs() {
 - It is `undefined` for an agent without `inputSchema`.
 - A router input stays on the server, so a child that a router started has no `part.subagent.input`.
 
+### Search one site for the current question
+
+Use `subagents.router` to give the researcher the exact question from the form. With `strategy: 'handoff'`, the parent reads the sources and writes the answer.
+
+Try the [React chat example](https://github.com/TanStack/ai/tree/main/examples/ts-react-chat):
+
+1. Set `OPENAI_API_KEY` and `CONTEXT_DEV_API_KEY` on the local server.
+2. From the repository root, run `pnpm --filter ts-react-chat dev:vite`.
+3. Open `http://localhost:3000/subagent-brief`.
+4. Enter `noaa.gov` in **Search one site**.
+5. Send the question `How many hearts does an octopus have?`
+
+[Context.dev](https://docs.context.dev/search/web) receives your question and site for one English search. Keep private details out of the question. Pricing: 1 credit per 10 web results, +1 with highlights. The example requests five results without highlights.
+
+The card shows the matching sources. The site field clears after each send. Leave it empty to see the brief that the parent model writes.
+
+The [client](https://github.com/TanStack/ai/blob/main/examples/ts-react-chat/src/routes/subagent-brief.tsx) sets the site for one message with `sendMessage(text, { body: { searchDomain: domain } })`.
+
+The [server](https://github.com/TanStack/ai/blob/main/examples/ts-react-chat/src/routes/api.subagent-brief.ts) reads `params.forwardedProps.searchDomain` and the last user message. The [router](https://github.com/TanStack/ai/blob/main/examples/ts-react-chat/src/lib/research-sources.server.ts) returns `{ name: agent.name, input: { task: query } }`. Only that question goes to search, not the chat history.
+
 ### Style one child's parts
 
 The reasoning and tool calls of the researcher use the root widgets by default. To make them look different on the researcher card only, pass widgets to the `Parts` of that card:
