@@ -1,26 +1,21 @@
 import { chat } from '@tanstack/ai'
-import {
-  createOpenRouterResponsesText,
-  createOpenRouterText,
-} from '@tanstack/ai-openrouter'
 import { z } from 'zod'
+import { createTextAdapter } from '../src/lib/providers'
 import { test, expect } from './fixtures'
 
-for (const [api, create] of [
-  ['Chat Completions', createOpenRouterText],
-  ['Responses', createOpenRouterResponsesText],
-] as const) {
-  test(`OpenRouter ${api} keeps the HTTP status on a structured output error`, async () => {
+for (const api of ['openrouter', 'openrouter-responses'] as const) {
+  test(`${api} keeps the HTTP status on a structured output error`, async ({
+    aimockPort,
+    testId,
+  }) => {
     await expect(
       chat({
         // A json_object-only model sends a separate structured output request.
-        adapter: create('qwen/qwen3.7-flash', 'test-key'),
-        threadId: 'quota',
-        messages: [{ role: 'user', content: 'Suggest a city' }],
+        ...createTextAdapter(api, 'qwen/qwen3.7-flash', aimockPort, testId),
+        threadId: testId,
+        messages: [{ role: 'user', content: '[retry-after] say hello' }],
         outputSchema: z.object({ city: z.string() }),
-        wrapFetch: () => async () =>
-          new Response('No credits', { status: 402 }),
       }),
-    ).rejects.toMatchObject({ status: 402, code: '402' })
+    ).rejects.toMatchObject({ status: 429, code: '429' })
   })
 }
