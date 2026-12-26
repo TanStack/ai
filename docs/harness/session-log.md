@@ -224,12 +224,13 @@ import { defineLogStore } from '@tanstack/ai-persistence'
 import type { LogRecord, LogStore } from '@tanstack/ai-persistence'
 import type { HarnessRecord } from '@tanstack/ai-harness'
 
-// The harness records that hold messages, prompts, and tool results.
+// The harness records that hold messages, prompts, tool results, and interrupted tool args.
 const SEALED: ReadonlySet<string> = new Set([
   'harness.transcript',
   'harness.input',
   'harness.event',
   'harness.tool.result',
+  'harness.interrupted',
 ] satisfies Array<HarnessRecord['type']>)
 
 interface Keys {

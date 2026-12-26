@@ -95,6 +95,7 @@ import type {
   SessionDescription,
   InterruptedTurn,
 } from './types'
+import type { ToolTurn } from '../tool-turn'
 import type { SettingNames } from './helpers'
 import type { HarnessSession, SessionImpl } from './harness-session'
 import type { Credential } from '@tanstack/ai/byok'
@@ -2245,6 +2246,28 @@ export abstract class SessionState<
         : savedInput
           ? this.writer.state.thread.turnOverrides.get(savedInput.inputId)
           : undefined
+    const tool: ToolTurn | undefined =
+      previous !== undefined && previous.runId === runId && previous.tool
+        ? previous.tool
+        : savedInput?.input.op === 'tool'
+          ? {
+              name: savedInput.input.name,
+              ...(savedInput.input.args !== undefined
+                ? { args: savedInput.input.args }
+                : {}),
+              ...(savedInput.input.meta ? { meta: savedInput.input.meta } : {}),
+            }
+          : undefined
+    const prevSameRun = previous !== undefined && previous.runId === runId
+    const prevAnonymous = prevSameRun && previous.anonymous === true
+    const interruptedUser = prevAnonymous
+      ? undefined
+      : ((prevSameRun ? previous.user : undefined) ?? savedInput?.user)
+    const isAnonymous =
+      prevAnonymous ||
+      (!interruptedUser &&
+        savedInput !== undefined &&
+        savedInput.input.op !== 'resolve')
     const next =
       runId && interrupts.length > 0
         ? {
@@ -2261,15 +2284,13 @@ export abstract class SessionState<
               ? { handoff: previous.handoff }
               : {}),
             // An older interrupted record has no sender. The input of that
-            // run still has one. A record that names no user, and an input
-            // that names no user, stay with no user.
-            ...storedUser(
-              (previous !== undefined && previous.runId === runId
-                ? previous.user
-                : undefined) ?? savedInput?.user,
-            ),
+            // run still has one. A record that names no user (with
+            // `anonymous`), and an input that names no user, stay with no user.
+            ...storedUser(interruptedUser),
+            ...(isAnonymous ? { anonymous: true } : {}),
             ...(context !== undefined ? { context } : {}),
             ...(overrides !== undefined ? { overrides } : {}),
+            ...(tool !== undefined ? { tool } : {}),
           }
         : undefined
     this.interrupted = next

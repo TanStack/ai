@@ -786,7 +786,7 @@ export abstract class SessionRequests<
           resume,
           inputId,
           answers,
-          user: answers.user ?? user,
+          user: answers.anonymous ? undefined : (answers.user ?? user),
           ...(user ? { sender: user } : {}),
           context: answers.context,
           ...(answers.overrides ? loggedExtras(answers.overrides) : {}),
