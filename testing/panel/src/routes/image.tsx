@@ -13,7 +13,7 @@ interface ImageProvider {
 const PROVIDERS: Array<ImageProvider> = [
   {
     id: 'openai',
-    name: 'OpenAI (GPT Image 1)',
+    name: 'OpenAI (GPT Image 2)',
     sizes: ['1024x1024', '1536x1024', '1024x1536', 'auto'],
   },
   // Note: Gemini Imagen models require Vertex AI access (not available with standard API key)

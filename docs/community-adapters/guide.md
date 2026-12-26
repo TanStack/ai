@@ -257,8 +257,8 @@ export const OPENAI_CHAT_MODELS = [
   // ...other models
 ] as const
 export const OPENAI_IMAGE_MODELS = [
-  GPT_IMAGE_1.name,
-  GPT_IMAGE_1_MINI.name,
+  GPT_IMAGE_2.name,
+  GPT_IMAGE_2_5_FLARE.name,
 ] as const
 
 export const OPENAI_VIDEO_MODELS = [SORA2.name, SORA2_PRO.name] as const

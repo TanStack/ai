@@ -223,7 +223,7 @@ function createId(prefix: string): string {
  * @example Generate multiple images
  * ```ts
  * const result = await generateImage({
- *   adapter: openaiImage('gpt-image-1-mini'),
+ *   adapter: openaiImage('gpt-image-2'),
  *   prompt: 'A cute robot mascot',
  *   threadId,
  *   numberOfImages: 4,

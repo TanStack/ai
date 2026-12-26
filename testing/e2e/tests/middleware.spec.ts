@@ -818,7 +818,7 @@ test.describe('Middleware Lifecycle', () => {
     expect(mediaSpans[0].attributes).toMatchObject({
       'gen_ai.system': 'openai',
       'gen_ai.operation.name': 'image_generation',
-      'gen_ai.request.model': 'gpt-image-1',
+      'gen_ai.request.model': 'gpt-image-2',
     })
     // captureContent (#1526): the prompt lands as input. The mock returns a
     // `data:` URL, so the output is a placeholder, never the bytes.

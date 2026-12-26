@@ -30,8 +30,6 @@ The image page uses a streaming route. To call a TanStack Start server function 
 | `gpt-image-2.5-flare` | `1024x1024`, `1536x1024`, `1024x1536`, `auto` |
 | `gpt-image-2.5-sunburst` | `1024x1024`, `1536x1024`, `1024x1536`, `auto` |
 | `gpt-image-2` | `1024x1024`, `1536x1024`, `1024x1536`, `auto` |
-| `gpt-image-1` | `1024x1024`, `1536x1024`, `1024x1536`, `auto` |
-| `gpt-image-1-mini` | `1024x1024`, `1536x1024`, `1024x1536`, `auto` |
 
 ### Gemini native models (Nano Banana)
 
@@ -303,7 +301,7 @@ interface ImageGenerationResult {
   }
   // Same TokenUsage shape as chat. Token-billed models also add a breakdown
   // per modality on `promptTokensDetails` (for example text and image input
-  // tokens for gpt-image-1). fal sets `usage.billed` instead.
+  // tokens for gpt-image-2). fal sets `usage.billed` instead.
   usage?: TokenUsage
 }
 
@@ -352,8 +350,6 @@ if (result.usage?.billed) {
 | `gpt-image-2.5-flare` | 1-10 |
 | `gpt-image-2.5-sunburst` | 1-10 |
 | `gpt-image-2` | 1-10 |
-| `gpt-image-1` | 1-10 |
-| `gpt-image-1-mini` | 1-10 |
 
 ### Gemini native models (Nano Banana)
 

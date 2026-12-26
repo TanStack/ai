@@ -62,7 +62,7 @@ export async function POST(req: Request) {
   }
 
   const stream = generateImage({
-    adapter: openaiImage('gpt-image-1'),
+    adapter: openaiImage('gpt-image-2.5-flare'),
     threadId,
     runId,
     prompt: input.prompt,
@@ -139,7 +139,7 @@ export const generateImageStreamFn = createServerFn({ method: 'POST' })
   .handler(({ data }) => {
     return toServerSentEventsResponse(
       generateImage({
-        adapter: openaiImage(data.model ?? 'gpt-image-1'),
+        adapter: openaiImage(data.model ?? 'gpt-image-2.5-flare'),
         threadId: data.threadId,
         prompt: data.prompt,
         stream: true,
@@ -176,8 +176,8 @@ function ImageGenerator() {
 
 ### 1. Image Generation
 
-Supported adapters: `openaiImage` (gpt-image-2.5-flare, gpt-image-2.5-sunburst,
-gpt-image-2, gpt-image-1, gpt-image-1-mini), `geminiImage` (gemini-nano-banana-2.1,
+Supported adapters: `openaiImage` (gpt-image-2.6-flare, gpt-image-2.6-sunburst,
+gpt-image-2.5-flare, gpt-image-2.5-sunburst, gpt-image-2), `geminiImage` (gemini-nano-banana-2.1,
 gemini-3.1-flash-image, gemini-3.1-flash-lite-image, gemini-3-pro-image)
 and `byteplusImage` (Seedream — `seedream-4-0-250828`, `seedream-4-5-251128`,
 the 5.0 family).
@@ -200,7 +200,7 @@ import { geminiImage } from '@tanstack/ai-gemini'
 
 // OpenAI with quality/background options
 const openaiResult = await generateImage({
-  adapter: openaiImage('gpt-image-1'),
+  adapter: openaiImage('gpt-image-2.5-flare'),
   threadId: 'thread-1',
   prompt: 'A cat wearing a hat',
   size: '1024x1024',
@@ -988,7 +988,7 @@ export async function POST(req: Request) {
   }
   return toServerSentEventsResponse(
     generateImage({
-      adapter: openaiImage('gpt-image-1'),
+      adapter: openaiImage('gpt-image-2.5-flare'),
       prompt: input.prompt,
       threadId, // the slot recorded on the job + artifacts
       runId,
@@ -1149,7 +1149,7 @@ export const generateImageStreamFn = createServerFn({ method: 'POST' })
     // BUG: returning raw stream -- client cannot parse this
     // (also a type error: an AsyncIterable is not a valid server-function return)
     return generateImage({
-      adapter: openaiImage('gpt-image-1'),
+      adapter: openaiImage('gpt-image-2.5-flare'),
       threadId: 'thread-1',
       prompt: data.prompt,
       stream: true,
@@ -1169,7 +1169,7 @@ export const generateImageStreamFn = createServerFn({ method: 'POST' })
   .handler(({ data }) => {
     return toServerSentEventsResponse(
       generateImage({
-        adapter: openaiImage('gpt-image-1'),
+        adapter: openaiImage('gpt-image-2.5-flare'),
         threadId: 'thread-1',
         prompt: data.prompt,
         stream: true,

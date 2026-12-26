@@ -40,7 +40,7 @@ import { openaiSpeech } from '@tanstack/ai-openai'
 
 `OPENAI_CHAT_MODELS` is the full list (also `gpt-6-astra-pro`, the
 `gpt-5.6-luna` and `gpt-5.6-terra`, `gpt-5.4-nano`, `gpt-5.2-pro`,
-`gpt-5.1`, `gpt-5`, the `o3`/`o4-mini` reasoning models, and `gpt-4.1`/`gpt-4o`).
+`gpt-5.1`, `gpt-5`, the `gpt-5.6-sol-pro`/`gpt-5.6-terra-pro` reasoning models, and `gpt-4.1`/`gpt-4o`).
 
 ## Provider-Specific modelOptions
 

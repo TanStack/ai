@@ -113,7 +113,6 @@ function requireOpenAIApiKey(): string {
 function supportsReasoning(model: OpenAIChatModel) {
   return (
     model.startsWith('gpt-5') ||
-    model.startsWith('o1') ||
     model.startsWith('o3') ||
     model.startsWith('o4')
   )
