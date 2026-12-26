@@ -539,6 +539,74 @@ describe('Anthropic replay block order', () => {
     ])
   })
 
+  it('drops an ordered message when only whitespace text is left', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(
+      stream([...textEvents(0, 'Next.'), ...end('end_turn')]),
+    )
+    const messages: Array<ModelMessage> = [
+      { role: 'user', content: 'Hello' },
+      {
+        role: 'assistant',
+        content: '\n\n',
+        thinking: [{ content: 'Unsigned note.' }],
+        blockOrder: [
+          { type: 'text', length: 2 },
+          { type: 'thinking', index: 0 },
+        ],
+      },
+      { role: 'user', content: 'Try again' },
+    ]
+
+    await drain(chat({ threadId: 'thread-1', adapter: adapter(), messages }))
+
+    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
+    expect(payload.messages).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'Hello' },
+          expect.objectContaining({ type: 'text', text: 'Try again' }),
+        ],
+      },
+    ])
+  })
+
+  it('keeps whitespace text beside a tool call', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(
+      stream([...textEvents(0, 'Next.'), ...end('end_turn')]),
+    )
+    const messages: Array<ModelMessage> = [
+      { role: 'user', content: 'Weather in Berlin?' },
+      {
+        role: 'assistant',
+        content: '\n\n',
+        thinking: [{ content: 'Check Berlin.', signature: 'sig-1' }],
+        toolCalls: [weatherCall('call-1', 'Berlin')],
+        blockOrder: [
+          { type: 'text', length: 2 },
+          { type: 'thinking', index: 0 },
+          { type: 'tool-call', id: 'call-1' },
+        ],
+      },
+      { role: 'tool', toolCallId: 'call-1', content: 'sunny' },
+    ]
+
+    await drain(
+      chat({
+        threadId: 'thread-1',
+        adapter: adapter(),
+        messages,
+        tools: [weather],
+      }),
+    )
+
+    expect(assistantBlocks(0)).toEqual([
+      { type: 'text', text: '\n\n' },
+      signed('Check Berlin.', 'sig-1'),
+      toolUse('call-1', 'Berlin'),
+    ])
+  })
+
   it("keeps today's order when the map does not fit the message", async () => {
     mocks.betaMessagesCreate.mockResolvedValueOnce(
       stream([...textEvents(0, 'Next.'), ...end('end_turn')]),
