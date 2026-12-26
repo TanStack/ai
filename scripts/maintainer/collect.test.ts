@@ -510,6 +510,18 @@ describe('collectSnapshot', () => {
     expect(pr.authorAssociation).toBe('NONE')
   })
 
+  it('leaves CI unknown when the check runs are forbidden', async () => {
+    const pull = pullItem(10)
+
+    const pr = await collectOnePull(
+      pull,
+      {},
+      { [`${REPO}/check-runs?sha=${pull.headSha}`]: FORBIDDEN },
+    )
+
+    expect(pr.ciState).toBe('unknown')
+  })
+
   it('throws when the assignee list fails for a reason other than 403', async () => {
     await expect(
       collect({

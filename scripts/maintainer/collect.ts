@@ -428,9 +428,13 @@ export async function collectSnapshot(
         `${base}/pulls/${pull.number}`,
       ) as Promise<SourcePullDetail>,
       fetchFiles(pull.number),
-      client.rest('GET', `${base}/check-runs?sha=${pull.headSha}`) as Promise<
-        Array<SourceCheckRun>
-      >,
+      // No CI permission grants jobs:read, so a 403 leaves CI unknown. Any other failure still throws.
+      client
+        .rest('GET', `${base}/check-runs?sha=${pull.headSha}`)
+        .catch((error: unknown) => {
+          if (!String(error).includes('-> HTTP 403')) throw error
+          return []
+        }) as Promise<Array<SourceCheckRun>>,
       associationOf(pull.author, authorIsBot),
     ])
     const timeline = toTimeline(
