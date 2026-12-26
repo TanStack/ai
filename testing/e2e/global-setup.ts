@@ -51,6 +51,7 @@ export default async function globalSetup() {
   mock.mount('/v1/speech-to-text', elevenLabsSTTMount())
   mock.mount('/tts/bytes', cartesiaTTSMount())
   mock.mount('/stt', cartesiaSTTMount())
+  mock.mount('/v2/audio/transcriptions', cohereTranscriptionMount())
   // Transcription uploads: answers with the name and type of the uploaded
   // file as the transcript text, so a spec can check how an adapter names a
   // Blob or a data URL on the wire.
@@ -2170,6 +2171,48 @@ function cartesiaSTTMount(): Mountable {
           request_id: 'cartesia-e2e',
           language: 'en',
           duration: 2.4,
+        }),
+      )
+      return true
+    },
+  }
+}
+
+/** Validate the multipart request before returning a Cohere transcription. */
+function cohereTranscriptionMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (pathname !== '/' || req.method !== 'POST') return false
+      const chunks: Array<Buffer> = []
+      for await (const chunk of req) chunks.push(Buffer.from(chunk))
+      const form = await new Response(Buffer.concat(chunks), {
+        headers: { 'content-type': req.headers['content-type'] ?? '' },
+      })
+        .formData()
+        .catch(() => undefined)
+      const file = form?.get('file')
+      if (
+        !form ||
+        form.get('model') !== 'cohere-transcribe-2.0' ||
+        form.get('language') !== 'en' ||
+        form.get('response_format') !== 'verbose_json' ||
+        form.get('timestamp_granularities[]') !== 'word' ||
+        form.get('transcript_mode') !== 'clean' ||
+        !(file instanceof File) ||
+        file.name !== 'audio.mp3' ||
+        file.type !== 'audio/mpeg' ||
+        (await file.text()) !== 'Hello' ||
+        req.headers.authorization !== 'Bearer sk-e2e-test-dummy-key'
+      ) {
+        return rejectVoiceRequest(res, 'Invalid Cohere transcription request')
+      }
+      res.setHeader('Content-Type', 'application/json')
+      res.end(
+        JSON.stringify({
+          text: 'I would like to buy a Fender Stratocaster please',
+          language: 'en',
+          duration: 2.4,
+          words: [{ word: 'I', start: 0, end: 0.1 }],
         }),
       )
       return true

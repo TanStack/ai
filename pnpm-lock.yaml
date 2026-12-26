@@ -4907,6 +4907,9 @@ importers:
       '@tanstack/ai-codex':
         specifier: workspace:*
         version: link:../../packages/ai-codex
+      '@tanstack/ai-cohere':
+        specifier: workspace:*
+        version: link:../../packages/ai-cohere
       '@tanstack/ai-compaction':
         specifier: workspace:*
         version: link:../../packages/ai-compaction

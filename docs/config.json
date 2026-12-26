@@ -1049,7 +1049,7 @@
           "label": "Transcription",
           "to": "media/transcription",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-15"
+          "updatedAt": "2026-12-27"
         },
         {
           "label": "Transcription: Advanced",
@@ -1985,7 +1985,7 @@
           "label": "Cohere",
           "to": "adapters/cohere",
           "addedAt": "2026-06-25",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-27"
         },
         {
           "label": "TypeSafe",

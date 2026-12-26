@@ -136,6 +136,7 @@ const defaultModels: Record<Provider, string> = {
   // Record<Provider, …> constraint.
   elevenlabs: '',
   cartesia: '',
+  cohere: '',
   llmgateway: 'gpt-5.6-terra',
   cloudflare: '@cf/zai-org/glm-5.3-flash',
   neon: 'gemini-3-8-flash',
@@ -421,6 +422,9 @@ export function createTextAdapter(
       throw new Error(
         'ElevenLabs has no text/chat adapter — use createTTSAdapter or createTranscriptionAdapter.',
       )
+    },
+    cohere: () => {
+      throw new Error('Use createTranscriptionAdapter for Cohere transcription')
     },
     cartesia: () => {
       throw new Error(
