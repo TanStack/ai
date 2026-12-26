@@ -19,6 +19,7 @@ import { generateId } from '@tanstack/ai-utils'
 import { extractRequestOptions } from '../internal/request-options'
 import { clientForCall } from '../internal/wrap-fetch'
 import { makeStructuredOutputCompatible } from '../internal/schema-converter'
+import { undoWireNullWidening } from '../internal/responses-tool-converter'
 import { openRouterSupportsCombinedToolsAndSchema } from '../internal/combined-tools-and-schema'
 import {
   openRouterUsesJsonObject,
@@ -876,6 +877,15 @@ export class OpenRouterTextAdapter<
     originalRequired?: Array<string>,
   ): Record<string, any> {
     return makeStructuredOutputCompatible(schema, originalRequired)
+  }
+
+  /** Undo the strict wire's nulls inside discriminated-union variants. */
+  normalizeStructuredOutput(data: unknown, schema: JSONSchema): unknown {
+    return undoWireNullWidening(
+      data,
+      schema,
+      this.makeStructuredOutputCompatible.bind(this),
+    )
   }
 
   /**
