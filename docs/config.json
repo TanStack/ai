@@ -37,7 +37,7 @@
           "label": "Devtools",
           "to": "getting-started/devtools",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-22"
         },
         {
           "label": "Agent Skills (TanStack Intent)",
@@ -766,13 +766,13 @@
           "label": "Managed MCP with chat()",
           "to": "tools/mcp-managed",
           "addedAt": "2026-06-05",
-          "updatedAt": "2026-11-18"
+          "updatedAt": "2026-12-22"
         },
         {
           "label": "Manual MCP",
           "to": "tools/mcp-manual",
           "addedAt": "2026-06-05",
-          "updatedAt": "2026-12-08"
+          "updatedAt": "2026-12-22"
         },
         {
           "label": "MCP Type Generation",

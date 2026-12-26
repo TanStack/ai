@@ -18,6 +18,7 @@ import type { AnyClientTool, StreamChunk } from '@tanstack/ai/client'
 import type {
   AIDevtoolsEventVisibility,
   CompactionMessagePreview,
+  MCPServerSnapshot,
   MemoryScopeLite,
 } from '@tanstack/ai-event-client'
 import type {
@@ -82,6 +83,12 @@ interface MemoryStateEventValue {
       createdAt?: string
     }>
   }
+}
+
+function readMcpServers(rawValue: unknown): Array<MCPServerSnapshot> {
+  if (!rawValue || typeof rawValue !== 'object') return []
+  const { servers } = rawValue as { servers?: Array<MCPServerSnapshot> }
+  return Array.isArray(servers) ? servers : []
 }
 
 function readCompactionBoundaryValue(rawValue: unknown): {
@@ -491,7 +498,7 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
     this.deactivate()
   }
 
-  private prepareForEmit(): boolean {
+  protected prepareForEmit(): boolean {
     if (this.disposed || this.superseded) {
       return false
     }
@@ -613,6 +620,7 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
       | 'compaction:state'
       | 'compaction:ended'
       | 'skills:snapshot'
+      | 'mcp:snapshot'
       | AIDevtoolsRunEventType,
     visibility: AIDevtoolsEventVisibility = 'client-state',
     context: { runId?: string } = {},
@@ -678,6 +686,9 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
   }> = []
   /** Last transported `skills:state` value, replayed when a panel opens. */
   private lastSkillsStateValue: unknown = null
+  /** MCP servers of the last run, replayed when a panel opens. */
+  private mcpServers: Array<MCPServerSnapshot> = []
+  private mcpRunId: string | undefined
 
   constructor(options: ChatDevtoolsBridgeOptions) {
     super({
@@ -751,6 +762,14 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
   observeChunk(chunk: StreamChunk): void {
     if (chunk.type === 'RUN_STARTED') {
       this.beginRun(chunk.runId, chunk.threadId)
+      // A handoff to the main agent starts the same run again. It keeps the
+      // servers of the subagents. A new run also sends an empty list, because
+      // the tab can still show the servers of an older client on this thread.
+      if (chunk.runId !== this.mcpRunId) {
+        this.mcpServers = []
+        this.emitMcpSnapshot()
+      }
+      this.mcpRunId = chunk.runId
       return
     }
 
@@ -787,6 +806,26 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
   recordSkillsState(rawValue: unknown): void {
     this.lastSkillsStateValue = rawValue
     this.emitSkillsState(rawValue)
+  }
+
+  /**
+   * Record a transported `mcp:state` value. The main agent and each subagent
+   * send their own servers, in any order. Two nested subagents can have the
+   * same name, so a new entry replaces only the same server.
+   */
+  recordMcpState(rawValue: unknown): void {
+    const servers = readMcpServers(rawValue)
+    this.mcpServers = [
+      ...this.mcpServers.filter(
+        (old) =>
+          !servers.some(
+            ({ agent, name, prefix }) =>
+              agent === old.agent && name === old.name && prefix === old.prefix,
+          ),
+      ),
+      ...servers,
+    ]
+    this.emitMcpSnapshot()
   }
 
   /**
@@ -903,6 +942,15 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
     })
   }
 
+  private emitMcpSnapshot(): void {
+    if (!this.prepareForEmit()) return
+    const runContext = this.currentRunId ? { runId: this.currentRunId } : {}
+    emitAIDevtoolsEvent('mcp:snapshot', {
+      ...this.createEnvelope('mcp:snapshot', 'client-state', runContext),
+      servers: this.mcpServers,
+    })
+  }
+
   protected override onReplayState(): void {
     if (this.lastMemoryStateValue != null) {
       this.emitMemoryState(this.lastMemoryStateValue)
@@ -913,6 +961,7 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
     if (this.lastSkillsStateValue != null) {
       this.emitSkillsState(this.lastSkillsStateValue)
     }
+    if (this.mcpServers.length > 0) this.emitMcpSnapshot()
   }
 
   getCurrentRunEventContext(): ChatClientRunEventContext | undefined {

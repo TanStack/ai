@@ -310,6 +310,7 @@ If the server does not support that spec, the client uses the 2025 initialize ha
 The client keeps negotiation mode `auto`.
 `client.instructions` holds the server's instructions from the handshake, or `undefined` when the server sends none.
 Put them in the system prompt: `systemPrompts: client.instructions ? [client.instructions] : []`.
+`client.serverInfo` holds the server's name and version from the handshake.
 `client.request` takes the same arguments as the SDK `Client.request`, with the client's `requestOptions`. Use it for an MCP extension method: check `client.capabilities.extensions`, then pass the request and a result schema.
 `client.getDiscoverResult()` returns the protocol `2026-07-28` `server/discover` result. Pass it back as `prior: { kind: 'modern', discover }` to `createMCPClient` to skip that request. Key the saved result by user or token, and expire it yourself. With `prior`, connect sends no request, so auth and reachability errors show up on the first call.
 
@@ -675,6 +676,8 @@ Rather than calling `client.tools()` and `client.close()` yourself, pass the
 - `onDiscoveryError`: throw (or re-throw) to abort the entire call; return
   normally to skip that source and continue. Omitting the handler re-throws
   (fail-fast).
+- With `NODE_ENV=development`, the **MCP** tab of the TanStack AI devtools shows
+  each server, its tools, and its discovery error.
 
 **When to use `mcp` vs. the tools spread:**
 

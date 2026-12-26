@@ -1396,6 +1396,12 @@ export class ChatClient<
           if (eventType === 'skills:state') {
             this.devtoolsBridge.recordSkillsState(data)
           }
+          // `chat({ mcp })` sends it only in development. The app never sees it,
+          // so no app can come to depend on it.
+          if (eventType === 'mcp:state') {
+            this.devtoolsBridge.recordMcpState(data)
+            return
+          }
           // `@tanstack/ai-persistence` sends it once the answers of a resume
           // are committed, before the follow-up model call.
           if (eventType === 'interrupts:committed') {

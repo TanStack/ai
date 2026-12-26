@@ -1,5 +1,7 @@
+import { EventType } from '../../../types'
 import type { AnyServerTool } from '../tools/tool-definition'
-import type { ContentPart, ModelMessage } from '../../../types'
+import type { ContentPart, CustomEvent, ModelMessage } from '../../../types'
+import { describeServers, isDevelopment } from './devtools'
 import { mcpPromptToMessages } from './prompt-messages'
 import { mcpResourceToContentPart } from './resource-parts'
 import type {
@@ -188,6 +190,9 @@ export class MCPManager {
     error: unknown,
     source: MCPToolSource,
   ) => void | Promise<void>
+  // What discovery gave: one result per source, and the tools the run offers.
+  #settled: Array<PromiseSettledResult<Array<AnyServerTool>>> = []
+  #offered: Array<AnyServerTool> = []
 
   private constructor(options: ChatMCPOptions | undefined) {
     this.#sources = options?.clients ?? []
@@ -223,6 +228,7 @@ export class MCPManager {
           }),
         ),
       )
+      this.#settled = settled
       const tools: Array<AnyServerTool> = []
       const zipped = this.#sources.map(
         (source, i) => [source, settled[i]] as const,
@@ -247,10 +253,34 @@ export class MCPManager {
         seen.add(t.name)
       }
       const ranked = rankTools(tools, this.#rankTools)
-      return applyMaxTools(ranked, this.#maxTools)
+      this.#offered = applyMaxTools(ranked, this.#maxTools)
+      return this.#offered
     } catch (err) {
       await this.dispose() // cleanup-on-failure (no-op if keep-alive)
       throw err
+    }
+  }
+
+  /**
+   * One CUSTOM chunk with the servers of this run, their tools, and their
+   * discovery errors. The client passes it on to the devtools. `undefined`
+   * outside development, and when the run has no MCP servers.
+   */
+  stateChunk(agent: string | undefined): CustomEvent | undefined {
+    if (!isDevelopment()) return undefined
+    const lazyNames = new Set(
+      this.#offered.filter((tool) => tool.lazy).map((tool) => tool.name),
+    )
+    const servers = this.#sources.flatMap((source, i) => {
+      const result = this.#settled[i]
+      return result ? describeServers(source, result, lazyNames, agent) : []
+    })
+    if (servers.length === 0) return undefined
+    return {
+      type: EventType.CUSTOM,
+      name: 'mcp:state',
+      value: { servers },
+      timestamp: Date.now(),
     }
   }
 

@@ -456,6 +456,8 @@ const stream = chat({
 
 By default, if one source fails during discovery, `chat()` fails at once. With `connection: 'close'`, `chat()` first closes the sources that did connect. No connection stays open.
 
+To see which server failed and why, open the **MCP** tab in the [devtools](../getting-started/devtools#mcp-servers).
+
 Fail fast (the default):
 
 ```ts
