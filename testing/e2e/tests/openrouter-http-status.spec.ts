@@ -16,6 +16,10 @@ for (const api of ['openrouter', 'openrouter-responses'] as const) {
         messages: [{ role: 'user', content: '[retry-after] say hello' }],
         outputSchema: z.object({ city: z.string() }),
       }),
-    ).rejects.toMatchObject({ status: 429, code: '429' })
+    ).rejects.toMatchObject({
+      status: 429,
+      code: '429',
+      message: 'Rate limit exceeded',
+    })
   })
 }
