@@ -378,6 +378,7 @@ A spec AG-UI `RunAgentInput` body (with no TanStack `parts` field) works end to 
 - `reasoning` messages attach to the next assistant message as thinking. The spec `encryptedValue` becomes `ThinkingPart.signature`.
 - `activity` messages are dropped. TanStack AI has no equivalent.
 - `developer` messages become `system` messages.
+- A `user` message with empty `content` reaches the model as `null`, the same as a `UIMessage` with no parts. The TanStack client sends a message with no parts as empty text.
 
 ### `@ag-ui/core` and zod
 

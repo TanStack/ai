@@ -212,3 +212,83 @@ only for non-package READMEs (examples, testing, live-tests).
 For package manager (`pnpm@11.29.1`), monorepo layout, adapter architecture,
 tool system, framework integrations, E2E requirements, and all other
 conventions, read `CLAUDE.md` in this directory.
+
+<!-- BEGIN @tanstack/oracles (template 4) -->
+
+## Oracle tests
+
+This repository tests its design with `@tanstack/oracles`. An oracle
+captures the code's design as laws and enforces them against an independent
+model. Work oracle first, production second.
+
+**Who owns what.** The laws belong to the people who maintain this
+repository: what the code promises, the authority for each promise, and its
+limits. Propose a law, but do not adopt or change one without their
+approval. The production code that the oracles own is yours. Whenever you
+change it, do a good job, not a minimal or lazy one: the fast, small,
+elegant version, as an optimizing compiler for the oracle would write it.
+Anything that keeps every oracle passing is allowed, so a big refactor is
+fine when it makes the code better; the oracle is the review. Keep it in
+proportion to the task: improve the code the work touches, and when you see
+a larger win elsewhere, offer it instead of turning the task into a long
+optimization project.
+
+**How the work goes.**
+
+- **Probe first.** Before you propose anything, call the real code with
+  small scripts and show what they print. Every law and every finding comes
+  with a probe that can be rerun.
+- **Propose the laws, then build only the approved ones.** Each law is a
+  "For every …" sentence with where its promise is written: the docs, a
+  test, or a maintainer's decision. A question nobody has decided is fine:
+  state it as a limit.
+- **Red first, like TDD, but the oracle goes red.** A bug becomes a law and
+  a history that fail on the unchanged code. Then fix production at once,
+  and show the run going green.
+- **Never weaken or quarantine an oracle:** no skip, no `test.fails`, no
+  loosened expectation, no switch that turns a check off.
+- **Build the strongest model the laws need.** Compare every observable
+  result they speak about. The model states the rule a user relies on,
+  never the code's algorithm, even when the docs describe that algorithm.
+  Give each law a calibration: a wrong answer the check must reject.
+- **Run the oracles only through the gap check, never Vitest alone.** It
+  prints each test file's result first, then each gap as it is judged, and
+  ends with one `oracle-gaps: done` line. A run
+  can take minutes: start it in the background with output to a log at a
+  path of its own (never a fixed path under `/tmp`), and read the new lines
+  every few seconds, acting on a failure first. Stop a
+  run only by the process ID you recorded, never by name.
+- **Green is not done.** A gap is a change to the owned code that no law
+  notices. There are no equivalent mutants: never call one equivalent.
+  Widen the histories or the check until the oracle sees it, and keep going
+  until a bug or a design question turns up.
+- **Report classes of bugs:** the rule broken, and the measured share of
+  generated inputs that break it. Never call one minor.
+
+**Skills.**
+
+- To explore an area of the code (or the whole repository), find where an
+  oracle would help, or propose a new one, read
+  `node_modules/@tanstack/oracles/skills/oracles-explore/SKILL.md` in full
+  and follow it.
+- Before you create or change an oracle, or change production code that an
+  oracle owns, read `node_modules/@tanstack/oracles/skills/oracles-design/SKILL.md`
+  in full and follow it.
+- Before you review oracle work, read
+  `node_modules/@tanstack/oracles/skills/oracles-review/SKILL.md` in full.
+- Before you act on review findings, read
+  `node_modules/@tanstack/oracles/skills/oracles-evaluate-review/SKILL.md` in
+  full.
+- Lint: not available here (the repository lints with oxlint, and typescript-eslint does not support TypeScript 7).
+- Typecheck each oracle file after you edit it (Vitest strips types without
+  checking them).
+- Oracle files: `packages/*/tests/**/*.oracle.test.ts`. Gap check: the `part` lines of `oracleGapCheck` in `.source/oracle-gap-check.ts`, one per owned source file, for example `pnpm exec oracle-gaps --package packages/ai --source src/activities/chat/messages.ts,src/activities/chat/stream/processor.ts,src/activities/chat/index.ts,src/utilities/subagent-wire.ts --config vitest.oracle.config.ts --seed 1 --contexts 2`.
+
+<!-- END @tanstack/oracles -->
+
+On a pull request, the `oracles` job of `.source/workflows/pr.ts` checks only
+the owned lines the pull request changes (`--diff-base`). The
+`oracles-sweep` workflow checks every owned line on each push to `main`. Both
+fail when a law fails or when the check finds a gap. On your machine,
+run a targeted check: add `--only <id>` to check one gap again, or
+`--diff-base origin/main` to check only the lines you changed.

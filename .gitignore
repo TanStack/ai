@@ -93,3 +93,6 @@ packages/ai-persistence/skills-test/.generated
 # Local Node/corepack caches
 .tmp/
 .corepack/
+
+# Scratch files of an @tanstack/oracles gap check (a killed run leaves them)
+.oracle-gaps-*

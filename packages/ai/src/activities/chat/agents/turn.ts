@@ -45,7 +45,8 @@ export interface SubagentTurn {
 /** Key of the router plan in `SUBAGENT_STARTED` metadata (`metadata.tanstack`). */
 export const SUBAGENT_PLAN_KEY = 'subagentPlan'
 
-function planOf(metadata: Record<string, unknown> | undefined): unknown {
+/** The router plan on a card's metadata: the card of a routed child. */
+export function planOf(metadata: Record<string, unknown> | undefined): unknown {
   const tanstack = metadata?.tanstack
   if (typeof tanstack !== 'object' || tanstack === null) return undefined
   return (tanstack as Record<string, unknown>)[SUBAGENT_PLAN_KEY]

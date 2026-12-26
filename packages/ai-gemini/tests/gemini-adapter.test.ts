@@ -616,11 +616,12 @@ describe('GeminiAdapter through AI', () => {
     const [streamPayload] = mocks.generateContentStreamSpy.mock.calls[0]!
     expect(streamPayload.config?.topK).toBe(3)
 
-    // AG-UI events: RUN_STARTED, TEXT_MESSAGE_START, TEXT_MESSAGE_CONTENT..., TEXT_MESSAGE_END, RUN_FINISHED
+    // AG-UI events: RUN_STARTED, STEP_STARTED, TEXT_MESSAGE_START, TEXT_MESSAGE_CONTENT..., TEXT_MESSAGE_END, STEP_FINISHED, RUN_FINISHED
     expect(received[0]).toMatchObject({
       type: 'RUN_STARTED',
     })
-    expect(received[1]).toMatchObject({
+    expect(received[1]).toMatchObject({ type: 'STEP_STARTED' })
+    expect(received[2]).toMatchObject({
       type: 'TEXT_MESSAGE_START',
       role: 'assistant',
     })
