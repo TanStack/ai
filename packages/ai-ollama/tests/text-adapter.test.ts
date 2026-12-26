@@ -848,6 +848,52 @@ describe('OllamaTextAdapter.chatStream (image sources)', () => {
     expect((error as Error).message).not.toContain('secret')
     expect(chatMock).not.toHaveBeenCalled()
   })
+
+  it('sends the image of a tool result only in images, not in the text', async () => {
+    chatMock.mockResolvedValueOnce(asyncIterable([]))
+    await collectStream(
+      createOllamaChat('llama3.2-vision').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'llama3.2-vision',
+        messages: [
+          { role: 'user', content: 'Look at the page.' },
+          {
+            role: 'assistant',
+            content: '',
+            toolCalls: [
+              {
+                id: 'call_1',
+                type: 'function',
+                function: { name: 'get_screenshot', arguments: '{}' },
+              },
+            ],
+          },
+          {
+            role: 'tool',
+            toolCallId: 'call_1',
+            content: [
+              { type: 'text', content: 'Page screenshot' },
+              {
+                type: 'image',
+                source: {
+                  type: 'data',
+                  value: PNG_BASE64,
+                  mimeType: 'image/png',
+                },
+              },
+            ],
+          },
+        ],
+      }),
+    )
+    const call = chatMock.mock.calls[0]![0] as { messages: Array<unknown> }
+    expect(call.messages[2]).toEqual({
+      role: 'tool',
+      content: 'Page screenshot',
+      images: [PNG_BYTES],
+    })
+  })
 })
 
 describe('OllamaTextAdapter modelOptions (nested options contract)', () => {

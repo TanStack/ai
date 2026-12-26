@@ -224,4 +224,30 @@ test.describe('multimodal tool result — wire format', () => {
     )
     expect(toolMsg.content.some((p: any) => p.type === 'input_text')).toBe(true)
   })
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // Ollama (/api/chat)
+  //
+  // Ollama takes images in the `images` field of the message, so the tool
+  // message content is only the text. aimock does not journal `images`. The
+  // unit test in packages/ai-ollama/tests/text-adapter.test.ts covers it.
+  // ──────────────────────────────────────────────────────────────────────────
+  test('ollama: tool message content is only the text', async ({
+    request,
+    aimockPort,
+    testId,
+  }) => {
+    await request.post(
+      `/api/multimodal-tool-result-wire?provider=ollama&testId=${encodeURIComponent(testId)}`,
+    )
+    const journal = await request.get(
+      `http://127.0.0.1:${aimockPort}/v1/_requests`,
+    )
+    const entries = (await journal.json()) as Array<JournalEntry>
+    const entry = entries.find((e) => e.headers?.['x-test-id'] === testId)
+    expect(entry?.body?.messages?.at(-1)).toEqual({
+      role: 'tool',
+      content: 'screenshot',
+    })
+  })
 })
