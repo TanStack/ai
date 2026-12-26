@@ -38,6 +38,9 @@ export class SkillParseError extends Error {
 
 const NAME_RE = /^[a-z0-9-]+$/
 
+/** Fields that hold text. The text can continue on indented lines. */
+const TEXT_FIELDS = new Set(['name', 'description', 'license', 'compatibility'])
+
 /** Split leading `---` frontmatter from the body. Returns null if absent. */
 function splitFrontmatter(
   raw: string,
@@ -103,6 +106,24 @@ function parseBlock(frontmatter: string): Record<string, unknown> {
       continue
     }
 
+    // Text on one or more lines. It can also start on the line after the key.
+    if (TEXT_FIELDS.has(key)) {
+      const parts = value === '' ? [] : [value]
+      i++
+      while (i < lines.length) {
+        const next = lines[i]
+        if (next === undefined) break
+        const part = next.trim()
+        if (part !== '' && indentOf(next) === 0) break
+        // A `#` line is a comment, except inside an open quote.
+        if (part !== '' && (!part.startsWith('#') || hasOpenQuote(parts)))
+          parts.push(part)
+        i++
+      }
+      out[key] = unquote(parts.join(' '))
+      continue
+    }
+
     // Empty value → indented children: a block list (`- x`) or a nested map
     // (`k: v`), one level deep.
     if (value === '') {
@@ -151,12 +172,26 @@ function parseBlock(frontmatter: string): Record<string, unknown> {
   return out
 }
 
+/** True when the text starts with a quote that its last line does not close. */
+function hasOpenQuote(parts: Array<string>): boolean {
+  const quote = parts[0]?.[0]
+  if (quote !== '"' && quote !== "'") return false
+  const last = parts.length > 1 ? parts.at(-1) : parts[0]?.slice(1)
+  // An escaped quote does not close the text: `\"` or `''`.
+  return !last?.replace(quote === '"' ? /\\./g : /''/g, '').endsWith(quote)
+}
+
+/** Remove the quotes around a value, and the escapes that they need. */
 function unquote(s: string): string {
-  if (
-    (s.startsWith('"') && s.endsWith('"')) ||
-    (s.startsWith("'") && s.endsWith("'"))
-  ) {
-    return s.slice(1, -1)
+  if (s.startsWith('"') && s.endsWith('"')) {
+    try {
+      return JSON.parse(s)
+    } catch {
+      return s.slice(1, -1)
+    }
+  }
+  if (s.startsWith("'") && s.endsWith("'")) {
+    return s.slice(1, -1).replaceAll("''", "'")
   }
   return s
 }
