@@ -1,5 +1,24 @@
 # @tanstack/ai-client
 
+## 1.7.0
+
+### Minor Changes
+
+- [#2552](https://github.com/TanStack/ai/pull/2552) [`a285a33`](https://github.com/TanStack/ai/commit/a285a33a57c34294a6e0ff40f4abd86a4db654c8) - Export `selectChatInterrupts` from `@tanstack/ai-client/ui` to filter standalone list interrupts without computing full message selections, and use it in `@tanstack/ai-react` `<Interrupts />`.
+
+### Patch Changes
+
+- [#2547](https://github.com/TanStack/ai/pull/2547) [`fae68f7`](https://github.com/TanStack/ai/commit/fae68f7b5cb85eb400606f87301a802d4642efc6) - Invalidate in-flight async interrupt validations in `InterruptManager.hydrate()` and `InterruptManager.reset()` so settled validations from a superseded or reset batch cannot mutate state or throw.
+
+- [#2523](https://github.com/TanStack/ai/pull/2523) [`7802a97`](https://github.com/TanStack/ai/commit/7802a97e34381209c32d4eb8fc021893c9db3a5f) - Check `abortSignal` before opening the socket and during the WebSocket handshake in `webSocket().send()` so aborted runs do not transmit `RunAgentInput`.
+
+- [#2662](https://github.com/TanStack/ai/pull/2662) [`539a292`](https://github.com/TanStack/ai/commit/539a292cd452f8329c1179f45e7990abfecbfd3a) - Declare `@tanstack/ai` as a peer dependency of `@tanstack/ai-client`. An app that pins an older `@tanstack/ai` now gets a peer dependency warning or error at install time instead of a second copy.
+
+- [#2550](https://github.com/TanStack/ai/pull/2550) [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7) - Improve TTFB, streaming throughput, backpressure, React render isolation, and bundle tree-shaking across `@tanstack/ai`, `@tanstack/ai-client`, and `@tanstack/ai-react`. Adds `"sideEffects": false` on `@tanstack/ai-client` and `@tanstack/ai-react` (dropping devtools and `@tanstack/ai-event-client` from production `useChat` and `@tanstack/ai-client` main bundles), secondary indexes on `InMemoryRunStore`, pull-driven SSE and WebSocket backpressure, macrotask-throttled and WeakMap-shared devtools snapshots, $O(L)$ structured-output parsing, eliminated per-delta wire metadata bloat, removed redundant durable-stream `RUN_STARTED` flush RTT, and memoized/slice-isolated React chat components.
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c)]:
+  - @tanstack/ai@1.16.1
+
 ## 1.6.0
 
 ### Minor Changes

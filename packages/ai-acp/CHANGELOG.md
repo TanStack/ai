@@ -1,5 +1,18 @@
 # @tanstack/ai-acp
 
+## 1.2.4
+
+### Patch Changes
+
+- [#2656](https://github.com/TanStack/ai/pull/2656) [`fdbdff0`](https://github.com/TanStack/ai/commit/fdbdff060c6f41290c7f46cacf95ebbbd2b667bb) - `@tanstack/ai-acp` now depends on `@agentclientprotocol/sdk` 2.15.
+
+  Session start uses the SDK `client()` app. `startAcpSession` keeps the same arguments and the same session handle.
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`f37c429`](https://github.com/TanStack/ai/commit/f37c4295b4034718eda14b1716071e0acd8731d6), [`4661097`](https://github.com/TanStack/ai/commit/46610972de4d8465edf6e06d8db164d20f174ad8), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c), [`54aa80a`](https://github.com/TanStack/ai/commit/54aa80a2a4b2f70649d0c92f41c68823fdbc423d)]:
+  - @tanstack/ai@1.16.1
+  - @tanstack/ai-harness@0.11.0
+  - @tanstack/ai-sandbox@1.7.5
+
 ## 1.2.3
 
 ### Patch Changes

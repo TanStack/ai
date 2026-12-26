@@ -1,5 +1,14 @@
 # @tanstack/ai-compaction
 
+## 1.1.3
+
+### Patch Changes
+
+- [#2663](https://github.com/TanStack/ai/pull/2663) [`2ca0667`](https://github.com/TanStack/ai/commit/2ca0667af59c91294f652e1804125ef2f34613ac) - Stop `withCompaction` from keeping the tools and system prompts of every thread in memory. When two runs of one thread overlap, native compaction after the turn now uses the inputs of its own run.
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c)]:
+  - @tanstack/ai@1.16.1
+
 ## 1.1.2
 
 ### Patch Changes

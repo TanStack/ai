@@ -1,5 +1,17 @@
 # @tanstack/ai-mcp
 
+## 1.6.0
+
+### Minor Changes
+
+- [#2583](https://github.com/TanStack/ai/pull/2583) [`e5a1ebf`](https://github.com/TanStack/ai/commit/e5a1ebf271637d0da54750a1c92a9fdbf680baf4) - `createMCPServer` takes `openTelemetry` and passes it to each SDK `McpServer` it builds. With `@modelcontextprotocol/server` 2.5 or later, `true` records one span for each MCP request and each notification, except `notifications/message`, and the `mcp.server.operation.duration` metric. If the app registers a propagator, outgoing messages include trace context in `params._meta`.
+
+### Patch Changes
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`f37c429`](https://github.com/TanStack/ai/commit/f37c4295b4034718eda14b1716071e0acd8731d6), [`4661097`](https://github.com/TanStack/ai/commit/46610972de4d8465edf6e06d8db164d20f174ad8), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c), [`54aa80a`](https://github.com/TanStack/ai/commit/54aa80a2a4b2f70649d0c92f41c68823fdbc423d)]:
+  - @tanstack/ai@1.16.1
+  - @tanstack/ai-harness@0.11.0
+
 ## 1.5.2
 
 ### Patch Changes

@@ -1,5 +1,17 @@
 # @tanstack/ai-optimize-evals
 
+## 0.0.14
+
+### Patch Changes
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`245303c`](https://github.com/TanStack/ai/commit/245303c870a6fc49b6cfa138ec3cd5384b7931cd), [`dd3d00d`](https://github.com/TanStack/ai/commit/dd3d00de9adc3f032874c48d94f5a91e9eb622dc), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`e4085ab`](https://github.com/TanStack/ai/commit/e4085ab5db85e55ba8397d9000ef2cc480e07e23), [`d54effc`](https://github.com/TanStack/ai/commit/d54effcf7b8f48a972421efccee1d2b3379478d0), [`3b754b6`](https://github.com/TanStack/ai/commit/3b754b6096dbc08c77e4c38a3a3f9d0601dae9e9), [`267c1ed`](https://github.com/TanStack/ai/commit/267c1eda1c68fdc53fe7584478540d2f710b692a), [`e4085ab`](https://github.com/TanStack/ai/commit/e4085ab5db85e55ba8397d9000ef2cc480e07e23), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c)]:
+  - @tanstack/ai@1.16.1
+  - @tanstack/ai-anthropic@1.4.3
+  - @tanstack/ai-gemini@1.9.0
+  - @tanstack/ai-openai@1.6.0
+  - @tanstack/ai-code-mode@1.2.5
+  - @tanstack/ai-optimize@0.1.0
+
 ## 0.0.13
 
 ### Patch Changes

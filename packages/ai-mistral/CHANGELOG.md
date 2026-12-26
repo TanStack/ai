@@ -1,5 +1,14 @@
 # @tanstack/ai-mistral
 
+## 1.2.5
+
+### Patch Changes
+
+- [#2604](https://github.com/TanStack/ai/pull/2604) [`81d99b4`](https://github.com/TanStack/ai/commit/81d99b4ef4a25ff2380252158ead7196497a378d) - Fix structured output when a Mistral model reasons. Mistral then sends the answer as a list of thinking and text chunks. The adapter read that list as an empty answer and failed with `Failed to parse structured output as JSON`. It now parses the text chunks.
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c)]:
+  - @tanstack/ai@1.16.1
+
 ## 1.2.4
 
 ### Patch Changes

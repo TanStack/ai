@@ -1,5 +1,26 @@
 # @tanstack/openai-base
 
+## 1.5.1
+
+### Patch Changes
+
+- [#2654](https://github.com/TanStack/ai/pull/2654) [`ef271c9`](https://github.com/TanStack/ai/commit/ef271c9ed4a8deea5f8654b71b50dcba0c005c8c) - Chat Completions adapters now keep a model refusal when the stream fails after it. The run ends with the code `refusal` and the refusal text, as in the Responses adapters. Before, a dropped connection or a provider error event replaced the refusal. An abort that reaches the adapter as an error still ends as `aborted`.
+
+- [#2645](https://github.com/TanStack/ai/pull/2645) [`a939c32`](https://github.com/TanStack/ai/commit/a939c32bd4b587d67fabba7722038c40240c026e) - Keep string `format` fields inside JSON Schema `default`, `examples`, `const`, and `enum` values. A property named one of those words, including under draft-04 `dependencies`, is still a schema, so an unsupported schema `format` such as `uri` is still removed.
+
+- [#2637](https://github.com/TanStack/ai/pull/2637) [`e4085ab`](https://github.com/TanStack/ai/commit/e4085ab5db85e55ba8397d9000ef2cc480e07e23) - Send screenshots to the Decisions API with `modelOptions.images` in `decide()`. On Node.js, use `openaiResponsesSocket` from `@tanstack/ai-openai/responses-socket` with the optional `ws` peer to reuse one connection across computer tasks. The connection accepts computer calls and function calls such as navigation and accessibility.
+
+  Keep computer call IDs valid when switching models in the same Responses conversation.
+
+- [#2637](https://github.com/TanStack/ai/pull/2637) [`e4085ab`](https://github.com/TanStack/ai/commit/e4085ab5db85e55ba8397d9000ef2cc480e07e23) - A failed computer call with no earlier screenshot now sends a blank placeholder image. Before, the Responses API refused the request because the call output had no image.
+
+  Text that a computer tool returns beside its screenshot now reaches the model in a user message after the call output.
+
+- [#2655](https://github.com/TanStack/ai/pull/2655) [`d812491`](https://github.com/TanStack/ai/commit/d81249191bdc808da2d54b7d087dd530816fc50a) - Fix `.nullable()` objects, lists and discriminated unions with an optional field inside in `chat({ outputSchema })`. Validation failed with "expected string, received null", or a discriminated union threw "oneOf is not supported" before the request. The nulls that strict mode adds are now removed inside a nullable value, and its real nulls stay. A nullable record is now sent as a key/value list, like other records. A schema that also has a `$ref`, or a union of several objects without a discriminator, works as before. Tool inputs with a nullable value like these now go out with `strict: true`. A tool that uses `uniqueItems` or `patternProperties` now goes out with `strict: false`, because strict mode does not support them.
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c)]:
+  - @tanstack/ai@1.16.1
+
 ## 1.5.0
 
 ### Minor Changes

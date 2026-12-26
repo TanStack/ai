@@ -1,5 +1,20 @@
 # generative-ui-example
 
+## 0.1.4
+
+### Patch Changes
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`245303c`](https://github.com/TanStack/ai/commit/245303c870a6fc49b6cfa138ec3cd5384b7931cd), [`dd3d00d`](https://github.com/TanStack/ai/commit/dd3d00de9adc3f032874c48d94f5a91e9eb622dc), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`71ab876`](https://github.com/TanStack/ai/commit/71ab8760ff522aa18c38ca9fa1830e7fa6e70ef6), [`e5a1ebf`](https://github.com/TanStack/ai/commit/e5a1ebf271637d0da54750a1c92a9fdbf680baf4), [`e4085ab`](https://github.com/TanStack/ai/commit/e4085ab5db85e55ba8397d9000ef2cc480e07e23), [`a285a33`](https://github.com/TanStack/ai/commit/a285a33a57c34294a6e0ff40f4abd86a4db654c8), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c)]:
+  - @tanstack/ai@1.16.1
+  - @tanstack/ai-anthropic@1.4.3
+  - @tanstack/ai-react@1.5.1
+  - @tanstack/ai-generative-ui@0.2.1
+  - @tanstack/ai-mcp@1.6.0
+  - @tanstack/ai-openai@1.6.0
+  - @tanstack/ai-a2ui@0.2.1
+  - @tanstack/ai-persistence@1.2.0
+  - @tanstack/ai-standard-ui@0.2.0
+
 ## 0.1.3
 
 ### Patch Changes
