@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, useHydrated } from '@tanstack/react-router'
 import { useState } from 'react'
 import { fetchServerSentEvents, useChat } from '@tanstack/ai-react'
 import { researcher } from '../lib/researcher-agent'
@@ -19,7 +19,8 @@ function childText(messages: ReadonlyArray<UIMessage>) {
 }
 
 function SubagentBriefPage() {
-  const { messages, sendMessage, isLoading } = useChat({
+  const hydrated = useHydrated()
+  const { messages, sendMessage, isLoading, error } = useChat({
     threadId: 'subagent-brief',
     connection: fetchServerSentEvents('/api/subagent-brief'),
     // Types `part.subagent.input` from the researcher's inputSchema.
@@ -28,13 +29,14 @@ function SubagentBriefPage() {
   const [input, setInput] = useState(
     'We picked three sea animals earlier: squid, octopus, and cuttlefish. Find how many hearts each one has.',
   )
+  const [site, setSite] = useState('')
 
   return (
     <div style={page}>
       <h1>Subagent brief</h1>
       <p style={{ color: '#555' }}>
-        The parent model writes a short task for the <code>researcher</code>{' '}
-        subagent. The researcher reads only that task.
+        Leave the site empty for a brief from the parent model. Enter a site to
+        give the <code>researcher</code> your exact question.
       </p>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -58,10 +60,19 @@ function SubagentBriefPage() {
                       {part.subagent.status}
                     </span>
                   </div>
-                  <div data-testid="brief" style={{ color: '#444' }}>
-                    Brief: {part.subagent.input?.task ?? '(none)'}
-                  </div>
-                  <p data-testid="card-text" style={{ margin: 0 }}>
+                  {part.subagent.input && (
+                    <div data-testid="brief" style={{ color: '#444' }}>
+                      Brief: {part.subagent.input.task}
+                    </div>
+                  )}
+                  <p
+                    data-testid="card-text"
+                    style={{
+                      margin: 0,
+                      whiteSpace: 'pre-wrap',
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
                     {childText(part.subagent.messages)}
                   </p>
                 </section>
@@ -71,23 +82,51 @@ function SubagentBriefPage() {
         ))}
       </div>
 
+      {error && <p role="alert">{error.message}</p>}
+      <label>
+        Search one site (optional){' '}
+        <input
+          placeholder="noaa.gov"
+          value={site}
+          onChange={(event) => setSite(event.target.value)}
+          disabled={!hydrated || isLoading}
+        />
+      </label>
+      {site.trim() && (
+        <p>
+          This send shares your question and site with Context.dev for one
+          English search. Keep private details out. Set{' '}
+          <code>CONTEXT_DEV_API_KEY</code> on the server.
+        </p>
+      )}
       <form
         onSubmit={(event) => {
           event.preventDefault()
           const text = input.trim()
           if (!text || isLoading) return
           setInput('')
-          void sendMessage(text)
+          const domain = site.trim()
+          setSite('')
+          void sendMessage(
+            text,
+            domain ? { body: { searchDomain: domain } } : undefined,
+          )
         }}
         style={{ marginTop: 16, display: 'flex', gap: 8 }}
       >
         <input
           data-testid="input"
+          aria-label="Question"
+          disabled={!hydrated}
           value={input}
           onChange={(event) => setInput(event.target.value)}
           style={{ flex: 1, padding: 8 }}
         />
-        <button data-testid="send" type="submit" disabled={isLoading}>
+        <button
+          data-testid="send"
+          type="submit"
+          disabled={!hydrated || isLoading}
+        >
           {isLoading ? 'Running...' : 'Send'}
         </button>
       </form>
