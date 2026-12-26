@@ -41,33 +41,33 @@ for (const provider of providersFor('embedding')) {
       }
       await expect(page.getByTestId('embedding-model')).not.toBeEmpty()
     })
-  })
-}
 
-test.describe('ollama -- embedding dimensions', () => {
-  test('forwards dimensions to /api/embed and returns truncated vectors', async ({
-    request,
-    testId,
-    aimockPort,
-  }) => {
-    const res = await request.post('/api/embedding', {
-      data: {
-        provider: 'ollama',
-        texts: ['a red guitar', 'a blue drum kit'],
-        dimensions: 4,
+    if (provider === 'ollama') {
+      test('forwards dimensions to /api/embed and returns truncated vectors', async ({
+        request,
         testId,
         aimockPort,
-      },
-    })
-    expect(res.ok()).toBe(true)
+      }) => {
+        const res = await request.post('/api/embedding', {
+          data: {
+            provider,
+            texts: ['a red guitar', 'a blue drum kit'],
+            dimensions: 4,
+            testId,
+            aimockPort,
+          },
+        })
+        expect(res.ok()).toBe(true)
 
-    const body = (await res.json()) as {
-      embeddings: Array<Array<number>>
-      model: string
+        const body = (await res.json()) as {
+          embeddings: Array<Array<number>>
+          model: string
+        }
+        expect(body.model).toBe('nomic-embed-text')
+        expect(body.embeddings).toHaveLength(2)
+        expect(body.embeddings[0]).toHaveLength(4)
+        expect(body.embeddings[1]).toHaveLength(4)
+      })
     }
-    expect(body.model).toBe('nomic-embed-text')
-    expect(body.embeddings).toHaveLength(2)
-    expect(body.embeddings[0]).toHaveLength(4)
-    expect(body.embeddings[1]).toHaveLength(4)
   })
-})
+}
