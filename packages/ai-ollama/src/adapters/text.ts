@@ -638,6 +638,20 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
   }
 
   private formatMessages(messages: TextOptions['messages']): Array<Message> {
+    // Ollama tool messages identify their call by name (`tool_name`), but a
+    // core tool message carries only the call id. Recover each call's name
+    // from the assistant message that issued it: strict chat templates
+    // (e.g. muse-glimmer) reject a tool message with no name or call ID.
+    const toolNameByCallId = new Map<string, string>()
+    for (const msg of messages) {
+      if (msg.role !== 'assistant' || !msg.toolCalls) continue
+      for (const toolCall of msg.toolCalls) {
+        if (toolCall.function?.name) {
+          toolNameByCallId.set(toolCall.id, toolCall.function.name)
+        }
+      }
+    }
+
     return messages.map((msg) => {
       let textContent = ''
       const images: Array<Uint8Array> = []
@@ -662,6 +676,9 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
       }
 
       const hasToolCallId = msg.role === 'tool' && msg.toolCallId
+      const toolName = hasToolCallId
+        ? (msg.name ?? toolNameByCallId.get(msg.toolCallId as string))
+        : undefined
       return {
         role: hasToolCallId ? 'tool' : msg.role,
         content: hasToolCallId
@@ -669,6 +686,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
             ? msg.content
             : JSON.stringify(msg.content)
           : textContent,
+        ...(toolName ? { tool_name: toolName } : {}),
         ...(images.length > 0 ? { images } : {}),
         ...(msg.role === 'assistant' &&
         msg.toolCalls &&
