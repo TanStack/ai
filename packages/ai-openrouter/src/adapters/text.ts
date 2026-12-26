@@ -290,8 +290,7 @@ export class OpenRouterTextAdapter<
         type: EventType.RUN_ERROR,
         model: options.model,
         timestamp: Date.now(),
-        message: errorPayload.message,
-        code: errorPayload.code,
+        ...errorPayload,
         ...(rawEvent !== undefined && { rawEvent }),
         error: {
           message: errorPayload.message,
@@ -825,6 +824,7 @@ export class OpenRouterTextAdapter<
         timestamp: Date.now(),
         message: errorPayload.message,
         ...(resolvedCode !== undefined && { code: resolvedCode }),
+        ...(errorPayload.status && { status: errorPayload.status }),
         ...(rawEvent !== undefined && { rawEvent }),
         error: {
           message: errorPayload.message,
