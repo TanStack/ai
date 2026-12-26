@@ -9,7 +9,10 @@ import {
   toServerSentEventsResponse,
   toolDefinition,
 } from '@tanstack/ai'
-import { contentGuardMiddleware } from '@tanstack/ai/middlewares'
+import {
+  contentGuardMiddleware,
+  toolCacheMiddleware,
+} from '@tanstack/ai/middlewares'
 import { otelMiddleware } from '@tanstack/ai/middlewares/otel'
 import { memoryMiddleware } from '@tanstack/ai-memory'
 import type { MemoryAdapter } from '@tanstack/ai-memory'
@@ -661,6 +664,17 @@ export const Route = createFileRoute('/api/middleware-test')({
             middleware.push(toolBadArgsMiddleware)
           if (middlewareMode === 'tool-guard')
             middleware.push(toolRewriteMiddleware, toolGuardMiddleware)
+          if (middlewareMode === 'tool-cache-guard') {
+            let denied = false
+            middleware.push(toolCacheMiddleware(), {
+              name: 'deny-first-call',
+              onGuardToolCall() {
+                if (denied) return
+                denied = true
+                return { type: 'skip', result: 'denied' }
+              },
+            })
+          }
           if (middlewareMode === 'capability') {
             // Order matters: the provider's setup() must run before the
             // consumer reads the capability. Array order is preserved.
