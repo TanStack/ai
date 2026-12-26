@@ -134,6 +134,7 @@ import { Route as ApiFileSourceWireRouteImport } from './routes/api.file-source-
 import { Route as ApiForeignChunkEventsRouteImport } from './routes/api.foreign-chunk-events'
 import { Route as ApiForeignClientToolRouteImport } from './routes/api.foreign-client-tool'
 import { Route as ApiForeignInterruptRouteImport } from './routes/api.foreign-interrupt'
+import { Route as ApiGatewayInterleavedReasoningRouteImport } from './routes/api.gateway-interleaved-reasoning'
 import { Route as ApiGeminiCustomFetchWireRouteImport } from './routes/api.gemini-custom-fetch-wire'
 import { Route as ApiGeminiImageGaModelsRouteImport } from './routes/api.gemini-image-ga-models'
 import { Route as ApiGeminiInteractionsSystemPromptsWireRouteImport } from './routes/api.gemini-interactions-system-prompts-wire'
@@ -962,6 +963,12 @@ const ApiForeignInterruptRoute = ApiForeignInterruptRouteImport.update({
   path: '/api/foreign-interrupt',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGatewayInterleavedReasoningRoute =
+  ApiGatewayInterleavedReasoningRouteImport.update({
+    id: '/api/gateway-interleaved-reasoning',
+    path: '/api/gateway-interleaved-reasoning',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiGeminiCustomFetchWireRoute =
   ApiGeminiCustomFetchWireRouteImport.update({
     id: '/api/gemini-custom-fetch-wire',
@@ -1991,6 +1998,7 @@ export interface FileRoutesByFullPath {
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
   '/api/foreign-client-tool': typeof ApiForeignClientToolRoute
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
+  '/api/gateway-interleaved-reasoning': typeof ApiGatewayInterleavedReasoningRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
@@ -2287,6 +2295,7 @@ export interface FileRoutesByTo {
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
   '/api/foreign-client-tool': typeof ApiForeignClientToolRoute
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
+  '/api/gateway-interleaved-reasoning': typeof ApiGatewayInterleavedReasoningRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
@@ -2584,6 +2593,7 @@ export interface FileRoutesById {
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
   '/api/foreign-client-tool': typeof ApiForeignClientToolRoute
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
+  '/api/gateway-interleaved-reasoning': typeof ApiGatewayInterleavedReasoningRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
@@ -2882,6 +2892,7 @@ export interface FileRouteTypes {
     | '/api/foreign-chunk-events'
     | '/api/foreign-client-tool'
     | '/api/foreign-interrupt'
+    | '/api/gateway-interleaved-reasoning'
     | '/api/gemini-custom-fetch-wire'
     | '/api/gemini-image-ga-models'
     | '/api/gemini-interactions-system-prompts-wire'
@@ -3178,6 +3189,7 @@ export interface FileRouteTypes {
     | '/api/foreign-chunk-events'
     | '/api/foreign-client-tool'
     | '/api/foreign-interrupt'
+    | '/api/gateway-interleaved-reasoning'
     | '/api/gemini-custom-fetch-wire'
     | '/api/gemini-image-ga-models'
     | '/api/gemini-interactions-system-prompts-wire'
@@ -3474,6 +3486,7 @@ export interface FileRouteTypes {
     | '/api/foreign-chunk-events'
     | '/api/foreign-client-tool'
     | '/api/foreign-interrupt'
+    | '/api/gateway-interleaved-reasoning'
     | '/api/gemini-custom-fetch-wire'
     | '/api/gemini-image-ga-models'
     | '/api/gemini-interactions-system-prompts-wire'
@@ -3771,6 +3784,7 @@ export interface RootRouteChildren {
   ApiForeignChunkEventsRoute: typeof ApiForeignChunkEventsRoute
   ApiForeignClientToolRoute: typeof ApiForeignClientToolRoute
   ApiForeignInterruptRoute: typeof ApiForeignInterruptRoute
+  ApiGatewayInterleavedReasoningRoute: typeof ApiGatewayInterleavedReasoningRoute
   ApiGeminiCustomFetchWireRoute: typeof ApiGeminiCustomFetchWireRoute
   ApiGeminiImageGaModelsRoute: typeof ApiGeminiImageGaModelsRoute
   ApiGeminiInteractionsSystemPromptsWireRoute: typeof ApiGeminiInteractionsSystemPromptsWireRoute
@@ -4813,6 +4827,13 @@ declare module '@tanstack/react-router' {
       path: '/api/foreign-interrupt'
       fullPath: '/api/foreign-interrupt'
       preLoaderRoute: typeof ApiForeignInterruptRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gateway-interleaved-reasoning': {
+      id: '/api/gateway-interleaved-reasoning'
+      path: '/api/gateway-interleaved-reasoning'
+      fullPath: '/api/gateway-interleaved-reasoning'
+      preLoaderRoute: typeof ApiGatewayInterleavedReasoningRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/gemini-custom-fetch-wire': {
@@ -6193,6 +6214,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiForeignChunkEventsRoute: ApiForeignChunkEventsRoute,
   ApiForeignClientToolRoute: ApiForeignClientToolRoute,
   ApiForeignInterruptRoute: ApiForeignInterruptRoute,
+  ApiGatewayInterleavedReasoningRoute: ApiGatewayInterleavedReasoningRoute,
   ApiGeminiCustomFetchWireRoute: ApiGeminiCustomFetchWireRoute,
   ApiGeminiImageGaModelsRoute: ApiGeminiImageGaModelsRoute,
   ApiGeminiInteractionsSystemPromptsWireRoute:
