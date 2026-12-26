@@ -664,11 +664,14 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
       const hasToolCallId = msg.role === 'tool' && msg.toolCallId
       return {
         role: hasToolCallId ? 'tool' : msg.role,
-        content: hasToolCallId
-          ? typeof msg.content === 'string'
-            ? msg.content
-            : JSON.stringify(msg.content)
-          : textContent,
+        // The images of a tool result go in `images`, so its content is only
+        // the text parts.
+        content:
+          hasToolCallId &&
+          typeof msg.content !== 'string' &&
+          images.length === 0
+            ? JSON.stringify(msg.content)
+            : textContent,
         ...(images.length > 0 ? { images } : {}),
         ...(msg.role === 'assistant' &&
         msg.toolCalls &&
