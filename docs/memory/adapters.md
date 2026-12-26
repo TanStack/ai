@@ -234,6 +234,7 @@ These adapters are published outside TanStack AI. They have the same `recall` an
 ### How `inMemory()` and `redis()` score
 
 - Each record gets a weighted score: semantic match 0.55, word overlap 0.20, recency 0.15, importance 0.10.
+- Word overlap compares runs of letters, numbers, and underscores, in any script. So `don't` counts as `don` and `t`. For text without spaces between words, such as Chinese or Japanese, pass an `embedder`.
 - Recency halves every 30 days.
 - A raw user or assistant message is saved with importance 0.4. An extracted fact uses the `importance` that `extract` returns, or 0.
 - With no `embedder`, the semantic part is 0.

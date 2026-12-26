@@ -1,0 +1,13 @@
+{
+  "fixtures": [
+    {
+      "match": {
+        "userMessage": "[memory-words] Где мой паспорт?",
+        "sequenceIndex": 0
+      },
+      "response": {
+        "content": "В сейфе."
+      }
+    }
+  ]
+}

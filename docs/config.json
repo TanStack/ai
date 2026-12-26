@@ -1769,7 +1769,7 @@
           "label": "Adapters",
           "to": "memory/adapters",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-12-23"
+          "updatedAt": "2026-12-24"
         },
         {
           "label": "Custom Adapter",

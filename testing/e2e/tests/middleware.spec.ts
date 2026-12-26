@@ -969,4 +969,34 @@ test.describe('Middleware Lifecycle', () => {
     // The finished turn deferred a save through the adapter.
     expect(capture.saveCount).toBeGreaterThanOrEqual(1)
   })
+  test('inMemory recalls a Russian memory that shares words with the message', async ({
+    request,
+    testId,
+    aimockPort,
+  }) => {
+    const response = await request.post('/api/middleware-test', {
+      data: {
+        threadId: testId,
+        runId: `${testId}-memory-words`,
+        messages: [
+          {
+            id: 'user-1',
+            role: 'user',
+            content: '[memory-words] Где мой паспорт?',
+          },
+        ],
+        tools: [],
+        context: [],
+        forwardedProps: { middlewareMode: 'memory-words', testId, aimockPort },
+      },
+    })
+    expect(await response.text()).toContain('RUN_FINISHED')
+
+    const capture = await request.get('/api/middleware-test', {
+      params: { kind: 'memory', testId },
+    })
+    expect(JSON.stringify(await capture.json())).toContain(
+      'Мой паспорт в сейфе',
+    )
+  })
 })
