@@ -321,15 +321,17 @@ export abstract class SessionTurn<
       // A cancel or a session close ends the command at once. A handler that
       // does not stop on its signal runs on alone, and its result is dropped.
       const result: unknown = await Promise.race([
-        command.run(input, {
-          signal,
-          // The command acts for its sender, also while another user's turn runs.
-          session: this.pluginApi(user, undefined, operation.id),
-          ...(user ? { user } : {}),
-          credentials: run.credentials,
-          run,
-          step,
-        }),
+        this.inOperation(operation.id, () =>
+          command.run(input, {
+            signal,
+            // The command acts for its sender, also while another user's turn runs.
+            session: this.pluginApi(user, undefined, operation.id),
+            ...(user ? { user } : {}),
+            credentials: run.credentials,
+            run,
+            step,
+          }),
+        ),
         new Promise<never>((_, reject) => {
           if (signal.aborted) reject(signal.reason)
           signal.addEventListener('abort', () => reject(signal.reason), {
@@ -602,79 +604,8 @@ export abstract class SessionTurn<
     ]
   }
 
-  protected async runTurn(turn: QueuedTurn): Promise<void> {
+  private async executeTurnBody(turn: QueuedTurn, stopTimer: () => void) {
     const { operation } = turn
-    /**
-     * The turn failed before it ran. Its input settles `failed`, so
-     * `settled()` returns, and clients get a RUN_ERROR, as on a later failure.
-     */
-    const failEarly = async (error: unknown) => {
-      const failure = this.logFailure ?? error
-      const message = this.scrub(errorText(failure))
-      operation.publish({
-        type: EventType.RUN_ERROR,
-        message,
-        timestamp: Date.now(),
-      })
-      if (turn.inputId !== undefined && !this.logFailure) {
-        await this.settle({
-          inputId: turn.inputId,
-          operationId: operation.id,
-          outcome: 'failed',
-          error: { message },
-        }).catch((failure: unknown) => this.warnSession('harness:log', failure))
-      }
-      operation.fail('failed', failure)
-      this.publishFinished(operation)
-      this.requeueWaitingSteers()
-    }
-    // The next turn drops the messages that a revert hides.
-    try {
-      await this.commitRevert()
-    } catch (error) {
-      return failEarly(error)
-    }
-    if (turn.reset) return this.runReset(turn, turn.reset)
-    operation.setStatus('running')
-    // A new turn may ask for a sign-in the user cancelled before.
-    if (!turn.answers) this.declinedSignIns.clear()
-    try {
-      await this.refreshInterrupted(undefined, false)
-    } catch (error) {
-      this.warn(operation, 'harness:interrupts', error)
-      return failEarly(error)
-    }
-    if (turn.inputId) {
-      try {
-        if (turn.isContinue && !(await this.canContinue())) {
-          this.refuse(
-            operation,
-            this.reject(turn.inputId, 'nothing_to_continue'),
-          )
-          this.requeueWaitingSteers()
-          return
-        }
-        await this.applied(turn.inputId, operation.id, [
-          runNodeRecord({
-            runId: operation.id,
-            kind: 'turn',
-            inputId: turn.inputId,
-            user: turn.user,
-          }),
-        ])
-      } catch (error) {
-        // The log refused the write, so the session stops.
-        await this.refreshTurnInterrupts(operation)
-        return failEarly(error)
-      }
-    }
-    // While a person answers the thread, no model runs. A resolve and a
-    // tool turn still run: they answer work that started before.
-    const isHeld =
-      this.humanHandoff() !== undefined && !turn.answers && !turn.tool
-    if (turn.operator || isHeld) return this.runWithoutModel(turn)
-    const stopTimer = this.startTimeout(turn.inputId, operation)
-    this.publishStarted(operation)
 
     let runPlugins: MountedPlugins | undefined
     /** The turn plugins, held until the turn and the runs it started settle. */
@@ -1856,6 +1787,117 @@ export abstract class SessionTurn<
       // The runs that the turn started keep the plugins until they settle.
       await heldPlugins?.release()
     }
+    return {
+      isResumeRefused,
+      isPaused,
+      resultIds,
+      errorResultIds,
+      text,
+      textBefore,
+      openMessageId,
+      hasRunEnded,
+      interrupts,
+      failure,
+      loopStopped,
+      structured,
+      structuredError,
+      captured,
+      sender,
+    }
+  }
+
+  protected async runTurn(turn: QueuedTurn): Promise<void> {
+    const { operation } = turn
+    /**
+     * The turn failed before it ran. Its input settles `failed`, so
+     * `settled()` returns, and clients get a RUN_ERROR, as on a later failure.
+     */
+    const failEarly = async (error: unknown) => {
+      const failure = this.logFailure ?? error
+      const message = this.scrub(errorText(failure))
+      operation.publish({
+        type: EventType.RUN_ERROR,
+        message,
+        timestamp: Date.now(),
+      })
+      if (turn.inputId !== undefined && !this.logFailure) {
+        await this.settle({
+          inputId: turn.inputId,
+          operationId: operation.id,
+          outcome: 'failed',
+          error: { message },
+        }).catch((failure: unknown) => this.warnSession('harness:log', failure))
+      }
+      operation.fail('failed', failure)
+      this.publishFinished(operation)
+      this.requeueWaitingSteers()
+    }
+    // The next turn drops the messages that a revert hides.
+    try {
+      await this.commitRevert()
+    } catch (error) {
+      return failEarly(error)
+    }
+    if (turn.reset) return this.runReset(turn, turn.reset)
+    operation.setStatus('running')
+    // A new turn may ask for a sign-in the user cancelled before.
+    if (!turn.answers) this.declinedSignIns.clear()
+    try {
+      await this.refreshInterrupted(undefined, false)
+    } catch (error) {
+      this.warn(operation, 'harness:interrupts', error)
+      return failEarly(error)
+    }
+    if (turn.inputId) {
+      try {
+        if (turn.isContinue && !(await this.canContinue())) {
+          this.refuse(
+            operation,
+            this.reject(turn.inputId, 'nothing_to_continue'),
+          )
+          this.requeueWaitingSteers()
+          return
+        }
+        await this.applied(turn.inputId, operation.id, [
+          runNodeRecord({
+            runId: operation.id,
+            kind: 'turn',
+            inputId: turn.inputId,
+            user: turn.user,
+          }),
+        ])
+      } catch (error) {
+        // The log refused the write, so the session stops.
+        await this.refreshTurnInterrupts(operation)
+        return failEarly(error)
+      }
+    }
+    // While a person answers the thread, no model runs. A resolve and a
+    // tool turn still run: they answer work that started before.
+    const isHeld =
+      this.humanHandoff() !== undefined && !turn.answers && !turn.tool
+    if (turn.operator || isHeld) return this.runWithoutModel(turn)
+    const stopTimer = this.startTimeout(turn.inputId, operation)
+    this.publishStarted(operation)
+    const {
+      isResumeRefused,
+      isPaused,
+      resultIds,
+      errorResultIds,
+      text,
+      textBefore,
+      openMessageId,
+      hasRunEnded,
+      interrupts,
+      failure,
+      loopStopped,
+      structured,
+      structuredError,
+      captured,
+      sender,
+    } = await this.inOperation(operation.id, () =>
+      this.executeTurnBody(turn, stopTimer),
+    )
     const timedOut = operation.abortController.signal.reason === TIMEOUT_REASON
     // A recoverable close: the turn stops as on a crash, and the next host
     // runs it again.
