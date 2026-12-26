@@ -421,4 +421,52 @@ describe('sandbox takeover transcript', () => {
     expect(takeover.log.map((chunk) => chunk.type)).toEqual(types)
     expect(takeover.live.map((chunk) => chunk.type)).toEqual(types.slice(cut))
   })
+
+  it('does not store STEP_STARTED twice when the first host stops right after saving it', async () => {
+    const runId = 'run-step-started-cut'
+    const threadId = 'thread-step-started-cut'
+    const first = await drive({
+      chunks: jobChunks(runId, threadId),
+      stored: 0,
+      attach: false,
+      threadId,
+      runId,
+    })
+    const types = first.log.map((chunk) => chunk.type)
+    const cut = types.indexOf(EventType.STEP_STARTED) + 1
+    const takeover = await drive({
+      chunks: jobChunks(runId, threadId),
+      stored: first.log.slice(0, cut),
+      attach: true,
+      threadId,
+      runId,
+    })
+
+    expect(takeover.log.map((chunk) => chunk.type)).toEqual(types)
+    expect(takeover.live.map((chunk) => chunk.type)).toEqual(types.slice(cut))
+  })
+
+  it('does not store STEP_FINISHED twice when the first host stops right after saving it', async () => {
+    const runId = 'run-step-finished-cut'
+    const threadId = 'thread-step-finished-cut'
+    const first = await drive({
+      chunks: jobChunks(runId, threadId),
+      stored: 0,
+      attach: false,
+      threadId,
+      runId,
+    })
+    const types = first.log.map((chunk) => chunk.type)
+    const cut = types.indexOf(EventType.STEP_FINISHED) + 1
+    const takeover = await drive({
+      chunks: jobChunks(runId, threadId),
+      stored: first.log.slice(0, cut),
+      attach: true,
+      threadId,
+      runId,
+    })
+
+    expect(takeover.log.map((chunk) => chunk.type)).toEqual(types)
+    expect(takeover.live.map((chunk) => chunk.type)).toEqual(types.slice(cut))
+  })
 })
