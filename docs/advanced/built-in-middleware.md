@@ -101,10 +101,10 @@ const stream = chat({
 
 What it does:
 
-- It caches only successful tool calls. It never stores errors.
+- It caches only the results of tools that ran. It never stores an error or the result of a `skip` decision.
 - A cache hit returns `{ type: 'skip', result }` from `onBeforeToolCall`.
 - When the default storage reaches `maxSize`, it removes the oldest entry (LRU).
-- A cache hit moves the entry to the most recently used position.
+- A cache hit moves the entry to the most recently used position. It does not extend the `ttl`.
 
 > [!NOTE]
 > Identical calls in one model turn run at the same time, so both of them miss the cache. To let the second call use the first result, set `toolExecution: 'sequential'` on `chat()`.

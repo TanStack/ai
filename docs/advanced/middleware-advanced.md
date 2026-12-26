@@ -710,6 +710,7 @@ The `info` fields:
 | `toolName` | `string` | The tool name |
 | `toolCallId` | `string` | The tool call ID |
 | `ok` | `boolean` | `true` when the tool succeeded |
+| `skipped` | `boolean \| undefined` | `true` when a `skip` decision gave the result. The tool did not run, and `ok` is `true`. |
 | `duration` | `number` | Run time in milliseconds |
 | `result` | `unknown` | The result (when `ok` is true). After a `replaceResult` from an earlier middleware, the new result. |
 | `error` | `unknown` | The error (when `ok` is false) |
