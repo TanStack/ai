@@ -266,6 +266,8 @@ function messageToBlocks(
     }
   } else if (Array.isArray(msg.content)) {
     for (const part of msg.content) {
+      // Bedrock rejects a blank text block, so an empty text part sends none.
+      if (isTextPart(part) && part.content === '') continue
       const docIndex = isDocumentPart(part) ? ++docCounter.value : 0
       blocks.push(contentPartToBlock(part, docIndex))
       if (isTextPart(part)) {
