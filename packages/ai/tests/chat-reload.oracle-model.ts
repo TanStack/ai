@@ -300,6 +300,10 @@ export interface History {
    * chunk of that call opens, and died before that chunk. The second host
    * replays that step event marked as stored, as alignment does. */
   cutAfterStep: boolean
+  /** The second host replays a stored STEP_FINISHED named `model-call-1`
+   * before the first live chunk. chat() adopts a stored model-call
+   * STEP_STARTED only, so this finish is dropped. */
+  storedForeignStep: boolean
   /** On a takeover, the adapter sends RUN_STARTED at the start of each model
    * call; with false it sends none, so chat() makes the run's own. */
   runStarted: boolean
@@ -757,6 +761,11 @@ const historyFields = {
     { arbitrary: fc.integer({ min: 1, max: 12 }), weight: 1 },
   ),
   cutAfterStep: fc.boolean(),
+  // Rare: the constructed history is the one that must be able to shrink.
+  storedForeignStep: fc.oneof(
+    { arbitrary: fc.constant(false), weight: 8 },
+    { arbitrary: fc.constant(true), weight: 1 },
+  ),
   runStarted: fc.boolean(),
   storedChat: fc.boolean(),
   oldRows: fc.constant(false),
@@ -1030,7 +1039,8 @@ function withoutTanstack(metadata: ModelMessage['metadata']) {
 export const replaysFirstCall = (plan: History) =>
   plan.takeover !== null &&
   (!skipsAgentLoop(plan) ||
-    (plan.cutAfterStep && plan.ending.structured?.native === true))
+    (plan.ending.structured?.native === true &&
+      (plan.cutAfterStep || plan.storedForeignStep)))
 
 /** The saved-step cut is the first host's model-call step. It is not the
  * adapter's own step, and the adapter did send RUN_STARTED, so that step is
@@ -2784,6 +2794,28 @@ const constructedHistories = [
       stopsAfterRounds: false,
     }),
   },
+  // The second host replays a stored model-call STEP_FINISHED. chat() drops
+  // it, and the live chunk still opens the model-call step.
+  {
+    name: 'a takeover replays a stored model-call STEP_FINISHED',
+    enters: [STATES[27], STATES[32], STATES[67]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [],
+      ending: {
+        ...plainAnswer,
+        structured: { ...fallbackJson, native: true, withoutTools: true },
+      },
+      takeover: 1,
+      runStarted: true,
+      cutAfterStep: false,
+      storedForeignStep: true,
+      harnessChild: 'none',
+      harnessFirst: false,
+      adapterSteps: false,
+      stopsAfterRounds: false,
+    }),
+  },
   // The adapter sends no RUN_STARTED: the log's RUN_STARTED is the one the
   // first host's chat() made, before the first stored chunk.
   ...(
@@ -2858,6 +2890,9 @@ const withApproval = (c: { name: string }, built: History): History => ({
   takeover: c.name.startsWith('a takeover') ? built.takeover : null,
   cutAfterStep: c.name.startsWith(
     'a takeover stops after the saved STEP_STARTED',
+  ),
+  storedForeignStep: c.name.startsWith(
+    'a takeover replays a stored model-call STEP_FINISHED',
   ),
   runStarted: c.name.startsWith('a takeover') ? built.runStarted : true,
   storedChat: c.name.startsWith('a store keeps the chat')
@@ -3670,11 +3705,14 @@ export const DROP_STORED_REPLAYS: ChatMiddleware = {
 /** A takeover's second host: the first `stored` chunks of its first model
  * call come again marked as stored replays, as alignment sends them.
  * `cutAfterStep`: the log also holds the STEP_STARTED of the next chunk,
- * so that step is replayed marked, before the chunk, as alignment yields it. */
+ * so that step is replayed marked, before the chunk, as alignment yields it.
+ * `foreignStep`: a stored model-call STEP_FINISHED, which alignment can
+ * yield and chat() must not adopt. */
 function replaying(
   adapter: AnyTextAdapter,
   stored: number,
   cutAfterStep: boolean,
+  foreignStep: boolean,
 ) {
   let calls = 0
   const replay: AnyTextAdapter = Object.create(adapter)
@@ -3685,10 +3723,19 @@ function replaying(
     const first = ++calls === 1
     let sent = 0
     let opened = false
+    let foreign = false
     for await (const chunk of source) {
       if (first && ++sent <= stored) {
         yield asStoredReplay(chunk)
         continue
+      }
+      if (first && foreignStep && !foreign) {
+        foreign = true
+        yield asStoredReplay({
+          type: EventType.STEP_FINISHED,
+          stepName: 'model-call-1',
+          timestamp: chunk.timestamp ?? 1,
+        })
       }
       if (first && cutAfterStep && !opened) {
         opened = true
@@ -4177,7 +4224,12 @@ async function runAndReload(
       runId: 'run-1',
       // A takeover's host sends the stored chunks of its first call again.
       adapter: replaysFirstCall(plan)
-        ? replaying(live, plan.takeover ?? 0, cutsAfterSavedStep(plan))
+        ? replaying(
+            live,
+            plan.takeover ?? 0,
+            cutsAfterSavedStep(plan),
+            plan.storedForeignStep,
+          )
         : live,
       messages: [
         ...crowded
