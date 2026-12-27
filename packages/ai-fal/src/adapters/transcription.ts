@@ -132,7 +132,7 @@ export class FalTranscriptionAdapter<
   ): TranscriptionResult {
     const data = response.data as Record<string, unknown>
 
-    const transcript = data.text ?? data.output
+    const transcript = typeof data.text === 'string' ? data.text : data.output
     const text = typeof transcript === 'string' ? transcript : ''
 
     // Map fal chunks to TanStack segments. fal whisper can return
