@@ -217,6 +217,7 @@ import { Route as ApiOllamaImageUrlRouteImport } from './routes/api.ollama-image
 import { Route as ApiOllamaIncompleteStreamRouteImport } from './routes/api.ollama-incomplete-stream'
 import { Route as ApiOllamaLengthTruncationRouteImport } from './routes/api.ollama-length-truncation'
 import { Route as ApiOllamaSummarizeHostRouteImport } from './routes/api.ollama-summarize-host'
+import { Route as ApiOllamaThinkingReplayWireRouteImport } from './routes/api.ollama-thinking-replay-wire'
 import { Route as ApiOpenaiApplyPatchWireRouteImport } from './routes/api.openai-apply-patch-wire'
 import { Route as ApiOpenaiCompletedResponseTextRouteImport } from './routes/api.openai-completed-response-text'
 import { Route as ApiOpenaiComputerUseWireRouteImport } from './routes/api.openai-computer-use-wire'
@@ -1399,6 +1400,12 @@ const ApiOllamaSummarizeHostRoute = ApiOllamaSummarizeHostRouteImport.update({
   path: '/api/ollama-summarize-host',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOllamaThinkingReplayWireRoute =
+  ApiOllamaThinkingReplayWireRouteImport.update({
+    id: '/api/ollama-thinking-replay-wire',
+    path: '/api/ollama-thinking-replay-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiOpenaiApplyPatchWireRoute = ApiOpenaiApplyPatchWireRouteImport.update({
   id: '/api/openai-apply-patch-wire',
   path: '/api/openai-apply-patch-wire',
@@ -2087,6 +2094,7 @@ export interface FileRoutesByFullPath {
   '/api/ollama-incomplete-stream': typeof ApiOllamaIncompleteStreamRoute
   '/api/ollama-length-truncation': typeof ApiOllamaLengthTruncationRoute
   '/api/ollama-summarize-host': typeof ApiOllamaSummarizeHostRoute
+  '/api/ollama-thinking-replay-wire': typeof ApiOllamaThinkingReplayWireRoute
   '/api/openai-apply-patch-wire': typeof ApiOpenaiApplyPatchWireRoute
   '/api/openai-completed-response-text': typeof ApiOpenaiCompletedResponseTextRoute
   '/api/openai-computer-use-wire': typeof ApiOpenaiComputerUseWireRoute
@@ -2385,6 +2393,7 @@ export interface FileRoutesByTo {
   '/api/ollama-incomplete-stream': typeof ApiOllamaIncompleteStreamRoute
   '/api/ollama-length-truncation': typeof ApiOllamaLengthTruncationRoute
   '/api/ollama-summarize-host': typeof ApiOllamaSummarizeHostRoute
+  '/api/ollama-thinking-replay-wire': typeof ApiOllamaThinkingReplayWireRoute
   '/api/openai-apply-patch-wire': typeof ApiOpenaiApplyPatchWireRoute
   '/api/openai-completed-response-text': typeof ApiOpenaiCompletedResponseTextRoute
   '/api/openai-computer-use-wire': typeof ApiOpenaiComputerUseWireRoute
@@ -2684,6 +2693,7 @@ export interface FileRoutesById {
   '/api/ollama-incomplete-stream': typeof ApiOllamaIncompleteStreamRoute
   '/api/ollama-length-truncation': typeof ApiOllamaLengthTruncationRoute
   '/api/ollama-summarize-host': typeof ApiOllamaSummarizeHostRoute
+  '/api/ollama-thinking-replay-wire': typeof ApiOllamaThinkingReplayWireRoute
   '/api/openai-apply-patch-wire': typeof ApiOpenaiApplyPatchWireRoute
   '/api/openai-completed-response-text': typeof ApiOpenaiCompletedResponseTextRoute
   '/api/openai-computer-use-wire': typeof ApiOpenaiComputerUseWireRoute
@@ -2984,6 +2994,7 @@ export interface FileRouteTypes {
     | '/api/ollama-incomplete-stream'
     | '/api/ollama-length-truncation'
     | '/api/ollama-summarize-host'
+    | '/api/ollama-thinking-replay-wire'
     | '/api/openai-apply-patch-wire'
     | '/api/openai-completed-response-text'
     | '/api/openai-computer-use-wire'
@@ -3282,6 +3293,7 @@ export interface FileRouteTypes {
     | '/api/ollama-incomplete-stream'
     | '/api/ollama-length-truncation'
     | '/api/ollama-summarize-host'
+    | '/api/ollama-thinking-replay-wire'
     | '/api/openai-apply-patch-wire'
     | '/api/openai-completed-response-text'
     | '/api/openai-computer-use-wire'
@@ -3580,6 +3592,7 @@ export interface FileRouteTypes {
     | '/api/ollama-incomplete-stream'
     | '/api/ollama-length-truncation'
     | '/api/ollama-summarize-host'
+    | '/api/ollama-thinking-replay-wire'
     | '/api/openai-apply-patch-wire'
     | '/api/openai-completed-response-text'
     | '/api/openai-computer-use-wire'
@@ -3879,6 +3892,7 @@ export interface RootRouteChildren {
   ApiOllamaIncompleteStreamRoute: typeof ApiOllamaIncompleteStreamRoute
   ApiOllamaLengthTruncationRoute: typeof ApiOllamaLengthTruncationRoute
   ApiOllamaSummarizeHostRoute: typeof ApiOllamaSummarizeHostRoute
+  ApiOllamaThinkingReplayWireRoute: typeof ApiOllamaThinkingReplayWireRoute
   ApiOpenaiApplyPatchWireRoute: typeof ApiOpenaiApplyPatchWireRoute
   ApiOpenaiCompletedResponseTextRoute: typeof ApiOpenaiCompletedResponseTextRoute
   ApiOpenaiComputerUseWireRoute: typeof ApiOpenaiComputerUseWireRoute
@@ -5423,6 +5437,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOllamaSummarizeHostRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ollama-thinking-replay-wire': {
+      id: '/api/ollama-thinking-replay-wire'
+      path: '/api/ollama-thinking-replay-wire'
+      fullPath: '/api/ollama-thinking-replay-wire'
+      preLoaderRoute: typeof ApiOllamaThinkingReplayWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/openai-apply-patch-wire': {
       id: '/api/openai-apply-patch-wire'
       path: '/api/openai-apply-patch-wire'
@@ -6319,6 +6340,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOllamaIncompleteStreamRoute: ApiOllamaIncompleteStreamRoute,
   ApiOllamaLengthTruncationRoute: ApiOllamaLengthTruncationRoute,
   ApiOllamaSummarizeHostRoute: ApiOllamaSummarizeHostRoute,
+  ApiOllamaThinkingReplayWireRoute: ApiOllamaThinkingReplayWireRoute,
   ApiOpenaiApplyPatchWireRoute: ApiOpenaiApplyPatchWireRoute,
   ApiOpenaiCompletedResponseTextRoute: ApiOpenaiCompletedResponseTextRoute,
   ApiOpenaiComputerUseWireRoute: ApiOpenaiComputerUseWireRoute,
