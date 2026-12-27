@@ -2224,6 +2224,12 @@
           "to": "community-adapters/claude-mem",
           "addedAt": "2026-12-22",
           "updatedAt": "2026-12-22"
+        },
+        {
+          "label": "SparkRay",
+          "to": "community-adapters/sparkray",
+          "addedAt": "2026-12-27",
+          "updatedAt": "2026-12-27"
         }
       ]
     },
