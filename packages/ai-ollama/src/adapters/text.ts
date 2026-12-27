@@ -10,6 +10,7 @@ import {
   toRunErrorDetails,
   toRunErrorPayload,
   toRunErrorRawEvent,
+  transformMessagesForReplay,
 } from '@tanstack/ai/adapter-internals'
 import { BaseTextAdapter } from '@tanstack/ai/adapters'
 import { buildOllamaUsage } from '../usage'
@@ -662,6 +663,8 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
       }
 
       const hasToolCallId = msg.role === 'tool' && msg.toolCallId
+      // Redacted thinking has no text, so it adds nothing here.
+      const thinking = msg.thinking?.map((block) => block.content).join('')
       return {
         role: hasToolCallId ? 'tool' : msg.role,
         // The images of a tool result go in `images`, so its content is only
@@ -672,6 +675,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
           images.length === 0
             ? JSON.stringify(msg.content)
             : textContent,
+        ...(thinking ? { thinking } : {}),
         ...(images.length > 0 ? { images } : {}),
         ...(msg.role === 'assistant' &&
         msg.toolCalls &&
@@ -716,7 +720,13 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
     const model = options.model
     const modelOptions = options.modelOptions
 
-    const formattedMessages = this.formatMessages(options.messages)
+    // Thinking from another model goes out as text.
+    const replay = transformMessagesForReplay(options.messages, {
+      provider: 'ollama',
+      api: this.api,
+      model,
+    })
+    const formattedMessages = this.formatMessages(replay.messages)
 
     const prompts = normalizeSystemPrompts(options.systemPrompts)
     if (prompts.length > 0) {
