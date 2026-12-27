@@ -479,7 +479,7 @@ Both take the same options and return FBX. Use them with `fal3dMotion()` and `ge
 |-------|-------------|
 | `fal-ai/whisper` | OpenAI Whisper on fal |
 | `fal-ai/wizper` | A faster Whisper with word timestamps |
-| `fal-ai/speech-to-text/turbo` | Read the transcript in `result.text`. |
+| `fal-ai/speech-to-text/turbo` | Fast speech-to-text. The transcript is in `result.text`. |
 | `fal-ai/elevenlabs/speech-to-text` | ElevenLabs speech-to-text |
 
 ### Music and audio models
