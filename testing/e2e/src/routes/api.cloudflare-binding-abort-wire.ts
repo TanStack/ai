@@ -16,7 +16,8 @@ export const Route = createFileRoute('/api/cloudflare-binding-abort-wire')({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const testId = new URL(request.url).searchParams.get('testId') ?? ''
+        // A retry reuses `testId`, and the mount still holds its last result.
+        const testId = `${new URL(request.url).searchParams.get('testId')}-${crypto.randomUUID()}`
         // This mount never answers a POST to `/v1/embeddings`.
         const base = `${LLMOCK_BASE}/embedding-abort`
         const abortController = new AbortController()
@@ -45,6 +46,8 @@ export const Route = createFileRoute('/api/cloudflare-binding-abort-wire')({
             body: JSON.stringify({ model, ...inputs }),
             signal: options.signal,
           })
+          // It can fail during the wait below; the last line still throws it.
+          pending.catch(() => {})
           // Stop once the mount watches the request, so it sees the close.
           await waitForStatus('watching')
           abortController.abort()
