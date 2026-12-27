@@ -156,6 +156,7 @@ describe('text adapter (binding)', () => {
     expect(options).toEqual({
       returnRawResponse: true,
       gateway: { id: 'g1', cacheTtl: 60 },
+      signal: expect.any(AbortSignal),
     })
 
     const text = chunks
@@ -192,6 +193,7 @@ describe('text adapter (binding)', () => {
       returnRawResponse: true,
       gateway: { id: 'g1' },
       extraHeaders: { 'x-session-affinity': 'ses_abc' },
+      signal: expect.any(AbortSignal),
     })
   })
 
