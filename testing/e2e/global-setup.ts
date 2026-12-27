@@ -1290,22 +1290,35 @@ function ollamaEmbedMount(): Mountable {
       const bodyText = await readBody(req)
       let model = 'nomic-embed-text'
       let inputs: Array<string> = ['']
+      let dimensions: number | undefined
       try {
         const body = JSON.parse(bodyText) as {
           model?: string
           input?: string | Array<string>
+          dimensions?: number
         }
         if (body.model) model = body.model
         inputs = Array.isArray(body.input) ? body.input : [body.input ?? '']
+        if (
+          typeof body.dimensions === 'number' &&
+          Number.isInteger(body.dimensions) &&
+          body.dimensions > 0
+        ) {
+          dimensions = body.dimensions
+        }
       } catch {
         // Malformed body — respond with a single vector anyway.
       }
+      const vector =
+        dimensions !== undefined
+          ? EMBED_VECTOR.slice(0, dimensions)
+          : [...EMBED_VECTOR]
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/json')
       res.end(
         JSON.stringify({
           model,
-          embeddings: inputs.map(() => [...EMBED_VECTOR]),
+          embeddings: inputs.map(() => [...vector]),
           prompt_eval_count: inputs.length * 3,
         }),
       )
