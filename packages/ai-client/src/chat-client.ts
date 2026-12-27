@@ -804,6 +804,8 @@ export class ChatClient<
     readonly [],
 > {
   private readonly processor: StreamProcessor
+  /** The messages the last onMessagesChange reported. */
+  private reportedMessages: ReadonlyArray<UIMessage> = []
   private readonly subagentHandles = new Map<string, SubagentHandle>()
   private readonly stoppedSubagentIds = new Set<string>()
   private connection: SubscribeConnectionAdapter
@@ -1185,6 +1187,7 @@ export class ChatClient<
     }
 
     const chunkStrategy = options.streamProcessor?.chunkStrategy
+    this.reportedMessages = initialMessages ?? []
     this.processor = new StreamProcessor({
       // A strategy with schedulers paces the screen, not the processor.
       ...(chunkStrategy && !chunkStrategy.createScheduler
@@ -1193,6 +1196,7 @@ export class ChatClient<
       ...(initialMessages ? { initialMessages } : {}),
       events: {
         onMessagesChange: (messages) => {
+          this.reportedMessages = messages
           // Restored or replaced messages bring their own cards. Give each one
           // its live handle before anyone reads the messages.
           if (!this.processingNonSubagentDelta) {
@@ -2883,11 +2887,14 @@ export class ChatClient<
     this.abortController = null
     // Structured output deltas wait in the processor for a full batch. After a
     // cancel no chunk fills it: getMessages() adds the rest, setMessages()
-    // reports it.
+    // reports it. An answer is reported once, so onMessagesChange can call
+    // stop().
     const messages = this.processor.getMessages()
     const answer = messages.findLast((message) => message.role === 'assistant')
     if (
-      answer?.parts.some(
+      answer &&
+      !this.reportedMessages.includes(answer) &&
+      answer.parts.some(
         (part) =>
           part.type === 'structured-output' && part.status === 'streaming',
       )

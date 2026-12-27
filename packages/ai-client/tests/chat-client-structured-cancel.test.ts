@@ -13,15 +13,16 @@ function rawOf(messages: ReadonlyArray<UIMessage> = []) {
     .find((part) => part.type === 'structured-output')?.raw
 }
 
-/** A client whose run sent all of `raw` and then waits for the model. */
-async function startRun() {
+/** A client whose run sends all of `raw` and then waits for the model. */
+function startRun(onRaw?: (length: number, client: ChatClient) => void) {
   let shown: Array<UIMessage> = []
   let stored: ChatPersistedState | undefined
   let received = ''
-  const client = new ChatClient({
+  const client: ChatClient = new ChatClient({
     threadId,
     onMessagesChange: (messages) => {
       shown = messages
+      onRaw?.(rawOf(messages)?.length ?? 0, client)
     },
     persistence: {
       getItem: () => undefined,
@@ -60,10 +61,11 @@ async function startRun() {
       await new Promise((resolve) => signal?.addEventListener('abort', resolve))
     }),
   })
-  void client.sendMessage('Write a story')
-  await vi.waitFor(() => expect(received).toBe(raw))
+  const sent = client.sendMessage('Write a story')
   return {
     client,
+    sent,
+    receivedAll: () => vi.waitFor(() => expect(received).toBe(raw)),
     shown: () => rawOf(shown),
     stored: () => rawOf(stored?.messages),
   }
@@ -71,7 +73,8 @@ async function startRun() {
 
 describe('ChatClient: cancel during a streamed structured output', () => {
   it('stop() reports and stores every received delta', async () => {
-    const run = await startRun()
+    const run = startRun()
+    await run.receivedAll()
 
     run.client.stop()
 
@@ -80,10 +83,26 @@ describe('ChatClient: cancel during a streamed structured output', () => {
   })
 
   it('dispose() stores every received delta', async () => {
-    const run = await startRun()
+    const run = startRun()
+    await run.receivedAll()
 
     run.client.dispose()
 
     expect(run.stored()).toBe(raw)
+  })
+
+  it('stop() can be called from onMessagesChange', async () => {
+    let stops = 0
+    const run = startRun((length, client) => {
+      if (length < 400 || !client.getIsLoading()) return
+      stops++
+      client.stop()
+    })
+
+    await run.sent
+
+    expect(stops).toBe(1)
+    expect(run.client.getError()).toBeUndefined()
+    expect(run.client.getStatus()).toBe('ready')
   })
 })
