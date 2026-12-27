@@ -161,7 +161,7 @@ each of these and confirm they're green before pushing:
 - `pnpm test:docs` — doc link verification
 - `pnpm test:oxlint` — lint (oxlint, incl. type-aware)
 - `pnpm test:types` — typecheck (packages)
-- `nx run-many --targets=test:types --projects=examples/**,testing/**` —
+- `pnpm exec nx run-many --targets=test:types --projects='examples/**,testing/**'` —
   typecheck the example apps + `testing/` packages
 - `pnpm test:lib` — unit tests
 - `pnpm test:build` — build artifact verification
