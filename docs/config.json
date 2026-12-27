@@ -1527,7 +1527,7 @@
           "label": "Use from any MCP client",
           "to": "harness/mcp-server",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-12-16"
+          "updatedAt": "2026-12-27"
         },
         {
           "label": "Use a harness from an editor (ACP)",

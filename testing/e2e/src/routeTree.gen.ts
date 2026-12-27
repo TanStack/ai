@@ -153,6 +153,7 @@ import { Route as ApiHarnessContinueRouteImport } from './routes/api.harness-con
 import { Route as ApiHarnessContinueRecoveredRouteImport } from './routes/api.harness-continue-recovered'
 import { Route as ApiHarnessFirstPartyRouteImport } from './routes/api.harness-first-party'
 import { Route as ApiHarnessForwardingRouteImport } from './routes/api.harness-forwarding'
+import { Route as ApiHarnessMcpStrictRouteImport } from './routes/api.harness-mcp-strict'
 import { Route as ApiHarnessRetryAfterRouteImport } from './routes/api.harness-retry-after'
 import { Route as ApiHarnessSnapshotBacklogRouteImport } from './routes/api.harness-snapshot-backlog'
 import { Route as ApiHarnessToolResultMetadataRouteImport } from './routes/api.harness-tool-result-metadata'
@@ -1063,6 +1064,11 @@ const ApiHarnessFirstPartyRoute = ApiHarnessFirstPartyRouteImport.update({
 const ApiHarnessForwardingRoute = ApiHarnessForwardingRouteImport.update({
   id: '/api/harness-forwarding',
   path: '/api/harness-forwarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHarnessMcpStrictRoute = ApiHarnessMcpStrictRouteImport.update({
+  id: '/api/harness-mcp-strict',
+  path: '/api/harness-mcp-strict',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHarnessRetryAfterRoute = ApiHarnessRetryAfterRouteImport.update({
@@ -2010,6 +2016,7 @@ export interface FileRoutesByFullPath {
   '/api/harness-continue-recovered': typeof ApiHarnessContinueRecoveredRoute
   '/api/harness-first-party': typeof ApiHarnessFirstPartyRoute
   '/api/harness-forwarding': typeof ApiHarnessForwardingRoute
+  '/api/harness-mcp-strict': typeof ApiHarnessMcpStrictRoute
   '/api/harness-retry-after': typeof ApiHarnessRetryAfterRoute
   '/api/harness-snapshot-backlog': typeof ApiHarnessSnapshotBacklogRoute
   '/api/harness-tool-result-metadata': typeof ApiHarnessToolResultMetadataRoute
@@ -2306,6 +2313,7 @@ export interface FileRoutesByTo {
   '/api/harness-continue-recovered': typeof ApiHarnessContinueRecoveredRoute
   '/api/harness-first-party': typeof ApiHarnessFirstPartyRoute
   '/api/harness-forwarding': typeof ApiHarnessForwardingRoute
+  '/api/harness-mcp-strict': typeof ApiHarnessMcpStrictRoute
   '/api/harness-retry-after': typeof ApiHarnessRetryAfterRoute
   '/api/harness-snapshot-backlog': typeof ApiHarnessSnapshotBacklogRoute
   '/api/harness-tool-result-metadata': typeof ApiHarnessToolResultMetadataRoute
@@ -2603,6 +2611,7 @@ export interface FileRoutesById {
   '/api/harness-continue-recovered': typeof ApiHarnessContinueRecoveredRoute
   '/api/harness-first-party': typeof ApiHarnessFirstPartyRoute
   '/api/harness-forwarding': typeof ApiHarnessForwardingRoute
+  '/api/harness-mcp-strict': typeof ApiHarnessMcpStrictRoute
   '/api/harness-retry-after': typeof ApiHarnessRetryAfterRoute
   '/api/harness-snapshot-backlog': typeof ApiHarnessSnapshotBacklogRoute
   '/api/harness-tool-result-metadata': typeof ApiHarnessToolResultMetadataRoute
@@ -2901,6 +2910,7 @@ export interface FileRouteTypes {
     | '/api/harness-continue-recovered'
     | '/api/harness-first-party'
     | '/api/harness-forwarding'
+    | '/api/harness-mcp-strict'
     | '/api/harness-retry-after'
     | '/api/harness-snapshot-backlog'
     | '/api/harness-tool-result-metadata'
@@ -3197,6 +3207,7 @@ export interface FileRouteTypes {
     | '/api/harness-continue-recovered'
     | '/api/harness-first-party'
     | '/api/harness-forwarding'
+    | '/api/harness-mcp-strict'
     | '/api/harness-retry-after'
     | '/api/harness-snapshot-backlog'
     | '/api/harness-tool-result-metadata'
@@ -3493,6 +3504,7 @@ export interface FileRouteTypes {
     | '/api/harness-continue-recovered'
     | '/api/harness-first-party'
     | '/api/harness-forwarding'
+    | '/api/harness-mcp-strict'
     | '/api/harness-retry-after'
     | '/api/harness-snapshot-backlog'
     | '/api/harness-tool-result-metadata'
@@ -3790,6 +3802,7 @@ export interface RootRouteChildren {
   ApiHarnessContinueRecoveredRoute: typeof ApiHarnessContinueRecoveredRoute
   ApiHarnessFirstPartyRoute: typeof ApiHarnessFirstPartyRoute
   ApiHarnessForwardingRoute: typeof ApiHarnessForwardingRoute
+  ApiHarnessMcpStrictRoute: typeof ApiHarnessMcpStrictRoute
   ApiHarnessRetryAfterRoute: typeof ApiHarnessRetryAfterRoute
   ApiHarnessSnapshotBacklogRoute: typeof ApiHarnessSnapshotBacklogRoute
   ApiHarnessToolResultMetadataRoute: typeof ApiHarnessToolResultMetadataRoute
@@ -4946,6 +4959,13 @@ declare module '@tanstack/react-router' {
       path: '/api/harness-forwarding'
       fullPath: '/api/harness-forwarding'
       preLoaderRoute: typeof ApiHarnessForwardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/harness-mcp-strict': {
+      id: '/api/harness-mcp-strict'
+      path: '/api/harness-mcp-strict'
+      fullPath: '/api/harness-mcp-strict'
+      preLoaderRoute: typeof ApiHarnessMcpStrictRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/harness-retry-after': {
@@ -6213,6 +6233,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHarnessContinueRecoveredRoute: ApiHarnessContinueRecoveredRoute,
   ApiHarnessFirstPartyRoute: ApiHarnessFirstPartyRoute,
   ApiHarnessForwardingRoute: ApiHarnessForwardingRoute,
+  ApiHarnessMcpStrictRoute: ApiHarnessMcpStrictRoute,
   ApiHarnessRetryAfterRoute: ApiHarnessRetryAfterRoute,
   ApiHarnessSnapshotBacklogRoute: ApiHarnessSnapshotBacklogRoute,
   ApiHarnessToolResultMetadataRoute: ApiHarnessToolResultMetadataRoute,

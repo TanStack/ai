@@ -604,6 +604,54 @@ describe('createHarnessMcpServer', () => {
     expect(listed.tools.map((tool) => tool.name).sort()).toEqual(controlTools)
   })
 
+  it('lists a strict input for each control tool and each resolve decision', async () => {
+    const { server } = await harnessServer([])
+    const { client } = await connect(server)
+
+    const listed = await client.listTools()
+    const control = listed.tools.filter(({ name }) =>
+      controlTools.includes(name),
+    )
+    expect(control.map(({ name }) => name).sort()).toEqual(controlTools)
+    for (const tool of control) {
+      expect(tool.inputSchema.additionalProperties, tool.name).toBe(false)
+    }
+    const resolve = control.find(({ name }) => name === 'resolve')
+    expect(resolve?.inputSchema.properties?.decisions).toMatchObject({
+      description: expect.any(String),
+      items: { additionalProperties: false },
+    })
+  })
+
+  it.each([
+    {
+      tool: 'chat',
+      args: { message: 'hi', attachment: { url: 'https://example.com/a.png' } },
+    },
+    { tool: 'steer', args: { message: 'hi', urgent: true } },
+    { tool: 'cancel', args: { force: true } },
+    { tool: 'approve', args: { all: true } },
+    { tool: 'reject', args: { reason: 'no' } },
+    { tool: 'resolve', args: { decisions: [], note: 'x' } },
+    {
+      tool: 'resolve',
+      args: { decisions: [{ interruptId: 'i-1', aproved: true }] },
+    },
+    { tool: 'answer', args: { questionId: 'q-1', value: 'yes', note: 'x' } },
+    { tool: 'status', args: { verbose: true } },
+  ])('$tool refuses an unknown argument in $args', async ({ tool, args }) => {
+    const { server, calls } = await harnessServer([textTurn('Ran.')])
+    const { client } = await connect(server)
+
+    const reply = await client.callTool({ name: tool, arguments: args })
+
+    expect(reply.isError).toBe(true)
+    expect(JSON.stringify(reply.content)).toContain(
+      `Invalid arguments for tool ${tool}`,
+    )
+    expect(calls).toEqual([])
+  })
+
   it('runs an exposed harness tool with no model call and answers with its output', async () => {
     const stats = toolDefinition({
       name: 'fetch_stats',
@@ -729,6 +777,13 @@ describe('createHarnessMcpServer', () => {
       arguments: { records: [{ type: 'app.other' }] },
     })
     expect(refused.isError).toBe(true)
+    const unknown = await client.callTool({
+      name: 'append',
+      arguments: { threadId: 't-sig', records: [{ type: 'app.signal' }], x: 1 },
+    })
+    expect(JSON.stringify(unknown.content)).toContain(
+      'Invalid arguments for tool append',
+    )
   })
 
   it('refuses a tool input that has its own threadId field', async () => {
