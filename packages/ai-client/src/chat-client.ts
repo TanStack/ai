@@ -2881,6 +2881,19 @@ export class ChatClient<
   }): void {
     this.abortController?.abort()
     this.abortController = null
+    // Structured output deltas wait in the processor for a full batch. After a
+    // cancel no chunk fills it: getMessages() adds the rest, setMessages()
+    // reports it.
+    const messages = this.processor.getMessages()
+    const answer = messages.findLast((message) => message.role === 'assistant')
+    if (
+      answer?.parts.some(
+        (part) =>
+          part.type === 'structured-output' && part.status === 'streaming',
+      )
+    ) {
+      this.processor.setMessages(messages)
+    }
     if (options?.abortSubscription) {
       this.abortSubscriptionLoop()
     }
