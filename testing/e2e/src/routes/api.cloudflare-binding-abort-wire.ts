@@ -21,18 +21,34 @@ export const Route = createFileRoute('/api/cloudflare-binding-abort-wire')({
         const base = `${LLMOCK_BASE}/embedding-abort`
         const abortController = new AbortController()
 
+        // Reads the mount until `key` is true, for up to 5 s.
+        const waitForStatus = async (key: 'watching' | 'closedByClient') => {
+          for (let i = 0; i < 100; i++) {
+            const response = await fetch(
+              `${base}/status?testId=${encodeURIComponent(testId)}`,
+            )
+            const status = (await response.json()) as Record<string, unknown>
+            if (status[key] === true) return true
+            await new Promise((r) => setTimeout(r, 50))
+          }
+          return false
+        }
+
         const run = async (
           model: string,
           inputs: Record<string, unknown>,
           options: { signal?: AbortSignal },
         ) => {
-          setTimeout(() => abortController.abort(), 300)
-          return await fetch(`${base}/v1/embeddings`, {
+          const pending = fetch(`${base}/v1/embeddings`, {
             method: 'POST',
             headers: { 'x-test-id': testId },
             body: JSON.stringify({ model, ...inputs }),
             signal: options.signal,
           })
+          // Stop once the mount watches the request, so it sees the close.
+          await waitForStatus('watching')
+          abortController.abort()
+          return await pending
         }
         // ponytail: only `run` is exercised; the real binding type has more.
         const binding = { run } as unknown as CloudflareBindingConfig['binding']
@@ -49,16 +65,8 @@ export const Route = createFileRoute('/api/cloudflare-binding-abort-wire')({
           // Drain the stream.
         }
 
-        // The socket close can land just after the stream ends. Poll briefly.
-        let closedByClient = false
-        for (let i = 0; i < 20 && !closedByClient; i++) {
-          const status = await fetch(
-            `${base}/status?testId=${encodeURIComponent(testId)}`,
-          )
-          const body = (await status.json()) as { closedByClient?: boolean }
-          closedByClient = body.closedByClient === true
-          if (!closedByClient) await new Promise((r) => setTimeout(r, 50))
-        }
+        // The socket close can land just after the stream ends.
+        const closedByClient = await waitForStatus('closedByClient')
 
         return Response.json({ closedByClient })
       },

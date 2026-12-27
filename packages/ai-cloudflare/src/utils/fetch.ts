@@ -217,6 +217,7 @@ export function cloudflareBindingFetch(
     const id = model ?? ''
     const extraHeaders = forwardedHeaders(init.headers)
     const { signal } = init
+    signal?.throwIfAborted()
     const pending = run(id.startsWith(prefix) ? id : prefix + id, body, {
       returnRawResponse: true,
       ...(gateway && { gateway }),
@@ -224,7 +225,6 @@ export function cloudflareBindingFetch(
       ...(signal && { signal }),
     })
     // An older runtime ignores the signal, so an abort also rejects the wait.
-    signal?.throwIfAborted()
     const response = await (signal
       ? Promise.race([
           pending,
