@@ -2885,20 +2885,6 @@ export class ChatClient<
   }): void {
     this.abortController?.abort()
     this.abortController = null
-    // Structured output deltas wait in the processor for a full batch. After a
-    // cancel no chunk fills it: getMessages() adds the rest, setMessages()
-    // reports it. An answer is reported once, so onMessagesChange can call
-    // stop().
-    const messages = this.processor.getMessages()
-    const hasUnreported = messages.some(
-      (message) =>
-        !this.reportedMessages.includes(message) &&
-        message.parts.some(
-          (part) =>
-            part.type === 'structured-output' && part.status === 'streaming',
-        ),
-    )
-    if (hasUnreported) this.processor.setMessages(messages)
     if (options?.abortSubscription) {
       this.abortSubscriptionLoop()
     }
@@ -2911,6 +2897,24 @@ export class ChatClient<
     if (options?.setReadyStatus) {
       this.setStatus('ready')
     }
+    this.reportStreamingAnswers()
+  }
+
+  /**
+   * Structured output deltas wait in the processor for a full batch. After a
+   * cancel no chunk fills it: getMessages() adds the rest, setMessages() reports
+   * it. An answer is reported once, so onMessagesChange can call stop().
+   */
+  private reportStreamingAnswers(): void {
+    const messages = this.processor.getMessages()
+    const hasUnreported = messages.some(
+      (message) =>
+        message.parts.some(
+          (part) =>
+            part.type === 'structured-output' && part.status === 'streaming',
+        ) && !this.reportedMessages.includes(message),
+    )
+    if (hasUnreported) this.processor.setMessages(messages)
   }
 
   private reportStreamError(error: Error): void {

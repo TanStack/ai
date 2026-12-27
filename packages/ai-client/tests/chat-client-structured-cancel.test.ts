@@ -110,6 +110,22 @@ describe('ChatClient: cancel during a streamed structured output', () => {
     expect(run.stored()).toBe(raw)
   })
 
+  it('stop() ends the run when onMessagesChange throws', async () => {
+    let stopping = false
+    const run = startRun({
+      onRaw: () => {
+        if (stopping) throw new Error('from the app')
+      },
+    })
+    await run.receivedAll()
+
+    stopping = true
+    expect(() => run.client.stop()).toThrow('from the app')
+
+    expect(run.client.getIsLoading()).toBe(false)
+    expect(run.client.getStatus()).toBe('ready')
+  })
+
   it('stop() can be called from onMessagesChange', async () => {
     let stops = 0
     const run = startRun({
