@@ -443,7 +443,7 @@ const { messages } = useChat({
 
 If there is no `retryAfterMs`, the provider sent no wait header. Pick your own backoff.
 
-`await chat({ stream: false })` and `await chat({ outputSchema })` reject with the same details. The `Error` keeps `retryAfterMs`, `errorType`, `requestId`, `rawEvent`, and `status` when the `RUN_ERROR` had them. `status` is the numeric HTTP status. `code` is a separate string.
+`await chat({ stream: false })`, `await chat({ outputSchema })`, and `await summarize()` reject with the same details. The `Error` keeps `retryAfterMs`, `errorType`, `requestId`, `rawEvent`, and `status` when the `RUN_ERROR` had them. `status` is the numeric HTTP status. `code` is a separate string.
 
 - If the Anthropic SDK error has no `code`, the adapter sets `code` to the status string, for example `"529"`.
 - If the SDK error has a body code, an adapter on `@tanstack/openai-base` sets `code` to that code, for example `rate_limit_exceeded`.
