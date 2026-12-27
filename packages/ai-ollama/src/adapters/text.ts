@@ -180,6 +180,24 @@ type OllamaMessageMetadataByModality = {
   document: unknown
 }
 
+/** What the `ollama` stream throws when the body ends before `done: true`. */
+const MISSING_DONE_MESSAGE =
+  'Did not receive done or success response in stream.'
+
+/**
+ * Reads `stream` to its end. A body cut before `done: true` also just ends it;
+ * other errors are rethrown.
+ */
+async function* untilDone<T>(stream: AsyncIterable<T>): AsyncIterable<T> {
+  try {
+    yield* stream
+  } catch (error: unknown) {
+    if (!(error instanceof Error && error.message === MISSING_DONE_MESSAGE)) {
+      throw error
+    }
+  }
+}
+
 /**
  * Ollama Text/Chat Adapter
  * A tree-shakeable chat adapter for Ollama
@@ -322,6 +340,10 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
       yield {
         type: EventType.RUN_ERROR,
         metadata: { tanstack: { source } },
+        // Only the caller's id: chat() publishes its own start, not this
+        // call's generated one.
+        ...(options.runId !== undefined && { runId: options.runId }),
+        threadId: options.threadId,
         model: options.model,
         timestamp: Date.now(),
         message: errorPayload.message,
@@ -421,8 +443,11 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
     let hasClosedReasoning = false
     let hasEmittedRunStarted = false
     let hasEmittedTextMessageStart = false
+    let hasSeenDone = false
+    let lastModel = options.model
 
-    for await (const chunk of stream) {
+    for await (const chunk of untilDone(stream)) {
+      lastModel = chunk.model || lastModel
       logger.provider(`provider=ollama`, { chunk })
       // Emit RUN_STARTED on first chunk
       if (!hasEmittedRunStarted) {
@@ -583,6 +608,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
       // like a tool call or think tag) on the final `done` chunk, so that chunk
       // is handled like any other before the run is closed
       if (chunk.done) {
+        hasSeenDone = true
         // Close reasoning events if still open
         if (reasoningMessageId && !hasClosedReasoning) {
           hasClosedReasoning = true
@@ -628,6 +654,40 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
           ...(finishUsage && { usage: finishUsage }),
         }
       }
+    }
+
+    // Cut off before `done: true`: close open reasoning and text;
+    // chatStream then reports RUN_ERROR.
+    if (!hasSeenDone && !options.request?.signal?.aborted) {
+      if (reasoningMessageId && !hasClosedReasoning) {
+        hasClosedReasoning = true
+        yield {
+          type: EventType.REASONING_MESSAGE_END,
+          messageId: reasoningMessageId,
+          model: lastModel,
+          timestamp: Date.now(),
+        }
+        yield {
+          type: EventType.REASONING_END,
+          messageId: reasoningMessageId,
+          model: lastModel,
+          timestamp: Date.now(),
+        }
+      }
+      if (hasEmittedTextMessageStart) {
+        yield {
+          type: EventType.TEXT_MESSAGE_END,
+          messageId,
+          model: lastModel,
+          timestamp: Date.now(),
+        }
+      }
+      throw Object.assign(
+        new Error('Ollama stream ended before a done chunk'),
+        {
+          code: 'incomplete-stream',
+        },
+      )
     }
   }
 
