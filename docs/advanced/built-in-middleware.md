@@ -104,7 +104,8 @@ What it does:
 - It caches only the results of tools that ran. It never stores an error or the result of a `skip` decision.
 - A cache hit returns `{ type: 'skip', result }` from `onBeforeToolCall`.
 - When the default storage reaches `maxSize`, it removes the oldest entry (LRU).
-- A cache hit moves the entry to the most recently used position. It does not extend the `ttl`.
+- In the default storage, a cache hit moves the entry to the most recently used position.
+- A cache hit does not extend the `ttl`.
 
 > [!NOTE]
 > Identical calls in one model turn run at the same time, so both of them miss the cache. To let the second call use the first result, set `toolExecution: 'sequential'` on `chat()`.
@@ -151,6 +152,7 @@ interface MyStorage extends ToolCacheStorage {
 - Each method can return a `Promise`, for async backends.
 - The middleware checks the TTL. Your storage only stores and returns entries.
 - With a custom storage, the middleware ignores `maxSize`. The storage controls its own size.
+- A cache hit calls `getItem` but not `setItem`. If your storage removes the least recently used entry, update the order in `getItem`.
 
 A Redis storage:
 
