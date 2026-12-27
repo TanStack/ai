@@ -2890,17 +2890,15 @@ export class ChatClient<
     // reports it. An answer is reported once, so onMessagesChange can call
     // stop().
     const messages = this.processor.getMessages()
-    const answer = messages.findLast((message) => message.role === 'assistant')
-    if (
-      answer &&
-      !this.reportedMessages.includes(answer) &&
-      answer.parts.some(
-        (part) =>
-          part.type === 'structured-output' && part.status === 'streaming',
-      )
-    ) {
-      this.processor.setMessages(messages)
-    }
+    const hasUnreported = messages.some(
+      (message) =>
+        !this.reportedMessages.includes(message) &&
+        message.parts.some(
+          (part) =>
+            part.type === 'structured-output' && part.status === 'streaming',
+        ),
+    )
+    if (hasUnreported) this.processor.setMessages(messages)
     if (options?.abortSubscription) {
       this.abortSubscriptionLoop()
     }

@@ -14,7 +14,14 @@ function rawOf(messages: ReadonlyArray<UIMessage> = []) {
 }
 
 /** A client whose run sends all of `raw` and then waits for the model. */
-function startRun(onRaw?: (length: number, client: ChatClient) => void) {
+function startRun({
+  otherIds = [],
+  onRaw,
+}: {
+  /** Answers that start before `raw` and get no text. */
+  otherIds?: Array<string>
+  onRaw?: (length: number, client: ChatClient) => void
+} = {}) {
   let shown: Array<UIMessage> = []
   let stored: ChatPersistedState | undefined
   let received = ''
@@ -36,24 +43,26 @@ function startRun(onRaw?: (length: number, client: ChatClient) => void) {
     },
     connection: stream(async function* (_messages, _data, signal) {
       const timestamp = Date.now()
-      const messageId = 'answer'
+      const answerId = 'answer'
       yield { type: EventType.RUN_STARTED, runId: 'run', threadId, timestamp }
-      yield {
-        type: EventType.CUSTOM,
-        name: 'structured-output.start',
-        value: { messageId },
-        timestamp,
-      }
-      yield {
-        type: EventType.TEXT_MESSAGE_START,
-        messageId,
-        role: 'assistant',
-        timestamp,
+      for (const messageId of [answerId, ...otherIds]) {
+        yield {
+          type: EventType.CUSTOM,
+          name: 'structured-output.start',
+          value: { messageId },
+          timestamp,
+        }
+        yield {
+          type: EventType.TEXT_MESSAGE_START,
+          messageId,
+          role: 'assistant',
+          timestamp,
+        }
       }
       for (let i = 0; i < raw.length; i += 4) {
         yield {
           type: EventType.TEXT_MESSAGE_CONTENT,
-          messageId,
+          messageId: answerId,
           delta: raw.slice(i, i + 4),
           timestamp,
         }
@@ -91,12 +100,24 @@ describe('ChatClient: cancel during a streamed structured output', () => {
     expect(run.stored()).toBe(raw)
   })
 
+  it('stop() reports an answer that is not the last message', async () => {
+    const run = startRun({ otherIds: ['other'] })
+    await run.receivedAll()
+
+    run.client.stop()
+
+    expect(run.shown()).toBe(raw)
+    expect(run.stored()).toBe(raw)
+  })
+
   it('stop() can be called from onMessagesChange', async () => {
     let stops = 0
-    const run = startRun((length, client) => {
-      if (length < 400 || !client.getIsLoading()) return
-      stops++
-      client.stop()
+    const run = startRun({
+      onRaw: (length, client) => {
+        if (length < 400 || !client.getIsLoading()) return
+        stops++
+        client.stop()
+      },
     })
 
     await run.sent
