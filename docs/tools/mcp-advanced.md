@@ -113,6 +113,44 @@ Pass `code` alone only when the authorization server omits `iss`.
 
 Pass `connection: 'keep-alive'` on `chat({ mcp })` when you reuse the client across requests.
 
+#### Client ID metadata document
+
+By default, the helper registers a client with the authorization server for a new sign-in. To use one client ID for all sign-ins, host a [client ID metadata document](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration#client-id-metadata-documents) and pass its URL as `clientMetadataUrl`.
+
+1. Serve the document at a public `https` URL. `client_id` is the URL of the document itself.
+
+```ts
+// GET https://app.example.com/oauth/client.json
+export function GET() {
+  return Response.json({
+    client_id: 'https://app.example.com/oauth/client.json',
+    client_name: 'My app',
+    redirect_uris: ['https://app.example.com/oauth/mcp/callback'],
+    grant_types: ['authorization_code', 'refresh_token'],
+    response_types: ['code'],
+    token_endpoint_auth_method: 'none',
+  })
+}
+```
+
+2. Pass the URL to the helper.
+
+```ts
+import { createMCPClientWithOAuthRedirect } from '@tanstack/ai-mcp'
+import type { McpTokenStore } from '@tanstack/ai-mcp'
+
+declare const tokenStore: McpTokenStore
+
+const result = await createMCPClientWithOAuthRedirect({
+  url: 'https://mcp.notion.com/mcp',
+  callbackUrl: 'https://app.example.com/oauth/mcp/callback',
+  clientMetadataUrl: 'https://app.example.com/oauth/client.json',
+  tokenStore,
+})
+```
+
+If the authorization server does not support these documents, the helper registers a client. A sign-in that is already saved or started keeps its client.
+
 For a harness session with OAuth built in, prefer [`mcpConnector`](../harness/mcp).
 
 To build the transport yourself (advanced), see [Custom transport](#custom-transport): call `transport.finishAuth(code)`, then pass the transport to `createMCPClient`.

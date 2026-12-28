@@ -51,6 +51,12 @@ export type CreateMCPClientWithOAuthRedirectOptions = {
   tokenStore: McpTokenStore
   /** Shown on the consent screen. Default `'TanStack AI'`. */
   clientName?: string
+  /**
+   * The `https` URL of your client ID metadata document. When the
+   * authorization server supports these documents, this URL is the client ID.
+   * Otherwise the helper registers a client.
+   */
+  clientMetadataUrl?: string
   /** OAuth scopes. Default: whatever the server offers. */
   scopes?: ReadonlyArray<string>
   /** Extra MCP client options (prefix, toolFilter, …). `transport` is set by this helper. */
@@ -78,6 +84,7 @@ async function tokenStoreProvider(
   options: {
     redirectUri: string
     clientName: string
+    clientMetadataUrl: string | undefined
     scopes: ReadonlyArray<string> | undefined
     tokenStore: McpTokenStore
     /** When true, `tokens()` returns saved credentials (reconnect path). */
@@ -108,6 +115,7 @@ async function tokenStoreProvider(
     get redirectUrl() {
       return options.redirectUri
     },
+    clientMetadataUrl: options.clientMetadataUrl,
     get clientMetadata() {
       return {
         client_name: options.clientName,
@@ -271,6 +279,7 @@ export async function createMCPClientWithOAuthRedirect(
     {
       redirectUri: options.callbackUrl,
       clientName: options.clientName ?? 'TanStack AI',
+      clientMetadataUrl: options.clientMetadataUrl,
       scopes: options.scopes,
       tokenStore: options.tokenStore,
       useSavedTokens: Boolean(saved?.accessToken),
@@ -320,6 +329,7 @@ export async function finishMCPOAuthRedirect(
     {
       redirectUri: options.callbackUrl,
       clientName: options.clientName ?? 'TanStack AI',
+      clientMetadataUrl: options.clientMetadataUrl,
       scopes: options.scopes,
       tokenStore: options.tokenStore,
       useSavedTokens: false,
