@@ -244,6 +244,12 @@ export class GeminiTextInteractionsAdapter<
   // single user message — anything else is a follow-up). Errors evict
   // immediately so a failed turn never chains into the next one.
   private readonly interactionIdByThread = new Map<string, string>()
+  // The last interaction per threadId that called tools in a run with a
+  // caller-provided id. See `buildRequest`.
+  private readonly toolCallsByThread = new Map<
+    string,
+    { startedFrom: string; interactionId: string; toolCallIds: Set<string> }
+  >()
 
   constructor(
     { defaultModelOptions, ...config }: GeminiTextInteractionsConfig,
@@ -264,6 +270,38 @@ export class GeminiTextInteractionsAdapter<
         ? 'google-vertex'
         : 'google'
     this.client = createGeminiClient(config)
+  }
+
+  /**
+   * The caller's id wins, then the id captured on this thread. But the caller's
+   * id stays the same for the whole run, and a tool result must go to the
+   * interaction that made the call.
+   */
+  private buildRequest(
+    options: TextOptions<GeminiTextInteractionsProviderOptions>,
+  ): GeminiInteractionsRequestBody {
+    const provided = options.modelOptions?.previous_interaction_id
+    const request = buildInteractionsRequest({
+      ...options,
+      modelOptions: {
+        ...options.modelOptions,
+        previous_interaction_id:
+          provided ?? this.interactionIdByThread.get(options.threadId),
+      },
+    })
+    const calls = this.toolCallsByThread.get(options.threadId)
+    if (
+      calls &&
+      calls.startedFrom === provided &&
+      request.input.some(
+        (step) =>
+          step.type === 'function_result' &&
+          calls.toolCallIds.has(step.call_id),
+      )
+    ) {
+      request.previous_interaction_id = calls.interactionId
+    }
+    return request
   }
 
   async *chatStream(
@@ -301,14 +339,10 @@ export class GeminiTextInteractionsAdapter<
       options.messages[0]?.role === 'user'
     ) {
       this.interactionIdByThread.delete(threadId)
+      this.toolCallsByThread.delete(threadId)
     }
 
-    // Resolve `previous_interaction_id`. Caller-provided wins; otherwise
-    // fall back to the id we captured during a prior iteration of this
-    // same agent-loop run (matched by threadId).
-    const effectivePreviousInteractionId =
-      options.modelOptions?.previous_interaction_id ??
-      this.interactionIdByThread.get(threadId)
+    const toolCallIds = new Set<string>()
 
     let sawTerminalEvent = false
     // Sentinel for the `.return()` abandonment path. Set to `true` only at
@@ -320,13 +354,7 @@ export class GeminiTextInteractionsAdapter<
     // map entry for an agent-loop iteration that will now never run.
     let completedTryBlock = false
     try {
-      const request = buildInteractionsRequest({
-        ...options,
-        modelOptions: {
-          ...options.modelOptions,
-          previous_interaction_id: effectivePreviousInteractionId,
-        },
-      })
+      const request = this.buildRequest(options)
       logger.request(
         `activity=chat provider=gemini-text-interactions model=${this.model} messages=${options.messages.length} tools=${options.tools?.length ?? 0} stream=true`,
         {
@@ -368,6 +396,17 @@ export class GeminiTextInteractionsAdapter<
           const value =
             chunk.value as GeminiInteractionsCustomEventValue<'gemini.interactionId'>
           this.interactionIdByThread.set(threadId, value.interactionId)
+          const startedFrom = options.modelOptions?.previous_interaction_id
+          if (startedFrom && toolCallIds.size > 0) {
+            this.toolCallsByThread.set(threadId, {
+              startedFrom,
+              interactionId: value.interactionId,
+              toolCallIds,
+            })
+          }
+        }
+        if (chunk.type === EventType.TOOL_CALL_START) {
+          toolCallIds.add(chunk.toolCallId)
         }
         if (chunk.type === EventType.RUN_FINISHED) {
           sawTerminalEvent = true
@@ -447,7 +486,6 @@ export class GeminiTextInteractionsAdapter<
   ): Promise<StructuredOutputResult<unknown>> {
     const { chatOptions, outputSchema } = options
     const { logger } = chatOptions
-    const threadId = chatOptions.threadId
 
     // Mirror the chatStream fallback: the agentic-structured flow runs
     // the chat loop first and then calls structuredOutput with the
@@ -455,21 +493,13 @@ export class GeminiTextInteractionsAdapter<
     // messages include assistant/tool turns; without a chained
     // previous_interaction_id those would throw "cannot send prior
     // conversation history on a fresh interaction".
-    const effectivePreviousInteractionId =
-      chatOptions.modelOptions?.previous_interaction_id ??
-      this.interactionIdByThread.get(threadId)
-
-    const baseRequest = buildInteractionsRequest({
+    const baseRequest = this.buildRequest({
       ...chatOptions,
       messages: prepareGeminiMessagesForReplay(chatOptions.messages, {
         provider: this.provider,
         api: this.api,
         model: chatOptions.model,
       }),
-      modelOptions: {
-        ...chatOptions.modelOptions,
-        previous_interaction_id: effectivePreviousInteractionId,
-      },
     })
 
     // SDK 2.x: `response_mime_type` has been removed and `response_format`
@@ -571,16 +601,7 @@ export class GeminiTextInteractionsAdapter<
     const runId = chatOptions.runId ?? generateId(this.name)
     const threadId = chatOptions.threadId
     const timestamp = Date.now()
-    const effectivePreviousInteractionId =
-      chatOptions.modelOptions?.previous_interaction_id ??
-      this.interactionIdByThread.get(threadId)
-    const baseRequest = buildInteractionsRequest({
-      ...chatOptions,
-      modelOptions: {
-        ...chatOptions.modelOptions,
-        previous_interaction_id: effectivePreviousInteractionId,
-      },
-    })
+    const baseRequest = this.buildRequest(chatOptions)
     const request: GeminiInteractionsRequestBody = {
       ...baseRequest,
       stream: true,
