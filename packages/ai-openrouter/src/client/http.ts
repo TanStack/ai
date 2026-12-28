@@ -278,12 +278,13 @@ async function send(
       ? AbortSignal.any([init.signal, timeout])
       : timeout
   }
-  const request = new Request(url, {
+  const requestInit = {
     ...init,
     body: operation.body === undefined ? null : JSON.stringify(operation.body),
     headers,
     method: operation.method,
-  })
+  }
+  const request = new Request(url, requestInit)
 
   const logger =
     options.debugLogger ?? (readEnv('OPENROUTER_DEBUG') ? console : undefined)
@@ -294,7 +295,9 @@ async function send(
   try {
     response = await retry(
       async () => {
-        const attempt = request.clone()
+        // A cloned Request can lose its abort link after GC. Construct each
+        // attempt from the original signal, including for SDK HTTPClient.
+        const attempt = new Request(url, requestInit)
         await logRequest(logger, attempt).catch((e: unknown) =>
           logger?.log('Failed to log request:', e),
         )

@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
+import { HTTPClient } from '@openrouter/sdk'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   RequestAbortedError,
@@ -83,6 +84,17 @@ describe('OpenRouter timeoutMs and abort signals', () => {
     setFlagsFromString('--expose_gc')
     const gc: () => void = runInNewContext('gc')
     const clients = {
+      wrappedSdk: (options: OpenRouterClientOptions) => {
+        const config = { ...options, httpClient: new HTTPClient() }
+        return clientForCall(
+          createCaller(config),
+          config,
+          (baseFetch) => baseFetch,
+          createCaller,
+        )
+      },
+      sdk: (options: OpenRouterClientOptions) =>
+        createCaller({ ...options, httpClient: new HTTPClient() }),
       fetch: (options: OpenRouterClientOptions) => createCaller(options),
       wrapFetch: (options: OpenRouterClientOptions) =>
         clientForCall(
@@ -93,10 +105,15 @@ describe('OpenRouter timeoutMs and abort signals', () => {
         ),
     }
 
-    it.each(['fetch', 'wrapFetch'] as const)(
+    it.each(['fetch', 'wrapFetch', 'sdk', 'wrappedSdk'] as const)(
       'still aborts and times out with %s',
       async (name) => {
-        const serverURL = await hanging()
+        let closed = 0
+        const serverURL = await serve((_req, res) => {
+          res.once('close', () => {
+            closed++
+          })
+        })
         const call = clients[name]({ apiKey: 'sk-or-test', serverURL })
         const caller = new AbortController()
         const aborted = errorOf(call(operation, { signal: caller.signal }))
@@ -111,6 +128,7 @@ describe('OpenRouter timeoutMs and abort signals', () => {
         caller.abort()
         expect(await aborted).toBeInstanceOf(RequestAbortedError)
         expect(await timedOut).toBeInstanceOf(RequestTimeoutError)
+        await expect.poll(() => closed).toBe(2)
       },
     )
   })
