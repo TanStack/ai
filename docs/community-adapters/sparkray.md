@@ -35,7 +35,7 @@ octane: @sparkray/tanstack-ai @tanstack/ai
 2. Add it to your server environment:
 
 ```bash
-SPARKRAY_API_KEY=sk-sr-...
+export SPARKRAY_API_KEY=sk-sr-...
 ```
 
 `sparkrayText()` reads `SPARKRAY_API_KEY` automatically.
