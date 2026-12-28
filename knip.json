@@ -3,7 +3,9 @@
   "ignoreDependencies": [
     "@faker-js/faker",
     "@aws-sdk/client-bedrock",
-    "@typescript/typescript6"
+    "@typescript/typescript6",
+    "@tanstack/oracles",
+    "fast-check"
   ],
   "ignoreBinaries": ["taskkill", "ps"],
   "ignoreWorkspaces": [
@@ -15,6 +17,7 @@
   ],
   "ignore": [
     "kiira.config.ts",
+    "**/vitest.oracle.config.ts",
     ".source/**",
     "scripts/**",
     "**/*.test-d.ts",

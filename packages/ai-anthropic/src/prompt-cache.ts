@@ -159,16 +159,14 @@ export function applyAnthropicPromptCache(
         'name' in tool &&
         tool.name === ANTHROPIC_DEFERRED_TOOL_PLACEHOLDER_NAME,
     ) ?? -1
-  // -1: no tool takes a marker (no tools, or no start tool before the
-  // placeholder).
-  const markedTool =
-    placeholder === -1 ? (request.tools?.length ?? 0) - 1 : placeholder - 1
+  const markedToolIndex =
+    placeholder >= 0 ? placeholder - 1 : (request.tools?.length ?? 0) - 1
   const tools = request.tools?.map((tool, index) =>
-    index === markedTool ? withCacheControl(tool, cacheControl) : tool,
+    index === markedToolIndex ? withCacheControl(tool, cacheControl) : tool,
   )
   const messages = markLastUserMessage(request.messages, cacheControl)
 
-  const usedMarkers = (markedTool >= 0 ? 1 : 0) + (messages ? 1 : 0)
+  const usedMarkers = (markedToolIndex >= 0 ? 1 : 0) + (messages ? 1 : 0)
   const systemBlocks: Array<TextBlockParam> =
     typeof request.system !== 'string'
       ? (request.system ?? [])

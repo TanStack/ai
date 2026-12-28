@@ -30,6 +30,8 @@ export async function startProtectedServer(
   options: {
     /** Advertise that callbacks carry `iss` (RFC 9207), as Linear does. */
     issParameter?: boolean
+    /** Advertise that a client ID can be the URL of a metadata document. */
+    clientMetadataDocument?: boolean
   } = {},
 ) {
   const seen = {
@@ -68,6 +70,9 @@ export async function startProtectedServer(
           token_endpoint_auth_methods_supported: ['none'],
           ...(options.issParameter
             ? { authorization_response_iss_parameter_supported: true }
+            : {}),
+          ...(options.clientMetadataDocument
+            ? { client_id_metadata_document_supported: true }
             : {}),
         })
       }

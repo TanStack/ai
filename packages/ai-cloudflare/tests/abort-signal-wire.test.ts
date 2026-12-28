@@ -5,6 +5,7 @@ import { createCloudflareImage } from '../src/adapters/image'
 import { createCloudflareText } from '../src/adapters/text'
 import { createCloudflareTranscription } from '../src/adapters/transcription'
 import { createCloudflareTTS } from '../src/adapters/tts'
+import type { Ai } from '@cloudflare/workers-types'
 
 const logger = resolveDebugOption(false)
 
@@ -44,22 +45,31 @@ async function expectAbortReachesFetch(
   await expect(run).rejects.toBeDefined()
 }
 
-// Binding mode (`env.AI.run`) is not covered: the binding takes no abort
-// signal, so there is no request to cancel. Only REST mode can abort.
-const rest = (fetch: typeof globalThis.fetch) => ({
+type HangingFetch = ReturnType<typeof hangingFetch>['fetch']
+const rest = (fetch: HangingFetch) => ({
   accountId: 'account-1',
   apiKey: 'test-key',
   fetch,
 })
+/** `env.AI`: `run()` takes the signal as an option and passes it to a fetch. */
+const binding = (fetch: HangingFetch) => ({
+  binding: {
+    run: (
+      _model: string,
+      _inputs: unknown,
+      options?: { signal?: AbortSignal },
+    ) => fetch('https://workers-ai.test/run', { signal: options?.signal }),
+  } as unknown as Ai,
+})
 const audio = new Uint8Array([1, 2, 3]).buffer
 
-describe('Cloudflare REST adapters abort the provider request', () => {
+describe.each([
+  ['REST', rest],
+  ['binding', binding],
+])('Cloudflare %s adapters abort the provider request', (_mode, config) => {
   it.each(['stream', 'structured'] as const)('text %s', async (mode) => {
     const wire = hangingFetch()
-    const adapter = createCloudflareText('@cf/test', {
-      ...rest(wire.fetch),
-      maxRetries: 0,
-    })
+    const adapter = createCloudflareText('@cf/test', config(wire.fetch))
     await expectAbortReachesFetch(wire, async (signal) => {
       const chatOptions = {
         threadId: 'thread-1',
@@ -84,7 +94,7 @@ describe('Cloudflare REST adapters abort the provider request', () => {
 
   it('image', async () => {
     const wire = hangingFetch()
-    const adapter = createCloudflareImage('@cf/test', rest(wire.fetch))
+    const adapter = createCloudflareImage('@cf/test', config(wire.fetch))
     await expectAbortReachesFetch(wire, (abortSignal) =>
       adapter.generateImages({
         model: '@cf/test',
@@ -97,7 +107,7 @@ describe('Cloudflare REST adapters abort the provider request', () => {
 
   it('speech', async () => {
     const wire = hangingFetch()
-    const adapter = createCloudflareTTS('@cf/test', rest(wire.fetch))
+    const adapter = createCloudflareTTS('@cf/test', config(wire.fetch))
     await expectAbortReachesFetch(wire, (abortSignal) =>
       adapter.generateSpeech({
         model: '@cf/test',
@@ -112,32 +122,16 @@ describe('Cloudflare REST adapters abort the provider request', () => {
     'transcription (%s)',
     async (model) => {
       const wire = hangingFetch()
-      const adapter = createCloudflareTranscription(model, rest(wire.fetch))
+      const adapter = createCloudflareTranscription(model, config(wire.fetch))
       await expectAbortReachesFetch(wire, (abortSignal) =>
         adapter.transcribe({ model, audio, abortSignal, logger }),
       )
     },
   )
 
-  it('transcription: audio URL fetch', async () => {
-    const wire = hangingFetch()
-    const adapter = createCloudflareTranscription(
-      '@cf/openai/whisper-large-v3-turbo',
-      rest(wire.fetch),
-    )
-    await expectAbortReachesFetch(wire, (abortSignal) =>
-      adapter.transcribe({
-        model: '@cf/openai/whisper-large-v3-turbo',
-        audio: 'https://example.test/a.mp3',
-        abortSignal,
-        logger,
-      }),
-    )
-  })
-
   it('evaluate', async () => {
     const wire = hangingFetch()
-    const adapter = createCloudflareDecider('typesafe/jev', rest(wire.fetch))
+    const adapter = createCloudflareDecider('typesafe/jev', config(wire.fetch))
     await expectAbortReachesFetch(wire, (abortSignal) =>
       adapter.evaluate({
         model: 'typesafe/jev',
@@ -150,4 +144,20 @@ describe('Cloudflare REST adapters abort the provider request', () => {
       }),
     )
   })
+})
+
+it('Cloudflare REST transcription aborts the audio URL fetch', async () => {
+  const wire = hangingFetch()
+  const adapter = createCloudflareTranscription(
+    '@cf/openai/whisper-large-v3-turbo',
+    rest(wire.fetch),
+  )
+  await expectAbortReachesFetch(wire, (abortSignal) =>
+    adapter.transcribe({
+      model: '@cf/openai/whisper-large-v3-turbo',
+      audio: 'https://example.test/a.mp3',
+      abortSignal,
+      logger,
+    }),
+  )
 })

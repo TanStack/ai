@@ -15,7 +15,7 @@ export const Route = createFileRoute('/api/responses-incomplete')({
     handlers: {
       POST: async ({ request }) => {
         const { baseURL } = (await request.json()) as { baseURL: string }
-        const adapter = createOpenaiChat('gpt-4.1-nano', DUMMY_KEY, { baseURL })
+        const adapter = createOpenaiChat('gpt-4.1-mini', DUMMY_KEY, { baseURL })
 
         const hooks: Array<string> = []
         const usage: Array<unknown> = []

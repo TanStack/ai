@@ -68,4 +68,30 @@ describe('ClearedStreamTracker', () => {
       } as StreamChunk),
     ).toBe(true)
   })
+
+  it('keeps ignoring a cleared message after the run settles', () => {
+    const tracker = new ClearedStreamTracker()
+    tracker.snapshotClear({
+      messages: [{ id: 'msg-1', role: 'assistant', parts: [] }],
+      activeRunIds: new Set(['run-1']),
+      currentRunId: 'run-1',
+    })
+    tracker.shouldIgnoreChunk({
+      type: 'TEXT_MESSAGE_CONTENT',
+      messageId: 'msg-1',
+      delta: 'x',
+      runId: 'run-1',
+      timestamp: Date.now(),
+    } as StreamChunk)
+    tracker.onRunSettled('run-1')
+
+    expect(
+      tracker.shouldIgnoreChunk({
+        type: 'TEXT_MESSAGE_CONTENT',
+        messageId: 'msg-1',
+        delta: 'y',
+        timestamp: Date.now(),
+      } as StreamChunk),
+    ).toBe(true)
+  })
 })

@@ -7,7 +7,10 @@ import type { ResolvedAction } from '../src/resolve-action'
 /** Converts the action for the provider, then runs the call on a driver. */
 async function runOn(provider: string, action: ResolvedAction) {
   const { driver, calls } = createDriver()
-  await runComputerAction(driver, toProviderCall(provider, action).input)
+  await runComputerAction(
+    driver,
+    toProviderCall(provider, action, driver.display).input,
+  )
   return calls
 }
 
@@ -52,7 +55,7 @@ const cases: Array<[ResolvedAction, Array<[string, ...Array<unknown>]>]> = [
 ]
 
 describe('toProviderCall', () => {
-  for (const provider of ['openai', 'anthropic']) {
+  for (const provider of ['openai', 'anthropic', 'gemini']) {
     it.each(cases)(
       `runs %o the same way through ${provider}`,
       async (action, expected) => {
@@ -117,9 +120,37 @@ describe('toProviderCall', () => {
     ).toThrow('Invalid computer action: "x" must be a number.')
   })
 
-  it('refuses a provider other than openai or anthropic', () => {
-    expect(() => toProviderCall('gemini', { type: 'screenshot' })).toThrow(
-      'actionResolver works with the openai and anthropic adapters. This chat uses "gemini".',
+  it('refuses a Gemini action that cannot be replayed on its grid', () => {
+    const display = { width: 1280, height: 800 }
+    expect(() =>
+      toProviderCall('gemini', { type: 'click', x: 1280, y: 0 }, display),
+    ).toThrow('inside the display')
+    expect(() =>
+      toProviderCall(
+        'gemini',
+        { type: 'scroll', x: 100, y: 50, scrollX: 1, scrollY: 10 },
+        display,
+      ),
+    ).toThrow('one axis')
+    expect(() =>
+      toProviderCall(
+        'gemini',
+        {
+          type: 'drag',
+          path: [
+            { x: 1, y: 2 },
+            { x: 3, y: 4 },
+            { x: 5, y: 6 },
+          ],
+        },
+        display,
+      ),
+    ).toThrow('exactly 2 points')
+  })
+
+  it('refuses an unsupported provider', () => {
+    expect(() => toProviderCall('other', { type: 'screenshot' })).toThrow(
+      'actionResolver works with the openai, anthropic and gemini adapters. This chat uses "other".',
     )
   })
 })

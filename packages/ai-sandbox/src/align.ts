@@ -31,7 +31,11 @@
  * Divergence is a bug, not a condition to recover from, so it throws.
  */
 import { EventType } from '@tanstack/ai'
-import { isActivityChunk } from '@tanstack/ai/adapter-internals'
+import {
+  asStoredReplay,
+  isActivityChunk,
+  isStoredReplayChunk,
+} from '@tanstack/ai/adapter-internals'
 import {
   chunkFingerprint,
   chunkFingerprintIgnoringThreadId,
@@ -207,33 +211,9 @@ export interface AlignToStoredLogOptions<TOffset extends string = string> {
   yieldStored?: boolean
 }
 
-/** Field set on a replayed chunk the event log already holds. Not an AG-UI key. */
-const STORED_REPLAY = 'tanstackStoredReplay'
-
-/**
- * True when this chunk is the replay of one the event log already holds.
- *
- * The chat engine must see it (text and tool calls), and the live stream must
- * not. `withSandbox` drops it after recording. `pipeToRunLog` does not append it.
- */
-export function isStoredReplayChunk(chunk: StreamChunk): boolean {
-  if (
-    typeof chunk !== 'object' ||
-    chunk === null ||
-    !(STORED_REPLAY in chunk)
-  ) {
-    return false
-  }
-  return (chunk as Record<string, unknown>)[STORED_REPLAY] === true
-}
-
-function asStoredReplay(chunk: StreamChunk): StreamChunk {
-  // The flag is not an AG-UI field, so the spread is not a StreamChunk until
-  // it is checked on the way out.
-  const copy: Record<string, unknown> = { ...chunk, [STORED_REPLAY]: true }
-  // oxlint-disable-next-line eslint-js/no-restricted-syntax -- the flag is not an AG-UI field, so the copy is not a StreamChunk until this cast
-  return copy as unknown as StreamChunk
-}
+// The mark lives in `@tanstack/ai` because `chat()` gives it to a step event
+// that a marked chunk opens or closes. Re-exported here for existing imports.
+export { isStoredReplayChunk }
 
 /**
  * Suppress the chunks already present in the event log and yield the rest.

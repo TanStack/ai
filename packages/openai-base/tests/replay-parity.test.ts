@@ -612,6 +612,64 @@ describe('OpenAI replay parity', () => {
     },
   )
 
+  it('keeps a computer item ID when the next step uses another OpenAI model', async () => {
+    const mock = sdk([responseCompleted], true)
+    await collect(
+      new Responses(mock.client).chatStream({
+        threadId: 'thread-1',
+        logger,
+        model,
+        messages: [
+          {
+            role: 'assistant',
+            content: null,
+            metadata: {
+              tanstack: {
+                source: {
+                  provider: 'openai',
+                  api: 'openai-responses',
+                  model: 'other-model',
+                },
+              },
+            },
+            toolCalls: [
+              {
+                id: 'call_screen',
+                type: 'function',
+                function: {
+                  name: 'computer',
+                  arguments: JSON.stringify({
+                    actions: [{ type: 'screenshot' }],
+                  }),
+                },
+                metadata: { openaiUserTool: 'computer', itemId: 'cu_screen' },
+              },
+            ],
+          },
+          {
+            role: 'tool',
+            toolCallId: 'call_screen',
+            content: [
+              {
+                type: 'image',
+                source: { type: 'data', value: 'AAA', mimeType: 'image/png' },
+              },
+            ],
+          },
+        ],
+      }),
+    )
+    expect(mock.bodies[0]).toMatchObject({
+      input: expect.arrayContaining([
+        expect.objectContaining({
+          type: 'computer_call',
+          id: 'cu_screen',
+          call_id: 'call_screen',
+        }),
+      ]),
+    })
+  })
+
   it.each(['other-provider', 'openai'])(
     'keeps Responses item and call identity separate for %s',
     async (provider) => {
