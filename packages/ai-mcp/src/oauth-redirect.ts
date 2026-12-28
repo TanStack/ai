@@ -53,6 +53,12 @@ export type CreateMCPClientWithOAuthRedirectOptions = {
   tokenStore: McpTokenStore
   /** Shown on the consent screen. Default `'TanStack AI'`. */
   clientName?: string
+  /**
+   * The `https` URL of your client ID metadata document. When the
+   * authorization server supports these documents, this URL is the client ID.
+   * Otherwise the helper registers a client.
+   */
+  clientMetadataUrl?: string
   /** OAuth scopes. Default: whatever the server offers. */
   scopes?: ReadonlyArray<string>
   /** Extra MCP client options (prefix, toolFilter, …). `transport` is set by this helper. */
@@ -80,6 +86,7 @@ async function tokenStoreProvider(
   options: {
     redirectUri: string
     clientName: string
+    clientMetadataUrl: string | undefined
     scopes: ReadonlyArray<string> | undefined
     tokenStore: McpTokenStore
     /** When true, `tokens()` returns saved credentials (reconnect path). */
@@ -87,7 +94,10 @@ async function tokenStoreProvider(
     refreshes: ReturnType<typeof shareRefreshes>
   },
   hooks: {
-    onRedirect?: (url: URL) => void
+    onRedirect?: (
+      url: URL,
+      client: StoredOAuthClientInformation | undefined,
+    ) => void
   },
 ): Promise<OAuthClientProvider> {
   let client: StoredOAuthClientInformation | undefined
@@ -115,6 +125,7 @@ async function tokenStoreProvider(
     get redirectUrl() {
       return options.redirectUri
     },
+    clientMetadataUrl: options.clientMetadataUrl,
     get clientMetadata() {
       return {
         client_name: options.clientName,
@@ -222,7 +233,7 @@ async function tokenStoreProvider(
           'MCP OAuth requires a browser redirect, but no redirect handler is set.',
         )
       }
-      hooks.onRedirect(url)
+      hooks.onRedirect(url, client)
     },
     saveCodeVerifier: (value) => {
       verifier = value
@@ -238,6 +249,7 @@ async function tokenStoreProvider(
 async function persistPending(
   tokenStore: McpTokenStore,
   provider: OAuthClientProvider,
+  information: StoredOAuthClientInformation | undefined,
 ): Promise<void> {
   if (!tokenStore.savePending) {
     throw new Error(
@@ -246,7 +258,6 @@ async function persistPending(
   }
   const verifier =
     typeof provider.codeVerifier === 'function' ? provider.codeVerifier() : ''
-  const information = await provider.clientInformation?.()
   const discovery = await provider.discoveryState?.()
   await tokenStore.savePending({
     codeVerifier: typeof verifier === 'string' ? verifier : await verifier,
@@ -281,18 +292,21 @@ export async function createMCPClientWithOAuthRedirect(
 ): Promise<MCPClientWithOAuthResult> {
   const saved = await options.tokenStore.load()
   let authorizationUrl: string | undefined
+  let redirectClient: StoredOAuthClientInformation | undefined
   const refreshes = shareRefreshes(options.fetch)
   const provider = await tokenStoreProvider(
     {
       redirectUri: options.callbackUrl,
       clientName: options.clientName ?? 'TanStack AI',
+      clientMetadataUrl: options.clientMetadataUrl,
       scopes: options.scopes,
       tokenStore: options.tokenStore,
       useSavedTokens: Boolean(saved?.accessToken),
       refreshes,
     },
     {
-      onRedirect: (url) => {
+      onRedirect: (url, client) => {
+        redirectClient = client
         authorizationUrl = url.href
       },
     },
@@ -314,7 +328,8 @@ export async function createMCPClientWithOAuthRedirect(
     // (offline server, bad URL, …) must stay visible.
     if (!authorizationUrl) throw error
   }
-  await persistPending(options.tokenStore, provider)
+  // Keep the client that built the URL even if the token store changes.
+  await persistPending(options.tokenStore, provider, redirectClient)
   return { status: 'redirect', authorizationUrl }
 }
 
@@ -337,6 +352,7 @@ export async function finishMCPOAuthRedirect(
     {
       redirectUri: options.callbackUrl,
       clientName: options.clientName ?? 'TanStack AI',
+      clientMetadataUrl: options.clientMetadataUrl,
       scopes: options.scopes,
       tokenStore: options.tokenStore,
       useSavedTokens: false,

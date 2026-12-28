@@ -28,10 +28,20 @@ export function shareRefreshes(baseFetch: typeof fetch | undefined) {
           .clone()
           .json()
           .catch(() => undefined)
-        if (response.ok && isRecord(body) && body.access_token) {
+        if (
+          response.ok &&
+          isRecord(body) &&
+          typeof body.access_token === 'string' &&
+          body.access_token.length > 0
+        ) {
+          failed.delete(token)
           accepted.add(token)
         } else {
-          failed.add(token)
+          if (
+            isRecord(body) &&
+            (body.error === 'invalid_grant' || body.error === 'invalid_client')
+          )
+            failed.add(token)
           running.delete(token)
         }
         return response

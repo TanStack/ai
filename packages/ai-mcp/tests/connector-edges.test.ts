@@ -156,8 +156,8 @@ describe('mcpConnector with a saved sign-in', () => {
         refreshToken: 'revoked',
       },
       revoke: [],
-      // The server refused the refresh token, so it is deleted.
-      kept: null,
+      // Only a replacement sign-in or explicit sign-out changes the store.
+      kept: 'stale',
     },
     {
       failure: 'the server revokes a token that has no refresh token',

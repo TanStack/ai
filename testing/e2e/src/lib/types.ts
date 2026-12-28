@@ -24,6 +24,7 @@ export type Provider =
   | 'byteplus'
   | 'elevenlabs'
   | 'cartesia'
+  | 'cohere'
   | 'llmgateway'
   | 'cloudflare'
   | 'neon'
@@ -92,6 +93,7 @@ export const ALL_PROVIDERS: Provider[] = [
   'byteplus',
   'elevenlabs',
   'cartesia',
+  'cohere',
   'llmgateway',
   'cloudflare',
   'neon',

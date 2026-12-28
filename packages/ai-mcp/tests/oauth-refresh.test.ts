@@ -3,6 +3,7 @@ import {
   createMCPClientWithOAuthRedirect,
   finishMCPOAuthRedirect,
 } from '../src/oauth-redirect'
+import { shareRefreshes } from '../src/oauth-refresh'
 import { startProtectedServer } from './protected-server'
 import type { McpOAuthPending, McpTokenSet } from '../src/oauth-redirect'
 
@@ -45,6 +46,17 @@ const isTokenRequest = (input: RequestInfo | URL) =>
   new URL(input instanceof Request ? input.url : input).pathname === '/token'
 
 describe('OAuth refresh of the redirect helper', () => {
+  it('retries a malformed success instead of sharing it indefinitely', async () => {
+    let calls = 0
+    const shared = shareRefreshes(async () =>
+      Response.json({ access_token: ++calls === 1 ? 42 : 'valid' }),
+    )
+    const init = { body: new URLSearchParams({ refresh_token: 'same' }) }
+    await shared.fetch('https://example.test/token', init)
+    const next = await shared.fetch('https://example.test/token', init)
+    expect(await next.json()).toEqual({ access_token: 'valid' })
+  })
+
   it('sends one refresh for parallel calls that all get a 401', async () => {
     const { server, store } = await setup({
       accessToken: 'access-1',
@@ -157,6 +169,34 @@ describe('OAuth refresh of the redirect helper', () => {
       expect(server.seen.tokenRequests).toHaveLength(1)
     },
   )
+
+  it('keeps the client from the authorization URL if the store changes during registration', async () => {
+    const { server, store } = await setup({
+      accessToken: 'stale',
+      refreshToken: 'revoked',
+    })
+    const result = await createMCPClientWithOAuthRedirect({
+      url: server.url,
+      callbackUrl,
+      tokenStore: store,
+      fetch: async (input, init) => {
+        const response = await fetch(input, init)
+        if (new URL(response.url).pathname === '/register') {
+          await store.save({
+            accessToken: 'other',
+            client: { clientId: 'client-2', issuer: server.issuer },
+          })
+        }
+        return response
+      },
+    })
+    if (result.status !== 'redirect') throw new Error('Expected redirect')
+    const clientId = new URL(result.authorizationUrl).searchParams.get(
+      'client_id',
+    )
+    expect(clientId).toBe('client-1')
+    expect((await store.loadPending())?.client?.clientId).toBe(clientId)
+  })
 
   it('registers one client when the app starts again before the new sign-in', async () => {
     const { server, store } = await setup({

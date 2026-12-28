@@ -85,7 +85,10 @@ function credentialProvider(
   let seenToken: string | undefined
   const stored = async () => {
     const credential = await credentials.get(id)
-    return credential?.type === 'oauth' ? credential : undefined
+    return credential?.type === 'oauth' &&
+      !options.refreshes?.hasFailed(credential.refreshToken)
+      ? credential
+      : undefined
   }
   return {
     get redirectUrl() {
@@ -196,17 +199,11 @@ function credentialProvider(
       seenToken = credential.accessToken
       options.refreshes?.saved()
     },
-    // The SDK calls this with 'client' or 'tokens' when the server refuses
-    // the saved client or refresh token, for example a revoked refresh token.
-    // Both are in one saved credential, so either scope deletes it, and the
-    // user signs in again. A new sign-in keeps the old one until it works.
-    // Another session can save a new token after this one read its token,
-    // for example after a refresh. Then the saved refresh token is not the
-    // one the server refused, so it stays.
-    invalidateCredentials: async () => {
-      const saved = await stored()
-      if (options.refreshes?.hasFailed(saved?.refreshToken))
-        await credentials.delete(id)
+    // The store has no conditional delete. A read followed by delete can
+    // erase another session's rotated token. Ignore the refused grant on
+    // this connection and let a new sign-in replace it.
+    invalidateCredentials: () => {
+      if (!options.onRedirect) client = undefined
     },
     redirectToAuthorization: (url) => {
       // Outside `/connect`, a missing or revoked sign-in stops the tool.

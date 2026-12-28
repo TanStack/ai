@@ -22,6 +22,16 @@
       "import": "./dist/esm/byok.js"
     }
   },
+  "imports": {
+    "#aws-sdk-loaders": {
+      "types": "./src/utils/aws-sdk-loaders.dynamic.ts",
+      "node": {
+        "tanstack-bedrock-bundle-sdk": "./dist/esm/utils/aws-sdk-loaders.bundle.js",
+        "default": "./dist/esm/utils/aws-sdk-loaders.dynamic.js"
+      },
+      "default": "./dist/esm/utils/aws-sdk-loaders.dynamic.js"
+    }
+  },
   "sideEffects": false,
   "files": [
     "dist",
