@@ -872,6 +872,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     let responseCompleted = false
     // A refusal is reported once the terminal event brings the usage.
     let refusal: string | undefined
+    const refusalParts = new Map<string, string>()
     // GPT-5.x can send a `commentary` message before the `final_answer`
     // message. Its text is not part of the structured output.
     const commentaryItemIds = new Set<string>()
@@ -974,12 +975,24 @@ export abstract class OpenAIBaseResponsesTextAdapter<
           continue
         }
 
-        if (chunk.type === 'response.refusal.delta') {
-          const delta =
-            typeof (chunk as { delta?: unknown }).delta === 'string'
-              ? (chunk as { delta: string }).delta
-              : ''
-          refusal = (refusal ?? '') + delta
+        if (
+          chunk.type === 'response.refusal.delta' ||
+          chunk.type === 'response.refusal.done'
+        ) {
+          // Some providers send a new item_id with every event, so the
+          // indexes identify the part.
+          const part = `${chunk.output_index}:${chunk.content_index}`
+          const streamed = refusalParts.get(part) ?? ''
+          // The text of the done event is final. It replaces the deltas.
+          refusalParts.set(
+            part,
+            chunk.type === 'response.refusal.done'
+              ? chunk.refusal || streamed
+              : typeof chunk.delta === 'string'
+                ? streamed + chunk.delta
+                : streamed,
+          )
+          refusal = [...refusalParts.values()].join('')
           continue
         }
 
@@ -1661,9 +1674,12 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     // A refusal (or unknown content part) RUN_ERROR waits for the terminal
     // event, so it can carry the usage that only that event reports.
     let pendingRunError: AdapterYieldChunk | undefined
-    // A streamed refusal opens with an empty part, which already sets
-    // pendingRunError. Its words arrive in the deltas of that part.
-    let emptyRefusalPart: { item_id: string; content_index: number } | undefined
+    // The refusal part that set pendingRunError. A streamed refusal opens
+    // empty, and its words arrive in later events of the same part. Some
+    // providers send a new item_id with every event, so the indexes match it.
+    let refusalPart:
+      | { output_index: number; content_index: number; openedEmpty: boolean }
+      | undefined
     let streamedRefusal = ''
 
     const providerWebSearchCalls = new Map<
@@ -2192,12 +2208,21 @@ export abstract class OpenAIBaseResponsesTextAdapter<
             return
           }
           if (
-            emptyRefusalPart &&
-            chunk.type === 'response.refusal.delta' &&
-            chunk.item_id === emptyRefusalPart.item_id &&
-            chunk.content_index === emptyRefusalPart.content_index
+            refusalPart &&
+            (chunk.type === 'response.refusal.delta' ||
+              chunk.type === 'response.refusal.done') &&
+            chunk.output_index === refusalPart.output_index &&
+            chunk.content_index === refusalPart.content_index
           ) {
-            streamedRefusal += chunk.delta
+            if (chunk.type === 'response.refusal.done') {
+              // The text of the done event is final. It replaces the deltas.
+              streamedRefusal = chunk.refusal || streamedRefusal
+            } else if (
+              refusalPart.openedEmpty &&
+              typeof chunk.delta === 'string'
+            ) {
+              streamedRefusal += chunk.delta
+            }
             pendingRunError = handleContentPart({
               type: 'refusal',
               refusal: streamedRefusal,
@@ -2478,8 +2503,13 @@ export abstract class OpenAIBaseResponsesTextAdapter<
           // terminal event (see pendingRunError).
           if (partChunk.type === 'RUN_ERROR') {
             pendingRunError = partChunk
-            if (contentPart.type === 'refusal' && !contentPart.refusal) {
-              emptyRefusalPart = chunk
+            if (contentPart.type === 'refusal') {
+              streamedRefusal = contentPart.refusal || ''
+              refusalPart = {
+                output_index: chunk.output_index,
+                content_index: chunk.content_index,
+                openedEmpty: !contentPart.refusal,
+              }
             }
             continue
           }

@@ -2917,8 +2917,9 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
     // OpenAI streams a refusal into a part that opens empty, as the SDK's
     // own accumulator test does: openai-node tests/lib/ResponseAccumulator.test.ts.
     it.each([
-      ['completes', false, 'I cannot help with that'],
-      ['drops after the first words', true, 'I cannot '],
+      ['completes', undefined, 'I cannot help with that'],
+      ['drops after the first words', 'throw', 'I cannot '],
+      ['ends after the first words', 'return', 'I cannot '],
     ])(
       'reports the words of a streamed refusal when the stream %s',
       async (_label, drops, message) => {
@@ -2935,9 +2936,10 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
               part: { type: 'refusal', refusal: '' },
             }
             yield { type: 'response.refusal.delta', ...ids, delta: 'I cannot ' }
-            if (drops) throw new Error('terminated')
+            if (drops === 'throw') throw new Error('terminated')
+            if (drops === 'return') return
             // Deltas of other parts do not mix with this refusal.
-            for (const other of [{ item_id: 'msg_2' }, { content_index: 1 }]) {
+            for (const other of [{ output_index: 1 }, { content_index: 1 }]) {
               yield {
                 type: 'response.refusal.delta',
                 ...ids,
@@ -2983,6 +2985,74 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
           }),
         })
         expect(chunks.map((c) => c.type)).not.toContain('RUN_FINISHED')
+      },
+    )
+
+    it.each([
+      ['no deltas', '', [], 'Final text.', 'Final text.'],
+      [
+        'different deltas',
+        '',
+        ['Draft ', 'text.'],
+        'Final text.',
+        'Final text.',
+      ],
+      [
+        'a part that opens with text',
+        'Draft',
+        [],
+        'Final text.',
+        'Final text.',
+      ],
+      ['an empty final text', '', ['Draft ', 'text.'], '', 'Draft text.'],
+      ['deltas that repeat the opening text', 'Draft', ['Draft'], '', 'Draft'],
+    ])(
+      'reports the final text of a streamed refusal with %s',
+      async (_label, opening, deltas, refusal, message) => {
+        const ids = { item_id: 'msg_1', output_index: 0, content_index: 0 }
+        const response = { id: 'resp-123', model: 'test-model' }
+        const done = { type: 'response.refusal.done', ...ids }
+        setupMockResponsesClient([
+          { type: 'response.created', response },
+          {
+            type: 'response.content_part.added',
+            ...ids,
+            part: { type: 'refusal', refusal: opening },
+          },
+          ...deltas.map((delta) => ({
+            type: 'response.refusal.delta',
+            ...ids,
+            delta,
+          })),
+          // The words of another part do not mix with this refusal.
+          {
+            type: 'response.refusal.delta',
+            ...ids,
+            output_index: 1,
+            delta: 'Other.',
+          },
+          { ...done, refusal },
+          { ...done, output_index: 1, refusal: 'Other.' },
+          { ...done, content_index: 1, refusal: 'Other.' },
+          {
+            type: 'response.completed',
+            response: { ...response, status: 'completed', output: [] },
+          },
+        ])
+        const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+        const chunks: Array<AdapterYieldChunk> = []
+        for await (const chunk of adapter.chatStream({
+          threadId: 'thread-1',
+          logger: testLogger,
+          model: 'test-model',
+          messages: [{ role: 'user', content: 'Hello' }],
+        })) {
+          chunks.push(chunk)
+        }
+
+        const errors = chunks.filter((c) => c.type === 'RUN_ERROR')
+        expect(errors).toHaveLength(1)
+        expect(errors[0]).toMatchObject({ message, code: 'refusal' })
       },
     )
 
