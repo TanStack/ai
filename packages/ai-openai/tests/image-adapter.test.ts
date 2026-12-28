@@ -33,46 +33,53 @@ class TestOpenAIImageAdapter<
 describe('OpenAI Image Adapter', () => {
   describe('createOpenaiImage', () => {
     it('creates an adapter with the provided API key', () => {
-      const adapter = createOpenaiImage('gpt-image-1', 'test-api-key')
+      const adapter = createOpenaiImage('gpt-image-2', 'test-api-key')
       expect(adapter).toBeInstanceOf(OpenAIImageAdapter)
       expect(adapter.kind).toBe('image')
       expect(adapter.name).toBe('openai')
     })
 
     it('has the correct model', () => {
-      const adapter = createOpenaiImage('gpt-image-1', 'test-api-key')
-      expect(adapter.model).toBe('gpt-image-1')
+      const adapter = createOpenaiImage('gpt-image-2', 'test-api-key')
+      expect(adapter.model).toBe('gpt-image-2')
+    })
+
+    it('rejects retired image model ids at the factory', () => {
+      // @ts-expect-error - gpt-image-1 shut down on 2026-10-23
+      createOpenaiImage('gpt-image-1', 'test-api-key')
+      // @ts-expect-error - gpt-image-1-mini shut down on 2026-12-01
+      createOpenaiImage('gpt-image-1-mini', 'test-api-key')
     })
   })
 
   describe('validateImageSize', () => {
-    describe('gpt-image-1', () => {
+    describe('gpt-image-2', () => {
       it('accepts valid sizes', () => {
         expect(() =>
-          validateImageSize('gpt-image-1', '1024x1024'),
+          validateImageSize('gpt-image-2', '1024x1024'),
         ).not.toThrow()
         expect(() =>
-          validateImageSize('gpt-image-1', '1536x1024'),
+          validateImageSize('gpt-image-2', '1536x1024'),
         ).not.toThrow()
         expect(() =>
-          validateImageSize('gpt-image-1', '1024x1536'),
+          validateImageSize('gpt-image-2', '1024x1536'),
         ).not.toThrow()
-        expect(() => validateImageSize('gpt-image-1', 'auto')).not.toThrow()
+        expect(() => validateImageSize('gpt-image-2', 'auto')).not.toThrow()
       })
 
       it('rejects invalid sizes', () => {
-        expect(() => validateImageSize('gpt-image-1', '512x512')).toThrow()
-        expect(() => validateImageSize('gpt-image-1', '1792x1024')).toThrow()
+        expect(() => validateImageSize('gpt-image-2', '512x512')).toThrow()
+        expect(() => validateImageSize('gpt-image-2', '1792x1024')).toThrow()
       })
 
       it('accepts undefined size', () => {
-        expect(() => validateImageSize('gpt-image-1', undefined)).not.toThrow()
+        expect(() => validateImageSize('gpt-image-2', undefined)).not.toThrow()
       })
     })
   })
 
   describe('validateNumberOfImages', () => {
-    describe('gpt-image-1', () => {
+    describe('gpt-image-2', () => {
       it('accepts 1-10 images', () => {
         expect(() => validateNumberOfImages(1)).not.toThrow()
         expect(() => validateNumberOfImages(10)).not.toThrow()
@@ -84,20 +91,20 @@ describe('OpenAI Image Adapter', () => {
   describe('validatePrompt', () => {
     it('rejects empty prompts', () => {
       expect(() =>
-        validatePrompt({ prompt: '', model: 'gpt-image-1' }),
+        validatePrompt({ prompt: '', model: 'gpt-image-2' }),
       ).toThrow()
     })
 
     it('accepts whitespace-only prompts (does not trim)', () => {
       // The validation checks length, not trimmed length
       expect(() =>
-        validatePrompt({ prompt: '   ', model: 'gpt-image-1' }),
+        validatePrompt({ prompt: '   ', model: 'gpt-image-2' }),
       ).not.toThrow()
     })
 
     it('accepts non-empty prompts', () => {
       expect(() =>
-        validatePrompt({ prompt: 'A cat', model: 'gpt-image-1' }),
+        validatePrompt({ prompt: 'A cat', model: 'gpt-image-2' }),
       ).not.toThrow()
     })
   })
@@ -122,14 +129,14 @@ describe('OpenAI Image Adapter', () => {
 
       const adapter = new TestOpenAIImageAdapter(
         { apiKey: 'test-api-key' },
-        'gpt-image-1',
+        'gpt-image-2',
       )
       const mockGenerate = adapter
         .spyOnImagesGenerate()
         .mockResolvedValueOnce(mockResponse)
 
       const result = await adapter.generateImages({
-        model: 'gpt-image-1',
+        model: 'gpt-image-2',
         prompt: 'A cat wearing a hat',
         numberOfImages: 1,
         size: '1024x1024',
@@ -138,7 +145,7 @@ describe('OpenAI Image Adapter', () => {
 
       expect(mockGenerate).toHaveBeenCalledWith(
         {
-          model: 'gpt-image-1',
+          model: 'gpt-image-2',
           prompt: 'A cat wearing a hat',
           n: 1,
           size: '1024x1024',
@@ -147,7 +154,7 @@ describe('OpenAI Image Adapter', () => {
         { signal: undefined },
       )
 
-      expect(result.model).toBe('gpt-image-1')
+      expect(result.model).toBe('gpt-image-2')
       expect(result.images).toHaveLength(1)
       expect(result.images[0]!.b64Json).toBe('base64encodedimage')
       expect(result.images[0]!.revisedPrompt).toBe('A beautiful cat')
@@ -202,7 +209,7 @@ describe('OpenAI Image Adapter', () => {
     it('throws when the response contains no usable images', async () => {
       const adapter = new TestOpenAIImageAdapter(
         { apiKey: 'test-api-key' },
-        'gpt-image-1',
+        'gpt-image-2',
       )
       adapter
         .spyOnImagesGenerate()
@@ -210,7 +217,7 @@ describe('OpenAI Image Adapter', () => {
 
       await expect(
         adapter.generateImages({
-          model: 'gpt-image-1',
+          model: 'gpt-image-2',
           prompt: 'A cat',
           logger: testLogger,
         }),
@@ -220,7 +227,7 @@ describe('OpenAI Image Adapter', () => {
     it('attaches the response usage when the response contains no usable images', async () => {
       const adapter = new TestOpenAIImageAdapter(
         { apiKey: 'test-api-key' },
-        'gpt-image-1',
+        'gpt-image-2',
       )
       adapter.spyOnImagesGenerate().mockResolvedValueOnce({
         created: 0,
@@ -235,7 +242,7 @@ describe('OpenAI Image Adapter', () => {
 
       await expect(
         adapter.generateImages({
-          model: 'gpt-image-1',
+          model: 'gpt-image-2',
           prompt: 'A cat',
           logger: testLogger,
         }),
@@ -252,18 +259,18 @@ describe('OpenAI Image Adapter', () => {
 
       const adapter = new TestOpenAIImageAdapter(
         { apiKey: 'test-api-key' },
-        'gpt-image-1',
+        'gpt-image-2',
       )
       adapter.spyOnImagesGenerate().mockResolvedValue(mockResponse)
 
       const result1 = await adapter.generateImages({
-        model: 'gpt-image-1',
+        model: 'gpt-image-2',
         prompt: 'Test prompt',
         logger: testLogger,
       })
 
       const result2 = await adapter.generateImages({
-        model: 'gpt-image-1',
+        model: 'gpt-image-2',
         prompt: 'Test prompt',
         logger: testLogger,
       })
@@ -280,10 +287,10 @@ describe('OpenAI Image Adapter', () => {
       data: [{ b64_json: 'edited-base64' }],
     }
 
-    it('routes to images.edit() for gpt-image-1 when the prompt has image parts', async () => {
+    it('routes to images.edit() for gpt-image-2 when the prompt has image parts', async () => {
       const adapter = new TestOpenAIImageAdapter(
         { apiKey: 'test-api-key' },
-        'gpt-image-1',
+        'gpt-image-2',
       )
       const editSpy = adapter
         .spyOnImagesEdit()
@@ -291,7 +298,7 @@ describe('OpenAI Image Adapter', () => {
       const generateSpy = adapter.spyOnImagesGenerate()
 
       const result = await adapter.generateImages({
-        model: 'gpt-image-1',
+        model: 'gpt-image-2',
         prompt: [
           { type: 'text', content: 'Make it cinematic' },
           {
@@ -309,7 +316,7 @@ describe('OpenAI Image Adapter', () => {
       expect(generateSpy).not.toHaveBeenCalled()
       expect(editSpy).toHaveBeenCalledTimes(1)
       const editArgs = editSpy.mock.calls[0]![0]
-      expect(editArgs.model).toBe('gpt-image-1')
+      expect(editArgs.model).toBe('gpt-image-2')
       expect(editArgs.prompt).toBe('Make it cinematic')
       expect(editArgs.image).toBeInstanceOf(File)
       expect(result.images[0]!.b64Json).toBe('edited-base64')
@@ -318,13 +325,13 @@ describe('OpenAI Image Adapter', () => {
     it('throws on an HTTP(S) URL image input by default instead of buffering it (#907)', async () => {
       const adapter = new TestOpenAIImageAdapter(
         { apiKey: 'test-api-key' },
-        'gpt-image-1',
+        'gpt-image-2',
       )
       const editSpy = adapter.spyOnImagesEdit()
 
       await expect(
         adapter.generateImages({
-          model: 'gpt-image-1',
+          model: 'gpt-image-2',
           prompt: [
             { type: 'text', content: 'Make it cinematic' },
             {
@@ -341,7 +348,7 @@ describe('OpenAI Image Adapter', () => {
     it('fetches HTTP(S) URL image inputs when allowUrlFetch is set', async () => {
       const adapter = new TestOpenAIImageAdapter(
         { apiKey: 'test-api-key', allowUrlFetch: true },
-        'gpt-image-1',
+        'gpt-image-2',
       )
       const editSpy = adapter
         .spyOnImagesEdit()
@@ -355,7 +362,7 @@ describe('OpenAI Image Adapter', () => {
 
       try {
         const result = await adapter.generateImages({
-          model: 'gpt-image-1',
+          model: 'gpt-image-2',
           prompt: [
             { type: 'text', content: 'Make it cinematic' },
             {
@@ -380,14 +387,14 @@ describe('OpenAI Image Adapter', () => {
     it('accepts a data: URI URL source without allowUrlFetch (in-memory, no network)', async () => {
       const adapter = new TestOpenAIImageAdapter(
         { apiKey: 'test-api-key' },
-        'gpt-image-1',
+        'gpt-image-2',
       )
       const editSpy = adapter
         .spyOnImagesEdit()
         .mockResolvedValueOnce(imagesEditResponse)
 
       const result = await adapter.generateImages({
-        model: 'gpt-image-1',
+        model: 'gpt-image-2',
         prompt: [
           { type: 'text', content: 'Make it cinematic' },
           {
@@ -409,12 +416,12 @@ describe('OpenAI Image Adapter', () => {
     it('rejects more than 16 source images', async () => {
       const adapter = new TestOpenAIImageAdapter(
         { apiKey: 'test-api-key' },
-        'gpt-image-1',
+        'gpt-image-2',
       )
 
       await expect(
         adapter.generateImages({
-          model: 'gpt-image-1',
+          model: 'gpt-image-2',
           prompt: [
             { type: 'text', content: 'edit' },
             ...Array.from({ length: 17 }, () => ({
@@ -434,14 +441,14 @@ describe('OpenAI Image Adapter', () => {
     it('routes metadata.role==="mask" to the mask param', async () => {
       const adapter = new TestOpenAIImageAdapter(
         { apiKey: 'test-api-key' },
-        'gpt-image-1',
+        'gpt-image-2',
       )
       const editSpy = adapter
         .spyOnImagesEdit()
         .mockResolvedValueOnce(imagesEditResponse)
 
       await adapter.generateImages({
-        model: 'gpt-image-1',
+        model: 'gpt-image-2',
         prompt: [
           { type: 'text', content: 'replace masked region' },
           {
@@ -465,7 +472,7 @@ describe('OpenAI Image Adapter', () => {
     it('throws when the edit response contains no usable images', async () => {
       const adapter = new TestOpenAIImageAdapter(
         { apiKey: 'test-api-key' },
-        'gpt-image-1',
+        'gpt-image-2',
       )
       // Items with neither b64_json nor url (e.g. moderation blocks) must
       // surface as an error, not resolve to `{ images: [] }`.
@@ -475,7 +482,7 @@ describe('OpenAI Image Adapter', () => {
 
       await expect(
         adapter.generateImages({
-          model: 'gpt-image-1',
+          model: 'gpt-image-2',
           prompt: [
             { type: 'text', content: 'edit' },
             {
@@ -491,7 +498,7 @@ describe('OpenAI Image Adapter', () => {
     it('attaches the response usage when the edit response contains no usable images', async () => {
       const adapter = new TestOpenAIImageAdapter(
         { apiKey: 'test-api-key' },
-        'gpt-image-1',
+        'gpt-image-2',
       )
       adapter.spyOnImagesEdit().mockResolvedValueOnce({
         created: 0,
@@ -506,7 +513,7 @@ describe('OpenAI Image Adapter', () => {
 
       await expect(
         adapter.generateImages({
-          model: 'gpt-image-1',
+          model: 'gpt-image-2',
           prompt: [
             { type: 'text', content: 'edit' },
             {
@@ -524,12 +531,12 @@ describe('OpenAI Image Adapter', () => {
     it('rejects video or audio prompt parts', async () => {
       const adapter = new TestOpenAIImageAdapter(
         { apiKey: 'test-api-key' },
-        'gpt-image-1',
+        'gpt-image-2',
       )
 
       await expect(
         adapter.generateImages({
-          model: 'gpt-image-1',
+          model: 'gpt-image-2',
           prompt: [
             { type: 'text', content: 'x' },
             {
@@ -543,7 +550,7 @@ describe('OpenAI Image Adapter', () => {
 
       await expect(
         adapter.generateImages({
-          model: 'gpt-image-1',
+          model: 'gpt-image-2',
           prompt: [
             { type: 'text', content: 'x' },
             {

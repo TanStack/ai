@@ -1680,6 +1680,7 @@ describe('chat() middleware', () => {
         expect(onAfterToolCall).toHaveBeenCalledOnce()
         expect(onAfterToolCall.mock.calls[0]![1]).toMatchObject({
           ok: true,
+          skipped: true,
           result: denial,
         })
         const messages = calls[1]!.messages as Array<{ role: string }>

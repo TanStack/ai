@@ -34,6 +34,8 @@ export async function startProtectedServer(
     issParameter?: boolean
     /** The secret of the one client that this server knows. */
     clientSecret?: string
+    /** Advertise that a client ID can be the URL of a metadata document. */
+    clientMetadataDocument?: boolean
   } = {},
 ) {
   const seen = {
@@ -76,6 +78,9 @@ export async function startProtectedServer(
           ],
           ...(options.issParameter
             ? { authorization_response_iss_parameter_supported: true }
+            : {}),
+          ...(options.clientMetadataDocument
+            ? { client_id_metadata_document_supported: true }
             : {}),
         })
       }

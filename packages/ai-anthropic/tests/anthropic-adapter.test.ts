@@ -2147,6 +2147,72 @@ describe('Anthropic adapter option mapping', () => {
     ])
   })
 
+  it('sends no text block for a captionless image or an assistant message of empty text parts', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(createTextStream('Done'))
+
+    const adapter = createAdapter('claude-sonnet-4-5')
+    const image = {
+      type: 'image' as const,
+      source: { type: 'url' as const, value: 'https://example.com/cat.png' },
+    }
+
+    for await (const _ of chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [
+        { role: 'user', content: [{ type: 'text', content: '' }, image] },
+        { role: 'assistant', content: [{ type: 'text', content: '  ' }] },
+        { role: 'user', content: 'And now?' },
+      ],
+    })) {
+      // consume stream
+    }
+
+    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
+    expect(payload.messages).toEqual([
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'image',
+            source: { type: 'url', url: 'https://example.com/cat.png' },
+          },
+          expect.objectContaining({ type: 'text', text: 'And now?' }),
+        ],
+      },
+    ])
+  })
+
+  it('drops an assistant message whose text content is only whitespace', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(createTextStream('Done'))
+
+    const adapter = createAdapter('claude-sonnet-4-5')
+
+    for await (const _ of chat({
+      threadId: 'thread-1',
+      adapter,
+      promptCache: 'none',
+      messages: [
+        { role: 'user', content: 'Hello' },
+        { role: 'assistant', content: '\n\n' },
+        { role: 'user', content: 'Try again' },
+      ],
+    })) {
+      // consume stream
+    }
+
+    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
+    expect(payload.messages).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'Hello' },
+          { type: 'text', text: 'Try again' },
+        ],
+      },
+    ])
+  })
+
   it('merges multiple consecutive tool result messages into one user message', async () => {
     // When multiple tools are called, each tool result becomes a role:'user' message.
     // These must be merged into a single user message.

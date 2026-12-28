@@ -77,6 +77,28 @@ describe('registeredClient', () => {
     expect(JSON.stringify(stored)).not.toContain(clientSecret)
   })
 
+  it('starts fresh when the configured client changes at the same issuer', async () => {
+    const { server, options } = await setup()
+    await createMCPClientWithOAuthRedirect(options)
+    const client = await finishMCPOAuthRedirect({ ...options, code: 'code-1' })
+    await client.close()
+    const next = await createMCPClientWithOAuthRedirect({
+      ...options,
+      registeredClient: {
+        ...options.registeredClient,
+        clientId: 'registered-2',
+      },
+    })
+    if (next.status === 'connected') {
+      await next.client.close()
+      throw new Error('Reused the previous client’s grant')
+    }
+    expect(new URL(next.authorizationUrl).searchParams.get('client_id')).toBe(
+      'registered-2',
+    )
+    expect(server.seen.tokenRequests).toHaveLength(1)
+  })
+
   it('throws when the MCP server uses another authorization server', async () => {
     const { server, options, stored } = await setup('https://other.example')
     await expect(

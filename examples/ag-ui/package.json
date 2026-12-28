@@ -32,7 +32,7 @@
     "concurrently": "^9.2.5",
     "dotenv": "^17.4.2",
     "tailwindcss": "^4.3.5",
-    "typescript": "5.9.3",
+    "typescript": "7.0.2",
     "vite": "^8.4.6"
   }
 }
