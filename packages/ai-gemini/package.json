@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-gemini",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Google Gemini adapter for TanStack AI chat, images, speech, audio generation, and structured outputs.",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -80,7 +80,7 @@
   "devDependencies": {
     "@tanstack/ai": "workspace:*",
     "@vitest/coverage-v8": "4.1.12",
-    "vite": "^8.4.0",
-    "zod": "^4.2.0"
+    "vite": "^8.4.6",
+    "zod": "^4.6.7"
   }
 }

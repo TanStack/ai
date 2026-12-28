@@ -191,6 +191,11 @@ The answer of your service prints in the terminal. Your adapter now works with `
 - If your service streams, yield one `TEXT_MESSAGE_CONTENT` for each piece. For tool calls, yield `TOOL_CALL_START`, `TOOL_CALL_ARGS`, and `TOOL_CALL_END`.
 - When a call sets `outputSchema`, `chat()` calls `structuredOutput()` with the JSON Schema.
 
+`chat()` sends some events for you:
+
+- `RUN_STARTED`: you can leave it out. Then `chat()` sends one before your first event.
+- `STEP_STARTED` and `STEP_FINISHED`: do not yield them. `chat()` puts each `chatStream()` call in a step, and it drops the step events of an adapter. Put the `finishReason` on `RUN_FINISHED`, and `chat()` copies it to `STEP_FINISHED`.
+
 The minimal adapter skips tools, system prompts, and images. A full adapter maps them the same way. For a full example, see the [OpenAI text adapter](https://github.com/TanStack/ai/blob/main/packages/ai-openai/src/adapters/text.ts).
 
 Adapters are split by capability. Implement only what your service supports:

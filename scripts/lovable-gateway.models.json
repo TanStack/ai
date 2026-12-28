@@ -153,6 +153,274 @@
   },
   {
     "premium_output_modalities": [],
+    "id": "anthropic/claude-fable-5-2",
+    "object": "model",
+    "created": 1797811200,
+    "released": 1794182400,
+    "expiration_date": null,
+    "deprecated": false,
+    "replaced_by": null,
+    "owned_by": "anthropic",
+    "name": "Claude Fable 5.2",
+    "description": "Anthropic's most capable model for demanding reasoning and long-horizon agentic work.",
+    "context_window": 1000000,
+    "max_tokens": 128000,
+    "knowledge": "2026-06",
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text",
+        "search"
+      ]
+    },
+    "supported_surfaces": [
+      "messages"
+    ],
+    "pricing": {
+      "cost_currency": "credits",
+      "input": {
+        "image": {
+          "billed_as": "text"
+        },
+        "text": {
+          "tiers": [
+            {
+              "cost": "0.000032",
+              "min": 0
+            }
+          ],
+          "cache_read": {
+            "tiers": [
+              {
+                "cost": "0.0000008",
+                "min": 0
+              }
+            ]
+          },
+          "cache_write": {
+            "tiers": [
+              {
+                "cost": "0.00004",
+                "min": 0
+              }
+            ]
+          },
+          "cache_write_1h": {
+            "tiers": [
+              {
+                "cost": "0.000064",
+                "min": 0
+              }
+            ]
+          }
+        }
+      },
+      "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
+        "text": {
+          "tiers": [
+            {
+              "cost": "0.00016",
+              "min": 0
+            }
+          ]
+        }
+      },
+      "service_tiers": {
+        "fast": {
+          "input": {
+            "image": {
+              "billed_as": "text"
+            },
+            "text": {
+              "tiers": [
+                {
+                  "cost": "0.000064",
+                  "min": 0
+                }
+              ],
+              "cache_read": {
+                "tiers": [
+                  {
+                    "cost": "0.0000016",
+                    "min": 0
+                  }
+                ]
+              },
+              "cache_write": {
+                "tiers": [
+                  {
+                    "cost": "0.00008",
+                    "min": 0
+                  }
+                ]
+              },
+              "cache_write_1h": {
+                "tiers": [
+                  {
+                    "cost": "0.000128",
+                    "min": 0
+                  }
+                ]
+              }
+            }
+          },
+          "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.04",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
+            "text": {
+              "tiers": [
+                {
+                  "cost": "0.00032",
+                  "min": 0
+                }
+              ]
+            }
+          }
+        },
+        "fast_us": {
+          "input": {
+            "image": {
+              "billed_as": "text"
+            },
+            "text": {
+              "tiers": [
+                {
+                  "cost": "0.0000704",
+                  "min": 0
+                }
+              ],
+              "cache_read": {
+                "tiers": [
+                  {
+                    "cost": "0.00000176",
+                    "min": 0
+                  }
+                ]
+              },
+              "cache_write": {
+                "tiers": [
+                  {
+                    "cost": "0.000088",
+                    "min": 0
+                  }
+                ]
+              },
+              "cache_write_1h": {
+                "tiers": [
+                  {
+                    "cost": "0.0001408",
+                    "min": 0
+                  }
+                ]
+              }
+            }
+          },
+          "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.04",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
+            "text": {
+              "tiers": [
+                {
+                  "cost": "0.000352",
+                  "min": 0
+                }
+              ]
+            }
+          }
+        },
+        "us": {
+          "input": {
+            "image": {
+              "billed_as": "text"
+            },
+            "text": {
+              "tiers": [
+                {
+                  "cost": "0.0000352",
+                  "min": 0
+                }
+              ],
+              "cache_read": {
+                "tiers": [
+                  {
+                    "cost": "0.00000088",
+                    "min": 0
+                  }
+                ]
+              },
+              "cache_write": {
+                "tiers": [
+                  {
+                    "cost": "0.000044",
+                    "min": 0
+                  }
+                ]
+              },
+              "cache_write_1h": {
+                "tiers": [
+                  {
+                    "cost": "0.0000704",
+                    "min": 0
+                  }
+                ]
+              }
+            }
+          },
+          "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.04",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
+            "text": {
+              "tiers": [
+                {
+                  "cost": "0.000176",
+                  "min": 0
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "data_retention": "provider_retained",
+    "data_retention_by_surface": {
+      "messages": "provider_retained"
+    }
+  },
+  {
+    "premium_output_modalities": [],
     "id": "anthropic/claude-haiku-5-5",
     "object": "model",
     "created": 1795651200,
@@ -891,6 +1159,158 @@
   },
   {
     "premium_output_modalities": [],
+    "id": "anthropic/claude-opus-5-6",
+    "object": "model",
+    "created": 1797897600,
+    "released": 1797811200,
+    "expiration_date": null,
+    "deprecated": false,
+    "replaced_by": null,
+    "owned_by": "anthropic",
+    "name": "Claude Opus 5.6",
+    "description": "Anthropic's model for long-running agentic coding and knowledge work.",
+    "context_window": 1000000,
+    "max_tokens": 128000,
+    "knowledge": "2026-10",
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text",
+        "search"
+      ]
+    },
+    "supported_surfaces": [
+      "messages"
+    ],
+    "pricing": {
+      "cost_currency": "credits",
+      "input": {
+        "image": {
+          "billed_as": "text"
+        },
+        "text": {
+          "tiers": [
+            {
+              "cost": "0.000016",
+              "min": 0
+            }
+          ],
+          "cache_read": {
+            "tiers": [
+              {
+                "cost": "0.0000008",
+                "min": 0
+              }
+            ]
+          },
+          "cache_write": {
+            "tiers": [
+              {
+                "cost": "0.00002",
+                "min": 0
+              }
+            ]
+          },
+          "cache_write_1h": {
+            "tiers": [
+              {
+                "cost": "0.000032",
+                "min": 0
+              }
+            ]
+          }
+        }
+      },
+      "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
+        "text": {
+          "tiers": [
+            {
+              "cost": "0.00008",
+              "min": 0
+            }
+          ]
+        }
+      },
+      "service_tiers": {
+        "us": {
+          "input": {
+            "image": {
+              "billed_as": "text"
+            },
+            "text": {
+              "tiers": [
+                {
+                  "cost": "0.0000176",
+                  "min": 0
+                }
+              ],
+              "cache_read": {
+                "tiers": [
+                  {
+                    "cost": "0.00000088",
+                    "min": 0
+                  }
+                ]
+              },
+              "cache_write": {
+                "tiers": [
+                  {
+                    "cost": "0.000022",
+                    "min": 0
+                  }
+                ]
+              },
+              "cache_write_1h": {
+                "tiers": [
+                  {
+                    "cost": "0.0000352",
+                    "min": 0
+                  }
+                ]
+              }
+            }
+          },
+          "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.04",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
+            "text": {
+              "tiers": [
+                {
+                  "cost": "0.000088",
+                  "min": 0
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "data_retention": "provider_retained",
+    "data_retention_by_surface": {
+      "messages": "provider_retained"
+    }
+  },
+  {
+    "premium_output_modalities": [],
     "id": "anthropic/claude-sonnet-5",
     "object": "model",
     "created": 1789344000,
@@ -1056,6 +1476,158 @@
     "context_window": 1000000,
     "max_tokens": 128000,
     "knowledge": "2026-06",
+    "modalities": {
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "text",
+        "search"
+      ]
+    },
+    "supported_surfaces": [
+      "messages"
+    ],
+    "pricing": {
+      "cost_currency": "credits",
+      "input": {
+        "image": {
+          "billed_as": "text"
+        },
+        "text": {
+          "tiers": [
+            {
+              "cost": "0.000008",
+              "min": 0
+            }
+          ],
+          "cache_read": {
+            "tiers": [
+              {
+                "cost": "0.0000004",
+                "min": 0
+              }
+            ]
+          },
+          "cache_write": {
+            "tiers": [
+              {
+                "cost": "0.00001",
+                "min": 0
+              }
+            ]
+          },
+          "cache_write_1h": {
+            "tiers": [
+              {
+                "cost": "0.000016",
+                "min": 0
+              }
+            ]
+          }
+        }
+      },
+      "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
+        "text": {
+          "tiers": [
+            {
+              "cost": "0.00004",
+              "min": 0
+            }
+          ]
+        }
+      },
+      "service_tiers": {
+        "us": {
+          "input": {
+            "image": {
+              "billed_as": "text"
+            },
+            "text": {
+              "tiers": [
+                {
+                  "cost": "0.0000088",
+                  "min": 0
+                }
+              ],
+              "cache_read": {
+                "tiers": [
+                  {
+                    "cost": "0.00000044",
+                    "min": 0
+                  }
+                ]
+              },
+              "cache_write": {
+                "tiers": [
+                  {
+                    "cost": "0.000011",
+                    "min": 0
+                  }
+                ]
+              },
+              "cache_write_1h": {
+                "tiers": [
+                  {
+                    "cost": "0.0000176",
+                    "min": 0
+                  }
+                ]
+              }
+            }
+          },
+          "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.04",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
+            "text": {
+              "tiers": [
+                {
+                  "cost": "0.000044",
+                  "min": 0
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "data_retention": "provider_retained",
+    "data_retention_by_surface": {
+      "messages": "provider_retained"
+    }
+  },
+  {
+    "premium_output_modalities": [],
+    "id": "anthropic/claude-sonnet-5-6",
+    "object": "model",
+    "created": 1797897600,
+    "released": 1797811200,
+    "expiration_date": null,
+    "deprecated": false,
+    "replaced_by": null,
+    "owned_by": "anthropic",
+    "name": "Claude Sonnet 5.6",
+    "description": "Anthropic's fast model for everyday coding, data analysis, and agentic tool use.",
+    "context_window": 1000000,
+    "max_tokens": 128000,
+    "knowledge": "2026-10",
     "modalities": {
       "input": [
         "text",
@@ -1457,7 +2029,8 @@
         "video"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -1503,6 +2076,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.056",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -1552,6 +2134,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.056",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {
@@ -1595,7 +2186,8 @@
       ],
       "output": [
         "text",
-        "image"
+        "image",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -1642,6 +2234,15 @@
             }
           ]
         },
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.056",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -1681,7 +2282,8 @@
       ],
       "output": [
         "text",
-        "image"
+        "image",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -1728,6 +2330,15 @@
             }
           ]
         },
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.056",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -1767,7 +2378,8 @@
         "video"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -1813,6 +2425,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.056",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -1862,6 +2483,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.056",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {
@@ -2042,7 +2672,8 @@
         "video"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -2108,6 +2739,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.056",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -2182,6 +2822,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.056",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {
@@ -2228,7 +2877,8 @@
         "video"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -2274,6 +2924,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.056",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -2323,6 +2982,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.056",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {
@@ -2427,7 +3095,8 @@
         "video"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -2473,6 +3142,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.056",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -2522,6 +3200,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.056",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {
@@ -2562,7 +3249,8 @@
         "video"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -2608,6 +3296,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.056",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -2657,6 +3354,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.056",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {
@@ -2803,7 +3509,8 @@
         "video"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -2849,6 +3556,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.056",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -2887,7 +3603,8 @@
         "video"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -2938,6 +3655,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.056",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -2976,7 +3702,8 @@
         "video"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -3027,6 +3754,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.056",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -3065,7 +3801,8 @@
         "video"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -3116,6 +3853,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.056",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -3129,6 +3875,86 @@
     "data_retention": "zero",
     "data_retention_by_surface": {
       "chat-completions": "zero"
+    }
+  },
+  {
+    "premium_output_modalities": [],
+    "id": "google/gemini-decision-2",
+    "object": "model",
+    "created": 1797379200,
+    "released": 1797292800,
+    "expiration_date": null,
+    "deprecated": false,
+    "replaced_by": null,
+    "owned_by": "google",
+    "name": "Gemini Decision 2 (Preview)",
+    "description": "Classify support calls, check PDFs against a rubric, or route requests without generating text. Send 1–1,000 yes/no, choice, or score questions with shared input to /v1/systemone. Use text or inline base64 images, audio, video, or PDFs (16 MiB total JSON including base64). Returns probabilities.",
+    "context_window": 262144,
+    "max_tokens": 0,
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "audio",
+        "video"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "supported_surfaces": [
+      "systemone"
+    ],
+    "pricing": {
+      "cost_currency": "credits",
+      "input": {
+        "audio": {
+          "tiers": [
+            {
+              "cost": "0.0000004",
+              "min": 0
+            }
+          ]
+        },
+        "image": {
+          "tiers": [
+            {
+              "cost": "0.0000004",
+              "min": 0
+            }
+          ]
+        },
+        "text": {
+          "tiers": [
+            {
+              "cost": "0.0000004",
+              "min": 0
+            }
+          ]
+        },
+        "video": {
+          "tiers": [
+            {
+              "cost": "0.0000004",
+              "min": 0
+            }
+          ]
+        }
+      },
+      "output": {
+        "text": {
+          "tiers": [
+            {
+              "cost": "0",
+              "min": 0
+            }
+          ]
+        }
+      }
+    },
+    "data_retention": "provider_retained",
+    "data_retention_by_surface": {
+      "systemone": "provider_retained"
     }
   },
   {
@@ -3246,6 +4072,170 @@
     "data_retention": "zero",
     "data_retention_by_surface": {
       "embeddings": "zero"
+    }
+  },
+  {
+    "premium_output_modalities": [],
+    "id": "google/gemini-helium",
+    "object": "model",
+    "created": 1797638400,
+    "released": 1797552000,
+    "expiration_date": null,
+    "deprecated": false,
+    "replaced_by": null,
+    "owned_by": "google",
+    "name": "Gemini Helium",
+    "description": "Fast Gemini model for high-volume coding, document work, and parallel subagent tasks.",
+    "context_window": 1048576,
+    "max_tokens": 65536,
+    "knowledge": "2026-03",
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "audio",
+        "video"
+      ],
+      "output": [
+        "text",
+        "search"
+      ]
+    },
+    "supported_surfaces": [
+      "chat-completions"
+    ],
+    "pricing": {
+      "cost_currency": "credits",
+      "input": {
+        "audio": {
+          "tiers": [
+            {
+              "cost": "0.000006",
+              "min": 0
+            }
+          ]
+        },
+        "image": {
+          "tiers": [
+            {
+              "cost": "0.000006",
+              "min": 0
+            }
+          ]
+        },
+        "text": {
+          "tiers": [
+            {
+              "cost": "0.000006",
+              "min": 0
+            }
+          ],
+          "cache_read": {
+            "tiers": [
+              {
+                "cost": "0.0000003",
+                "min": 0
+              }
+            ]
+          }
+        },
+        "video": {
+          "tiers": [
+            {
+              "cost": "0.000006",
+              "min": 0
+            }
+          ]
+        }
+      },
+      "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.056",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
+        "text": {
+          "tiers": [
+            {
+              "cost": "0.00003",
+              "min": 0
+            }
+          ]
+        }
+      },
+      "service_tiers": {
+        "priority": {
+          "input": {
+            "audio": {
+              "tiers": [
+                {
+                  "cost": "0.0000108",
+                  "min": 0
+                }
+              ]
+            },
+            "image": {
+              "tiers": [
+                {
+                  "cost": "0.0000108",
+                  "min": 0
+                }
+              ]
+            },
+            "text": {
+              "tiers": [
+                {
+                  "cost": "0.0000108",
+                  "min": 0
+                }
+              ],
+              "cache_read": {
+                "tiers": [
+                  {
+                    "cost": "0.00000054",
+                    "min": 0
+                  }
+                ]
+              }
+            },
+            "video": {
+              "tiers": [
+                {
+                  "cost": "0.0000108",
+                  "min": 0
+                }
+              ]
+            }
+          },
+          "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.056",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
+            "text": {
+              "tiers": [
+                {
+                  "cost": "0.000054",
+                  "min": 0
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "data_retention": "provider_retained",
+    "data_retention_by_surface": {
+      "chat-completions": "provider_retained"
     }
   },
   {
@@ -3739,7 +4729,8 @@
         "image"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -3770,6 +4761,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -3986,7 +4986,8 @@
         "image"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -4017,6 +5018,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -4050,6 +5060,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.04",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {
@@ -4089,7 +5108,8 @@
         "image"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -4130,6 +5150,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -4168,6 +5197,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.04",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {
@@ -4207,7 +5245,8 @@
         "image"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -4238,6 +5277,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -4271,6 +5319,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.04",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {
@@ -4310,7 +5367,8 @@
         "image"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -4341,6 +5399,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -4378,7 +5445,8 @@
         "image"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -4418,6 +5486,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -4461,7 +5538,8 @@
         "image"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -4502,6 +5580,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -4540,6 +5627,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.04",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {
@@ -4579,7 +5675,8 @@
         "image"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -4619,6 +5716,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -4660,7 +5766,8 @@
         "image"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -4701,6 +5808,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -4749,6 +5865,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.04",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {
@@ -4795,7 +5920,8 @@
         "image"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -4836,6 +5962,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -4884,6 +6019,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.04",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {
@@ -4928,7 +6072,8 @@
         "image"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -4969,6 +6114,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -5017,6 +6171,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.04",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {
@@ -5063,7 +6226,8 @@
         "image"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -5117,6 +6281,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -5178,6 +6351,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.04",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {
@@ -5222,7 +6404,8 @@
         "image"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -5263,6 +6446,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -5311,6 +6503,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.04",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {
@@ -5355,7 +6556,8 @@
         "image"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -5396,6 +6598,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -5444,6 +6655,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.04",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {
@@ -5488,7 +6708,8 @@
         "image"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -5542,6 +6763,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -5603,6 +6833,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.04",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {
@@ -5647,7 +6886,8 @@
         "image"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -5714,6 +6954,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -5788,6 +7037,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.04",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {
@@ -5832,7 +7090,8 @@
         "image"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -5899,6 +7158,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -5973,6 +7241,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.04",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {
@@ -6017,7 +7294,8 @@
         "image"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -6084,6 +7362,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -6158,6 +7445,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.04",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {
@@ -6202,7 +7498,8 @@
         "image"
       ],
       "output": [
-        "text"
+        "text",
+        "search"
       ]
     },
     "supported_surfaces": [
@@ -6269,6 +7566,15 @@
         }
       },
       "output": {
+        "search": {
+          "tiers": [
+            {
+              "cost": "0.04",
+              "min": 0
+            }
+          ],
+          "unit": "request"
+        },
         "text": {
           "tiers": [
             {
@@ -6343,6 +7649,15 @@
             }
           },
           "output": {
+            "search": {
+              "tiers": [
+                {
+                  "cost": "0.04",
+                  "min": 0
+                }
+              ],
+              "unit": "request"
+            },
             "text": {
               "tiers": [
                 {

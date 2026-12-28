@@ -240,4 +240,49 @@ describe('structured output records', () => {
       expect(result).toEqual({ entries: { first: { label: 'A' } } })
     },
   )
+
+  it.each([
+    ['chat-completions', chatCompletionsAdapter],
+    ['responses', responsesAdapter],
+  ] as const)(
+    'keeps a discriminated union strict and drops its strict nulls on %s',
+    async (api, makeAdapter) => {
+      const requests: Array<Record<string, any>> = []
+      const result = await chat({
+        threadId: 'thread-1',
+        adapter: makeAdapter(
+          requests,
+          '{"filters":[{"key":"stage","value":{"type":"LIST","values":["2"],"label":null}}]}',
+        ),
+        messages: [{ role: 'user', content: 'Return the filters' }],
+        outputSchema: z.object({
+          filters: z.record(
+            z.string(),
+            z.discriminatedUnion('type', [
+              z.object({
+                type: z.literal('LIST'),
+                values: z.array(z.string()),
+                label: z.string().optional(),
+              }),
+              z.object({ type: z.literal('TEXT'), value: z.string() }),
+            ]),
+          ),
+        }),
+      })
+
+      const request = requests[0]!
+      const format =
+        api === 'chat-completions'
+          ? request['response_format'].json_schema
+          : request['text'].format
+      expect(format.strict).toBe(true)
+      const value = wireSchema(request, api).properties.filters.items.properties
+        .value
+      expect(value.oneOf).toBeUndefined()
+      expect(value.anyOf).toHaveLength(2)
+      expect(result).toEqual({
+        filters: { stage: { type: 'LIST', values: ['2'] } },
+      })
+    },
+  )
 })

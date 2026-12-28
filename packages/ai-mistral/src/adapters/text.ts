@@ -548,8 +548,10 @@ export class MistralTextAdapter<
       )
     }
 
-    const rawText = response.choices[0]?.message?.content
-    const textContent = typeof rawText === 'string' ? rawText : ''
+    // With reasoning on, `content` is a list of thinking and text chunks.
+    const { text: textContent } = this.extractDeltaParts(
+      response.choices[0]?.message?.content,
+    )
 
     let parsed: unknown
     try {
@@ -1192,7 +1194,7 @@ export class MistralTextAdapter<
       | Array<{
           type: string
           text?: string
-          thinking?: Array<{ type: string; text?: string }>
+          thinking?: Array<{ type?: string; text?: string }>
         }>
       | null
       | undefined,

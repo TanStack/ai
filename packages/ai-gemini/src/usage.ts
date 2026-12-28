@@ -123,7 +123,12 @@ export function buildGeminiUsage(
 ): TokenUsage<GeminiProviderUsageDetails> | undefined {
   if (!usageMetadata) return undefined
 
-  const promptTokens = usageMetadata.promptTokenCount ?? 0
+  // Built-in tool results (URL context, Google Search) are fed back to the
+  // model as input and reported apart from promptTokenCount, but
+  // totalTokenCount includes them, so fold them into promptTokens.
+  const promptTokens =
+    (usageMetadata.promptTokenCount ?? 0) +
+    (usageMetadata.toolUsePromptTokenCount ?? 0)
   // Gemini reports thinking tokens apart from candidatesTokenCount but bills
   // them as output, so completionTokens includes them (reasoningTokens is the
   // detail of that total, as with OpenAI).

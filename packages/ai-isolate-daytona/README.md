@@ -100,7 +100,7 @@ Run the package checks once the implementation files are present:
 ```bash
 pnpm --filter @tanstack/ai-isolate-daytona test:lib
 pnpm --filter @tanstack/ai-isolate-daytona test:types
-pnpm --filter @tanstack/ai-isolate-daytona test:eslint
+pnpm --filter @tanstack/ai-isolate-daytona test:oxlint
 pnpm --filter @tanstack/ai-isolate-daytona build
 pnpm --filter @tanstack/ai-isolate-daytona test:build
 ```

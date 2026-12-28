@@ -53,6 +53,18 @@ const plan = {
 
 A later user message can also read that child text. The assistant message keeps the name and text of each child, so the next turn still has the notes.
 
+The parent model reads that message as the block of each child first. If main also wrote text on that message, a blank line and the text of main come after the blocks. UI messages and the AG-UI wire give the model the same text. For example, after a handoff:
+
+```text
+researcher:
+Squids have three hearts.
+
+writer:
+A squid pumps blue blood with three hearts.
+
+Squids have three hearts and blue blood.
+```
+
 ### Build the plan with `subagentRoute`
 
 `subagentRoute` makes one yes/no question for each agent and asks Jev for the order. Jev picks `parallel` when no agent must read text from another agent. The same topic is not a reason to wait. Jev picks `sequence` only when a later agent must read the earlier text, such as research notes and then a draft.
@@ -304,7 +316,7 @@ The middleware context of a child has these fields:
 
 When a resume answers an interrupt from an agent tool call, the middleware context of the parent has `childResumeIds`. These are the interrupt ids in `resume` that the child answers. The parent run does not answer them. When no child resumes, `childResumeIds` is `undefined`.
 
-On a routed turn where a child runs and main does not, the middleware of the parent does not run. Only `withPersistence` records that turn. A turn where main runs, including a handoff, runs the middleware of the parent as usual.
+On a routed turn where a child runs and main does not, main does not call the model. The middleware of the parent still runs `onStart` and `onFinish` for that turn. A turn where main runs, including a handoff, runs the middleware of the parent as usual.
 
 ### Count the usage of the children
 

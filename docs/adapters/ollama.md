@@ -157,7 +157,7 @@ console.log(result.embeddings[0]?.vector);
 
 - Pull the model first: `ollama pull nomic-embed-text`.
 - The known models get autocomplete: `nomic-embed-text`, `mxbai-embed-large`, `all-minilm`, `snowflake-arctic-embed`, `bge-m3`, and `embeddinggemma`. Any other model name works too.
-- Each model has a fixed output size, so the top-level `dimensions` option does not work.
+- Pass `dimensions` on `embed()` to truncate output vectors. If the value exceeds the model output size, Ollama returns an error.
 
 See the [Embeddings guide](../embeddings.md).
 

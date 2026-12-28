@@ -1,6 +1,6 @@
 // Run: node --import tsx/esm tests/computer-bench/settle.check.ts
 import assert from 'node:assert/strict'
-import { settle } from './settle'
+import { settleScreenshot as settle } from '@tanstack/ai-computer-use'
 
 const frame = (n: number) => new Uint8Array([n])
 // A screen that shows frame `n` from `at` ms after start.

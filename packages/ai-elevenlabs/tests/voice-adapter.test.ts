@@ -272,19 +272,22 @@ describe('elevenlabsVoiceDesign adapter', () => {
       })
     })
 
-    it('encodes a Blob', async () => {
-      designMock.mockResolvedValue(makePreviews())
-      const adapter = elevenlabsVoiceDesign('eleven_ttv_v3', { apiKey: 'k' })
+    it.each(['eleven_ttv_v4', 'eleven_ttv_v3'] as const)(
+      'encodes a Blob for %s',
+      async (model) => {
+        designMock.mockResolvedValue(makePreviews())
+        const adapter = elevenlabsVoiceDesign(model, { apiKey: 'k' })
 
-      await adapter.generateVoice({
-        model: 'eleven_ttv_v3',
-        prompt: 'A warm, gravelly narrator',
-        referenceAudio: new Blob([new Uint8Array([65, 66, 67])]),
-        logger: makeLogger(),
-      })
+        await adapter.generateVoice({
+          model,
+          prompt: 'A warm, gravelly narrator',
+          referenceAudio: new Blob([new Uint8Array([65, 66, 67])]),
+          logger: makeLogger(),
+        })
 
-      expect(designMock.mock.calls[0]![0].referenceAudioBase64).toBe('QUJD')
-    })
+        expect(designMock.mock.calls[0]![0].referenceAudioBase64).toBe('QUJD')
+      },
+    )
 
     it('rejects a data URL that is not base64', async () => {
       const adapter = elevenlabsVoiceDesign('eleven_ttv_v3', { apiKey: 'k' })
@@ -322,7 +325,9 @@ describe('elevenlabsVoiceDesign adapter', () => {
           referenceAudio: 'QUJD',
           logger: makeLogger(),
         }),
-      ).rejects.toThrow(/only accepts reference audio on eleven_ttv_v3/i)
+      ).rejects.toThrow(
+        /does not accept reference audio on eleven_multilingual_ttv_v2/i,
+      )
       expect(designMock).not.toHaveBeenCalled()
     })
   })

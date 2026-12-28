@@ -19,6 +19,13 @@ Save these three fields on the child run. `createOrResume` writes them on the fi
 
 A child that waits for an approval comes back with `status: 'suspended'`, and its interrupt stays pending. The reloaded client can answer it, and the next run continues that child.
 
+A tool call that waits for an approval comes back as `approval-requested`, with its `approval`. This is true for a call in the card of a child, and for a call of the parent itself.
+
+When a routed child fails, the run fails too. The reload then shows the same as the live chat:
+
+- The stored host message keeps `metadata.tanstack.stopReason: 'error'`.
+- A sibling that waited for an answer was stopped. Its card comes back with `status: 'error'` and the error `Stopped`, and with no `interruptIds`.
+
 A tool call can start a child. Then the card sits on the message with that tool call. `reconstructChat` finds the parent run with `listByThread`, so implement that method too.
 
 Put `withPersistence` on the parent `chat()` only. The parent stores the child runs. If a child also has `withPersistence`, it stores the same child a second time, and its interrupt records conflict with the records of the parent.
@@ -161,6 +168,12 @@ const streamingMiddleware = [
 ```
 
 A snapshot row keeps the call metadata of a finished message, such as `source` and `responseId`, and no other chunk metadata. If the run fails or aborts after a snapshot, the snapshot stays as its assistant message. Its `metadata.tanstack.stopReason` is `'error'` or `'aborted'`.
+
+### Times and ids in the saved transcript
+
+- Each assistant row has a `createdAt`: the time `chat()` gets the first output of the model call. This is a little after the call starts. `chat()` reads the server clock. `useChat` stamps a live message with the browser clock, so the two times can differ a little.
+- A reload keeps the stored ids. Assistant rows with the same id that come one after the other load as one message. If a row with another id comes between them, the later row loads as a message of its own.
+- A store that `chat()` did not write can repeat an id. The reload gives the later message the first free id after it: `<id>-2`, `<id>-3`, and so on.
 
 ### Structured output in the saved transcript
 

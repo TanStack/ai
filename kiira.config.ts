@@ -72,6 +72,7 @@ export default defineConfig({
     '@soniox/tanstack-ai-adapter': '^0.1.2',
     '@upstash/agentkit-tanstack-ai': '^0.5.1',
     '@upstash/blob': '^0.0.8',
+    '@ajsai47/tanstack-ai-claude-mem': '^0.1.2',
     '@fal-ai/client': '1.11.0-alpha.5',
     // Octane is a peer of @tanstack/ai-octane, not a root workspace dep.
     octane: '^0.1.17',

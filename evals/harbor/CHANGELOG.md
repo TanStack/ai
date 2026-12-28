@@ -1,5 +1,27 @@
 # @tanstack/ai-optimize-evals
 
+## 0.0.13
+
+### Patch Changes
+
+- Updated dependencies [[`38bee2e`](https://github.com/TanStack/ai/commit/38bee2ee559f24c8bc527b29d1b2725438acf08f), [`59066f1`](https://github.com/TanStack/ai/commit/59066f19b3551a0128ba7e0eab27528d301c202a), [`8dd05d3`](https://github.com/TanStack/ai/commit/8dd05d3623f974cbdb33b5b64ab200604ce7d5c6), [`f68cbf4`](https://github.com/TanStack/ai/commit/f68cbf4dd79e34748d6807341d0eaba604655160)]:
+  - @tanstack/ai-gemini@1.8.0
+  - @tanstack/ai-anthropic@1.4.2
+  - @tanstack/ai-code-mode@1.2.4
+  - @tanstack/ai-optimize@0.1.0
+
+## 0.0.12
+
+### Patch Changes
+
+- Updated dependencies [[`1350273`](https://github.com/TanStack/ai/commit/13502734b8269c27b364bdffc60033268af38005), [`6cb0d20`](https://github.com/TanStack/ai/commit/6cb0d205913cda94b7110b2509e70cb8944d8a56)]:
+  - @tanstack/ai@1.16.0
+  - @tanstack/ai-anthropic@1.4.1
+  - @tanstack/ai-code-mode@1.2.3
+  - @tanstack/ai-gemini@1.7.0
+  - @tanstack/ai-openai@1.5.0
+  - @tanstack/ai-optimize@0.1.0
+
 ## 0.0.11
 
 ### Patch Changes

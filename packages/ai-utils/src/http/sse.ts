@@ -75,8 +75,10 @@ export async function* parseSSE(response: Response, signal?: AbortSignal) {
       ended = done
       if (done || signal?.aborted) break
       let text = decoder.decode(value, { stream: true })
-      if (skipLeadingLF && text.startsWith('\n')) text = text.slice(1)
-      if (text) skipLeadingLF = false
+      if (skipLeadingLF && text.length > 0) {
+        skipLeadingLF = false
+        if (text.startsWith('\n')) text = text.slice(1)
+      }
       buffer += text
       let start = 0
       for (let i = scanned; i < buffer.length; i++) {
@@ -92,7 +94,7 @@ export async function* parseSSE(response: Response, signal?: AbortSignal) {
       if (start > 0) buffer = buffer.slice(start)
       scanned = buffer.length
     }
-    if (!ended) return
+    if (!ended || signal?.aborted) return
     const rest = buffer + decoder.decode()
     if (rest) readLine(rest)
     const last = readLine('')

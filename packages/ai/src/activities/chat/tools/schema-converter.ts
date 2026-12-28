@@ -432,6 +432,24 @@ function toTypedJsonSchema(
  * const result = convertSchemaToJsonSchema(rawSchema);
  * ```
  */
+const inputJsonSchemaCache = new WeakMap<object, JSONSchema>()
+const outputJsonSchemaCache = new WeakMap<object, JSONSchema>()
+const inputStructuredJsonSchemaCache = new WeakMap<object, JSONSchema>()
+const outputStructuredJsonSchemaCache = new WeakMap<object, JSONSchema>()
+const structuredOutputResultCache = new WeakMap<
+  object,
+  {
+    jsonSchema: JSONSchema | undefined
+    nullWideningMap: NullWideningMap | undefined
+  }
+>()
+
+function isWeakMapKey(value: unknown): value is object {
+  return (
+    (typeof value === 'object' && value !== null) || typeof value === 'function'
+  )
+}
+
 export function convertSchemaToJsonSchema(
   schema: SchemaInput | undefined,
   options: ConvertSchemaOptions = {},
@@ -451,11 +469,31 @@ export function convertSchemaToJsonSchema(
     return schema
   }
 
+  const resolvedIo = io ?? 'input'
+  const cache = forStructuredOutput
+    ? resolvedIo === 'output'
+      ? outputStructuredJsonSchemaCache
+      : inputStructuredJsonSchemaCache
+    : resolvedIo === 'output'
+      ? outputJsonSchemaCache
+      : inputJsonSchemaCache
+
+  if (isWeakMapKey(schema)) {
+    const cached = cache.get(schema)
+    if (cached !== undefined) return cached
+  }
+
   const base = toTypedJsonSchema(schema, io)
   // Non-object inputs can't be widened; surface them untouched.
   if (!base || typeof base !== 'object') return base
-  if (!forStructuredOutput) return base
-  return makeStructuredOutputCompatible(base, base.required || []).schema
+  const result = forStructuredOutput
+    ? makeStructuredOutputCompatible(base, base.required || []).schema
+    : base
+
+  if (isWeakMapKey(schema)) {
+    cache.set(schema, result)
+  }
+  return result
 }
 
 /**
@@ -473,6 +511,10 @@ export function convertSchemaForStructuredOutput(
   nullWideningMap: NullWideningMap | undefined
 } {
   if (!schema) return { jsonSchema: undefined, nullWideningMap: undefined }
+  if (isWeakMapKey(schema)) {
+    const cached = structuredOutputResultCache.get(schema)
+    if (cached !== undefined) return cached
+  }
   const base = toTypedJsonSchema(schema)
   if (!base || typeof base !== 'object') {
     return { jsonSchema: base, nullWideningMap: undefined }
@@ -481,7 +523,11 @@ export function convertSchemaForStructuredOutput(
     base,
     base.required || [],
   )
-  return { jsonSchema, nullWideningMap: nullWidening }
+  const result = { jsonSchema, nullWideningMap: nullWidening }
+  if (isWeakMapKey(schema)) {
+    structuredOutputResultCache.set(schema, result)
+  }
+  return result
 }
 
 /**

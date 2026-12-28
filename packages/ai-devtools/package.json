@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-devtools-core",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Core TanStack AI Devtools plugin for inspecting chat messages, tool calls, streams, and errors.",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -91,19 +91,18 @@
     "streaming"
   ],
   "dependencies": {
-    "@tanstack/ai": "workspace:^",
     "@tanstack/ai-event-client": "workspace:^",
     "@tanstack/devtools-ui": "^0.5.1",
     "@tanstack/devtools-utils": "^0.7.0",
-    "goober": "^2.1.18",
-    "solid-js": "^1.9.19"
+    "goober": "^2.2.0",
+    "solid-js": "^1.9.21"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "4.1.12",
     "jsdom": "^27.4.0",
     "tsup": "^8.5.1",
     "tsup-preset-solid": "^2.2.0",
-    "vite": "^8.4.0",
+    "vite": "^8.4.6",
     "vite-plugin-solid": "^2.11.17"
   }
 }

@@ -8,6 +8,7 @@ import {
   inlineSkill,
   withSkills,
 } from '@tanstack/ai-skills'
+import { skillDirectory } from '@tanstack/ai-skills/node'
 
 const DUMMY_KEY = 'sk-e2e-test-dummy-key'
 
@@ -22,7 +23,8 @@ const DUMMY_KEY = 'sk-e2e-test-dummy-key'
  *
  * `?provider=anthropic|openai` selects the family. `?mode=coexist` instead
  * combines `withSkills` with a hosted-skills `code_execution` tool to prove the
- * portable/native co-existence refusal fires.
+ * portable/native co-existence refusal fires. `?mode=directory` reads the skills
+ * from the `skills/` folder with `skillDirectory`.
  */
 
 const skillSource = inlineSkill({
@@ -136,6 +138,8 @@ export const Route = createFileRoute('/api/portable-skills-wire')({
         const provider = url.searchParams.get('provider') ?? 'anthropic'
         const mode = url.searchParams.get('mode') ?? 'portable'
         const isOpenai = provider === 'openai'
+        const source =
+          mode === 'directory' ? skillDirectory('./skills') : skillSource
 
         let capturedRequest: {
           headers: Record<string, string>
@@ -191,7 +195,7 @@ export const Route = createFileRoute('/api/portable-skills-wire')({
                   },
                 ),
               ]
-            : [createResourceTool(skillSource)]
+            : [createResourceTool(source)]
 
         try {
           for await (const _ of chat({
@@ -199,7 +203,7 @@ export const Route = createFileRoute('/api/portable-skills-wire')({
             ...createChatOptions({ adapter }),
             messages: [{ role: 'user', content: '[portable-skills-wire] go' }],
             tools: coexistTools,
-            middleware: [withSkills(skillSource)],
+            middleware: [withSkills(source)],
           })) {
             // Drain the stream.
           }

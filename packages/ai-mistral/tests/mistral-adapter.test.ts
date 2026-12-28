@@ -286,6 +286,41 @@ describe('Mistral adapters', () => {
       ).rejects.toThrow(/maximum token limit was reached/)
     })
 
+    it('parses structured output that follows a thinking chunk', async () => {
+      mockComplete.mockReset().mockResolvedValue({
+        choices: [
+          {
+            message: {
+              content: [
+                {
+                  type: 'thinking',
+                  thinking: [{ type: 'text', text: 'Not {"value":"this"}.' }],
+                },
+                { type: 'text', text: '{"value":' },
+                { type: 'text', text: '"ok"}' },
+              ],
+            },
+            finishReason: 'stop',
+          },
+        ],
+      })
+      const adapter = createMistralText('mistral-small-latest', 'test-api-key')
+
+      const result = await adapter.structuredOutput({
+        chatOptions: chatOpts({
+          model: 'mistral-small-latest',
+          messages: [{ role: 'user', content: 'Return structured output' }],
+        }),
+        outputSchema: {
+          type: 'object',
+          properties: { value: { type: 'string' } },
+        },
+      })
+
+      expect(result.data).toEqual({ value: 'ok' })
+      expect(result.rawText).toBe('{"value":"ok"}')
+    })
+
     it('throws if MISTRAL_API_KEY is not set when using mistralText', () => {
       vi.stubEnv('MISTRAL_API_KEY', '')
 

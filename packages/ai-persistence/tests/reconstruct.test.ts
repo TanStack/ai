@@ -235,6 +235,47 @@ describe('reconstructChat', () => {
     })
   })
 
+  it('shows a call that waits for an approval as live, and leaves a client call as it is', async () => {
+    const persistence = memoryPersistence()
+    const call = (id: string, name: string) => ({
+      id,
+      type: 'function' as const,
+      function: { name, arguments: '{}' },
+    })
+    await persistence.stores.messages.saveThread('t1', [
+      { id: 'u1', role: 'user', content: 'send an email' },
+      {
+        id: 'a1',
+        role: 'assistant',
+        content: null,
+        toolCalls: [call('call-1', 'sendEmail'), call('call-2', 'pickFile')],
+      },
+    ])
+    for (const interruptId of ['approval_call-1', 'client_tool_call-2']) {
+      await persistence.stores.interrupts.create({
+        interruptId,
+        runId: 'run-paused',
+        threadId: 't1',
+        requestedAt: 1000,
+        payload: { id: interruptId, reason: 'tool_call', message: 'Waits' },
+      })
+    }
+
+    const parsed = await hydrate(persistence, chatUrl())
+    const calls = parsed.messages
+      .flatMap((message) => message.parts)
+      .filter((part) => part.type === 'tool-call')
+    expect(calls).toEqual([
+      expect.objectContaining({
+        id: 'call-1',
+        state: 'approval-requested',
+        approval: { id: 'approval_call-1', needsApproval: true },
+      }),
+      expect.objectContaining({ id: 'call-2', state: 'input-complete' }),
+    ])
+    expect(calls[1]).not.toHaveProperty('approval')
+  })
+
   it('returns 403 when authorize returns false', async () => {
     const persistence = memoryPersistence()
     await persistence.stores.messages!.saveThread('t1', [

@@ -1839,6 +1839,35 @@ describe('after-turn check', () => {
     await mw.onFinish?.(ctx, finish)
   }
 
+  it('gives native compact the inputs of its own run', async () => {
+    const compact = vi.fn(async (_options: TextCompactOptions) => [
+      text('user', 'cut'),
+    ])
+    const mw = withCompaction({
+      maxTokens: 1000,
+      contextWindow: 100,
+      countTokens: 'usage',
+      durable: true,
+      native: { compact },
+    })
+    const configOf = (name: string): ChatMiddlewareConfig => ({
+      messages: covered(),
+      systemPrompts: [name],
+      tools: [{ name, description: name }],
+    })
+    // Two runs of one thread that overlap.
+    const first = durableContext([]).ctx
+    const second = durableContext([]).ctx
+    await mw.onConfig?.(first, configOf('first'))
+    await mw.onConfig?.(second, configOf('second'))
+    await finishTurn(mw, first, 110)
+
+    const { systemPrompts, tools } = configOf('first')
+    expect(compact).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ systemPrompts, tools }),
+    )
+  })
+
   it('compacts after a silent overflow, even with auto: false', async () => {
     const appended: Array<unknown> = []
     const onCompact = vi.fn()

@@ -1,5 +1,28 @@
 # @tanstack/ai-computer-use
 
+## 1.3.1
+
+### Patch Changes
+
+- Updated dependencies [[`995830b`](https://github.com/TanStack/ai/commit/995830b8636bb926f98823c7c8fc71a5aad76ee3), [`829b0ef`](https://github.com/TanStack/ai/commit/829b0ef5d7c2c6bc9607cfbbbcef9a9ef5c6caf3), [`cb1c380`](https://github.com/TanStack/ai/commit/cb1c380a87f09853e616e90ad5d2557e2b37684a)]:
+  - @tanstack/ai-harness@0.10.0
+
+## 1.3.0
+
+### Minor Changes
+
+- [#2528](https://github.com/TanStack/ai/pull/2528) [`1350273`](https://github.com/TanStack/ai/commit/13502734b8269c27b364bdffc60033268af38005) - Answer routine computer-use turns with your own fast code.
+  - `@tanstack/ai`: new `onBeforeModelCall` middleware hook. It runs before each model call. Return `{ text }` or `{ toolCalls }` to answer the call without the model. `chat()` sends the turn as the chunks of a model call, counts it as an iteration, and sets `metadata.tanstack.answeredBy` on its `RUN_FINISHED`.
+  - `@tanstack/ai-computer-use`: new `actionResolver` and `maxResolvedTurns` options on `createComputerUse`. The resolver gets the latest screenshot and returns one action, or `undefined` to let the model take the turn. After an action that changes the page, the model takes the next turn. Works with the OpenAI and Anthropic adapters.
+
+### Patch Changes
+
+- [#2527](https://github.com/TanStack/ai/pull/2527) [`d8f9bab`](https://github.com/TanStack/ai/commit/d8f9bab93fccde441f9b2267b351e83ab0217863) - A normal computer action now returns its screenshot 250 ms after the action. The default was 500 ms. If a page updates slowly or animates for a long time, set `screenshotDelay` in `createComputerUse`.
+
+- Updated dependencies [[`1350273`](https://github.com/TanStack/ai/commit/13502734b8269c27b364bdffc60033268af38005), [`6cb0d20`](https://github.com/TanStack/ai/commit/6cb0d205913cda94b7110b2509e70cb8944d8a56)]:
+  - @tanstack/ai@1.16.0
+  - @tanstack/ai-harness@0.9.0
+
 ## 1.2.0
 
 ### Minor Changes

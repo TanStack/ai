@@ -125,7 +125,9 @@ describe('boxdSandbox provider: create', () => {
       string,
       { command: Array<string>; env: Record<string, string> },
     ]
-    expect(mkdir.command[2]).toBe(`cd '/' && mkdir -p '/home/boxd/workspace'`)
+    expect(mkdir.command[2]).toBe(
+      `cd '/' || exit; mkdir -p '/home/boxd/workspace'`,
+    )
     expect(mkdir.env).toEqual({ TOKEN: 't' })
     expect(handle.id).toBe('vm-1')
     expect(handle.provider).toBe('boxd')
@@ -222,6 +224,22 @@ describe('boxdSandbox provider: resume', () => {
     expect(await boxdSandbox({ apiKey: 'k' }).resume({ id: 'nope' })).toBeNull()
   })
 
+  it('does not resume as null a machine boxd found in another region', async () => {
+    const error = new NotFoundError('VM not found', 5)
+    error.elsewhere = [{ region: 'nyc', name: 'n', orgId: null, id: 'vm-1' }]
+    machines.get.mockRejectedValue(error)
+    await expect(
+      boxdSandbox({ apiKey: 'k' }).resume({ id: 'vm-1' }),
+    ).rejects.toBe(error)
+    const noRegion = new NotFoundError('there is no region "xyz"', 5, {
+      reason: 'unknown_region',
+    })
+    machines.get.mockRejectedValue(noRegion)
+    await expect(
+      boxdSandbox({ apiKey: 'k' }).resume({ id: 'vm-1' }),
+    ).rejects.toBe(noRegion)
+  })
+
   it('rethrows a non-404 from resume instead of reporting gone', async () => {
     machines.get.mockRejectedValue(new Error('unavailable'))
     await expect(
@@ -289,6 +307,22 @@ describe('boxdSandbox provider: restoreSnapshot / destroy / config', () => {
     await expect(
       boxdSandbox({ apiKey: 'k' }).destroy({ id: 'vm-1' }),
     ).rejects.toThrow('permission denied')
+  })
+
+  it('destroy surfaces a not-found that may be a machine in another region', async () => {
+    const error = new NotFoundError('VM not found', 5)
+    error.elsewhere = [{ region: 'nyc', name: 'n', orgId: null, id: 'vm-1' }]
+    machines.delete.mockRejectedValueOnce(error)
+    await expect(
+      boxdSandbox({ apiKey: 'k' }).destroy({ id: 'vm-1' }),
+    ).rejects.toBe(error)
+    const noRegion = new NotFoundError('there is no region "xyz"', 5, {
+      reason: 'unknown_region',
+    })
+    machines.delete.mockRejectedValueOnce(noRegion)
+    await expect(
+      boxdSandbox({ apiKey: 'k' }).destroy({ id: 'vm-1' }),
+    ).rejects.toBe(noRegion)
   })
 
   it('forwards apiKey and baseUrl to the SDK and reads the org from BOXD_ORG', async () => {

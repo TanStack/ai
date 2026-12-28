@@ -195,6 +195,10 @@ export default async function globalSetup() {
     '/bedrock-converse-incomplete-stream',
     bedrockConverseIncompleteStreamMount(),
   )
+  mock.mount(
+    '/bedrock-converse-structured-overflow',
+    bedrockConverseStructuredOverflowMount(),
+  )
   mock.mount('/bedrock-converse-error', bedrockConverseErrorMount())
   mock.mount('/bedrock-rerank', bedrockRerankMount())
 
@@ -1286,22 +1290,35 @@ function ollamaEmbedMount(): Mountable {
       const bodyText = await readBody(req)
       let model = 'nomic-embed-text'
       let inputs: Array<string> = ['']
+      let dimensions: number | undefined
       try {
         const body = JSON.parse(bodyText) as {
           model?: string
           input?: string | Array<string>
+          dimensions?: number
         }
         if (body.model) model = body.model
         inputs = Array.isArray(body.input) ? body.input : [body.input ?? '']
+        if (
+          typeof body.dimensions === 'number' &&
+          Number.isInteger(body.dimensions) &&
+          body.dimensions > 0
+        ) {
+          dimensions = body.dimensions
+        }
       } catch {
         // Malformed body — respond with a single vector anyway.
       }
+      const vector =
+        dimensions !== undefined
+          ? EMBED_VECTOR.slice(0, dimensions)
+          : [...EMBED_VECTOR]
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/json')
       res.end(
         JSON.stringify({
           model,
-          embeddings: inputs.map(() => [...EMBED_VECTOR]),
+          embeddings: inputs.map(() => [...vector]),
           prompt_eval_count: inputs.length * 3,
         }),
       )
@@ -1942,7 +1959,11 @@ function elevenlabsVoiceMount(): Mountable {
             'Missing voice_description — the design endpoint requires a prompt.',
           )
         }
-        if (body.model_id !== 'eleven_ttv_v3') {
+        // The v4 test sends reference audio, so v4 must arrive with it.
+        const isV4WithReference =
+          body.model_id === 'eleven_ttv_v4' &&
+          body.reference_audio_base64 === 'QUJD'
+        if (body.model_id !== 'eleven_ttv_v3' && !isV4WithReference) {
           return rejectElevenLabsRequest(
             res,
             `Unexpected model_id: ${String(body.model_id)}.`,
@@ -3335,11 +3356,60 @@ function bedrockConverseIncompleteStreamMount(): Mountable {
 }
 
 /**
+ * Answers `POST /model/{modelId}/converse-stream` with a
+ * `model_context_window_exceeded` stopReason on a forced `structured_output`
+ * tool call.
+ */
+function bedrockConverseStructuredOverflowMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname) {
+      if (req.method !== 'POST') return false
+      if (/^\/model\/[^/]+\/converse-stream$/.test(pathname)) {
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
+        res.write(converseFrame('messageStart', { role: 'assistant' }))
+        res.write(
+          converseFrame('contentBlockStart', {
+            contentBlockIndex: 0,
+            start: {
+              toolUse: {
+                toolUseId: 'tooluse_overflow_1',
+                name: 'structured_output',
+              },
+            },
+          }),
+        )
+        res.write(
+          converseFrame('contentBlockDelta', {
+            contentBlockIndex: 0,
+            delta: { toolUse: { input: '{}' } },
+          }),
+        )
+        res.write(converseFrame('contentBlockStop', { contentBlockIndex: 0 }))
+        res.write(
+          converseFrame('messageStop', {
+            stopReason: 'model_context_window_exceeded',
+          }),
+        )
+        res.write(
+          converseFrame('metadata', {
+            usage: { inputTokens: 1000, outputTokens: 50, totalTokens: 1050 },
+          }),
+        )
+        res.end()
+        return true
+      }
+      return false
+    },
+  }
+}
+
+/**
  * Answers `POST /model/{modelId}/converse-stream` with a fixed Converse event
  * stream. The text block carries a JSON report of where the request placed
- * `cachePoint` blocks (tools, system, last message), and the trailing
- * `metadata` event carries cache read/write counters as Bedrock returns them
- * on a cache hit.
+ * `cachePoint` blocks (tools, system, last message) and of every message text
+ * block, and the trailing `metadata` event carries cache read/write counters as
+ * Bedrock returns them on a cache hit.
  */
 function bedrockConverseCacheMount(): Mountable {
   const endsWithCachePoint = (blocks: unknown): boolean => {
@@ -3371,6 +3441,11 @@ function bedrockConverseCacheMount(): Mountable {
         system: endsWithCachePoint(body.system),
         lastMessage: endsWithCachePoint(
           messages?.[messages.length - 1]?.content,
+        ),
+        texts: messages?.flatMap(({ content }) =>
+          Array.isArray(content)
+            ? content.flatMap((block) => asRecord(block)?.text ?? [])
+            : [],
         ),
       }
 

@@ -4,6 +4,7 @@ import { EventType, chat } from '@tanstack/ai'
 import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
 import type { AdapterYieldChunk, Tool } from '@tanstack/ai'
 import { GeminiTextInteractionsAdapter } from '../src/experimental/text-interactions/adapter'
+import { InteractionsApiError } from '../src/client/interactions'
 import {
   codeExecutionTool,
   fileSearchTool,
@@ -103,6 +104,21 @@ const structuredCompleteEvent = (events: Array<AdapterYieldChunk>) =>
 
 const runErrorEvent = (events: Array<AdapterYieldChunk>) =>
   events.find((event) => event.type === EventType.RUN_ERROR)
+
+/** The error the Interactions client throws for a 429 from Google. */
+const rateLimitError = () =>
+  new InteractionsApiError(
+    429,
+    {
+      error: {
+        code: 429,
+        message: 'Resource has been exhausted',
+        status: 'RESOURCE_EXHAUSTED',
+      },
+    },
+    undefined,
+    new Headers({ 'content-type': 'application/json' }),
+  )
 
 describe('GeminiTextInteractionsAdapter', () => {
   beforeEach(() => {
@@ -1336,6 +1352,48 @@ describe('GeminiTextInteractionsAdapter', () => {
     expect(err).toBeDefined()
     expect(err.message).toBe('boom')
     expect(err.code).toBe('500')
+  })
+
+  it('keeps the HTTP status of a failed request on RUN_ERROR', async () => {
+    mocks.interactionsCreateSpy.mockRejectedValueOnce(rateLimitError())
+
+    const chunks = await collectChunks(
+      createAdapter().chatStream({
+        threadId: 'thread-1',
+        model: 'gemini-2.5-flash',
+        messages: [{ role: 'user', content: 'hi' }],
+        logger: testLogger,
+      }),
+    )
+
+    const runError = runErrorEvent(chunks)
+    expect(runError).toMatchObject({
+      message: '429 Resource has been exhausted',
+      status: 429,
+    })
+    expect(runError).not.toHaveProperty('errorType')
+    expect(runError).not.toHaveProperty('requestId')
+  })
+
+  it('keeps the HTTP status of a failed structured stream request', async () => {
+    mocks.interactionsCreateSpy.mockRejectedValueOnce(rateLimitError())
+
+    const events = await collectChunks(
+      createAdapter().structuredOutputStream({
+        chatOptions: {
+          threadId: 'thread-1',
+          model: 'gemini-2.5-flash',
+          messages: [{ role: 'user', content: 'Give JSON' }],
+          logger: testLogger,
+        },
+        outputSchema: fooJsonSchema,
+      }),
+    )
+
+    expect(runErrorEvent(events)).toMatchObject({
+      code: 'provider-error',
+      status: 429,
+    })
   })
 
   it('structuredOutput parses JSON text from interaction.outputs', async () => {

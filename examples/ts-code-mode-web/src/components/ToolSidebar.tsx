@@ -8,6 +8,8 @@ import {
   Terminal,
   Wrench,
 } from 'lucide-react'
+import type { IsolateVM } from '@/lib/create-isolate-driver'
+export type { IsolateVM } from '@/lib/create-isolate-driver'
 
 // LLM Tools - tools the LLM can call directly
 export interface LLMTool {
@@ -16,8 +18,6 @@ export interface LLMTool {
 }
 
 // Isolate VM options
-export type IsolateVM = 'node' | 'quickjs' | 'quickjs-bun' | 'cloudflare'
-
 export interface IsolateVMOption {
   id: IsolateVM
   name: string
@@ -97,6 +97,15 @@ export const DEFAULT_ISOLATE_VM_OPTIONS: Array<IsolateVMOption> = [
     name: 'Node.js (isolated-vm)',
     description: 'V8 isolate with full Node.js API access',
     available: true,
+  },
+  {
+    id: 'psychoscript',
+    name: 'PsychoScript (experimental)',
+    description:
+      'Runs in the server process without a heap limit. A regular expression can block the server past the timeout.',
+    available:
+      import.meta.env.DEV ||
+      import.meta.env.VITE_CODE_MODE_DEFAULT_VM === 'psychoscript',
   },
   {
     id: 'quickjs',
@@ -474,6 +483,7 @@ export function IsolateVMSection({
       defaultOpen={defaultOpen}
     >
       <select
+        aria-label="Isolate VM"
         value={selectedVM}
         onChange={(e) => onVMChange(e.target.value as IsolateVM)}
         className="w-full rounded-lg border border-purple-500/30 bg-gray-900 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50"
@@ -485,11 +495,13 @@ export function IsolateVMSection({
             disabled={!option.available}
           >
             {option.name}
-            {!option.available ? ' (coming soon)' : ''}
+            {!option.available ? ' (disabled)' : ''}
           </option>
         ))}
       </select>
-      <p className="mt-2 text-xs text-gray-500">
+      <p
+        className={`mt-2 text-xs ${selectedVM === 'psychoscript' ? 'text-amber-300' : 'text-gray-500'}`}
+      >
         {options.find((o) => o.id === selectedVM)?.description}
       </p>
       {showBunFallbackWarning && (

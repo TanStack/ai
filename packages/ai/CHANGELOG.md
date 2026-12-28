@@ -1,5 +1,17 @@
 # @tanstack/ai
 
+## 1.16.0
+
+### Minor Changes
+
+- [#2528](https://github.com/TanStack/ai/pull/2528) [`1350273`](https://github.com/TanStack/ai/commit/13502734b8269c27b364bdffc60033268af38005) - Answer routine computer-use turns with your own fast code.
+  - `@tanstack/ai`: new `onBeforeModelCall` middleware hook. It runs before each model call. Return `{ text }` or `{ toolCalls }` to answer the call without the model. `chat()` sends the turn as the chunks of a model call, counts it as an iteration, and sets `metadata.tanstack.answeredBy` on its `RUN_FINISHED`.
+  - `@tanstack/ai-computer-use`: new `actionResolver` and `maxResolvedTurns` options on `createComputerUse`. The resolver gets the latest screenshot and returns one action, or `undefined` to let the model take the turn. After an action that changes the page, the model takes the next turn. Works with the OpenAI and Anthropic adapters.
+
+### Patch Changes
+
+- [#2535](https://github.com/TanStack/ai/pull/2535) [`6cb0d20`](https://github.com/TanStack/ai/commit/6cb0d205913cda94b7110b2509e70cb8944d8a56) - `createHarnessMcpServer`: `tool_<name>` now answers with the output of the tool, not the state of its turn. A tool that throws answers with `isError` and its error text. `tool_<name>` also keeps the `metadata` (annotations) and the `outputSchema` of its tool. `@tanstack/ai` exports `parseToolOutput`.
+
 ## 1.15.0
 
 ### Minor Changes

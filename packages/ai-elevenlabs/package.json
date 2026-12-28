@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-elevenlabs",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "ElevenLabs adapter for TanStack AI realtime voice, text-to-speech, transcription, music, and sound effects.",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -64,8 +64,8 @@
     "test:types": "tsc"
   },
   "dependencies": {
-    "@elevenlabs/client": "^1.25.0",
-    "@elevenlabs/elevenlabs-js": "^2.68.0",
+    "@elevenlabs/client": "^1.45.0",
+    "@elevenlabs/elevenlabs-js": "^2.86.0",
     "@tanstack/ai-utils": "workspace:^"
   },
   "peerDependencies": {

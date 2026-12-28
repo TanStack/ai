@@ -219,6 +219,7 @@ describe.each([
   ['NDJSON', toHttpStream],
 ] as const)('%s response backpressure', (_format, encode) => {
   it('pauses the source while the response is not being read', async () => {
+    const largeDelta = 'x'.repeat(64 * 1024)
     let produced = 0
     let cleanedUp = false
     async function* source(): AsyncGenerator<StreamChunk> {
@@ -229,7 +230,7 @@ describe.each([
             type: EventType.TEXT_MESSAGE_CONTENT,
             messageId: 'msg-1',
             timestamp: Date.now(),
-            delta: String(i),
+            delta: `${i}:${largeDelta}`,
           }
         }
       } finally {
@@ -252,13 +253,14 @@ describe.each([
   })
 
   it('delivers a source error after a slow reader resumes', async () => {
+    const largeDelta = 'x'.repeat(64 * 1024)
     let reachedError = false
     async function* source(): AsyncGenerator<StreamChunk> {
       yield {
         type: EventType.TEXT_MESSAGE_CONTENT,
         messageId: 'msg-1',
         timestamp: Date.now(),
-        delta: 'first',
+        delta: largeDelta,
       }
       reachedError = true
       throw new Error('source failed')

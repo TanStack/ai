@@ -17,6 +17,82 @@ const EFFORT_OFF_HIGH = {
   budget: false,
 } as const
 
+const MISTRAL_5_0_FLASH = {
+  name: 'mistral-5-0-flash',
+  context_window: 1_048_576,
+  max_completion_tokens: 256_000,
+  supports: {
+    input: ['text', 'image'],
+    output: ['text'],
+    endpoints: ['chat'],
+    features: [
+      'streaming',
+      'tools',
+      'json_object',
+      'json_schema',
+      'reasoning',
+      'vision',
+    ],
+  },
+} as const satisfies ModelMeta<MistralTextProviderOptions>
+
+const MISTRAL_5_0_NANO = {
+  name: 'mistral-5-0-nano',
+  context_window: 1_048_576,
+  max_completion_tokens: 256_000,
+  supports: {
+    input: ['text', 'image'],
+    output: ['text'],
+    endpoints: ['chat'],
+    features: [
+      'streaming',
+      'tools',
+      'json_object',
+      'json_schema',
+      'reasoning',
+      'vision',
+    ],
+  },
+} as const satisfies ModelMeta<MistralTextProviderOptions>
+
+const MISTRAL_5_FLASH = {
+  name: 'mistral-5-flash',
+  context_window: 1_048_576,
+  max_completion_tokens: 256_000,
+  supports: {
+    input: ['text', 'image'],
+    output: ['text'],
+    endpoints: ['chat'],
+    features: [
+      'streaming',
+      'tools',
+      'json_object',
+      'json_schema',
+      'reasoning',
+      'vision',
+    ],
+  },
+} as const satisfies ModelMeta<MistralTextProviderOptions>
+
+const MISTRAL_5_NANO = {
+  name: 'mistral-5-nano',
+  context_window: 1_048_576,
+  max_completion_tokens: 256_000,
+  supports: {
+    input: ['text', 'image'],
+    output: ['text'],
+    endpoints: ['chat'],
+    features: [
+      'streaming',
+      'tools',
+      'json_object',
+      'json_schema',
+      'reasoning',
+      'vision',
+    ],
+  },
+} as const satisfies ModelMeta<MistralTextProviderOptions>
+
 /** Provider options for vision-capable Mistral models. */
 export type MistralVisionProviderOptions = MistralTextProviderOptions
 
@@ -193,6 +269,10 @@ const CODESTRAL_2 = {
  * All supported Mistral chat model identifiers.
  */
 export const MISTRAL_CHAT_MODELS = [
+  MISTRAL_5_0_FLASH.name,
+  MISTRAL_5_0_NANO.name,
+  MISTRAL_5_FLASH.name,
+  MISTRAL_5_NANO.name,
   MISTRAL_LARGE_LATEST.name,
   MISTRAL_MEDIUM_LATEST.name,
   MISTRAL_SMALL_LATEST.name,
@@ -237,6 +317,10 @@ export type MistralModelInputModalitiesByName = {
   [MISTRAL_MEDIUM_3.name]: typeof MISTRAL_MEDIUM_3.supports.input
   [MISTRAL_SMALL_2503.name]: typeof MISTRAL_SMALL_2503.supports.input
   [CODESTRAL_2.name]: typeof CODESTRAL_2.supports.input
+  [MISTRAL_5_0_FLASH.name]: typeof MISTRAL_5_0_FLASH.supports.input
+  [MISTRAL_5_0_NANO.name]: typeof MISTRAL_5_0_NANO.supports.input
+  [MISTRAL_5_FLASH.name]: typeof MISTRAL_5_FLASH.supports.input
+  [MISTRAL_5_NANO.name]: typeof MISTRAL_5_NANO.supports.input
 }
 
 /**
@@ -258,6 +342,10 @@ export const MISTRAL_MODEL_INPUT_MODALITIES: Readonly<
   [MISTRAL_MEDIUM_3.name]: MISTRAL_MEDIUM_3.supports.input,
   [MISTRAL_SMALL_2503.name]: MISTRAL_SMALL_2503.supports.input,
   [CODESTRAL_2.name]: CODESTRAL_2.supports.input,
+  [MISTRAL_5_0_FLASH.name]: MISTRAL_5_0_FLASH.supports.input,
+  [MISTRAL_5_0_NANO.name]: MISTRAL_5_0_NANO.supports.input,
+  [MISTRAL_5_FLASH.name]: MISTRAL_5_FLASH.supports.input,
+  [MISTRAL_5_NANO.name]: MISTRAL_5_NANO.supports.input,
 } satisfies MistralModelInputModalitiesByName
 
 /**
@@ -275,6 +363,10 @@ export type MistralChatModelProviderOptionsByName = {
   [MISTRAL_MEDIUM_3.name]: MistralVisionProviderOptions
   [MISTRAL_SMALL_2503.name]: MistralVisionProviderOptions
   [CODESTRAL_2.name]: MistralTextProviderOptions
+  [MISTRAL_5_0_FLASH.name]: MistralTextProviderOptions
+  [MISTRAL_5_0_NANO.name]: MistralTextProviderOptions
+  [MISTRAL_5_FLASH.name]: MistralTextProviderOptions
+  [MISTRAL_5_NANO.name]: MistralTextProviderOptions
 }
 
 /**
