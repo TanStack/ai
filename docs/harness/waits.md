@@ -127,7 +127,9 @@ Both are inputs. An answer that reaches another instance waits in the log until 
 
 Call `view.cancel()` to end the whole answer. To skip one tool and let the model answer, decline its approval.
 
-The view automatically sends any [client tool results](./custom-ui#run-a-tool-in-the-browser) it already has. If a result fails the tool's output schema, the session records an error for that tool and keeps the other results.
+The view automatically sends any [client tool results](./custom-ui#run-a-tool-in-the-browser) it already has. If validation fails, the session records an error for that tool and keeps the other results.
+
+For client tools from a [plugin with `lifetime: 'turn'`](./plugins#clean-up-resources), Stop uses the JSON Schema saved with the wait. This schema can omit custom checks such as Zod's `.refine()`. Stop can then accept a result that `resolve` rejects.
 
 For a wait with `turn: true`, call `session.cancel({ operationId: wait.runId })` on the server or `client.cancel({ operationId: wait.runId })` in the browser. Without an id, `cancel()` only stops a running turn.
 
