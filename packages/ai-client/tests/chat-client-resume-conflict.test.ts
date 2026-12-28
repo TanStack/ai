@@ -52,7 +52,10 @@ const answered: ChatHydrationResult = {
 }
 
 /** A client whose resume loses to another client on the same thread. */
-function losingClient(retryable = true) {
+function losingClient(
+  retryable = true,
+  firstConflictRead?: ChatHydrationResult,
+) {
   const server = { state: waiting, hydrates: 0, sends: 0 }
   const execute = vi.fn(async () => ({ accountId: 'account-1' }))
   const connection: ResumableConnectConnectionAdapter = {
@@ -101,7 +104,12 @@ function losingClient(retryable = true) {
     async *joinRun() {},
     hydrate: () => {
       server.hydrates++
-      return Promise.resolve(server.state)
+      if (server.hydrates === 2 && firstConflictRead) server.state = answered
+      return Promise.resolve(
+        server.hydrates === 2 && firstConflictRead
+          ? firstConflictRead
+          : server.state,
+      )
     },
   }
   const onHydratingChange = vi.fn()
@@ -162,6 +170,26 @@ describe('resume conflict with another client', () => {
     await client.sendMessage('Continue')
     expect(server.sends).toBe(1)
     expect(execute).toHaveBeenCalledTimes(1)
+    client.dispose()
+  })
+
+  it('rechecks a stale transcript when the winning run settles between reads', async () => {
+    const { client, execute, server } = losingClient(true, {
+      ...answered,
+      messages: [question],
+    })
+    client.attach()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(server.hydrates).toBe(3)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(client.getMessages().map((message) => message.id)).toEqual([
+      'u1',
+      'a1',
+    ])
+    expect(client.getError()).toBeUndefined()
+    expect(execute).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(30000)
+    expect(server.hydrates).toBe(3)
     client.dispose()
   })
 

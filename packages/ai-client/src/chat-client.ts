@@ -1752,6 +1752,19 @@ export class ChatClient<
       let current: boolean
       try {
         result = await hydrate(this.threadId, hydrateOptions)
+        // The winner can commit between reading the transcript and reading
+        // the pending batch. Confirm an idle snapshot once before applying it.
+        if (
+          conflict &&
+          result.activeRun === null &&
+          result.interrupts === null &&
+          isCurrent() &&
+          this.tailing &&
+          !this.disposed &&
+          !this.abortController
+        ) {
+          result = await hydrate(this.threadId, hydrateOptions)
+        }
       } catch (cause) {
         // Same staleness guard as the success path below: a failure from an
         // older attempt must not touch the state of a newer one.
