@@ -24,12 +24,16 @@ function webHeaders(req: IncomingMessage) {
  * - The code `code-1` gives `access-1` and `refresh-1`.
  * - The code `code-2` gives only `access-1` (no refresh token, expiry, or scope).
  * - The refresh token `refresh-1` gives `access-2` (and no new refresh token).
+ * - With `rotateRefreshTokens`, each refresh token works one time: `refresh-1`
+ *   gives `access-2` and `refresh-2`, and so on.
  * - `revoke(token)` makes the MCP endpoint refuse a token.
  */
 export async function startProtectedServer(
   options: {
     /** Advertise that callbacks carry `iss` (RFC 9207), as Linear does. */
     issParameter?: boolean
+    /** Give a new refresh token with each refresh, and refuse the old one. */
+    rotateRefreshTokens?: boolean
     /** Advertise that a client ID can be the URL of a metadata document. */
     clientMetadataDocument?: boolean
   } = {},
@@ -39,6 +43,8 @@ export async function startProtectedServer(
     tokenRequests: [] as Array<URLSearchParams>,
   }
   const valid = new Set(['access-1'])
+  /** The number of the refresh token that works, with `rotateRefreshTokens`. */
+  let current = 1
   let base = ''
   const readBody = async (req: IncomingMessage) => {
     const chunks: Array<Buffer> = []
@@ -101,6 +107,21 @@ export async function startProtectedServer(
           form.get('code') === 'code-2'
         ) {
           return json(200, { access_token: 'access-1', token_type: 'Bearer' })
+        }
+        if (
+          options.rotateRefreshTokens &&
+          form.get('grant_type') === 'refresh_token'
+        ) {
+          if (form.get('refresh_token') !== `refresh-${current}`) {
+            return json(400, { error: 'invalid_grant' })
+          }
+          current++
+          valid.add(`access-${current}`)
+          return json(200, {
+            access_token: `access-${current}`,
+            refresh_token: `refresh-${current}`,
+            token_type: 'Bearer',
+          })
         }
         if (
           form.get('grant_type') === 'refresh_token' &&

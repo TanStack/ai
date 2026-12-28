@@ -111,6 +111,8 @@ const client = await finishMCPOAuthRedirect({
 
 Pass `code` alone only when the authorization server omits `iss`.
 
+If the server refuses the saved tokens, the helper returns a redirect and keeps the old tokens in your store. The new sign-in replaces them. Call `tokenStore.clear()` when the user signs out.
+
 Pass `connection: 'keep-alive'` on `chat({ mcp })` when you reuse the client across requests.
 
 #### Client ID metadata document
