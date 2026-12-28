@@ -45,7 +45,11 @@ export const Route = createFileRoute('/api/subagent-brief')({
         const abortController = new AbortController()
         const params = await chatParamsFromRequestBody(await request.json())
         const domain = params.forwardedProps.searchDomain
-        if (domain !== undefined && !canSearch(getRequestIP())) {
+        if (
+          domain !== undefined &&
+          (request.headers.get('origin') !== new URL(request.url).origin ||
+            !canSearch(getRequestIP()))
+        ) {
           return new Response(searchErrors[403], { status: 403 })
         }
         const last = params.messages.at(-1)

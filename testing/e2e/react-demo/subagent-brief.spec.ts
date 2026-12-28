@@ -54,8 +54,10 @@ test('searches only on the send where the reader supplied a site', async ({
 
 test('rejects a site URL before calling either service', async ({
   request,
+  baseURL,
 }) => {
   const response = await request.post('/api/subagent-brief', {
+    headers: { Origin: baseURL ?? '' },
     data: {
       runId: 'site-check',
       threadId: 'sea',
@@ -67,6 +69,23 @@ test('rejects a site URL before calling either service', async ({
   })
   expect(response.status()).toBe(400)
   expect(await response.text()).toContain('Enter a domain')
+})
+
+test('rejects cross-origin JSON searches with a valid site', async ({
+  request,
+}) => {
+  const response = await request.post('/api/subagent-brief', {
+    headers: { Origin: 'https://other.example.org' },
+    data: {
+      runId: 'site-origin',
+      threadId: 'sea',
+      tools: [],
+      context: [],
+      forwardedProps: { searchDomain: 'example.org' },
+      messages: [{ id: 'm1', role: 'user', content: 'Squid hearts' }],
+    },
+  })
+  expect(response.status()).toBe(403)
 })
 
 test('rejects cross-origin site searches before validation', async ({

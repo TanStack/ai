@@ -708,7 +708,7 @@ Try the [React chat example](https://github.com/TanStack/ai/tree/main/examples/t
 5. Send the question `How many hearts does an octopus have?`
 
 > [!WARNING]
-> Site search uses the credits of the server account. It accepts only local requests in development. Do not share the development server through a proxy or tunnel. Production builds disable site search.
+> Site search uses the credits of the server account. In development, it accepts only local requests with an `Origin` header that matches the demo's origin. Do not share the development server through a proxy or tunnel. Production builds disable site search.
 
 [Context.dev](https://docs.context.dev/search/web) receives your question and site for one English search. Keep private details out of the question. Pricing: 1 credit per 10 web results, +1 with highlights. The example requests five results without highlights.
 
