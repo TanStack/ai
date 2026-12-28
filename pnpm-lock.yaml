@@ -8,6 +8,9 @@ overrides:
   abbrev: ^5.0.0
   '@inquirer/type': 4.2.0
   '@kubb/core': 5.20.2
+  '@kubb/kit': 5.16.1
+  '@kubb/plugin-zod': 5.8.2
+  '@kubb/renderer-jsx': 5.16.1
 
 packageExtensionsChecksum: sha256-Yvb1LUsmRyUMOuuPZZuw8x2NsB9CxcCil6Wr/znTDRs=
 
@@ -32,13 +35,13 @@ importers:
         version: 10.6.0
       '@kubb/plugin-client':
         specifier: 5.10.0
-        version: 5.10.0(@kubb/ast@5.44.0)(@kubb/parser-ts@5.16.1)(@typescript/typescript6@6.0.2)(typescript@7.0.2)(zod@4.6.7)
+        version: 5.10.0(@kubb/parser-ts@5.16.1)(@typescript/typescript6@6.0.2)(typescript@7.0.2)(zod@4.6.7)
       '@kubb/plugin-fetch':
         specifier: 5.13.0
-        version: 5.13.0(@kubb/ast@5.44.0)(@kubb/parser-ts@5.16.1)(@typescript/typescript6@6.0.2)(typescript@7.0.2)(zod@4.6.7)
+        version: 5.13.0(@kubb/parser-ts@5.16.1)(@typescript/typescript6@6.0.2)(typescript@7.0.2)(zod@4.6.7)
       '@kubb/plugin-ts':
         specifier: 5.4.1
-        version: 5.4.1(@kubb/ast@5.44.0)(@kubb/parser-ts@5.16.1)(@typescript/typescript6@6.0.2)(typescript@7.0.2)
+        version: 5.4.1(@kubb/parser-ts@5.16.1)(@typescript/typescript6@6.0.2)(typescript@7.0.2)
       '@modelschemas/client':
         specifier: ^0.2.8
         version: 0.2.8
@@ -8006,10 +8009,6 @@ packages:
     resolution: {integrity: sha512-EVF7Z6s7omz0W9qHdF+VZBrAEygBBuE1RfNewRXXcdxp5Katgr/6ynkEP1+Id9U3ibqEP5dWJrW4YbSuQLur3w==}
     engines: {node: '>=22.22'}
 
-  '@kubb/kit@5.44.0':
-    resolution: {integrity: sha512-HY/A0vOxmKRvtFR1IlAeyg9FFk1A9ekh23jabxNzA25UMTBVzjYkY7GhiExHDvjOM/jxbd+m/vS4A4ikS4ArNA==}
-    engines: {node: '>=22.22'}
-
   '@kubb/mcp@5.16.1':
     resolution: {integrity: sha512-jw5G8fHkl6JuO06ZqwrCsvFFDh90zYRKwvJU9PbeeVkXoZIPyRAyaAqNRVc7HwzLTO1V26MuBdATChfeZxPk4g==}
     engines: {node: '>=22.22'}
@@ -8052,8 +8051,8 @@ packages:
       typescript:
         optional: true
 
-  '@kubb/plugin-zod@5.14.4':
-    resolution: {integrity: sha512-9CUK+LGCIx36TZJL0MaiuS+xWup5NRyYVOK6oA/3eGKTiq38d372PQ3hKRqOkFiyDhtH6FAH5+my+Bl0i8p2uw==}
+  '@kubb/plugin-zod@5.8.2':
+    resolution: {integrity: sha512-M0rq4cPx+oxRZOUSFqU27M/qRJX8kDI50O+R/jstwG9qudbEgoV9Fg6C7qTva6suxO2ZPBiLDCT5WVeuiqDaKA==}
     engines: {node: '>=22.22'}
     peerDependencies:
       zod: ^4.0.0
@@ -8064,12 +8063,6 @@ packages:
   '@kubb/renderer-jsx@5.16.1':
     resolution: {integrity: sha512-71+QSb9zHidbcjgs2QgjEu2oC77NlKeS8gLTxA287wvVASptBdsOqCpVpTVxbYTIMVFNpJT7fz7BZUtGTgVF0w==}
     engines: {node: '>=22.22'}
-
-  '@kubb/renderer-jsx@5.44.0':
-    resolution: {integrity: sha512-X2JGAPtNlrGJVGybDLacMJodXXUWTVL2xVayaE+AeGib4CyJIWYQlvMceLw8YC/8Gqn8HArOI5cq12hWps2Oaw==}
-    engines: {node: '>=22.22'}
-    peerDependencies:
-      '@kubb/ast': ^5.44.0
 
   '@kubb/studio@5.16.1':
     resolution: {integrity: sha512-XBb56K7BO1Hs0zBXNSdp/oFVUJVRtbk3vH9dAWW+sUfrYzYeB4xUdxcsZZV1kEBYUUaTrIBKbYCDX6IY3EIYXg==}
@@ -24974,12 +24967,6 @@ snapshots:
       '@kubb/ast': 5.44.0
       '@kubb/core': 5.20.2
 
-  '@kubb/kit@5.44.0':
-    dependencies:
-      '@kubb/ast': 5.44.0
-      '@kubb/core': 5.20.2
-      '@kubb/renderer-jsx': 5.44.0(@kubb/ast@5.44.0)
-
   '@kubb/mcp@5.16.1(@kubb/renderer-jsx@5.16.1)(openapi-types@13.1.1)(typescript@7.0.2)':
     dependencies:
       '@kubb/adapter-oas': 5.16.1(openapi-types@13.1.1)
@@ -25010,59 +24997,49 @@ snapshots:
     dependencies:
       '@kubb/kit': 5.16.1
 
-  '@kubb/plugin-client@5.10.0(@kubb/ast@5.44.0)(@kubb/parser-ts@5.16.1)(@typescript/typescript6@6.0.2)(typescript@7.0.2)(zod@4.6.7)':
+  '@kubb/plugin-client@5.10.0(@kubb/parser-ts@5.16.1)(@typescript/typescript6@6.0.2)(typescript@7.0.2)(zod@4.6.7)':
     dependencies:
-      '@kubb/kit': 5.44.0
-      '@kubb/plugin-ts': 5.4.1(@kubb/ast@5.44.0)(@kubb/parser-ts@5.16.1)(@typescript/typescript6@6.0.2)(typescript@7.0.2)
-      '@kubb/plugin-zod': 5.14.4(zod@4.6.7)
-      '@kubb/renderer-jsx': 5.44.0(@kubb/ast@5.44.0)
+      '@kubb/kit': 5.16.1
+      '@kubb/plugin-ts': 5.4.1(@kubb/parser-ts@5.16.1)(@typescript/typescript6@6.0.2)(typescript@7.0.2)
+      '@kubb/plugin-zod': 5.8.2(zod@4.6.7)
+      '@kubb/renderer-jsx': 5.16.1
     transitivePeerDependencies:
-      - '@kubb/ast'
       - '@kubb/parser-ts'
       - '@typescript/typescript6'
       - typescript
       - zod
 
-  '@kubb/plugin-fetch@5.13.0(@kubb/ast@5.44.0)(@kubb/parser-ts@5.16.1)(@typescript/typescript6@6.0.2)(typescript@7.0.2)(zod@4.6.7)':
+  '@kubb/plugin-fetch@5.13.0(@kubb/parser-ts@5.16.1)(@typescript/typescript6@6.0.2)(typescript@7.0.2)(zod@4.6.7)':
     dependencies:
-      '@kubb/kit': 5.44.0
-      '@kubb/plugin-client': 5.10.0(@kubb/ast@5.44.0)(@kubb/parser-ts@5.16.1)(@typescript/typescript6@6.0.2)(typescript@7.0.2)(zod@4.6.7)
-      '@kubb/plugin-ts': 5.4.1(@kubb/ast@5.44.0)(@kubb/parser-ts@5.16.1)(@typescript/typescript6@6.0.2)(typescript@7.0.2)
-      '@kubb/plugin-zod': 5.14.4(zod@4.6.7)
-      '@kubb/renderer-jsx': 5.44.0(@kubb/ast@5.44.0)
+      '@kubb/kit': 5.16.1
+      '@kubb/plugin-client': 5.10.0(@kubb/parser-ts@5.16.1)(@typescript/typescript6@6.0.2)(typescript@7.0.2)(zod@4.6.7)
+      '@kubb/plugin-ts': 5.4.1(@kubb/parser-ts@5.16.1)(@typescript/typescript6@6.0.2)(typescript@7.0.2)
+      '@kubb/plugin-zod': 5.8.2(zod@4.6.7)
+      '@kubb/renderer-jsx': 5.16.1
     transitivePeerDependencies:
-      - '@kubb/ast'
       - '@kubb/parser-ts'
       - '@typescript/typescript6'
       - typescript
       - zod
 
-  '@kubb/plugin-ts@5.4.1(@kubb/ast@5.44.0)(@kubb/parser-ts@5.16.1)(@typescript/typescript6@6.0.2)(typescript@7.0.2)':
+  '@kubb/plugin-ts@5.4.1(@kubb/parser-ts@5.16.1)(@typescript/typescript6@6.0.2)(typescript@7.0.2)':
     dependencies:
-      '@kubb/kit': 5.44.0
-      '@kubb/renderer-jsx': 5.44.0(@kubb/ast@5.44.0)
+      '@kubb/kit': 5.16.1
+      '@kubb/renderer-jsx': 5.16.1
       yuku-codegen: 0.19.0
     optionalDependencies:
       '@kubb/parser-ts': 5.16.1
       '@typescript/typescript6': 6.0.2
       typescript: 7.0.2
-    transitivePeerDependencies:
-      - '@kubb/ast'
 
-  '@kubb/plugin-zod@5.14.4(zod@4.6.7)':
+  '@kubb/plugin-zod@5.8.2(zod@4.6.7)':
     dependencies:
-      '@kubb/ast': 5.44.0
-      '@kubb/kit': 5.44.0
-      '@kubb/renderer-jsx': 5.44.0(@kubb/ast@5.44.0)
+      '@kubb/kit': 5.16.1
+      '@kubb/renderer-jsx': 5.16.1
     optionalDependencies:
       zod: 4.6.7
 
   '@kubb/renderer-jsx@5.16.1':
-    dependencies:
-      '@kubb/ast': 5.44.0
-      yaml: 2.9.1
-
-  '@kubb/renderer-jsx@5.44.0(@kubb/ast@5.44.0)':
     dependencies:
       '@kubb/ast': 5.44.0
       yaml: 2.9.1

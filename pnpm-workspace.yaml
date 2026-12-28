@@ -111,6 +111,11 @@ overrides:
   # which the no-downgrade trust policy rejects. 5.20.2 is the lock this
   # pin was generated with.
   '@kubb/core': 5.20.2
+  # The plugins otherwise resolve a newer kit whose setup API is
+  # incompatible with this CLI and core.
+  '@kubb/kit': 5.16.1
+  '@kubb/plugin-zod': 5.8.2
+  '@kubb/renderer-jsx': 5.16.1
 
 # TypeScript 7's `typescript` package no longer ships the JS Compiler API
 # (`ts.sys`, `ts.createProgram`, etc.). These framework tools embed that API,
