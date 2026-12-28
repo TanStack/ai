@@ -31,8 +31,8 @@
   "devDependencies": {
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.7",
-    "esbuild": "^0.25.12",
-    "tsx": "^4.23.15",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
     "typescript": "5.9.3"
   }
 }

@@ -52,8 +52,8 @@ function extractPromptEvalCount(response: {
  * - Batch embedding: one request for the whole input array.
  * - Ollama models are loaded dynamically, so any model name string is
  *   accepted; `OLLAMA_EMBEDDING_MODELS` lists common embedding models.
- * - Ollama does not support requesting embedding dimensions, so the
- *   top-level `dimensions` option is rejected.
+ * - Top-level `dimensions` is forwarded to Ollama's `/api/embed` when
+ *   supplied and omitted otherwise; Ollama handles model-specific limits.
  */
 export class OllamaEmbeddingAdapter<
   TModel extends OllamaEmbeddingModel,
@@ -98,10 +98,6 @@ export class OllamaEmbeddingAdapter<
     const { model, logger, modelOptions } = options
     const texts = requireTextOnlyEmbeddingInput(options.input, this.name, model)
 
-    if (options.dimensions !== undefined) {
-      throw new Error('Ollama does not support requesting embedding dimensions')
-    }
-
     try {
       // Built incrementally so optional keys are omitted entirely when unset
       // (exactOptionalPropertyTypes). Provider options use camelCase
@@ -109,6 +105,9 @@ export class OllamaEmbeddingAdapter<
       const request: OllamaPostApiEmbedBody = {
         model,
         input: texts,
+      }
+      if (options.dimensions !== undefined) {
+        request.dimensions = options.dimensions
       }
       if (modelOptions?.truncate !== undefined) {
         request.truncate = modelOptions.truncate

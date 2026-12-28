@@ -134,7 +134,7 @@ type ResolveReasoning<TModel extends string> =
 
 /**
  * The Mistral reasoning fields for `chat({ reasoning })`, by pi's rule:
- * - a model with effort levels (Mistral Small, Mistral Medium):
+ * - a model with effort levels (Mistral 5, Mistral Small, Mistral Medium):
  *   `reasoningEffort` with the level's value, `none` for `off`.
  * - Magistral: `promptMode: 'reasoning'`, and nothing for `off`.
  */
@@ -529,8 +529,10 @@ export class MistralTextAdapter<
       )
     }
 
-    const rawText = response.choices[0]?.message?.content
-    const textContent = typeof rawText === 'string' ? rawText : ''
+    // With reasoning on, `content` is a list of thinking and text chunks.
+    const { text: textContent } = this.extractDeltaParts(
+      response.choices[0]?.message?.content,
+    )
 
     let parsed: unknown
     try {
@@ -1133,7 +1135,7 @@ export class MistralTextAdapter<
       | Array<{
           type: string
           text?: string
-          thinking?: Array<{ type: string; text?: string }>
+          thinking?: Array<{ type?: string; text?: string }>
         }>
       | null
       | undefined,

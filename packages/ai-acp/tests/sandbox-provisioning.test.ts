@@ -48,54 +48,60 @@ const SDK_URL = pathToFileURL(require.resolve('@agentclientprotocol/sdk')).href
 
 /** Reports the env/files it sees and records newSession params (mcpServers). */
 const PROBE_AGENT = `
-import { AgentSideConnection, ndJsonStream, PROTOCOL_VERSION } from ${JSON.stringify(SDK_URL)}
+import { agent, ndJsonStream, PROTOCOL_VERSION } from ${JSON.stringify(SDK_URL)}
 import { Readable, Writable } from 'node:stream'
 import { writeFileSync, readFileSync } from 'node:fs'
 
 const readSafe = (p) => { try { return readFileSync(p, 'utf8') } catch { return '' } }
 const stream = ndJsonStream(Writable.toWeb(process.stdout), Readable.toWeb(process.stdin))
 
-new AgentSideConnection((conn) => ({
-  async initialize() {
+agent()
+  .onRequest('initialize', () => {
     return { protocolVersion: PROTOCOL_VERSION, agentCapabilities: { loadSession: true }, authMethods: [] }
-  },
-  async newSession(params) {
+  })
+  .onRequest('session/new', ({ params }) => {
     writeFileSync('acp-session.json', JSON.stringify(params))
     return { sessionId: 'sess-1' }
-  },
-  async loadSession() { return {} },
-  async prompt(params) {
+  })
+  .onRequest('session/load', () => {
+    return {}
+  })
+  .onRequest('session/prompt', async ({ params, client }) => {
     const report = [
       'SECRET=' + (process.env.TEST_SECRET ?? ''),
       'STYLE=' + readSafe('STYLE.md'),
       'AGENTS=' + readSafe('AGENTS.md'),
       'SETUP=' + readSafe('setup-marker.txt'),
     ].join('\\n')
-    await conn.sessionUpdate({
+    await client.notify('session/update', {
       sessionId: params.sessionId,
       update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: report } },
     })
     return { stopReason: 'end_turn' }
-  },
-  async cancel() {},
-}), stream)
+  })
+  .onNotification('session/cancel', () => {})
+  .connect(stream)
 `
 
 /** Requests permission for a dangerous tool and reports the chosen optionId. */
 const PERMISSION_AGENT = `
-import { AgentSideConnection, ndJsonStream, PROTOCOL_VERSION } from ${JSON.stringify(SDK_URL)}
+import { agent, ndJsonStream, PROTOCOL_VERSION } from ${JSON.stringify(SDK_URL)}
 import { Readable, Writable } from 'node:stream'
 
 const stream = ndJsonStream(Writable.toWeb(process.stdout), Readable.toWeb(process.stdin))
 
-new AgentSideConnection((conn) => ({
-  async initialize() {
+agent()
+  .onRequest('initialize', () => {
     return { protocolVersion: PROTOCOL_VERSION, agentCapabilities: { loadSession: true }, authMethods: [] }
-  },
-  async newSession() { return { sessionId: 'sess-1' } },
-  async loadSession() { return {} },
-  async prompt(params) {
-    const res = await conn.requestPermission({
+  })
+  .onRequest('session/new', () => {
+    return { sessionId: 'sess-1' }
+  })
+  .onRequest('session/load', () => {
+    return {}
+  })
+  .onRequest('session/prompt', async ({ params, client }) => {
+    const res = await client.request('session/request_permission', {
       sessionId: params.sessionId,
       toolCall: { toolCallId: 't1', title: 'rm -rf /', kind: 'execute', status: 'pending' },
       options: [
@@ -104,14 +110,14 @@ new AgentSideConnection((conn) => ({
       ],
     })
     const prompt = params.prompt.map((block) => block.text ?? '').join('')
-    await conn.sessionUpdate({
+    await client.notify('session/update', {
       sessionId: params.sessionId,
       update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'OUTCOME=' + JSON.stringify(res.outcome) + ' PROMPT=' + prompt } },
     })
     return { stopReason: 'end_turn' }
-  },
-  async cancel() {},
-}), stream)
+  })
+  .onNotification('session/cancel', () => {})
+  .connect(stream)
 `
 
 const baseDir = path.join(os.tmpdir(), `tanstack-ai-acp-prov-${Date.now()}`)

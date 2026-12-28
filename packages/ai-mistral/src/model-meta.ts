@@ -17,12 +17,18 @@ const EFFORT_OFF_HIGH = {
   budget: false,
 } as const
 
+// Mistral 5 always reasons, so it has no `off` level.
+const EFFORT_LOW_HIGH_MAX = {
+  levels: { low: 'low', high: 'high', max: 'max' },
+  budget: false,
+} as const
+
 const MISTRAL_5_0_FLASH = {
   name: 'mistral-5-0-flash',
   context_window: 1_048_576,
   max_completion_tokens: 256_000,
   supports: {
-    input: ['text', 'image'],
+    input: ['text', 'image', 'document'],
     output: ['text'],
     endpoints: ['chat'],
     features: [
@@ -34,6 +40,7 @@ const MISTRAL_5_0_FLASH = {
       'vision',
     ],
   },
+  reasoning: EFFORT_LOW_HIGH_MAX,
 } as const satisfies ModelMeta<MistralTextProviderOptions>
 
 const MISTRAL_5_0_NANO = {
@@ -41,7 +48,7 @@ const MISTRAL_5_0_NANO = {
   context_window: 1_048_576,
   max_completion_tokens: 256_000,
   supports: {
-    input: ['text', 'image'],
+    input: ['text', 'image', 'document'],
     output: ['text'],
     endpoints: ['chat'],
     features: [
@@ -53,6 +60,7 @@ const MISTRAL_5_0_NANO = {
       'vision',
     ],
   },
+  reasoning: EFFORT_LOW_HIGH_MAX,
 } as const satisfies ModelMeta<MistralTextProviderOptions>
 
 const MISTRAL_5_FLASH = {
@@ -60,7 +68,7 @@ const MISTRAL_5_FLASH = {
   context_window: 1_048_576,
   max_completion_tokens: 256_000,
   supports: {
-    input: ['text', 'image'],
+    input: ['text', 'image', 'document'],
     output: ['text'],
     endpoints: ['chat'],
     features: [
@@ -72,6 +80,7 @@ const MISTRAL_5_FLASH = {
       'vision',
     ],
   },
+  reasoning: EFFORT_LOW_HIGH_MAX,
 } as const satisfies ModelMeta<MistralTextProviderOptions>
 
 const MISTRAL_5_NANO = {
@@ -79,7 +88,7 @@ const MISTRAL_5_NANO = {
   context_window: 1_048_576,
   max_completion_tokens: 256_000,
   supports: {
-    input: ['text', 'image'],
+    input: ['text', 'image', 'document'],
     output: ['text'],
     endpoints: ['chat'],
     features: [
@@ -91,6 +100,7 @@ const MISTRAL_5_NANO = {
       'vision',
     ],
   },
+  reasoning: EFFORT_LOW_HIGH_MAX,
 } as const satisfies ModelMeta<MistralTextProviderOptions>
 
 /** Provider options for vision-capable Mistral models. */
@@ -427,6 +437,10 @@ export type ResolveInputModalities<TModel extends string> =
 // keep these fields as they are.
 
 const MISTRAL_REASONING = {
+  [MISTRAL_5_0_FLASH.name]: MISTRAL_5_0_FLASH.reasoning,
+  [MISTRAL_5_0_NANO.name]: MISTRAL_5_0_NANO.reasoning,
+  [MISTRAL_5_FLASH.name]: MISTRAL_5_FLASH.reasoning,
+  [MISTRAL_5_NANO.name]: MISTRAL_5_NANO.reasoning,
   [MISTRAL_MEDIUM_LATEST.name]: MISTRAL_MEDIUM_LATEST.reasoning,
   [MISTRAL_SMALL_LATEST.name]: MISTRAL_SMALL_LATEST.reasoning,
   [MAGISTRAL_MEDIUM_LATEST.name]: MAGISTRAL_MEDIUM_LATEST.reasoning,

@@ -16,7 +16,7 @@ keywords:
 
 The fal.ai adapter calls hosted models for images, video, live video, motion clips, 3D models, speech, transcription, music, and sound effects. It has no text chat and no tools.
 
-The quick setup below generates an image on your server and shows it in React. For a full app, see the [media example](https://github.com/TanStack/ai/tree/main/examples/ts-react-media).
+The quick setup below generates an image on your server and shows it in React. For a full app, see the [media example](https://github.com/TanStack/ai/tree/main/examples/ts-react-chat). Open **Media** and select **Image**.
 
 ## 1. Install
 
@@ -479,7 +479,7 @@ Both take the same options and return FBX. Use them with `fal3dMotion()` and `ge
 |-------|-------------|
 | `fal-ai/whisper` | OpenAI Whisper on fal |
 | `fal-ai/wizper` | A faster Whisper with word timestamps |
-| `fal-ai/speech-to-text/turbo` | Fast speech-to-text with speaker labels |
+| `fal-ai/speech-to-text/turbo` | Fast speech-to-text. The transcript is in `result.text`. |
 | `fal-ai/elevenlabs/speech-to-text` | ElevenLabs speech-to-text |
 
 ### Music and audio models

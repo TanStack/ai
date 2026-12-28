@@ -10,6 +10,7 @@ describe('react-app generator', () => {
     const pkg = tree.read('examples/react/lab-byok/package.json', 'utf-8')
     expect(pkg).toContain('"@tanstack/ai": "workspace:*"')
     expect(pkg).toContain('"@tanstack/ai-mistral": "workspace:*"')
+    expect(pkg).toContain('"typescript": "7.0.2"')
     expect(pkg).not.toContain('@tanstack/ai-vue')
     expect(pkg).not.toContain('"nitro"')
 
@@ -41,6 +42,7 @@ describe('react-app generator', () => {
 
     const tsconfig = tree.read('examples/react/lab-byok/tsconfig.json', 'utf-8')
     expect(tsconfig).not.toContain('"extends"')
+    expect(tsconfig).not.toContain('"baseUrl"')
     expect(tsconfig).toContain('"moduleResolution": "Bundler"')
     expect(tsconfig).toContain('"@/*"')
 

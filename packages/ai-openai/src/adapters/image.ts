@@ -62,8 +62,7 @@ export interface OpenAIImageConfig<
  *
  * Tree-shakeable adapter for OpenAI image generation functionality.
  * Supports gpt-image-2.6-flare, gpt-image-2.6-sunburst, gpt-image-2.5-flare,
- * gpt-image-2.5-sunburst, gpt-image-2, gpt-image-1, and gpt-image-1-mini
- * models.
+ * gpt-image-2.5-sunburst, and gpt-image-2 models.
  *
  * Features:
  * - Model-specific type-safe provider options
@@ -338,7 +337,7 @@ export class OpenAIImageAdapter<
  * Creates an OpenAI image adapter with explicit API key.
  * Type resolution happens here at the call site.
  *
- * @param model - The model name (e.g., 'gpt-image-2.5-flare', 'gpt-image-1')
+ * @param model - The model name (e.g., 'gpt-image-2.5-flare', 'gpt-image-2')
  * @param apiKey - Your OpenAI API key
  * @param config - Optional additional configuration
  * @returns Configured OpenAI image adapter instance with resolved types
@@ -369,7 +368,7 @@ export function createOpenaiImage<TModel extends OpenAIImageModel>(
  * - `process.env` (Node.js)
  * - `window.env` (Browser with injected env)
  *
- * @param model - The model name (e.g., 'gpt-image-2.5-flare', 'gpt-image-1')
+ * @param model - The model name (e.g., 'gpt-image-2.5-flare', 'gpt-image-2')
  * @param config - Optional configuration (excluding apiKey which is auto-detected)
  * @returns Configured OpenAI image adapter instance with resolved types
  * @throws Error if OPENAI_API_KEY is not found in environment

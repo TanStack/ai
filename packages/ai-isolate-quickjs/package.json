@@ -56,7 +56,7 @@
   ],
   "dependencies": {
     "@tanstack/ai-isolate": "workspace:^",
-    "quickjs-emscripten": "^0.31.0"
+    "quickjs-emscripten": "^0.32.0"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "4.1.12"

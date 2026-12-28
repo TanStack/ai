@@ -114,7 +114,7 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.0.0",
-    "@ngrok/ngrok": "^1.7.0",
+    "@ngrok/ngrok": "^1.8.1",
     "@tanstack/ai": "workspace:*",
     "@tanstack/ai-harness": "workspace:*",
     "@tanstack/ai-persistence": "workspace:*",
