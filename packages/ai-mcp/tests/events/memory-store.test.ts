@@ -85,8 +85,23 @@ describe('inMemoryMCPEventStore', () => {
     const store = inMemoryMCPEventStore()
     await store.set(record({ id: 'sub-1' }))
     await store.update('key-1', { id: undefined })
-    expect((await store.get('key-1'))?.id).toBeUndefined()
+    expect(await store.get('key-1')).toMatchObject({
+      key: 'key-1',
+      id: undefined,
+    })
     expect(await store.getById('sub-1')).toBeUndefined()
+  })
+
+  it('clearing an old ID leaves its new owner indexed', async () => {
+    const store = inMemoryMCPEventStore()
+    await store.set(record({ id: 'shared' }))
+    await store.set(record({ key: 'key-2', id: 'shared' }))
+    await store.update('key-1', { id: undefined })
+    expect(await store.getById('shared')).toMatchObject({ key: 'key-2' })
+    expect(await store.get('key-1')).toMatchObject({
+      key: 'key-1',
+      id: undefined,
+    })
   })
 
   it('update with a new id removes the old id from getById', async () => {
