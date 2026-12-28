@@ -78,6 +78,7 @@ export async function fetchWithTimeout<T>(
   init: RequestInit | undefined,
   timeoutMs: number,
   read: (response: Response) => Promise<T>,
+  send: typeof fetch = fetch,
 ): Promise<T> {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => {
@@ -93,7 +94,7 @@ export async function fetchWithTimeout<T>(
   if (callerSignal?.aborted) onAbort()
   else callerSignal?.addEventListener('abort', onAbort, { once: true })
   try {
-    const response = await fetch(url, { ...init, signal: controller.signal })
+    const response = await send(url, { ...init, signal: controller.signal })
     return await read(response)
   } finally {
     clearTimeout(timeoutId)
