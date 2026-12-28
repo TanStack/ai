@@ -181,11 +181,13 @@ function hasUntrackedRef(node: JSONSchema): boolean {
  * answer for each `$ref` already checked.
  */
 function allowsNull(
-  schema: JSONSchema,
+  schema: JSONSchema | boolean,
   defs: DefinitionMaps,
   knownRefs: Map<string, boolean> = new Map(),
 ): boolean {
-  const branchAllowsNull = (branch: JSONSchema) =>
+  if (typeof schema === 'boolean') return schema
+
+  const branchAllowsNull = (branch: JSONSchema | boolean) =>
     allowsNull(branch, defs, knownRefs)
   const refAllowsNull = (ref: string) => {
     const definition = defs[ref]

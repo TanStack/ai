@@ -560,6 +560,29 @@ describe('convertSchemaToJsonSchema', () => {
     expect(result?.properties?.['field']).toEqual(expected)
   })
 
+  it.each<[string, Record<string, unknown>, boolean]>([
+    [
+      'false if',
+      { if: false, then: { type: 'string' }, else: { type: 'null' } },
+      true,
+    ],
+    ['false then', { if: { type: 'null' }, then: false }, false],
+    ['false else', { if: { type: 'string' }, else: false }, false],
+    ['true then', { if: true, then: true, else: false }, true],
+  ])('preserves only genuine nulls with a %s schema', (_, field, nullable) => {
+    const { jsonSchema, nullWideningMap } = convertSchemaForStructuredOutput({
+      type: 'object',
+      properties: { field },
+    })
+
+    expect(jsonSchema?.properties?.['field']).toEqual(
+      nullable ? field : { anyOf: [field, { type: 'null' }] },
+    )
+    expect(undoNullWidening({ field: null }, nullWideningMap)).toStrictEqual(
+      nullable ? { field: null } : {},
+    )
+  })
+
   it('should handle descriptions', () => {
     const schema = z.object({
       location: z.string().describe('City name'),
