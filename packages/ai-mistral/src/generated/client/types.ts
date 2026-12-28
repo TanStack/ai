@@ -210,11 +210,6 @@ export type FunctionCall = {
 
 export type ToolCall = {
   /**
-   * @default 'null'
-   * @type string | undefined
-   */
-  id?: string
-  /**
    * @default 'function'
    * @type string | undefined
    */
@@ -225,6 +220,7 @@ export type ToolCall = {
    * @type integer | undefined
    */
   index?: number
+  id?: string
 }
 
 export type AssistantMessage = {
@@ -439,6 +435,19 @@ export const mistralPromptMode = {
 export type MistralPromptModeKey =
   (typeof mistralPromptMode)[keyof typeof mistralPromptMode]
 
+export type NamedToolChoice = {
+  /**
+   * @default 'function'
+   * @type string | undefined
+   */
+  type?: ToolTypesKey
+  /**
+   * @description this restriction of `Function` is used to select a specific function to call
+   * @type object
+   */
+  function: FunctionName
+}
+
 /**
  * @description Enable users to specify an expected completion, optimizing response times by leveraging known or predictable content.
  * @type object
@@ -471,6 +480,8 @@ export type ReasoningEffortKey =
 
 export const requestedServiceTier = {
   auto: 'auto',
+  priority: 'priority',
+  fast: 'fast',
   standard_only: 'standard_only',
 } as const
 
@@ -487,7 +498,7 @@ export type ResponseFormatsKey =
   (typeof responseFormats)[keyof typeof responseFormats]
 
 /**
- * @description Specify the format that the model must output. By default it will use `{ "type": "text" }`. Setting to `{ "type": "json_object" }` enables JSON mode, which guarantees the message the model generates is in JSON. When using JSON mode you MUST also instruct the model to produce JSON yourself with a system or a user message. Setting to `{ "type": "json_schema" }` enables JSON schema mode, which guarantees the message the model generates is in JSON and follows the schema you provide.
+ * @description Specify the format that the model must output. By default it will use `{ "type": "text" }`. Setting to `{ "type": "json_object" }` enables JSON mode, which guarantees the message the model generates is in JSON. When using JSON mode you MUST also instruct the model to produce JSON yourself with a system or a user message. Setting to `{ "type": "json_schema" }` enables JSON schema mode, which guarantees the message the model generates is in JSON and follows the schema you provide. Note: on third-party models (for example GLM), the schema is still enforced, but field descriptions may not influence the output; put field-level requirements in the prompt.
  * @example {"type":"text"}
  * @example {"type":"json_object"}
  * @example {"type":"json_schema","json_schema":{"schema":{"properties":{"name":{"title":"Name","type":"string"},"authors":{"items":{"type":"string"},"title":"Authors","type":"array"}},"required":["name","authors"],"title":"Book","type":"object","additionalProperties":false},"name":"book","strict":true}}
@@ -526,23 +537,6 @@ export type Tool = {
    */
   type?: ToolTypesKey
   function: Function
-}
-
-/**
- * @description ToolChoice is either a ToolChoiceEnum or a ToolChoice
- * @type object
- */
-export type ToolChoice = {
-  /**
-   * @default 'function'
-   * @type string | undefined
-   */
-  type?: ToolTypesKey
-  /**
-   * @description this restriction of `Function` is used to select a specific function to call
-   * @type object
-   */
-  function: FunctionName
 }
 
 export const toolChoiceEnum = {
@@ -636,6 +630,23 @@ export type ChatCompletionChoice = {
   prompt_logprobs?: ChatCompletionResponseChoiceLogprobs | null
 }
 
+/**
+ * @description Token usage details for the prompt.
+ * @type object
+ */
+export type PromptTokensDetails = {
+  /**
+   * @default 0
+   * @type integer | undefined
+   */
+  cached_tokens?: number
+  /**
+   * @default 0
+   * @type integer | undefined
+   */
+  audio_tokens?: number
+}
+
 export type UsageInfo = {
   /**
    * @default 0
@@ -653,6 +664,7 @@ export type UsageInfo = {
    */
   total_tokens: number
   prompt_audio_seconds?: number | null
+  prompt_tokens_details?: PromptTokensDetails | null
   /**
    * @description The service tier at which the request was processed: standard or priority.
    */
@@ -814,100 +826,6 @@ export type SpeechUserTurn = {
   audio: RawAudio
 }
 
-/**
- * @description Token usage details for the completion.
- *
- * ``reasoning_tokens`` is ``None`` when the provider did not report a count.
- * Preserve that distinction instead of inventing a measured zero: ``0`` means
- * "reasoning off, confirmed by the provider", ``None`` means "unknown".
- * @type object
- */
-export type CompletionTokensDetails = {
-  reasoning_tokens?: number | null
-}
-
-export const roles = {
-  system: 'system',
-  user: 'user',
-  assistant: 'assistant',
-  tool: 'tool',
-} as const
-
-export type RolesKey = (typeof roles)[keyof typeof roles]
-
-/**
- * @description Information on a single message included in a tokenized prompt as part of an InstructRequest.
- * @type object
- */
-export type MessageTokens = {
-  role: RolesKey
-  total_tokens?: number | null
-  settings_tokens?: number | null
-  /**
-   * @default false
-   * @type boolean | undefined
-   */
-  truncated?: boolean
-  /**
-   * @default 1
-   * @type integer | undefined
-   */
-  usage_count?: number
-}
-
-/**
- * @description Token usage details for the prompt.
- * @type object
- */
-export type PromptTokensDetails = {
-  messages?: MessageTokens[]
-  /**
-   * @default 0
-   * @type integer | undefined
-   */
-  cached_tokens?: number
-  /**
-   * @default 0
-   * @type integer | undefined
-   */
-  audio_tokens?: number
-}
-
-export const speechStreamEventTypes = {
-  'speech.audio.delta': 'speech.audio.delta',
-  'speech.audio.done': 'speech.audio.done',
-} as const
-
-export type SpeechStreamEventTypesKey =
-  (typeof speechStreamEventTypes)[keyof typeof speechStreamEventTypes]
-
-export type UsageInfoF3F1267A = {
-  prompt_audio_seconds?: number | null
-  /**
-   * @default 0
-   * @type integer | undefined
-   */
-  prompt_tokens?: number
-  /**
-   * @default 0
-   * @type integer | undefined
-   */
-  total_tokens?: number
-  /**
-   * @default 0
-   */
-  completion_tokens?: number | null
-  request_count?: number | null
-  prompt_tokens_details?: PromptTokensDetails | null
-  completion_tokens_details?: CompletionTokensDetails | null
-  /**
-   * @description The service tier at which the request was processed: standard or priority.
-   */
-  service_tier?: string | null
-  prompt_token_details?: PromptTokensDetails | null
-  num_cached_tokens?: number | null
-}
-
 export type SpeechStreamAudioDelta = {
   /**
    * @default 'speech.audio.delta'
@@ -923,8 +841,16 @@ export type SpeechStreamDone = {
    * @type string | undefined
    */
   type?: 'speech.audio.done'
-  usage: UsageInfoF3F1267A
+  usage: UsageInfo
 }
+
+export const speechStreamEventTypes = {
+  'speech.audio.delta': 'speech.audio.delta',
+  'speech.audio.done': 'speech.audio.done',
+} as const
+
+export type SpeechStreamEventTypesKey =
+  (typeof speechStreamEventTypes)[keyof typeof speechStreamEventTypes]
 
 /**
  * @description The File object (not file name) to be uploaded.
@@ -1018,6 +944,8 @@ export const embeddingDtype = {
 export type EmbeddingDtypeKey =
   (typeof embeddingDtype)[keyof typeof embeddingDtype]
 
+export type EmbeddingInput = string | ImageURLChunk | AudioChunk
+
 export const encodingFormat = {
   float: 'float',
   base64: 'base64',
@@ -1093,10 +1021,27 @@ export const transcriptionStreamEventTypes = {
   'transcription.segment': 'transcription.segment',
   'transcription.text.delta': 'transcription.text.delta',
   'transcription.done': 'transcription.done',
+  'transcription.flush_done': 'transcription.flush_done',
+  'turn.start': 'turn.start',
+  'turn.eager_end': 'turn.eager_end',
+  'turn.resume': 'turn.resume',
+  'turn.end': 'turn.end',
 } as const
 
 export type TranscriptionStreamEventTypesKey =
   (typeof transcriptionStreamEventTypes)[keyof typeof transcriptionStreamEventTypes]
+
+/**
+ * @description Every word spoken before the client's `input_audio.flush_now` has been sent.
+ * @type object
+ */
+export type TranscriptionStreamFlushDone = {
+  /**
+   * @default 'transcription.flush_done'
+   * @type string | undefined
+   */
+  type?: 'transcription.flush_done'
+}
 
 export type TranscriptionStreamLanguage = {
   /**
@@ -1105,7 +1050,7 @@ export type TranscriptionStreamLanguage = {
    */
   type?: 'transcription.language'
   /**
-   * @pattern ^\w{2}$
+   * @pattern ^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]+)*$
    * @type string
    */
   audio_language: string
@@ -1133,6 +1078,67 @@ export type TranscriptionStreamTextDelta = {
    */
   type?: 'transcription.text.delta'
   text: string
+}
+
+export type TurnDetectionEagerEndEvent = {
+  /**
+   * @minimum 0
+   * @type number
+   */
+  time_s: number
+  /**
+   * @default 'turn.eager_end'
+   * @type string | undefined
+   */
+  type?: 'turn.eager_end'
+}
+
+export const turnDetectionEndReason = {
+  threshold: 'threshold',
+  timeout: 'timeout',
+} as const
+
+export type TurnDetectionEndReasonKey =
+  (typeof turnDetectionEndReason)[keyof typeof turnDetectionEndReason]
+
+export type TurnDetectionEndEvent = {
+  /**
+   * @minimum 0
+   * @type number
+   */
+  time_s: number
+  /**
+   * @default 'turn.end'
+   * @type string | undefined
+   */
+  type?: 'turn.end'
+  end_reason: TurnDetectionEndReasonKey
+}
+
+export type TurnDetectionResumeEvent = {
+  /**
+   * @minimum 0
+   * @type number
+   */
+  time_s: number
+  /**
+   * @default 'turn.resume'
+   * @type string | undefined
+   */
+  type?: 'turn.resume'
+}
+
+export type TurnDetectionStartEvent = {
+  /**
+   * @minimum 0
+   * @type number
+   */
+  time_s: number
+  /**
+   * @default 'turn.start'
+   * @type string | undefined
+   */
+  type?: 'turn.start'
 }
 
 export type MistralPostV1AgentsCompletionsStatus200 =
@@ -1204,7 +1210,7 @@ export type MistralPostV1AgentsCompletionsBody = {
       })
   )[]
   /**
-   * @description Specify the format that the model must output. By default it will use `{ "type": "text" }`. Setting to `{ "type": "json_object" }` enables JSON mode, which guarantees the message the model generates is in JSON. When using JSON mode you MUST also instruct the model to produce JSON yourself with a system or a user message. Setting to `{ "type": "json_schema" }` enables JSON schema mode, which guarantees the message the model generates is in JSON and follows the schema you provide.
+   * @description Specify the format that the model must output. By default it will use `{ "type": "text" }`. Setting to `{ "type": "json_object" }` enables JSON mode, which guarantees the message the model generates is in JSON. When using JSON mode you MUST also instruct the model to produce JSON yourself with a system or a user message. Setting to `{ "type": "json_schema" }` enables JSON schema mode, which guarantees the message the model generates is in JSON and follows the schema you provide. Note: on third-party models (for example GLM), the schema is still enforced, but field descriptions may not influence the output; put field-level requirements in the prompt.
    * @example {"type":"text"}
    * @example {"type":"json_object"}
    * @example {"type":"json_schema","json_schema":{"schema":{"properties":{"name":{"title":"Name","type":"string"},"authors":{"items":{"type":"string"},"title":"Authors","type":"array"}},"required":["name","authors"],"title":"Book","type":"object","additionalProperties":false},"name":"book","strict":true}}
@@ -1230,7 +1236,7 @@ export type MistralPostV1AgentsCompletionsBody = {
   /**
    * @default auto
    */
-  tool_choice?: ToolChoice | ToolChoiceEnumKey
+  tool_choice?: ToolChoiceEnumKey | NamedToolChoice
   /**
    * @description The `presence_penalty` determines how much the model penalizes the repetition of words or phrases. A higher presence penalty encourages the model to use a wider variety of words and phrases, making the output more diverse and creative.
    */
@@ -1251,8 +1257,8 @@ export type MistralPostV1AgentsCompletionsBody = {
    */
   n?: number | null
   /**
-   * @description Enable users to specify expected results, optimizing response times by leveraging known or predictable content. This approach is especially effective for updating text documents or code files with minimal changes, reducing latency while maintaining high-quality results.
-   * @default {"type":"content","content":""}
+   * @description Deprecated: the API accepts this field but ignores it, and it will be removed in a future major version.
+   * @deprecated
    * @type object | undefined
    */
   prediction?: Prediction
@@ -1269,7 +1275,7 @@ export type MistralPostV1AgentsCompletionsBody = {
   guardrails?: GuardrailConfig[] | null
   prompt_cache_key?: string | null
   /**
-   * @description Determines whether to serve the request using priority or standard capacity.
+   * @description Use auto to request priority capacity with standard fallback. Use priority or fast to require priority capacity. No entitlement returns 403, exhausted priority limits return 429, and unavailable priority service returns 503. Priority requires an enabled model and an available allocation. Use standard_only to request standard capacity. An omitted field selects standard capacity, unless the customer is configured to default to auto.
    */
   service_tier?: RequestedServiceTierKey | null
   /**
@@ -1352,7 +1358,8 @@ export type MistralPostV1AudioSpeechBody = {
     [key: string]: IPAPhonemeKey[]
   } | null
   /**
-   * @description Prior turns, oldest first, alternating and ending on a user turn: `input` is the assistant reply to it. Conditions delivery, not speaker: set `voice_id` to choose the speaker. Requires `voice_id` to be a preset voice whose `kind` is `pvc`. Cannot be combined with `ref_audio`.
+   * @description Deprecated: contextual TTS is no longer supported.
+   * @deprecated
    */
   conversation_history?:
     | (
@@ -1370,6 +1377,18 @@ export type MistralPostV1AudioSpeechBody = {
    * @type string | undefined
    */
   response_format?: SpeechOutputFormatKey
+  /**
+   * @description Set to true to mark this output: an audio watermark, plus C2PA content credentials on non-streamed WAV, MP3 and FLAC.
+   */
+  watermarking?: boolean | null
+  /**
+   * @description Speak a custom professional voice localized to this language or accent, e.g. 'fr', 'en_gb'. Falls back to the voice's own profile when it has not been localized to it.
+   */
+  voice_locale?: string | null
+  /**
+   * @description Base language code to force the spoken language (for example 'en', 'hi', 'fr', 'zh', 'yue'). Must be supported by the target model.
+   */
+  language?: string | null
   [key: string]: unknown
 }
 
@@ -1420,6 +1439,21 @@ export type MistralPostV1AudioTranscriptionsStatus200EventStream = {
     | (TranscriptionStreamDone & {
         type: 'transcription.done'
       })
+    | (TranscriptionStreamFlushDone & {
+        type: 'transcription.flush_done'
+      })
+    | (TurnDetectionStartEvent & {
+        type: 'turn.start'
+      })
+    | (TurnDetectionEagerEndEvent & {
+        type: 'turn.eager_end'
+      })
+    | (TurnDetectionResumeEvent & {
+        type: 'turn.resume'
+      })
+    | (TurnDetectionEndEvent & {
+        type: 'turn.end'
+      })
 }
 
 export type MistralPostV1AudioTranscriptionsStatus200 =
@@ -1427,21 +1461,21 @@ export type MistralPostV1AudioTranscriptionsStatus200 =
   | MistralPostV1AudioTranscriptionsStatus200EventStream
 
 export const mistralPostV1AudioTranscriptionsRequestModelEnum = {
-  'codestral-2508': 'codestral-2508',
   'codestral-embed': 'codestral-embed',
   'codestral-embed-2505': 'codestral-embed-2505',
-  'codestral-latest': 'codestral-latest',
   'deepseek-v4-1-flash-1017': 'deepseek-v4-1-flash-1017',
-  'glm-5-2': 'glm-5-2',
-  'labs-leanstral-1-5-1': 'labs-leanstral-1-5-1',
-  'magistral-medium-latest': 'magistral-medium-latest',
-  'magistral-small-latest': 'magistral-small-latest',
+  'glm-5-latest': 'glm-5-latest',
+  'glm-5-latest-short': 'glm-5-latest-short',
   'ministral-14b-2512': 'ministral-14b-2512',
   'ministral-14b-latest': 'ministral-14b-latest',
   'ministral-3b-2512': 'ministral-3b-2512',
   'ministral-3b-latest': 'ministral-3b-latest',
   'ministral-8b-2512': 'ministral-8b-2512',
   'ministral-8b-latest': 'ministral-8b-latest',
+  'mistral-5-0-flash': 'mistral-5-0-flash',
+  'mistral-5-0-nano': 'mistral-5-0-nano',
+  'mistral-5-flash': 'mistral-5-flash',
+  'mistral-5-nano': 'mistral-5-nano',
   'mistral-code-fim-latest': 'mistral-code-fim-latest',
   'mistral-code-latest': 'mistral-code-latest',
   'mistral-embed': 'mistral-embed',
@@ -1452,7 +1486,6 @@ export const mistralPostV1AudioTranscriptionsRequestModelEnum = {
   'mistral-medium': 'mistral-medium',
   'mistral-medium-2604': 'mistral-medium-2604',
   'mistral-medium-3': 'mistral-medium-3',
-  'mistral-medium-latest': 'mistral-medium-latest',
   'mistral-moderation-2603': 'mistral-moderation-2603',
   'mistral-ocr-2512': 'mistral-ocr-2512',
   'mistral-ocr-3': 'mistral-ocr-3',
@@ -1465,24 +1498,27 @@ export const mistralPostV1AudioTranscriptionsRequestModelEnum = {
   'mistral-vibe-cli-fast': 'mistral-vibe-cli-fast',
   'mistral-vibe-cli-latest': 'mistral-vibe-cli-latest',
   'mistral-vibe-cli-with-tools': 'mistral-vibe-cli-with-tools',
-  'voxtral-mini-latest': 'voxtral-mini-latest',
   'voxtral-mini-realtime-2602': 'voxtral-mini-realtime-2602',
-  'voxtral-mini-realtime-latest': 'voxtral-mini-realtime-latest',
   'voxtral-mini-transcribe-3': 'voxtral-mini-transcribe-3',
   'voxtral-mini-transcribe-3-0': 'voxtral-mini-transcribe-3-0',
+  'voxtral-mini-transcribe-3-1': 'voxtral-mini-transcribe-3-1',
   'voxtral-mini-transcribe-realtime-3': 'voxtral-mini-transcribe-realtime-3',
   'voxtral-mini-transcribe-realtime-3-0':
     'voxtral-mini-transcribe-realtime-3-0',
+  'voxtral-mini-transcribe-realtime-3-1':
+    'voxtral-mini-transcribe-realtime-3-1',
   'voxtral-mini-tts-3': 'voxtral-mini-tts-3',
   'voxtral-mini-tts-3-0': 'voxtral-mini-tts-3-0',
+  'voxtral-mini-tts-3-1': 'voxtral-mini-tts-3-1',
   'voxtral-mini-tts-latest': 'voxtral-mini-tts-latest',
-  'voxtral-small-2507': 'voxtral-small-2507',
   'voxtral-small-latest': 'voxtral-small-latest',
   'voxtral-small-transcribe-3': 'voxtral-small-transcribe-3',
   'voxtral-small-transcribe-3-0': 'voxtral-small-transcribe-3-0',
+  'voxtral-small-transcribe-3-1': 'voxtral-small-transcribe-3-1',
   'zai-glm-5': 'zai-glm-5',
   'zai-glm-5-3': 'zai-glm-5-3',
   'zai-glm-5-3-flash': 'zai-glm-5-3-flash',
+  'zai-glm-5-4': 'zai-glm-5-4',
   'zai-glm-latest': 'zai-glm-latest',
 } as const
 
@@ -1490,21 +1526,21 @@ export type MistralPostV1AudioTranscriptionsRequestModelEnumKey =
   (typeof mistralPostV1AudioTranscriptionsRequestModelEnum)[keyof typeof mistralPostV1AudioTranscriptionsRequestModelEnum]
 
 export const mistralPostV1AudioTranscriptionsRequestModelEnum2 = {
-  'codestral-2508': 'codestral-2508',
   'codestral-embed': 'codestral-embed',
   'codestral-embed-2505': 'codestral-embed-2505',
-  'codestral-latest': 'codestral-latest',
   'deepseek-v4-1-flash-1017': 'deepseek-v4-1-flash-1017',
-  'glm-5-2': 'glm-5-2',
-  'labs-leanstral-1-5-1': 'labs-leanstral-1-5-1',
-  'magistral-medium-latest': 'magistral-medium-latest',
-  'magistral-small-latest': 'magistral-small-latest',
+  'glm-5-latest': 'glm-5-latest',
+  'glm-5-latest-short': 'glm-5-latest-short',
   'ministral-14b-2512': 'ministral-14b-2512',
   'ministral-14b-latest': 'ministral-14b-latest',
   'ministral-3b-2512': 'ministral-3b-2512',
   'ministral-3b-latest': 'ministral-3b-latest',
   'ministral-8b-2512': 'ministral-8b-2512',
   'ministral-8b-latest': 'ministral-8b-latest',
+  'mistral-5-0-flash': 'mistral-5-0-flash',
+  'mistral-5-0-nano': 'mistral-5-0-nano',
+  'mistral-5-flash': 'mistral-5-flash',
+  'mistral-5-nano': 'mistral-5-nano',
   'mistral-code-fim-latest': 'mistral-code-fim-latest',
   'mistral-code-latest': 'mistral-code-latest',
   'mistral-embed': 'mistral-embed',
@@ -1515,7 +1551,6 @@ export const mistralPostV1AudioTranscriptionsRequestModelEnum2 = {
   'mistral-medium': 'mistral-medium',
   'mistral-medium-2604': 'mistral-medium-2604',
   'mistral-medium-3': 'mistral-medium-3',
-  'mistral-medium-latest': 'mistral-medium-latest',
   'mistral-moderation-2603': 'mistral-moderation-2603',
   'mistral-ocr-2512': 'mistral-ocr-2512',
   'mistral-ocr-3': 'mistral-ocr-3',
@@ -1528,24 +1563,27 @@ export const mistralPostV1AudioTranscriptionsRequestModelEnum2 = {
   'mistral-vibe-cli-fast': 'mistral-vibe-cli-fast',
   'mistral-vibe-cli-latest': 'mistral-vibe-cli-latest',
   'mistral-vibe-cli-with-tools': 'mistral-vibe-cli-with-tools',
-  'voxtral-mini-latest': 'voxtral-mini-latest',
   'voxtral-mini-realtime-2602': 'voxtral-mini-realtime-2602',
-  'voxtral-mini-realtime-latest': 'voxtral-mini-realtime-latest',
   'voxtral-mini-transcribe-3': 'voxtral-mini-transcribe-3',
   'voxtral-mini-transcribe-3-0': 'voxtral-mini-transcribe-3-0',
+  'voxtral-mini-transcribe-3-1': 'voxtral-mini-transcribe-3-1',
   'voxtral-mini-transcribe-realtime-3': 'voxtral-mini-transcribe-realtime-3',
   'voxtral-mini-transcribe-realtime-3-0':
     'voxtral-mini-transcribe-realtime-3-0',
+  'voxtral-mini-transcribe-realtime-3-1':
+    'voxtral-mini-transcribe-realtime-3-1',
   'voxtral-mini-tts-3': 'voxtral-mini-tts-3',
   'voxtral-mini-tts-3-0': 'voxtral-mini-tts-3-0',
+  'voxtral-mini-tts-3-1': 'voxtral-mini-tts-3-1',
   'voxtral-mini-tts-latest': 'voxtral-mini-tts-latest',
-  'voxtral-small-2507': 'voxtral-small-2507',
   'voxtral-small-latest': 'voxtral-small-latest',
   'voxtral-small-transcribe-3': 'voxtral-small-transcribe-3',
   'voxtral-small-transcribe-3-0': 'voxtral-small-transcribe-3-0',
+  'voxtral-small-transcribe-3-1': 'voxtral-small-transcribe-3-1',
   'zai-glm-5': 'zai-glm-5',
   'zai-glm-5-3': 'zai-glm-5-3',
   'zai-glm-5-3-flash': 'zai-glm-5-3-flash',
+  'zai-glm-5-4': 'zai-glm-5-4',
   'zai-glm-latest': 'zai-glm-latest',
 } as const
 
@@ -1727,21 +1765,21 @@ export type MistralPostV1ChatCompletionsStatus200 =
   | MistralPostV1ChatCompletionsStatus200EventStream
 
 export const mistralPostV1ChatCompletionsRequestModelEnum = {
-  'codestral-2508': 'codestral-2508',
   'codestral-embed': 'codestral-embed',
   'codestral-embed-2505': 'codestral-embed-2505',
-  'codestral-latest': 'codestral-latest',
   'deepseek-v4-1-flash-1017': 'deepseek-v4-1-flash-1017',
-  'glm-5-2': 'glm-5-2',
-  'labs-leanstral-1-5-1': 'labs-leanstral-1-5-1',
-  'magistral-medium-latest': 'magistral-medium-latest',
-  'magistral-small-latest': 'magistral-small-latest',
+  'glm-5-latest': 'glm-5-latest',
+  'glm-5-latest-short': 'glm-5-latest-short',
   'ministral-14b-2512': 'ministral-14b-2512',
   'ministral-14b-latest': 'ministral-14b-latest',
   'ministral-3b-2512': 'ministral-3b-2512',
   'ministral-3b-latest': 'ministral-3b-latest',
   'ministral-8b-2512': 'ministral-8b-2512',
   'ministral-8b-latest': 'ministral-8b-latest',
+  'mistral-5-0-flash': 'mistral-5-0-flash',
+  'mistral-5-0-nano': 'mistral-5-0-nano',
+  'mistral-5-flash': 'mistral-5-flash',
+  'mistral-5-nano': 'mistral-5-nano',
   'mistral-code-fim-latest': 'mistral-code-fim-latest',
   'mistral-code-latest': 'mistral-code-latest',
   'mistral-embed': 'mistral-embed',
@@ -1752,7 +1790,6 @@ export const mistralPostV1ChatCompletionsRequestModelEnum = {
   'mistral-medium': 'mistral-medium',
   'mistral-medium-2604': 'mistral-medium-2604',
   'mistral-medium-3': 'mistral-medium-3',
-  'mistral-medium-latest': 'mistral-medium-latest',
   'mistral-moderation-2603': 'mistral-moderation-2603',
   'mistral-ocr-2512': 'mistral-ocr-2512',
   'mistral-ocr-3': 'mistral-ocr-3',
@@ -1765,24 +1802,27 @@ export const mistralPostV1ChatCompletionsRequestModelEnum = {
   'mistral-vibe-cli-fast': 'mistral-vibe-cli-fast',
   'mistral-vibe-cli-latest': 'mistral-vibe-cli-latest',
   'mistral-vibe-cli-with-tools': 'mistral-vibe-cli-with-tools',
-  'voxtral-mini-latest': 'voxtral-mini-latest',
   'voxtral-mini-realtime-2602': 'voxtral-mini-realtime-2602',
-  'voxtral-mini-realtime-latest': 'voxtral-mini-realtime-latest',
   'voxtral-mini-transcribe-3': 'voxtral-mini-transcribe-3',
   'voxtral-mini-transcribe-3-0': 'voxtral-mini-transcribe-3-0',
+  'voxtral-mini-transcribe-3-1': 'voxtral-mini-transcribe-3-1',
   'voxtral-mini-transcribe-realtime-3': 'voxtral-mini-transcribe-realtime-3',
   'voxtral-mini-transcribe-realtime-3-0':
     'voxtral-mini-transcribe-realtime-3-0',
+  'voxtral-mini-transcribe-realtime-3-1':
+    'voxtral-mini-transcribe-realtime-3-1',
   'voxtral-mini-tts-3': 'voxtral-mini-tts-3',
   'voxtral-mini-tts-3-0': 'voxtral-mini-tts-3-0',
+  'voxtral-mini-tts-3-1': 'voxtral-mini-tts-3-1',
   'voxtral-mini-tts-latest': 'voxtral-mini-tts-latest',
-  'voxtral-small-2507': 'voxtral-small-2507',
   'voxtral-small-latest': 'voxtral-small-latest',
   'voxtral-small-transcribe-3': 'voxtral-small-transcribe-3',
   'voxtral-small-transcribe-3-0': 'voxtral-small-transcribe-3-0',
+  'voxtral-small-transcribe-3-1': 'voxtral-small-transcribe-3-1',
   'zai-glm-5': 'zai-glm-5',
   'zai-glm-5-3': 'zai-glm-5-3',
   'zai-glm-5-3-flash': 'zai-glm-5-3-flash',
+  'zai-glm-5-4': 'zai-glm-5-4',
   'zai-glm-latest': 'zai-glm-latest',
 } as const
 
@@ -1845,7 +1885,7 @@ export type MistralPostV1ChatCompletionsBody = {
       })
   )[]
   /**
-   * @description Specify the format that the model must output. By default it will use `{ "type": "text" }`. Setting to `{ "type": "json_object" }` enables JSON mode, which guarantees the message the model generates is in JSON. When using JSON mode you MUST also instruct the model to produce JSON yourself with a system or a user message. Setting to `{ "type": "json_schema" }` enables JSON schema mode, which guarantees the message the model generates is in JSON and follows the schema you provide.
+   * @description Specify the format that the model must output. By default it will use `{ "type": "text" }`. Setting to `{ "type": "json_object" }` enables JSON mode, which guarantees the message the model generates is in JSON. When using JSON mode you MUST also instruct the model to produce JSON yourself with a system or a user message. Setting to `{ "type": "json_schema" }` enables JSON schema mode, which guarantees the message the model generates is in JSON and follows the schema you provide. Note: on third-party models (for example GLM), the schema is still enforced, but field descriptions may not influence the output; put field-level requirements in the prompt.
    * @example {"type":"text"}
    * @example {"type":"json_object"}
    * @example {"type":"json_schema","json_schema":{"schema":{"properties":{"name":{"title":"Name","type":"string"},"authors":{"items":{"type":"string"},"title":"Authors","type":"array"}},"required":["name","authors"],"title":"Book","type":"object","additionalProperties":false},"name":"book","strict":true}}
@@ -1875,7 +1915,7 @@ export type MistralPostV1ChatCompletionsBody = {
    * @description Controls which (if any) tool is called by the model. `none` means the model will not call any tool and instead generates a message. `auto` means the model can pick between generating a message or calling one or more tools. `any` or `required` means the model must call one or more tools. Specifying a particular tool via `{"type": "function", "function": {"name": "my_function"}}` forces the model to call that tool.
    * @default auto
    */
-  tool_choice?: ToolChoice | ToolChoiceEnumKey
+  tool_choice?: ToolChoiceEnumKey | NamedToolChoice
   /**
    * @description The `presence_penalty` determines how much the model penalizes the repetition of words or phrases. A higher presence penalty encourages the model to use a wider variety of words and phrases, making the output more diverse and creative.
    */
@@ -1896,8 +1936,8 @@ export type MistralPostV1ChatCompletionsBody = {
    */
   n?: number | null
   /**
-   * @description Enable users to specify expected results, optimizing response times by leveraging known or predictable content. This approach is especially effective for updating text documents or code files with minimal changes, reducing latency while maintaining high-quality results.
-   * @default {"type":"content","content":""}
+   * @description Deprecated: the API accepts this field but ignores it, and it will be removed in a future major version.
+   * @deprecated
    * @type object | undefined
    */
   prediction?: Prediction
@@ -1915,9 +1955,13 @@ export type MistralPostV1ChatCompletionsBody = {
   guardrails?: GuardrailConfig[] | null
   prompt_cache_key?: string | null
   /**
-   * @description Determines whether to serve the request using priority or standard capacity.
+   * @description Use auto to request priority capacity with standard fallback. Use priority or fast to require priority capacity. No entitlement returns 403, exhausted priority limits return 429, and unavailable priority service returns 503. Priority requires an enabled model and an available allocation. Use standard_only to request standard capacity. An omitted field selects standard capacity, unless the customer is configured to default to auto.
    */
   service_tier?: RequestedServiceTierKey | null
+  /**
+   * @description Set to true to watermark the generated text.
+   */
+  watermarking?: boolean | null
   /**
    * @description Whether to inject a safety prompt before all conversations.
    * @default false
@@ -1962,21 +2006,21 @@ export type MistralPostV1ChatModerationsStatus200 = {
 }
 
 export const mistralPostV1ChatModerationsRequestModelEnum = {
-  'codestral-2508': 'codestral-2508',
   'codestral-embed': 'codestral-embed',
   'codestral-embed-2505': 'codestral-embed-2505',
-  'codestral-latest': 'codestral-latest',
   'deepseek-v4-1-flash-1017': 'deepseek-v4-1-flash-1017',
-  'glm-5-2': 'glm-5-2',
-  'labs-leanstral-1-5-1': 'labs-leanstral-1-5-1',
-  'magistral-medium-latest': 'magistral-medium-latest',
-  'magistral-small-latest': 'magistral-small-latest',
+  'glm-5-latest': 'glm-5-latest',
+  'glm-5-latest-short': 'glm-5-latest-short',
   'ministral-14b-2512': 'ministral-14b-2512',
   'ministral-14b-latest': 'ministral-14b-latest',
   'ministral-3b-2512': 'ministral-3b-2512',
   'ministral-3b-latest': 'ministral-3b-latest',
   'ministral-8b-2512': 'ministral-8b-2512',
   'ministral-8b-latest': 'ministral-8b-latest',
+  'mistral-5-0-flash': 'mistral-5-0-flash',
+  'mistral-5-0-nano': 'mistral-5-0-nano',
+  'mistral-5-flash': 'mistral-5-flash',
+  'mistral-5-nano': 'mistral-5-nano',
   'mistral-code-fim-latest': 'mistral-code-fim-latest',
   'mistral-code-latest': 'mistral-code-latest',
   'mistral-embed': 'mistral-embed',
@@ -1987,7 +2031,6 @@ export const mistralPostV1ChatModerationsRequestModelEnum = {
   'mistral-medium': 'mistral-medium',
   'mistral-medium-2604': 'mistral-medium-2604',
   'mistral-medium-3': 'mistral-medium-3',
-  'mistral-medium-latest': 'mistral-medium-latest',
   'mistral-moderation-2603': 'mistral-moderation-2603',
   'mistral-ocr-2512': 'mistral-ocr-2512',
   'mistral-ocr-3': 'mistral-ocr-3',
@@ -2000,24 +2043,27 @@ export const mistralPostV1ChatModerationsRequestModelEnum = {
   'mistral-vibe-cli-fast': 'mistral-vibe-cli-fast',
   'mistral-vibe-cli-latest': 'mistral-vibe-cli-latest',
   'mistral-vibe-cli-with-tools': 'mistral-vibe-cli-with-tools',
-  'voxtral-mini-latest': 'voxtral-mini-latest',
   'voxtral-mini-realtime-2602': 'voxtral-mini-realtime-2602',
-  'voxtral-mini-realtime-latest': 'voxtral-mini-realtime-latest',
   'voxtral-mini-transcribe-3': 'voxtral-mini-transcribe-3',
   'voxtral-mini-transcribe-3-0': 'voxtral-mini-transcribe-3-0',
+  'voxtral-mini-transcribe-3-1': 'voxtral-mini-transcribe-3-1',
   'voxtral-mini-transcribe-realtime-3': 'voxtral-mini-transcribe-realtime-3',
   'voxtral-mini-transcribe-realtime-3-0':
     'voxtral-mini-transcribe-realtime-3-0',
+  'voxtral-mini-transcribe-realtime-3-1':
+    'voxtral-mini-transcribe-realtime-3-1',
   'voxtral-mini-tts-3': 'voxtral-mini-tts-3',
   'voxtral-mini-tts-3-0': 'voxtral-mini-tts-3-0',
+  'voxtral-mini-tts-3-1': 'voxtral-mini-tts-3-1',
   'voxtral-mini-tts-latest': 'voxtral-mini-tts-latest',
-  'voxtral-small-2507': 'voxtral-small-2507',
   'voxtral-small-latest': 'voxtral-small-latest',
   'voxtral-small-transcribe-3': 'voxtral-small-transcribe-3',
   'voxtral-small-transcribe-3-0': 'voxtral-small-transcribe-3-0',
+  'voxtral-small-transcribe-3-1': 'voxtral-small-transcribe-3-1',
   'zai-glm-5': 'zai-glm-5',
   'zai-glm-5-3': 'zai-glm-5-3',
   'zai-glm-5-3-flash': 'zai-glm-5-3-flash',
+  'zai-glm-5-4': 'zai-glm-5-4',
   'zai-glm-latest': 'zai-glm-latest',
 } as const
 
@@ -2026,7 +2072,7 @@ export type MistralPostV1ChatModerationsRequestModelEnumKey =
 
 export type MistralPostV1ChatModerationsBody = {
   /**
-   * @description Chat to classify
+   * @description Chat to classify.
    */
   input:
     | (
@@ -2098,21 +2144,21 @@ export type MistralPostV1EmbeddingsStatus200 = ResponseBase & {
 }
 
 export const mistralPostV1EmbeddingsRequestModelEnum = {
-  'codestral-2508': 'codestral-2508',
   'codestral-embed': 'codestral-embed',
   'codestral-embed-2505': 'codestral-embed-2505',
-  'codestral-latest': 'codestral-latest',
   'deepseek-v4-1-flash-1017': 'deepseek-v4-1-flash-1017',
-  'glm-5-2': 'glm-5-2',
-  'labs-leanstral-1-5-1': 'labs-leanstral-1-5-1',
-  'magistral-medium-latest': 'magistral-medium-latest',
-  'magistral-small-latest': 'magistral-small-latest',
+  'glm-5-latest': 'glm-5-latest',
+  'glm-5-latest-short': 'glm-5-latest-short',
   'ministral-14b-2512': 'ministral-14b-2512',
   'ministral-14b-latest': 'ministral-14b-latest',
   'ministral-3b-2512': 'ministral-3b-2512',
   'ministral-3b-latest': 'ministral-3b-latest',
   'ministral-8b-2512': 'ministral-8b-2512',
   'ministral-8b-latest': 'ministral-8b-latest',
+  'mistral-5-0-flash': 'mistral-5-0-flash',
+  'mistral-5-0-nano': 'mistral-5-0-nano',
+  'mistral-5-flash': 'mistral-5-flash',
+  'mistral-5-nano': 'mistral-5-nano',
   'mistral-code-fim-latest': 'mistral-code-fim-latest',
   'mistral-code-latest': 'mistral-code-latest',
   'mistral-embed': 'mistral-embed',
@@ -2123,7 +2169,6 @@ export const mistralPostV1EmbeddingsRequestModelEnum = {
   'mistral-medium': 'mistral-medium',
   'mistral-medium-2604': 'mistral-medium-2604',
   'mistral-medium-3': 'mistral-medium-3',
-  'mistral-medium-latest': 'mistral-medium-latest',
   'mistral-moderation-2603': 'mistral-moderation-2603',
   'mistral-ocr-2512': 'mistral-ocr-2512',
   'mistral-ocr-3': 'mistral-ocr-3',
@@ -2136,24 +2181,27 @@ export const mistralPostV1EmbeddingsRequestModelEnum = {
   'mistral-vibe-cli-fast': 'mistral-vibe-cli-fast',
   'mistral-vibe-cli-latest': 'mistral-vibe-cli-latest',
   'mistral-vibe-cli-with-tools': 'mistral-vibe-cli-with-tools',
-  'voxtral-mini-latest': 'voxtral-mini-latest',
   'voxtral-mini-realtime-2602': 'voxtral-mini-realtime-2602',
-  'voxtral-mini-realtime-latest': 'voxtral-mini-realtime-latest',
   'voxtral-mini-transcribe-3': 'voxtral-mini-transcribe-3',
   'voxtral-mini-transcribe-3-0': 'voxtral-mini-transcribe-3-0',
+  'voxtral-mini-transcribe-3-1': 'voxtral-mini-transcribe-3-1',
   'voxtral-mini-transcribe-realtime-3': 'voxtral-mini-transcribe-realtime-3',
   'voxtral-mini-transcribe-realtime-3-0':
     'voxtral-mini-transcribe-realtime-3-0',
+  'voxtral-mini-transcribe-realtime-3-1':
+    'voxtral-mini-transcribe-realtime-3-1',
   'voxtral-mini-tts-3': 'voxtral-mini-tts-3',
   'voxtral-mini-tts-3-0': 'voxtral-mini-tts-3-0',
+  'voxtral-mini-tts-3-1': 'voxtral-mini-tts-3-1',
   'voxtral-mini-tts-latest': 'voxtral-mini-tts-latest',
-  'voxtral-small-2507': 'voxtral-small-2507',
   'voxtral-small-latest': 'voxtral-small-latest',
   'voxtral-small-transcribe-3': 'voxtral-small-transcribe-3',
   'voxtral-small-transcribe-3-0': 'voxtral-small-transcribe-3-0',
+  'voxtral-small-transcribe-3-1': 'voxtral-small-transcribe-3-1',
   'zai-glm-5': 'zai-glm-5',
   'zai-glm-5-3': 'zai-glm-5-3',
   'zai-glm-5-3-flash': 'zai-glm-5-3-flash',
+  'zai-glm-5-4': 'zai-glm-5-4',
   'zai-glm-latest': 'zai-glm-latest',
 } as const
 
@@ -2171,11 +2219,6 @@ export type MistralPostV1EmbeddingsBody = {
     [key: string]: unknown
   } | null
   /**
-   * @description Text to embed.
-   * @example ["Embed this sentence.","As well as this one."]
-   */
-  input: string | string[]
-  /**
    * @description The dimension of the output embeddings when feature available. If not provided, a default output dimension will be used.
    */
   output_dimension?: number | null
@@ -2191,6 +2234,11 @@ export type MistralPostV1EmbeddingsBody = {
    * @type string | undefined
    */
   encoding_format?: EncodingFormatKey
+  /**
+   * @description Text to embed.
+   * @example ["Embed this sentence.","As well as this one."]
+   */
+  input: string | ImageURLChunk | AudioChunk | string[] | EmbeddingInput[]
 }
 
 export type MistralPostV1EmbeddingsOptions = {
@@ -2227,21 +2275,21 @@ export type MistralPostV1FimCompletionsStatus200 =
   | MistralPostV1FimCompletionsStatus200EventStream
 
 export const mistralPostV1FimCompletionsRequestModelEnum = {
-  'codestral-2508': 'codestral-2508',
   'codestral-embed': 'codestral-embed',
   'codestral-embed-2505': 'codestral-embed-2505',
-  'codestral-latest': 'codestral-latest',
   'deepseek-v4-1-flash-1017': 'deepseek-v4-1-flash-1017',
-  'glm-5-2': 'glm-5-2',
-  'labs-leanstral-1-5-1': 'labs-leanstral-1-5-1',
-  'magistral-medium-latest': 'magistral-medium-latest',
-  'magistral-small-latest': 'magistral-small-latest',
+  'glm-5-latest': 'glm-5-latest',
+  'glm-5-latest-short': 'glm-5-latest-short',
   'ministral-14b-2512': 'ministral-14b-2512',
   'ministral-14b-latest': 'ministral-14b-latest',
   'ministral-3b-2512': 'ministral-3b-2512',
   'ministral-3b-latest': 'ministral-3b-latest',
   'ministral-8b-2512': 'ministral-8b-2512',
   'ministral-8b-latest': 'ministral-8b-latest',
+  'mistral-5-0-flash': 'mistral-5-0-flash',
+  'mistral-5-0-nano': 'mistral-5-0-nano',
+  'mistral-5-flash': 'mistral-5-flash',
+  'mistral-5-nano': 'mistral-5-nano',
   'mistral-code-fim-latest': 'mistral-code-fim-latest',
   'mistral-code-latest': 'mistral-code-latest',
   'mistral-embed': 'mistral-embed',
@@ -2252,7 +2300,6 @@ export const mistralPostV1FimCompletionsRequestModelEnum = {
   'mistral-medium': 'mistral-medium',
   'mistral-medium-2604': 'mistral-medium-2604',
   'mistral-medium-3': 'mistral-medium-3',
-  'mistral-medium-latest': 'mistral-medium-latest',
   'mistral-moderation-2603': 'mistral-moderation-2603',
   'mistral-ocr-2512': 'mistral-ocr-2512',
   'mistral-ocr-3': 'mistral-ocr-3',
@@ -2265,24 +2312,27 @@ export const mistralPostV1FimCompletionsRequestModelEnum = {
   'mistral-vibe-cli-fast': 'mistral-vibe-cli-fast',
   'mistral-vibe-cli-latest': 'mistral-vibe-cli-latest',
   'mistral-vibe-cli-with-tools': 'mistral-vibe-cli-with-tools',
-  'voxtral-mini-latest': 'voxtral-mini-latest',
   'voxtral-mini-realtime-2602': 'voxtral-mini-realtime-2602',
-  'voxtral-mini-realtime-latest': 'voxtral-mini-realtime-latest',
   'voxtral-mini-transcribe-3': 'voxtral-mini-transcribe-3',
   'voxtral-mini-transcribe-3-0': 'voxtral-mini-transcribe-3-0',
+  'voxtral-mini-transcribe-3-1': 'voxtral-mini-transcribe-3-1',
   'voxtral-mini-transcribe-realtime-3': 'voxtral-mini-transcribe-realtime-3',
   'voxtral-mini-transcribe-realtime-3-0':
     'voxtral-mini-transcribe-realtime-3-0',
+  'voxtral-mini-transcribe-realtime-3-1':
+    'voxtral-mini-transcribe-realtime-3-1',
   'voxtral-mini-tts-3': 'voxtral-mini-tts-3',
   'voxtral-mini-tts-3-0': 'voxtral-mini-tts-3-0',
+  'voxtral-mini-tts-3-1': 'voxtral-mini-tts-3-1',
   'voxtral-mini-tts-latest': 'voxtral-mini-tts-latest',
-  'voxtral-small-2507': 'voxtral-small-2507',
   'voxtral-small-latest': 'voxtral-small-latest',
   'voxtral-small-transcribe-3': 'voxtral-small-transcribe-3',
   'voxtral-small-transcribe-3-0': 'voxtral-small-transcribe-3-0',
+  'voxtral-small-transcribe-3-1': 'voxtral-small-transcribe-3-1',
   'zai-glm-5': 'zai-glm-5',
   'zai-glm-5-3': 'zai-glm-5-3',
   'zai-glm-5-3-flash': 'zai-glm-5-3-flash',
+  'zai-glm-5-4': 'zai-glm-5-4',
   'zai-glm-latest': 'zai-glm-latest',
 } as const
 
@@ -2381,21 +2431,21 @@ export type MistralPostV1ModerationsStatus200 = {
 }
 
 export const mistralPostV1ModerationsRequestModelEnum = {
-  'codestral-2508': 'codestral-2508',
   'codestral-embed': 'codestral-embed',
   'codestral-embed-2505': 'codestral-embed-2505',
-  'codestral-latest': 'codestral-latest',
   'deepseek-v4-1-flash-1017': 'deepseek-v4-1-flash-1017',
-  'glm-5-2': 'glm-5-2',
-  'labs-leanstral-1-5-1': 'labs-leanstral-1-5-1',
-  'magistral-medium-latest': 'magistral-medium-latest',
-  'magistral-small-latest': 'magistral-small-latest',
+  'glm-5-latest': 'glm-5-latest',
+  'glm-5-latest-short': 'glm-5-latest-short',
   'ministral-14b-2512': 'ministral-14b-2512',
   'ministral-14b-latest': 'ministral-14b-latest',
   'ministral-3b-2512': 'ministral-3b-2512',
   'ministral-3b-latest': 'ministral-3b-latest',
   'ministral-8b-2512': 'ministral-8b-2512',
   'ministral-8b-latest': 'ministral-8b-latest',
+  'mistral-5-0-flash': 'mistral-5-0-flash',
+  'mistral-5-0-nano': 'mistral-5-0-nano',
+  'mistral-5-flash': 'mistral-5-flash',
+  'mistral-5-nano': 'mistral-5-nano',
   'mistral-code-fim-latest': 'mistral-code-fim-latest',
   'mistral-code-latest': 'mistral-code-latest',
   'mistral-embed': 'mistral-embed',
@@ -2406,7 +2456,6 @@ export const mistralPostV1ModerationsRequestModelEnum = {
   'mistral-medium': 'mistral-medium',
   'mistral-medium-2604': 'mistral-medium-2604',
   'mistral-medium-3': 'mistral-medium-3',
-  'mistral-medium-latest': 'mistral-medium-latest',
   'mistral-moderation-2603': 'mistral-moderation-2603',
   'mistral-ocr-2512': 'mistral-ocr-2512',
   'mistral-ocr-3': 'mistral-ocr-3',
@@ -2419,24 +2468,27 @@ export const mistralPostV1ModerationsRequestModelEnum = {
   'mistral-vibe-cli-fast': 'mistral-vibe-cli-fast',
   'mistral-vibe-cli-latest': 'mistral-vibe-cli-latest',
   'mistral-vibe-cli-with-tools': 'mistral-vibe-cli-with-tools',
-  'voxtral-mini-latest': 'voxtral-mini-latest',
   'voxtral-mini-realtime-2602': 'voxtral-mini-realtime-2602',
-  'voxtral-mini-realtime-latest': 'voxtral-mini-realtime-latest',
   'voxtral-mini-transcribe-3': 'voxtral-mini-transcribe-3',
   'voxtral-mini-transcribe-3-0': 'voxtral-mini-transcribe-3-0',
+  'voxtral-mini-transcribe-3-1': 'voxtral-mini-transcribe-3-1',
   'voxtral-mini-transcribe-realtime-3': 'voxtral-mini-transcribe-realtime-3',
   'voxtral-mini-transcribe-realtime-3-0':
     'voxtral-mini-transcribe-realtime-3-0',
+  'voxtral-mini-transcribe-realtime-3-1':
+    'voxtral-mini-transcribe-realtime-3-1',
   'voxtral-mini-tts-3': 'voxtral-mini-tts-3',
   'voxtral-mini-tts-3-0': 'voxtral-mini-tts-3-0',
+  'voxtral-mini-tts-3-1': 'voxtral-mini-tts-3-1',
   'voxtral-mini-tts-latest': 'voxtral-mini-tts-latest',
-  'voxtral-small-2507': 'voxtral-small-2507',
   'voxtral-small-latest': 'voxtral-small-latest',
   'voxtral-small-transcribe-3': 'voxtral-small-transcribe-3',
   'voxtral-small-transcribe-3-0': 'voxtral-small-transcribe-3-0',
+  'voxtral-small-transcribe-3-1': 'voxtral-small-transcribe-3-1',
   'zai-glm-5': 'zai-glm-5',
   'zai-glm-5-3': 'zai-glm-5-3',
   'zai-glm-5-3-flash': 'zai-glm-5-3-flash',
+  'zai-glm-5-4': 'zai-glm-5-4',
   'zai-glm-latest': 'zai-glm-latest',
 } as const
 
@@ -2454,7 +2506,13 @@ export type MistralPostV1ModerationsBody = {
     [key: string]: unknown
   } | null
   /**
-   * @description Text to classify.
+   * @description Named moderation queries to evaluate.
+   */
+  queries?: {
+    [key: string]: string
+  } | null
+  /**
+   * @description Text to moderate.
    */
   input: string | string[]
 }

@@ -150,6 +150,367 @@ export type OutputAlibabaQwenAudio3Tts = {
   audio: AudioFile
 }
 
+export const inputAlibabaQwenAudio31TtsFlashLanguageEnum = {
+  Auto: 'Auto',
+  Chinese: 'Chinese',
+  English: 'English',
+  Spanish: 'Spanish',
+  Russian: 'Russian',
+  Italian: 'Italian',
+  French: 'French',
+  Korean: 'Korean',
+  Japanese: 'Japanese',
+  German: 'German',
+  Portuguese: 'Portuguese',
+  Vietnamese: 'Vietnamese',
+  Indonesian: 'Indonesian',
+  Arabic: 'Arabic',
+  Malay: 'Malay',
+  Thai: 'Thai',
+  Filipino: 'Filipino',
+  Other: 'Other',
+  Cantonese: 'Cantonese',
+  'Northeastern Chinese': 'Northeastern Chinese',
+  Gansu: 'Gansu',
+  Guizhou: 'Guizhou',
+  Henan: 'Henan',
+  Hebei: 'Hebei',
+  Hubei: 'Hubei',
+  Hunan: 'Hunan',
+  Ningxia: 'Ningxia',
+  Shaanxi: 'Shaanxi',
+  Shanxi: 'Shanxi',
+  Shandong: 'Shandong',
+  Qingdao: 'Qingdao',
+  Sichuan: 'Sichuan',
+  Chongqing: 'Chongqing',
+  Yunnan: 'Yunnan',
+  Jiangxi: 'Jiangxi',
+  Zhejiang: 'Zhejiang',
+  Ningbo: 'Ningbo',
+  Shanghainese: 'Shanghainese',
+} as const
+
+export type InputAlibabaQwenAudio31TtsFlashLanguageEnumKey =
+  (typeof inputAlibabaQwenAudio31TtsFlashLanguageEnum)[keyof typeof inputAlibabaQwenAudio31TtsFlashLanguageEnum]
+
+export const inputAlibabaQwenAudio31TtsFlashVoiceEnum = {
+  'longanhuan_v3.1': 'longanhuan_v3.1',
+  'longanlingxin_v3.1': 'longanlingxin_v3.1',
+  'longanfengyue_v3.1': 'longanfengyue_v3.1',
+  'xunanchuan_v3.1': 'xunanchuan_v3.1',
+  'Emily_v3.1': 'Emily_v3.1',
+  'Luna_v3.1': 'Luna_v3.1',
+  'Eric_v3.1': 'Eric_v3.1',
+  'Luca_v3.1': 'Luca_v3.1',
+  'Abby_v3.1': 'Abby_v3.1',
+  'Annie_v3.1': 'Annie_v3.1',
+  'Ava_v3.1': 'Ava_v3.1',
+  'Beth_v3.1': 'Beth_v3.1',
+  'Betty_v3.1': 'Betty_v3.1',
+  'Cally_v3.1': 'Cally_v3.1',
+  'Cindy_v3.1': 'Cindy_v3.1',
+  'Donna_v3.1': 'Donna_v3.1',
+  'Andy_v3.1': 'Andy_v3.1',
+  'Brian_v3.1': 'Brian_v3.1',
+  'David_v3.1': 'David_v3.1',
+  'qwen-audio-3.1-tts-flash-zora_bg': 'qwen-audio-3.1-tts-flash-zora_bg',
+  'qwen-audio-3.1-tts-flash-linde_nl': 'qwen-audio-3.1-tts-flash-linde_nl',
+  'qwen-audio-3.1-tts-flash-hajnal_hu': 'qwen-audio-3.1-tts-flash-hajnal_hu',
+  'qwen-audio-3.1-tts-flash-senin_ro': 'qwen-audio-3.1-tts-flash-senin_ro',
+  'qwen-audio-3.1-tts-flash-birk_da': 'qwen-audio-3.1-tts-flash-birk_da',
+  'qwen-audio-3.1-tts-flash-lipa_hr': 'qwen-audio-3.1-tts-flash-lipa_hr',
+  'qwen-audio-3.1-tts-flash-avgi_el': 'qwen-audio-3.1-tts-flash-avgi_el',
+  'qwen-audio-3.1-tts-flash-jitrenka_cs':
+    'qwen-audio-3.1-tts-flash-jitrenka_cs',
+  'qwen-audio-3.1-tts-flash-solglimt_nn':
+    'qwen-audio-3.1-tts-flash-solglimt_nn',
+  'qwen-audio-3.1-tts-flash-glimma_sv': 'qwen-audio-3.1-tts-flash-glimma_sv',
+  'qwen-audio-3.1-tts-flash-svar_hi': 'qwen-audio-3.1-tts-flash-svar_hi',
+  'qwen-audio-3.1-tts-flash-iskra_sk': 'qwen-audio-3.1-tts-flash-iskra_sk',
+  'qwen-audio-3.1-tts-flash-aava_fi': 'qwen-audio-3.1-tts-flash-aava_fi',
+  'qwen-audio-3.1-tts-flash-sahar_ur': 'qwen-audio-3.1-tts-flash-sahar_ur',
+  'qwen-audio-3.1-tts-flash-jasna_sr': 'qwen-audio-3.1-tts-flash-jasna_sr',
+  'qwen-audio-3.1-tts-flash-brisa_es_mx':
+    'qwen-audio-3.1-tts-flash-brisa_es_mx',
+  'qwen-audio-3.1-tts-flash-ausra_lt': 'qwen-audio-3.1-tts-flash-ausra_lt',
+  'qwen-audio-3.1-tts-flash-rasa_lv': 'qwen-audio-3.1-tts-flash-rasa_lv',
+  'qwen-audio-3.1-tts-flash-deniz_tr': 'qwen-audio-3.1-tts-flash-deniz_tr',
+  'qwen-audio-3.1-tts-flash-ava_fa': 'qwen-audio-3.1-tts-flash-ava_fa',
+  'qwen-audio-3.1-tts-flash-or_he': 'qwen-audio-3.1-tts-flash-or_he',
+  'qwen-audio-3.1-tts-flash-ayalguu_mn': 'qwen-audio-3.1-tts-flash-ayalguu_mn',
+  'qwen-audio-3.1-tts-flash-zarja_sl': 'qwen-audio-3.1-tts-flash-zarja_sl',
+  'qwen-audio-3.1-tts-flash-ishiq_az': 'qwen-audio-3.1-tts-flash-ishiq_az',
+  'qwen-audio-3.1-tts-flash-zorza_pl': 'qwen-audio-3.1-tts-flash-zorza_pl',
+  'qwen-audio-3.1-tts-flash-alba_ca': 'qwen-audio-3.1-tts-flash-alba_ca',
+  'qwen-audio-3.1-tts-flash-romduol_km': 'qwen-audio-3.1-tts-flash-romduol_km',
+  'qwen-audio-3.1-tts-flash-aurora_pt_br':
+    'qwen-audio-3.1-tts-flash-aurora_pt_br',
+  'qwen-audio-3.1-tts-flash-dao_lo': 'qwen-audio-3.1-tts-flash-dao_lo',
+  'qwen-audio-3.1-tts-flash-tsiskari_ka':
+    'qwen-audio-3.1-tts-flash-tsiskari_ka',
+  'qwen-audio-3.1-tts-flash-lente_af': 'qwen-audio-3.1-tts-flash-lente_af',
+  'qwen-audio-3.1-tts-flash-kiran_ne': 'qwen-audio-3.1-tts-flash-kiran_ne',
+  'qwen-audio-3.1-tts-flash-zorka_be': 'qwen-audio-3.1-tts-flash-zorka_be',
+  'qwen-audio-3.1-tts-flash-nilaav_ml': 'qwen-audio-3.1-tts-flash-nilaav_ml',
+  'qwen-audio-3.1-tts-flash-staer_lb': 'qwen-audio-3.1-tts-flash-staer_lb',
+  'qwen-audio-3.1-tts-flash-drita_sq': 'qwen-audio-3.1-tts-flash-drita_sq',
+  'qwen-audio-3.1-tts-flash-nila_ta': 'qwen-audio-3.1-tts-flash-nila_ta',
+  'qwen-audio-3.1-tts-flash-aruna_si': 'qwen-audio-3.1-tts-flash-aruna_si',
+  'qwen-audio-3.1-tts-flash-vennela_te': 'qwen-audio-3.1-tts-flash-vennela_te',
+  'qwen-audio-3.1-tts-flash-sade_et': 'qwen-audio-3.1-tts-flash-sade_et',
+  'qwen-audio-3.1-tts-flash-bituon_ceb': 'qwen-audio-3.1-tts-flash-bituon_ceb',
+  'qwen-audio-3.1-tts-flash-vedrina_bs': 'qwen-audio-3.1-tts-flash-vedrina_bs',
+  'qwen-audio-3.1-tts-flash-layaung_my': 'qwen-audio-3.1-tts-flash-layaung_my',
+  'qwen-audio-3.1-tts-flash-luys_hy': 'qwen-audio-3.1-tts-flash-luys_hy',
+  'qwen-audio-3.1-tts-flash-lumen_la': 'qwen-audio-3.1-tts-flash-lumen_la',
+  'qwen-audio-3.1-tts-flash-birta_is': 'qwen-audio-3.1-tts-flash-birta_is',
+  'qwen-audio-3.1-tts-flash-zerniq_mt': 'qwen-audio-3.1-tts-flash-zerniq_mt',
+  'qwen-audio-3.1-tts-flash-nuru_sw': 'qwen-audio-3.1-tts-flash-nuru_sw',
+  'qwen-audio-3.1-tts-flash-arai_kk': 'qwen-audio-3.1-tts-flash-arai_kk',
+  'qwen-audio-3.1-tts-flash-zetwal_crs': 'qwen-audio-3.1-tts-flash-zetwal_crs',
+  'qwen-audio-3.1-tts-flash-zoria_uk': 'qwen-audio-3.1-tts-flash-zoria_uk',
+  'qwen-audio-3.1-tts-flash-nagi_ja': 'qwen-audio-3.1-tts-flash-nagi_ja',
+  'qwen-audio-3.1-tts-flash-haneul_ko': 'qwen-audio-3.1-tts-flash-haneul_ko',
+  'qwen-audio-3.1-tts-flash-aube_fr': 'qwen-audio-3.1-tts-flash-aube_fr',
+  'qwen-audio-3.1-tts-flash-lerche_de': 'qwen-audio-3.1-tts-flash-lerche_de',
+  'qwen-audio-3.1-tts-flash-veter_ru': 'qwen-audio-3.1-tts-flash-veter_ru',
+  'qwen-audio-3.1-tts-flash-rugiada_it': 'qwen-audio-3.1-tts-flash-rugiada_it',
+  'qwen-audio-3.1-tts-flash-albor_es': 'qwen-audio-3.1-tts-flash-albor_es',
+  'qwen-audio-3.1-tts-flash-farol_pt': 'qwen-audio-3.1-tts-flash-farol_pt',
+  'qwen-audio-3.1-tts-flash-naseem_ar': 'qwen-audio-3.1-tts-flash-naseem_ar',
+  'qwen-audio-3.1-tts-flash-embun_id': 'qwen-audio-3.1-tts-flash-embun_id',
+  'qwen-audio-3.1-tts-flash-may_vi': 'qwen-audio-3.1-tts-flash-may_vi',
+  'qwen-audio-3.1-tts-flash-bayu_ms': 'qwen-audio-3.1-tts-flash-bayu_ms',
+  'qwen-audio-3.1-tts-flash-sailom_th': 'qwen-audio-3.1-tts-flash-sailom_th',
+  'qwen-audio-3.1-tts-flash-hiraya_tl': 'qwen-audio-3.1-tts-flash-hiraya_tl',
+} as const
+
+export type InputAlibabaQwenAudio31TtsFlashVoiceEnumKey =
+  (typeof inputAlibabaQwenAudio31TtsFlashVoiceEnum)[keyof typeof inputAlibabaQwenAudio31TtsFlashVoiceEnum]
+
+export type InputAlibabaQwenAudio31TtsFlash = {
+  /**
+   * @description Language or Chinese dialect of the input text. `Auto` lets the model treat the text as Mandarin or English. Set this when the text is another language or dialect, or when numbers and abbreviations should be read in a specific language.
+   * @default 'Auto'
+   * @example English
+   * @type string | undefined
+   */
+  language?: InputAlibabaQwenAudio31TtsFlashLanguageEnumKey
+  /**
+   * @description The text to convert to speech.
+   * @minLength 1
+   * @maxLength 20000
+   * @example Hello! This is Qwen Audio 3.1 speaking on fal.
+   * @type string
+   */
+  text: string
+  /**
+   * @description The voice used for speech synthesis. See the [Qwen-Audio-TTS voice list](https://docs.qwencloud.com/developer-guides/speech/voice-list/qwen-audio-tts). A voice must belong to the variant you are calling. Flash on the international endpoint offers the multilingual voices, premium English voices, and one voice per additional language. China-only Mandarin voices are not available here.
+   * @default 'longanhuan_v3.1'
+   * @example longanhuan_v3.1
+   * @type string | undefined
+   */
+  voice?: InputAlibabaQwenAudio31TtsFlashVoiceEnumKey
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Optional natural-language direction for emotion, pace, or role (for example, 'Speak gently at a slower pace'). Do not repeat the language or dialect already set in `language`.
+   * @example Speak warmly and a little slower.
+   */
+  instruction?: string | null
+}
+
+export type AudioFile0936Baf1 = {
+  /**
+   * @description The sample rate of the audio
+   */
+  sample_rate?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The duration of the audio
+   */
+  duration?: number | null
+  /**
+   * @description The number of channels in the audio
+   */
+  channels?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The bitrate of the audio (e.g., '192k' or 192000)
+   */
+  bitrate?: string | number | null
+}
+
+export type OutputAlibabaQwenAudio31TtsFlash = {
+  /**
+   * @description The generated speech audio file.
+   * @example {"sample_rate":24000,"url":"https://v3b.fal.media/files/b/0ab5867a/RwjZQP_bmh5TiabAJZTGR_Poqdraw8.wav","content_type":"audio/wav","file_name":"RwjZQP_bmh5TiabAJZTGR_Poqdraw8.wav","duration":4.4,"channels":1}
+   * @type object
+   */
+  audio: AudioFile0936Baf1
+}
+
+export const inputAlibabaQwenAudio31TtsPlusLanguageEnum = {
+  Auto: 'Auto',
+  Chinese: 'Chinese',
+  English: 'English',
+  Spanish: 'Spanish',
+  Russian: 'Russian',
+  Italian: 'Italian',
+  French: 'French',
+  Korean: 'Korean',
+  Japanese: 'Japanese',
+  German: 'German',
+  Portuguese: 'Portuguese',
+  Vietnamese: 'Vietnamese',
+  Indonesian: 'Indonesian',
+  Arabic: 'Arabic',
+  Malay: 'Malay',
+  Thai: 'Thai',
+  Filipino: 'Filipino',
+  Other: 'Other',
+  Cantonese: 'Cantonese',
+  'Northeastern Chinese': 'Northeastern Chinese',
+  Gansu: 'Gansu',
+  Guizhou: 'Guizhou',
+  Henan: 'Henan',
+  Hebei: 'Hebei',
+  Hubei: 'Hubei',
+  Hunan: 'Hunan',
+  Ningxia: 'Ningxia',
+  Shaanxi: 'Shaanxi',
+  Shanxi: 'Shanxi',
+  Shandong: 'Shandong',
+  Qingdao: 'Qingdao',
+  Sichuan: 'Sichuan',
+  Chongqing: 'Chongqing',
+  Yunnan: 'Yunnan',
+  Jiangxi: 'Jiangxi',
+  Zhejiang: 'Zhejiang',
+  Ningbo: 'Ningbo',
+  Shanghainese: 'Shanghainese',
+} as const
+
+export type InputAlibabaQwenAudio31TtsPlusLanguageEnumKey =
+  (typeof inputAlibabaQwenAudio31TtsPlusLanguageEnum)[keyof typeof inputAlibabaQwenAudio31TtsPlusLanguageEnum]
+
+export const inputAlibabaQwenAudio31TtsPlusVoiceEnum = {
+  'longanhuan_v3.1': 'longanhuan_v3.1',
+  'longanlingxin_v3.1': 'longanlingxin_v3.1',
+  'longanfengyue_v3.1': 'longanfengyue_v3.1',
+  'xunanchuan_v3.1': 'xunanchuan_v3.1',
+} as const
+
+export type InputAlibabaQwenAudio31TtsPlusVoiceEnumKey =
+  (typeof inputAlibabaQwenAudio31TtsPlusVoiceEnum)[keyof typeof inputAlibabaQwenAudio31TtsPlusVoiceEnum]
+
+export type InputAlibabaQwenAudio31TtsPlus = {
+  /**
+   * @description Language or Chinese dialect of the input text. `Auto` lets the model treat the text as Mandarin or English. Set this when the text is another language or dialect, or when numbers and abbreviations should be read in a specific language.
+   * @default 'Auto'
+   * @example English
+   * @type string | undefined
+   */
+  language?: InputAlibabaQwenAudio31TtsPlusLanguageEnumKey
+  /**
+   * @description The text to convert to speech.
+   * @minLength 1
+   * @maxLength 20000
+   * @example Hello! This is Qwen Audio 3.1 speaking on fal.
+   * @type string
+   */
+  text: string
+  /**
+   * @description The voice used for speech synthesis. See the [Qwen-Audio-TTS voice list](https://docs.qwencloud.com/developer-guides/speech/voice-list/qwen-audio-tts). A voice must belong to the variant you are calling. Plus offers four system voices: longanhuan_v3.1, longanlingxin_v3.1, longanfengyue_v3.1, and xunanchuan_v3.1.
+   * @default 'longanhuan_v3.1'
+   * @example longanhuan_v3.1
+   * @type string | undefined
+   */
+  voice?: InputAlibabaQwenAudio31TtsPlusVoiceEnumKey
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Optional natural-language direction for emotion, pace, or role (for example, 'Speak gently at a slower pace'). Do not repeat the language or dialect already set in `language`.
+   * @example Speak warmly and a little slower.
+   */
+  instruction?: string | null
+}
+
+export type AudioFile8310377B = {
+  /**
+   * @description The sample rate of the audio
+   */
+  sample_rate?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The duration of the audio
+   */
+  duration?: number | null
+  /**
+   * @description The number of channels in the audio
+   */
+  channels?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The bitrate of the audio (e.g., '192k' or 192000)
+   */
+  bitrate?: string | number | null
+}
+
+export type OutputAlibabaQwenAudio31TtsPlus = {
+  /**
+   * @description The generated speech audio file.
+   * @example {"sample_rate":24000,"url":"https://v3b.fal.media/files/b/0ab5867a/RwjZQP_bmh5TiabAJZTGR_Poqdraw8.wav","content_type":"audio/wav","file_name":"RwjZQP_bmh5TiabAJZTGR_Poqdraw8.wav","duration":4.4,"channels":1}
+   * @type object
+   */
+  audio: AudioFile8310377B
+}
+
 export const outputFormatContainerEnum = {
   mp3: 'mp3',
   raw: 'raw',
@@ -552,6 +913,1149 @@ export type OutputBytedanceSeedAudio10 = {
   audio: AudioFile3C5B1A04
 }
 
+export const inputBytedanceSeedAudio15StemSeparationOutputFormatEnum = {
+  wav: 'wav',
+  mp3: 'mp3',
+  pcm: 'pcm',
+  ogg_opus: 'ogg_opus',
+} as const
+
+export type InputBytedanceSeedAudio15StemSeparationOutputFormatEnumKey =
+  (typeof inputBytedanceSeedAudio15StemSeparationOutputFormatEnum)[keyof typeof inputBytedanceSeedAudio15StemSeparationOutputFormatEnum]
+
+export const inputBytedanceSeedAudio15StemSeparationSampleRate = {
+  '8000': 8000,
+  '16000': 16000,
+  '24000': 24000,
+  '32000': 32000,
+  '44100': 44100,
+  '48000': 48000,
+} as const
+
+export type InputBytedanceSeedAudio15StemSeparationSampleRateKey =
+  (typeof inputBytedanceSeedAudio15StemSeparationSampleRate)[keyof typeof inputBytedanceSeedAudio15StemSeparationSampleRate]
+
+export type InputBytedanceSeedAudio15StemSeparation = {
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Audio to split into stems (wav or mp3, 2-360s, up to 90MB).
+   * @example https://storage.googleapis.com/falserverless/example_inputs/qwen3-tts/clone_in.mp3
+   * @type string
+   */
+  audio_url: string
+  /**
+   * @description Output audio format.
+   * @default 'mp3'
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedAudio15StemSeparationOutputFormatEnumKey
+  /**
+   * @description Which tracks to separate and how to describe them.
+   * @maxLength 10000
+   * @default 'Split this audio into separate tracks for vocals, sound effects, and background music, and provide the name and content description for each track.'
+   * @type string | undefined
+   */
+  prompt?: string
+  /**
+   * @description Sample rate of the output audio in Hz. Defaults to 44100, or 48000 for ogg_opus (the only rate ogg_opus supports).
+   */
+  sample_rate?: InputBytedanceSeedAudio15StemSeparationSampleRateKey | null
+}
+
+export type AudioFileBa28Ecb1 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The number of channels in the audio
+   */
+  channels?: number | null
+  /**
+   * @description The bitrate of the audio (e.g., '192k' or 192000)
+   */
+  bitrate?: string | number | null
+  /**
+   * @description The duration of the audio
+   */
+  duration?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The sample rate of the audio
+   */
+  sample_rate?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type SeedAudioStem = {
+  /**
+   * @description The separated track.
+   * @type object
+   */
+  audio: AudioFileBa28Ecb1
+  /**
+   * @description Track type, e.g. speaker, sfx or bgm.
+   * @type string
+   */
+  type: string
+  /**
+   * @description Description of the track's content.
+   * @type string
+   */
+  description: string
+}
+
+export type OutputBytedanceSeedAudio15StemSeparation = {
+  /**
+   * @description The separated tracks.
+   * @type array
+   */
+  stems: SeedAudioStem[]
+}
+
+export const inputBytedanceSeedAudio15TextToAudioOutputFormatEnum = {
+  wav: 'wav',
+  mp3: 'mp3',
+  pcm: 'pcm',
+  ogg_opus: 'ogg_opus',
+} as const
+
+export type InputBytedanceSeedAudio15TextToAudioOutputFormatEnumKey =
+  (typeof inputBytedanceSeedAudio15TextToAudioOutputFormatEnum)[keyof typeof inputBytedanceSeedAudio15TextToAudioOutputFormatEnum]
+
+export const inputBytedanceSeedAudio15TextToAudioSampleRate = {
+  '8000': 8000,
+  '16000': 16000,
+  '24000': 24000,
+  '32000': 32000,
+  '44100': 44100,
+  '48000': 48000,
+} as const
+
+export type InputBytedanceSeedAudio15TextToAudioSampleRateKey =
+  (typeof inputBytedanceSeedAudio15TextToAudioSampleRate)[keyof typeof inputBytedanceSeedAudio15TextToAudioSampleRate]
+
+export type InputBytedanceSeedAudio15TextToAudio = {
+  /**
+   * @description Output audio format.
+   * @default 'mp3'
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedAudio15TextToAudioOutputFormatEnumKey
+  /**
+   * @description Volume. 1.0 is normal volume, 0.5 is half, 2.0 is double.
+   * @minimum 0.5
+   * @maximum 2
+   * @default 1
+   * @type number | undefined
+   */
+  volume?: number
+  /**
+   * @description Lines to perform plus the speaker, language, emotion, pace, music and sound effects. With several reference audios, state in the prompt which reference each speaker uses, in input order.
+   * @maxLength 10000
+   * @example Read with a gentle, restrained female English voice: 'The sea surface is calm today.' Use a slightly slow speaking rate, no background music.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description A single reference image URL (jpeg, png, webp, bmp, tiff or gif; 300-6000px per side, aspect ratio 0.4-2.5, up to 10MB). Cannot be combined with audio references.
+   */
+  image_url?: string | null
+  /**
+   * @description Sample rate of the output audio in Hz. Defaults to 44100, or 48000 for ogg_opus (the only rate ogg_opus supports).
+   */
+  sample_rate?: InputBytedanceSeedAudio15TextToAudioSampleRateKey | null
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Speech speed. 1.0 is normal speed, 0.5 is half speed, 2.0 is double speed.
+   * @minimum 0.5
+   * @maximum 2
+   * @default 1
+   * @type number | undefined
+   */
+  speed?: number
+  /**
+   * @description Voice pitch shift in semitones. 0 is normal pitch, -12 lowers by one octave, 12 raises by one octave.
+   * @minimum -12
+   * @maximum 12
+   * @default 0
+   * @type integer | undefined
+   */
+  pitch?: number
+  /**
+   * @description Up to 6 reference audio URLs constraining timbre or performance. Each clip: wav or mp3, 2-30s, up to 15MB; total audio up to 180s.
+   * @type array | undefined
+   */
+  audio_urls?: string[]
+}
+
+export type AudioFile0E604Ad6 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The number of channels in the audio
+   */
+  channels?: number | null
+  /**
+   * @description The bitrate of the audio (e.g., '192k' or 192000)
+   */
+  bitrate?: string | number | null
+  /**
+   * @description The duration of the audio
+   */
+  duration?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The sample rate of the audio
+   */
+  sample_rate?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputBytedanceSeedAudio15TextToAudio = {
+  /**
+   * @description The generated audio file.
+   * @example {"url":"https://v3b.fal.media/files/b/0aa97081/TYxWX8Yp1jjq9qObOdSRn_speech.mp3"}
+   * @type object
+   */
+  audio: AudioFile0E604Ad6
+}
+
+export const inputBytedanceSeedAudio15VideoDubbingSampleRate = {
+  '8000': 8000,
+  '16000': 16000,
+  '24000': 24000,
+  '32000': 32000,
+  '44100': 44100,
+  '48000': 48000,
+} as const
+
+export type InputBytedanceSeedAudio15VideoDubbingSampleRateKey =
+  (typeof inputBytedanceSeedAudio15VideoDubbingSampleRate)[keyof typeof inputBytedanceSeedAudio15VideoDubbingSampleRate]
+
+export const inputBytedanceSeedAudio15VideoDubbingOutputFormatEnum = {
+  wav: 'wav',
+  mp3: 'mp3',
+  pcm: 'pcm',
+  ogg_opus: 'ogg_opus',
+} as const
+
+export type InputBytedanceSeedAudio15VideoDubbingOutputFormatEnumKey =
+  (typeof inputBytedanceSeedAudio15VideoDubbingOutputFormatEnum)[keyof typeof inputBytedanceSeedAudio15VideoDubbingOutputFormatEnum]
+
+export type InputBytedanceSeedAudio15VideoDubbing = {
+  /**
+   * @description Reference video whose lines, cadence and timing the audio reproduces and aligns to (mp4 or mov, 4-360s, 12-60fps, aspect ratio 0.4-2.5, 172800-2086876 total pixels, up to 200MB).
+   * @example https://storage.googleapis.com/falserverless/example_outputs/omnihuman_output.mp4
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Voice pitch shift in semitones. 0 is normal pitch, -12 lowers by one octave, 12 raises by one octave.
+   * @minimum -12
+   * @maximum 12
+   * @default 0
+   * @type integer | undefined
+   */
+  pitch?: number
+  /**
+   * @description Sample rate of the output audio in Hz. Defaults to 44100, or 48000 for ogg_opus (the only rate ogg_opus supports).
+   */
+  sample_rate?: InputBytedanceSeedAudio15VideoDubbingSampleRateKey | null
+  /**
+   * @description Speech speed. 1.0 is normal speed, 0.5 is half speed, 2.0 is double speed.
+   * @minimum 0.5
+   * @maximum 2
+   * @default 1
+   * @type number | undefined
+   */
+  speed?: number
+  /**
+   * @description Up to 6 reference audio URLs constraining timbre or performance. Each clip: wav or mp3, 2-30s, up to 15MB; total audio up to 180s.
+   * @type array | undefined
+   */
+  audio_urls?: string[]
+  /**
+   * @description Volume. 1.0 is normal volume, 0.5 is half, 2.0 is double.
+   * @minimum 0.5
+   * @maximum 2
+   * @default 1
+   * @type number | undefined
+   */
+  volume?: number
+  /**
+   * @description Output audio format.
+   * @default 'mp3'
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedAudio15VideoDubbingOutputFormatEnumKey
+  /**
+   * @description The complete text spoken in the video, plus the voice, emotion and pacing to perform it with. With reference audios, state which reference each speaker uses, in input order.
+   * @maxLength 10000
+   * @example Re-perform the video's lines in a warm, calm female voice, aligned with the timing of the visuals: 'OmniHuman generates video using an image paired with an audio file. It supports images of any aspect ratio that include a human figure. When combined with audio, it produces vivid, high-quality videos where the character's emotions and movements maintain a strong correlation with the audio.'
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export type AudioFile764F4601 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The number of channels in the audio
+   */
+  channels?: number | null
+  /**
+   * @description The bitrate of the audio (e.g., '192k' or 192000)
+   */
+  bitrate?: string | number | null
+  /**
+   * @description The duration of the audio
+   */
+  duration?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The sample rate of the audio
+   */
+  sample_rate?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputBytedanceSeedAudio15VideoDubbing = {
+  /**
+   * @description The generated audio file.
+   * @example {"url":"https://v3b.fal.media/files/b/0aa97081/TYxWX8Yp1jjq9qObOdSRn_speech.mp3"}
+   * @type object
+   */
+  audio: AudioFile764F4601
+}
+
+export const inputBytedanceSeedTtsV3SampleRate = {
+  '8000': 8000,
+  '16000': 16000,
+  '22050': 22050,
+  '24000': 24000,
+  '32000': 32000,
+  '44100': 44100,
+  '48000': 48000,
+} as const
+
+export type InputBytedanceSeedTtsV3SampleRateKey =
+  (typeof inputBytedanceSeedTtsV3SampleRate)[keyof typeof inputBytedanceSeedTtsV3SampleRate]
+
+export const inputBytedanceSeedTtsV3VoiceEnum = {
+  owen_en: 'owen_en',
+  mason_en: 'mason_en',
+  zendaya_en: 'zendaya_en',
+  dylan_en: 'dylan_en',
+  kayla_en: 'kayla_en',
+  megan_en: 'megan_en',
+  valentino_en: 'valentino_en',
+  skye_en: 'skye_en',
+  simba_en: 'simba_en',
+  sharron_en: 'sharron_en',
+  ryan_en: 'ryan_en',
+  blair_en: 'blair_en',
+  sunny_en: 'sunny_en',
+  myra_en: 'myra_en',
+  rory_en: 'rory_en',
+  marcus_en: 'marcus_en',
+  elliot_en: 'elliot_en',
+  stokie_en: 'stokie_en',
+  nora_en: 'nora_en',
+  clark_en: 'clark_en',
+  tom_en: 'tom_en',
+  tim_en: 'tim_en',
+  scarlet_en: 'scarlet_en',
+  sarah_en: 'sarah_en',
+  russell_en: 'russell_en',
+  ronald_en: 'ronald_en',
+  rachel_en: 'rachel_en',
+  elaine_en: 'elaine_en',
+  gavin_en: 'gavin_en',
+  colin_en: 'colin_en',
+  natasha_en: 'natasha_en',
+  michael_kevin_en: 'michael_kevin_en',
+  chip_en: 'chip_en',
+  hank_en: 'hank_en',
+  mel_en: 'mel_en',
+  ivy_en: 'ivy_en',
+  lynn_en: 'lynn_en',
+  knightley_en: 'knightley_en',
+  kevin_en: 'kevin_en',
+  kate_en: 'kate_en',
+  josiah_en: 'josiah_en',
+  josh_en: 'josh_en',
+  joker_en: 'joker_en',
+  joanne_en: 'joanne_en',
+  jimmy_en: 'jimmy_en',
+  blaze_en: 'blaze_en',
+  jenny_en: 'jenny_en',
+  jane_en: 'jane_en',
+  jamie_en: 'jamie_en',
+  jama_en: 'jama_en',
+  wesley_en: 'wesley_en',
+  hayley_en: 'hayley_en',
+  beau_en: 'beau_en',
+  gollum_en: 'gollum_en',
+  godfather_en: 'godfather_en',
+  theo_en: 'theo_en',
+  levi_en: 'levi_en',
+  desmond_en: 'desmond_en',
+  felix_en: 'felix_en',
+  holly_en: 'holly_en',
+  alfred_en: 'alfred_en',
+  jasper_en: 'jasper_en',
+  harrison_en: 'harrison_en',
+  lisa_en: 'lisa_en',
+  grace_en: 'grace_en',
+  roman_en: 'roman_en',
+  simon_en: 'simon_en',
+  dean_en: 'dean_en',
+  peter_en: 'peter_en',
+  grant_en: 'grant_en',
+  spencer_en: 'spencer_en',
+  doris_en: 'doris_en',
+  julian_en: 'julian_en',
+  orion_en: 'orion_en',
+  david_en: 'david_en',
+  dacey_en: 'dacey_en',
+  alfie_en: 'alfie_en',
+  callum_en: 'callum_en',
+  john_en: 'john_en',
+  bob_en: 'bob_en',
+  leo_en: 'leo_en',
+  adrian_en: 'adrian_en',
+  zoe_en: 'zoe_en',
+  brittney_en: 'brittney_en',
+  brad_pitt_en: 'brad_pitt_en',
+  bill_en: 'bill_en',
+  jones_en: 'jones_en',
+  margaret_en: 'margaret_en',
+  charlotte_en: 'charlotte_en',
+  reagan_en: 'reagan_en',
+  mpho_en: 'mpho_en',
+  naomi_en: 'naomi_en',
+  allison_en: 'allison_en',
+  alex_en: 'alex_en',
+  alberto_en: 'alberto_en',
+  rowan_en: 'rowan_en',
+  alice_en: 'alice_en',
+  shannon_en: 'shannon_en',
+  daphne_en: 'daphne_en',
+  imogen_en: 'imogen_en',
+  rupert_en: 'rupert_en',
+  nigel_en: 'nigel_en',
+  wayne_en: 'wayne_en',
+  selina_en: 'selina_en',
+  barnaby_en: 'barnaby_en',
+  tobias_en: 'tobias_en',
+  harriet_en: 'harriet_en',
+  elspeth_en: 'elspeth_en',
+  alistair_en: 'alistair_en',
+  declan_en: 'declan_en',
+  pigsy_zh: 'pigsy_zh',
+  zhuang_zhou_zh: 'zhuang_zhou_zh',
+  lin_zhiya_zh: 'lin_zhiya_zh',
+  tina_zh: 'tina_zh',
+  xiao_xue_zh: 'xiao_xue_zh',
+  he_xiaoyu_zh: 'he_xiaoyu_zh',
+  wu_zetian_zh: 'wu_zetian_zh',
+  xiao_ya_zh: 'xiao_ya_zh',
+  chen_wen_zh: 'chen_wen_zh',
+  su_wan_zh: 'su_wan_zh',
+  chen_rou_zh: 'chen_rou_zh',
+  ah_hu_zh: 'ah_hu_zh',
+  maomao_zh: 'maomao_zh',
+  vivi_xi_zh: 'vivi_xi_zh',
+  chan_ka_zh: 'chan_ka_zh',
+  tuanzi_zh: 'tuanzi_zh',
+  lin_zhixin_zh: 'lin_zhixin_zh',
+  yueyue_zh: 'yueyue_zh',
+  xiao_yuan_zh: 'xiao_yuan_zh',
+  taozi_zh: 'taozi_zh',
+  gu_tian_zh: 'gu_tian_zh',
+  xiao_tian_zh: 'xiao_tian_zh',
+  tang_sanzang_zh: 'tang_sanzang_zh',
+  sun_wukong_zh: 'sun_wukong_zh',
+  sophie_zh: 'sophie_zh',
+  shi_lang_zh: 'shi_lang_zh',
+  sisi_zh: 'sisi_zh',
+  ye_an_zh: 'ye_an_zh',
+  zi_xin_zh: 'zi_xin_zh',
+  lin_tong_zh: 'lin_tong_zh',
+  lin_jiaojiao_zh: 'lin_jiaojiao_zh',
+  yi_chen_zh: 'yi_chen_zh',
+  wen_yu_zh: 'wen_yu_zh',
+  su_rou_zh: 'su_rou_zh',
+  chen_qing_zh: 'chen_qing_zh',
+  lin_qingxin_zh: 'lin_qingxin_zh',
+  nan_da_zh: 'nan_da_zh',
+  zizi_zh: 'zizi_zh',
+  qing_cang_zh: 'qing_cang_zh',
+  qiao_ling_zh: 'qiao_ling_zh',
+  granny_chen_zh: 'granny_chen_zh',
+  peppa_pig_zh: 'peppa_pig_zh',
+  jane_foster_zh: 'jane_foster_zh',
+  meng_bao_zh: 'meng_bao_zh',
+  mizai_zh: 'mizai_zh',
+  meng_ya_zh: 'meng_ya_zh',
+  mei_lin_zh: 'mei_lin_zh',
+  yun_zhou_zh: 'yun_zhou_zh',
+  luban_seven_zh: 'luban_seven_zh',
+  liu_fei_zh: 'liu_fei_zh',
+  liu_chang_zh: 'liu_chang_zh',
+  lin_xiao_zh: 'lin_xiao_zh',
+  lin_xiaomei_zh: 'lin_xiaomei_zh',
+  lin_xiaojun_zh: 'lin_xiaojun_zh',
+  lingling_zh: 'lingling_zh',
+  liang_zai_zh: 'liang_zai_zh',
+  mianbao_zh: 'mianbao_zh',
+  xiao_dong_zh: 'xiao_dong_zh',
+  nuan_yang_zh: 'nuan_yang_zh',
+  kai_yang_zh: 'kai_yang_zh',
+  kai_xin_zh: 'kai_xin_zh',
+  kai_le_zh: 'kai_le_zh',
+  ji_xin_zh: 'ji_xin_zh',
+  ji_mei_zh: 'ji_mei_zh',
+  xiao_ming_zh: 'xiao_ming_zh',
+  jiao_yin_zh: 'jiao_yin_zh',
+  li_huo_zh: 'li_huo_zh',
+  gu_jie_zh: 'gu_jie_zh',
+  su_yu_zh: 'su_yu_zh',
+  gu_yan_zh: 'gu_yan_zh',
+  gao_leng_zh: 'gao_leng_zh',
+  chen_jing_zh: 'chen_jing_zh',
+  yin_jie_zh: 'yin_jie_zh',
+  da_yi_zh: 'da_yi_zh',
+  cancan_zh: 'cancan_zh',
+  xiao_man_zh: 'xiao_man_zh',
+  ling_ling_zh: 'ling_ling_zh',
+  wan_jun_zh: 'wan_jun_zh',
+  xiao_nan_zh: 'xiao_nan_zh',
+  ayu_id: 'ayu_id',
+  bayu_id: 'bayu_id',
+  citra_id: 'citra_id',
+  dewi_id: 'dewi_id',
+  rizky_id: 'rizky_id',
+  prisma_id: 'prisma_id',
+  phulia_id: 'phulia_id',
+  kyle_id: 'kyle_id',
+  adi_id: 'adi_id',
+  arif_id: 'arif_id',
+  ikbal_id: 'ikbal_id',
+  han_id: 'han_id',
+  chloe_id: 'chloe_id',
+  lestari_id: 'lestari_id',
+  bima_id: 'bima_id',
+  gita_id: 'gita_id',
+  nabila_id: 'nabila_id',
+  fajar_id: 'fajar_id',
+  hendra_id: 'hendra_id',
+  kirana_id: 'kirana_id',
+  yudi_id: 'yudi_id',
+  sri_id: 'sri_id',
+  sabila_id: 'sabila_id',
+  melati_id: 'melati_id',
+  siti_id: 'siti_id',
+  stefani_id: 'stefani_id',
+  ratna_id: 'ratna_id',
+  mega_id: 'mega_id',
+  annisa_id: 'annisa_id',
+  bella_id: 'bella_id',
+  sari_id: 'sari_id',
+  indah_id: 'indah_id',
+  dhara_id: 'dhara_id',
+  aditya_id: 'aditya_id',
+  hindun_id: 'hindun_id',
+  putri_id: 'putri_id',
+  riris_id: 'riris_id',
+  rini_id: 'rini_id',
+  umar_id: 'umar_id',
+  safina_id: 'safina_id',
+  shabrina_id: 'shabrina_id',
+  shindy_id: 'shindy_id',
+  sigit_id: 'sigit_id',
+  oca_id: 'oca_id',
+  nia_id: 'nia_id',
+  cesna_id: 'cesna_id',
+  ronan_id: 'ronan_id',
+  elian_id: 'elian_id',
+  crew_id: 'crew_id',
+  celeste_id: 'celeste_id',
+  sylvia_id: 'sylvia_id',
+  clara_id: 'clara_id',
+  hugo_id: 'hugo_id',
+  jude_id: 'jude_id',
+  rocco_id: 'rocco_id',
+  tita_id: 'tita_id',
+  vina_id: 'vina_id',
+  vio_id: 'vio_id',
+  yuni_id: 'yuni_id',
+  zahra_id: 'zahra_id',
+  ilham_id: 'ilham_id',
+  andre_id: 'andre_id',
+  lia_id: 'lia_id',
+  farida_id: 'farida_id',
+  wulan_id: 'wulan_id',
+  yuli_id: 'yuli_id',
+  rosida_id: 'rosida_id',
+  fera_id: 'fera_id',
+  krisna_id: 'krisna_id',
+  cahaya_id: 'cahaya_id',
+  wahyuni_id: 'wahyuni_id',
+  kezia_id: 'kezia_id',
+  etta_id: 'etta_id',
+  wahyu_id: 'wahyu_id',
+  kenta_ja: 'kenta_ja',
+  yusuke_ja: 'yusuke_ja',
+  takumi_ja: 'takumi_ja',
+  oka_ja: 'oka_ja',
+  saki_ja: 'saki_ja',
+  keikotagawa_ja: 'keikotagawa_ja',
+  maika_ja: 'maika_ja',
+  erikoh_ja: 'erikoh_ja',
+  nanase_ja: 'nanase_ja',
+  maeda_ja: 'maeda_ja',
+  nao_ja: 'nao_ja',
+  hiro_ja: 'hiro_ja',
+  emi_ja: 'emi_ja',
+  mana_ja: 'mana_ja',
+  keita_ja: 'keita_ja',
+  haruka_ja: 'haruka_ja',
+  shota_ja: 'shota_ja',
+  kaori_ja: 'kaori_ja',
+  mayu_ja: 'mayu_ja',
+  natsuki_ja: 'natsuki_ja',
+  rina_ja: 'rina_ja',
+  yuto_ja: 'yuto_ja',
+  chiaki_ja: 'chiaki_ja',
+  nana_ja: 'nana_ja',
+  moe_ja: 'moe_ja',
+  kanon_ja: 'kanon_ja',
+  yuka_ja: 'yuka_ja',
+  ryota_ja: 'ryota_ja',
+  kaito_ja: 'kaito_ja',
+  yosuke_ja: 'yosuke_ja',
+  sakura_ja: 'sakura_ja',
+  ami_ja: 'ami_ja',
+  hinata_ja: 'hinata_ja',
+  mei_ja: 'mei_ja',
+  nanami_ja: 'nanami_ja',
+  tomomi_ja: 'tomomi_ja',
+  yuko_ja: 'yuko_ja',
+  reiko_ja: 'reiko_ja',
+  miharu_ja: 'miharu_ja',
+  shirou_ja: 'shirou_ja',
+  minimi_ja: 'minimi_ja',
+  ken_ja: 'ken_ja',
+  lily_ja: 'lily_ja',
+  hana_ja: 'hana_ja',
+  aoi_ja: 'aoi_ja',
+  poppy_ja: 'poppy_ja',
+  bonnie_ja: 'bonnie_ja',
+  ayumi_ja: 'ayumi_ja',
+  nanri_ja: 'nanri_ja',
+  jiwoo_ko: 'jiwoo_ko',
+  soyeon_ko: 'soyeon_ko',
+  eunji_ko: 'eunji_ko',
+  minji_ko: 'minji_ko',
+  shane_ko: 'shane_ko',
+  hyunwoo_ko: 'hyunwoo_ko',
+  jaeho_ko: 'jaeho_ko',
+  minho_ko: 'minho_ko',
+  lim_ko: 'lim_ko',
+  kyoung_ko: 'kyoung_ko',
+  kangyoo_ko: 'kangyoo_ko',
+  seojin_ko: 'seojin_ko',
+  jinwoo_ko: 'jinwoo_ko',
+  momo_ko: 'momo_ko',
+  jay_ko: 'jay_ko',
+  in_hwan_ko: 'in_hwan_ko',
+  haneul_ko: 'haneul_ko',
+  nari_ko: 'nari_ko',
+  yeonhee_ko: 'yeonhee_ko',
+  miae_ko: 'miae_ko',
+  amir_ms: 'amir_ms',
+  qis_ms: 'qis_ms',
+  haziq_ms: 'haziq_ms',
+  naim_ms: 'naim_ms',
+  farah_ms: 'farah_ms',
+  nurul_ms: 'nurul_ms',
+  izzah_ms: 'izzah_ms',
+  aisyah_ms: 'aisyah_ms',
+  hazeem_ms: 'hazeem_ms',
+  hashim_ms: 'hashim_ms',
+  ham_ms: 'ham_ms',
+  syahira_ms: 'syahira_ms',
+  aiman_ms: 'aiman_ms',
+  suraya_ms: 'suraya_ms',
+  syafiq_ms: 'syafiq_ms',
+  nadia_ms: 'nadia_ms',
+  imran_ms: 'imran_ms',
+  wani_ms: 'wani_ms',
+  asira_ms: 'asira_ms',
+  shiilla_ms: 'shiilla_ms',
+  hasrul_ms: 'hasrul_ms',
+  malay_ms: 'malay_ms',
+  chatri_th: 'chatri_th',
+  tess_th: 'tess_th',
+  paran_th: 'paran_th',
+  nopparat_th: 'nopparat_th',
+  natcha_th: 'natcha_th',
+  misa_th: 'misa_th',
+  pim_th: 'pim_th',
+  kanya_th: 'kanya_th',
+  elle_th: 'elle_th',
+  duang_th: 'duang_th',
+  csbusaba_th: 'csbusaba_th',
+  cake_th: 'cake_th',
+  phoebe_th: 'phoebe_th',
+  lydia_th: 'lydia_th',
+  mildred_th: 'mildred_th',
+  valentina_th: 'valentina_th',
+  zara_th: 'zara_th',
+  iris_th: 'iris_th',
+  valeria_th: 'valeria_th',
+  angpao_th: 'angpao_th',
+  jonathan_fil: 'jonathan_fil',
+  hervie_fil: 'hervie_fil',
+  ed_fil: 'ed_fil',
+  jeamafely_fil: 'jeamafely_fil',
+  annika_fil: 'annika_fil',
+  wumg_vi: 'wumg_vi',
+  wu_vi: 'wu_vi',
+  ruan_vi: 'ruan_vi',
+  phuong_vi: 'phuong_vi',
+  partner_vi: 'partner_vi',
+  huy_vi: 'huy_vi',
+  linh_vi: 'linh_vi',
+  ling_vi: 'ling_vi',
+  khanh_vi: 'khanh_vi',
+  hong_vi: 'hong_vi',
+  trang_vi: 'trang_vi',
+  ngoc_vi: 'ngoc_vi',
+  duc_vi: 'duc_vi',
+  khoa_vi: 'khoa_vi',
+  sana_ur: 'sana_ur',
+  yilmaz_tr: 'yilmaz_tr',
+  ananya_te: 'ananya_te',
+  kiran_te: 'kiran_te',
+  aditi_mr: 'aditi_mr',
+  hetal_gu: 'hetal_gu',
+  meera_gu: 'meera_gu',
+  sven_de: 'sven_de',
+  sammy_de: 'sammy_de',
+  stella_de: 'stella_de',
+  anke_de: 'anke_de',
+  ingrid_de: 'ingrid_de',
+  annie_de: 'annie_de',
+  jessica_de: 'jessica_de',
+  alvaro_es: 'alvaro_es',
+  romina_es: 'romina_es',
+  nico_es: 'nico_es',
+  mateo_es: 'mateo_es',
+  javier_es: 'javier_es',
+  rafa_es: 'rafa_es',
+  lucia_es: 'lucia_es',
+  mariano_es: 'mariano_es',
+  paula_es: 'paula_es',
+  marisol_es: 'marisol_es',
+  guillem_es: 'guillem_es',
+  francisc_es: 'francisc_es',
+  emilio_es: 'emilio_es',
+  andres_es: 'andres_es',
+  dani_es: 'dani_es',
+  tomas_es: 'tomas_es',
+  gracie_es: 'gracie_es',
+  pablo_es: 'pablo_es',
+  ignacio_es: 'ignacio_es',
+  angel_es: 'angel_es',
+  carmen_es: 'carmen_es',
+  beatriz_es: 'beatriz_es',
+  gabriel_es: 'gabriel_es',
+  rocio_es: 'rocio_es',
+  pilar_es: 'pilar_es',
+  usseau_fr: 'usseau_fr',
+  mathieu_fr: 'mathieu_fr',
+  elodie_fr: 'elodie_fr',
+  antoine_fr: 'antoine_fr',
+  julien_fr: 'julien_fr',
+  maurice_fr: 'maurice_fr',
+  camille_fr: 'camille_fr',
+  simone_fr: 'simone_fr',
+  laurent_fr: 'laurent_fr',
+  remi_fr: 'remi_fr',
+  cedric_fr: 'cedric_fr',
+  luca_it: 'luca_it',
+  matteo_it: 'matteo_it',
+  enzo_it: 'enzo_it',
+  lorenzo_it: 'lorenzo_it',
+  ksenia_ru: 'ksenia_ru',
+  silas_ru: 'silas_ru',
+  pavel_ru: 'pavel_ru',
+  dmitri_ru: 'dmitri_ru',
+  irinae_ru: 'irinae_ru',
+  oksana_ru: 'oksana_ru',
+  yuri_ru: 'yuri_ru',
+  alina_ru: 'alina_ru',
+  irina_ru: 'irina_ru',
+  ben_ru: 'ben_ru',
+  tamer_ru: 'tamer_ru',
+  svetlana_ru: 'svetlana_ru',
+  amelia_ru: 'amelia_ru',
+  grigori_ru: 'grigori_ru',
+  vadim_ru: 'vadim_ru',
+  vera_ru: 'vera_ru',
+  anton_ru: 'anton_ru',
+  amani_sw: 'amani_sw',
+  zuri_sw: 'zuri_sw',
+  neema_sw: 'neema_sw',
+  zawadi_sw: 'zawadi_sw',
+  migu_es_mx: 'migu_es_mx',
+  marcelo_es_mx: 'marcelo_es_mx',
+  leslie_es_mx: 'leslie_es_mx',
+  derek_es_mx: 'derek_es_mx',
+  gomez_es_mx: 'gomez_es_mx',
+  felipe_es_mx: 'felipe_es_mx',
+  renata_es_mx: 'renata_es_mx',
+  freya_es_mx: 'freya_es_mx',
+  rosa_es_mx: 'rosa_es_mx',
+  lucy_es_mx: 'lucy_es_mx',
+  marcos_es_mx: 'marcos_es_mx',
+  diego_es_mx: 'diego_es_mx',
+  irene_es_mx: 'irene_es_mx',
+  cstania_es_mx: 'cstania_es_mx',
+  leon_es_mx: 'leon_es_mx',
+  mariana_es_mx: 'mariana_es_mx',
+  gustavo_es_mx: 'gustavo_es_mx',
+  cesar_es_mx: 'cesar_es_mx',
+  joaquin_es_mx: 'joaquin_es_mx',
+  itzel_es_mx: 'itzel_es_mx',
+  rosario_es_mx: 'rosario_es_mx',
+  samuel_es_mx: 'samuel_es_mx',
+  karen_es_mx: 'karen_es_mx',
+  kimberly_es_mx: 'kimberly_es_mx',
+  mary_es_mx: 'mary_es_mx',
+  nancy_es_mx: 'nancy_es_mx',
+  rael_pt_br: 'rael_pt_br',
+  toby_pt_br: 'toby_pt_br',
+  camila_pt_br: 'camila_pt_br',
+  mari_pt_br: 'mari_pt_br',
+  arthur_pt_br: 'arthur_pt_br',
+  sofia_pt_br: 'sofia_pt_br',
+  emma_pt_br: 'emma_pt_br',
+  lola_pt_br: 'lola_pt_br',
+  elena_pt_br: 'elena_pt_br',
+  diana_pt_br: 'diana_pt_br',
+  miles_pt_br: 'miles_pt_br',
+  vincent_pt_br: 'vincent_pt_br',
+  walter_pt_br: 'walter_pt_br',
+  sam_pt_br: 'sam_pt_br',
+  ana_pt_br: 'ana_pt_br',
+  bruna_pt_br: 'bruna_pt_br',
+  rafael_pt_br: 'rafael_pt_br',
+  thiago_pt_br: 'thiago_pt_br',
+  malena_es_ar: 'malena_es_ar',
+  youssef_ar: 'youssef_ar',
+  rmya_ar: 'rmya_ar',
+  fatma_ar: 'fatma_ar',
+  dina_ar: 'dina_ar',
+  karim_ar: 'karim_ar',
+  yasmin_ar: 'yasmin_ar',
+  rania_ar: 'rania_ar',
+} as const
+
+export type InputBytedanceSeedTtsV3VoiceEnumKey =
+  (typeof inputBytedanceSeedTtsV3VoiceEnum)[keyof typeof inputBytedanceSeedTtsV3VoiceEnum]
+
+export const inputBytedanceSeedTtsV3Language = {
+  af: 'af',
+  am: 'am',
+  ar: 'ar',
+  as: 'as',
+  ast: 'ast',
+  az: 'az',
+  be: 'be',
+  bg: 'bg',
+  bn: 'bn',
+  bs: 'bs',
+  ca: 'ca',
+  ceb: 'ceb',
+  ckb: 'ckb',
+  cs: 'cs',
+  cy: 'cy',
+  da: 'da',
+  de: 'de',
+  el: 'el',
+  en: 'en',
+  'en-GB': 'en-GB',
+  es: 'es',
+  'es-MX': 'es-MX',
+  et: 'et',
+  fa: 'fa',
+  fi: 'fi',
+  fil: 'fil',
+  fr: 'fr',
+  fuv: 'fuv',
+  gl: 'gl',
+  gu: 'gu',
+  ha: 'ha',
+  he: 'he',
+  hi: 'hi',
+  hr: 'hr',
+  hu: 'hu',
+  hy: 'hy',
+  id: 'id',
+  ig: 'ig',
+  is: 'is',
+  it: 'it',
+  ja: 'ja',
+  jv: 'jv',
+  ka: 'ka',
+  kam: 'kam',
+  kea: 'kea',
+  kk: 'kk',
+  km: 'km',
+  kn: 'kn',
+  ko: 'ko',
+  ky: 'ky',
+  lb: 'lb',
+  lg: 'lg',
+  ln: 'ln',
+  lo: 'lo',
+  lt: 'lt',
+  luo: 'luo',
+  lv: 'lv',
+  mi: 'mi',
+  mk: 'mk',
+  ml: 'ml',
+  mn: 'mn',
+  mr: 'mr',
+  ms: 'ms',
+  mt: 'mt',
+  my: 'my',
+  ne: 'ne',
+  nl: 'nl',
+  no: 'no',
+  nso: 'nso',
+  ny: 'ny',
+  oc: 'oc',
+  ory: 'ory',
+  pa: 'pa',
+  pl: 'pl',
+  ps: 'ps',
+  pt: 'pt',
+  'pt-BR': 'pt-BR',
+  ro: 'ro',
+  ru: 'ru',
+  sd: 'sd',
+  sk: 'sk',
+  sl: 'sl',
+  sn: 'sn',
+  sq: 'sq',
+  sr: 'sr',
+  sv: 'sv',
+  sw: 'sw',
+  ta: 'ta',
+  te: 'te',
+  tg: 'tg',
+  th: 'th',
+  tr: 'tr',
+  uk: 'uk',
+  umb: 'umb',
+  ur: 'ur',
+  uz: 'uz',
+  vi: 'vi',
+  wo: 'wo',
+  xh: 'xh',
+  yo: 'yo',
+  yue: 'yue',
+  zh: 'zh',
+  'zh-CN-x-beijing': 'zh-CN-x-beijing',
+  'zh-CN-x-changsha': 'zh-CN-x-changsha',
+  'zh-CN-x-dongbei': 'zh-CN-x-dongbei',
+  'zh-CN-x-henan': 'zh-CN-x-henan',
+  'zh-CN-x-hubei': 'zh-CN-x-hubei',
+  'zh-CN-x-kejia': 'zh-CN-x-kejia',
+  'zh-CN-x-minnan': 'zh-CN-x-minnan',
+  'zh-CN-x-nanchang': 'zh-CN-x-nanchang',
+  'zh-CN-x-nanjing': 'zh-CN-x-nanjing',
+  'zh-CN-x-shaanxi': 'zh-CN-x-shaanxi',
+  'zh-CN-x-shandong': 'zh-CN-x-shandong',
+  'zh-CN-x-shanghai': 'zh-CN-x-shanghai',
+  'zh-CN-x-sichuan': 'zh-CN-x-sichuan',
+  'zh-CN-x-taiwan': 'zh-CN-x-taiwan',
+  'zh-CN-x-tangshan': 'zh-CN-x-tangshan',
+  'zh-CN-x-tianjin': 'zh-CN-x-tianjin',
+  zu: 'zu',
+} as const
+
+export type InputBytedanceSeedTtsV3LanguageKey =
+  (typeof inputBytedanceSeedTtsV3Language)[keyof typeof inputBytedanceSeedTtsV3Language]
+
+export const inputBytedanceSeedTtsV3OutputFormatEnum = {
+  mp3: 'mp3',
+  opus: 'opus',
+} as const
+
+export type InputBytedanceSeedTtsV3OutputFormatEnumKey =
+  (typeof inputBytedanceSeedTtsV3OutputFormatEnum)[keyof typeof inputBytedanceSeedTtsV3OutputFormatEnum]
+
+export type InputBytedanceSeedTtsV3 = {
+  /**
+   * @description Volume multiplier. 1.0 is normal volume.
+   * @minimum 0.5
+   * @maximum 2
+   * @default 1
+   * @type number | undefined
+   */
+  volume?: number
+  /**
+   * @description Sample rate of the output audio in Hz. Defaults to 24000 for mp3. Opus output is always 48000 Hz.
+   */
+  sample_rate?: InputBytedanceSeedTtsV3SampleRateKey | null
+  /**
+   * @description Voice to use for synthesis. The suffix is the voice's primary language code.
+   * @default 'stokie_en'
+   * @example stokie_en
+   * @type string | undefined
+   */
+  voice?: InputBytedanceSeedTtsV3VoiceEnumKey
+  /**
+   * @description Pitch shift in semitones. 0 is normal pitch, -12 lowers by one octave, 12 raises by one octave.
+   * @minimum -12
+   * @maximum 12
+   * @default 0
+   * @type integer | undefined
+   */
+  pitch?: number
+  /**
+   * @description Language or dialect to read the text in. A dialect code also selects the accent, e.g. 'zh-CN-x-sichuan'. Leave unset for automatic language detection.
+   */
+  language?: InputBytedanceSeedTtsV3LanguageKey | null
+  /**
+   * @description The text to synthesize into speech. Control expression with audio tags in square brackets placed before the words they apply to. A tag stays in effect until the next tag, is not spoken, counts toward the character limit, and is written in English in every language. Use only the supported tags; other tags may be ignored. Emotion: [happy], [excited], [bored], [sad], [distressed], [angry], [nervous], [fearful], [panicked], [surprised], [disgusted], [disappointed], [hopeless], [desperate], [frustrated], [worried], [embarrassed], [guilty], [curious], [puzzled], [thoughtful], [confident], [serious], [commanding], [pleading], [reassuring], [sarcastic], [sympathetic], [indifferent], [laughing], [crying]. Delivery: [very low pitch], [low pitch], [high pitch], [very high pitch], [very slow], [slow], [fast], [very fast], [very quiet], [quiet], [loud], [very loud], [hurried], [stammering], [whispering], [soft], [shouting], [muttering], [weak], [tired], [in pain], [panting], [trembling]. Vocal sounds, inserted where the tag stands: [laughs], [chuckles], [giggles], [whimpers], [cries], [sobs], [wails], [screams], [scoffs], [inhales], [inhales deeply], [gasps], [exhales], [exhales sharply], [sighs], [pants], [wheezing], [clears throat], [coughs], [grunts], [groans], [sniffs], [sneezes], [smacks lips], [clicks tongue], [yawns], [laughing hysterically], [swallows]. See https://docs.byteplus.com/en/docs/byteplusvoice/audiotags.
+   * @minLength 1
+   * @maxLength 10000
+   * @example [sad] I thought we had no chance this time. [happy] We just got the news, we made the cut! [laughs] [excited] Let's celebrate tonight.
+   * @type string
+   */
+  text: string
+  /**
+   * @description Optional natural-language instruction for the delivery of the whole text, e.g. 'Warm and natural'. It is not spoken aloud. For emotion or delivery that changes within the text, use audio tags in `text`.
+   * @example Warm and natural
+   */
+  voice_instruction?: string | null
+  /**
+   * @description Output audio format. 'mp3' returns MP3 audio; 'opus' returns Opus audio in an Ogg container.
+   * @default 'mp3'
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedTtsV3OutputFormatEnumKey
+  /**
+   * @description Speech speed multiplier. 1.0 is normal speed.
+   * @minimum 0.5
+   * @maximum 2
+   * @default 1
+   * @type number | undefined
+   */
+  speed?: number
+}
+
+export type File = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+}
+
+export type OutputBytedanceSeedTtsV3 = {
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: File
+}
+
 export type InputCassetteaiMusicGenerator = {
   /**
    * @description The prompt to generate music from.
@@ -569,7 +2073,7 @@ export type InputCassetteaiMusicGenerator = {
   duration: number
 }
 
-export type File = {
+export type FileDfbf4359 = {
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
@@ -610,7 +2114,7 @@ export type OutputCassetteaiMusicGenerator = {
    * @example {"url":"https://v3.fal.media/files/panda/T-GP6cbpo1lgL8ll4oKGj_generated.wav","file_name":null,"content_type":null,"file_size":null}
    * @type object
    */
-  audio_file: File
+  audio_file: FileDfbf4359
 }
 
 export type InputCassetteaiSoundEffectsGenerator = {
@@ -1081,15 +2585,6 @@ export type OutputElevenlabsSoundEffectsV3 = {
   audio: FileC70F9C5D
 }
 
-export const inputElevenlabsTtsElevenV4ApplyTextNormalizationEnum = {
-  auto: 'auto',
-  on: 'on',
-  off: 'off',
-} as const
-
-export type InputElevenlabsTtsElevenV4ApplyTextNormalizationEnumKey =
-  (typeof inputElevenlabsTtsElevenV4ApplyTextNormalizationEnum)[keyof typeof inputElevenlabsTtsElevenV4ApplyTextNormalizationEnum]
-
 export const inputElevenlabsTtsElevenV4OutputFormatEnum = {
   mp3_22050_32: 'mp3_22050_32',
   mp3_44100_32: 'mp3_44100_32',
@@ -1115,13 +2610,50 @@ export const inputElevenlabsTtsElevenV4OutputFormatEnum = {
 export type InputElevenlabsTtsElevenV4OutputFormatEnumKey =
   (typeof inputElevenlabsTtsElevenV4OutputFormatEnum)[keyof typeof inputElevenlabsTtsElevenV4OutputFormatEnum]
 
+export const inputElevenlabsTtsElevenV4ApplyTextNormalizationEnum = {
+  auto: 'auto',
+  on: 'on',
+  off: 'off',
+} as const
+
+export type InputElevenlabsTtsElevenV4ApplyTextNormalizationEnumKey =
+  (typeof inputElevenlabsTtsElevenV4ApplyTextNormalizationEnum)[keyof typeof inputElevenlabsTtsElevenV4ApplyTextNormalizationEnum]
+
 export type InputElevenlabsTtsElevenV4 = {
   /**
-   * @description Check input content for safety. Disabling requires account authorization.
-   * @default true
-   * @type boolean | undefined
+   * @description Seed for best-effort reproducibility. Identical output is not guaranteed.
    */
-  enable_safety_checker?: boolean
+  seed?: number | null
+  /**
+   * @description Output format of the generated audio. Formatted as codec_sample_rate_bitrate.
+   * @default 'mp3_44100_128'
+   * @type string | undefined
+   */
+  output_format?: InputElevenlabsTtsElevenV4OutputFormatEnumKey
+  /**
+   * @description Voice stability. Lower values allow more expressive delivery; higher values make delivery more consistent.
+   * @minimum 0
+   * @maximum 1
+   * @default 0.5
+   * @type number | undefined
+   */
+  stability?: number
+  /**
+   * @description The text to convert to speech. Supports audio tags such as [whispering] and IPA pronunciation enclosed in forward slashes.
+   * @minLength 1
+   * @maxLength 5000
+   * @example [excited] Hello! Welcome to Eleven v4.
+   * @type string
+   */
+  text: string
+  /**
+   * @description How closely the output follows the reference voice. Higher values increase similarity but may reduce naturalness.
+   * @minimum 0
+   * @maximum 1
+   * @default 0.75
+   * @type number | undefined
+   */
+  similarity_boost?: number
   /**
    * @description Whether to return character-level timing information with the generated audio.
    * @default false
@@ -1129,21 +2661,19 @@ export type InputElevenlabsTtsElevenV4 = {
    */
   timestamps?: boolean
   /**
-   * @description Seed for best-effort reproducibility. Identical output is not guaranteed.
-   */
-  seed?: number | null
-  /**
    * @description Whether to normalize text such as numbers and dates before generation.
    * @default 'auto'
    * @type string | undefined
    */
   apply_text_normalization?: InputElevenlabsTtsElevenV4ApplyTextNormalizationEnumKey
   /**
-   * @description Language code (ISO 639-1) for speech generation and text normalization.
+   * @description Check input content for safety. Disabling requires account authorization.
+   * @default true
+   * @type boolean | undefined
    */
-  language_code?: string | null
+  enable_safety_checker?: boolean
   /**
-   * @description The voice to use for speech generation
+   * @description The voice to use for speech generation: one of the preset names (Aria, Roger, Sarah, Laura, Charlie, George, Callum, River, Liam, Charlotte, Alice, Matilda, Will, Jessica, Eric, Chris, Brian, Daniel, Lily, Rachel, Bill, Adam) or an ElevenLabs voice ID, including voices you created. Other names are rejected.
    * @default 'Rachel'
    * @example Aria
    * @example Roger
@@ -1169,35 +2699,9 @@ export type InputElevenlabsTtsElevenV4 = {
    */
   voice?: string
   /**
-   * @description Output format of the generated audio. Formatted as codec_sample_rate_bitrate.
-   * @default 'mp3_44100_128'
-   * @type string | undefined
+   * @description Language code (ISO 639-1) for speech generation and text normalization.
    */
-  output_format?: InputElevenlabsTtsElevenV4OutputFormatEnumKey
-  /**
-   * @description The text to convert to speech. Supports audio tags such as [whispering] and IPA pronunciation enclosed in forward slashes.
-   * @minLength 1
-   * @maxLength 5000
-   * @example [excited] Hello! Welcome to Eleven v4.
-   * @type string
-   */
-  text: string
-  /**
-   * @description How closely the output follows the reference voice. Higher values increase similarity but may reduce naturalness.
-   * @minimum 0
-   * @maximum 1
-   * @default 0.75
-   * @type number | undefined
-   */
-  similarity_boost?: number
-  /**
-   * @description Voice stability. Lower values allow more expressive delivery; higher values make delivery more consistent.
-   * @minimum 0
-   * @maximum 1
-   * @default 0.5
-   * @type number | undefined
-   */
-  stability?: number
+  language_code?: string | null
 }
 
 export type FileC33B1261 = {
@@ -1236,15 +2740,6 @@ export type OutputElevenlabsTtsElevenV4 = {
   audio: FileC33B1261
 }
 
-export const inputElevenlabsTtsElevenV4TurboApplyTextNormalizationEnum = {
-  auto: 'auto',
-  on: 'on',
-  off: 'off',
-} as const
-
-export type InputElevenlabsTtsElevenV4TurboApplyTextNormalizationEnumKey =
-  (typeof inputElevenlabsTtsElevenV4TurboApplyTextNormalizationEnum)[keyof typeof inputElevenlabsTtsElevenV4TurboApplyTextNormalizationEnum]
-
 export const inputElevenlabsTtsElevenV4TurboOutputFormatEnum = {
   mp3_22050_32: 'mp3_22050_32',
   mp3_44100_32: 'mp3_44100_32',
@@ -1270,13 +2765,50 @@ export const inputElevenlabsTtsElevenV4TurboOutputFormatEnum = {
 export type InputElevenlabsTtsElevenV4TurboOutputFormatEnumKey =
   (typeof inputElevenlabsTtsElevenV4TurboOutputFormatEnum)[keyof typeof inputElevenlabsTtsElevenV4TurboOutputFormatEnum]
 
+export const inputElevenlabsTtsElevenV4TurboApplyTextNormalizationEnum = {
+  auto: 'auto',
+  on: 'on',
+  off: 'off',
+} as const
+
+export type InputElevenlabsTtsElevenV4TurboApplyTextNormalizationEnumKey =
+  (typeof inputElevenlabsTtsElevenV4TurboApplyTextNormalizationEnum)[keyof typeof inputElevenlabsTtsElevenV4TurboApplyTextNormalizationEnum]
+
 export type InputElevenlabsTtsElevenV4Turbo = {
   /**
-   * @description Check input content for safety. Disabling requires account authorization.
-   * @default true
-   * @type boolean | undefined
+   * @description Seed for best-effort reproducibility. Identical output is not guaranteed.
    */
-  enable_safety_checker?: boolean
+  seed?: number | null
+  /**
+   * @description Output format of the generated audio. Formatted as codec_sample_rate_bitrate.
+   * @default 'mp3_44100_128'
+   * @type string | undefined
+   */
+  output_format?: InputElevenlabsTtsElevenV4TurboOutputFormatEnumKey
+  /**
+   * @description Voice stability. Lower values allow more expressive delivery; higher values make delivery more consistent.
+   * @minimum 0
+   * @maximum 1
+   * @default 0.5
+   * @type number | undefined
+   */
+  stability?: number
+  /**
+   * @description The text to convert to speech. Supports audio tags such as [whispering] and IPA pronunciation enclosed in forward slashes.
+   * @minLength 1
+   * @maxLength 5000
+   * @example [excited] Hello! Welcome to Eleven v4.
+   * @type string
+   */
+  text: string
+  /**
+   * @description How closely the output follows the reference voice. Higher values increase similarity but may reduce naturalness.
+   * @minimum 0
+   * @maximum 1
+   * @default 0.75
+   * @type number | undefined
+   */
+  similarity_boost?: number
   /**
    * @description Whether to return character-level timing information with the generated audio.
    * @default false
@@ -1284,21 +2816,19 @@ export type InputElevenlabsTtsElevenV4Turbo = {
    */
   timestamps?: boolean
   /**
-   * @description Seed for best-effort reproducibility. Identical output is not guaranteed.
-   */
-  seed?: number | null
-  /**
    * @description Whether to normalize text such as numbers and dates before generation.
    * @default 'auto'
    * @type string | undefined
    */
   apply_text_normalization?: InputElevenlabsTtsElevenV4TurboApplyTextNormalizationEnumKey
   /**
-   * @description Language code (ISO 639-1) for speech generation and text normalization.
+   * @description Check input content for safety. Disabling requires account authorization.
+   * @default true
+   * @type boolean | undefined
    */
-  language_code?: string | null
+  enable_safety_checker?: boolean
   /**
-   * @description The voice to use for speech generation
+   * @description The voice to use for speech generation: one of the preset names (Aria, Roger, Sarah, Laura, Charlie, George, Callum, River, Liam, Charlotte, Alice, Matilda, Will, Jessica, Eric, Chris, Brian, Daniel, Lily, Rachel, Bill, Adam) or an ElevenLabs voice ID, including voices you created. Other names are rejected.
    * @default 'Rachel'
    * @example Aria
    * @example Roger
@@ -1324,35 +2854,9 @@ export type InputElevenlabsTtsElevenV4Turbo = {
    */
   voice?: string
   /**
-   * @description Output format of the generated audio. Formatted as codec_sample_rate_bitrate.
-   * @default 'mp3_44100_128'
-   * @type string | undefined
+   * @description Language code (ISO 639-1) for speech generation and text normalization.
    */
-  output_format?: InputElevenlabsTtsElevenV4TurboOutputFormatEnumKey
-  /**
-   * @description The text to convert to speech. Supports audio tags such as [whispering] and IPA pronunciation enclosed in forward slashes.
-   * @minLength 1
-   * @maxLength 5000
-   * @example [excited] Hello! Welcome to Eleven v4.
-   * @type string
-   */
-  text: string
-  /**
-   * @description How closely the output follows the reference voice. Higher values increase similarity but may reduce naturalness.
-   * @minimum 0
-   * @maximum 1
-   * @default 0.75
-   * @type number | undefined
-   */
-  similarity_boost?: number
-  /**
-   * @description Voice stability. Lower values allow more expressive delivery; higher values make delivery more consistent.
-   * @minimum 0
-   * @maximum 1
-   * @default 0.5
-   * @type number | undefined
-   */
-  stability?: number
+  language_code?: string | null
 }
 
 export type FileC9Eca270 = {
@@ -1575,6 +3079,263 @@ export type OutputFalAiAceStep = {
    * @type string
    */
   lyrics: string
+}
+
+export const inputFalAiAceStep15InferMethodEnum = {
+  ode: 'ode',
+  sde: 'sde',
+} as const
+
+export type InputFalAiAceStep15InferMethodEnumKey =
+  (typeof inputFalAiAceStep15InferMethodEnum)[keyof typeof inputFalAiAceStep15InferMethodEnum]
+
+export const inputFalAiAceStep15TimeSignatureEnum = {
+  '': '',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '6': '6',
+} as const
+
+export type InputFalAiAceStep15TimeSignatureEnumKey =
+  (typeof inputFalAiAceStep15TimeSignatureEnum)[keyof typeof inputFalAiAceStep15TimeSignatureEnum]
+
+/**
+ * @description Base input for ACE-Step 1.5 music generation.
+ * ```
+ * @type object
+ */
+export type InputFalAiAceStep15 = {
+  /**
+   * @description Music description/caption (style, instruments, mood). Max 512 characters.
+   * @default ''
+   * @example A melancholic Latin trap track built on a foundation of deep 808 sub-bass and crisp, rolling hi-hats from a drum machine. A somber synth pad provides an atmospheric backdrop for the emotional male lead vocal, which is treated with noticeable auto-tune and spacious reverb.
+   * @type string | undefined
+   */
+  prompt?: string
+  /**
+   * @description Vocal language code (e.g., 'en', 'zh', 'ja', 'ko'). Use 'unknown' for auto-detection.
+   * @default 'unknown'
+   * @example en
+   * @example es
+   * @example zh
+   * @example ja
+   * @type string | undefined
+   */
+  vocal_language?: string
+  /**
+   * @description Lyrics text with optional structure tags like [Verse], [Chorus]. Use '[Instrumental]' for instrumental music. Max 4096 characters.
+   * @default ''
+   * @example [Intro]
+   * Yeah
+   * Me dicen ven, pero yo ya no quiero na'
+   *
+   * [Verse 1]
+   * No hay más pa' ti ni de mami, ahora ves
+   * No vengas con drama, lo sabes
+   *
+   * [Chorus]
+   * Me dicen ven, pero yo ya no quiero na'
+   * Te cansaste de estar pa' mí, ya no hay marcha atrás
+   * @type string | undefined
+   */
+  lyrics?: string
+  /**
+   * @description LM sampling temperature. Higher values produce more creative/diverse output.
+   * @minimum 0
+   * @maximum 2
+   * @default 0.85
+   * @type number | undefined
+   */
+  lm_temperature?: number
+  /**
+   * @description Musical key (e.g., 'C Major', 'Am'). If not specified, will be auto-detected.
+   * @default ''
+   * @type string | undefined
+   */
+  key_scale?: string
+  /**
+   * @description The number of inference steps to perform. Turbo: 8 recommended. Base: 32-64 recommended.
+   * @minimum 1
+   * @maximum 100
+   * @default 8
+   * @type integer | undefined
+   */
+  num_inference_steps?: number
+  /**
+   * @description Enable constrained decoding for structured LM output (more reliable metadata parsing).
+   * @default true
+   * @type boolean | undefined
+   */
+  use_constrained_decoding?: boolean
+  /**
+   * @description Beats per minute. If not specified, will be auto-detected.
+   * @example 92
+   * @example 120
+   * @example 140
+   */
+  bpm?: number | null
+  /**
+   * @description The number of audio samples to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
+   */
+  num_outputs?: number
+  /**
+   * @description Random seed for reproducibility.
+   */
+  seed?: number | null
+  /**
+   * @description Check input content for safety. Disabling requires account authorization.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Duration of the generated audio in seconds.
+   * @minimum 10
+   * @maximum 600
+   * @default 30
+   * @example 30
+   * @example 60
+   * @example 120
+   * @type number | undefined
+   */
+  duration?: number
+  /**
+   * @description Timestep shift factor. 3.0 recommended for turbo models.
+   * @minimum 1
+   * @maximum 5
+   * @default 3
+   * @type number | undefined
+   */
+  shift?: number
+  /**
+   * @description Diffusion inference method. 'ode' (Euler) is faster and deterministic. 'sde' (stochastic) may produce varied results.
+   * @default 'ode'
+   * @type string | undefined
+   */
+  infer_method?: InputFalAiAceStep15InferMethodEnumKey
+  /**
+   * @description Negative prompt for LM guidance. Helps avoid unwanted characteristics.
+   * @default 'NO USER INPUT'
+   * @type string | undefined
+   */
+  lm_negative_prompt?: string
+  /**
+   * @description LM classifier-free guidance scale. WARNING: Values >1.0 trigger slow step-by-step CFG generation (~10x slower). Keep at 1.0 for fast inference.
+   * @minimum 1
+   * @maximum 10
+   * @default 1
+   * @type number | undefined
+   */
+  lm_cfg_scale?: number
+  /**
+   * @description Use 5Hz LM to generate audio codes for enhanced quality via Chain-of-Thought reasoning. Set to False for faster DiT-only generation.
+   * @default true
+   * @type boolean | undefined
+   */
+  thinking?: boolean
+  /**
+   * @description Classifier-free guidance scale. Only applies to base models, ignored by turbo.
+   * @minimum 1
+   * @maximum 20
+   * @default 7
+   * @type number | undefined
+   */
+  guidance_scale?: number
+  /**
+   * @description Time signature: 2 for 2/4, 3 for 3/4, 4 for 4/4, 6 for 6/8.
+   * @default ''
+   * @example 4
+   * @type string | undefined
+   */
+  time_signature?: InputFalAiAceStep15TimeSignatureEnumKey
+}
+
+export type Audio40C55A72 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+}
+
+/**
+ * @description Single generated audio output.
+ * @type object
+ */
+export type GeneratedAudio = {
+  /**
+   * @description Generated audio file
+   * @example {"url":"https://fal.media/files/panda/K0Fvk-Qh5ujibopcCqX_a_b44bec6a-c1e8-56fc-bbe5-44f9472ae8e6.flac","content_type":"audio/flac","file_size":1995603,"file_name":"b44bec6a-c1e8-56fc-bbe5-44f9472ae8e6.flac"}
+   * @type object
+   */
+  audio: Audio40C55A72
+  /**
+   * @description Seed used for this generation
+   * @example 42
+   * @type integer
+   */
+  seed: number
+}
+
+/**
+ * @description Output for ACE-Step 1.5 music generation.
+ * @type object
+ */
+export type OutputFalAiAceStep15 = {
+  /**
+   * @description Audio duration in seconds
+   * @example 30
+   */
+  duration?: number | null
+  /**
+   * @description Detected/used time signature
+   * @example 4
+   */
+  time_signature?: string | null
+  /**
+   * @description Preview of the first generated audio file for quick playback
+   * @example {"url":"https://fal.media/files/panda/K0Fvk-Qh5ujibopcCqX_a_b44bec6a-c1e8-56fc-bbe5-44f9472ae8e6.flac","content_type":"audio/flac","file_size":1995603,"file_name":"b44bec6a-c1e8-56fc-bbe5-44f9472ae8e6.flac"}
+   * @type object
+   */
+  audio: Audio40C55A72
+  /**
+   * @description List of generated audio files
+   * @type array
+   */
+  audios: GeneratedAudio[]
+  /**
+   * @description Detected/used key
+   */
+  key_scale?: string | null
+  /**
+   * @description Detected/used BPM
+   * @example 120
+   */
+  bpm?: number | null
+  /**
+   * @description LM-enhanced prompt (if thinking=True)
+   */
+  enhanced_prompt?: string | null
 }
 
 export const inputFalAiAceStepAudioInpaintEndTimeRelativeToEnum = {
@@ -4187,33 +5948,19 @@ export type InputFalAiElevenlabsTtsElevenV3ApplyTextNormalizationEnumKey =
  */
 export type InputFalAiElevenlabsTtsElevenV3 = {
   /**
-   * @description Check input content for safety. Disabling requires account authorization.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
-  /**
-   * @description Whether to return timestamps for each word in the generated speech
-   * @default false
-   * @type boolean | undefined
-   */
-  timestamps?: boolean
-  /**
    * @description Output audio format (codec_sample_rate_bitrate). PCM is raw signed 16-bit little-endian audio, without a WAV header. PCM at 44.1 kHz requires an ElevenLabs Pro plan or above; MP3 at 192 kbps requires Creator or above.
    * @default 'mp3_44100_128'
    * @type string | undefined
    */
   output_format?: InputFalAiElevenlabsTtsElevenV3OutputFormatEnumKey
   /**
-   * @description Language code (ISO 639-1) used to enforce a language for the model.
+   * @description Voice stability (0-1)
+   * @minimum 0
+   * @maximum 1
+   * @default 0.5
+   * @type number | undefined
    */
-  language_code?: string | null
-  /**
-   * @description This parameter controls text normalization with three modes: 'auto', 'on', and 'off'. When set to 'auto', the system will automatically decide whether to apply text normalization (e.g., spelling out numbers). With 'on', text normalization will always be applied, while with 'off', it will be skipped.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  apply_text_normalization?: InputFalAiElevenlabsTtsElevenV3ApplyTextNormalizationEnumKey
+  stability?: number
   /**
    * @description The text to convert to speech
    * @minLength 1
@@ -4223,7 +5970,29 @@ export type InputFalAiElevenlabsTtsElevenV3 = {
    */
   text: string
   /**
-   * @description The voice to use for speech generation
+   * @description Language code (ISO 639-1) used to enforce a language for the model.
+   */
+  language_code?: string | null
+  /**
+   * @description Whether to return timestamps for each word in the generated speech
+   * @default false
+   * @type boolean | undefined
+   */
+  timestamps?: boolean
+  /**
+   * @description This parameter controls text normalization with three modes: 'auto', 'on', and 'off'. When set to 'auto', the system will automatically decide whether to apply text normalization (e.g., spelling out numbers). With 'on', text normalization will always be applied, while with 'off', it will be skipped.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  apply_text_normalization?: InputFalAiElevenlabsTtsElevenV3ApplyTextNormalizationEnumKey
+  /**
+   * @description Check input content for safety. Disabling requires account authorization.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description The voice to use for speech generation: one of the preset names (Aria, Roger, Sarah, Laura, Charlie, George, Callum, River, Liam, Charlotte, Alice, Matilda, Will, Jessica, Eric, Chris, Brian, Daniel, Lily, Rachel, Bill, Adam) or an ElevenLabs voice ID, including voices you created. Other names are rejected.
    * @default 'Rachel'
    * @example Aria
    * @example Roger
@@ -4248,14 +6017,6 @@ export type InputFalAiElevenlabsTtsElevenV3 = {
    * @type string | undefined
    */
   voice?: string
-  /**
-   * @description Voice stability (0-1)
-   * @minimum 0
-   * @maximum 1
-   * @default 0.5
-   * @type number | undefined
-   */
-  stability?: number
 }
 
 export type File984056F5 = {
@@ -4305,45 +6066,7 @@ export type InputFalAiElevenlabsTtsMultilingualV2ApplyTextNormalizationEnumKey =
 
 export type InputFalAiElevenlabsTtsMultilingualV2 = {
   /**
-   * @description Check input content for safety. Disabling requires account authorization.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
-  /**
-   * @description Whether to return timestamps for each word in the generated speech
-   * @default false
-   * @type boolean | undefined
-   */
-  timestamps?: boolean
-  /**
-   * @description Speech speed (0.7-1.2). Values below 1.0 slow down the speech, above 1.0 speed it up. Extreme values may affect quality.
-   * @minimum 0.7
-   * @maximum 1.2
-   * @default 1
-   * @type number | undefined
-   */
-  speed?: number
-  /**
-   * @description The text that came before the text of the current request. Can be used to improve the speech's continuity when concatenating together multiple generations or to influence the speech's continuity in the current generation.
-   */
-  previous_text?: string | null
-  /**
-   * @description Language code (ISO 639-1) used to enforce a language for the model. An error will be returned if language code is not supported by the model.
-   */
-  language_code?: string | null
-  /**
-   * @description This parameter controls text normalization with three modes: 'auto', 'on', and 'off'. When set to 'auto', the system will automatically decide whether to apply text normalization (e.g., spelling out numbers). With 'on', text normalization will always be applied, while with 'off', it will be skipped.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  apply_text_normalization?: InputFalAiElevenlabsTtsMultilingualV2ApplyTextNormalizationEnumKey
-  /**
-   * @description The text that comes after the text of the current request. Can be used to improve the speech's continuity when concatenating together multiple generations or to influence the speech's continuity in the current generation.
-   */
-  next_text?: string | null
-  /**
-   * @description The voice to use for speech generation
+   * @description The voice to use for speech generation: one of the preset names (Aria, Roger, Sarah, Laura, Charlie, George, Callum, River, Liam, Charlotte, Alice, Matilda, Will, Jessica, Eric, Chris, Brian, Daniel, Lily, Rachel, Bill, Adam) or an ElevenLabs voice ID, including voices you created. Other names are rejected.
    * @default 'Rachel'
    * @example Aria
    * @example Roger
@@ -4377,12 +6100,25 @@ export type InputFalAiElevenlabsTtsMultilingualV2 = {
    */
   style?: number
   /**
-   * @description The text to convert to speech
-   * @minLength 1
-   * @example Hello! This is a test of the text to speech system, powered by ElevenLabs. How does it sound?
-   * @type string
+   * @description The text that came before the text of the current request. Can be used to improve the speech's continuity when concatenating together multiple generations or to influence the speech's continuity in the current generation.
    */
-  text: string
+  previous_text?: string | null
+  /**
+   * @description Voice stability (0-1)
+   * @minimum 0
+   * @maximum 1
+   * @default 0.5
+   * @type number | undefined
+   */
+  stability?: number
+  /**
+   * @description Speech speed (0.7-1.2). Values below 1.0 slow down the speech, above 1.0 speed it up. Extreme values may affect quality.
+   * @minimum 0.7
+   * @maximum 1.2
+   * @default 1
+   * @type number | undefined
+   */
+  speed?: number
   /**
    * @description Similarity boost (0-1)
    * @minimum 0
@@ -4392,13 +6128,38 @@ export type InputFalAiElevenlabsTtsMultilingualV2 = {
    */
   similarity_boost?: number
   /**
-   * @description Voice stability (0-1)
-   * @minimum 0
-   * @maximum 1
-   * @default 0.5
-   * @type number | undefined
+   * @description Whether to return timestamps for each word in the generated speech
+   * @default false
+   * @type boolean | undefined
    */
-  stability?: number
+  timestamps?: boolean
+  /**
+   * @description The text that comes after the text of the current request. Can be used to improve the speech's continuity when concatenating together multiple generations or to influence the speech's continuity in the current generation.
+   */
+  next_text?: string | null
+  /**
+   * @description Check input content for safety. Disabling requires account authorization.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description This parameter controls text normalization with three modes: 'auto', 'on', and 'off'. When set to 'auto', the system will automatically decide whether to apply text normalization (e.g., spelling out numbers). With 'on', text normalization will always be applied, while with 'off', it will be skipped.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  apply_text_normalization?: InputFalAiElevenlabsTtsMultilingualV2ApplyTextNormalizationEnumKey
+  /**
+   * @description Language code (ISO 639-1) used to enforce a language for the model. An error will be returned if language code is not supported by the model.
+   */
+  language_code?: string | null
+  /**
+   * @description The text to convert to speech
+   * @minLength 1
+   * @example Hello! This is a test of the text to speech system, powered by ElevenLabs. How does it sound?
+   * @type string
+   */
+  text: string
 }
 
 export type FileC3904202 = {
@@ -4448,45 +6209,7 @@ export type InputFalAiElevenlabsTtsTurboV25ApplyTextNormalizationEnumKey =
 
 export type InputFalAiElevenlabsTtsTurboV25 = {
   /**
-   * @description Check input content for safety. Disabling requires account authorization.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
-  /**
-   * @description Whether to return timestamps for each word in the generated speech
-   * @default false
-   * @type boolean | undefined
-   */
-  timestamps?: boolean
-  /**
-   * @description Speech speed (0.7-1.2). Values below 1.0 slow down the speech, above 1.0 speed it up. Extreme values may affect quality.
-   * @minimum 0.7
-   * @maximum 1.2
-   * @default 1
-   * @type number | undefined
-   */
-  speed?: number
-  /**
-   * @description The text that came before the text of the current request. Can be used to improve the speech's continuity when concatenating together multiple generations or to influence the speech's continuity in the current generation.
-   */
-  previous_text?: string | null
-  /**
-   * @description Language code (ISO 639-1) used to enforce a language for the model. An error will be returned if language code is not supported by the model.
-   */
-  language_code?: string | null
-  /**
-   * @description This parameter controls text normalization with three modes: 'auto', 'on', and 'off'. When set to 'auto', the system will automatically decide whether to apply text normalization (e.g., spelling out numbers). With 'on', text normalization will always be applied, while with 'off', it will be skipped.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  apply_text_normalization?: InputFalAiElevenlabsTtsTurboV25ApplyTextNormalizationEnumKey
-  /**
-   * @description The text that comes after the text of the current request. Can be used to improve the speech's continuity when concatenating together multiple generations or to influence the speech's continuity in the current generation.
-   */
-  next_text?: string | null
-  /**
-   * @description The voice to use for speech generation
+   * @description The voice to use for speech generation: one of the preset names (Aria, Roger, Sarah, Laura, Charlie, George, Callum, River, Liam, Charlotte, Alice, Matilda, Will, Jessica, Eric, Chris, Brian, Daniel, Lily, Rachel, Bill, Adam) or an ElevenLabs voice ID, including voices you created. Other names are rejected.
    * @default 'Rachel'
    * @example Aria
    * @example Roger
@@ -4520,12 +6243,25 @@ export type InputFalAiElevenlabsTtsTurboV25 = {
    */
   style?: number
   /**
-   * @description The text to convert to speech
-   * @minLength 1
-   * @example Hello! This is a test of the text to speech system, powered by ElevenLabs. How does it sound?
-   * @type string
+   * @description The text that came before the text of the current request. Can be used to improve the speech's continuity when concatenating together multiple generations or to influence the speech's continuity in the current generation.
    */
-  text: string
+  previous_text?: string | null
+  /**
+   * @description Voice stability (0-1)
+   * @minimum 0
+   * @maximum 1
+   * @default 0.5
+   * @type number | undefined
+   */
+  stability?: number
+  /**
+   * @description Speech speed (0.7-1.2). Values below 1.0 slow down the speech, above 1.0 speed it up. Extreme values may affect quality.
+   * @minimum 0.7
+   * @maximum 1.2
+   * @default 1
+   * @type number | undefined
+   */
+  speed?: number
   /**
    * @description Similarity boost (0-1)
    * @minimum 0
@@ -4535,13 +6271,38 @@ export type InputFalAiElevenlabsTtsTurboV25 = {
    */
   similarity_boost?: number
   /**
-   * @description Voice stability (0-1)
-   * @minimum 0
-   * @maximum 1
-   * @default 0.5
-   * @type number | undefined
+   * @description Whether to return timestamps for each word in the generated speech
+   * @default false
+   * @type boolean | undefined
    */
-  stability?: number
+  timestamps?: boolean
+  /**
+   * @description The text that comes after the text of the current request. Can be used to improve the speech's continuity when concatenating together multiple generations or to influence the speech's continuity in the current generation.
+   */
+  next_text?: string | null
+  /**
+   * @description Check input content for safety. Disabling requires account authorization.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description This parameter controls text normalization with three modes: 'auto', 'on', and 'off'. When set to 'auto', the system will automatically decide whether to apply text normalization (e.g., spelling out numbers). With 'on', text normalization will always be applied, while with 'off', it will be skipped.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  apply_text_normalization?: InputFalAiElevenlabsTtsTurboV25ApplyTextNormalizationEnumKey
+  /**
+   * @description Language code (ISO 639-1) used to enforce a language for the model. An error will be returned if language code is not supported by the model.
+   */
+  language_code?: string | null
+  /**
+   * @description The text to convert to speech
+   * @minLength 1
+   * @example Hello! This is a test of the text to speech system, powered by ElevenLabs. How does it sound?
+   * @type string
+   */
+  text: string
 }
 
 export type File257886C6 = {
@@ -4580,8 +6341,18 @@ export type OutputFalAiElevenlabsTtsTurboV25 = {
   audio: File257886C6
 }
 
+export const inputFalAiElevenlabsVoiceChangerModelIdEnum = {
+  eleven_multilingual_sts_v2: 'eleven_multilingual_sts_v2',
+  eleven_english_sts_v2: 'eleven_english_sts_v2',
+  eleven_voice_changer_v2: 'eleven_voice_changer_v2',
+} as const
+
+export type InputFalAiElevenlabsVoiceChangerModelIdEnumKey =
+  (typeof inputFalAiElevenlabsVoiceChangerModelIdEnum)[keyof typeof inputFalAiElevenlabsVoiceChangerModelIdEnum]
+
 export const inputFalAiElevenlabsVoiceChangerOutputFormatEnum = {
   mp3_22050_32: 'mp3_22050_32',
+  mp3_24000_48: 'mp3_24000_48',
   mp3_44100_32: 'mp3_44100_32',
   mp3_44100_64: 'mp3_44100_64',
   mp3_44100_96: 'mp3_44100_96',
@@ -4591,8 +6362,16 @@ export const inputFalAiElevenlabsVoiceChangerOutputFormatEnum = {
   pcm_16000: 'pcm_16000',
   pcm_22050: 'pcm_22050',
   pcm_24000: 'pcm_24000',
+  pcm_32000: 'pcm_32000',
   pcm_44100: 'pcm_44100',
   pcm_48000: 'pcm_48000',
+  wav_8000: 'wav_8000',
+  wav_16000: 'wav_16000',
+  wav_22050: 'wav_22050',
+  wav_24000: 'wav_24000',
+  wav_32000: 'wav_32000',
+  wav_44100: 'wav_44100',
+  wav_48000: 'wav_48000',
   ulaw_8000: 'ulaw_8000',
   alaw_8000: 'alaw_8000',
   opus_48000_32: 'opus_48000_32',
@@ -4605,46 +6384,15 @@ export const inputFalAiElevenlabsVoiceChangerOutputFormatEnum = {
 export type InputFalAiElevenlabsVoiceChangerOutputFormatEnumKey =
   (typeof inputFalAiElevenlabsVoiceChangerOutputFormatEnum)[keyof typeof inputFalAiElevenlabsVoiceChangerOutputFormatEnum]
 
-export const inputFalAiElevenlabsVoiceChangerModelIdEnum = {
-  eleven_multilingual_sts_v2: 'eleven_multilingual_sts_v2',
-  eleven_english_sts_v2: 'eleven_english_sts_v2',
+export const inputFalAiElevenlabsVoiceChangerVoiceChangerMode = {
+  speech: 'speech',
+  singing: 'singing',
 } as const
 
-export type InputFalAiElevenlabsVoiceChangerModelIdEnumKey =
-  (typeof inputFalAiElevenlabsVoiceChangerModelIdEnum)[keyof typeof inputFalAiElevenlabsVoiceChangerModelIdEnum]
+export type InputFalAiElevenlabsVoiceChangerVoiceChangerModeKey =
+  (typeof inputFalAiElevenlabsVoiceChangerVoiceChangerMode)[keyof typeof inputFalAiElevenlabsVoiceChangerVoiceChangerMode]
 
 export type InputFalAiElevenlabsVoiceChanger = {
-  /**
-   * @description Random seed for reproducibility.
-   * @type integer | undefined
-   */
-  seed?: number
-  /**
-   * @description Style exaggeration (0-1). Nonzero values may increase latency. If omitted, uses the voice's stored setting.
-   */
-  style?: number | null
-  /**
-   * @description Output format of the generated audio. Formatted as codec_sample_rate_bitrate.
-   * @default 'mp3_44100_128'
-   * @type string | undefined
-   */
-  output_format?: InputFalAiElevenlabsVoiceChangerOutputFormatEnumKey
-  /**
-   * @description Speech-to-speech model. Multilingual v2 supports 29 languages; English v2 supports English only. Both models have the same price.
-   * @default 'eleven_multilingual_sts_v2'
-   * @type string | undefined
-   */
-  model_id?: InputFalAiElevenlabsVoiceChangerModelIdEnumKey
-  /**
-   * @description Boost similarity to the original speaker, at the cost of increased latency. If omitted, uses the voice's stored setting.
-   */
-  use_speaker_boost?: boolean | null
-  /**
-   * @description If set, will remove the background noise from your audio input using our audio isolation model.
-   * @default false
-   * @type boolean | undefined
-   */
-  remove_background_noise?: boolean
   /**
    * @description The input audio file
    * @example https://storage.googleapis.com/falserverless/example_inputs/elevenlabs/voice_change_in.mp3
@@ -4652,11 +6400,32 @@ export type InputFalAiElevenlabsVoiceChanger = {
    */
   audio_url: string
   /**
+   * @description Style exaggeration (0-1). Nonzero values may increase latency. If omitted, uses the voice's stored setting.
+   */
+  style?: number | null
+  /**
+   * @description Multilingual v2 supports 29 languages. English v2 supports English only. Voice Changer v2 supports speech and singing modes.
+   * @default 'eleven_multilingual_sts_v2'
+   * @type string | undefined
+   */
+  model_id?: InputFalAiElevenlabsVoiceChangerModelIdEnumKey
+  /**
+   * @description Random seed for reproducibility.
+   * @type integer | undefined
+   */
+  seed?: number
+  /**
+   * @description Output format of the generated audio. Use <codec>_<sample_rate> or <codec>_<sample_rate>_<bitrate>.
+   * @default 'mp3_44100_128'
+   * @type string | undefined
+   */
+  output_format?: InputFalAiElevenlabsVoiceChangerOutputFormatEnumKey
+  /**
    * @description Voice stability (0-1). Lower values allow more emotional variation; higher values make delivery more consistent. If omitted, uses the voice's stored setting.
    */
   stability?: number | null
   /**
-   * @description The voice to use for speech generation
+   * @description The voice to use for speech generation: one of the preset names (Aria, Roger, Sarah, Laura, Charlie, George, Callum, River, Liam, Charlotte, Alice, Matilda, Will, Jessica, Eric, Chris, Brian, Daniel, Lily, Rachel, Bill, Adam) or an ElevenLabs voice ID, including voices you created. Other names are rejected.
    * @default 'Rachel'
    * @example Aria
    * @example Roger
@@ -4685,6 +6454,20 @@ export type InputFalAiElevenlabsVoiceChanger = {
    * @description How closely to match the original voice (0-1). If omitted, uses the voice's stored setting.
    */
   similarity_boost?: number | null
+  /**
+   * @description Boost similarity to the original speaker, at the cost of increased latency. If omitted, uses the voice's stored setting.
+   */
+  use_speaker_boost?: boolean | null
+  /**
+   * @description Only for eleven_voice_changer_v2. Speech matches the source register to the target voice. Singing preserves the original key and octave.
+   */
+  voice_changer_mode?: InputFalAiElevenlabsVoiceChangerVoiceChangerModeKey | null
+  /**
+   * @description If set, will remove the background noise from your audio input using our audio isolation model.
+   * @default false
+   * @type boolean | undefined
+   */
+  remove_background_noise?: boolean
 }
 
 export type File4A2232A5 = {
@@ -17712,6 +19495,724 @@ export type OutputKotobaTechnologiesKotobaSttV1SpeechToText = {
   audio_duration_secs?: number | null
 }
 
+export const inputMicrosoftMaiTranscribe2StreamingSpeechToTextLanguage = {
+  af: 'af',
+  ar: 'ar',
+  as: 'as',
+  az: 'az',
+  bg: 'bg',
+  bn: 'bn',
+  bs: 'bs',
+  ca: 'ca',
+  cs: 'cs',
+  da: 'da',
+  de: 'de',
+  el: 'el',
+  en: 'en',
+  es: 'es',
+  et: 'et',
+  fa: 'fa',
+  fi: 'fi',
+  fil: 'fil',
+  fr: 'fr',
+  gl: 'gl',
+  gu: 'gu',
+  he: 'he',
+  hi: 'hi',
+  hu: 'hu',
+  hy: 'hy',
+  id: 'id',
+  is: 'is',
+  it: 'it',
+  ja: 'ja',
+  kk: 'kk',
+  kn: 'kn',
+  ko: 'ko',
+  lt: 'lt',
+  lv: 'lv',
+  mk: 'mk',
+  ml: 'ml',
+  mr: 'mr',
+  ms: 'ms',
+  nb: 'nb',
+  ne: 'ne',
+  nl: 'nl',
+  or: 'or',
+  pa: 'pa',
+  pl: 'pl',
+  pt: 'pt',
+  ro: 'ro',
+  ru: 'ru',
+  sk: 'sk',
+  sl: 'sl',
+  sv: 'sv',
+  sw: 'sw',
+  ta: 'ta',
+  te: 'te',
+  th: 'th',
+  tr: 'tr',
+  uk: 'uk',
+  ur: 'ur',
+  vi: 'vi',
+  yue: 'yue',
+  zh: 'zh',
+} as const
+
+export type InputMicrosoftMaiTranscribe2StreamingSpeechToTextLanguageKey =
+  (typeof inputMicrosoftMaiTranscribe2StreamingSpeechToTextLanguage)[keyof typeof inputMicrosoftMaiTranscribe2StreamingSpeechToTextLanguage]
+
+export type InputMicrosoftMaiTranscribe2StreamingSpeechToText = {
+  /**
+   * @description URL of the audio to transcribe, up to 10 minutes.
+   * @example https://storage.googleapis.com/falserverless/example_inputs/elevenlabs/scribe_v2_in.mp3
+   * @type string
+   */
+  audio_url: string
+  /**
+   * @description Spoken language (ISO 639 code). Leave empty to detect automatically.
+   */
+  language?: InputMicrosoftMaiTranscribe2StreamingSpeechToTextLanguageKey | null
+}
+
+export type OutputMicrosoftMaiTranscribe2StreamingSpeechToText = {
+  /**
+   * @description The final transcript.
+   * @example Hey, this is a test recording for Scribe version two, which is now available on fal.ai.
+   * @type string
+   */
+  text: string
+  /**
+   * @description Duration of the transcribed audio in seconds.
+   * @type number
+   */
+  duration: number
+}
+
+export const inputMicrosoftMaiTranscribe2SpeechToTextTranscriptionStyleEnum = {
+  verbatim: 'verbatim',
+  clean: 'clean',
+} as const
+
+export type InputMicrosoftMaiTranscribe2SpeechToTextTranscriptionStyleEnumKey =
+  (typeof inputMicrosoftMaiTranscribe2SpeechToTextTranscriptionStyleEnum)[keyof typeof inputMicrosoftMaiTranscribe2SpeechToTextTranscriptionStyleEnum]
+
+export const inputMicrosoftMaiTranscribe2SpeechToTextTimestampsEnum = {
+  none: 'none',
+  segment: 'segment',
+  word: 'word',
+} as const
+
+export type InputMicrosoftMaiTranscribe2SpeechToTextTimestampsEnumKey =
+  (typeof inputMicrosoftMaiTranscribe2SpeechToTextTimestampsEnum)[keyof typeof inputMicrosoftMaiTranscribe2SpeechToTextTimestampsEnum]
+
+export const inputMicrosoftMaiTranscribe2SpeechToTextLanguage = {
+  af: 'af',
+  ar: 'ar',
+  as: 'as',
+  az: 'az',
+  bg: 'bg',
+  bn: 'bn',
+  bs: 'bs',
+  ca: 'ca',
+  cs: 'cs',
+  da: 'da',
+  de: 'de',
+  el: 'el',
+  en: 'en',
+  es: 'es',
+  et: 'et',
+  fa: 'fa',
+  fi: 'fi',
+  fil: 'fil',
+  fr: 'fr',
+  gl: 'gl',
+  gu: 'gu',
+  he: 'he',
+  hi: 'hi',
+  hu: 'hu',
+  hy: 'hy',
+  id: 'id',
+  is: 'is',
+  it: 'it',
+  ja: 'ja',
+  kk: 'kk',
+  kn: 'kn',
+  ko: 'ko',
+  lt: 'lt',
+  lv: 'lv',
+  mk: 'mk',
+  ml: 'ml',
+  mr: 'mr',
+  ms: 'ms',
+  nb: 'nb',
+  ne: 'ne',
+  nl: 'nl',
+  or: 'or',
+  pa: 'pa',
+  pl: 'pl',
+  pt: 'pt',
+  ro: 'ro',
+  ru: 'ru',
+  sk: 'sk',
+  sl: 'sl',
+  sv: 'sv',
+  sw: 'sw',
+  ta: 'ta',
+  te: 'te',
+  th: 'th',
+  tr: 'tr',
+  uk: 'uk',
+  ur: 'ur',
+  vi: 'vi',
+  yue: 'yue',
+  zh: 'zh',
+} as const
+
+export type InputMicrosoftMaiTranscribe2SpeechToTextLanguageKey =
+  (typeof inputMicrosoftMaiTranscribe2SpeechToTextLanguage)[keyof typeof inputMicrosoftMaiTranscribe2SpeechToTextLanguage]
+
+export type InputMicrosoftMaiTranscribe2SpeechToText = {
+  /**
+   * @description Domain terms, names or abbreviations to bias recognition toward. Hints, not forced output. Up to 200 keyterms.
+   * @default []
+   * @example ["fal","MAI-Transcribe"]
+   * @type array | undefined
+   */
+  keyterms?: string[]
+  /**
+   * @description URL of the audio to transcribe (WAV, MP3, FLAC or Ogg-Opus), up to 250 MB and 2 hours.
+   * @example https://storage.googleapis.com/falserverless/example_inputs/elevenlabs/scribe_v2_in.mp3
+   * @type string
+   */
+  audio_url: string
+  /**
+   * @description `verbatim` keeps fillers and false starts; `clean` removes them for readable captions and notes.
+   * @default 'verbatim'
+   * @type string | undefined
+   */
+  transcription_style?: InputMicrosoftMaiTranscribe2SpeechToTextTranscriptionStyleEnumKey
+  /**
+   * @description Timing granularity: `segment` times each speaker/language segment, `word` also times every word, `none` omits timing.
+   * @default 'segment'
+   * @type string | undefined
+   */
+  timestamps?: InputMicrosoftMaiTranscribe2SpeechToTextTimestampsEnumKey
+  /**
+   * @description Label each segment with its speaker. Diarization supports shorter recordings than plain transcription.
+   * @default false
+   * @type boolean | undefined
+   */
+  diarize?: boolean
+  /**
+   * @description Force transcription in one language (ISO 639 code). Leave empty to detect the language automatically, which also handles code switching; only set it when you are certain of the spoken language.
+   */
+  language?: InputMicrosoftMaiTranscribe2SpeechToTextLanguageKey | null
+}
+
+export type MaiTranscriptionWord = {
+  /**
+   * @description End time in seconds.
+   * @type number
+   */
+  end: number
+  /**
+   * @description The word as displayed.
+   * @type string
+   */
+  text: string
+  /**
+   * @description Start time in seconds.
+   * @type number
+   */
+  start: number
+}
+
+export type MaiTranscriptionSegment = {
+  /**
+   * @description Recognition confidence between 0 and 1.
+   */
+  confidence?: number | null
+  /**
+   * @description Word timings; only present with word timestamps.
+   */
+  words?: MaiTranscriptionWord[] | null
+  /**
+   * @description End time in seconds; omitted without timestamps.
+   */
+  end?: number | null
+  /**
+   * @description Speaker index; only present with diarization.
+   */
+  speaker?: number | null
+  /**
+   * @description Text of the segment.
+   * @type string
+   */
+  text: string
+  /**
+   * @description Detected locale of the segment.
+   * @example en-US
+   */
+  language?: string | null
+  /**
+   * @description Start time in seconds; omitted without timestamps.
+   */
+  start?: number | null
+}
+
+export type OutputMicrosoftMaiTranscribe2SpeechToText = {
+  /**
+   * @description Duration of the audio in seconds.
+   * @type number
+   */
+  duration: number
+  /**
+   * @description The full transcript.
+   * @example Hey, this is a test recording for Scribe version two, which is now available on fal.ai.
+   * @type string
+   */
+  text: string
+  /**
+   * @description Transcript segmented by speaker and language.
+   * @type array
+   */
+  segments: MaiTranscriptionSegment[]
+}
+
+export const inputMicrosoftMaiVoice21FlashTextToSpeechVoiceEnum = {
+  'cs-CZ-Grant': 'cs-CZ-Grant',
+  'cs-CZ-Harper': 'cs-CZ-Harper',
+  'da-DK-Grant': 'da-DK-Grant',
+  'da-DK-Harper': 'da-DK-Harper',
+  'de-DE-Grant': 'de-DE-Grant',
+  'de-DE-Harper': 'de-DE-Harper',
+  'de-DE-Klaus': 'de-DE-Klaus',
+  'de-DE-Mia': 'de-DE-Mia',
+  'en-AU-Isla': 'en-AU-Isla',
+  'en-GB-Emily': 'en-GB-Emily',
+  'en-GB-Harry': 'en-GB-Harry',
+  'en-IN-Dhruv': 'en-IN-Dhruv',
+  'en-IN-Priya': 'en-IN-Priya',
+  'en-US-Ethan': 'en-US-Ethan',
+  'en-US-Grant': 'en-US-Grant',
+  'en-US-Harper': 'en-US-Harper',
+  'en-US-Iris': 'en-US-Iris',
+  'en-US-Jasper': 'en-US-Jasper',
+  'en-US-Olivia': 'en-US-Olivia',
+  'en-US-Sage': 'en-US-Sage',
+  'es-ES-Marta': 'es-ES-Marta',
+  'es-MX-Alejo': 'es-MX-Alejo',
+  'es-MX-Grant': 'es-MX-Grant',
+  'es-MX-Harper': 'es-MX-Harper',
+  'es-MX-Valeria': 'es-MX-Valeria',
+  'fi-FI-Grant': 'fi-FI-Grant',
+  'fi-FI-Harper': 'fi-FI-Harper',
+  'fr-FR-Grant': 'fr-FR-Grant',
+  'fr-FR-Harper': 'fr-FR-Harper',
+  'fr-FR-Marc': 'fr-FR-Marc',
+  'fr-FR-Soleil': 'fr-FR-Soleil',
+  'hi-IN-Arjun': 'hi-IN-Arjun',
+  'hi-IN-Dhruv': 'hi-IN-Dhruv',
+  'hi-IN-Grant': 'hi-IN-Grant',
+  'hi-IN-Harper': 'hi-IN-Harper',
+  'hi-IN-Kavya': 'hi-IN-Kavya',
+  'hi-IN-Priya': 'hi-IN-Priya',
+  'hu-HU-Bence': 'hu-HU-Bence',
+  'hu-HU-Grant': 'hu-HU-Grant',
+  'hu-HU-Harper': 'hu-HU-Harper',
+  'hu-HU-Levente': 'hu-HU-Levente',
+  'hu-HU-Lilla': 'hu-HU-Lilla',
+  'hu-HU-Reka': 'hu-HU-Reka',
+  'id-ID-Grant': 'id-ID-Grant',
+  'id-ID-Harper': 'id-ID-Harper',
+  'it-IT-Grant': 'it-IT-Grant',
+  'it-IT-Harper': 'it-IT-Harper',
+  'it-IT-Luca': 'it-IT-Luca',
+  'it-IT-Rosa': 'it-IT-Rosa',
+  'ko-KR-Grant': 'ko-KR-Grant',
+  'ko-KR-Haena': 'ko-KR-Haena',
+  'ko-KR-Harper': 'ko-KR-Harper',
+  'ko-KR-Junho': 'ko-KR-Junho',
+  'nb-NO-Grant': 'nb-NO-Grant',
+  'nb-NO-Harper': 'nb-NO-Harper',
+  'nl-NL-Grant': 'nl-NL-Grant',
+  'nl-NL-Harper': 'nl-NL-Harper',
+  'nl-NL-Sander': 'nl-NL-Sander',
+  'pl-PL-Grant': 'pl-PL-Grant',
+  'pl-PL-Harper': 'pl-PL-Harper',
+  'pt-BR-Caio': 'pt-BR-Caio',
+  'pt-BR-Grant': 'pt-BR-Grant',
+  'pt-BR-Harper': 'pt-BR-Harper',
+  'pt-BR-Luana': 'pt-BR-Luana',
+  'pt-BR-Pedro': 'pt-BR-Pedro',
+  'pt-BR-Rafael': 'pt-BR-Rafael',
+  'pt-PT-Grant': 'pt-PT-Grant',
+  'pt-PT-Harper': 'pt-PT-Harper',
+  'pt-PT-Rui': 'pt-PT-Rui',
+  'ro-RO-Andrei': 'ro-RO-Andrei',
+  'ro-RO-Elena': 'ro-RO-Elena',
+  'ro-RO-Grant': 'ro-RO-Grant',
+  'ro-RO-Harper': 'ro-RO-Harper',
+  'ro-RO-Ioana': 'ro-RO-Ioana',
+  'ro-RO-Radu': 'ro-RO-Radu',
+  'ru-RU-Grant': 'ru-RU-Grant',
+  'ru-RU-Harper': 'ru-RU-Harper',
+  'ru-RU-Lev': 'ru-RU-Lev',
+  'ru-RU-Masha': 'ru-RU-Masha',
+  'sv-SE-Grant': 'sv-SE-Grant',
+  'sv-SE-Harper': 'sv-SE-Harper',
+  'th-TH-Grant': 'th-TH-Grant',
+  'th-TH-Harper': 'th-TH-Harper',
+  'th-TH-Krit': 'th-TH-Krit',
+  'th-TH-Nattapong': 'th-TH-Nattapong',
+  'tr-TR-Aydin': 'tr-TR-Aydin',
+  'tr-TR-Elif': 'tr-TR-Elif',
+  'tr-TR-Grant': 'tr-TR-Grant',
+  'tr-TR-Harper': 'tr-TR-Harper',
+  'vi-VN-Grant': 'vi-VN-Grant',
+  'vi-VN-Harper': 'vi-VN-Harper',
+  'zh-CN-Bo': 'zh-CN-Bo',
+  'zh-CN-Grant': 'zh-CN-Grant',
+  'zh-CN-Harper': 'zh-CN-Harper',
+  'zh-CN-Lan': 'zh-CN-Lan',
+  'zh-CN-Mei': 'zh-CN-Mei',
+  'zh-CN-Wei': 'zh-CN-Wei',
+} as const
+
+export type InputMicrosoftMaiVoice21FlashTextToSpeechVoiceEnumKey =
+  (typeof inputMicrosoftMaiVoice21FlashTextToSpeechVoiceEnum)[keyof typeof inputMicrosoftMaiVoice21FlashTextToSpeechVoiceEnum]
+
+export const inputMicrosoftMaiVoice21FlashTextToSpeechOutputFormatEnum = {
+  mp3: 'mp3',
+  wav: 'wav',
+  ogg_opus: 'ogg_opus',
+} as const
+
+export type InputMicrosoftMaiVoice21FlashTextToSpeechOutputFormatEnumKey =
+  (typeof inputMicrosoftMaiVoice21FlashTextToSpeechOutputFormatEnum)[keyof typeof inputMicrosoftMaiVoice21FlashTextToSpeechOutputFormatEnum]
+
+export const inputMicrosoftMaiVoice21FlashTextToSpeechStyle = {
+  adventurous: 'adventurous',
+  agent: 'agent',
+  angry: 'angry',
+  audiobook: 'audiobook',
+  caringempathy: 'caringempathy',
+  confused: 'confused',
+  curious: 'curious',
+  customer_call_center: 'customer_call_center',
+  determined: 'determined',
+  disgusted: 'disgusted',
+  educational: 'educational',
+  embarrassed: 'embarrassed',
+  encouraging: 'encouraging',
+  excited: 'excited',
+  fearful: 'fearful',
+  friendlycheerful: 'friendlycheerful',
+  happy: 'happy',
+  hopeful: 'hopeful',
+  jealous: 'jealous',
+  joyful: 'joyful',
+  narrator: 'narrator',
+  neutral: 'neutral',
+  nostalgic: 'nostalgic',
+  reflective: 'reflective',
+  regretful: 'regretful',
+  relieved: 'relieved',
+  sad: 'sad',
+  saddisappointed: 'saddisappointed',
+  serious: 'serious',
+  shouting: 'shouting',
+  softvoice: 'softvoice',
+  surprised: 'surprised',
+  whispering: 'whispering',
+} as const
+
+export type InputMicrosoftMaiVoice21FlashTextToSpeechStyleKey =
+  (typeof inputMicrosoftMaiVoice21FlashTextToSpeechStyle)[keyof typeof inputMicrosoftMaiVoice21FlashTextToSpeechStyle]
+
+export type InputMicrosoftMaiVoice21FlashTextToSpeech = {
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Prebuilt voice. The locale prefix sets the spoken language, for example `es-MX-Valeria` for Mexican Spanish.
+   * @default 'en-US-Harper'
+   * @type string | undefined
+   */
+  voice?: InputMicrosoftMaiVoice21FlashTextToSpeechVoiceEnumKey
+  /**
+   * @description Audio format of the generated speech (24 kHz mono).
+   * @default 'mp3'
+   * @type string | undefined
+   */
+  output_format?: InputMicrosoftMaiVoice21FlashTextToSpeechOutputFormatEnumKey
+  /**
+   * @description Speaking style or emotion. Each voice supports its own subset of styles; leave empty for the voice's default delivery.
+   * @example joyful
+   */
+  style?: InputMicrosoftMaiVoice21FlashTextToSpeechStyleKey | null
+  /**
+   * @description The text to convert to speech.
+   * @minLength 1
+   * @maxLength 5000
+   * @example Hello! This is MAI Voice from Microsoft, running on fal. It speaks with natural rhythm and rich emotion.
+   * @type string
+   */
+  text: string
+}
+
+export type FileE98C4C6A = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+}
+
+export type OutputMicrosoftMaiVoice21FlashTextToSpeech = {
+  /**
+   * @description The generated speech.
+   * @example {"url":"https://v3b.fal.media/files/b/0ab66c0a/Bag9RN8NdA6qe6TKzf1J3_mai_voice_output.mp3"}
+   * @type object
+   */
+  audio: FileE98C4C6A
+}
+
+export const inputMicrosoftMaiVoice21TextToSpeechVoiceEnum = {
+  'cs-CZ-Grant': 'cs-CZ-Grant',
+  'cs-CZ-Harper': 'cs-CZ-Harper',
+  'da-DK-Grant': 'da-DK-Grant',
+  'da-DK-Harper': 'da-DK-Harper',
+  'de-DE-Grant': 'de-DE-Grant',
+  'de-DE-Harper': 'de-DE-Harper',
+  'de-DE-Klaus': 'de-DE-Klaus',
+  'de-DE-Mia': 'de-DE-Mia',
+  'en-AU-Isla': 'en-AU-Isla',
+  'en-GB-Emily': 'en-GB-Emily',
+  'en-GB-Harry': 'en-GB-Harry',
+  'en-IN-Dhruv': 'en-IN-Dhruv',
+  'en-IN-Priya': 'en-IN-Priya',
+  'en-US-Ethan': 'en-US-Ethan',
+  'en-US-Grant': 'en-US-Grant',
+  'en-US-Harper': 'en-US-Harper',
+  'en-US-Iris': 'en-US-Iris',
+  'en-US-Jasper': 'en-US-Jasper',
+  'en-US-Olivia': 'en-US-Olivia',
+  'en-US-Sage': 'en-US-Sage',
+  'es-ES-Marta': 'es-ES-Marta',
+  'es-MX-Alejo': 'es-MX-Alejo',
+  'es-MX-Grant': 'es-MX-Grant',
+  'es-MX-Harper': 'es-MX-Harper',
+  'es-MX-Valeria': 'es-MX-Valeria',
+  'fi-FI-Grant': 'fi-FI-Grant',
+  'fi-FI-Harper': 'fi-FI-Harper',
+  'fr-FR-Grant': 'fr-FR-Grant',
+  'fr-FR-Harper': 'fr-FR-Harper',
+  'fr-FR-Marc': 'fr-FR-Marc',
+  'fr-FR-Soleil': 'fr-FR-Soleil',
+  'hi-IN-Arjun': 'hi-IN-Arjun',
+  'hi-IN-Dhruv': 'hi-IN-Dhruv',
+  'hi-IN-Grant': 'hi-IN-Grant',
+  'hi-IN-Harper': 'hi-IN-Harper',
+  'hi-IN-Kavya': 'hi-IN-Kavya',
+  'hi-IN-Priya': 'hi-IN-Priya',
+  'hu-HU-Bence': 'hu-HU-Bence',
+  'hu-HU-Grant': 'hu-HU-Grant',
+  'hu-HU-Harper': 'hu-HU-Harper',
+  'hu-HU-Levente': 'hu-HU-Levente',
+  'hu-HU-Lilla': 'hu-HU-Lilla',
+  'hu-HU-Reka': 'hu-HU-Reka',
+  'id-ID-Grant': 'id-ID-Grant',
+  'id-ID-Harper': 'id-ID-Harper',
+  'it-IT-Grant': 'it-IT-Grant',
+  'it-IT-Harper': 'it-IT-Harper',
+  'it-IT-Luca': 'it-IT-Luca',
+  'it-IT-Rosa': 'it-IT-Rosa',
+  'ko-KR-Grant': 'ko-KR-Grant',
+  'ko-KR-Haena': 'ko-KR-Haena',
+  'ko-KR-Harper': 'ko-KR-Harper',
+  'ko-KR-Junho': 'ko-KR-Junho',
+  'nb-NO-Grant': 'nb-NO-Grant',
+  'nb-NO-Harper': 'nb-NO-Harper',
+  'nl-NL-Grant': 'nl-NL-Grant',
+  'nl-NL-Harper': 'nl-NL-Harper',
+  'nl-NL-Sander': 'nl-NL-Sander',
+  'pl-PL-Grant': 'pl-PL-Grant',
+  'pl-PL-Harper': 'pl-PL-Harper',
+  'pt-BR-Caio': 'pt-BR-Caio',
+  'pt-BR-Grant': 'pt-BR-Grant',
+  'pt-BR-Harper': 'pt-BR-Harper',
+  'pt-BR-Luana': 'pt-BR-Luana',
+  'pt-BR-Pedro': 'pt-BR-Pedro',
+  'pt-BR-Rafael': 'pt-BR-Rafael',
+  'pt-PT-Grant': 'pt-PT-Grant',
+  'pt-PT-Harper': 'pt-PT-Harper',
+  'pt-PT-Rui': 'pt-PT-Rui',
+  'ro-RO-Andrei': 'ro-RO-Andrei',
+  'ro-RO-Elena': 'ro-RO-Elena',
+  'ro-RO-Grant': 'ro-RO-Grant',
+  'ro-RO-Harper': 'ro-RO-Harper',
+  'ro-RO-Ioana': 'ro-RO-Ioana',
+  'ro-RO-Radu': 'ro-RO-Radu',
+  'ru-RU-Grant': 'ru-RU-Grant',
+  'ru-RU-Harper': 'ru-RU-Harper',
+  'ru-RU-Lev': 'ru-RU-Lev',
+  'ru-RU-Masha': 'ru-RU-Masha',
+  'sv-SE-Grant': 'sv-SE-Grant',
+  'sv-SE-Harper': 'sv-SE-Harper',
+  'th-TH-Grant': 'th-TH-Grant',
+  'th-TH-Harper': 'th-TH-Harper',
+  'th-TH-Krit': 'th-TH-Krit',
+  'th-TH-Nattapong': 'th-TH-Nattapong',
+  'tr-TR-Aydin': 'tr-TR-Aydin',
+  'tr-TR-Elif': 'tr-TR-Elif',
+  'tr-TR-Grant': 'tr-TR-Grant',
+  'tr-TR-Harper': 'tr-TR-Harper',
+  'vi-VN-Grant': 'vi-VN-Grant',
+  'vi-VN-Harper': 'vi-VN-Harper',
+  'zh-CN-Bo': 'zh-CN-Bo',
+  'zh-CN-Grant': 'zh-CN-Grant',
+  'zh-CN-Harper': 'zh-CN-Harper',
+  'zh-CN-Lan': 'zh-CN-Lan',
+  'zh-CN-Mei': 'zh-CN-Mei',
+  'zh-CN-Wei': 'zh-CN-Wei',
+} as const
+
+export type InputMicrosoftMaiVoice21TextToSpeechVoiceEnumKey =
+  (typeof inputMicrosoftMaiVoice21TextToSpeechVoiceEnum)[keyof typeof inputMicrosoftMaiVoice21TextToSpeechVoiceEnum]
+
+export const inputMicrosoftMaiVoice21TextToSpeechOutputFormatEnum = {
+  mp3: 'mp3',
+  wav: 'wav',
+  ogg_opus: 'ogg_opus',
+} as const
+
+export type InputMicrosoftMaiVoice21TextToSpeechOutputFormatEnumKey =
+  (typeof inputMicrosoftMaiVoice21TextToSpeechOutputFormatEnum)[keyof typeof inputMicrosoftMaiVoice21TextToSpeechOutputFormatEnum]
+
+export const inputMicrosoftMaiVoice21TextToSpeechStyle = {
+  adventurous: 'adventurous',
+  agent: 'agent',
+  angry: 'angry',
+  audiobook: 'audiobook',
+  caringempathy: 'caringempathy',
+  confused: 'confused',
+  curious: 'curious',
+  customer_call_center: 'customer_call_center',
+  determined: 'determined',
+  disgusted: 'disgusted',
+  educational: 'educational',
+  embarrassed: 'embarrassed',
+  encouraging: 'encouraging',
+  excited: 'excited',
+  fearful: 'fearful',
+  friendlycheerful: 'friendlycheerful',
+  happy: 'happy',
+  hopeful: 'hopeful',
+  jealous: 'jealous',
+  joyful: 'joyful',
+  narrator: 'narrator',
+  neutral: 'neutral',
+  nostalgic: 'nostalgic',
+  reflective: 'reflective',
+  regretful: 'regretful',
+  relieved: 'relieved',
+  sad: 'sad',
+  saddisappointed: 'saddisappointed',
+  serious: 'serious',
+  shouting: 'shouting',
+  softvoice: 'softvoice',
+  surprised: 'surprised',
+  whispering: 'whispering',
+} as const
+
+export type InputMicrosoftMaiVoice21TextToSpeechStyleKey =
+  (typeof inputMicrosoftMaiVoice21TextToSpeechStyle)[keyof typeof inputMicrosoftMaiVoice21TextToSpeechStyle]
+
+export type InputMicrosoftMaiVoice21TextToSpeech = {
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Prebuilt voice. The locale prefix sets the spoken language, for example `es-MX-Valeria` for Mexican Spanish.
+   * @default 'en-US-Harper'
+   * @type string | undefined
+   */
+  voice?: InputMicrosoftMaiVoice21TextToSpeechVoiceEnumKey
+  /**
+   * @description Audio format of the generated speech (24 kHz mono).
+   * @default 'mp3'
+   * @type string | undefined
+   */
+  output_format?: InputMicrosoftMaiVoice21TextToSpeechOutputFormatEnumKey
+  /**
+   * @description Speaking style or emotion. Each voice supports its own subset of styles; leave empty for the voice's default delivery.
+   * @example joyful
+   */
+  style?: InputMicrosoftMaiVoice21TextToSpeechStyleKey | null
+  /**
+   * @description The text to convert to speech.
+   * @minLength 1
+   * @maxLength 5000
+   * @example Hello! This is MAI Voice from Microsoft, running on fal. It speaks with natural rhythm and rich emotion.
+   * @type string
+   */
+  text: string
+}
+
+export type FileD2595A0D = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+}
+
+export type OutputMicrosoftMaiVoice21TextToSpeech = {
+  /**
+   * @description The generated speech.
+   * @example {"url":"https://v3b.fal.media/files/b/0ab66c0a/Bag9RN8NdA6qe6TKzf1J3_mai_voice_output.mp3"}
+   * @type object
+   */
+  audio: FileD2595A0D
+}
+
 export type InputMinimaxMusic3 = {
   /**
    * @description Authorized callers may set false to request relaxed screening.
@@ -18523,6 +21024,524 @@ export type OutputMireloAiSfx20VideoToAudio = {
   speech?: ReturnedSpeech | null
 }
 
+export const inputMireloAiSfx21TextToAudioUploadAudioFormatEnum = {
+  wav: 'wav',
+  mp3: 'mp3',
+  aac: 'aac',
+  flac: 'flac',
+} as const
+
+export type InputMireloAiSfx21TextToAudioUploadAudioFormatEnumKey =
+  (typeof inputMireloAiSfx21TextToAudioUploadAudioFormatEnum)[keyof typeof inputMireloAiSfx21TextToAudioUploadAudioFormatEnum]
+
+/**
+ * @description The text-to-SFX request of the Modal deployment's text_to_sfx endpoint; FAL names the request.
+ * @type object
+ */
+export type InputMireloAiSfx21TextToAudio = {
+  /**
+   * @description Bitrate in kbps for an mp3 or aac upload. mp3 is written at exactly this constant rate, one of 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320. aac takes 32 to 256 as a target the encoder may undershoot on mono or sparse audio. Unset keeps the default: mp3 at LAME V0 VBR, aac at a 256 kbps target. Refused with a lossless upload_audio_format.
+   */
+  upload_audio_bitrate_kbps?: number | null
+  /**
+   * @description Sounds to keep out of the result
+   * @example music, voices
+   */
+  negative_prompt?: string | null
+  /**
+   * @description Seconds of sound to generate, up to the deployment's text-to-SFX maximum
+   * @minimum 0.1
+   * @maximum 600
+   * @default 30
+   * @type number | undefined
+   */
+  duration?: number
+  /**
+   * @description What the sound effect should sound like
+   * @minLength 1
+   * @maxLength 2000
+   * @example Heavy rain on a metal roof with distant thunder
+   * @example Heavy wooden door creaking open in an empty hall
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Seed of the first sample; -1 or unset is random
+   */
+  seed?: number | null
+  /**
+   * @description Number of variations to generate. Billed per sample.
+   * @minimum 1
+   * @maximum 4
+   * @default 2
+   * @type integer | undefined
+   */
+  num_samples?: number
+  /**
+   * @description Audio format of each file
+   * @default 'wav'
+   * @type string | undefined
+   */
+  upload_audio_format?: InputMireloAiSfx21TextToAudioUploadAudioFormatEnumKey
+}
+
+export type Audio4C0Cfc56 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputMireloAiSfx21TextToAudio = {
+  /**
+   * @description Each sample's seed, in the same order
+   * @type array
+   */
+  seeds: number[]
+  /**
+   * @description The SFX model release that made the output
+   * @pattern ^sfx-[0-9]+\.[0-9]+$
+   * @example sfx-2.0
+   * @type string
+   */
+  model: string
+  /**
+   * @description The generated sound effects, one per sample
+   * @example [{"url":"https://di3otfzjg1gxa.cloudfront.net/rain_metal_roof_output_1.wav","file_name":"generated_audio_1.wav","content_type":"audio/wav"}]
+   * @type array
+   */
+  audio: Audio4C0Cfc56[]
+}
+
+export const inputMireloAiSfx21TextToAudioMonoUploadAudioFormatEnum = {
+  wav: 'wav',
+  mp3: 'mp3',
+  aac: 'aac',
+  flac: 'flac',
+} as const
+
+export type InputMireloAiSfx21TextToAudioMonoUploadAudioFormatEnumKey =
+  (typeof inputMireloAiSfx21TextToAudioMonoUploadAudioFormatEnum)[keyof typeof inputMireloAiSfx21TextToAudioMonoUploadAudioFormatEnum]
+
+/**
+ * @description The text-to-SFX request of the Modal deployment's text_to_sfx endpoint; FAL names the request.
+ * @type object
+ */
+export type InputMireloAiSfx21TextToAudioMono = {
+  /**
+   * @description Bitrate in kbps for an mp3 or aac upload. mp3 is written at exactly this constant rate, one of 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320. aac takes 32 to 256 as a target the encoder may undershoot on mono or sparse audio. Unset keeps the default: mp3 at LAME V0 VBR, aac at a 256 kbps target. Refused with a lossless upload_audio_format.
+   */
+  upload_audio_bitrate_kbps?: number | null
+  /**
+   * @description Sounds to keep out of the result
+   * @example music, voices
+   */
+  negative_prompt?: string | null
+  /**
+   * @description Seconds of sound to generate, up to the deployment's text-to-SFX maximum
+   * @minimum 0.1
+   * @maximum 600
+   * @default 30
+   * @type number | undefined
+   */
+  duration?: number
+  /**
+   * @description What the sound effect should sound like
+   * @minLength 1
+   * @maxLength 2000
+   * @example Heavy rain on a metal roof with distant thunder
+   * @example Heavy wooden door creaking open in an empty hall
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Seed of the first sample; -1 or unset is random
+   */
+  seed?: number | null
+  /**
+   * @description Number of variations to generate. Billed per sample.
+   * @minimum 1
+   * @maximum 4
+   * @default 2
+   * @type integer | undefined
+   */
+  num_samples?: number
+  /**
+   * @description Audio format of each file
+   * @default 'wav'
+   * @type string | undefined
+   */
+  upload_audio_format?: InputMireloAiSfx21TextToAudioMonoUploadAudioFormatEnumKey
+}
+
+export type AudioF26B490E = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputMireloAiSfx21TextToAudioMono = {
+  /**
+   * @description Each sample's seed, in the same order
+   * @type array
+   */
+  seeds: number[]
+  /**
+   * @description The SFX model release that made the output
+   * @pattern ^sfx-[0-9]+\.[0-9]+$
+   * @example sfx-2.0
+   * @type string
+   */
+  model: string
+  /**
+   * @description The generated sound effects, one per sample
+   * @example [{"url":"https://di3otfzjg1gxa.cloudfront.net/rain_metal_roof_output_1.wav","file_name":"generated_audio_1.wav","content_type":"audio/wav"}]
+   * @type array
+   */
+  audio: AudioF26B490E[]
+}
+
+export const inputMireloAiSfx21VideoToAudioUploadAudioFormatEnum = {
+  wav: 'wav',
+  mp3: 'mp3',
+  aac: 'aac',
+  flac: 'flac',
+} as const
+
+export type InputMireloAiSfx21VideoToAudioUploadAudioFormatEnumKey =
+  (typeof inputMireloAiSfx21VideoToAudioUploadAudioFormatEnum)[keyof typeof inputMireloAiSfx21VideoToAudioUploadAudioFormatEnum]
+
+export type InputMireloAiSfx21VideoToAudio = {
+  /**
+   * @description Seconds of sound to generate, from 1 s to 600 s, clamped to the video's length. Over 10 s generates in 10 s windows. A video shorter than 1 s answers 400.
+   * @minimum 1
+   * @maximum 600
+   * @default 10
+   * @type number | undefined
+   */
+  duration?: number
+  /**
+   * @description Seed for generation. -1 or None for random.
+   */
+  seed?: number | null
+  /**
+   * @description Sounds to keep out of the result, as a short comma-separated list.
+   * @example music, crowd noise
+   */
+  negative_prompt?: string | null
+  /**
+   * @description Audio format of each file
+   * @default 'wav'
+   * @type string | undefined
+   */
+  upload_audio_format?: InputMireloAiSfx21VideoToAudioUploadAudioFormatEnumKey
+  /**
+   * @description Bitrate in kbps for an mp3 or aac upload. mp3 is written at exactly this constant rate, one of 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320. aac takes 32 to 256 as a target the encoder may undershoot on mono or sparse audio. Unset keeps the default: mp3 at LAME V0 VBR, aac at a 256 kbps target. Refused with a lossless upload_audio_format.
+   */
+  upload_audio_bitrate_kbps?: number | null
+  /**
+   * @description Also return the input's separated speech as its own audio file, in the response's speech. With preserve_speech false the soundtracks are sound effects only and the speech is separated while they generate. With preserve_speech true it is the speech separated from the input that the soundtracks were generated around, not the speech in them: the model renders that speech anew, so the file does not cancel or double it cleanly when layered onto a soundtrack. The file is mono, in upload_audio_format, and as long as the soundtracks. It is not billed.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_speech?: boolean
+  /**
+   * @description Number of variations to generate. Billed per sample.
+   * @minimum 1
+   * @maximum 4
+   * @default 2
+   * @type integer | undefined
+   */
+  num_samples?: number
+  /**
+   * @description Optional text guiding the soundtrack. Name sounds the picture does not show, such as off-screen sounds or an ambience bed, to have them worked into it.
+   * @example Distant police sirens, tires screeching on asphalt
+   */
+  text_prompt?: string | null
+  /**
+   * @description Keep the speech in the input's audio and generate the rest of the soundtrack around it. False generates sound effects only and suppresses speech.
+   * @default true
+   * @type boolean | undefined
+   */
+  preserve_speech?: boolean
+  /**
+   * @description Video to add sound to: an http(s) URL, or a base64 data URI up to 8 MB.
+   * @example https://di3otfzjg1gxa.cloudfront.net/chase.mp4
+   * @type string
+   */
+  video_url: string
+}
+
+export type AudioEb804969 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export const returnedSpeech57B55Fc2OutcomeEnum = {
+  speech: 'speech',
+  no_speech: 'no_speech',
+  failed: 'failed',
+} as const
+
+export type ReturnedSpeech57B55Fc2OutcomeEnumKey =
+  (typeof returnedSpeech57B55Fc2OutcomeEnum)[keyof typeof returnedSpeech57B55Fc2OutcomeEnum]
+
+/**
+ * @description What a return_speech request found in the input's speech, and the file made of it.
+ * @type object
+ */
+export type ReturnedSpeech57B55Fc2 = {
+  /**
+   * @description speech when audio holds the file, no_speech when no window of the input has speech (or it has no audio), failed when separating a window or building the file failed. The soundtracks come back either way.
+   * @type string
+   */
+  outcome: ReturnedSpeech57B55Fc2OutcomeEnumKey
+  /**
+   * @description Windows whose separation failed, or whose stem could not be read
+   * @type integer
+   */
+  windows_failed: number
+  /**
+   * @description Windows the input was separated in
+   * @type integer
+   */
+  windows: number
+  /**
+   * @description The separated speech as one audio file; null unless the outcome is speech
+   */
+  audio?: AudioEb804969 | null
+  /**
+   * @description Windows that held speech
+   * @type integer
+   */
+  windows_with_speech: number
+}
+
+export type OutputMireloAiSfx21VideoToAudio = {
+  /**
+   * @description The SFX model release that made the output
+   * @pattern ^sfx-[0-9]+\.[0-9]+$
+   * @example sfx-2.0
+   * @type string
+   */
+  model: string
+  /**
+   * @description The input's separated speech; null unless return_speech
+   */
+  speech?: ReturnedSpeech57B55Fc2 | null
+  /**
+   * @description Each generated soundtrack as an audio file, without the video
+   * @example [{"url":"https://di3otfzjg1gxa.cloudfront.net/chase_output_1.wav","file_name":"generated_audio_1.wav","content_type":"audio/wav"}]
+   * @type array
+   */
+  audio: AudioEb804969[]
+}
+
+export const inputMireloAiSfx21VideoToAudioMonoUploadAudioFormatEnum = {
+  wav: 'wav',
+  mp3: 'mp3',
+  aac: 'aac',
+  flac: 'flac',
+} as const
+
+export type InputMireloAiSfx21VideoToAudioMonoUploadAudioFormatEnumKey =
+  (typeof inputMireloAiSfx21VideoToAudioMonoUploadAudioFormatEnum)[keyof typeof inputMireloAiSfx21VideoToAudioMonoUploadAudioFormatEnum]
+
+export type InputMireloAiSfx21VideoToAudioMono = {
+  /**
+   * @description Seconds of sound to generate, from 1 s to 600 s, clamped to the video's length. Over 10 s generates in 10 s windows. A video shorter than 1 s answers 400.
+   * @minimum 1
+   * @maximum 600
+   * @default 10
+   * @type number | undefined
+   */
+  duration?: number
+  /**
+   * @description Seed for generation. -1 or None for random.
+   */
+  seed?: number | null
+  /**
+   * @description Sounds to keep out of the result, as a short comma-separated list.
+   * @example music, crowd noise
+   */
+  negative_prompt?: string | null
+  /**
+   * @description Audio format of each file
+   * @default 'wav'
+   * @type string | undefined
+   */
+  upload_audio_format?: InputMireloAiSfx21VideoToAudioMonoUploadAudioFormatEnumKey
+  /**
+   * @description Bitrate in kbps for an mp3 or aac upload. mp3 is written at exactly this constant rate, one of 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320. aac takes 32 to 256 as a target the encoder may undershoot on mono or sparse audio. Unset keeps the default: mp3 at LAME V0 VBR, aac at a 256 kbps target. Refused with a lossless upload_audio_format.
+   */
+  upload_audio_bitrate_kbps?: number | null
+  /**
+   * @description Also return the input's separated speech as its own audio file, in the response's speech. With preserve_speech false the soundtracks are sound effects only and the speech is separated while they generate. With preserve_speech true it is the speech separated from the input that the soundtracks were generated around, not the speech in them: the model renders that speech anew, so the file does not cancel or double it cleanly when layered onto a soundtrack. The file is mono, in upload_audio_format, and as long as the soundtracks. It is not billed.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_speech?: boolean
+  /**
+   * @description Number of variations to generate. Billed per sample.
+   * @minimum 1
+   * @maximum 4
+   * @default 2
+   * @type integer | undefined
+   */
+  num_samples?: number
+  /**
+   * @description Optional text guiding the soundtrack. Name sounds the picture does not show, such as off-screen sounds or an ambience bed, to have them worked into it.
+   * @example Distant police sirens, tires screeching on asphalt
+   */
+  text_prompt?: string | null
+  /**
+   * @description Keep the speech in the input's audio and generate the rest of the soundtrack around it. False generates sound effects only and suppresses speech.
+   * @default true
+   * @type boolean | undefined
+   */
+  preserve_speech?: boolean
+  /**
+   * @description Video to add sound to: an http(s) URL, or a base64 data URI up to 8 MB.
+   * @example https://di3otfzjg1gxa.cloudfront.net/chase.mp4
+   * @type string
+   */
+  video_url: string
+}
+
+export type AudioE1B6Ea5F = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export const returnedSpeech034Ff66AOutcomeEnum = {
+  speech: 'speech',
+  no_speech: 'no_speech',
+  failed: 'failed',
+} as const
+
+export type ReturnedSpeech034Ff66AOutcomeEnumKey =
+  (typeof returnedSpeech034Ff66AOutcomeEnum)[keyof typeof returnedSpeech034Ff66AOutcomeEnum]
+
+/**
+ * @description What a return_speech request found in the input's speech, and the file made of it.
+ * @type object
+ */
+export type ReturnedSpeech034Ff66A = {
+  /**
+   * @description speech when audio holds the file, no_speech when no window of the input has speech (or it has no audio), failed when separating a window or building the file failed. The soundtracks come back either way.
+   * @type string
+   */
+  outcome: ReturnedSpeech034Ff66AOutcomeEnumKey
+  /**
+   * @description Windows whose separation failed, or whose stem could not be read
+   * @type integer
+   */
+  windows_failed: number
+  /**
+   * @description Windows the input was separated in
+   * @type integer
+   */
+  windows: number
+  /**
+   * @description The separated speech as one audio file; null unless the outcome is speech
+   */
+  audio?: AudioE1B6Ea5F | null
+  /**
+   * @description Windows that held speech
+   * @type integer
+   */
+  windows_with_speech: number
+}
+
+export type OutputMireloAiSfx21VideoToAudioMono = {
+  /**
+   * @description The SFX model release that made the output
+   * @pattern ^sfx-[0-9]+\.[0-9]+$
+   * @example sfx-2.0
+   * @type string
+   */
+  model: string
+  /**
+   * @description The input's separated speech; null unless return_speech
+   */
+  speech?: ReturnedSpeech034Ff66A | null
+  /**
+   * @description Each generated soundtrack as an audio file, without the video
+   * @example [{"url":"https://di3otfzjg1gxa.cloudfront.net/chase_output_1.wav","file_name":"generated_audio_1.wav","content_type":"audio/wav"}]
+   * @type array
+   */
+  audio: AudioE1B6Ea5F[]
+}
+
 export const inputMurekaApiGenerateInstrumentalModelEnum = {
   'mureka-7.6': 'mureka-7.6',
   'mureka-8': 'mureka-8',
@@ -18676,7 +21695,12 @@ export type InputMurekaApiGeneratePodcast = {
   conversations: PodcastConversation[]
 }
 
-export type File43F6693F = {
+export type File563F6870 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -18688,35 +21712,108 @@ export type File43F6693F = {
    */
   file_size?: number | null
   /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
-  /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
 }
 
+export type LyricsWord300B6Dba = {
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export type LyricsLine088C05Bc = {
+  words?: LyricsWord300B6Dba[] | null
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export const lyricsSectionD1C12367SectionType = {
+  intro: 'intro',
+  verse: 'verse',
+  'pre-chorus': 'pre-chorus',
+  chorus: 'chorus',
+  bridge: 'bridge',
+  break: 'break',
+  outro: 'outro',
+} as const
+
+export type LyricsSectionD1C12367SectionTypeKey =
+  (typeof lyricsSectionD1C12367SectionType)[keyof typeof lyricsSectionD1C12367SectionType]
+
+export type LyricsSectionD1C12367 = {
+  end?: number | null
+  start?: number | null
+  section_type?: LyricsSectionD1C12367SectionTypeKey | null
+  lines?: LyricsLine088C05Bc[] | null
+}
+
 /**
  * @description A generated audio file and its reusable song identifier.
  * @type object
  */
-export type OutputMurekaApiGeneratePodcast = {
+export type GeneratedSong = {
   /**
-   * @description Timed lyric sections for the generated audio, when available.
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
    */
-  lyrics_sections?: LyricsSection[] | null
+  wav_audio?: File563F6870 | null
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: File563F6870
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File563F6870 | null
   /**
    * @description Duration of the generated audio in milliseconds, when available.
    */
   duration?: number | null
   /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionD1C12367[] | null
+  /**
+   * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
+   */
+  song_id?: string | null
+}
+
+/**
+ * @description The first generated song, alongside all generated songs.
+ * @type object
+ */
+export type OutputMurekaApiGeneratePodcast = {
+  /**
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  wav_audio?: File563F6870 | null
+  /**
    * @description The generated audio file.
    * @type object
    */
-  audio: File43F6693F
+  audio: File563F6870
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File563F6870 | null
+  /**
+   * @description Duration of the generated audio in milliseconds, when available.
+   */
+  duration?: number | null
+  /**
+   * @description All generated songs, including the first song also returned in the top-level fields. Empty for speech and podcast outputs.
+   * @type array | undefined
+   */
+  songs?: GeneratedSong[]
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionD1C12367[] | null
   /**
    * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
    */
@@ -18888,40 +21985,12 @@ export type InputMurekaApiGenerateSpeech = {
   enable_safety_checker?: boolean
 }
 
-export type LyricsWord0Ae01Ce6 = {
-  end?: number | null
-  text?: string | null
-  start?: number | null
-}
-
-export type LyricsLine82E42404 = {
-  words?: LyricsWord0Ae01Ce6[] | null
-  text?: string | null
-  end?: number | null
-  start?: number | null
-}
-
-export const lyricsSection56B0A155SectionType = {
-  intro: 'intro',
-  verse: 'verse',
-  'pre-chorus': 'pre-chorus',
-  chorus: 'chorus',
-  bridge: 'bridge',
-  break: 'break',
-  outro: 'outro',
-} as const
-
-export type LyricsSection56B0A155SectionTypeKey =
-  (typeof lyricsSection56B0A155SectionType)[keyof typeof lyricsSection56B0A155SectionType]
-
-export type LyricsSection56B0A155 = {
-  end?: number | null
-  start?: number | null
-  section_type?: LyricsSection56B0A155SectionTypeKey | null
-  lines?: LyricsLine82E42404[] | null
-}
-
-export type File7D1F73B8 = {
+export type File1Dc565E4 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -18937,35 +22006,108 @@ export type File7D1F73B8 = {
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+}
+
+export type LyricsWord93Aa6112 = {
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export type LyricsLineE17E2E28 = {
+  words?: LyricsWord93Aa6112[] | null
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export const lyricsSectionEaadad69SectionType = {
+  intro: 'intro',
+  verse: 'verse',
+  'pre-chorus': 'pre-chorus',
+  chorus: 'chorus',
+  bridge: 'bridge',
+  break: 'break',
+  outro: 'outro',
+} as const
+
+export type LyricsSectionEaadad69SectionTypeKey =
+  (typeof lyricsSectionEaadad69SectionType)[keyof typeof lyricsSectionEaadad69SectionType]
+
+export type LyricsSectionEaadad69 = {
+  end?: number | null
+  start?: number | null
+  section_type?: LyricsSectionEaadad69SectionTypeKey | null
+  lines?: LyricsLineE17E2E28[] | null
 }
 
 /**
  * @description A generated audio file and its reusable song identifier.
  * @type object
  */
-export type OutputMurekaApiGenerateSpeech = {
+export type GeneratedSongC2D6Abfc = {
   /**
-   * @description Timed lyric sections for the generated audio, when available.
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
    */
-  lyrics_sections?: LyricsSection56B0A155[] | null
+  wav_audio?: File1Dc565E4 | null
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: File1Dc565E4
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File1Dc565E4 | null
   /**
    * @description Duration of the generated audio in milliseconds, when available.
    */
   duration?: number | null
   /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionEaadad69[] | null
+  /**
    * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
    */
   song_id?: string | null
+}
+
+/**
+ * @description The first generated song, alongside all generated songs.
+ * @type object
+ */
+export type OutputMurekaApiGenerateSpeech = {
+  /**
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  wav_audio?: File1Dc565E4 | null
   /**
    * @description The generated audio file.
    * @type object
    */
-  audio: File7D1F73B8
+  audio: File1Dc565E4
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File1Dc565E4 | null
+  /**
+   * @description Duration of the generated audio in milliseconds, when available.
+   */
+  duration?: number | null
+  /**
+   * @description All generated songs, including the first song also returned in the top-level fields. Empty for speech and podcast outputs.
+   * @type array | undefined
+   */
+  songs?: GeneratedSongC2D6Abfc[]
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionEaadad69[] | null
+  /**
+   * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
+   */
+  song_id?: string | null
 }
 
 export type InputMurekaApiSongDescribe = {
@@ -19025,40 +22167,12 @@ export type InputMurekaApiSongEdit = {
   upload_audio_id?: string | null
 }
 
-export type LyricsWordFf69F41E = {
-  end?: number | null
-  text?: string | null
-  start?: number | null
-}
-
-export type LyricsLineDc793D20 = {
-  words?: LyricsWordFf69F41E[] | null
-  text?: string | null
-  end?: number | null
-  start?: number | null
-}
-
-export const lyricsSection34405731SectionType = {
-  intro: 'intro',
-  verse: 'verse',
-  'pre-chorus': 'pre-chorus',
-  chorus: 'chorus',
-  bridge: 'bridge',
-  break: 'break',
-  outro: 'outro',
-} as const
-
-export type LyricsSection34405731SectionTypeKey =
-  (typeof lyricsSection34405731SectionType)[keyof typeof lyricsSection34405731SectionType]
-
-export type LyricsSection34405731 = {
-  end?: number | null
-  start?: number | null
-  section_type?: LyricsSection34405731SectionTypeKey | null
-  lines?: LyricsLineDc793D20[] | null
-}
-
-export type File4Ad80634 = {
+export type File3A86D680 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -19074,35 +22188,108 @@ export type File4Ad80634 = {
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+}
+
+export type LyricsWord9A6A6Cca = {
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export type LyricsLine142B7924 = {
+  words?: LyricsWord9A6A6Cca[] | null
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export const lyricsSectionBc1Db055SectionType = {
+  intro: 'intro',
+  verse: 'verse',
+  'pre-chorus': 'pre-chorus',
+  chorus: 'chorus',
+  bridge: 'bridge',
+  break: 'break',
+  outro: 'outro',
+} as const
+
+export type LyricsSectionBc1Db055SectionTypeKey =
+  (typeof lyricsSectionBc1Db055SectionType)[keyof typeof lyricsSectionBc1Db055SectionType]
+
+export type LyricsSectionBc1Db055 = {
+  end?: number | null
+  start?: number | null
+  section_type?: LyricsSectionBc1Db055SectionTypeKey | null
+  lines?: LyricsLine142B7924[] | null
 }
 
 /**
  * @description A generated audio file and its reusable song identifier.
  * @type object
  */
-export type OutputMurekaApiSongEdit = {
+export type GeneratedSong746E02C8 = {
   /**
-   * @description Timed lyric sections for the generated audio, when available.
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
    */
-  lyrics_sections?: LyricsSection34405731[] | null
+  wav_audio?: File3A86D680 | null
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: File3A86D680
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File3A86D680 | null
   /**
    * @description Duration of the generated audio in milliseconds, when available.
    */
   duration?: number | null
   /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionBc1Db055[] | null
+  /**
    * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
    */
   song_id?: string | null
+}
+
+/**
+ * @description The first generated song, alongside all generated songs.
+ * @type object
+ */
+export type OutputMurekaApiSongEdit = {
+  /**
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  wav_audio?: File3A86D680 | null
   /**
    * @description The generated audio file.
    * @type object
    */
-  audio: File4Ad80634
+  audio: File3A86D680
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File3A86D680 | null
+  /**
+   * @description Duration of the generated audio in milliseconds, when available.
+   */
+  duration?: number | null
+  /**
+   * @description All generated songs, including the first song also returned in the top-level fields. Empty for speech and podcast outputs.
+   * @type array | undefined
+   */
+  songs?: GeneratedSong746E02C8[]
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionBc1Db055[] | null
+  /**
+   * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
+   */
+  song_id?: string | null
 }
 
 export type InputMurekaApiSongRecognize = {
@@ -19218,19 +22405,42 @@ export type OutputMurekaApiVoiceClone = {
   vocal_id: string
 }
 
+export const inputMurekaV8GenerateInstrumentalOutputFormatEnum = {
+  mp3: 'mp3',
+  wav: 'wav',
+  flac: 'flac',
+} as const
+
+export type InputMurekaV8GenerateInstrumentalOutputFormatEnumKey =
+  (typeof inputMurekaV8GenerateInstrumentalOutputFormatEnum)[keyof typeof inputMurekaV8GenerateInstrumentalOutputFormatEnum]
+
 /**
  * @description Input for v8 GenerateInstrumental.
  * @type object
  */
 export type InputMurekaV8GenerateInstrumental = {
   /**
-   * @description Instrumental ID returned by /files/upload with purpose='instrumental'. Provide exactly one of instrumental_id or prompt.
-   */
-  instrumental_id?: string | null
-  /**
    * @description Description of the desired instrumental. Provide exactly one of prompt or instrumental_id.
    */
   prompt?: string | null
+  /**
+   * @description Number of instrumentals to generate. Each is billed separately.
+   * @minimum 1
+   * @maximum 3
+   * @default 1
+   * @type integer | undefined
+   */
+  num_outputs?: number
+  /**
+   * @description Audio format of the returned file. mp3 is compressed; wav and flac are lossless and much larger.
+   * @default 'mp3'
+   * @type string | undefined
+   */
+  output_format?: InputMurekaV8GenerateInstrumentalOutputFormatEnumKey
+  /**
+   * @description Instrumental ID returned by /files/upload with purpose='instrumental'. Provide exactly one of instrumental_id or prompt.
+   */
+  instrumental_id?: string | null
   /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
@@ -19239,40 +22449,12 @@ export type InputMurekaV8GenerateInstrumental = {
   enable_safety_checker?: boolean
 }
 
-export type LyricsWordDc05329E = {
-  end?: number | null
-  text?: string | null
-  start?: number | null
-}
-
-export type LyricsLineC6A30Bcc = {
-  words?: LyricsWordDc05329E[] | null
-  text?: string | null
-  end?: number | null
-  start?: number | null
-}
-
-export const lyricsSection209B316BSectionType = {
-  intro: 'intro',
-  verse: 'verse',
-  'pre-chorus': 'pre-chorus',
-  chorus: 'chorus',
-  bridge: 'bridge',
-  break: 'break',
-  outro: 'outro',
-} as const
-
-export type LyricsSection209B316BSectionTypeKey =
-  (typeof lyricsSection209B316BSectionType)[keyof typeof lyricsSection209B316BSectionType]
-
-export type LyricsSection209B316B = {
-  end?: number | null
-  start?: number | null
-  section_type?: LyricsSection209B316BSectionTypeKey | null
-  lines?: LyricsLineC6A30Bcc[] | null
-}
-
-export type FileD50Ed6F0 = {
+export type FileA06F1F2C = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -19288,36 +22470,118 @@ export type FileD50Ed6F0 = {
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+}
+
+export type LyricsWordBd2E8F3A = {
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export type LyricsLine2D775080 = {
+  words?: LyricsWordBd2E8F3A[] | null
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export const lyricsSection9F5Bd60FSectionType = {
+  intro: 'intro',
+  verse: 'verse',
+  'pre-chorus': 'pre-chorus',
+  chorus: 'chorus',
+  bridge: 'bridge',
+  break: 'break',
+  outro: 'outro',
+} as const
+
+export type LyricsSection9F5Bd60FSectionTypeKey =
+  (typeof lyricsSection9F5Bd60FSectionType)[keyof typeof lyricsSection9F5Bd60FSectionType]
+
+export type LyricsSection9F5Bd60F = {
+  end?: number | null
+  start?: number | null
+  section_type?: LyricsSection9F5Bd60FSectionTypeKey | null
+  lines?: LyricsLine2D775080[] | null
 }
 
 /**
  * @description A generated audio file and its reusable song identifier.
  * @type object
  */
-export type OutputMurekaV8GenerateInstrumental = {
+export type GeneratedSongE51Dcd54 = {
   /**
-   * @description Timed lyric sections for the generated audio, when available.
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
    */
-  lyrics_sections?: LyricsSection209B316B[] | null
+  wav_audio?: FileA06F1F2C | null
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: FileA06F1F2C
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: FileA06F1F2C | null
   /**
    * @description Duration of the generated audio in milliseconds, when available.
    */
   duration?: number | null
   /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSection9F5Bd60F[] | null
+  /**
    * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
    */
   song_id?: string | null
+}
+
+/**
+ * @description The first generated song, alongside all generated songs.
+ * @type object
+ */
+export type OutputMurekaV8GenerateInstrumental = {
+  /**
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  wav_audio?: FileA06F1F2C | null
   /**
    * @description The generated audio file.
    * @type object
    */
-  audio: FileD50Ed6F0
+  audio: FileA06F1F2C
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: FileA06F1F2C | null
+  /**
+   * @description Duration of the generated audio in milliseconds, when available.
+   */
+  duration?: number | null
+  /**
+   * @description All generated songs, including the first song also returned in the top-level fields. Empty for speech and podcast outputs.
+   * @type array | undefined
+   */
+  songs?: GeneratedSongE51Dcd54[]
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSection9F5Bd60F[] | null
+  /**
+   * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
+   */
+  song_id?: string | null
 }
+
+export const inputMurekaV8GenerateSongOutputFormatEnum = {
+  mp3: 'mp3',
+  wav: 'wav',
+  flac: 'flac',
+} as const
+
+export type InputMurekaV8GenerateSongOutputFormatEnumKey =
+  (typeof inputMurekaV8GenerateSongOutputFormatEnum)[keyof typeof inputMurekaV8GenerateSongOutputFormatEnum]
 
 export const inputMurekaV8GenerateSongGender = {
   female: 'female',
@@ -19352,26 +22616,27 @@ export type InputMurekaV8GenerateSongStylesEnumKey =
  */
 export type InputMurekaV8GenerateSong = {
   /**
-   * @description Preferred vocal gender for lyrics-to-song generation. An uploaded or cloned voice takes precedence.
+   * @description Audio format of the returned file. mp3 is compressed; wav and flac are lossless and much larger.
+   * @default 'mp3'
+   * @type string | undefined
    */
-  gender?: InputMurekaV8GenerateSongGenderKey | null
+  output_format?: InputMurekaV8GenerateSongOutputFormatEnumKey
   /**
-   * @description Voice ID returned by /voice/clone.
+   * @description Number of songs to generate. Each song is billed separately.
+   * @minimum 1
+   * @maximum 3
+   * @default 1
+   * @type integer | undefined
    */
-  vocal_id?: string | null
-  /**
-   * @description One or more musical genres for prompt-to-song generation. This cannot be used when lyrics is provided.
-   * @example ["pop","rock"]
-   */
-  styles?: InputMurekaV8GenerateSongStylesEnumKey[] | null
-  /**
-   * @description Reference-music ID returned by /files/upload with purpose='reference'.
-   */
-  reference_id?: string | null
+  num_outputs?: number
   /**
    * @description Lyrics to sing, up to 5,000 characters. Provide this for lyrics-to-song generation; otherwise provide prompt for prompt-to-song generation.
    */
   lyrics?: string | null
+  /**
+   * @description Preferred vocal gender for lyrics-to-song generation. An uploaded or cloned voice takes precedence.
+   */
+  gender?: InputMurekaV8GenerateSongGenderKey | null
   /**
    * @description Describe the desired song, mood, instrumentation, and vocals. Required when lyrics is omitted, up to 2,000 characters. With lyrics, it acts as a music-style control and supports up to 1,024 characters.
    * @example A bright summer love song with a catchy chorus
@@ -19387,42 +22652,26 @@ export type InputMurekaV8GenerateSong = {
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description Voice ID returned by /voice/clone.
+   */
+  vocal_id?: string | null
+  /**
+   * @description One or more musical genres for prompt-to-song generation. This cannot be used when lyrics is provided.
+   */
+  styles?: InputMurekaV8GenerateSongStylesEnumKey[] | null
+  /**
+   * @description Reference-music ID returned by /files/upload with purpose='reference'.
+   */
+  reference_id?: string | null
 }
 
-export type LyricsWord4F77Ca0B = {
-  end?: number | null
-  text?: string | null
-  start?: number | null
-}
-
-export type LyricsLineA32A0821 = {
-  words?: LyricsWord4F77Ca0B[] | null
-  text?: string | null
-  end?: number | null
-  start?: number | null
-}
-
-export const lyricsSectionB2496B5ASectionType = {
-  intro: 'intro',
-  verse: 'verse',
-  'pre-chorus': 'pre-chorus',
-  chorus: 'chorus',
-  bridge: 'bridge',
-  break: 'break',
-  outro: 'outro',
-} as const
-
-export type LyricsSectionB2496B5ASectionTypeKey =
-  (typeof lyricsSectionB2496B5ASectionType)[keyof typeof lyricsSectionB2496B5ASectionType]
-
-export type LyricsSectionB2496B5A = {
-  end?: number | null
-  start?: number | null
-  section_type?: LyricsSectionB2496B5ASectionTypeKey | null
-  lines?: LyricsLineA32A0821[] | null
-}
-
-export type FileE04F4Acd = {
+export type File4Abd6481 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -19438,35 +22687,108 @@ export type FileE04F4Acd = {
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+}
+
+export type LyricsWordA66E3Fcf = {
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export type LyricsLineDbc9605D = {
+  words?: LyricsWordA66E3Fcf[] | null
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export const lyricsSectionBac18F46SectionType = {
+  intro: 'intro',
+  verse: 'verse',
+  'pre-chorus': 'pre-chorus',
+  chorus: 'chorus',
+  bridge: 'bridge',
+  break: 'break',
+  outro: 'outro',
+} as const
+
+export type LyricsSectionBac18F46SectionTypeKey =
+  (typeof lyricsSectionBac18F46SectionType)[keyof typeof lyricsSectionBac18F46SectionType]
+
+export type LyricsSectionBac18F46 = {
+  end?: number | null
+  start?: number | null
+  section_type?: LyricsSectionBac18F46SectionTypeKey | null
+  lines?: LyricsLineDbc9605D[] | null
 }
 
 /**
  * @description A generated audio file and its reusable song identifier.
  * @type object
  */
-export type OutputMurekaV8GenerateSong = {
+export type GeneratedSong8977D2D9 = {
   /**
-   * @description Timed lyric sections for the generated audio, when available.
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
    */
-  lyrics_sections?: LyricsSectionB2496B5A[] | null
+  wav_audio?: File4Abd6481 | null
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: File4Abd6481
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File4Abd6481 | null
   /**
    * @description Duration of the generated audio in milliseconds, when available.
    */
   duration?: number | null
   /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionBac18F46[] | null
+  /**
    * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
    */
   song_id?: string | null
+}
+
+/**
+ * @description The first generated song, alongside all generated songs.
+ * @type object
+ */
+export type OutputMurekaV8GenerateSong = {
+  /**
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  wav_audio?: File4Abd6481 | null
   /**
    * @description The generated audio file.
    * @type object
    */
-  audio: FileE04F4Acd
+  audio: File4Abd6481
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File4Abd6481 | null
+  /**
+   * @description Duration of the generated audio in milliseconds, when available.
+   */
+  duration?: number | null
+  /**
+   * @description All generated songs, including the first song also returned in the top-level fields. Empty for speech and podcast outputs.
+   * @type array | undefined
+   */
+  songs?: GeneratedSong8977D2D9[]
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionBac18F46[] | null
+  /**
+   * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
+   */
+  song_id?: string | null
 }
 
 /**
@@ -19475,17 +22797,13 @@ export type OutputMurekaV8GenerateSong = {
  */
 export type InputMurekaV8GenerateSoundtrack = {
   /**
-   * @description Start time of the soundtrack audio in milliseconds. If only audio_start is specified, generation starts there and continues for the video duration, stopping at the end of the song if the remaining audio is shorter. The soundtrack audio segment must be at least 3 seconds long, and a 1-second fade-in is added at the beginning.
-   */
-  audio_start?: number | null
-  /**
-   * @description Optional description of the desired soundtrack style and mood.
-   */
-  prompt?: string | null
-  /**
    * @description Image ID returned by /files/upload with purpose='soundtrack'. Provide exactly one of image_id or video_id.
    */
   image_id?: string | null
+  /**
+   * @description Start time of the soundtrack audio in milliseconds. If only audio_start is specified, generation starts there and continues for the video duration, stopping at the end of the song if the remaining audio is shorter. The soundtrack audio segment must be at least 3 seconds long, and a 1-second fade-in is added at the beginning.
+   */
+  audio_start?: number | null
   /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
@@ -19497,45 +22815,29 @@ export type InputMurekaV8GenerateSoundtrack = {
    */
   audio_end?: number | null
   /**
+   * @description Optional description of the desired soundtrack style and mood.
+   */
+  prompt?: string | null
+  /**
+   * @description Number of soundtracks to generate. Each is billed separately.
+   * @minimum 1
+   * @maximum 3
+   * @default 1
+   * @type integer | undefined
+   */
+  num_outputs?: number
+  /**
    * @description Video ID returned by /files/upload with purpose='soundtrack'. Provide exactly one of image_id or video_id.
    */
   video_id?: string | null
 }
 
-export type LyricsWord3336F498 = {
-  end?: number | null
-  text?: string | null
-  start?: number | null
-}
-
-export type LyricsLine17112596 = {
-  words?: LyricsWord3336F498[] | null
-  text?: string | null
-  end?: number | null
-  start?: number | null
-}
-
-export const lyricsSectionBd530959SectionType = {
-  intro: 'intro',
-  verse: 'verse',
-  'pre-chorus': 'pre-chorus',
-  chorus: 'chorus',
-  bridge: 'bridge',
-  break: 'break',
-  outro: 'outro',
-} as const
-
-export type LyricsSectionBd530959SectionTypeKey =
-  (typeof lyricsSectionBd530959SectionType)[keyof typeof lyricsSectionBd530959SectionType]
-
-export type LyricsSectionBd530959 = {
-  end?: number | null
-  start?: number | null
-  section_type?: LyricsSectionBd530959SectionTypeKey | null
-  lines?: LyricsLine17112596[] | null
-}
-
-export type File9Bcef062 = {
+export type File5E3E9376 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -19551,35 +22853,108 @@ export type File9Bcef062 = {
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+}
+
+export type LyricsWord8D23B81C = {
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export type LyricsLine22F20A52 = {
+  words?: LyricsWord8D23B81C[] | null
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export const lyricsSectionD0C07405SectionType = {
+  intro: 'intro',
+  verse: 'verse',
+  'pre-chorus': 'pre-chorus',
+  chorus: 'chorus',
+  bridge: 'bridge',
+  break: 'break',
+  outro: 'outro',
+} as const
+
+export type LyricsSectionD0C07405SectionTypeKey =
+  (typeof lyricsSectionD0C07405SectionType)[keyof typeof lyricsSectionD0C07405SectionType]
+
+export type LyricsSectionD0C07405 = {
+  end?: number | null
+  start?: number | null
+  section_type?: LyricsSectionD0C07405SectionTypeKey | null
+  lines?: LyricsLine22F20A52[] | null
 }
 
 /**
  * @description A generated audio file and its reusable song identifier.
  * @type object
  */
-export type OutputMurekaV8GenerateSoundtrack = {
+export type GeneratedSongE124723E = {
   /**
-   * @description Timed lyric sections for the generated audio, when available.
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
    */
-  lyrics_sections?: LyricsSectionBd530959[] | null
+  wav_audio?: File5E3E9376 | null
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: File5E3E9376
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File5E3E9376 | null
   /**
    * @description Duration of the generated audio in milliseconds, when available.
    */
   duration?: number | null
   /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionD0C07405[] | null
+  /**
    * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
    */
   song_id?: string | null
+}
+
+/**
+ * @description The first generated song, alongside all generated songs.
+ * @type object
+ */
+export type OutputMurekaV8GenerateSoundtrack = {
+  /**
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  wav_audio?: File5E3E9376 | null
   /**
    * @description The generated audio file.
    * @type object
    */
-  audio: File9Bcef062
+  audio: File5E3E9376
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File5E3E9376 | null
+  /**
+   * @description Duration of the generated audio in milliseconds, when available.
+   */
+  duration?: number | null
+  /**
+   * @description All generated songs, including the first song also returned in the top-level fields. Empty for speech and podcast outputs.
+   * @type array | undefined
+   */
+  songs?: GeneratedSongE124723E[]
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionD0C07405[] | null
+  /**
+   * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
+   */
+  song_id?: string | null
 }
 
 export const inputMurekaV8GenerateTrackVocalGender = {
@@ -19657,40 +23032,12 @@ export type InputMurekaV8GenerateTrack = {
   enable_safety_checker?: boolean
 }
 
-export type LyricsWordCfac3F7B = {
-  end?: number | null
-  text?: string | null
-  start?: number | null
-}
-
-export type LyricsLine02Cbc541 = {
-  words?: LyricsWordCfac3F7B[] | null
-  text?: string | null
-  end?: number | null
-  start?: number | null
-}
-
-export const lyricsSection43Fb2Fa4SectionType = {
-  intro: 'intro',
-  verse: 'verse',
-  'pre-chorus': 'pre-chorus',
-  chorus: 'chorus',
-  bridge: 'bridge',
-  break: 'break',
-  outro: 'outro',
-} as const
-
-export type LyricsSection43Fb2Fa4SectionTypeKey =
-  (typeof lyricsSection43Fb2Fa4SectionType)[keyof typeof lyricsSection43Fb2Fa4SectionType]
-
-export type LyricsSection43Fb2Fa4 = {
-  end?: number | null
-  start?: number | null
-  section_type?: LyricsSection43Fb2Fa4SectionTypeKey | null
-  lines?: LyricsLine02Cbc541[] | null
-}
-
-export type File20686965 = {
+export type File79B66921 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -19706,35 +23053,108 @@ export type File20686965 = {
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+}
+
+export type LyricsWordC27B9Ba7 = {
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export type LyricsLineFcd296B5 = {
+  words?: LyricsWordC27B9Ba7[] | null
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export const lyricsSectionDc836D48SectionType = {
+  intro: 'intro',
+  verse: 'verse',
+  'pre-chorus': 'pre-chorus',
+  chorus: 'chorus',
+  bridge: 'bridge',
+  break: 'break',
+  outro: 'outro',
+} as const
+
+export type LyricsSectionDc836D48SectionTypeKey =
+  (typeof lyricsSectionDc836D48SectionType)[keyof typeof lyricsSectionDc836D48SectionType]
+
+export type LyricsSectionDc836D48 = {
+  end?: number | null
+  start?: number | null
+  section_type?: LyricsSectionDc836D48SectionTypeKey | null
+  lines?: LyricsLineFcd296B5[] | null
 }
 
 /**
  * @description A generated audio file and its reusable song identifier.
  * @type object
  */
-export type OutputMurekaV8GenerateTrack = {
+export type GeneratedSong40Aebef9 = {
   /**
-   * @description Timed lyric sections for the generated audio, when available.
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
    */
-  lyrics_sections?: LyricsSection43Fb2Fa4[] | null
+  wav_audio?: File79B66921 | null
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: File79B66921
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File79B66921 | null
   /**
    * @description Duration of the generated audio in milliseconds, when available.
    */
   duration?: number | null
   /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionDc836D48[] | null
+  /**
    * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
    */
   song_id?: string | null
+}
+
+/**
+ * @description The first generated song, alongside all generated songs.
+ * @type object
+ */
+export type OutputMurekaV8GenerateTrack = {
+  /**
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  wav_audio?: File79B66921 | null
   /**
    * @description The generated audio file.
    * @type object
    */
-  audio: File20686965
+  audio: File79B66921
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File79B66921 | null
+  /**
+   * @description Duration of the generated audio in milliseconds, when available.
+   */
+  duration?: number | null
+  /**
+   * @description All generated songs, including the first song also returned in the top-level fields. Empty for speech and podcast outputs.
+   * @type array | undefined
+   */
+  songs?: GeneratedSong40Aebef9[]
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionDc836D48[] | null
+  /**
+   * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
+   */
+  song_id?: string | null
 }
 
 export const inputMurekaV8SongExtendExtendTypeEnum = {
@@ -19785,40 +23205,12 @@ export type InputMurekaV8SongExtend = {
   upload_audio_id?: string | null
 }
 
-export type LyricsWordD4F11708 = {
-  end?: number | null
-  text?: string | null
-  start?: number | null
-}
-
-export type LyricsLineBf8231Fe = {
-  words?: LyricsWordD4F11708[] | null
-  text?: string | null
-  end?: number | null
-  start?: number | null
-}
-
-export const lyricsSection328B4801SectionType = {
-  intro: 'intro',
-  verse: 'verse',
-  'pre-chorus': 'pre-chorus',
-  chorus: 'chorus',
-  bridge: 'bridge',
-  break: 'break',
-  outro: 'outro',
-} as const
-
-export type LyricsSection328B4801SectionTypeKey =
-  (typeof lyricsSection328B4801SectionType)[keyof typeof lyricsSection328B4801SectionType]
-
-export type LyricsSection328B4801 = {
-  end?: number | null
-  start?: number | null
-  section_type?: LyricsSection328B4801SectionTypeKey | null
-  lines?: LyricsLineBf8231Fe[] | null
-}
-
-export type FileC3D6Dcb2 = {
+export type File0Dca7Dde = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -19834,35 +23226,108 @@ export type FileC3D6Dcb2 = {
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+}
+
+export type LyricsWord3D35B774 = {
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export type LyricsLineF3Cd2382 = {
+  words?: LyricsWord3D35B774[] | null
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export const lyricsSectionEc30Da75SectionType = {
+  intro: 'intro',
+  verse: 'verse',
+  'pre-chorus': 'pre-chorus',
+  chorus: 'chorus',
+  bridge: 'bridge',
+  break: 'break',
+  outro: 'outro',
+} as const
+
+export type LyricsSectionEc30Da75SectionTypeKey =
+  (typeof lyricsSectionEc30Da75SectionType)[keyof typeof lyricsSectionEc30Da75SectionType]
+
+export type LyricsSectionEc30Da75 = {
+  end?: number | null
+  start?: number | null
+  section_type?: LyricsSectionEc30Da75SectionTypeKey | null
+  lines?: LyricsLineF3Cd2382[] | null
 }
 
 /**
  * @description A generated audio file and its reusable song identifier.
  * @type object
  */
-export type OutputMurekaV8SongExtend = {
+export type GeneratedSong939Ae686 = {
   /**
-   * @description Timed lyric sections for the generated audio, when available.
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
    */
-  lyrics_sections?: LyricsSection328B4801[] | null
+  wav_audio?: File0Dca7Dde | null
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: File0Dca7Dde
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File0Dca7Dde | null
   /**
    * @description Duration of the generated audio in milliseconds, when available.
    */
   duration?: number | null
   /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionEc30Da75[] | null
+  /**
    * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
    */
   song_id?: string | null
+}
+
+/**
+ * @description The first generated song, alongside all generated songs.
+ * @type object
+ */
+export type OutputMurekaV8SongExtend = {
+  /**
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  wav_audio?: File0Dca7Dde | null
   /**
    * @description The generated audio file.
    * @type object
    */
-  audio: FileC3D6Dcb2
+  audio: File0Dca7Dde
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File0Dca7Dde | null
+  /**
+   * @description Duration of the generated audio in milliseconds, when available.
+   */
+  duration?: number | null
+  /**
+   * @description All generated songs, including the first song also returned in the top-level fields. Empty for speech and podcast outputs.
+   * @type array | undefined
+   */
+  songs?: GeneratedSong939Ae686[]
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionEc30Da75[] | null
+  /**
+   * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
+   */
+  song_id?: string | null
 }
 
 /**
@@ -19880,6 +23345,12 @@ export type InputMurekaV8SongRemix = {
    */
   lyrics: string
   /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
    * @description Control the remix's genre, mood, instrumentation, and arrangement with a prompt, up to 1,024 characters.
    * @minLength 1
    * @maxLength 1024
@@ -19887,55 +23358,29 @@ export type InputMurekaV8SongRemix = {
    */
   prompt: string
   /**
-   * @description Generated song ID from song_id in a /generate/song response. Provide exactly one of song_id or upload_audio_id.
-   */
-  song_id?: string | null
-  /**
-   * @description Authorized callers may set false to request relaxed screening.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
-  /**
    * @description Audio ID returned by /files/upload with purpose='remix'. Provide exactly one of song_id or upload_audio_id.
    */
   upload_audio_id?: string | null
+  /**
+   * @description Number of remixes to generate. Each remix is billed separately.
+   * @minimum 1
+   * @maximum 3
+   * @default 1
+   * @type integer | undefined
+   */
+  num_outputs?: number
+  /**
+   * @description Generated song ID from song_id in a /generate/song response. Provide exactly one of song_id or upload_audio_id.
+   */
+  song_id?: string | null
 }
 
-export type LyricsWord400F3527 = {
-  end?: number | null
-  text?: string | null
-  start?: number | null
-}
-
-export type LyricsLine22848361 = {
-  words?: LyricsWord400F3527[] | null
-  text?: string | null
-  end?: number | null
-  start?: number | null
-}
-
-export const lyricsSectionE8B9B918SectionType = {
-  intro: 'intro',
-  verse: 'verse',
-  'pre-chorus': 'pre-chorus',
-  chorus: 'chorus',
-  bridge: 'bridge',
-  break: 'break',
-  outro: 'outro',
-} as const
-
-export type LyricsSectionE8B9B918SectionTypeKey =
-  (typeof lyricsSectionE8B9B918SectionType)[keyof typeof lyricsSectionE8B9B918SectionType]
-
-export type LyricsSectionE8B9B918 = {
-  end?: number | null
-  start?: number | null
-  section_type?: LyricsSectionE8B9B918SectionTypeKey | null
-  lines?: LyricsLine22848361[] | null
-}
-
-export type File084712E5 = {
+export type File72E893C1 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -19951,36 +23396,118 @@ export type File084712E5 = {
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+}
+
+export type LyricsWord2861Df23 = {
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export type LyricsLine6Efb2F95 = {
+  words?: LyricsWord2861Df23[] | null
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export const lyricsSection25Ce5A4CSectionType = {
+  intro: 'intro',
+  verse: 'verse',
+  'pre-chorus': 'pre-chorus',
+  chorus: 'chorus',
+  bridge: 'bridge',
+  break: 'break',
+  outro: 'outro',
+} as const
+
+export type LyricsSection25Ce5A4CSectionTypeKey =
+  (typeof lyricsSection25Ce5A4CSectionType)[keyof typeof lyricsSection25Ce5A4CSectionType]
+
+export type LyricsSection25Ce5A4C = {
+  end?: number | null
+  start?: number | null
+  section_type?: LyricsSection25Ce5A4CSectionTypeKey | null
+  lines?: LyricsLine6Efb2F95[] | null
 }
 
 /**
  * @description A generated audio file and its reusable song identifier.
  * @type object
  */
-export type OutputMurekaV8SongRemix = {
+export type GeneratedSong177242C9 = {
   /**
-   * @description Timed lyric sections for the generated audio, when available.
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
    */
-  lyrics_sections?: LyricsSectionE8B9B918[] | null
+  wav_audio?: File72E893C1 | null
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: File72E893C1
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File72E893C1 | null
   /**
    * @description Duration of the generated audio in milliseconds, when available.
    */
   duration?: number | null
   /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSection25Ce5A4C[] | null
+  /**
    * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
    */
   song_id?: string | null
+}
+
+/**
+ * @description The first generated song, alongside all generated songs.
+ * @type object
+ */
+export type OutputMurekaV8SongRemix = {
+  /**
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  wav_audio?: File72E893C1 | null
   /**
    * @description The generated audio file.
    * @type object
    */
-  audio: File084712E5
+  audio: File72E893C1
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File72E893C1 | null
+  /**
+   * @description Duration of the generated audio in milliseconds, when available.
+   */
+  duration?: number | null
+  /**
+   * @description All generated songs, including the first song also returned in the top-level fields. Empty for speech and podcast outputs.
+   * @type array | undefined
+   */
+  songs?: GeneratedSong177242C9[]
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSection25Ce5A4C[] | null
+  /**
+   * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
+   */
+  song_id?: string | null
 }
+
+export const inputMurekaV95GenerateInstrumentalOutputFormatEnum = {
+  mp3: 'mp3',
+  wav: 'wav',
+  flac: 'flac',
+} as const
+
+export type InputMurekaV95GenerateInstrumentalOutputFormatEnumKey =
+  (typeof inputMurekaV95GenerateInstrumentalOutputFormatEnum)[keyof typeof inputMurekaV95GenerateInstrumentalOutputFormatEnum]
 
 /**
  * @description Input for v9.5 GenerateInstrumental.
@@ -19988,55 +23515,45 @@ export type OutputMurekaV8SongRemix = {
  */
 export type InputMurekaV95GenerateInstrumental = {
   /**
-   * @description Instrumental ID returned by /files/upload with purpose='instrumental'. Provide exactly one of instrumental_id or prompt.
-   */
-  instrumental_id?: string | null
-  /**
    * @description Description of the desired instrumental. Provide exactly one of prompt or instrumental_id.
    */
   prompt?: string | null
+  /**
+   * @description Number of instrumentals to generate. Each is billed separately.
+   * @minimum 1
+   * @maximum 3
+   * @default 1
+   * @type integer | undefined
+   */
+  num_outputs?: number
+  /**
+   * @description Audio format of the returned file. mp3 is compressed; wav and flac are lossless and much larger.
+   * @default 'mp3'
+   * @type string | undefined
+   */
+  output_format?: InputMurekaV95GenerateInstrumentalOutputFormatEnumKey
+  /**
+   * @description Target instrumental duration in seconds. Supported only by models 9.5 and 9.6. If omitted, the model determines the duration automatically. The result can be longer than the target. Overrides any duration in the prompt and cannot be combined with instrumental_id.
+   */
+  duration?: number | null
   /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description Instrumental ID returned by /files/upload with purpose='instrumental'. Provide exactly one of instrumental_id or prompt.
+   */
+  instrumental_id?: string | null
 }
 
-export type LyricsWordD25A8D14 = {
-  end?: number | null
-  text?: string | null
-  start?: number | null
-}
-
-export type LyricsLine10B9D596 = {
-  words?: LyricsWordD25A8D14[] | null
-  text?: string | null
-  end?: number | null
-  start?: number | null
-}
-
-export const lyricsSection3E8Ed299SectionType = {
-  intro: 'intro',
-  verse: 'verse',
-  'pre-chorus': 'pre-chorus',
-  chorus: 'chorus',
-  bridge: 'bridge',
-  break: 'break',
-  outro: 'outro',
-} as const
-
-export type LyricsSection3E8Ed299SectionTypeKey =
-  (typeof lyricsSection3E8Ed299SectionType)[keyof typeof lyricsSection3E8Ed299SectionType]
-
-export type LyricsSection3E8Ed299 = {
-  end?: number | null
-  start?: number | null
-  section_type?: LyricsSection3E8Ed299SectionTypeKey | null
-  lines?: LyricsLine10B9D596[] | null
-}
-
-export type FileF6A65D9A = {
+export type File15E8Ecf6 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -20052,36 +23569,118 @@ export type FileF6A65D9A = {
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+}
+
+export type LyricsWord48A22060 = {
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export type LyricsLine7Eee834A = {
+  words?: LyricsWord48A22060[] | null
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export const lyricsSection260C623DSectionType = {
+  intro: 'intro',
+  verse: 'verse',
+  'pre-chorus': 'pre-chorus',
+  chorus: 'chorus',
+  bridge: 'bridge',
+  break: 'break',
+  outro: 'outro',
+} as const
+
+export type LyricsSection260C623DSectionTypeKey =
+  (typeof lyricsSection260C623DSectionType)[keyof typeof lyricsSection260C623DSectionType]
+
+export type LyricsSection260C623D = {
+  end?: number | null
+  start?: number | null
+  section_type?: LyricsSection260C623DSectionTypeKey | null
+  lines?: LyricsLine7Eee834A[] | null
 }
 
 /**
  * @description A generated audio file and its reusable song identifier.
  * @type object
  */
-export type OutputMurekaV95GenerateInstrumental = {
+export type GeneratedSong568F184E = {
   /**
-   * @description Timed lyric sections for the generated audio, when available.
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
    */
-  lyrics_sections?: LyricsSection3E8Ed299[] | null
+  wav_audio?: File15E8Ecf6 | null
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: File15E8Ecf6
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File15E8Ecf6 | null
   /**
    * @description Duration of the generated audio in milliseconds, when available.
    */
   duration?: number | null
   /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSection260C623D[] | null
+  /**
    * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
    */
   song_id?: string | null
+}
+
+/**
+ * @description The first generated song, alongside all generated songs.
+ * @type object
+ */
+export type OutputMurekaV95GenerateInstrumental = {
+  /**
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  wav_audio?: File15E8Ecf6 | null
   /**
    * @description The generated audio file.
    * @type object
    */
-  audio: FileF6A65D9A
+  audio: File15E8Ecf6
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File15E8Ecf6 | null
+  /**
+   * @description Duration of the generated audio in milliseconds, when available.
+   */
+  duration?: number | null
+  /**
+   * @description All generated songs, including the first song also returned in the top-level fields. Empty for speech and podcast outputs.
+   * @type array | undefined
+   */
+  songs?: GeneratedSong568F184E[]
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSection260C623D[] | null
+  /**
+   * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
+   */
+  song_id?: string | null
 }
+
+export const inputMurekaV95GenerateSongOutputFormatEnum = {
+  mp3: 'mp3',
+  wav: 'wav',
+  flac: 'flac',
+} as const
+
+export type InputMurekaV95GenerateSongOutputFormatEnumKey =
+  (typeof inputMurekaV95GenerateSongOutputFormatEnum)[keyof typeof inputMurekaV95GenerateSongOutputFormatEnum]
 
 export const inputMurekaV95GenerateSongGender = {
   female: 'female',
@@ -20116,30 +23715,27 @@ export type InputMurekaV95GenerateSongStylesEnumKey =
  */
 export type InputMurekaV95GenerateSong = {
   /**
-   * @description Preferred vocal gender for lyrics-to-song generation. An uploaded or cloned voice takes precedence.
+   * @description Audio format of the returned file. mp3 is compressed; wav and flac are lossless and much larger.
+   * @default 'mp3'
+   * @type string | undefined
    */
-  gender?: InputMurekaV95GenerateSongGenderKey | null
+  output_format?: InputMurekaV95GenerateSongOutputFormatEnumKey
   /**
-   * @description Target song duration in seconds. If omitted, the model determines the duration automatically. The length of the lyrics also affects the target duration.
+   * @description Number of songs to generate. Each song is billed separately.
+   * @minimum 1
+   * @maximum 3
+   * @default 1
+   * @type integer | undefined
    */
-  duration?: number | null
-  /**
-   * @description Voice ID returned by /voice/clone.
-   */
-  vocal_id?: string | null
-  /**
-   * @description One or more musical genres for prompt-to-song generation. This cannot be used when lyrics is provided.
-   * @example ["pop","rock"]
-   */
-  styles?: InputMurekaV95GenerateSongStylesEnumKey[] | null
-  /**
-   * @description Reference-music ID returned by /files/upload with purpose='reference'.
-   */
-  reference_id?: string | null
+  num_outputs?: number
   /**
    * @description Lyrics to sing, up to 5,000 characters. Provide this for lyrics-to-song generation; otherwise provide prompt for prompt-to-song generation.
    */
   lyrics?: string | null
+  /**
+   * @description Preferred vocal gender for lyrics-to-song generation. An uploaded or cloned voice takes precedence.
+   */
+  gender?: InputMurekaV95GenerateSongGenderKey | null
   /**
    * @description Describe the desired song, mood, instrumentation, and vocals. Required when lyrics is omitted, up to 2,000 characters. With lyrics, it acts as a music-style control and supports up to 1,024 characters.
    * @example A bright summer love song with a catchy chorus
@@ -20155,42 +23751,30 @@ export type InputMurekaV95GenerateSong = {
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description Voice ID returned by /voice/clone.
+   */
+  vocal_id?: string | null
+  /**
+   * @description One or more musical genres for prompt-to-song generation. This cannot be used when lyrics is provided.
+   */
+  styles?: InputMurekaV95GenerateSongStylesEnumKey[] | null
+  /**
+   * @description Reference-music ID returned by /files/upload with purpose='reference'.
+   */
+  reference_id?: string | null
+  /**
+   * @description Target song duration in seconds. If omitted, the model determines the duration automatically. The length of the lyrics also affects the target duration.
+   */
+  duration?: number | null
 }
 
-export type LyricsWord0626Db99 = {
-  end?: number | null
-  text?: string | null
-  start?: number | null
-}
-
-export type LyricsLine5398De93 = {
-  words?: LyricsWord0626Db99[] | null
-  text?: string | null
-  end?: number | null
-  start?: number | null
-}
-
-export const lyricsSection252E9428SectionType = {
-  intro: 'intro',
-  verse: 'verse',
-  'pre-chorus': 'pre-chorus',
-  chorus: 'chorus',
-  bridge: 'bridge',
-  break: 'break',
-  outro: 'outro',
-} as const
-
-export type LyricsSection252E9428SectionTypeKey =
-  (typeof lyricsSection252E9428SectionType)[keyof typeof lyricsSection252E9428SectionType]
-
-export type LyricsSection252E9428 = {
-  end?: number | null
-  start?: number | null
-  section_type?: LyricsSection252E9428SectionTypeKey | null
-  lines?: LyricsLine5398De93[] | null
-}
-
-export type FileB729312F = {
+export type FileF1775073 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -20206,35 +23790,108 @@ export type FileB729312F = {
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+}
+
+export type LyricsWord87598Ebd = {
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export type LyricsLine871Ea41F = {
+  words?: LyricsWord87598Ebd[] | null
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export const lyricsSectionB6Ef64F4SectionType = {
+  intro: 'intro',
+  verse: 'verse',
+  'pre-chorus': 'pre-chorus',
+  chorus: 'chorus',
+  bridge: 'bridge',
+  break: 'break',
+  outro: 'outro',
+} as const
+
+export type LyricsSectionB6Ef64F4SectionTypeKey =
+  (typeof lyricsSectionB6Ef64F4SectionType)[keyof typeof lyricsSectionB6Ef64F4SectionType]
+
+export type LyricsSectionB6Ef64F4 = {
+  end?: number | null
+  start?: number | null
+  section_type?: LyricsSectionB6Ef64F4SectionTypeKey | null
+  lines?: LyricsLine871Ea41F[] | null
 }
 
 /**
  * @description A generated audio file and its reusable song identifier.
  * @type object
  */
-export type OutputMurekaV95GenerateSong = {
+export type GeneratedSong7F1B60Bb = {
   /**
-   * @description Timed lyric sections for the generated audio, when available.
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
    */
-  lyrics_sections?: LyricsSection252E9428[] | null
+  wav_audio?: FileF1775073 | null
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: FileF1775073
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: FileF1775073 | null
   /**
    * @description Duration of the generated audio in milliseconds, when available.
    */
   duration?: number | null
   /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionB6Ef64F4[] | null
+  /**
    * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
    */
   song_id?: string | null
+}
+
+/**
+ * @description The first generated song, alongside all generated songs.
+ * @type object
+ */
+export type OutputMurekaV95GenerateSong = {
+  /**
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  wav_audio?: FileF1775073 | null
   /**
    * @description The generated audio file.
    * @type object
    */
-  audio: FileB729312F
+  audio: FileF1775073
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: FileF1775073 | null
+  /**
+   * @description Duration of the generated audio in milliseconds, when available.
+   */
+  duration?: number | null
+  /**
+   * @description All generated songs, including the first song also returned in the top-level fields. Empty for speech and podcast outputs.
+   * @type array | undefined
+   */
+  songs?: GeneratedSong7F1B60Bb[]
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionB6Ef64F4[] | null
+  /**
+   * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
+   */
+  song_id?: string | null
 }
 
 /**
@@ -20243,17 +23900,13 @@ export type OutputMurekaV95GenerateSong = {
  */
 export type InputMurekaV95GenerateSoundtrack = {
   /**
-   * @description Start time of the soundtrack audio in milliseconds. If only audio_start is specified, generation starts there and continues for the video duration, stopping at the end of the song if the remaining audio is shorter. The soundtrack audio segment must be at least 3 seconds long, and a 1-second fade-in is added at the beginning.
-   */
-  audio_start?: number | null
-  /**
-   * @description Optional description of the desired soundtrack style and mood.
-   */
-  prompt?: string | null
-  /**
    * @description Image ID returned by /files/upload with purpose='soundtrack'. Provide exactly one of image_id or video_id.
    */
   image_id?: string | null
+  /**
+   * @description Start time of the soundtrack audio in milliseconds. If only audio_start is specified, generation starts there and continues for the video duration, stopping at the end of the song if the remaining audio is shorter. The soundtrack audio segment must be at least 3 seconds long, and a 1-second fade-in is added at the beginning.
+   */
+  audio_start?: number | null
   /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
@@ -20265,45 +23918,29 @@ export type InputMurekaV95GenerateSoundtrack = {
    */
   audio_end?: number | null
   /**
+   * @description Optional description of the desired soundtrack style and mood.
+   */
+  prompt?: string | null
+  /**
+   * @description Number of soundtracks to generate. Each is billed separately.
+   * @minimum 1
+   * @maximum 3
+   * @default 1
+   * @type integer | undefined
+   */
+  num_outputs?: number
+  /**
    * @description Video ID returned by /files/upload with purpose='soundtrack'. Provide exactly one of image_id or video_id.
    */
   video_id?: string | null
 }
 
-export type LyricsWord55Bfb9Fe = {
-  end?: number | null
-  text?: string | null
-  start?: number | null
-}
-
-export type LyricsLine35A95950 = {
-  words?: LyricsWord55Bfb9Fe[] | null
-  text?: string | null
-  end?: number | null
-  start?: number | null
-}
-
-export const lyricsSection8D9648EfSectionType = {
-  intro: 'intro',
-  verse: 'verse',
-  'pre-chorus': 'pre-chorus',
-  chorus: 'chorus',
-  bridge: 'bridge',
-  break: 'break',
-  outro: 'outro',
-} as const
-
-export type LyricsSection8D9648EfSectionTypeKey =
-  (typeof lyricsSection8D9648EfSectionType)[keyof typeof lyricsSection8D9648EfSectionType]
-
-export type LyricsSection8D9648Ef = {
-  end?: number | null
-  start?: number | null
-  section_type?: LyricsSection8D9648EfSectionTypeKey | null
-  lines?: LyricsLine35A95950[] | null
-}
-
-export type FileB985Aafc = {
+export type File73F562B0 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -20319,35 +23956,108 @@ export type FileB985Aafc = {
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+}
+
+export type LyricsWordC67F7F32 = {
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export type LyricsLine58339F0C = {
+  words?: LyricsWordC67F7F32[] | null
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export const lyricsSectionD89B32FbSectionType = {
+  intro: 'intro',
+  verse: 'verse',
+  'pre-chorus': 'pre-chorus',
+  chorus: 'chorus',
+  bridge: 'bridge',
+  break: 'break',
+  outro: 'outro',
+} as const
+
+export type LyricsSectionD89B32FbSectionTypeKey =
+  (typeof lyricsSectionD89B32FbSectionType)[keyof typeof lyricsSectionD89B32FbSectionType]
+
+export type LyricsSectionD89B32Fb = {
+  end?: number | null
+  start?: number | null
+  section_type?: LyricsSectionD89B32FbSectionTypeKey | null
+  lines?: LyricsLine58339F0C[] | null
 }
 
 /**
  * @description A generated audio file and its reusable song identifier.
  * @type object
  */
-export type OutputMurekaV95GenerateSoundtrack = {
+export type GeneratedSongB5Bb3268 = {
   /**
-   * @description Timed lyric sections for the generated audio, when available.
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
    */
-  lyrics_sections?: LyricsSection8D9648Ef[] | null
+  wav_audio?: File73F562B0 | null
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: File73F562B0
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File73F562B0 | null
   /**
    * @description Duration of the generated audio in milliseconds, when available.
    */
   duration?: number | null
   /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionD89B32Fb[] | null
+  /**
    * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
    */
   song_id?: string | null
+}
+
+/**
+ * @description The first generated song, alongside all generated songs.
+ * @type object
+ */
+export type OutputMurekaV95GenerateSoundtrack = {
+  /**
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  wav_audio?: File73F562B0 | null
   /**
    * @description The generated audio file.
    * @type object
    */
-  audio: FileB985Aafc
+  audio: File73F562B0
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File73F562B0 | null
+  /**
+   * @description Duration of the generated audio in milliseconds, when available.
+   */
+  duration?: number | null
+  /**
+   * @description All generated songs, including the first song also returned in the top-level fields. Empty for speech and podcast outputs.
+   * @type array | undefined
+   */
+  songs?: GeneratedSongB5Bb3268[]
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionD89B32Fb[] | null
+  /**
+   * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
+   */
+  song_id?: string | null
 }
 
 /**
@@ -20357,10 +24067,6 @@ export type OutputMurekaV95GenerateSoundtrack = {
  * @type object
  */
 export type InputMurekaV95SongRemix = {
-  /**
-   * @description Audio ID returned by /files/upload with purpose='remix'. Provide exactly one of song_id or upload_audio_id.
-   */
-  upload_audio_id?: string | null
   /**
    * @description Complete lyrics for the remixed song, up to 5,000 characters.
    * @minLength 1
@@ -20382,45 +24088,34 @@ export type InputMurekaV95SongRemix = {
    */
   prompt: string
   /**
+   * @description Audio ID returned by /files/upload with purpose='remix'. Provide exactly one of song_id or upload_audio_id.
+   */
+  upload_audio_id?: string | null
+  /**
+   * @description Number of remixes to generate. Each remix is billed separately.
+   * @minimum 1
+   * @maximum 3
+   * @default 1
+   * @type integer | undefined
+   */
+  num_outputs?: number
+  /**
    * @description Generated song ID from song_id in a /generate/song response. Provide exactly one of song_id or upload_audio_id.
    */
   song_id?: string | null
 }
 
-export type LyricsWordD81E8553 = {
-  start?: number | null
-  end?: number | null
-  text?: string | null
-}
-
-export type LyricsLineBcc10401 = {
-  words?: LyricsWordD81E8553[] | null
-  text?: string | null
-  end?: number | null
-  start?: number | null
-}
-
-export const lyricsSection75B6FeecSectionType = {
-  intro: 'intro',
-  verse: 'verse',
-  'pre-chorus': 'pre-chorus',
-  chorus: 'chorus',
-  bridge: 'bridge',
-  break: 'break',
-  outro: 'outro',
-} as const
-
-export type LyricsSection75B6FeecSectionTypeKey =
-  (typeof lyricsSection75B6FeecSectionType)[keyof typeof lyricsSection75B6FeecSectionType]
-
-export type LyricsSection75B6Feec = {
-  start?: number | null
-  end?: number | null
-  lines?: LyricsLineBcc10401[] | null
-  section_type?: LyricsSection75B6FeecSectionTypeKey | null
-}
-
-export type File8D277Ee5 = {
+export type File85A1613F = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
   /**
    * @description The size of the file in bytes.
    * @example 4404019
@@ -20431,36 +24126,67 @@ export type File8D277Ee5 = {
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+}
+
+export type LyricsWordA55676F5 = {
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export type LyricsLine214Ceb93 = {
+  words?: LyricsWordA55676F5[] | null
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export const lyricsSectionFa98BdbeSectionType = {
+  intro: 'intro',
+  verse: 'verse',
+  'pre-chorus': 'pre-chorus',
+  chorus: 'chorus',
+  bridge: 'bridge',
+  break: 'break',
+  outro: 'outro',
+} as const
+
+export type LyricsSectionFa98BdbeSectionTypeKey =
+  (typeof lyricsSectionFa98BdbeSectionType)[keyof typeof lyricsSectionFa98BdbeSectionType]
+
+export type LyricsSectionFa98Bdbe = {
+  end?: number | null
+  start?: number | null
+  section_type?: LyricsSectionFa98BdbeSectionTypeKey | null
+  lines?: LyricsLine214Ceb93[] | null
 }
 
 /**
  * @description A generated audio file and its reusable song identifier.
  * @type object
  */
-export type OutputMurekaV95SongRemix = {
+export type GeneratedSong23Aea2F7 = {
   /**
-   * @description Timed lyric sections for the generated audio, when available.
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
    */
-  lyrics_sections?: LyricsSection75B6Feec[] | null
+  wav_audio?: File85A1613F | null
   /**
    * @description The generated audio file.
    * @type object
    */
-  audio: File8D277Ee5
+  audio: File85A1613F
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File85A1613F | null
   /**
    * @description Duration of the generated audio in milliseconds, when available.
    */
   duration?: number | null
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionFa98Bdbe[] | null
   /**
    * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
    */
@@ -20468,18 +24194,78 @@ export type OutputMurekaV95SongRemix = {
 }
 
 /**
+ * @description The first generated song, alongside all generated songs.
+ * @type object
+ */
+export type OutputMurekaV95SongRemix = {
+  /**
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  wav_audio?: File85A1613F | null
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: File85A1613F
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File85A1613F | null
+  /**
+   * @description Duration of the generated audio in milliseconds, when available.
+   */
+  duration?: number | null
+  /**
+   * @description All generated songs, including the first song also returned in the top-level fields. Empty for speech and podcast outputs.
+   * @type array | undefined
+   */
+  songs?: GeneratedSong23Aea2F7[]
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionFa98Bdbe[] | null
+  /**
+   * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
+   */
+  song_id?: string | null
+}
+
+export const inputMurekaV9GenerateInstrumentalOutputFormatEnum = {
+  mp3: 'mp3',
+  wav: 'wav',
+  flac: 'flac',
+} as const
+
+export type InputMurekaV9GenerateInstrumentalOutputFormatEnumKey =
+  (typeof inputMurekaV9GenerateInstrumentalOutputFormatEnum)[keyof typeof inputMurekaV9GenerateInstrumentalOutputFormatEnum]
+
+/**
  * @description Input for v9 GenerateInstrumental.
  * @type object
  */
 export type InputMurekaV9GenerateInstrumental = {
   /**
-   * @description Instrumental ID returned by /files/upload with purpose='instrumental'. Provide exactly one of instrumental_id or prompt.
-   */
-  instrumental_id?: string | null
-  /**
    * @description Description of the desired instrumental. Provide exactly one of prompt or instrumental_id.
    */
   prompt?: string | null
+  /**
+   * @description Number of instrumentals to generate. Each is billed separately.
+   * @minimum 1
+   * @maximum 3
+   * @default 1
+   * @type integer | undefined
+   */
+  num_outputs?: number
+  /**
+   * @description Audio format of the returned file. mp3 is compressed; wav and flac are lossless and much larger.
+   * @default 'mp3'
+   * @type string | undefined
+   */
+  output_format?: InputMurekaV9GenerateInstrumentalOutputFormatEnumKey
+  /**
+   * @description Instrumental ID returned by /files/upload with purpose='instrumental'. Provide exactly one of instrumental_id or prompt.
+   */
+  instrumental_id?: string | null
   /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
@@ -20488,40 +24274,12 @@ export type InputMurekaV9GenerateInstrumental = {
   enable_safety_checker?: boolean
 }
 
-export type LyricsWordF54B78D9 = {
-  end?: number | null
-  text?: string | null
-  start?: number | null
-}
-
-export type LyricsLineE6D1C52F = {
-  words?: LyricsWordF54B78D9[] | null
-  text?: string | null
-  end?: number | null
-  start?: number | null
-}
-
-export const lyricsSection46Bbcc58SectionType = {
-  intro: 'intro',
-  verse: 'verse',
-  'pre-chorus': 'pre-chorus',
-  chorus: 'chorus',
-  bridge: 'bridge',
-  break: 'break',
-  outro: 'outro',
-} as const
-
-export type LyricsSection46Bbcc58SectionTypeKey =
-  (typeof lyricsSection46Bbcc58SectionType)[keyof typeof lyricsSection46Bbcc58SectionType]
-
-export type LyricsSection46Bbcc58 = {
-  end?: number | null
-  start?: number | null
-  section_type?: LyricsSection46Bbcc58SectionTypeKey | null
-  lines?: LyricsLineE6D1C52F[] | null
-}
-
-export type File4825Af23 = {
+export type File75A6748F = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -20537,36 +24295,118 @@ export type File4825Af23 = {
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+}
+
+export type LyricsWord74364E65 = {
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export type LyricsLineF1F347F3 = {
+  words?: LyricsWord74364E65[] | null
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export const lyricsSectionCa2480AcSectionType = {
+  intro: 'intro',
+  verse: 'verse',
+  'pre-chorus': 'pre-chorus',
+  chorus: 'chorus',
+  bridge: 'bridge',
+  break: 'break',
+  outro: 'outro',
+} as const
+
+export type LyricsSectionCa2480AcSectionTypeKey =
+  (typeof lyricsSectionCa2480AcSectionType)[keyof typeof lyricsSectionCa2480AcSectionType]
+
+export type LyricsSectionCa2480Ac = {
+  end?: number | null
+  start?: number | null
+  section_type?: LyricsSectionCa2480AcSectionTypeKey | null
+  lines?: LyricsLineF1F347F3[] | null
 }
 
 /**
  * @description A generated audio file and its reusable song identifier.
  * @type object
  */
-export type OutputMurekaV9GenerateInstrumental = {
+export type GeneratedSongE5B3Cad7 = {
   /**
-   * @description Timed lyric sections for the generated audio, when available.
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
    */
-  lyrics_sections?: LyricsSection46Bbcc58[] | null
+  wav_audio?: File75A6748F | null
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: File75A6748F
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File75A6748F | null
   /**
    * @description Duration of the generated audio in milliseconds, when available.
    */
   duration?: number | null
   /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionCa2480Ac[] | null
+  /**
    * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
    */
   song_id?: string | null
+}
+
+/**
+ * @description The first generated song, alongside all generated songs.
+ * @type object
+ */
+export type OutputMurekaV9GenerateInstrumental = {
+  /**
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  wav_audio?: File75A6748F | null
   /**
    * @description The generated audio file.
    * @type object
    */
-  audio: File4825Af23
+  audio: File75A6748F
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File75A6748F | null
+  /**
+   * @description Duration of the generated audio in milliseconds, when available.
+   */
+  duration?: number | null
+  /**
+   * @description All generated songs, including the first song also returned in the top-level fields. Empty for speech and podcast outputs.
+   * @type array | undefined
+   */
+  songs?: GeneratedSongE5B3Cad7[]
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionCa2480Ac[] | null
+  /**
+   * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
+   */
+  song_id?: string | null
 }
+
+export const inputMurekaV9GenerateSongOutputFormatEnum = {
+  mp3: 'mp3',
+  wav: 'wav',
+  flac: 'flac',
+} as const
+
+export type InputMurekaV9GenerateSongOutputFormatEnumKey =
+  (typeof inputMurekaV9GenerateSongOutputFormatEnum)[keyof typeof inputMurekaV9GenerateSongOutputFormatEnum]
 
 export const inputMurekaV9GenerateSongGender = {
   female: 'female',
@@ -20601,26 +24441,27 @@ export type InputMurekaV9GenerateSongStylesEnumKey =
  */
 export type InputMurekaV9GenerateSong = {
   /**
-   * @description Preferred vocal gender for lyrics-to-song generation. An uploaded or cloned voice takes precedence.
+   * @description Audio format of the returned file. mp3 is compressed; wav and flac are lossless and much larger.
+   * @default 'mp3'
+   * @type string | undefined
    */
-  gender?: InputMurekaV9GenerateSongGenderKey | null
+  output_format?: InputMurekaV9GenerateSongOutputFormatEnumKey
   /**
-   * @description Voice ID returned by /voice/clone.
+   * @description Number of songs to generate. Each song is billed separately.
+   * @minimum 1
+   * @maximum 3
+   * @default 1
+   * @type integer | undefined
    */
-  vocal_id?: string | null
-  /**
-   * @description One or more musical genres for prompt-to-song generation. This cannot be used when lyrics is provided.
-   * @example ["pop","rock"]
-   */
-  styles?: InputMurekaV9GenerateSongStylesEnumKey[] | null
-  /**
-   * @description Reference-music ID returned by /files/upload with purpose='reference'.
-   */
-  reference_id?: string | null
+  num_outputs?: number
   /**
    * @description Lyrics to sing, up to 5,000 characters. Provide this for lyrics-to-song generation; otherwise provide prompt for prompt-to-song generation.
    */
   lyrics?: string | null
+  /**
+   * @description Preferred vocal gender for lyrics-to-song generation. An uploaded or cloned voice takes precedence.
+   */
+  gender?: InputMurekaV9GenerateSongGenderKey | null
   /**
    * @description Describe the desired song, mood, instrumentation, and vocals. Required when lyrics is omitted, up to 2,000 characters. With lyrics, it acts as a music-style control and supports up to 1,024 characters.
    * @example A bright summer love song with a catchy chorus
@@ -20636,42 +24477,26 @@ export type InputMurekaV9GenerateSong = {
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description Voice ID returned by /voice/clone.
+   */
+  vocal_id?: string | null
+  /**
+   * @description One or more musical genres for prompt-to-song generation. This cannot be used when lyrics is provided.
+   */
+  styles?: InputMurekaV9GenerateSongStylesEnumKey[] | null
+  /**
+   * @description Reference-music ID returned by /files/upload with purpose='reference'.
+   */
+  reference_id?: string | null
 }
 
-export type LyricsWordB329Ed68 = {
-  end?: number | null
-  text?: string | null
-  start?: number | null
-}
-
-export type LyricsLine364B9F66 = {
-  words?: LyricsWordB329Ed68[] | null
-  text?: string | null
-  end?: number | null
-  start?: number | null
-}
-
-export const lyricsSection8Beda2A5SectionType = {
-  intro: 'intro',
-  verse: 'verse',
-  'pre-chorus': 'pre-chorus',
-  chorus: 'chorus',
-  bridge: 'bridge',
-  break: 'break',
-  outro: 'outro',
-} as const
-
-export type LyricsSection8Beda2A5SectionTypeKey =
-  (typeof lyricsSection8Beda2A5SectionType)[keyof typeof lyricsSection8Beda2A5SectionType]
-
-export type LyricsSection8Beda2A5 = {
-  end?: number | null
-  start?: number | null
-  section_type?: LyricsSection8Beda2A5SectionTypeKey | null
-  lines?: LyricsLine364B9F66[] | null
-}
-
-export type File028C0Ec2 = {
+export type File1C80Ddc6 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -20687,35 +24512,108 @@ export type File028C0Ec2 = {
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+}
+
+export type LyricsWordFb5D6E2C = {
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export type LyricsLineBa866D92 = {
+  words?: LyricsWordFb5D6E2C[] | null
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export const lyricsSectionE8Fe1601SectionType = {
+  intro: 'intro',
+  verse: 'verse',
+  'pre-chorus': 'pre-chorus',
+  chorus: 'chorus',
+  bridge: 'bridge',
+  break: 'break',
+  outro: 'outro',
+} as const
+
+export type LyricsSectionE8Fe1601SectionTypeKey =
+  (typeof lyricsSectionE8Fe1601SectionType)[keyof typeof lyricsSectionE8Fe1601SectionType]
+
+export type LyricsSectionE8Fe1601 = {
+  end?: number | null
+  start?: number | null
+  section_type?: LyricsSectionE8Fe1601SectionTypeKey | null
+  lines?: LyricsLineBa866D92[] | null
 }
 
 /**
  * @description A generated audio file and its reusable song identifier.
  * @type object
  */
-export type OutputMurekaV9GenerateSong = {
+export type GeneratedSong45Ecb23E = {
   /**
-   * @description Timed lyric sections for the generated audio, when available.
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
    */
-  lyrics_sections?: LyricsSection8Beda2A5[] | null
+  wav_audio?: File1C80Ddc6 | null
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: File1C80Ddc6
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File1C80Ddc6 | null
   /**
    * @description Duration of the generated audio in milliseconds, when available.
    */
   duration?: number | null
   /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionE8Fe1601[] | null
+  /**
    * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
    */
   song_id?: string | null
+}
+
+/**
+ * @description The first generated song, alongside all generated songs.
+ * @type object
+ */
+export type OutputMurekaV9GenerateSong = {
+  /**
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  wav_audio?: File1C80Ddc6 | null
   /**
    * @description The generated audio file.
    * @type object
    */
-  audio: File028C0Ec2
+  audio: File1C80Ddc6
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File1C80Ddc6 | null
+  /**
+   * @description Duration of the generated audio in milliseconds, when available.
+   */
+  duration?: number | null
+  /**
+   * @description All generated songs, including the first song also returned in the top-level fields. Empty for speech and podcast outputs.
+   * @type array | undefined
+   */
+  songs?: GeneratedSong45Ecb23E[]
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionE8Fe1601[] | null
+  /**
+   * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
+   */
+  song_id?: string | null
 }
 
 /**
@@ -20724,17 +24622,13 @@ export type OutputMurekaV9GenerateSong = {
  */
 export type InputMurekaV9GenerateSoundtrack = {
   /**
-   * @description Start time of the soundtrack audio in milliseconds. If only audio_start is specified, generation starts there and continues for the video duration, stopping at the end of the song if the remaining audio is shorter. The soundtrack audio segment must be at least 3 seconds long, and a 1-second fade-in is added at the beginning.
-   */
-  audio_start?: number | null
-  /**
-   * @description Optional description of the desired soundtrack style and mood.
-   */
-  prompt?: string | null
-  /**
    * @description Image ID returned by /files/upload with purpose='soundtrack'. Provide exactly one of image_id or video_id.
    */
   image_id?: string | null
+  /**
+   * @description Start time of the soundtrack audio in milliseconds. If only audio_start is specified, generation starts there and continues for the video duration, stopping at the end of the song if the remaining audio is shorter. The soundtrack audio segment must be at least 3 seconds long, and a 1-second fade-in is added at the beginning.
+   */
+  audio_start?: number | null
   /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
@@ -20746,45 +24640,29 @@ export type InputMurekaV9GenerateSoundtrack = {
    */
   audio_end?: number | null
   /**
+   * @description Optional description of the desired soundtrack style and mood.
+   */
+  prompt?: string | null
+  /**
+   * @description Number of soundtracks to generate. Each is billed separately.
+   * @minimum 1
+   * @maximum 3
+   * @default 1
+   * @type integer | undefined
+   */
+  num_outputs?: number
+  /**
    * @description Video ID returned by /files/upload with purpose='soundtrack'. Provide exactly one of image_id or video_id.
    */
   video_id?: string | null
 }
 
-export type LyricsWordBfe4162F = {
-  end?: number | null
-  text?: string | null
-  start?: number | null
-}
-
-export type LyricsLine53Ae87A5 = {
-  words?: LyricsWordBfe4162F[] | null
-  text?: string | null
-  end?: number | null
-  start?: number | null
-}
-
-export const lyricsSection295C71CaSectionType = {
-  intro: 'intro',
-  verse: 'verse',
-  'pre-chorus': 'pre-chorus',
-  chorus: 'chorus',
-  bridge: 'bridge',
-  break: 'break',
-  outro: 'outro',
-} as const
-
-export type LyricsSection295C71CaSectionTypeKey =
-  (typeof lyricsSection295C71CaSectionType)[keyof typeof lyricsSection295C71CaSectionType]
-
-export type LyricsSection295C71Ca = {
-  end?: number | null
-  start?: number | null
-  section_type?: LyricsSection295C71CaSectionTypeKey | null
-  lines?: LyricsLine53Ae87A5[] | null
-}
-
-export type File51C9Cc31 = {
+export type File89114E85 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -20800,35 +24678,108 @@ export type File51C9Cc31 = {
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+}
+
+export type LyricsWord60B8F2E3 = {
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export type LyricsLine5E1809A1 = {
+  words?: LyricsWord60B8F2E3[] | null
+  end?: number | null
+  start?: number | null
+  text?: string | null
+}
+
+export const lyricsSectionA5Edb8F6SectionType = {
+  intro: 'intro',
+  verse: 'verse',
+  'pre-chorus': 'pre-chorus',
+  chorus: 'chorus',
+  bridge: 'bridge',
+  break: 'break',
+  outro: 'outro',
+} as const
+
+export type LyricsSectionA5Edb8F6SectionTypeKey =
+  (typeof lyricsSectionA5Edb8F6SectionType)[keyof typeof lyricsSectionA5Edb8F6SectionType]
+
+export type LyricsSectionA5Edb8F6 = {
+  end?: number | null
+  start?: number | null
+  section_type?: LyricsSectionA5Edb8F6SectionTypeKey | null
+  lines?: LyricsLine5E1809A1[] | null
 }
 
 /**
  * @description A generated audio file and its reusable song identifier.
  * @type object
  */
-export type OutputMurekaV9GenerateSoundtrack = {
+export type GeneratedSong5Dee1C4D = {
   /**
-   * @description Timed lyric sections for the generated audio, when available.
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
    */
-  lyrics_sections?: LyricsSection295C71Ca[] | null
+  wav_audio?: File89114E85 | null
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: File89114E85
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File89114E85 | null
   /**
    * @description Duration of the generated audio in milliseconds, when available.
    */
   duration?: number | null
   /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionA5Edb8F6[] | null
+  /**
    * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
    */
   song_id?: string | null
+}
+
+/**
+ * @description The first generated song, alongside all generated songs.
+ * @type object
+ */
+export type OutputMurekaV9GenerateSoundtrack = {
+  /**
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  wav_audio?: File89114E85 | null
   /**
    * @description The generated audio file.
    * @type object
    */
-  audio: File51C9Cc31
+  audio: File89114E85
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File89114E85 | null
+  /**
+   * @description Duration of the generated audio in milliseconds, when available.
+   */
+  duration?: number | null
+  /**
+   * @description All generated songs, including the first song also returned in the top-level fields. Empty for speech and podcast outputs.
+   * @type array | undefined
+   */
+  songs?: GeneratedSong5Dee1C4D[]
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionA5Edb8F6[] | null
+  /**
+   * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
+   */
+  song_id?: string | null
 }
 
 export const inputNvidiaNemotron3NanoOmniAudioReasoningModeEnum = {
@@ -22761,6 +26712,14 @@ export type FalAudioEndpoints = {
     input: InputAlibabaQwenAudio3Tts
     output: OutputAlibabaQwenAudio3Tts
   }
+  'alibaba/qwen-audio-3.1-tts/flash': {
+    input: InputAlibabaQwenAudio31TtsFlash
+    output: OutputAlibabaQwenAudio31TtsFlash
+  }
+  'alibaba/qwen-audio-3.1-tts/plus': {
+    input: InputAlibabaQwenAudio31TtsPlus
+    output: OutputAlibabaQwenAudio31TtsPlus
+  }
   'async/tts-pro/v1.0': {
     input: InputAsyncTtsProV10
     output: OutputAsyncTtsProV10
@@ -22768,6 +26727,22 @@ export type FalAudioEndpoints = {
   'bytedance/seed-audio-1.0': {
     input: InputBytedanceSeedAudio10
     output: OutputBytedanceSeedAudio10
+  }
+  'bytedance/seed-audio-1.5/stem-separation': {
+    input: InputBytedanceSeedAudio15StemSeparation
+    output: OutputBytedanceSeedAudio15StemSeparation
+  }
+  'bytedance/seed-audio-1.5/text-to-audio': {
+    input: InputBytedanceSeedAudio15TextToAudio
+    output: OutputBytedanceSeedAudio15TextToAudio
+  }
+  'bytedance/seed-audio-1.5/video-dubbing': {
+    input: InputBytedanceSeedAudio15VideoDubbing
+    output: OutputBytedanceSeedAudio15VideoDubbing
+  }
+  'bytedance/seed-tts/v3': {
+    input: InputBytedanceSeedTtsV3
+    output: OutputBytedanceSeedTtsV3
   }
   'cassetteai/music-generator': {
     input: InputCassetteaiMusicGenerator
@@ -22820,6 +26795,19 @@ export type FalAudioEndpoints = {
   'fal-ai/ace-step': {
     input: InputFalAiAceStep
     output: OutputFalAiAceStep
+  }
+  'fal-ai/ace-step-1.5': {
+    /**
+     * @description Base input for ACE-Step 1.5 music generation.
+     * ```
+     * @type object
+     */
+    input: InputFalAiAceStep15
+    /**
+     * @description Output for ACE-Step 1.5 music generation.
+     * @type object
+     */
+    output: OutputFalAiAceStep15
   }
   'fal-ai/ace-step/audio-inpaint': {
     input: InputFalAiAceStepAudioInpaint
@@ -23505,6 +27493,22 @@ export type FalAudioEndpoints = {
     input: InputKotobaTechnologiesKotobaSttV1SpeechToText
     output: OutputKotobaTechnologiesKotobaSttV1SpeechToText
   }
+  'microsoft/mai-transcribe-2-streaming/speech-to-text': {
+    input: InputMicrosoftMaiTranscribe2StreamingSpeechToText
+    output: OutputMicrosoftMaiTranscribe2StreamingSpeechToText
+  }
+  'microsoft/mai-transcribe-2/speech-to-text': {
+    input: InputMicrosoftMaiTranscribe2SpeechToText
+    output: OutputMicrosoftMaiTranscribe2SpeechToText
+  }
+  'microsoft/mai-voice-2.1/flash/text-to-speech': {
+    input: InputMicrosoftMaiVoice21FlashTextToSpeech
+    output: OutputMicrosoftMaiVoice21FlashTextToSpeech
+  }
+  'microsoft/mai-voice-2.1/text-to-speech': {
+    input: InputMicrosoftMaiVoice21TextToSpeech
+    output: OutputMicrosoftMaiVoice21TextToSpeech
+  }
   'minimax/music-3': {
     input: InputMinimaxMusic3
     output: OutputMinimaxMusic3
@@ -23541,6 +27545,30 @@ export type FalAudioEndpoints = {
     input: InputMireloAiSfx20VideoToAudio
     output: OutputMireloAiSfx20VideoToAudio
   }
+  'mirelo-ai/sfx2.1/text-to-audio': {
+    /**
+     * @description The text-to-SFX request of the Modal deployment's text_to_sfx endpoint; FAL names the request.
+     * @type object
+     */
+    input: InputMireloAiSfx21TextToAudio
+    output: OutputMireloAiSfx21TextToAudio
+  }
+  'mirelo-ai/sfx2.1/text-to-audio/mono': {
+    /**
+     * @description The text-to-SFX request of the Modal deployment's text_to_sfx endpoint; FAL names the request.
+     * @type object
+     */
+    input: InputMireloAiSfx21TextToAudioMono
+    output: OutputMireloAiSfx21TextToAudioMono
+  }
+  'mirelo-ai/sfx2.1/video-to-audio': {
+    input: InputMireloAiSfx21VideoToAudio
+    output: OutputMireloAiSfx21VideoToAudio
+  }
+  'mirelo-ai/sfx2.1/video-to-audio/mono': {
+    input: InputMireloAiSfx21VideoToAudioMono
+    output: OutputMireloAiSfx21VideoToAudioMono
+  }
   'mureka/api/generate/instrumental': {
     input: InputMurekaApiGenerateInstrumental
     /**
@@ -23552,7 +27580,7 @@ export type FalAudioEndpoints = {
   'mureka/api/generate/podcast': {
     input: InputMurekaApiGeneratePodcast
     /**
-     * @description A generated audio file and its reusable song identifier.
+     * @description The first generated song, alongside all generated songs.
      * @type object
      */
     output: OutputMurekaApiGeneratePodcast
@@ -23568,7 +27596,7 @@ export type FalAudioEndpoints = {
   'mureka/api/generate/speech': {
     input: InputMurekaApiGenerateSpeech
     /**
-     * @description A generated audio file and its reusable song identifier.
+     * @description The first generated song, alongside all generated songs.
      * @type object
      */
     output: OutputMurekaApiGenerateSpeech
@@ -23580,7 +27608,7 @@ export type FalAudioEndpoints = {
   'mureka/api/song/edit': {
     input: InputMurekaApiSongEdit
     /**
-     * @description A generated audio file and its reusable song identifier.
+     * @description The first generated song, alongside all generated songs.
      * @type object
      */
     output: OutputMurekaApiSongEdit
@@ -23608,7 +27636,7 @@ export type FalAudioEndpoints = {
      */
     input: InputMurekaV8GenerateInstrumental
     /**
-     * @description A generated audio file and its reusable song identifier.
+     * @description The first generated song, alongside all generated songs.
      * @type object
      */
     output: OutputMurekaV8GenerateInstrumental
@@ -23620,7 +27648,7 @@ export type FalAudioEndpoints = {
      */
     input: InputMurekaV8GenerateSong
     /**
-     * @description A generated audio file and its reusable song identifier.
+     * @description The first generated song, alongside all generated songs.
      * @type object
      */
     output: OutputMurekaV8GenerateSong
@@ -23632,7 +27660,7 @@ export type FalAudioEndpoints = {
      */
     input: InputMurekaV8GenerateSoundtrack
     /**
-     * @description A generated audio file and its reusable song identifier.
+     * @description The first generated song, alongside all generated songs.
      * @type object
      */
     output: OutputMurekaV8GenerateSoundtrack
@@ -23644,7 +27672,7 @@ export type FalAudioEndpoints = {
      */
     input: InputMurekaV8GenerateTrack
     /**
-     * @description A generated audio file and its reusable song identifier.
+     * @description The first generated song, alongside all generated songs.
      * @type object
      */
     output: OutputMurekaV8GenerateTrack
@@ -23656,7 +27684,7 @@ export type FalAudioEndpoints = {
      */
     input: InputMurekaV8SongExtend
     /**
-     * @description A generated audio file and its reusable song identifier.
+     * @description The first generated song, alongside all generated songs.
      * @type object
      */
     output: OutputMurekaV8SongExtend
@@ -23670,7 +27698,7 @@ export type FalAudioEndpoints = {
      */
     input: InputMurekaV8SongRemix
     /**
-     * @description A generated audio file and its reusable song identifier.
+     * @description The first generated song, alongside all generated songs.
      * @type object
      */
     output: OutputMurekaV8SongRemix
@@ -23682,7 +27710,7 @@ export type FalAudioEndpoints = {
      */
     input: InputMurekaV95GenerateInstrumental
     /**
-     * @description A generated audio file and its reusable song identifier.
+     * @description The first generated song, alongside all generated songs.
      * @type object
      */
     output: OutputMurekaV95GenerateInstrumental
@@ -23694,7 +27722,7 @@ export type FalAudioEndpoints = {
      */
     input: InputMurekaV95GenerateSong
     /**
-     * @description A generated audio file and its reusable song identifier.
+     * @description The first generated song, alongside all generated songs.
      * @type object
      */
     output: OutputMurekaV95GenerateSong
@@ -23706,7 +27734,7 @@ export type FalAudioEndpoints = {
      */
     input: InputMurekaV95GenerateSoundtrack
     /**
-     * @description A generated audio file and its reusable song identifier.
+     * @description The first generated song, alongside all generated songs.
      * @type object
      */
     output: OutputMurekaV95GenerateSoundtrack
@@ -23720,7 +27748,7 @@ export type FalAudioEndpoints = {
      */
     input: InputMurekaV95SongRemix
     /**
-     * @description A generated audio file and its reusable song identifier.
+     * @description The first generated song, alongside all generated songs.
      * @type object
      */
     output: OutputMurekaV95SongRemix
@@ -23732,7 +27760,7 @@ export type FalAudioEndpoints = {
      */
     input: InputMurekaV9GenerateInstrumental
     /**
-     * @description A generated audio file and its reusable song identifier.
+     * @description The first generated song, alongside all generated songs.
      * @type object
      */
     output: OutputMurekaV9GenerateInstrumental
@@ -23744,7 +27772,7 @@ export type FalAudioEndpoints = {
      */
     input: InputMurekaV9GenerateSong
     /**
-     * @description A generated audio file and its reusable song identifier.
+     * @description The first generated song, alongside all generated songs.
      * @type object
      */
     output: OutputMurekaV9GenerateSong
@@ -23756,7 +27784,7 @@ export type FalAudioEndpoints = {
      */
     input: InputMurekaV9GenerateSoundtrack
     /**
-     * @description A generated audio file and its reusable song identifier.
+     * @description The first generated song, alongside all generated songs.
      * @type object
      */
     output: OutputMurekaV9GenerateSoundtrack
@@ -23910,8 +27938,17 @@ export type FalAudioEndpoints = {
 
 export const falPostEndpointIdEndpointId = {
   'alibaba/qwen-audio-3-tts': 'alibaba/qwen-audio-3-tts',
+  'alibaba/qwen-audio-3.1-tts/flash': 'alibaba/qwen-audio-3.1-tts/flash',
+  'alibaba/qwen-audio-3.1-tts/plus': 'alibaba/qwen-audio-3.1-tts/plus',
   'async/tts-pro/v1.0': 'async/tts-pro/v1.0',
   'bytedance/seed-audio-1.0': 'bytedance/seed-audio-1.0',
+  'bytedance/seed-audio-1.5/stem-separation':
+    'bytedance/seed-audio-1.5/stem-separation',
+  'bytedance/seed-audio-1.5/text-to-audio':
+    'bytedance/seed-audio-1.5/text-to-audio',
+  'bytedance/seed-audio-1.5/video-dubbing':
+    'bytedance/seed-audio-1.5/video-dubbing',
+  'bytedance/seed-tts/v3': 'bytedance/seed-tts/v3',
   'cassetteai/music-generator': 'cassetteai/music-generator',
   'cassetteai/sound-effects-generator': 'cassetteai/sound-effects-generator',
   'elevenlabs/music/v2': 'elevenlabs/music/v2',
@@ -23920,6 +27957,7 @@ export const falPostEndpointIdEndpointId = {
   'elevenlabs/tts/eleven-v4': 'elevenlabs/tts/eleven-v4',
   'elevenlabs/tts/eleven-v4-turbo': 'elevenlabs/tts/eleven-v4-turbo',
   'fal-ai/ace-step': 'fal-ai/ace-step',
+  'fal-ai/ace-step-1.5': 'fal-ai/ace-step-1.5',
   'fal-ai/ace-step/audio-inpaint': 'fal-ai/ace-step/audio-inpaint',
   'fal-ai/ace-step/audio-outpaint': 'fal-ai/ace-step/audio-outpaint',
   'fal-ai/ace-step/audio-to-audio': 'fal-ai/ace-step/audio-to-audio',
@@ -24090,6 +28128,14 @@ export const falPostEndpointIdEndpointId = {
   'heygen/heygen-voice/turbo': 'heygen/heygen-voice/turbo',
   'kotoba-technologies/kotoba-stt/v1/speech-to-text':
     'kotoba-technologies/kotoba-stt/v1/speech-to-text',
+  'microsoft/mai-transcribe-2-streaming/speech-to-text':
+    'microsoft/mai-transcribe-2-streaming/speech-to-text',
+  'microsoft/mai-transcribe-2/speech-to-text':
+    'microsoft/mai-transcribe-2/speech-to-text',
+  'microsoft/mai-voice-2.1/flash/text-to-speech':
+    'microsoft/mai-voice-2.1/flash/text-to-speech',
+  'microsoft/mai-voice-2.1/text-to-speech':
+    'microsoft/mai-voice-2.1/text-to-speech',
   'minimax/music-3': 'minimax/music-3',
   'mirelo-ai/sfx-v1.5/video-to-audio': 'mirelo-ai/sfx-v1.5/video-to-audio',
   'mirelo-ai/sfx-v1/video-to-audio': 'mirelo-ai/sfx-v1/video-to-audio',
@@ -24098,6 +28144,11 @@ export const falPostEndpointIdEndpointId = {
   'mirelo-ai/sfx1.6/text-to-audio': 'mirelo-ai/sfx1.6/text-to-audio',
   'mirelo-ai/sfx2.0/text-to-audio': 'mirelo-ai/sfx2.0/text-to-audio',
   'mirelo-ai/sfx2.0/video-to-audio': 'mirelo-ai/sfx2.0/video-to-audio',
+  'mirelo-ai/sfx2.1/text-to-audio': 'mirelo-ai/sfx2.1/text-to-audio',
+  'mirelo-ai/sfx2.1/text-to-audio/mono': 'mirelo-ai/sfx2.1/text-to-audio/mono',
+  'mirelo-ai/sfx2.1/video-to-audio': 'mirelo-ai/sfx2.1/video-to-audio',
+  'mirelo-ai/sfx2.1/video-to-audio/mono':
+    'mirelo-ai/sfx2.1/video-to-audio/mono',
   'mureka/api/generate/instrumental': 'mureka/api/generate/instrumental',
   'mureka/api/generate/podcast': 'mureka/api/generate/podcast',
   'mureka/api/generate/song': 'mureka/api/generate/song',
@@ -24153,8 +28204,14 @@ export type FalPostEndpointIdStatus200 = unknown
 
 export type FalPostEndpointIdBody =
   | InputAlibabaQwenAudio3Tts
+  | InputAlibabaQwenAudio31TtsFlash
+  | InputAlibabaQwenAudio31TtsPlus
   | InputAsyncTtsProV10
   | InputBytedanceSeedAudio10
+  | InputBytedanceSeedAudio15StemSeparation
+  | InputBytedanceSeedAudio15TextToAudio
+  | InputBytedanceSeedAudio15VideoDubbing
+  | InputBytedanceSeedTtsV3
   | InputCassetteaiMusicGenerator
   | InputCassetteaiSoundEffectsGenerator
   | InputElevenlabsMusicV2
@@ -24163,6 +28220,7 @@ export type FalPostEndpointIdBody =
   | InputElevenlabsTtsElevenV4
   | InputElevenlabsTtsElevenV4Turbo
   | InputFalAiAceStep
+  | InputFalAiAceStep15
   | InputFalAiAceStepAudioInpaint
   | InputFalAiAceStepAudioOutpaint
   | InputFalAiAceStepAudioToAudio
@@ -24294,6 +28352,10 @@ export type FalPostEndpointIdBody =
   | InputHeygenHeygenVoice
   | InputHeygenHeygenVoiceTurbo
   | InputKotobaTechnologiesKotobaSttV1SpeechToText
+  | InputMicrosoftMaiTranscribe2StreamingSpeechToText
+  | InputMicrosoftMaiTranscribe2SpeechToText
+  | InputMicrosoftMaiVoice21FlashTextToSpeech
+  | InputMicrosoftMaiVoice21TextToSpeech
   | InputMinimaxMusic3
   | InputMireloAiSfxV15VideoToAudio
   | InputMireloAiSfxV1VideoToAudio
@@ -24302,6 +28364,10 @@ export type FalPostEndpointIdBody =
   | InputMireloAiSfx16TextToAudio
   | InputMireloAiSfx20TextToAudio
   | InputMireloAiSfx20VideoToAudio
+  | InputMireloAiSfx21TextToAudio
+  | InputMireloAiSfx21TextToAudioMono
+  | InputMireloAiSfx21VideoToAudio
+  | InputMireloAiSfx21VideoToAudioMono
   | InputMurekaApiGenerateInstrumental
   | InputMurekaApiGeneratePodcast
   | InputMurekaApiGenerateSong
@@ -24356,8 +28422,17 @@ export type FalPostEndpointIdResponse = FalPostEndpointIdStatus200
 
 export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'alibaba/qwen-audio-3-tts': 'alibaba/qwen-audio-3-tts',
+  'alibaba/qwen-audio-3.1-tts/flash': 'alibaba/qwen-audio-3.1-tts/flash',
+  'alibaba/qwen-audio-3.1-tts/plus': 'alibaba/qwen-audio-3.1-tts/plus',
   'async/tts-pro/v1.0': 'async/tts-pro/v1.0',
   'bytedance/seed-audio-1.0': 'bytedance/seed-audio-1.0',
+  'bytedance/seed-audio-1.5/stem-separation':
+    'bytedance/seed-audio-1.5/stem-separation',
+  'bytedance/seed-audio-1.5/text-to-audio':
+    'bytedance/seed-audio-1.5/text-to-audio',
+  'bytedance/seed-audio-1.5/video-dubbing':
+    'bytedance/seed-audio-1.5/video-dubbing',
+  'bytedance/seed-tts/v3': 'bytedance/seed-tts/v3',
   'cassetteai/music-generator': 'cassetteai/music-generator',
   'cassetteai/sound-effects-generator': 'cassetteai/sound-effects-generator',
   'elevenlabs/music/v2': 'elevenlabs/music/v2',
@@ -24366,6 +28441,7 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'elevenlabs/tts/eleven-v4': 'elevenlabs/tts/eleven-v4',
   'elevenlabs/tts/eleven-v4-turbo': 'elevenlabs/tts/eleven-v4-turbo',
   'fal-ai/ace-step': 'fal-ai/ace-step',
+  'fal-ai/ace-step-1.5': 'fal-ai/ace-step-1.5',
   'fal-ai/ace-step/audio-inpaint': 'fal-ai/ace-step/audio-inpaint',
   'fal-ai/ace-step/audio-outpaint': 'fal-ai/ace-step/audio-outpaint',
   'fal-ai/ace-step/audio-to-audio': 'fal-ai/ace-step/audio-to-audio',
@@ -24536,6 +28612,14 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'heygen/heygen-voice/turbo': 'heygen/heygen-voice/turbo',
   'kotoba-technologies/kotoba-stt/v1/speech-to-text':
     'kotoba-technologies/kotoba-stt/v1/speech-to-text',
+  'microsoft/mai-transcribe-2-streaming/speech-to-text':
+    'microsoft/mai-transcribe-2-streaming/speech-to-text',
+  'microsoft/mai-transcribe-2/speech-to-text':
+    'microsoft/mai-transcribe-2/speech-to-text',
+  'microsoft/mai-voice-2.1/flash/text-to-speech':
+    'microsoft/mai-voice-2.1/flash/text-to-speech',
+  'microsoft/mai-voice-2.1/text-to-speech':
+    'microsoft/mai-voice-2.1/text-to-speech',
   'minimax/music-3': 'minimax/music-3',
   'mirelo-ai/sfx-v1.5/video-to-audio': 'mirelo-ai/sfx-v1.5/video-to-audio',
   'mirelo-ai/sfx-v1/video-to-audio': 'mirelo-ai/sfx-v1/video-to-audio',
@@ -24544,6 +28628,11 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'mirelo-ai/sfx1.6/text-to-audio': 'mirelo-ai/sfx1.6/text-to-audio',
   'mirelo-ai/sfx2.0/text-to-audio': 'mirelo-ai/sfx2.0/text-to-audio',
   'mirelo-ai/sfx2.0/video-to-audio': 'mirelo-ai/sfx2.0/video-to-audio',
+  'mirelo-ai/sfx2.1/text-to-audio': 'mirelo-ai/sfx2.1/text-to-audio',
+  'mirelo-ai/sfx2.1/text-to-audio/mono': 'mirelo-ai/sfx2.1/text-to-audio/mono',
+  'mirelo-ai/sfx2.1/video-to-audio': 'mirelo-ai/sfx2.1/video-to-audio',
+  'mirelo-ai/sfx2.1/video-to-audio/mono':
+    'mirelo-ai/sfx2.1/video-to-audio/mono',
   'mureka/api/generate/instrumental': 'mureka/api/generate/instrumental',
   'mureka/api/generate/podcast': 'mureka/api/generate/podcast',
   'mureka/api/generate/song': 'mureka/api/generate/song',
@@ -24598,8 +28687,14 @@ export type FalGetEndpointIdRequestsRequestIdPath = {
 
 export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputAlibabaQwenAudio3Tts
+  | OutputAlibabaQwenAudio31TtsFlash
+  | OutputAlibabaQwenAudio31TtsPlus
   | OutputAsyncTtsProV10
   | OutputBytedanceSeedAudio10
+  | OutputBytedanceSeedAudio15StemSeparation
+  | OutputBytedanceSeedAudio15TextToAudio
+  | OutputBytedanceSeedAudio15VideoDubbing
+  | OutputBytedanceSeedTtsV3
   | OutputCassetteaiMusicGenerator
   | OutputCassetteaiSoundEffectsGenerator
   | OutputElevenlabsMusicV2
@@ -24608,6 +28703,7 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputElevenlabsTtsElevenV4
   | OutputElevenlabsTtsElevenV4Turbo
   | OutputFalAiAceStep
+  | OutputFalAiAceStep15
   | OutputFalAiAceStepAudioInpaint
   | OutputFalAiAceStepAudioOutpaint
   | OutputFalAiAceStepAudioToAudio
@@ -24739,6 +28835,10 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputHeygenHeygenVoice
   | OutputHeygenHeygenVoiceTurbo
   | OutputKotobaTechnologiesKotobaSttV1SpeechToText
+  | OutputMicrosoftMaiTranscribe2StreamingSpeechToText
+  | OutputMicrosoftMaiTranscribe2SpeechToText
+  | OutputMicrosoftMaiVoice21FlashTextToSpeech
+  | OutputMicrosoftMaiVoice21TextToSpeech
   | OutputMinimaxMusic3
   | OutputMireloAiSfxV15VideoToAudio
   | OutputMireloAiSfxV1VideoToAudio
@@ -24747,6 +28847,10 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputMireloAiSfx16TextToAudio
   | OutputMireloAiSfx20TextToAudio
   | OutputMireloAiSfx20VideoToAudio
+  | OutputMireloAiSfx21TextToAudio
+  | OutputMireloAiSfx21TextToAudioMono
+  | OutputMireloAiSfx21VideoToAudio
+  | OutputMireloAiSfx21VideoToAudioMono
   | OutputMurekaApiGenerateInstrumental
   | OutputMurekaApiGeneratePodcast
   | OutputMurekaApiGenerateSong

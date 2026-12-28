@@ -4,14 +4,16 @@
  */
 
 import type {
-  WorldlabsPostMarbleV1CreditsOptions,
-  WorldlabsPostMarbleV1CreditsResponses,
-  WorldlabsPostMarbleV1MediaAssetsMediaAssetIdOptions,
-  WorldlabsPostMarbleV1MediaAssetsMediaAssetIdResponses,
+  WorldlabsGetMarbleV1CreditsOptions,
+  WorldlabsGetMarbleV1CreditsResponses,
+  WorldlabsGetMarbleV1MediaAssetsMediaAssetIdOptions,
+  WorldlabsGetMarbleV1MediaAssetsMediaAssetIdResponses,
+  WorldlabsGetMarbleV1OperationsOperationIdOptions,
+  WorldlabsGetMarbleV1OperationsOperationIdResponses,
+  WorldlabsGetMarbleV1WorldsWorldIdOptions,
+  WorldlabsGetMarbleV1WorldsWorldIdResponses,
   WorldlabsPostMarbleV1MediaAssetsPrepareUploadOptions,
   WorldlabsPostMarbleV1MediaAssetsPrepareUploadResponses,
-  WorldlabsPostMarbleV1OperationsOperationIdOptions,
-  WorldlabsPostMarbleV1OperationsOperationIdResponses,
   WorldlabsPostMarbleV1PanoDepthToRgbOptions,
   WorldlabsPostMarbleV1PanoDepthToRgbResponses,
   WorldlabsPostMarbleV1WorldsGenerateOptions,
@@ -20,8 +22,6 @@ import type {
   WorldlabsPostMarbleV1WorldsListResponses,
   WorldlabsPostMarbleV1WorldsWorldIdExportOptions,
   WorldlabsPostMarbleV1WorldsWorldIdExportResponses,
-  WorldlabsPostMarbleV1WorldsWorldIdOptions,
-  WorldlabsPostMarbleV1WorldsWorldIdResponses,
 } from './types'
 import type { Options, RequestResult } from '@tanstack/ai-utils/kubb'
 import { client } from '@tanstack/ai-utils/kubb'
@@ -30,21 +30,21 @@ import { client } from '@tanstack/ai-utils/kubb'
  * @summary Get Credits
  * {@link /marble/v1/credits}
  */
-export function worldlabsPostMarbleV1Credits<
+export function worldlabsGetMarbleV1Credits<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<WorldlabsPostMarbleV1CreditsOptions, ThrowOnError> = {},
-): Promise<RequestResult<WorldlabsPostMarbleV1CreditsResponses, ThrowOnError>> {
+  options: Options<WorldlabsGetMarbleV1CreditsOptions, ThrowOnError> = {},
+): Promise<RequestResult<WorldlabsGetMarbleV1CreditsResponses, ThrowOnError>> {
   const { client: request = client, ...config } = options
 
   return request({
-    method: 'POST',
+    method: 'GET',
     url: '/marble/v1/credits',
     security: [{ type: 'apiKey', name: 'WLT-Api-Key', in: 'header' }],
     ...config,
     throwOnError: config.throwOnError ?? true,
   }) as Promise<
-    RequestResult<WorldlabsPostMarbleV1CreditsResponses, ThrowOnError>
+    RequestResult<WorldlabsGetMarbleV1CreditsResponses, ThrowOnError>
   >
 }
 
@@ -52,31 +52,30 @@ export function worldlabsPostMarbleV1Credits<
  * @summary Get Media Asset
  * {@link /marble/v1/media-assets/:media_asset_id}
  */
-export function worldlabsPostMarbleV1MediaAssetsMediaAssetId<
+export function worldlabsGetMarbleV1MediaAssetsMediaAssetId<
   ThrowOnError extends boolean = true,
 >(
   options: Options<
-    WorldlabsPostMarbleV1MediaAssetsMediaAssetIdOptions,
+    WorldlabsGetMarbleV1MediaAssetsMediaAssetIdOptions,
     ThrowOnError
   >,
 ): Promise<
   RequestResult<
-    WorldlabsPostMarbleV1MediaAssetsMediaAssetIdResponses,
+    WorldlabsGetMarbleV1MediaAssetsMediaAssetIdResponses,
     ThrowOnError
   >
 > {
   const { client: request = client, ...config } = options
 
   return request({
-    method: 'POST',
+    method: 'GET',
     url: '/marble/v1/media-assets/{media_asset_id}',
     security: [{ type: 'apiKey', name: 'WLT-Api-Key', in: 'header' }],
-    contentType: { request: 'application/json' },
     ...config,
     throwOnError: config.throwOnError ?? true,
   }) as Promise<
     RequestResult<
-      WorldlabsPostMarbleV1MediaAssetsMediaAssetIdResponses,
+      WorldlabsGetMarbleV1MediaAssetsMediaAssetIdResponses,
       ThrowOnError
     >
   >
@@ -120,31 +119,30 @@ export function worldlabsPostMarbleV1MediaAssetsPrepareUpload<
  * @summary Get Operation
  * {@link /marble/v1/operations/:operation_id}
  */
-export function worldlabsPostMarbleV1OperationsOperationId<
+export function worldlabsGetMarbleV1OperationsOperationId<
   ThrowOnError extends boolean = true,
 >(
   options: Options<
-    WorldlabsPostMarbleV1OperationsOperationIdOptions,
+    WorldlabsGetMarbleV1OperationsOperationIdOptions,
     ThrowOnError
   >,
 ): Promise<
   RequestResult<
-    WorldlabsPostMarbleV1OperationsOperationIdResponses,
+    WorldlabsGetMarbleV1OperationsOperationIdResponses,
     ThrowOnError
   >
 > {
   const { client: request = client, ...config } = options
 
   return request({
-    method: 'POST',
+    method: 'GET',
     url: '/marble/v1/operations/{operation_id}',
     security: [{ type: 'apiKey', name: 'WLT-Api-Key', in: 'header' }],
-    contentType: { request: 'application/json' },
     ...config,
     throwOnError: config.throwOnError ?? true,
   }) as Promise<
     RequestResult<
-      WorldlabsPostMarbleV1OperationsOperationIdResponses,
+      WorldlabsGetMarbleV1OperationsOperationIdResponses,
       ThrowOnError
     >
   >
@@ -179,24 +177,23 @@ export function worldlabsPostMarbleV1PanoDepthToRgb<
  * @summary Get World
  * {@link /marble/v1/worlds/:world_id}
  */
-export function worldlabsPostMarbleV1WorldsWorldId<
+export function worldlabsGetMarbleV1WorldsWorldId<
   ThrowOnError extends boolean = true,
 >(
-  options: Options<WorldlabsPostMarbleV1WorldsWorldIdOptions, ThrowOnError>,
+  options: Options<WorldlabsGetMarbleV1WorldsWorldIdOptions, ThrowOnError>,
 ): Promise<
-  RequestResult<WorldlabsPostMarbleV1WorldsWorldIdResponses, ThrowOnError>
+  RequestResult<WorldlabsGetMarbleV1WorldsWorldIdResponses, ThrowOnError>
 > {
   const { client: request = client, ...config } = options
 
   return request({
-    method: 'POST',
+    method: 'GET',
     url: '/marble/v1/worlds/{world_id}',
     security: [{ type: 'apiKey', name: 'WLT-Api-Key', in: 'header' }],
-    contentType: { request: 'application/json' },
     ...config,
     throwOnError: config.throwOnError ?? true,
   }) as Promise<
-    RequestResult<WorldlabsPostMarbleV1WorldsWorldIdResponses, ThrowOnError>
+    RequestResult<WorldlabsGetMarbleV1WorldsWorldIdResponses, ThrowOnError>
   >
 }
 

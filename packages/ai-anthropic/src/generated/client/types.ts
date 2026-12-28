@@ -704,6 +704,15 @@ export type RequestBrowserStateBlock = {
   type: 'browser_state'
 }
 
+export const requestToolResultBlockStatusEnum = {
+  running: 'running',
+  completed: 'completed',
+  failed: 'failed',
+} as const
+
+export type RequestToolResultBlockStatusEnumKey =
+  (typeof requestToolResultBlockStatusEnum)[keyof typeof requestToolResultBlockStatusEnum]
+
 export type RequestToolResultBlock = {
   /**
    * @description Create a cache control breakpoint at this content block.
@@ -736,6 +745,11 @@ export type RequestToolResultBlock = {
           })
       )[]
   is_error?: boolean
+  /**
+   * @description The state of the tool call after this result. `running` keeps the call open, so that later `user` messages can send more results for it. `running` works only for a call to a custom tool that the request defines, and only when the model made that call directly, not from code execution. The request must then declare the `wait_20261101` tool. `completed` and `failed` end the call, and `failed` means the same as `is_error: true`. `status` and `is_error` cannot be sent together. Without `status`, the call ends as `failed` if `is_error` is true, and as `completed` otherwise.
+   * @type string | undefined
+   */
+  status?: RequestToolResultBlockStatusEnumKey
   /**
    * @pattern ^[a-zA-Z0-9_-]+$
    * @type string
@@ -2371,7 +2385,9 @@ export type MemoryTool20250818 = {
  *
  * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
  */
-export type Model9B4054F0 =
+export type Model34A63808 =
+  | 'claude-opus-5-6'
+  | 'claude-sonnet-5-6'
   | 'claude-fable-5-2'
   | 'claude-mythos-5-2'
   | 'claude-haiku-5-5'
@@ -2385,15 +2401,12 @@ export type Model9B4054F0 =
   | 'claude-opus-5'
   | 'claude-opus-4-8'
   | 'claude-opus-4-7'
-  | 'claude-mythos-preview'
   | 'claude-opus-4-6'
   | 'claude-sonnet-4-6'
   | 'claude-haiku-4-5'
   | 'claude-haiku-4-5-20251001'
   | 'claude-opus-4-5'
   | 'claude-opus-4-5-20251101'
-  | 'claude-sonnet-4-5'
-  | 'claude-sonnet-4-5-20250929'
   | (string & {})
 
 export type OutputConfig = {
@@ -2820,6 +2833,47 @@ export type UserLocation = {
    */
   timezone?: string | null
   type: 'approximate'
+}
+
+/**
+ * @description The tool that the model calls when it has nothing to do until a running
+ * tool call has a result.
+ *
+ * Declare it from the first request of a conversation, so that `tools` does not
+ * change midway. A request must declare it once `messages` holds a `tool_result`
+ * whose `status` is `running`, or a later result for the same call.
+ *
+ * The API does not wait. After a `wait` call, send your next request when a
+ * result is ready, or when any `timeout_seconds` in the `wait` call's input or
+ * your `max_wait_seconds` has passed. In that request, answer the `wait` call
+ * with a `tool_result` of its own, and send each ready result as a `tool_result`
+ * with the `tool_use_id` of the call that it belongs to.
+ * @type object
+ */
+export type WaitTool20261101 = {
+  /**
+   * @description Create a cache control breakpoint at this content block.
+   */
+  cache_control?:
+    | (CacheControlEphemeral & {
+        type: 'ephemeral'
+      })
+    | null
+  /**
+   * @description The longest that one wait may last, in seconds. The model is told this limit. The API does not enforce it, so your code must end the wait.
+   * @minimum 1
+   * @maximum 86400
+   * @type integer | undefined
+   */
+  max_wait_seconds?: number
+  /**
+   * @description Name of the tool.
+   *
+   * This is how the tool will be called by the model and in `tool_use` blocks.
+   * @type string
+   */
+  name: 'wait'
+  type: 'wait_20261101'
 }
 
 /**
@@ -3525,6 +3579,10 @@ export type Container = {
   skills: ContainerSkill[] | null
 }
 
+/**
+ * @example {"cited_text":"The grass is green. The sky is blue.","document_index":0,"document_title":"My Document","end_char_index":36,"file_id":"file_011CNha8iCJcU1wXNR6q4V8w","start_char_index":0,"type":"char_location"}
+ * @type object
+ */
 export type ResponseCharLocationCitation = {
   /**
    * @example The grass is green. The sky is blue.
@@ -3558,6 +3616,10 @@ export type ResponseCharLocationCitation = {
   type: 'char_location'
 }
 
+/**
+ * @example {"cited_text":"The grass is green. The sky is blue.","document_index":0,"document_title":"My Document","end_page_number":2,"file_id":"file_011CNha8iCJcU1wXNR6q4V8w","start_page_number":1,"type":"page_location"}
+ * @type object
+ */
 export type ResponsePageLocationCitation = {
   /**
    * @example The grass is green. The sky is blue.
@@ -3591,6 +3653,10 @@ export type ResponsePageLocationCitation = {
   type: 'page_location'
 }
 
+/**
+ * @example {"cited_text":"The grass is green. The sky is blue.","document_index":0,"document_title":"My Document","end_block_index":1,"file_id":"file_011CNha8iCJcU1wXNR6q4V8w","start_block_index":0,"type":"content_block_location"}
+ * @type object
+ */
 export type ResponseContentBlockLocationCitation = {
   /**
    * @description The full text of the cited block range, concatenated.
@@ -3650,6 +3716,10 @@ export type ResponseWebSearchResultLocationCitation = {
   url: string
 }
 
+/**
+ * @example {"cited_text":"The grass is green. The sky is blue.","end_block_index":1,"search_result_index":0,"source":"https://example.com/colors-of-nature","start_block_index":0,"title":"Colors of nature","type":"search_result_location"}
+ * @type object
+ */
 export type ResponseSearchResultLocationCitation = {
   /**
    * @description The full text of the cited block range, concatenated.
@@ -3886,6 +3956,9 @@ export type ResponseWebSearchToolResultBlock = {
     | (ServerToolCaller20260120 & {
         type: 'code_execution_20260120'
       })
+  /**
+   * @example [{"encrypted_content":"EqgfCioIARgBIiQ3YTAwMjY1Mi1mZjM5LTQ1NGUtODgxNC1kNjNjNTk1ZWI3Y2M","page_age":"April 30, 2025","title":"Claude Shannon - Wikipedia","type":"web_search_result","url":"https://en.wikipedia.org/wiki/Claude_Shannon"}]
+   */
   content: ResponseWebSearchToolResultError | ResponseWebSearchResultBlock[]
   /**
    * @pattern ^srvtoolu_[a-zA-Z0-9_]+$
@@ -3941,6 +4014,10 @@ export type ResponseDocumentBlock = {
   type: 'document'
 }
 
+/**
+ * @example {"content":{"citations":{"enabled":true},"source":{"data":"Claude Shannon was an American mathematician, electrical engineer, and cryptographer known as the father of information theory.","media_type":"text/plain","type":"text"},"title":"Claude Shannon - Wikipedia","type":"document"},"retrieved_at":"2025-08-25T10:30:00Z","type":"web_fetch_result","url":"https://en.wikipedia.org/wiki/Claude_Shannon"}
+ * @type object
+ */
 export type ResponseWebFetchResultBlock = {
   content: ResponseDocumentBlock
   /**
@@ -4038,6 +4115,9 @@ export type ResponseEncryptedCodeExecutionResultBlock = {
 }
 
 export type ResponseCodeExecutionToolResultBlock = {
+  /**
+   * @example {"content":[{"file_id":"file_011CNha8iCJcU1wXNR6q4V8w","type":"code_execution_output"}],"return_code":0,"stderr":"","stdout":"Mean: 5.5\nStandard deviation: 2.87\nSaved histogram.png\n","type":"code_execution_result"}
+   */
   content:
     | ResponseCodeExecutionToolResultError
     | ResponseCodeExecutionResultBlock
@@ -4072,6 +4152,10 @@ export type ResponseBashCodeExecutionOutputBlock = {
   type: 'bash_code_execution_output'
 }
 
+/**
+ * @example {"content":[{"file_id":"file_011CNha8iCJcU1wXNR6q4V8w","type":"bash_code_execution_output"}],"return_code":0,"stderr":"","stdout":"Wrote 120 rows to report.csv\n","type":"bash_code_execution_result"}
+ * @type object
+ */
 export type ResponseBashCodeExecutionResultBlock = {
   content: ResponseBashCodeExecutionOutputBlock[]
   return_code: number
@@ -4122,6 +4206,10 @@ export const responseTextEditorCodeExecutionViewResultBlockFileTypeEnum = {
 export type ResponseTextEditorCodeExecutionViewResultBlockFileTypeEnumKey =
   (typeof responseTextEditorCodeExecutionViewResultBlockFileTypeEnum)[keyof typeof responseTextEditorCodeExecutionViewResultBlockFileTypeEnum]
 
+/**
+ * @example {"content":"{\n  \"setting\": \"value\",\n  \"debug\": true\n}","file_type":"text","num_lines":4,"start_line":1,"total_lines":4,"type":"text_editor_code_execution_view_result"}
+ * @type object
+ */
 export type ResponseTextEditorCodeExecutionViewResultBlock = {
   content: string
   file_type: ResponseTextEditorCodeExecutionViewResultBlockFileTypeEnumKey
@@ -4144,6 +4232,10 @@ export type ResponseTextEditorCodeExecutionViewResultBlock = {
   type: 'text_editor_code_execution_view_result'
 }
 
+/**
+ * @example {"is_file_update":false,"type":"text_editor_code_execution_create_result"}
+ * @type object
+ */
 export type ResponseTextEditorCodeExecutionCreateResultBlock = {
   is_file_update: boolean
   /**
@@ -4153,6 +4245,10 @@ export type ResponseTextEditorCodeExecutionCreateResultBlock = {
   type: 'text_editor_code_execution_create_result'
 }
 
+/**
+ * @example {"lines":["-  \"debug\": true","+  \"debug\": false"],"new_lines":1,"new_start":3,"old_lines":1,"old_start":3,"type":"text_editor_code_execution_str_replace_result"}
+ * @type object
+ */
 export type ResponseTextEditorCodeExecutionStrReplaceResultBlock = {
   /**
    * @default null
@@ -4227,6 +4323,10 @@ export type ResponseToolReferenceBlock = {
   type: 'tool_reference'
 }
 
+/**
+ * @example {"tool_references":[{"tool_name":"get_weather","type":"tool_reference"}],"type":"tool_search_tool_search_result"}
+ * @type object
+ */
 export type ResponseToolSearchToolSearchResultBlock = {
   tool_references: ResponseToolReferenceBlock[]
   /**
@@ -4321,7 +4421,9 @@ export type Diagnostics = {
  *
  * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
  */
-export type Model26876134 =
+export type ModelE7Edaecc =
+  | 'claude-opus-5-6'
+  | 'claude-sonnet-5-6'
   | 'claude-fable-5-2'
   | 'claude-mythos-5-2'
   | 'claude-haiku-5-5'
@@ -4335,15 +4437,12 @@ export type Model26876134 =
   | 'claude-opus-5'
   | 'claude-opus-4-8'
   | 'claude-opus-4-7'
-  | 'claude-mythos-preview'
   | 'claude-opus-4-6'
   | 'claude-sonnet-4-6'
   | 'claude-haiku-4-5'
   | 'claude-haiku-4-5-20251001'
   | 'claude-opus-4-5'
   | 'claude-opus-4-5-20251101'
-  | 'claude-sonnet-4-5'
-  | 'claude-sonnet-4-5-20250929'
   | (string & {})
 
 export type OutputTokensDetails = {
@@ -4371,6 +4470,7 @@ export type RefusalCategory =
   | 'frontier_llm'
   | 'reasoning_extraction'
   | 'general_harms'
+  | 'cryptanalysis'
 
 /**
  * @description Structured information about a refusal.
@@ -4418,6 +4518,10 @@ export type ServerToolUsage = {
   web_search_requests: number
 }
 
+export type StopDetails = RefusalStopDetails & {
+  type: 'refusal'
+}
+
 export const stopReason = {
   end_turn: 'end_turn',
   max_tokens: 'max_tokens',
@@ -4426,6 +4530,7 @@ export const stopReason = {
   pause_turn: 'pause_turn',
   refusal: 'refusal',
   model_context_window_exceeded: 'model_context_window_exceeded',
+  schema_enforcement_failed: 'schema_enforcement_failed',
 } as const
 
 export type StopReasonKey = (typeof stopReason)[keyof typeof stopReason]
@@ -4509,7 +4614,9 @@ export type Usage = {
  *
  * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
  */
-export type Model1920F581 =
+export type ModelBeb1E660 =
+  | 'claude-opus-5-6'
+  | 'claude-sonnet-5-6'
   | 'claude-fable-5-2'
   | 'claude-mythos-5-2'
   | 'claude-haiku-5-5'
@@ -4523,15 +4630,12 @@ export type Model1920F581 =
   | 'claude-opus-5'
   | 'claude-opus-4-8'
   | 'claude-opus-4-7'
-  | 'claude-mythos-preview'
   | 'claude-opus-4-6'
   | 'claude-sonnet-4-6'
   | 'claude-haiku-4-5'
   | 'claude-haiku-4-5-20251001'
   | 'claude-opus-4-5'
   | 'claude-opus-4-5-20251101'
-  | 'claude-sonnet-4-5'
-  | 'claude-sonnet-4-5-20250929'
   | (string & {})
 
 export const betaAdvisorToolResultErrorCode = {
@@ -4585,7 +4689,9 @@ export type BetaCacheControlEphemeral = {
  *
  * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
  */
-export type Model5Aca743B =
+export type Model40C235Ff =
+  | 'claude-opus-5-6'
+  | 'claude-sonnet-5-6'
   | 'claude-fable-5-2'
   | 'claude-mythos-5-2'
   | 'claude-haiku-5-5'
@@ -4599,15 +4705,12 @@ export type Model5Aca743B =
   | 'claude-opus-5'
   | 'claude-opus-4-8'
   | 'claude-opus-4-7'
-  | 'claude-mythos-preview'
   | 'claude-opus-4-6'
   | 'claude-sonnet-4-6'
   | 'claude-haiku-4-5'
   | 'claude-haiku-4-5-20251001'
   | 'claude-opus-4-5'
   | 'claude-opus-4-5-20251101'
-  | 'claude-sonnet-4-5'
-  | 'claude-sonnet-4-5-20250929'
   | (string & {})
 
 export type BetaAdvisorTool20260301 = {
@@ -4646,7 +4749,7 @@ export type BetaAdvisorTool20260301 = {
    *
    * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
    */
-  model: Model5Aca743B
+  model: Model40C235Ff
   /**
    * @description Name of the tool.
    *
@@ -5296,6 +5399,15 @@ export type BetaRequestBrowserStateBlock = {
   type: 'browser_state'
 }
 
+export const betaRequestToolResultBlockStatusEnum = {
+  running: 'running',
+  completed: 'completed',
+  failed: 'failed',
+} as const
+
+export type BetaRequestToolResultBlockStatusEnumKey =
+  (typeof betaRequestToolResultBlockStatusEnum)[keyof typeof betaRequestToolResultBlockStatusEnum]
+
 export type BetaRequestToolResultBlock = {
   /**
    * @description Create a cache control breakpoint at this content block.
@@ -5328,6 +5440,11 @@ export type BetaRequestToolResultBlock = {
           })
       )[]
   is_error?: boolean
+  /**
+   * @description The state of the tool call after this result. `running` keeps the call open, so that later `user` messages can send more results for it. `running` works only for a call to a custom tool that the request defines, and only when the model made that call directly, not from code execution. The request must then declare the `wait_20261101` tool. `completed` and `failed` end the call, and `failed` means the same as `is_error: true`. `status` and `is_error` cannot be sent together. Without `status`, the call ends as `failed` if `is_error` is true, and as `completed` otherwise.
+   * @type string | undefined
+   */
+  status?: BetaRequestToolResultBlockStatusEnumKey
   /**
    * @pattern ^[a-zA-Z0-9_-]+$
    * @type string
@@ -5793,6 +5910,24 @@ export type BetaRequestMCPToolUseBlock = {
   type: 'mcp_tool_use'
 }
 
+/**
+ * @description An image from an MCP tool's result, sent back from an earlier response.
+ * @type object
+ */
+export type BetaRequestMCPImageBlock = {
+  /**
+   * @description The image's media type and base64 data.
+   */
+  source: BetaBase64ImageSource & {
+    type: 'base64'
+  }
+  /**
+   * @description Configures the transformations the server applies to this image before the model observes it.
+   */
+  transformations?: BetaRequestImageTransformations | null
+  type: 'image'
+}
+
 export type BetaRequestMCPToolResultBlock = {
   /**
    * @description Create a cache control breakpoint at this content block.
@@ -5802,7 +5937,16 @@ export type BetaRequestMCPToolResultBlock = {
         type: 'ephemeral'
       })
     | null
-  content?: string | BetaRequestTextBlock[]
+  content?:
+    | string
+    | (
+        | (BetaRequestTextBlock & {
+            type: 'text'
+          })
+        | (BetaRequestMCPImageBlock & {
+            type: 'image'
+          })
+      )[]
   is_error?: boolean
   /**
    * @pattern ^[a-zA-Z0-9_-]+$
@@ -7983,6 +8127,47 @@ export type BetaMCPToolset = {
   type: 'mcp_toolset'
 }
 
+/**
+ * @description The tool that the model calls when it has nothing to do until a running
+ * tool call has a result.
+ *
+ * Declare it from the first request of a conversation, so that `tools` does not
+ * change midway. A request must declare it once `messages` holds a `tool_result`
+ * whose `status` is `running`, or a later result for the same call.
+ *
+ * The API does not wait. After a `wait` call, send your next request when a
+ * result is ready, or when any `timeout_seconds` in the `wait` call's input or
+ * your `max_wait_seconds` has passed. In that request, answer the `wait` call
+ * with a `tool_result` of its own, and send each ready result as a `tool_result`
+ * with the `tool_use_id` of the call that it belongs to.
+ * @type object
+ */
+export type BetaWaitTool20261101 = {
+  /**
+   * @description Create a cache control breakpoint at this content block.
+   */
+  cache_control?:
+    | (BetaCacheControlEphemeral & {
+        type: 'ephemeral'
+      })
+    | null
+  /**
+   * @description The longest that one wait may last, in seconds. The model is told this limit. The API does not enforce it, so your code must end the wait.
+   * @minimum 1
+   * @maximum 86400
+   * @type integer | undefined
+   */
+  max_wait_seconds?: number
+  /**
+   * @description Name of the tool.
+   *
+   * This is how the tool will be called by the model and in `tool_use` blocks.
+   * @type string
+   */
+  name: 'wait'
+  type: 'wait_20261101'
+}
+
 export type BetaToolUnion =
   | BetaTool
   | BetaBashTool20241022
@@ -8012,11 +8197,12 @@ export type BetaToolUnion =
   | BetaToolSearchToolBM2520251119
   | BetaToolSearchToolRegex20251119
   | BetaMCPToolset
+  | BetaWaitTool20261101
 
 /**
  * @description A tool defined by value: `definition` is a `tools` entry (any kind
  * `tools` accepts, an MCP toolset included). An `mcp_toolset` given here
- * also requires the `mcp-client-2026-09-15` beta.
+ * also requires `mcp-client-2026-09-15` or a later MCP beta.
  * @type object
  */
 export type BetaToolChangeToolDefinition = {
@@ -8032,7 +8218,7 @@ export type BetaToolChangeToolDefinition = {
  * instead be a reference to a tool defined earlier in ``messages``, or a
  * ``tool_definition`` object that carries an inline tool definition in
  * ``definition`` (the same object a ``tools`` entry holds). An ``mcp_toolset``
- * definition also requires the ``mcp-client-2026-09-15`` beta. The tool is
+ * definition also requires ``mcp-client-2026-09-15`` or a later MCP beta. The tool is
  * offered to the model from this point in the conversation onward.
  * @type object
  */
@@ -8171,7 +8357,7 @@ export type BetaRequestFallbackHopInfo = {
    *
    * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
    */
-  model: Model5Aca743B
+  model: Model40C235Ff
 }
 
 /**
@@ -8296,6 +8482,26 @@ export type BetaAssistantInputMessage = {
   role: 'assistant'
 }
 
+export const betaBillTo = {
+  self: 'self',
+  user_profile: 'user_profile',
+} as const
+
+export type BetaBillToKey = (typeof betaBillTo)[keyof typeof betaBillTo]
+
+/**
+ * @description Declares which organization is billed for the request.
+ * @type object
+ */
+export type BetaBillingPolicy = {
+  /**
+   * @description Who is billed. `self`, the default, bills your organization, as if `billing_policy` were omitted. `user_profile` bills the customer behind the user profile the request names; if that customer has not linked an Anthropic organization to the profile, or has not allowed your organization to bill it, the request is rejected rather than billed to you.
+   * @type string | undefined
+   */
+  bill_to?: BetaBillToKey
+  type: 'billing_policy'
+}
+
 export type BetaThinkingTurns = {
   type: 'thinking_turns'
   /**
@@ -8309,7 +8515,16 @@ export type BetaClearThinking20251015 = {
   /**
    * @description Number of most recent assistant turns to keep thinking blocks for. Older turns will have their thinking blocks removed.
    */
-  keep?: (BetaThinkingTurns | BetaAllThinkingTurns) | 'all'
+  keep?:
+    | (
+        | (BetaThinkingTurns & {
+            type: 'thinking_turns'
+          })
+        | (BetaAllThinkingTurns & {
+            type: 'all'
+          })
+      )
+    | 'all'
   type: 'clear_thinking_20251015'
 }
 
@@ -8580,6 +8795,34 @@ export type BetaRequestMCPServerURLDefinition = {
   url: string
 }
 
+/**
+ * @description End the response at a limit.
+ * @type object
+ */
+export type BetaResumptionDisabled = {
+  type: 'disabled'
+}
+
+/**
+ * @description Pause the turn at a limit.
+ * @type object
+ */
+export type BetaResumptionEnabled = {
+  /**
+   * @description The token in `stop_details.resumption` of the response that this request continues.
+   */
+  token?: string | null
+  type: 'enabled'
+}
+
+export type BetaResumptionParam =
+  | (BetaResumptionEnabled & {
+      type: 'enabled'
+    })
+  | (BetaResumptionDisabled & {
+      type: 'disabled'
+    })
+
 export const betaSpeed = {
   standard: 'standard',
   fast: 'fast',
@@ -8612,6 +8855,7 @@ export const betaThinkingDisplayMode = {
   summarized: 'summarized',
   omitted: 'omitted',
   updates: 'updates',
+  titles: 'titles',
 } as const
 
 export type BetaThinkingDisplayModeKey =
@@ -8769,7 +9013,9 @@ export type BetaContextManagementResponse = {
  *
  * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
  */
-export type Model7E79E482 =
+export type Model00Eae134 =
+  | 'claude-opus-5-6'
+  | 'claude-sonnet-5-6'
   | 'claude-fable-5-2'
   | 'claude-mythos-5-2'
   | 'claude-haiku-5-5'
@@ -8783,18 +9029,15 @@ export type Model7E79E482 =
   | 'claude-opus-5'
   | 'claude-opus-4-8'
   | 'claude-opus-4-7'
-  | 'claude-mythos-preview'
   | 'claude-opus-4-6'
   | 'claude-sonnet-4-6'
   | 'claude-haiku-4-5'
   | 'claude-haiku-4-5-20251001'
   | 'claude-opus-4-5'
   | 'claude-opus-4-5-20251101'
-  | 'claude-sonnet-4-5'
-  | 'claude-sonnet-4-5-20250929'
   | (string & {})
 
-export type BetaAdvisorTool20260301Cac44678 = {
+export type BetaAdvisorTool20260301196F480E = {
   allowed_callers?: BetaAllowedCallerKey[]
   /**
    * @description Create a cache control breakpoint at this content block.
@@ -8830,7 +9073,7 @@ export type BetaAdvisorTool20260301Cac44678 = {
    *
    * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
    */
-  model: Model7E79E482
+  model: Model00Eae134
   /**
    * @description Name of the tool.
    *
@@ -8846,7 +9089,7 @@ export type BetaAdvisorTool20260301Cac44678 = {
   type: 'advisor_20260301'
 }
 
-export type BetaToolUnionE2807188 =
+export type BetaToolUnion8Ef2553E =
   | BetaTool
   | BetaBashTool20241022
   | BetaBashTool20250124
@@ -8871,19 +9114,20 @@ export type BetaToolUnionE2807188 =
   | BetaWebFetchTool20260309
   | BetaWebSearchTool20260318
   | BetaWebFetchTool20260318
-  | BetaAdvisorTool20260301Cac44678
+  | BetaAdvisorTool20260301196F480E
   | BetaToolSearchToolBM2520251119
   | BetaToolSearchToolRegex20251119
   | BetaMCPToolset
+  | BetaWaitTool20261101
 
 /**
  * @description A tool defined by value: `definition` is a `tools` entry (any kind
  * `tools` accepts, an MCP toolset included). An `mcp_toolset` given here
- * also requires the `mcp-client-2026-09-15` beta.
+ * also requires `mcp-client-2026-09-15` or a later MCP beta.
  * @type object
  */
-export type BetaToolChangeToolDefinitionAc95540E = {
-  definition: BetaToolUnionE2807188
+export type BetaToolChangeToolDefinitionE14279B0 = {
+  definition: BetaToolUnion8Ef2553E
   type: 'tool_definition'
 }
 
@@ -8895,11 +9139,11 @@ export type BetaToolChangeToolDefinitionAc95540E = {
  * instead be a reference to a tool defined earlier in ``messages``, or a
  * ``tool_definition`` object that carries an inline tool definition in
  * ``definition`` (the same object a ``tools`` entry holds). An ``mcp_toolset``
- * definition also requires the ``mcp-client-2026-09-15`` beta. The tool is
+ * definition also requires ``mcp-client-2026-09-15`` or a later MCP beta. The tool is
  * offered to the model from this point in the conversation onward.
  * @type object
  */
-export type BetaRequestToolAdditionBlockF1Ef8E85 = {
+export type BetaRequestToolAdditionBlock5Ce1Cd79 = {
   /**
    * @description Create a cache control breakpoint at this content block.
    */
@@ -8918,7 +9162,7 @@ export type BetaRequestToolAdditionBlockF1Ef8E85 = {
     | (BetaToolChangeMCPToolsetReference & {
         type: 'mcp_toolset_reference'
       })
-    | (BetaToolChangeToolDefinitionAc95540E & {
+    | (BetaToolChangeToolDefinitionE14279B0 & {
         type: 'tool_definition'
       })
   type: 'tool_addition'
@@ -8934,7 +9178,7 @@ export type BetaRequestToolAdditionBlockF1Ef8E85 = {
  * treats these as no-ops. Empty string content is not allowed.
  * @type object
  */
-export type BetaRequestCompactionBlockCc2F83Ea = {
+export type BetaRequestCompactionBlock8216132C = {
   /**
    * @description Create a cache control breakpoint at this content block.
    */
@@ -8960,7 +9204,7 @@ export type BetaRequestCompactionBlockCc2F83Ea = {
    */
   tool_changes?:
     | (
-        | (BetaRequestToolAdditionBlockF1Ef8E85 & {
+        | (BetaRequestToolAdditionBlock5Ce1Cd79 & {
             type: 'tool_addition'
           })
         | (BetaRequestToolRemovalBlock & {
@@ -8975,13 +9219,13 @@ export type BetaRequestCompactionBlockCc2F83Ea = {
  * @description Identifies one hop of a fallback transition.
  * @type object
  */
-export type BetaRequestFallbackHopInfoF3347Bcb = {
+export type BetaRequestFallbackHopInfoFa400E13 = {
   /**
    * @description The model that will complete your prompt.
    *
    * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
    */
-  model: Model7E79E482
+  model: Model00Eae134
 }
 
 /**
@@ -9006,17 +9250,17 @@ export type BetaRequestFallbackHopInfoF3347Bcb = {
  * See the [refusals and fallback guide](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback#continuing-the-conversation) to learn which blocks to keep.
  * @type object
  */
-export type BetaRequestFallbackBlock3C0B27F9 = {
+export type BetaRequestFallbackBlockE4408Add = {
   /**
    * @description Identifies one hop of a fallback transition.
    * @type object
    */
-  from: BetaRequestFallbackHopInfoF3347Bcb
+  from: BetaRequestFallbackHopInfoFa400E13
   /**
    * @description Identifies one hop of a fallback transition.
    * @type object
    */
-  to: BetaRequestFallbackHopInfoF3347Bcb
+  to: BetaRequestFallbackHopInfoFa400E13
   /**
    * @description The response block's `trigger`, echoed verbatim. Accepted and ignored by the server; any object or `null` is allowed.
    * @type unknown | undefined
@@ -9025,7 +9269,7 @@ export type BetaRequestFallbackBlock3C0B27F9 = {
   type: 'fallback'
 }
 
-export type BetaInputContentBlock94Bb133D =
+export type BetaInputContentBlockBbf48541 =
   | (BetaRequestTextBlock & {
       type: 'text'
     })
@@ -9083,10 +9327,10 @@ export type BetaInputContentBlock94Bb133D =
   | (BetaRequestContainerUploadBlock & {
       type: 'container_upload'
     })
-  | (BetaRequestCompactionBlockCc2F83Ea & {
+  | (BetaRequestCompactionBlock8216132C & {
       type: 'compaction'
     })
-  | (BetaRequestToolAdditionBlockF1Ef8E85 & {
+  | (BetaRequestToolAdditionBlock5Ce1Cd79 & {
       type: 'tool_addition'
     })
   | (BetaRequestToolRemovalBlock & {
@@ -9095,16 +9339,16 @@ export type BetaInputContentBlock94Bb133D =
   | (BetaRequestMCPToolListingBlock & {
       type: 'mcp_tool_listing'
     })
-  | (BetaRequestFallbackBlock3C0B27F9 & {
+  | (BetaRequestFallbackBlockE4408Add & {
       type: 'fallback'
     })
 
-export type BetaInputMessageContent5F405E5F =
+export type BetaInputMessageContent8F4E51C7 =
   | string
-  | BetaInputContentBlock94Bb133D[]
+  | BetaInputContentBlockBbf48541[]
 
-export type BetaAssistantInputMessage81Ea261A = {
-  content: BetaInputMessageContent5F405E5F
+export type BetaAssistantInputMessage87A7667C = {
+  content: BetaInputMessageContent8F4E51C7
   role: 'assistant'
 }
 
@@ -9193,7 +9437,7 @@ export type BetaFallbackConfigV2 = {
    *
    * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
    */
-  model: Model7E79E482
+  model: Model00Eae134
   /**
    * @description Output parameters for the fallback attempt that uses this `fallbacks` entry's `model`, combined with the request's `output_config` one field at a time.
    *
@@ -9273,31 +9517,31 @@ export type BetaFallbackCreditTokenParam = {
   token: string
 }
 
-export type BetaUserInputMessageD7B44C15 = {
-  content: BetaInputMessageContent5F405E5F
+export type BetaUserInputMessage095D1Fe9 = {
+  content: BetaInputMessageContent8F4E51C7
   role: 'user'
 }
 
-export const betaSystemInputMessage00C75E6FClearAt = {
+export const betaSystemInputMessage5Beba7F7ClearAt = {
   next_user_message: 'next_user_message',
   never: 'never',
 } as const
 
-export type BetaSystemInputMessage00C75E6FClearAtKey =
-  (typeof betaSystemInputMessage00C75E6FClearAt)[keyof typeof betaSystemInputMessage00C75E6FClearAt]
+export type BetaSystemInputMessage5Beba7F7ClearAtKey =
+  (typeof betaSystemInputMessage5Beba7F7ClearAt)[keyof typeof betaSystemInputMessage5Beba7F7ClearAt]
 
-export type BetaSystemInputMessage00C75E6F = {
+export type BetaSystemInputMessage5Beba7F7 = {
   /**
    * @description How long this system message's text stays in front of the model. `"never"` (the default) renders it on every request that includes it. `"next_user_message"` renders it only for the user turn it follows: once a later `role: "user"` message exists in `messages` the message stays in the array (send it unchanged) but is no longer shown to the model. Only permitted on `role: "system"` messages.
    */
-  clear_at?: BetaSystemInputMessage00C75E6FClearAtKey | null
+  clear_at?: BetaSystemInputMessage5Beba7F7ClearAtKey | null
   content?:
     | string
     | (
         | (BetaRequestTextBlock & {
             type: 'text'
           })
-        | (BetaRequestToolAdditionBlockF1Ef8E85 & {
+        | (BetaRequestToolAdditionBlock5Ce1Cd79 & {
             type: 'tool_addition'
           })
         | (BetaRequestToolRemovalBlock & {
@@ -9308,14 +9552,14 @@ export type BetaSystemInputMessage00C75E6F = {
   role: 'system'
 }
 
-export type BetaInputMessageUnionD0Ecd1D1 =
-  | (BetaUserInputMessageD7B44C15 & {
+export type BetaInputMessageUnion2577C625 =
+  | (BetaUserInputMessage095D1Fe9 & {
       role: 'user'
     })
-  | (BetaAssistantInputMessage81Ea261A & {
+  | (BetaAssistantInputMessage87A7667C & {
       role: 'assistant'
     })
-  | (BetaSystemInputMessage00C75E6F & {
+  | (BetaSystemInputMessage5Beba7F7 & {
       role: 'system'
     })
 
@@ -9372,7 +9616,9 @@ export type BetaCacheCreation = {
  *
  * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
  */
-export type ModelD5B6C4D5 =
+export type Model19071974 =
+  | 'claude-opus-5-6'
+  | 'claude-sonnet-5-6'
   | 'claude-fable-5-2'
   | 'claude-mythos-5-2'
   | 'claude-haiku-5-5'
@@ -9386,15 +9632,12 @@ export type ModelD5B6C4D5 =
   | 'claude-opus-5'
   | 'claude-opus-4-8'
   | 'claude-opus-4-7'
-  | 'claude-mythos-preview'
   | 'claude-opus-4-6'
   | 'claude-sonnet-4-6'
   | 'claude-haiku-4-5'
   | 'claude-haiku-4-5-20251001'
   | 'claude-opus-4-5'
   | 'claude-opus-4-5-20251101'
-  | 'claude-sonnet-4-5'
-  | 'claude-sonnet-4-5-20250929'
   | (string & {})
 
 /**
@@ -9432,7 +9675,7 @@ export type BetaAdvisorMessageIterationUsage = {
    *
    * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
    */
-  model: ModelD5B6C4D5
+  model: Model19071974
   /**
    * @description The number of output tokens which were used.
    * @minimum 0
@@ -9447,7 +9690,7 @@ export type BetaAdvisorMessageIterationUsage = {
   type: 'advisor_message'
 }
 
-export type BetaAdvisorTool20260301A7552763 = {
+export type BetaAdvisorTool202603011Ec77932 = {
   allowed_callers?: BetaAllowedCallerKey[]
   /**
    * @description Create a cache control breakpoint at this content block.
@@ -9483,7 +9726,7 @@ export type BetaAdvisorTool20260301A7552763 = {
    *
    * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
    */
-  model: ModelD5B6C4D5
+  model: Model19071974
   /**
    * @description Name of the tool.
    *
@@ -9671,6 +9914,18 @@ export type BetaCompactionIterationUsage = {
   type: 'compaction'
 }
 
+/**
+ * @description The server compacted the conversation.
+ * @type object
+ */
+export type BetaCompactionStopDetails = {
+  /**
+   * @default 'compaction'
+   * @type string
+   */
+  type: 'compaction'
+}
+
 export const betaContainerSkillTypeEnum = {
   anthropic: 'anthropic',
   custom: 'custom',
@@ -9733,6 +9988,10 @@ export type BetaContainer = {
   skills: BetaContainerSkill[] | null
 }
 
+/**
+ * @example {"cited_text":"The grass is green. The sky is blue.","document_index":0,"document_title":"My Document","end_char_index":36,"file_id":"file_011CNha8iCJcU1wXNR6q4V8w","start_char_index":0,"type":"char_location"}
+ * @type object
+ */
 export type BetaResponseCharLocationCitation = {
   /**
    * @example The grass is green. The sky is blue.
@@ -9766,6 +10025,10 @@ export type BetaResponseCharLocationCitation = {
   type: 'char_location'
 }
 
+/**
+ * @example {"cited_text":"The grass is green. The sky is blue.","document_index":0,"document_title":"My Document","end_page_number":2,"file_id":"file_011CNha8iCJcU1wXNR6q4V8w","start_page_number":1,"type":"page_location"}
+ * @type object
+ */
 export type BetaResponsePageLocationCitation = {
   /**
    * @example The grass is green. The sky is blue.
@@ -9799,6 +10062,10 @@ export type BetaResponsePageLocationCitation = {
   type: 'page_location'
 }
 
+/**
+ * @example {"cited_text":"The grass is green. The sky is blue.","document_index":0,"document_title":"My Document","end_block_index":1,"file_id":"file_011CNha8iCJcU1wXNR6q4V8w","start_block_index":0,"type":"content_block_location"}
+ * @type object
+ */
 export type BetaResponseContentBlockLocationCitation = {
   /**
    * @description The full text of the cited block range, concatenated.
@@ -9858,6 +10125,10 @@ export type BetaResponseWebSearchResultLocationCitation = {
   url: string
 }
 
+/**
+ * @example {"cited_text":"The grass is green. The sky is blue.","end_block_index":1,"search_result_index":0,"source":"https://example.com/colors-of-nature","start_block_index":0,"title":"Colors of nature","type":"search_result_location"}
+ * @type object
+ */
 export type BetaResponseSearchResultLocationCitation = {
   /**
    * @description The full text of the cited block range, concatenated.
@@ -10085,6 +10356,9 @@ export type BetaResponseWebSearchToolResultBlock = {
     | (BetaServerToolCaller20260120 & {
         type: 'code_execution_20260120'
       })
+  /**
+   * @example [{"encrypted_content":"EqgfCioIARgBIiQ3YTAwMjY1Mi1mZjM5LTQ1NGUtODgxNC1kNjNjNTk1ZWI3Y2M","page_age":"April 30, 2025","title":"Claude Shannon - Wikipedia","type":"web_search_result","url":"https://en.wikipedia.org/wiki/Claude_Shannon"}]
+   */
   content:
     | BetaResponseWebSearchToolResultError
     | BetaResponseWebSearchResultBlock[]
@@ -10142,6 +10416,10 @@ export type BetaResponseDocumentBlock = {
   type: 'document'
 }
 
+/**
+ * @example {"content":{"citations":{"enabled":true},"source":{"data":"Claude Shannon was an American mathematician, electrical engineer, and cryptographer known as the father of information theory.","media_type":"text/plain","type":"text"},"title":"Claude Shannon - Wikipedia","type":"document"},"retrieved_at":"2025-08-25T10:30:00Z","type":"web_fetch_result","url":"https://en.wikipedia.org/wiki/Claude_Shannon"}
+ * @type object
+ */
 export type BetaResponseWebFetchResultBlock = {
   content: BetaResponseDocumentBlock
   /**
@@ -10194,6 +10472,10 @@ export type BetaResponseAdvisorToolResultError = {
   type: 'advisor_tool_result_error'
 }
 
+/**
+ * @example {"stop_reason":"end_turn","text":"Use a channel-based coordination pattern. Close the input channel first, then wait on a WaitGroup so that in-flight work drains before shutdown.","type":"advisor_result"}
+ * @type object
+ */
 export type BetaResponseAdvisorResultBlock = {
   /**
    * @description The advisor sub-inference's stop reason (same values as the top-level message `stop_reason`). `max_tokens` indicates the advisor's output was truncated at the tool's `max_tokens` value or the advisor model's policy cap.
@@ -10208,6 +10490,10 @@ export type BetaResponseAdvisorResultBlock = {
   type: 'advisor_result'
 }
 
+/**
+ * @example {"encrypted_content":"EqQBCkYIBRgCIiQ5ZjE0N2M2OC0yYWIxLTRkZTktYjA3ZC1hZTUyMzkxYjhkMmU","stop_reason":"end_turn","type":"advisor_redacted_result"}
+ * @type object
+ */
 export type BetaResponseAdvisorRedactedResultBlock = {
   /**
    * @description Opaque blob containing the advisor's output. Round-trip verbatim; do not inspect or modify.
@@ -10294,6 +10580,9 @@ export type BetaResponseEncryptedCodeExecutionResultBlock = {
 }
 
 export type BetaResponseCodeExecutionToolResultBlock = {
+  /**
+   * @example {"content":[{"file_id":"file_011CNha8iCJcU1wXNR6q4V8w","type":"code_execution_output"}],"return_code":0,"stderr":"","stdout":"Mean: 5.5\nStandard deviation: 2.87\nSaved histogram.png\n","type":"code_execution_result"}
+   */
   content:
     | BetaResponseCodeExecutionToolResultError
     | BetaResponseCodeExecutionResultBlock
@@ -10328,6 +10617,10 @@ export type BetaResponseBashCodeExecutionOutputBlock = {
   type: 'bash_code_execution_output'
 }
 
+/**
+ * @example {"content":[{"file_id":"file_011CNha8iCJcU1wXNR6q4V8w","type":"bash_code_execution_output"}],"return_code":0,"stderr":"","stdout":"Wrote 120 rows to report.csv\n","type":"bash_code_execution_result"}
+ * @type object
+ */
 export type BetaResponseBashCodeExecutionResultBlock = {
   content: BetaResponseBashCodeExecutionOutputBlock[]
   return_code: number
@@ -10378,6 +10671,10 @@ export const betaResponseTextEditorCodeExecutionViewResultBlockFileTypeEnum = {
 export type BetaResponseTextEditorCodeExecutionViewResultBlockFileTypeEnumKey =
   (typeof betaResponseTextEditorCodeExecutionViewResultBlockFileTypeEnum)[keyof typeof betaResponseTextEditorCodeExecutionViewResultBlockFileTypeEnum]
 
+/**
+ * @example {"content":"{\n  \"setting\": \"value\",\n  \"debug\": true\n}","file_type":"text","num_lines":4,"start_line":1,"total_lines":4,"type":"text_editor_code_execution_view_result"}
+ * @type object
+ */
 export type BetaResponseTextEditorCodeExecutionViewResultBlock = {
   content: string
   file_type: BetaResponseTextEditorCodeExecutionViewResultBlockFileTypeEnumKey
@@ -10400,6 +10697,10 @@ export type BetaResponseTextEditorCodeExecutionViewResultBlock = {
   type: 'text_editor_code_execution_view_result'
 }
 
+/**
+ * @example {"is_file_update":false,"type":"text_editor_code_execution_create_result"}
+ * @type object
+ */
 export type BetaResponseTextEditorCodeExecutionCreateResultBlock = {
   is_file_update: boolean
   /**
@@ -10409,6 +10710,10 @@ export type BetaResponseTextEditorCodeExecutionCreateResultBlock = {
   type: 'text_editor_code_execution_create_result'
 }
 
+/**
+ * @example {"lines":["-  \"debug\": true","+  \"debug\": false"],"new_lines":1,"new_start":3,"old_lines":1,"old_start":3,"type":"text_editor_code_execution_str_replace_result"}
+ * @type object
+ */
 export type BetaResponseTextEditorCodeExecutionStrReplaceResultBlock = {
   /**
    * @default null
@@ -10483,6 +10788,10 @@ export type BetaResponseToolReferenceBlock = {
   type: 'tool_reference'
 }
 
+/**
+ * @example {"tool_references":[{"tool_name":"get_weather","type":"tool_reference"}],"type":"tool_search_tool_search_result"}
+ * @type object
+ */
 export type BetaResponseToolSearchToolSearchResultBlock = {
   tool_references: BetaResponseToolReferenceBlock[]
   /**
@@ -10534,8 +10843,35 @@ export type BetaResponseMCPToolUseBlock = {
   type: 'mcp_tool_use'
 }
 
+/**
+ * @description An image that an MCP tool returned. A `text` block takes the place of an image that is left out.
+ * @type object
+ */
+export type BetaResponseMCPImageBlock = {
+  /**
+   * @description The image's media type and base64 data.
+   */
+  source: BetaBase64ImageSource & {
+    type: 'base64'
+  }
+  /**
+   * @default 'image'
+   * @type string
+   */
+  type: 'image'
+}
+
 export type BetaResponseMCPToolResultBlock = {
-  content: string | BetaResponseTextBlock[]
+  content:
+    | string
+    | (
+        | (BetaResponseTextBlock & {
+            type: 'text'
+          })
+        | (BetaResponseMCPImageBlock & {
+            type: 'image'
+          })
+      )[]
   /**
    * @default false
    * @type boolean
@@ -10697,10 +11033,11 @@ export type BetaResponseToolUnion =
   | BetaWebFetchTool20260309
   | BetaWebSearchTool20260318
   | BetaWebFetchTool20260318
-  | BetaAdvisorTool20260301A7552763
+  | BetaAdvisorTool202603011Ec77932
   | BetaToolSearchToolBM2520251119
   | BetaToolSearchToolRegex20251119
   | BetaMCPToolset
+  | BetaWaitTool20261101
 
 /**
  * @description A tool defined by value, as a `compaction` block's `tool_changes` entry
@@ -10777,16 +11114,17 @@ export type BetaResponseToolRemovalBlock = {
 }
 
 /**
- * @description A compaction block returned when autocompact is triggered.
+ * @description A summary that stands in for the messages it summarizes.
  *
- * When content is None, it indicates the compaction failed to produce a valid
- * summary (e.g., malformed output from the model). Clients may round-trip
- * compaction blocks with null content; the server treats them as no-ops.
+ * A block that carries a `signature` (the compact-2026-09-04 beta) never has
+ * null content. A block without a `signature` has null content when no
+ * summary was produced. A block with null content can be sent back as
+ * returned, and the server ignores it.
  * @type object
  */
 export type BetaResponseCompactionBlock = {
   /**
-   * @description Summary of compacted content, or null if compaction failed
+   * @description The summary text, or null when no summary was produced. Never null on a block that carries a `signature`.
    */
   content: string | null
   /**
@@ -10799,7 +11137,7 @@ export type BetaResponseCompactionBlock = {
    */
   signature?: string | null
   /**
-   * @description The tool changes of the compacted range: the `tool_addition` and `tool_removal` blocks that take the request's `tools` to the tool set in effect at the end of the range, or `[]` when the range changed no tool. Absent when the server did not compute them. Send the block back unchanged.
+   * @description Under compact-2026-09-04, the `tool_addition` and `tool_removal` blocks that take the request's `tools` to the tool set in effect when the summarized messages end. Absent, never `[]`, when those messages held no tool block or the server did not record the changes. The request's `tools` then apply after the summary, and a caller that still needs the changes sends them itself in a `role: "system"` message after the block. Send the block back unchanged. `null` and `[]` sent back mean absent.
    */
   tool_changes?:
     | (
@@ -10828,7 +11166,7 @@ export type BetaResponseFallbackHopInfo = {
    *
    * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
    */
-  model: ModelD5B6C4D5
+  model: Model19071974
 }
 
 /**
@@ -10840,6 +11178,7 @@ export type BetaRefusalCategory =
   | 'frontier_llm'
   | 'reasoning_extraction'
   | 'general_harms'
+  | 'cryptanalysis'
 
 /**
  * @description The `from` model declined for policy reasons.
@@ -10994,6 +11333,18 @@ export type BetaDiagnostics = {
   cache_miss_reason: BetaCacheMissReason | null
 }
 
+/**
+ * @description The model reached a natural stopping point.
+ * @type object
+ */
+export type BetaEndTurnStopDetails = {
+  /**
+   * @default 'end_turn'
+   * @type string
+   */
+  type: 'end_turn'
+}
+
 export const betaFallbackCreditNotAppliedReasonEnum = {
   body_mismatch: 'body_mismatch',
   continuation_excluded: 'continuation_excluded',
@@ -11121,7 +11472,7 @@ export type BetaFallbackMessageIterationUsage = {
    *
    * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
    */
-  model: ModelD5B6C4D5
+  model: Model19071974
   /**
    * @description The number of output tokens which were used.
    * @minimum 0
@@ -11135,6 +11486,129 @@ export type BetaFallbackMessageIterationUsage = {
    */
   type: 'fallback_message'
 }
+
+export type BetaIncompleteTextBlock = {
+  citations:
+    | (
+        | (BetaResponseCharLocationCitation & {
+            type: 'char_location'
+          })
+        | (BetaResponsePageLocationCitation & {
+            type: 'page_location'
+          })
+        | (BetaResponseContentBlockLocationCitation & {
+            type: 'content_block_location'
+          })
+        | (BetaResponseWebSearchResultLocationCitation & {
+            type: 'web_search_result_location'
+          })
+        | (BetaResponseSearchResultLocationCitation & {
+            type: 'search_result_location'
+          })
+      )[]
+    | null
+  text: string
+  /**
+   * @default 'incomplete_text'
+   * @type string
+   */
+  type: 'incomplete_text'
+}
+
+export type BetaIncompleteThinkingBlock = {
+  thinking: string
+  /**
+   * @default 'incomplete_thinking'
+   * @type string
+   */
+  type: 'incomplete_thinking'
+}
+
+/**
+ * @description Which party invoked the tool call: the model directly, or a server tool on its behalf.
+ */
+export type BetaToolUseCaller =
+  | (BetaDirectCaller & {
+      type: 'direct'
+    })
+  | (BetaServerToolCaller & {
+      type: 'code_execution_20250825'
+    })
+  | (BetaServerToolCaller20260120 & {
+      type: 'code_execution_20260120'
+    })
+
+export type BetaIncompleteToolUseBlock = {
+  /**
+   * @description Which party invoked the tool call: the model directly, or a server tool on its behalf.
+   */
+  caller?: BetaToolUseCaller
+  name: string
+  /**
+   * @description The input so far. It can be empty, and it can be invalid JSON.
+   * @type string
+   */
+  partial_json: string
+  tool_use_id: string
+  toolset_name: string | null
+  /**
+   * @default 'incomplete_tool_use'
+   * @type string
+   */
+  type: 'incomplete_tool_use'
+}
+
+export type BetaIncompleteServerToolUseBlock = {
+  /**
+   * @description Which party invoked the tool call: the model directly, or a server tool on its behalf.
+   */
+  caller?: BetaToolUseCaller
+  name: string
+  /**
+   * @description The input so far. It can be empty, and it can be invalid JSON.
+   * @type string
+   */
+  partial_json: string
+  tool_use_id: string
+  /**
+   * @default 'incomplete_server_tool_use'
+   * @type string
+   */
+  type: 'incomplete_server_tool_use'
+}
+
+export type BetaIncompleteMCPToolUseBlock = {
+  name: string
+  /**
+   * @description The input so far. It can be empty, and it can be invalid JSON.
+   * @type string
+   */
+  partial_json: string
+  server_name: string
+  tool_use_id: string
+  /**
+   * @default 'incomplete_mcp_tool_use'
+   * @type string
+   */
+  type: 'incomplete_mcp_tool_use'
+}
+
+export type BetaIncompleteContentBlock =
+  | (BetaIncompleteTextBlock & {
+      type: 'incomplete_text'
+    })
+  | (BetaIncompleteThinkingBlock & {
+      type: 'incomplete_thinking'
+    })
+  | (BetaIncompleteToolUseBlock & {
+      type: 'incomplete_tool_use'
+    })
+  | (BetaIncompleteServerToolUseBlock & {
+      type: 'incomplete_server_tool_use'
+    })
+  | (BetaIncompleteMCPToolUseBlock & {
+      type: 'incomplete_mcp_tool_use'
+    })
 
 export const betaThinkingDroppedInputTransformationReasonEnum = {
   model_binding_mismatch: 'model_binding_mismatch',
@@ -11265,7 +11739,7 @@ export type BetaMessageIterationUsage = {
   /**
    * @default null
    */
-  model: ModelD5B6C4D5 | null
+  model: Model19071974 | null
   /**
    * @description The number of output tokens which were used.
    * @minimum 0
@@ -11306,6 +11780,73 @@ export type BetaIterationsUsage =
     )[]
   | null
 
+/**
+ * @description This stop has a token.
+ * @type object
+ */
+export type BetaResumptionAvailable = {
+  /**
+   * @description Opaque token that continues the turn. Send the request again with the response's content at the end of `messages` in an `assistant` message, and `resumption` set to `{"type": "enabled", "token": "..."}`, using this value as the token.
+   *
+   * Store the token and send it back unchanged, within 24 hours. It can be far larger than the rest of the response, and its size and encoding can change.
+   * @type string
+   */
+  token: string
+  /**
+   * @default 'available'
+   * @type string
+   */
+  type: 'available'
+}
+
+/**
+ * @description This stop has no token.
+ * @type object
+ */
+export type BetaResumptionUnavailable = {
+  /**
+   * @default 'unavailable'
+   * @type string
+   */
+  type: 'unavailable'
+}
+
+export type BetaStopDetailsResumption =
+  | (BetaResumptionAvailable & {
+      type: 'available'
+    })
+  | (BetaResumptionUnavailable & {
+      type: 'unavailable'
+    })
+
+/**
+ * @description The response reached `max_tokens`.
+ * @type object
+ */
+export type BetaMaxTokensStopDetails = {
+  /**
+   * @description Whether this stop has a token.
+   */
+  resumption: BetaStopDetailsResumption
+  /**
+   * @default 'max_tokens'
+   * @type string
+   */
+  type: 'max_tokens'
+}
+
+/**
+ * @description The turn filled the model's context window.
+ * @type object
+ */
+export type BetaModelContextWindowExceededStopDetails = {
+  /**
+   * @default 'model_context_window_exceeded'
+   * @type string
+   */
+  type: 'model_context_window_exceeded'
+}
+
 export type BetaOutputTokensDetails = {
   /**
    * @description Number of output tokens the model generated as internal reasoning, including
@@ -11320,6 +11861,39 @@ export type BetaOutputTokensDetails = {
    * @type integer
    */
   thinking_tokens: number
+}
+
+/**
+ * @description The server paused the turn. The caller continues it by sending the request again with the response's content at the end of `messages` in an `assistant` message. That request also sends the token, or disables `resumption`.
+ * @type object
+ */
+export type BetaPauseStopDetails = {
+  /**
+   * @description Whether this stop has a token.
+   */
+  resumption: BetaStopDetailsResumption
+  /**
+   * @default 'pause_turn'
+   * @type string
+   */
+  type: 'pause_turn'
+}
+
+/**
+ * @description This refusal has a token for another model.
+ * @type object
+ */
+export type BetaResumptionAvailableOnOtherModel = {
+  /**
+   * @description Opaque token that lets another model take over the turn. Send the request again with `model` set to a permitted fallback target of the model that refused, without `fallbacks`, and with `resumption` set to `{"type": "enabled", "token": "..."}`, using this value as the token. To continue the turn, end `messages` in all of the complete blocks of the turn. To start again, send none of them. The token expires 5 minutes after the refusal.
+   * @type string
+   */
+  token: string
+  /**
+   * @default 'available_on_other_model'
+   * @type string
+   */
+  type: 'available_on_other_model'
 }
 
 /**
@@ -11397,6 +11971,20 @@ export type BetaRefusalStopDetails = {
    */
   recommended_model: string | null
   /**
+   * @description Whether another model can take over the turn with a token. `null` when the request does not enable `resumption`. When it is set, `fallback_credit_token` and `fallback_has_prefill_claim` are `null`.
+   * @default null
+   */
+  resumption:
+    | (
+        | (BetaResumptionAvailableOnOtherModel & {
+            type: 'available_on_other_model'
+          })
+        | (BetaResumptionUnavailable & {
+            type: 'unavailable'
+          })
+      )
+    | null
+  /**
    * @default 'refusal'
    * @type string
    */
@@ -11460,6 +12048,34 @@ export type BetaResponseContextManagement = {
   )[]
 }
 
+/**
+ * @description The model's output didn't match your schema.
+ * @type object
+ */
+export type BetaSchemaEnforcementFailedStopDetails = {
+  /**
+   * @default 'schema_enforcement_failed'
+   * @type string
+   */
+  type: 'schema_enforcement_failed'
+}
+
+/**
+ * @description The response reached the server timeout.
+ * @type object
+ */
+export type BetaServerTimeoutStopDetails = {
+  /**
+   * @description Whether this stop has a token.
+   */
+  resumption: BetaStopDetailsResumption
+  /**
+   * @default 'server_timeout'
+   * @type string
+   */
+  type: 'server_timeout'
+}
+
 export type BetaServerToolUsage = {
   /**
    * @description The number of web fetch tool requests.
@@ -11479,15 +12095,73 @@ export type BetaServerToolUsage = {
   web_search_requests: number
 }
 
+/**
+ * @description The model called one or more tools.
+ * @type object
+ */
+export type BetaToolUseStopDetails = {
+  /**
+   * @default 'tool_use'
+   * @type string
+   */
+  type: 'tool_use'
+}
+
+/**
+ * @description The model wrote a stop sequence.
+ * @type object
+ */
+export type BetaStopSequenceStopDetails = {
+  /**
+   * @default 'stop_sequence'
+   * @type string
+   */
+  type: 'stop_sequence'
+}
+
+export type BetaStopDetails =
+  | (BetaRefusalStopDetails & {
+      type: 'refusal'
+    })
+  | (BetaPauseStopDetails & {
+      type: 'pause_turn'
+    })
+  | (BetaMaxTokensStopDetails & {
+      type: 'max_tokens'
+    })
+  | (BetaServerTimeoutStopDetails & {
+      type: 'server_timeout'
+    })
+  | (BetaEndTurnStopDetails & {
+      type: 'end_turn'
+    })
+  | (BetaToolUseStopDetails & {
+      type: 'tool_use'
+    })
+  | (BetaStopSequenceStopDetails & {
+      type: 'stop_sequence'
+    })
+  | (BetaCompactionStopDetails & {
+      type: 'compaction'
+    })
+  | (BetaModelContextWindowExceededStopDetails & {
+      type: 'model_context_window_exceeded'
+    })
+  | (BetaSchemaEnforcementFailedStopDetails & {
+      type: 'schema_enforcement_failed'
+    })
+
 export const betaStopReason = {
   end_turn: 'end_turn',
   max_tokens: 'max_tokens',
   stop_sequence: 'stop_sequence',
   tool_use: 'tool_use',
   pause_turn: 'pause_turn',
+  server_timeout: 'server_timeout',
   compaction: 'compaction',
   refusal: 'refusal',
   model_context_window_exceeded: 'model_context_window_exceeded',
+  schema_enforcement_failed: 'schema_enforcement_failed',
 } as const
 
 export type BetaStopReasonKey =
@@ -11815,20 +12489,21 @@ export type AnthropicPostV1MessagesStatus200 = {
    *
    * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
    */
-  model: Model26876134
+  model: ModelE7Edaecc
   /**
-   * @description The reason that we stopped.
+   * @description The reason the response stopped.
    *
-   * This may be one the following values:
-   * * `"end_turn"`: the model reached a natural stopping point
-   * * `"max_tokens"`: we exceeded the requested `max_tokens` or the model's maximum
-   * * `"stop_sequence"`: one of your provided custom `stop_sequences` was generated
-   * * `"tool_use"`: the model invoked one or more tools
-   * * `"pause_turn"`: we paused a long-running turn. You may provide the response back as-is in a subsequent request to let the model continue.
-   * * `"refusal"`: when streaming classifiers intervene to handle potential policy violations
-   * * `"model_context_window_exceeded"`: we exceeded the model's context window
+   * Possible values:
+   * * `"end_turn"`: The model reached a natural stopping point.
+   * * `"max_tokens"`: The response reached your `max_tokens` limit or the model's maximum.
+   * * `"stop_sequence"`: The model generated one of your `stop_sequences`.
+   * * `"tool_use"`: The model called one or more tools.
+   * * `"pause_turn"`: The API paused a long-running turn. To continue, send the response back as-is in another request.
+   * * `"refusal"`: Streaming classifiers intervened to handle a possible policy violation.
+   * * `"model_context_window_exceeded"`: The model reached its context window limit.
+   * * `"schema_enforcement_failed"`: The model's output didn't match the schema of your output format or strict tool. Discard the response, and don't run its tool calls.
    *
-   * In non-streaming mode this value is always non-null. In streaming mode, it is null in the `message_start` event and non-null otherwise.
+   * This value is null only in the `message_start` event of a streaming response.
    */
   stop_reason: StopReasonKey | null
   /**
@@ -11844,7 +12519,7 @@ export type AnthropicPostV1MessagesStatus200 = {
    * This is `null` when the `stop_reason` has no additional detail to report.
    * @default null
    */
-  stop_details: RefusalStopDetails | null
+  stop_details: StopDetails | null
   /**
    * @description Billing and rate-limit usage.
    *
@@ -11894,7 +12569,7 @@ export type AnthropicPostV1MessagesBody = {
    *
    * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
    */
-  model: Model9B4054F0
+  model: Model34A63808
   /**
    * @description Input messages.
    *
@@ -11970,7 +12645,7 @@ export type AnthropicPostV1MessagesBody = {
   /**
    * @description The maximum number of tokens to generate before stopping.
    *
-   * Note that our models may stop _before_ reaching this maximum. This parameter only specifies the absolute maximum number of tokens to generate.
+   * Note that our models may stop _before_ reaching this maximum. The limit applies to each call to the requested model. A request that uses server tools can call the model more than once, so `usage.output_tokens` can exceed `max_tokens`.
    *
    * Set to `0` to populate the [prompt cache](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#pre-warming-the-cache) without generating a response.
    *
@@ -12000,7 +12675,7 @@ export type AnthropicPostV1MessagesBody = {
   /**
    * @description The inference speed mode for this request. `"fast"` enables high output-tokens-per-second inference.
    *
-   * Some models require the `fast-mode-2026-02-01` beta header for any `speed` value. See [fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode) for which models.
+   * Some models require the `fast-mode-2026-02-01` beta header when `speed` is `"fast"`. See [fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode) for which models.
    */
   speed?: SpeedKey | null
   /**
@@ -12128,6 +12803,7 @@ export type AnthropicPostV1MessagesBody = {
     | WebFetchTool20260318
     | ToolSearchToolBM2520251119
     | ToolSearchToolRegex20251119
+    | WaitTool20261101
   )[]
 }
 
@@ -12234,7 +12910,7 @@ export type AnthropicPostV1MessagesCountTokensBody = {
    *
    * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
    */
-  model: Model1920F581
+  model: ModelBeb1E660
   /**
    * @description Configuration options for the model's output, such as the output format.
    * @type object | undefined
@@ -12243,7 +12919,7 @@ export type AnthropicPostV1MessagesCountTokensBody = {
   /**
    * @description The inference speed mode for this request. `"fast"` enables high output-tokens-per-second inference.
    *
-   * Some models require the `fast-mode-2026-02-01` beta header for any `speed` value. See [fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode) for which models.
+   * Some models require the `fast-mode-2026-02-01` beta header when `speed` is `"fast"`. See [fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode) for which models.
    */
   speed?: SpeedKey | null
   /**
@@ -12354,6 +13030,7 @@ export type AnthropicPostV1MessagesCountTokensBody = {
     | WebFetchTool20260318
     | ToolSearchToolBM2520251119
     | ToolSearchToolRegex20251119
+    | WaitTool20261101
   )[]
 }
 
@@ -12400,6 +13077,10 @@ export type AnthropicPostV1MessagesCountTokensBetaTrueStatus200 = {
  * @type object
  */
 export type AnthropicPostV1MessagesCountTokensBetaTrueBody = {
+  /**
+   * @description Declares which organization is billed when this body is sent to `/v1/messages`. Accepted here so that you can count the tokens of the exact body you will send, and otherwise ignored: counting tokens bills nobody, so no user profile is required.
+   */
+  billing_policy?: BetaBillingPolicy | null
   /**
    * @description Top-level cache control automatically applies a cache_control marker to the last cacheable block in the request.
    */
@@ -12482,23 +13163,25 @@ export type AnthropicPostV1MessagesCountTokensBetaTrueBody = {
    *
    * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
    */
-  model: Model5Aca743B
+  model: Model40C235Ff
   /**
    * @description Configuration options for the model's output, such as the output format.
    * @type object | undefined
    */
   output_config?: BetaOutputConfig
   /**
-   * @description Deprecated: Use `output_config.format` instead. See [structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
-   *
-   * A schema to specify Claude's output format in responses. This parameter will be removed in a future release.
+   * @description A schema to specify Claude's output format in responses. `output_config.format` replaces this parameter. See [structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
    * @deprecated
    */
   output_format?: BetaJsonOutputFormat | null
   /**
+   * @description Accepted here so that you can count the request that continues a paused turn. The request must match the paused request in the fields that this endpoint accepts. The block that the token stands for is counted. Counting does not use the token up.
+   */
+  resumption?: BetaResumptionParam | null
+  /**
    * @description The inference speed mode for this request. `"fast"` enables high output-tokens-per-second inference.
    *
-   * Some models require the `fast-mode-2026-02-01` beta header for any `speed` value. See [fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode) for which models.
+   * Some models require the `fast-mode-2026-02-01` beta header when `speed` is `"fast"`. See [fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode) for which models.
    */
   speed?: BetaSpeedKey | null
   /**
@@ -12616,6 +13299,7 @@ export type AnthropicPostV1MessagesCountTokensBetaTrueBody = {
     | BetaToolSearchToolBM2520251119
     | BetaToolSearchToolRegex20251119
     | BetaMCPToolset
+    | BetaWaitTool20261101
   )[]
 }
 
@@ -12641,7 +13325,7 @@ export type AnthropicPostV1MessagesBetaTrueHeaders = {
 }
 
 /**
- * @example {"content":[{"citations":null,"text":"Hi! My name is Claude.","type":"text"}],"diagnostics":null,"id":"msg_013Zva2CMHLNnXjNJJKqJ2EF","model":"claude-opus-5-5","role":"assistant","stop_details":null,"stop_reason":"end_turn","stop_sequence":null,"type":"message","usage":{"input_tokens":2095,"output_tokens":503,"speed":"standard"}}
+ * @example {"content":[{"citations":null,"text":"Hi! My name is Claude.","type":"text"}],"diagnostics":null,"id":"msg_013Zva2CMHLNnXjNJJKqJ2EF","input_transformations":[],"model":"claude-opus-5-5","role":"assistant","stop_details":null,"stop_reason":"end_turn","stop_sequence":null,"type":"message","usage":{"input_tokens":2095,"output_tokens":503,"speed":"standard"}}
  * @type object
  */
 export type AnthropicPostV1MessagesBetaTrueStatus200 = {
@@ -12700,24 +13384,30 @@ export type AnthropicPostV1MessagesBetaTrueStatus200 = {
    */
   content: BetaContentBlock[]
   /**
+   * @description The block that was left out of `content` because the response stopped before the block finished. `[]` when no block was left out or the block is not shown, and in `message_start`: a streaming client builds the list from the block that closes with `incomplete: true`. Do not send an item back in a request.
+   * @type array | undefined
+   */
+  incomplete_content?: BetaIncompleteContentBlock[]
+  /**
    * @description The model that will complete your prompt.
    *
    * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
    */
-  model: ModelD5B6C4D5
+  model: Model19071974
   /**
-   * @description The reason that we stopped.
+   * @description The reason the response stopped.
    *
-   * This may be one the following values:
-   * * `"end_turn"`: the model reached a natural stopping point
-   * * `"max_tokens"`: we exceeded the requested `max_tokens` or the model's maximum
-   * * `"stop_sequence"`: one of your provided custom `stop_sequences` was generated
-   * * `"tool_use"`: the model invoked one or more tools
-   * * `"pause_turn"`: we paused a long-running turn. You may provide the response back as-is in a subsequent request to let the model continue.
-   * * `"refusal"`: when streaming classifiers intervene to handle potential policy violations
-   * * `"model_context_window_exceeded"`: we exceeded the model's context window
+   * Possible values:
+   * * `"end_turn"`: The model reached a natural stopping point.
+   * * `"max_tokens"`: The response reached your `max_tokens` limit or the model's maximum.
+   * * `"stop_sequence"`: The model generated one of your `stop_sequences`.
+   * * `"tool_use"`: The model called one or more tools.
+   * * `"pause_turn"`: The API paused a long-running turn. To continue, send the response back as-is in another request.
+   * * `"refusal"`: Streaming classifiers intervened to handle a possible policy violation.
+   * * `"model_context_window_exceeded"`: The model reached its context window limit.
+   * * `"schema_enforcement_failed"`: The model's output didn't match the schema of your output format or strict tool. Discard the response, and don't run its tool calls.
    *
-   * In non-streaming mode this value is always non-null. In streaming mode, it is null in the `message_start` event and non-null otherwise.
+   * This value is null only in the `message_start` event of a streaming response.
    */
   stop_reason: BetaStopReasonKey | null
   /**
@@ -12733,7 +13423,7 @@ export type AnthropicPostV1MessagesBetaTrueStatus200 = {
    * This is `null` when the `stop_reason` has no additional detail to report.
    * @default null
    */
-  stop_details: BetaRefusalStopDetails | null
+  stop_details: BetaStopDetails | null
   /**
    * @description Billing and rate-limit usage.
    *
@@ -12814,7 +13504,7 @@ export type AnthropicPostV1MessagesBetaTrueBody = {
    *
    * See [models](https://docs.anthropic.com/en/docs/models-overview) for additional details and options.
    */
-  model: Model7E79E482
+  model: Model00Eae134
   /**
    * @description Input messages.
    *
@@ -12866,7 +13556,13 @@ export type AnthropicPostV1MessagesBetaTrueBody = {
    * There is a limit of 100,000 messages in a single request.
    * @type array
    */
-  messages: BetaInputMessageUnionD0Ecd1D1[]
+  messages: BetaInputMessageUnion2577C625[]
+  /**
+   * @description Declares which organization is billed for this request. `{"type": "billing_policy", "bill_to": "user_profile"}` bills the customer behind the user profile named in the `anthropic-user-profile-id` header, instead of your organization. If that customer has not linked an Anthropic organization to the profile, or has not allowed your organization to bill it, the request is rejected rather than billed to you. Omit the field, or send `"bill_to": "self"` (the default), to be billed as usual.
+   *
+   * Message Batches does not currently support billing the customer behind a user profile. In a batch, omit the field or send `"bill_to": "self"`. A request in a batch that sets `"bill_to": "user_profile"` gets an `errored` result with an `invalid_request_error`, nobody is billed for it, and the batch's other requests run as usual.
+   */
+  billing_policy?: BetaBillingPolicy | null
   /**
    * @description Top-level cache control automatically applies a cache_control marker to the last cacheable block in the request.
    */
@@ -12929,7 +13625,7 @@ export type AnthropicPostV1MessagesBetaTrueBody = {
   /**
    * @description The maximum number of tokens to generate before stopping.
    *
-   * Note that our models may stop _before_ reaching this maximum. This parameter only specifies the absolute maximum number of tokens to generate.
+   * Note that our models may stop _before_ reaching this maximum. The limit applies to each call to the requested model. A request that uses server tools can call the model more than once, so `usage.output_tokens` can exceed `max_tokens`.
    *
    * Set to `0` to populate the [prompt cache](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#pre-warming-the-cache) without generating a response.
    *
@@ -12955,12 +13651,18 @@ export type AnthropicPostV1MessagesBetaTrueBody = {
    */
   output_config?: BetaOutputConfig
   /**
-   * @description Deprecated: Use `output_config.format` instead. See [structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
-   *
-   * A schema to specify Claude's output format in responses. This parameter will be removed in a future release.
+   * @description A schema to specify Claude's output format in responses. `output_config.format` replaces this parameter. See [structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
    * @deprecated
    */
   output_format?: BetaJsonOutputFormat | null
+  /**
+   * @description With `{"type": "enabled"}`, a response that stops at `max_tokens`, the server timeout, `pause_turn` or a refusal leaves any incomplete block out of `content`, and `stop_details.resumption` says whether a token continues the turn. After a refusal, the token is for another model. `{"type": "disabled"}`, the default, returns no token.
+   */
+  resumption?: BetaResumptionParam | null
+  /**
+   * @description How many minutes the server works on the request: an integer from 15 to 60. The default is 60. The value is an upper bound and is not precise. A request that is still running at the timeout ends in a `timeout_error`. With `resumption` enabled, it ends with `stop_reason: "server_timeout"` instead, unless it has no new output or the server cannot stop it cleanly. A client that enables `resumption` can set its own timeout to the same value.
+   */
+  server_timeout_minutes?: number | null
   /**
    * @description Determines whether to use priority capacity (if available) or standard capacity for this request.
    *
@@ -12971,7 +13673,7 @@ export type AnthropicPostV1MessagesBetaTrueBody = {
   /**
    * @description The inference speed mode for this request. `"fast"` enables high output-tokens-per-second inference.
    *
-   * Some models require the `fast-mode-2026-02-01` beta header for any `speed` value. See [fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode) for which models.
+   * Some models require the `fast-mode-2026-02-01` beta header when `speed` is `"fast"`. See [fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode) for which models.
    */
   speed?: BetaSpeedKey | null
   /**
@@ -13090,7 +13792,7 @@ export type AnthropicPostV1MessagesBetaTrueBody = {
    * @example {"description":"Get the current weather in a given location","input_schema":{"properties":{"location":{"description":"The city and state, e.g. San Francisco, CA","type":"string"},"unit":{"description":"Unit for the output - one of (celsius, fahrenheit)","type":"string"}},"required":["location"],"type":"object"},"name":"get_weather"}
    * @type array | undefined
    */
-  tools?: BetaToolUnionE2807188[]
+  tools?: BetaToolUnion8Ef2553E[]
 }
 
 export type AnthropicPostV1MessagesBetaTrueOptions = {

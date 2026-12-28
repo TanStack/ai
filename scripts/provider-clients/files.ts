@@ -88,23 +88,21 @@ export function diffFiles(
 /**
  * Parses an OpenAPI document and drops `format: byte`. Kubb types it as
  * `Blob`, but OpenAPI defines it as a base64 string, which is what the APIs
- * take in JSON.
+ * take in JSON. The OpenAI SDK sends numeric seeds. Kubb turns int64
+ * into bigint, which JSON.stringify cannot encode.
  */
 export function parseDoc(text: string): OpenApiDoc {
-  return JSON.parse(text, (_key, value: unknown) => {
-    if (!isByteString(value)) return value
+  return JSON.parse(text, (key, value: unknown) => {
+    if (typeof value !== 'object' || value === null || !('format' in value))
+      return value
+    if (
+      value.format !== 'byte' &&
+      !(key === 'seed' && value.format === 'int64')
+    )
+      return value
     const { format: _format, ...rest } = value
     return rest
   })
-}
-
-function isByteString(value: unknown): value is { format: 'byte' } {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'format' in value &&
-    value.format === 'byte'
-  )
 }
 
 interface OpenApiDoc {

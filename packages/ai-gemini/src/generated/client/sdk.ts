@@ -8,6 +8,8 @@ import type {
   GeminiPostV1BetaDynamicDynamicidGeneratecontentResponses,
   GeminiPostV1BetaDynamicDynamicidStreamgeneratecontentOptions,
   GeminiPostV1BetaDynamicDynamicidStreamgeneratecontentResponses,
+  GeminiPostV1BetaInteractionsOptions,
+  GeminiPostV1BetaInteractionsResponses,
   GeminiPostV1BetaModelsModelsidBatchembedcontentsOptions,
   GeminiPostV1BetaModelsModelsidBatchembedcontentsResponses,
   GeminiPostV1BetaModelsModelsidBatchembedtextOptions,
@@ -677,5 +679,27 @@ export function geminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontent<
       GeminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentResponses,
       ThrowOnError
     >
+  >
+}
+
+/**
+ * {@link /v1beta/interactions}
+ */
+export function geminiPostV1BetaInteractions<
+  ThrowOnError extends boolean = true,
+>(
+  options: Options<GeminiPostV1BetaInteractionsOptions, ThrowOnError>,
+): Promise<RequestResult<GeminiPostV1BetaInteractionsResponses, ThrowOnError>> {
+  const { client: request = client, ...config } = options
+
+  return request({
+    method: 'POST',
+    url: '/v1beta/interactions',
+    security: [{ type: 'apiKey', name: 'key', in: 'query' }],
+    contentType: { request: 'application/json' },
+    ...config,
+    throwOnError: config.throwOnError ?? true,
+  }) as Promise<
+    RequestResult<GeminiPostV1BetaInteractionsResponses, ThrowOnError>
   >
 }

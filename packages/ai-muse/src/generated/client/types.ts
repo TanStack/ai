@@ -905,12 +905,12 @@ export type ImageObject = {
    */
   b64_json?: string
   /**
-   * @description Image URL.
+   * @description Image URL, when the request asked for url and the model supports it.
    * @type string | undefined
    */
   url?: string
   /**
-   * @description Revised prompt used for the image.
+   * @description Revised prompt used for the image. Not every model returns it.
    * @type string | undefined
    */
   revised_prompt?: string
@@ -940,7 +940,7 @@ export type ImageEditCompletedEvent = {
    */
   output_index: bigint
   /**
-   * @description Requested image shape as width x height. The values set the aspect ratio; the image is produced at the generator's own resolution, so the returned pixel dimensions will not necessarily match the numbers supplied.
+   * @description Rendered size of this image as width x height in pixels (for example, '1024x1024'). Absent if the size is not known.
    * @type string | undefined
    */
   size?: string
@@ -983,7 +983,7 @@ export type ImageEditPartialImageEvent = {
    */
   created_at: number
   /**
-   * @description Requested image shape as width x height. The values set the aspect ratio; the image is produced at the generator's own resolution, so the returned pixel dimensions will not necessarily match the numbers supplied.
+   * @description Size of the partial image as width x height in pixels. Absent if the size is not known.
    * @type string | undefined
    */
   size?: string
@@ -1033,7 +1033,7 @@ export type ImageGenCompletedEvent = {
    */
   output_index: bigint
   /**
-   * @description Requested image shape as width x height. The values set the aspect ratio; the image is produced at the generator's own resolution, so the returned pixel dimensions will not necessarily match the numbers supplied.
+   * @description Rendered size of this image as width x height in pixels (for example, '1024x1024'). Absent if the size is not known.
    * @type string | undefined
    */
   size?: string
@@ -1076,7 +1076,7 @@ export type ImageGenPartialImageEvent = {
    */
   created_at: number
   /**
-   * @description Requested image shape as width x height. The values set the aspect ratio; the image is produced at the generator's own resolution, so the returned pixel dimensions will not necessarily match the numbers supplied.
+   * @description Size of the partial image as width x height in pixels. Absent if the size is not known.
    * @type string | undefined
    */
   size?: string
@@ -1123,6 +1123,58 @@ export type AnthropicCacheControlEphemeralParam = {
 
 export type AnthropicCitationsConfigParam = {
   enabled?: 'false'
+}
+
+export type AnthropicCodeExecutionOutputBlock = {
+  type: 'code_execution_output'
+  /**
+   * @description Container file ID. Download the file with GET /v1/containers/{container_id}/files/{file_id}/content, using the container_id from the matching server_tool_use input. The ID names a path in the container, so a later execution can change or delete the file. The file expires with its container. The download still applies its size and content checks, so a listed file can be refused.
+   * @type string
+   */
+  file_id: string
+}
+
+export type AnthropicCodeExecutionResultBlock = {
+  type: 'code_execution_result'
+  stdout: string
+  stderr: string
+  /**
+   * @description
+   * Format: `int32`
+   * @type integer
+   */
+  return_code: number
+  content: AnthropicCodeExecutionOutputBlock[]
+}
+
+export const anthropicCodeExecutionToolResultErrorErrorCodeEnum = {
+  invalid_tool_input: 'invalid_tool_input',
+  unavailable: 'unavailable',
+  too_many_requests: 'too_many_requests',
+  execution_time_exceeded: 'execution_time_exceeded',
+} as const
+
+export type AnthropicCodeExecutionToolResultErrorErrorCodeEnumKey =
+  (typeof anthropicCodeExecutionToolResultErrorErrorCodeEnum)[keyof typeof anthropicCodeExecutionToolResultErrorErrorCodeEnum]
+
+export type AnthropicCodeExecutionToolResultError = {
+  type: 'code_execution_tool_result_error'
+  error_code: AnthropicCodeExecutionToolResultErrorErrorCodeEnumKey
+}
+
+export type AnthropicCodeExecutionToolResultContent =
+  | AnthropicCodeExecutionResultBlock
+  | AnthropicCodeExecutionToolResultError
+
+export type AnthropicCodeExecutionToolResultBlockParam = {
+  type: 'code_execution_tool_result'
+  /**
+   * @description Identifier of the corresponding server tool use block.
+   * @type string
+   */
+  tool_use_id: string
+  content: AnthropicCodeExecutionToolResultContent
+  cache_control?: AnthropicCacheControlEphemeralParam
 }
 
 export type AnthropicTextBlockParam = {
@@ -1293,11 +1345,15 @@ export type AnthropicToolResultBlockParam = {
 }
 
 export type AnthropicServerToolUseInputParam = {
+  code?: unknown
+  input?: unknown
   /**
    * @description The search query.
    * @type unknown | undefined
    */
   query?: unknown
+  container_id?: unknown
+  outputs?: unknown
 }
 
 export type AnthropicServerToolCallerParam = {
@@ -1306,6 +1362,7 @@ export type AnthropicServerToolCallerParam = {
 
 export const anthropicServerToolUseBlockParamNameEnum = {
   web_search: 'web_search',
+  code_execution: 'code_execution',
   tool_search: 'tool_search',
 } as const
 
@@ -1354,6 +1411,7 @@ export type AnthropicContentBlockParam =
   | AnthropicToolUseBlockParam
   | AnthropicToolResultBlockParam
   | AnthropicServerToolUseBlockParam
+  | AnthropicCodeExecutionToolResultBlockParam
   | AnthropicThinkingBlockParam
   | AnthropicRedactedThinkingBlockParam
 
@@ -1621,6 +1679,39 @@ export type UrlCitationBody = {
   title: string
 }
 
+export type ContainerFileCitationBody = {
+  /**
+   * @description The type of the container file citation. Always container_file_citation. (default: container_file_citation)
+   * @type string
+   */
+  type: 'container_file_citation'
+  /**
+   * @description The ID of the container file.
+   * @type string
+   */
+  container_id: string
+  /**
+   * @description The ID of the file.
+   * @type string
+   */
+  file_id: string
+  /**
+   * @description The index of the first character of the container file citation in the message.
+   * @type integer
+   */
+  start_index: number
+  /**
+   * @description The index of the last character of the container file citation in the message.
+   * @type integer
+   */
+  end_index: number
+  /**
+   * @description The filename of the container file cited.
+   * @type string
+   */
+  filename: string
+}
+
 export type FilePath = {
   /**
    * @description Annotation type; always file_path.
@@ -1639,7 +1730,24 @@ export type FilePath = {
   index: number
 }
 
-export type Annotation = FileCitationBody | UrlCitationBody | FilePath
+export type Annotation =
+  | FileCitationBody
+  | UrlCitationBody
+  | ContainerFileCitationBody
+  | FilePath
+
+export type AutoCodeInterpreterToolParam = {
+  /**
+   * @description Always auto. (default: auto)
+   * @type string
+   */
+  type: 'auto'
+  /**
+   * @description IDs of uploaded files to make available to your code. When you create a response or count its input tokens, you can pass up to 16 IDs. (maxItems: 50)
+   * @type array | undefined
+   */
+  file_ids?: string[]
+}
 
 export const clickButtonType = {
   left: 'left',
@@ -1673,6 +1781,86 @@ export type ClickParam = {
    * @type integer
    */
   y: number
+}
+
+export type CodeInterpreterOutputImage = {
+  /**
+   * @description The type of the output. Always image. (default: image)
+   * @type string
+   */
+  type: 'image'
+  /**
+   * @description The URL of the image output from the code interpreter.
+   * @type string
+   */
+  url: string
+}
+
+export type CodeInterpreterOutputLogs = {
+  /**
+   * @description The type of the output. Always logs. (default: logs)
+   * @type string
+   */
+  type: 'logs'
+  /**
+   * @description The logs output from the code interpreter.
+   * @type string
+   */
+  logs: string
+}
+
+export type CodeInterpreterTool = {
+  /**
+   * @description The type of the code interpreter tool. Always code_interpreter.
+   * @type string
+   */
+  type: 'code_interpreter'
+  /**
+   * @description The code interpreter container. Can be a container ID or an object that specifies uploaded file IDs to make available to your code.
+   */
+  container: string | AutoCodeInterpreterToolParam
+}
+
+export const codeInterpreterToolCallStatusEnum = {
+  in_progress: 'in_progress',
+  completed: 'completed',
+  incomplete: 'incomplete',
+  interpreting: 'interpreting',
+  failed: 'failed',
+} as const
+
+export type CodeInterpreterToolCallStatusEnumKey =
+  (typeof codeInterpreterToolCallStatusEnum)[keyof typeof codeInterpreterToolCallStatusEnum]
+
+export type CodeInterpreterToolCall = {
+  /**
+   * @description The type of the code interpreter tool call. Always code_interpreter_call. (default: code_interpreter_call)
+   * @type string
+   */
+  type: 'code_interpreter_call'
+  /**
+   * @description The unique ID of the code interpreter tool call.
+   * @type string
+   */
+  id: string
+  /**
+   * @description The status of the code interpreter tool call. Valid values are in_progress, completed, incomplete, interpreting, and failed.
+   * @type string
+   */
+  status: CodeInterpreterToolCallStatusEnumKey
+  /**
+   * @description The ID of the container used to run the code.
+   * @type string
+   */
+  container_id: string
+  /**
+   * @description The code to run, or null if not available.
+   */
+  code: string | null
+  /**
+   * @description Returned only when the create request includes code_interpreter_call.outputs in include. For a stored Model API response, also pass include=code_interpreter_call.outputs when you retrieve it.
+   */
+  outputs: CodeInterpreterOutputLogs[] | CodeInterpreterOutputImage | null
 }
 
 export type DoubleClickAction = {
@@ -2393,6 +2581,7 @@ export const includeEnum = {
   'message.input_image.image_url': 'message.input_image.image_url',
   'computer_call_output.output.image_url':
     'computer_call_output.output.image_url',
+  'code_interpreter_call.outputs': 'code_interpreter_call.outputs',
   'reasoning.encrypted_content': 'reasoning.encrypted_content',
   'message.output_text.logprobs': 'message.output_text.logprobs',
 } as const
@@ -2708,6 +2897,7 @@ export type Tool =
   | FunctionTool
   | ComputerTool
   | WebSearchTool
+  | CodeInterpreterTool
   | ToolSearchToolParam
 
 export type ToolSearchOutputItemParam = {
@@ -2818,6 +3008,7 @@ export type Item =
   | ToolSearchCallItemParam
   | ToolSearchOutputItemParam
   | ReasoningItemParam
+  | CodeInterpreterToolCall
 
 export type ItemReferenceParam = {
   /**
@@ -3185,6 +3376,7 @@ export type OutputItem =
   | ReasoningItem
   | ToolSearchCall
   | ToolSearchOutput
+  | CodeInterpreterToolCall
 
 export type ResponseError = object | null
 
@@ -3397,6 +3589,131 @@ export type Response = {
    * @description Upper bound on the number of tokens generated for the response, counting both visible output and reasoning tokens.
    */
   max_output_tokens?: number | null
+}
+
+export type ResponseCodeInterpreterCallCodeDeltaEvent = {
+  /**
+   * @description The type of the event. Always response.code_interpreter_call_code.delta.
+   * @type string
+   */
+  type: 'response.code_interpreter_call_code.delta'
+  /**
+   * @description The index of the output item in the response for which the code is being streamed.
+   * @type integer
+   */
+  output_index: number
+  /**
+   * @description The unique identifier of the code interpreter tool call item.
+   * @type string
+   */
+  item_id: string
+  /**
+   * @description The partial code snippet being streamed by the code interpreter.
+   * @type string
+   */
+  delta: string
+  /**
+   * @description The sequence number of this event, used to order streaming events.
+   * @type integer
+   */
+  sequence_number: number
+}
+
+export type ResponseCodeInterpreterCallCodeDoneEvent = {
+  /**
+   * @description The type of the event. Always response.code_interpreter_call_code.done.
+   * @type string
+   */
+  type: 'response.code_interpreter_call_code.done'
+  /**
+   * @description The index of the output item in the response for which the code is finalized.
+   * @type integer
+   */
+  output_index: number
+  /**
+   * @description The unique identifier of the code interpreter tool call item.
+   * @type string
+   */
+  item_id: string
+  /**
+   * @description The final code snippet output by the code interpreter.
+   * @type string
+   */
+  code: string
+  /**
+   * @description The sequence number of this event, used to order streaming events.
+   * @type integer
+   */
+  sequence_number: number
+}
+
+export type ResponseCodeInterpreterCallCompletedEvent = {
+  /**
+   * @description The type of the event. Always response.code_interpreter_call.completed.
+   * @type string
+   */
+  type: 'response.code_interpreter_call.completed'
+  /**
+   * @description The index of the output item in the response for which the code interpreter call is completed.
+   * @type integer
+   */
+  output_index: number
+  /**
+   * @description The unique identifier of the code interpreter tool call item.
+   * @type string
+   */
+  item_id: string
+  /**
+   * @description The sequence number of this event, used to order streaming events.
+   * @type integer
+   */
+  sequence_number: number
+}
+
+export type ResponseCodeInterpreterCallInProgressEvent = {
+  /**
+   * @description The type of the event. Always response.code_interpreter_call.in_progress.
+   * @type string
+   */
+  type: 'response.code_interpreter_call.in_progress'
+  /**
+   * @description The index of the output item in the response for which the code interpreter call is in progress.
+   * @type integer
+   */
+  output_index: number
+  /**
+   * @description The unique identifier of the code interpreter tool call item.
+   * @type string
+   */
+  item_id: string
+  /**
+   * @description The sequence number of this event, used to order streaming events.
+   * @type integer
+   */
+  sequence_number: number
+}
+
+export type ResponseCodeInterpreterCallInterpretingEvent = {
+  /**
+   * @description The type of the event. Always response.code_interpreter_call.interpreting.
+   * @type string
+   */
+  type: 'response.code_interpreter_call.interpreting'
+  /**
+   * @description The index of the output item in the response for which the code interpreter is interpreting code.
+   * @type integer
+   */
+  output_index: number
+  /**
+   * @description The unique identifier of the code interpreter tool call item.
+   * @type string
+   */
+  item_id: string
+  /**
+   * @description The sequence number of this event, used to order streaming events.
+   * @type integer
+   */
+  sequence_number: number
 }
 
 export type ResponseCompletedEvent = {
@@ -4607,6 +4924,11 @@ export type MetaPostV1ImagesEditsStatus200Json = {
    * @type object | undefined
    */
   usage?: ImageGenUsage
+  /**
+   * @description Rendered size of the images as width x height in pixels (for example, '1536x1024'). Absent if the images have different sizes, or if the size is not known, for example with response_format: url.
+   * @type string | undefined
+   */
+  size?: string
 }
 
 export type MetaPostV1ImagesEditsStatus200EventStream =
@@ -4651,14 +4973,14 @@ export type MetaPostV1ImagesEditsRequestReasoningStrengthEnumKey =
 
 export type MetaPostV1ImagesEditsBody = {
   /**
-   * @description Image to edit. PNG format.
+   * @description Image to edit. Send up to 10 images as repeated image fields or as image[0], image[1], and so on, but not both. Supported formats are JPEG, PNG, GIF, WebP and ICO, each up to 50,000,000 bytes, and a declared content type must match the file. Otherwise the request returns 400 naming the field.
    *
    * Format: `binary`
    * @type string | undefined
    */
   image?: Blob
   /**
-   * @description Text description of the edits to apply.
+   * @description Text description of the edits to apply. A prompt that is empty or only whitespace returns 400 naming prompt. On models that support image references, @Image1, @Image2, ... in the prompt name the request images in order, counted from 1. A tag for an image the request does not have, or a prompt that would give the model more than 10 images (each mention counts, and so does each image that no tag names), returns 400 naming prompt.
    * @type string
    */
   prompt: string
@@ -4668,7 +4990,7 @@ export type MetaPostV1ImagesEditsBody = {
    */
   model: MetaPostV1ImagesEditsRequestModelEnumKey
   /**
-   * @description Number of edited images to generate. Range: 1-10. Defaults to 1. (minimum: 1, maximum: 10, default: 1)
+   * @description Number of edited images to generate, from 1 to 10. Defaults to 1. A value outside that range returns 400 naming n. (minimum: 1, maximum: 10, default: 1)
    * @minimum 1
    * @maximum 10
    * @default 1
@@ -4676,41 +4998,44 @@ export type MetaPostV1ImagesEditsBody = {
    */
   n?: number
   /**
-   * @description Requested image shape as width x height (e.g., '1024x1024'). The values set the aspect ratio; the image is produced at the generator's own resolution, so the returned pixel dimensions will not necessarily match the numbers supplied.
+   * @description Requested image size as width x height in pixels (for example, 1024x1024), or auto. Some models, including muse-image-2.0, return exactly the size you ask for. When the size is outside their limits, they return 400 naming size, with the closest size they support. Other models use only the aspect ratio and render at their own resolution. The response size gives the rendered size.
    * @type string | undefined
    */
   size?: string
   /**
-   * @description Format for the edited images. One of url or b64_json. Default: b64_json. (default: b64_json)
+   * @description Format for the edited images. One of url or b64_json. Defaults to b64_json. muse-image-1.0 supports both. muse-image-2.0 returns only b64_json: url returns 400 (code: unsupported_parameter, param: response_format). (default: b64_json)
    * @type string | undefined
    */
   response_format?: MetaPostV1ImagesEditsRequestResponseFormatEnumKey
   /**
-   * @description How much reasoning the image generator applies before producing the edited image. One of low or high. low returns after a single generation pass (no self-refinement); high (the default) lets the generator iteratively refine. (default: high)
+   * @description How much the model reasons before it produces the edited image. One of low or high. high usually gives better results and takes longer. low is faster and costs less. Omit it to keep the model's default. A model that sets its own reasoning returns 400 naming reasoning_strength, so omit the field there. (default: high)
    * @type string | undefined
    */
   reasoning_strength?: MetaPostV1ImagesEditsRequestReasoningStrengthEnumKey
   /**
-   * @description Moderation level for the safety pipeline. One of auto or low. Enabled per model: on models where it is not enabled, any moderation value returns 400 (code: unsupported_parameter, param: moderation); omitting moderation is always valid. On enabled models, unknown or empty values return 400.
+   * @description Moderation level for the safety checks. One of auto or low. Enabled per model, and not enabled on muse-image-1.0: on a model where it is not enabled, any moderation value returns 400 (code: unsupported_parameter, param: moderation); omitting moderation is always valid. On enabled models, unknown or empty values return 400.
    * @type string | undefined
    */
   moderation?: string
   /**
-   * @description If true, streams the response as server-sent events. Defaults to false. (default: false)
+   * @description If true, streams the response as server-sent events. Defaults to false. Supported on muse-image-1.0. On muse-image-2.0, stream: true returns 400 (code: unsupported_parameter, param: stream). (default: false)
    * @default false
    * @type boolean | undefined
    */
   stream?: boolean
   /**
-   * @description Number of partial images to generate during streaming. Range: 0-3. Accepted but ignored. (minimum: 0, maximum: 3, default: 0)
-   * @minimum 0
-   * @maximum 3
-   * @default 0
-   * @type integer | undefined
+   * @description Deprecated: use safety_identifier instead. This parameter remains accepted for backward compatibility and is used when safety_identifier is omitted, null, or empty.
+   * @type string | undefined
    */
-  partial_images?: number
+  user?: string
   /**
-   * @description Per-tool controls for the image generator's planner. Omit to keep the default (all tools available).
+   * @description A stable identifier that helps detect users who may be violating usage policies. Use a string that uniquely identifies each user, up to 64 characters; hash a username or email so you do not send identifying information. (maxLength: 64)
+   * @maxLength 64
+   * @type string | undefined
+   */
+  safety_identifier?: string
+  /**
+   * @description Per-tool controls for the image generator's planner. Omit to keep the model's default. Supported on muse-image-1.0. On muse-image-2.0, setting any field to true returns 400 (code: unsupported_parameter, param: tool_enablement). false is accepted and changes nothing.
    * @type object | undefined
    */
   tool_enablement?: ImageToolEnablement
@@ -4766,6 +5091,11 @@ export type MetaPostV1ImagesGenerationsStatus200Json = {
    * @type object | undefined
    */
   usage?: ImageGenUsage
+  /**
+   * @description Rendered size of the images as width x height in pixels (for example, '1536x1024'). Absent if the images have different sizes, or if the size is not known, for example with response_format: url.
+   * @type string | undefined
+   */
+  size?: string
 }
 
 export type MetaPostV1ImagesGenerationsStatus200EventStream =
@@ -4815,12 +5145,12 @@ export type MetaPostV1ImagesGenerationsBody = {
    */
   model: MetaPostV1ImagesGenerationsRequestModelEnumKey
   /**
-   * @description Text description of the images to generate.
+   * @description Text description of the images to generate. A prompt that is empty or only whitespace returns 400 naming prompt.
    * @type string
    */
   prompt: string
   /**
-   * @description Number of images to generate. Range: 1-10. Defaults to 1. (minimum: 1, maximum: 10, default: 1)
+   * @description Number of images to generate, from 1 to 10. Defaults to 1. A value outside that range returns 400 naming n. (minimum: 1, maximum: 10, default: 1)
    * @minimum 1
    * @maximum 10
    * @default 1
@@ -4828,50 +5158,56 @@ export type MetaPostV1ImagesGenerationsBody = {
    */
   n?: number
   /**
-   * @description Requested image shape as width x height (e.g., '1024x1024'). The value is converted into an aspect ratio only; the image is produced at the generator's own fixed output resolution, so the returned pixel dimensions stay constant regardless of the numbers supplied — only the aspect ratio changes.
+   * @description Requested image size as width x height in pixels (for example, 1024x1024), or auto. Some models, including muse-image-2.0, return exactly the size you ask for. When the size is outside their limits, they return 400 naming size, with the closest size they support. Other models use only the aspect ratio and render at their own resolution. The response size gives the rendered size.
    * @type string | undefined
    */
   size?: string
   /**
-   * @description Format for returned images. One of: url, b64_json. Defaults to b64_json. (default: b64_json)
+   * @description Format for the returned images. One of url or b64_json. Defaults to b64_json. muse-image-1.0 supports both. muse-image-2.0 returns only b64_json: url returns 400 (code: unsupported_parameter, param: response_format). (default: b64_json)
    * @type string | undefined
    */
   response_format?: MetaPostV1ImagesGenerationsRequestResponseFormatEnumKey
   /**
-   * @description Moderation level for the safety pipeline. One of auto or low. Enabled per model: on models where it is not enabled, any moderation value returns 400 (code: unsupported_parameter, param: moderation); omitting moderation is always valid. On enabled models, unknown or empty values return 400.
+   * @description Moderation level for the safety checks. One of auto or low. Enabled per model, and not enabled on muse-image-1.0: on a model where it is not enabled, any moderation value returns 400 (code: unsupported_parameter, param: moderation); omitting moderation is always valid. On enabled models, unknown or empty values return 400.
    * @type string | undefined
    */
   moderation?: string
   /**
-   * @description Requested file type for the generated images. One of png, jpeg, or webp. Defaults to webp when omitted; any other value is rejected.
+   * @description Requested file type for the generated images. One of png, jpeg (or jpg), or webp, in any case. Defaults to webp. Any other value returns 400 naming output_format.
    * @type string | undefined
    */
   output_format?: string
   /**
-   * @description How much reasoning the image generator applies before producing the image. One of low or high. low returns after a single generation pass (no self-refinement); high (the default) lets the generator iteratively refine. (default: high)
+   * @description How much the model reasons before it produces the image. One of low or high. high usually gives better results and takes longer. low is faster and costs less. Omit it to keep the model's default. A model that sets its own reasoning returns 400 naming reasoning_strength, so omit the field there. (default: high)
    * @type string | undefined
    */
   reasoning_strength?: MetaPostV1ImagesGenerationsRequestReasoningStrengthEnumKey
   /**
-   * @description Sampling temperature for the model's planning step (prompt writing and refinement), between 0 and 2. It does not change how the image itself is sampled. Omit it to keep the model default. (minimum: 0, maximum: 2)
+   * @description Sampling temperature for the model's planning step, between 0 and 2. It does not change how the image itself is sampled. Omit it to keep the model default. Supported on muse-image-1.0. On muse-image-2.0, any value returns 400 (code: unsupported_parameter, param: temperature), so omit it there. (minimum: 0, maximum: 2)
    * @minimum 0
    * @maximum 2
    * @type number | undefined
    */
   temperature?: number
   /**
-   * @description A stable end-user identifier that helps detect and mitigate abuse. Use it on the images endpoints; on the Responses and Chat Completions endpoints, use safety_identifier instead.
+   * @description Deprecated: use safety_identifier instead. This parameter remains accepted for backward compatibility and is used when safety_identifier is omitted, null, or empty.
    * @type string | undefined
    */
   user?: string
   /**
-   * @description If true, streams the response as server-sent events. Defaults to false. (default: false)
+   * @description A stable identifier that helps detect users who may be violating usage policies. Use a string that uniquely identifies each user, up to 64 characters; hash a username or email so you do not send identifying information. (maxLength: 64)
+   * @maxLength 64
+   * @type string | undefined
+   */
+  safety_identifier?: string
+  /**
+   * @description If true, streams the response as server-sent events. Defaults to false. Supported on muse-image-1.0. On muse-image-2.0, stream: true returns 400 (code: unsupported_parameter, param: stream). (default: false)
    * @default false
    * @type boolean | undefined
    */
   stream?: boolean
   /**
-   * @description Per-tool controls for the image generator's planner. Omit to keep the default (all tools available).
+   * @description Per-tool controls for the image generator's planner. Omit to keep the model's default. Supported on muse-image-1.0. On muse-image-2.0, setting any field to true returns 400 (code: unsupported_parameter, param: tool_enablement). false is accepted and changes nothing.
    * @type object | undefined
    */
   tool_enablement?: ImageToolEnablement
@@ -4982,6 +5318,11 @@ export type MetaPostV1MessagesBody = {
   service_tier?: MetaPostV1MessagesRequestServiceTierEnumKey
   cache_control?: AnthropicCacheControlEphemeralParam
   output_config?: AnthropicOutputConfig
+  /**
+   * @description ID of a container from an earlier code execution tool call. Include an active code execution tool on this request. If the most recent replayed code execution call names a container, use the same ID.
+   * @type string | undefined
+   */
+  container?: string
   /**
    * @description (minimum: 1)
    * @minimum 1
@@ -5177,6 +5518,11 @@ export type MetaPostV1ResponsesStatus200Json = {
 }
 
 export type MetaPostV1ResponsesStatus200EventStream =
+  | ResponseCodeInterpreterCallCodeDeltaEvent
+  | ResponseCodeInterpreterCallCodeDoneEvent
+  | ResponseCodeInterpreterCallCompletedEvent
+  | ResponseCodeInterpreterCallInProgressEvent
+  | ResponseCodeInterpreterCallInterpretingEvent
   | ResponseCompletedEvent
   | ResponseContentPartAddedEvent
   | ResponseContentPartDoneEvent

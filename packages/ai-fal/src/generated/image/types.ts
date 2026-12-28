@@ -241,6 +241,695 @@ export type OutputAlibabaQwenImage3TextToImage = {
   seed: number
 }
 
+export type InputBaiduUnlimitedSvg = {
+  /**
+   * @description If True, the SVG is returned as a data URI instead of being uploaded.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Random seed, only used when temperature is above 0.
+   */
+  seed?: number | null
+  /**
+   * @description The image to convert to SVG.
+   * @example https://v3b.fal.media/files/b/0ab4a7f4/SmqaGzxEEmHwSkZgs6cOh_01_logo_neon_bolt.png
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Maximum number of SVG tokens to generate. Photos and paintings need most of the default; a cut-off output is closed off as valid SVG.
+   * @minimum 64
+   * @maximum 30720
+   * @default 30720
+   * @type integer | undefined
+   */
+  max_tokens?: number
+  /**
+   * @description Sampling temperature. 0.5 avoids repetition loops on photos and shaded art; use 0-0.3 for CAD, charts and diagrams that need exact geometry.
+   * @minimum 0
+   * @maximum 2
+   * @default 0.5
+   * @type number | undefined
+   */
+  temperature?: number
+}
+
+export type File7F5Be1C7 = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+}
+
+export type OutputBaiduUnlimitedSvg = {
+  /**
+   * @description The generated SVG file.
+   * @type object
+   */
+  image: File7F5Be1C7
+  /**
+   * @description The seed used for sampling.
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description Number of SVG tokens generated. Billing is per 1,000 tokens.
+   * @type integer
+   */
+  output_tokens: number
+}
+
+export type Box = {
+  /**
+   * @description Right edge as a fraction of the image width (0-1).
+   * @minimum 0
+   * @maximum 1
+   * @example 0.7
+   * @type number
+   */
+  x_max: number
+  /**
+   * @description Top edge as a fraction of the image height (0-1).
+   * @minimum 0
+   * @maximum 1
+   * @example 0.4
+   * @type number
+   */
+  y_min: number
+  /**
+   * @description Bottom edge as a fraction of the image height (0-1).
+   * @minimum 0
+   * @maximum 1
+   * @example 0.9
+   * @type number
+   */
+  y_max: number
+  /**
+   * @description Left edge as a fraction of the image width (0-1).
+   * @minimum 0
+   * @maximum 1
+   * @example 0.3
+   * @type number
+   */
+  x_min: number
+}
+
+export type EditBoundingBox = {
+  /**
+   * @description Short name for the object in this box, e.g. `dragon`. Write `<dragon>` in the prompt to tie the box to those words; a box the prompt doesn't name is added to the scene. Defaults to `obj_<n>`.
+   * @example dragon
+   */
+  label?: string | null
+  /**
+   * @description Where the object goes in the output image, as on text-to-image. Use instead of `source_box`/`target_box`.
+   */
+  box?: Box | null
+  /**
+   * @description What to draw in this box: the object and its look.
+   * @maxLength 500
+   * @example a large fluffy knitted dragon in terracotta and mustard yarn
+   * @type string
+   */
+  description: string
+  /**
+   * @description Where the object is in the reference image. Requires `source_image_index`.
+   */
+  source_box?: Box | null
+  /**
+   * @description 0-based index into `image_urls` of the reference the object comes from. Leave unset for a new object.
+   */
+  source_image_index?: number | null
+  /**
+   * @description Where the object goes in the output image. Leave unset to remove a referenced object; set both boxes to move or resize it.
+   */
+  target_box?: Box | null
+}
+
+export const inputBlackforestlabsFlux31EditImageAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '2:1': '2:1',
+  '16:9': '16:9',
+  '3:2': '3:2',
+  '7:5': '7:5',
+  '4:3': '4:3',
+  '5:4': '5:4',
+  '1:1': '1:1',
+  '4:5': '4:5',
+  '3:4': '3:4',
+  '5:7': '5:7',
+  '2:3': '2:3',
+  '9:16': '9:16',
+  '1:2': '1:2',
+} as const
+
+export type InputBlackforestlabsFlux31EditImageAspectRatioEnumKey =
+  (typeof inputBlackforestlabsFlux31EditImageAspectRatioEnum)[keyof typeof inputBlackforestlabsFlux31EditImageAspectRatioEnum]
+
+export const inputBlackforestlabsFlux31EditImageOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+} as const
+
+export type InputBlackforestlabsFlux31EditImageOutputFormatEnumKey =
+  (typeof inputBlackforestlabsFlux31EditImageOutputFormatEnum)[keyof typeof inputBlackforestlabsFlux31EditImageOutputFormatEnum]
+
+export const inputBlackforestlabsFlux31EditImageResolutionEnum = {
+  '1k': '1k',
+  '2k': '2k',
+  '4k': '4k',
+} as const
+
+export type InputBlackforestlabsFlux31EditImageResolutionEnumKey =
+  (typeof inputBlackforestlabsFlux31EditImageResolutionEnum)[keyof typeof inputBlackforestlabsFlux31EditImageResolutionEnum]
+
+export type InputBlackforestlabsFlux31EditImage = {
+  /**
+   * @description Reference image URLs or data URIs, in image 1 through image 10 order. Each must be at least 256 pixels per dimension. Oversized images are automatically downscaled to at most 4 megapixels while preserving aspect ratio. The first controls auto aspect ratio.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/flux2_pro_edit_input.png"]
+   * @type array
+   */
+  image_urls: string[]
+  /**
+   * @description The model version.
+   * @default 'latest'
+   * @type string | undefined
+   */
+  version?: 'latest'
+  /**
+   * @description Return the image as a data URI instead of storing it in request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Output aspect ratio. Auto uses the first reference image when editing.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBlackforestlabsFlux31EditImageAspectRatioEnumKey
+  /**
+   * @description Optional layout, with (0, 0) at the top-left of each image: keep, move, resize or remove objects from the references, or place new ones. Name boxes in the prompt by label, e.g. `<dragon>`.
+   */
+  bounding_boxes?: EditBoundingBox[] | null
+  /**
+   * @description Expand the prompt while preserving its intent and reference roles.
+   * @default false
+   * @type boolean | undefined
+   */
+  enable_prompt_expansion?: boolean
+  /**
+   * @description Safety tolerance, from 0 (strictest) to 4.
+   * @minimum 0
+   * @maximum 4
+   * @default 2
+   * @type integer | undefined
+   */
+  safety_tolerance?: number
+  /**
+   * @description The prompt to generate an image from.
+   * @example A red fox leaping over a stream in a pine forest, low-angle wildlife photograph.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The format of the generated image.
+   * @default 'jpeg'
+   * @type string | undefined
+   */
+  output_format?: InputBlackforestlabsFlux31EditImageOutputFormatEnumKey
+  /**
+   * @description Output resolution tier.
+   * @default '1k'
+   * @type string | undefined
+   */
+  resolution?: InputBlackforestlabsFlux31EditImageResolutionEnumKey
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image = {
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type OutputBlackforestlabsFlux31EditImage = {
+  /**
+   * @description The generated image.
+   * @type array
+   */
+  images: Image[]
+}
+
+export const inputBlackforestlabsFlux31FastEditImageAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '2:1': '2:1',
+  '16:9': '16:9',
+  '3:2': '3:2',
+  '7:5': '7:5',
+  '4:3': '4:3',
+  '5:4': '5:4',
+  '1:1': '1:1',
+  '4:5': '4:5',
+  '3:4': '3:4',
+  '5:7': '5:7',
+  '2:3': '2:3',
+  '9:16': '9:16',
+  '1:2': '1:2',
+} as const
+
+export type InputBlackforestlabsFlux31FastEditImageAspectRatioEnumKey =
+  (typeof inputBlackforestlabsFlux31FastEditImageAspectRatioEnum)[keyof typeof inputBlackforestlabsFlux31FastEditImageAspectRatioEnum]
+
+export const inputBlackforestlabsFlux31FastEditImageOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+} as const
+
+export type InputBlackforestlabsFlux31FastEditImageOutputFormatEnumKey =
+  (typeof inputBlackforestlabsFlux31FastEditImageOutputFormatEnum)[keyof typeof inputBlackforestlabsFlux31FastEditImageOutputFormatEnum]
+
+export const inputBlackforestlabsFlux31FastEditImageResolutionEnum = {
+  '1k': '1k',
+  '2k': '2k',
+  '4k': '4k',
+} as const
+
+export type InputBlackforestlabsFlux31FastEditImageResolutionEnumKey =
+  (typeof inputBlackforestlabsFlux31FastEditImageResolutionEnum)[keyof typeof inputBlackforestlabsFlux31FastEditImageResolutionEnum]
+
+export type InputBlackforestlabsFlux31FastEditImage = {
+  /**
+   * @description Reference image URLs or data URIs, in image 1 through image 10 order. Each must be at least 256 pixels per dimension. Oversized images are automatically downscaled to at most 4 megapixels while preserving aspect ratio. The first controls auto aspect ratio.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/flux2_pro_edit_input.png"]
+   * @type array
+   */
+  image_urls: string[]
+  /**
+   * @description The model version.
+   * @default 'latest'
+   * @type string | undefined
+   */
+  version?: 'latest'
+  /**
+   * @description Return the image as a data URI instead of storing it in request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Output aspect ratio. Auto uses the first reference image when editing.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBlackforestlabsFlux31FastEditImageAspectRatioEnumKey
+  /**
+   * @description Optional layout, with (0, 0) at the top-left of each image: keep, move, resize or remove objects from the references, or place new ones. Name boxes in the prompt by label, e.g. `<dragon>`.
+   */
+  bounding_boxes?: EditBoundingBox[] | null
+  /**
+   * @description Expand the prompt while preserving its intent and reference roles.
+   * @default false
+   * @type boolean | undefined
+   */
+  enable_prompt_expansion?: boolean
+  /**
+   * @description Safety tolerance, from 0 (strictest) to 4.
+   * @minimum 0
+   * @maximum 4
+   * @default 2
+   * @type integer | undefined
+   */
+  safety_tolerance?: number
+  /**
+   * @description The prompt to generate an image from.
+   * @example A red fox leaping over a stream in a pine forest, low-angle wildlife photograph.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The format of the generated image.
+   * @default 'jpeg'
+   * @type string | undefined
+   */
+  output_format?: InputBlackforestlabsFlux31FastEditImageOutputFormatEnumKey
+  /**
+   * @description Output resolution tier.
+   * @default '1k'
+   * @type string | undefined
+   */
+  resolution?: InputBlackforestlabsFlux31FastEditImageResolutionEnumKey
+}
+
+export type OutputBlackforestlabsFlux31FastEditImage = {
+  /**
+   * @description The generated image.
+   * @type array
+   */
+  images: Image[]
+}
+
+export type BoundingBox = {
+  /**
+   * @description Where the object goes in the output image.
+   * @type object
+   */
+  box: Box
+  /**
+   * @description What to draw in this box: the object and its look.
+   * @maxLength 500
+   * @example a red fox with thick orange fur and a white-tipped tail
+   * @type string
+   */
+  description: string
+  /**
+   * @description Short name for the object in this box, e.g. `fox`. Write `<fox>` in the prompt to tie the box to those words; a box the prompt doesn't name is added to the scene. Defaults to `obj_<n>`.
+   * @example fox
+   */
+  label?: string | null
+}
+
+export const inputBlackforestlabsFlux31FastTextToImageAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '2:1': '2:1',
+  '16:9': '16:9',
+  '3:2': '3:2',
+  '7:5': '7:5',
+  '4:3': '4:3',
+  '5:4': '5:4',
+  '1:1': '1:1',
+  '4:5': '4:5',
+  '3:4': '3:4',
+  '5:7': '5:7',
+  '2:3': '2:3',
+  '9:16': '9:16',
+  '1:2': '1:2',
+} as const
+
+export type InputBlackforestlabsFlux31FastTextToImageAspectRatioEnumKey =
+  (typeof inputBlackforestlabsFlux31FastTextToImageAspectRatioEnum)[keyof typeof inputBlackforestlabsFlux31FastTextToImageAspectRatioEnum]
+
+export const inputBlackforestlabsFlux31FastTextToImageOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+} as const
+
+export type InputBlackforestlabsFlux31FastTextToImageOutputFormatEnumKey =
+  (typeof inputBlackforestlabsFlux31FastTextToImageOutputFormatEnum)[keyof typeof inputBlackforestlabsFlux31FastTextToImageOutputFormatEnum]
+
+export const inputBlackforestlabsFlux31FastTextToImageResolutionEnum = {
+  '1k': '1k',
+  '2k': '2k',
+  '4k': '4k',
+} as const
+
+export type InputBlackforestlabsFlux31FastTextToImageResolutionEnumKey =
+  (typeof inputBlackforestlabsFlux31FastTextToImageResolutionEnum)[keyof typeof inputBlackforestlabsFlux31FastTextToImageResolutionEnum]
+
+export type InputBlackforestlabsFlux31FastTextToImage = {
+  /**
+   * @description The model version.
+   * @default 'latest'
+   * @type string | undefined
+   */
+  version?: 'latest'
+  /**
+   * @description Return the image as a data URI instead of storing it in request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Output aspect ratio. Auto uses the first reference image when editing.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBlackforestlabsFlux31FastTextToImageAspectRatioEnumKey
+  /**
+   * @description Optional layout: draw each described object inside its box. Box edges are fractions of the image size, with (0, 0) at the top-left. Name boxes in the prompt by label, e.g. `A red fox <fox> sits under a red umbrella <umbrella>`.
+   */
+  bounding_boxes?: BoundingBox[] | null
+  /**
+   * @description Expand the prompt while preserving its intent and reference roles.
+   * @default false
+   * @type boolean | undefined
+   */
+  enable_prompt_expansion?: boolean
+  /**
+   * @description Safety tolerance, from 0 (strictest) to 4.
+   * @minimum 0
+   * @maximum 4
+   * @default 2
+   * @type integer | undefined
+   */
+  safety_tolerance?: number
+  /**
+   * @description The prompt to generate an image from.
+   * @example A red fox leaping over a stream in a pine forest, low-angle wildlife photograph.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The format of the generated image.
+   * @default 'jpeg'
+   * @type string | undefined
+   */
+  output_format?: InputBlackforestlabsFlux31FastTextToImageOutputFormatEnumKey
+  /**
+   * @description Output resolution tier.
+   * @default '1k'
+   * @type string | undefined
+   */
+  resolution?: InputBlackforestlabsFlux31FastTextToImageResolutionEnumKey
+}
+
+export type OutputBlackforestlabsFlux31FastTextToImage = {
+  /**
+   * @description The generated image.
+   * @type array
+   */
+  images: Image[]
+}
+
+export const inputBlackforestlabsFlux31TextToImageAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '2:1': '2:1',
+  '16:9': '16:9',
+  '3:2': '3:2',
+  '7:5': '7:5',
+  '4:3': '4:3',
+  '5:4': '5:4',
+  '1:1': '1:1',
+  '4:5': '4:5',
+  '3:4': '3:4',
+  '5:7': '5:7',
+  '2:3': '2:3',
+  '9:16': '9:16',
+  '1:2': '1:2',
+} as const
+
+export type InputBlackforestlabsFlux31TextToImageAspectRatioEnumKey =
+  (typeof inputBlackforestlabsFlux31TextToImageAspectRatioEnum)[keyof typeof inputBlackforestlabsFlux31TextToImageAspectRatioEnum]
+
+export const inputBlackforestlabsFlux31TextToImageOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+} as const
+
+export type InputBlackforestlabsFlux31TextToImageOutputFormatEnumKey =
+  (typeof inputBlackforestlabsFlux31TextToImageOutputFormatEnum)[keyof typeof inputBlackforestlabsFlux31TextToImageOutputFormatEnum]
+
+export const inputBlackforestlabsFlux31TextToImageResolutionEnum = {
+  '1k': '1k',
+  '2k': '2k',
+  '4k': '4k',
+} as const
+
+export type InputBlackforestlabsFlux31TextToImageResolutionEnumKey =
+  (typeof inputBlackforestlabsFlux31TextToImageResolutionEnum)[keyof typeof inputBlackforestlabsFlux31TextToImageResolutionEnum]
+
+export type InputBlackforestlabsFlux31TextToImage = {
+  /**
+   * @description The model version.
+   * @default 'latest'
+   * @type string | undefined
+   */
+  version?: 'latest'
+  /**
+   * @description Return the image as a data URI instead of storing it in request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Output aspect ratio. Auto uses the first reference image when editing.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBlackforestlabsFlux31TextToImageAspectRatioEnumKey
+  /**
+   * @description Optional layout: draw each described object inside its box. Box edges are fractions of the image size, with (0, 0) at the top-left. Name boxes in the prompt by label, e.g. `A red fox <fox> sits under a red umbrella <umbrella>`.
+   */
+  bounding_boxes?: BoundingBox[] | null
+  /**
+   * @description Expand the prompt while preserving its intent and reference roles.
+   * @default false
+   * @type boolean | undefined
+   */
+  enable_prompt_expansion?: boolean
+  /**
+   * @description Safety tolerance, from 0 (strictest) to 4.
+   * @minimum 0
+   * @maximum 4
+   * @default 2
+   * @type integer | undefined
+   */
+  safety_tolerance?: number
+  /**
+   * @description The prompt to generate an image from.
+   * @example A red fox leaping over a stream in a pine forest, low-angle wildlife photograph.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The format of the generated image.
+   * @default 'jpeg'
+   * @type string | undefined
+   */
+  output_format?: InputBlackforestlabsFlux31TextToImageOutputFormatEnumKey
+  /**
+   * @description Output resolution tier.
+   * @default '1k'
+   * @type string | undefined
+   */
+  resolution?: InputBlackforestlabsFlux31TextToImageResolutionEnumKey
+}
+
+export type OutputBlackforestlabsFlux31TextToImage = {
+  /**
+   * @description The generated image.
+   * @type array
+   */
+  images: Image[]
+}
+
+export type Box2F69C54B = {
+  /**
+   * @description Right edge as a fraction of the image width (0-1).
+   * @minimum 0
+   * @maximum 1
+   * @example 0.7
+   * @type number
+   */
+  x_max: number
+  /**
+   * @description Left edge as a fraction of the image width (0-1).
+   * @minimum 0
+   * @maximum 1
+   * @example 0.3
+   * @type number
+   */
+  x_min: number
+  /**
+   * @description Top edge as a fraction of the image height (0-1).
+   * @minimum 0
+   * @maximum 1
+   * @example 0.4
+   * @type number
+   */
+  y_min: number
+  /**
+   * @description Bottom edge as a fraction of the image height (0-1).
+   * @minimum 0
+   * @maximum 1
+   * @example 0.9
+   * @type number
+   */
+  y_max: number
+}
+
+export type EditBoundingBox20Eb0Dff = {
+  /**
+   * @description Where the object goes in the output image, as on text-to-image. Use instead of `source_box`/`target_box`.
+   */
+  box?: Box2F69C54B | null
+  /**
+   * @description Where the object goes in the output image. Leave unset to remove a referenced object; set both boxes to move or resize it.
+   */
+  target_box?: Box2F69C54B | null
+  /**
+   * @description 0-based index into `image_urls` of the reference the object comes from. Leave unset for a new object.
+   */
+  source_image_index?: number | null
+  /**
+   * @description Where the object is in the reference image. Requires `source_image_index`.
+   */
+  source_box?: Box2F69C54B | null
+  /**
+   * @description Short name for the object in this box, e.g. `dragon`. Write `<dragon>` in the prompt to tie the box to those words; a box the prompt doesn't name is added to the scene. Defaults to `obj_<n>`.
+   * @example dragon
+   */
+  label?: string | null
+  /**
+   * @description What to draw in this box: the object and its look.
+   * @maxLength 500
+   * @example a large fluffy knitted dragon in terracotta and mustard yarn
+   * @type string
+   */
+  description: string
+}
+
 export const inputBlackforestlabsFlux3EditImageResolutionEnum = {
   '768sq': '768sq',
   '1k': '1k',
@@ -251,6 +940,14 @@ export const inputBlackforestlabsFlux3EditImageResolutionEnum = {
 
 export type InputBlackforestlabsFlux3EditImageResolutionEnumKey =
   (typeof inputBlackforestlabsFlux3EditImageResolutionEnum)[keyof typeof inputBlackforestlabsFlux3EditImageResolutionEnum]
+
+export const inputBlackforestlabsFlux3EditImageOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+} as const
+
+export type InputBlackforestlabsFlux3EditImageOutputFormatEnumKey =
+  (typeof inputBlackforestlabsFlux3EditImageOutputFormatEnum)[keyof typeof inputBlackforestlabsFlux3EditImageOutputFormatEnum]
 
 export const inputBlackforestlabsFlux3EditImageAspectRatioEnum = {
   auto: 'auto',
@@ -273,21 +970,25 @@ export const inputBlackforestlabsFlux3EditImageAspectRatioEnum = {
 export type InputBlackforestlabsFlux3EditImageAspectRatioEnumKey =
   (typeof inputBlackforestlabsFlux3EditImageAspectRatioEnum)[keyof typeof inputBlackforestlabsFlux3EditImageAspectRatioEnum]
 
-export const inputBlackforestlabsFlux3EditImageOutputFormatEnum = {
-  jpeg: 'jpeg',
-  png: 'png',
-} as const
-
-export type InputBlackforestlabsFlux3EditImageOutputFormatEnumKey =
-  (typeof inputBlackforestlabsFlux3EditImageOutputFormatEnum)[keyof typeof inputBlackforestlabsFlux3EditImageOutputFormatEnum]
-
 export type InputBlackforestlabsFlux3EditImage = {
   /**
-   * @description The model version.
-   * @default 'latest'
+   * @description Output resolution tier. 4k can take several minutes.
+   * @default '1k'
    * @type string | undefined
    */
-  version?: 'latest'
+  resolution?: InputBlackforestlabsFlux3EditImageResolutionEnumKey
+  /**
+   * @description The format of the generated image.
+   * @default 'jpeg'
+   * @type string | undefined
+   */
+  output_format?: InputBlackforestlabsFlux3EditImageOutputFormatEnumKey
+  /**
+   * @description Output aspect ratio. Auto uses the first reference image when editing.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBlackforestlabsFlux3EditImageAspectRatioEnumKey
   /**
    * @description Safety tolerance, from 0 (strictest) to 4.
    * @minimum 0
@@ -297,17 +998,21 @@ export type InputBlackforestlabsFlux3EditImage = {
    */
   safety_tolerance?: number
   /**
-   * @description The prompt to generate an image from.
-   * @example A red fox leaping over a stream in a pine forest, low-angle wildlife photograph.
-   * @type string
+   * @description Reference image URLs or data URIs, in image 1 through image 10 order. Each must be at least 256 pixels per dimension. Oversized images are automatically downscaled to at most 4 megapixels while preserving aspect ratio. The first controls auto aspect ratio.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/flux2_pro_edit_input.png"]
+   * @type array
    */
-  prompt: string
+  image_urls: string[]
   /**
-   * @description Output resolution tier. 4k can take several minutes.
-   * @default '1k'
+   * @description Optional layout, with (0, 0) at the top-left of each image: keep, move, resize or remove objects from the references, or place new ones. Name boxes in the prompt by label, e.g. `<dragon>`.
+   */
+  bounding_boxes?: EditBoundingBox20Eb0Dff[] | null
+  /**
+   * @description The model version.
+   * @default 'latest'
    * @type string | undefined
    */
-  resolution?: InputBlackforestlabsFlux3EditImageResolutionEnumKey
+  version?: 'latest'
   /**
    * @description Return the image as a data URI instead of storing it in request history.
    * @default false
@@ -315,50 +1020,34 @@ export type InputBlackforestlabsFlux3EditImage = {
    */
   sync_mode?: boolean
   /**
-   * @description Output aspect ratio. Auto uses the first reference image when editing.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputBlackforestlabsFlux3EditImageAspectRatioEnumKey
-  /**
-   * @description Reference image URLs or data URIs, in image 1 through image 10 order. Each must be at least 256 pixels per dimension. Oversized images are automatically downscaled to at most 4 megapixels while preserving aspect ratio. The first controls auto aspect ratio.
-   * @example ["https://storage.googleapis.com/falserverless/example_inputs/flux2_pro_edit_input.png"]
-   * @type array
-   */
-  image_urls: string[]
-  /**
    * @description Expand the prompt while preserving its intent and reference roles.
    * @default false
    * @type boolean | undefined
    */
   enable_prompt_expansion?: boolean
   /**
-   * @description The format of the generated image.
-   * @default 'jpeg'
-   * @type string | undefined
+   * @description The prompt to generate an image from.
+   * @example A red fox leaping over a stream in a pine forest, low-angle wildlife photograph.
+   * @type string
    */
-  output_format?: InputBlackforestlabsFlux3EditImageOutputFormatEnumKey
+  prompt: string
 }
 
-export type ImageFile = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageFf6Cdc51 = {
   /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
   height?: number | null
   /**
-   * @description The mime type of the file.
-   * @example image/png
+   * @description The width of the image in pixels.
+   * @example 1024
    */
-  content_type?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+  width?: number | null
   /**
    * @description The size of the file in bytes.
    * @example 4404019
@@ -369,6 +1058,16 @@ export type ImageFile = {
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
 }
 
 export type OutputBlackforestlabsFlux3EditImage = {
@@ -376,10 +1075,10 @@ export type OutputBlackforestlabsFlux3EditImage = {
    * @description The generated image.
    * @type array
    */
-  images: ImageFile[]
+  images: ImageFf6Cdc51[]
 }
 
-export type ImageSize7C5E88E3 = {
+export type ImageSizeEd27E6Cf = {
   /**
    * @description The width of the generated image.
    * @maximum 14142
@@ -412,7 +1111,7 @@ export type LoRAInput = {
   path: string
 }
 
-export type Box = {
+export type BoxEebeb338 = {
   /**
    * @description Left edge as a fraction of the image width (0-1).
    * @minimum 0
@@ -447,11 +1146,11 @@ export type Box = {
   y_min: number
 }
 
-export type EditBoundingBox = {
+export type EditBoundingBox9C5366A4 = {
   /**
    * @description Where the object is in the reference image. Requires `source_image_index`.
    */
-  source_box?: Box | null
+  source_box?: BoxEebeb338 | null
   /**
    * @description 0-based index into `image_urls` of the reference the object comes from. Leave unset for a new object.
    */
@@ -459,7 +1158,7 @@ export type EditBoundingBox = {
   /**
    * @description Where the object goes in the output image, as on text-to-image. Use instead of `source_box`/`target_box`.
    */
-  box?: Box | null
+  box?: BoxEebeb338 | null
   /**
    * @description Short name for the object in this box, e.g. `dragon`. Write `<dragon>` in the prompt to tie the box to those words; a box the prompt doesn't name is added to the scene. Defaults to `obj_<n>`.
    * @example dragon
@@ -468,7 +1167,7 @@ export type EditBoundingBox = {
   /**
    * @description Where the object goes in the output image. Leave unset to remove a referenced object; set both boxes to move or resize it.
    */
-  target_box?: Box | null
+  target_box?: BoxEebeb338 | null
   /**
    * @description What to draw in this box: the object and its look.
    * @maxLength 500
@@ -510,7 +1209,7 @@ export type InputBlackforestlabsFlux3KleinBaseEditImageLora = {
    * @description The size of the generated image, 256 to 4096 pixels per side. If not set, a single reference image's own size (scaled to at most 4 megapixels) is used, or the first reference image's size (at most 1 megapixel) when several are given.
    */
   image_size?:
-    | ImageSize7C5E88E3
+    | ImageSizeEd27E6Cf
     | InputBlackforestlabsFlux3KleinBaseEditImageLoraImageSizeKey
     | null
   /**
@@ -580,7 +1279,7 @@ export type InputBlackforestlabsFlux3KleinBaseEditImageLora = {
   /**
    * @description Optional layout, with (0, 0) at the top-left of each image: keep, move, resize or remove objects from the references, or place new ones. Name boxes in the prompt by label, e.g. `<dragon>`.
    */
-  bounding_boxes?: EditBoundingBox[] | null
+  bounding_boxes?: EditBoundingBox9C5366A4[] | null
   /**
    * @description A complete caption of the target image with the edit folded in. Refer to the references by their order: the first image, the second image.
    * @example A miniature grey amigurumi knight figure crocheted from thick woolen yarn stands on a cliff of stacked yarn skeins at night, lit by a full moon, next to a large fluffy knitted dragon in terracotta and mustard yarn, with a soft out-of-focus backdrop of indigo knitted yarn.
@@ -589,35 +1288,41 @@ export type InputBlackforestlabsFlux3KleinBaseEditImageLora = {
   prompt: string
 }
 
-export type ImageFileE741Ff6B = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image587C65Fa = {
   /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
+   * @description The height of the image in pixels.
+   * @example 1024
    */
-  url: string
+  height?: number | null
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
 }
 
 export type OutputBlackforestlabsFlux3KleinBaseEditImageLora = {
@@ -634,15 +1339,15 @@ export type OutputBlackforestlabsFlux3KleinBaseEditImageLora = {
     [key: string]: number
   }
   /**
+   * @description The generated images.
+   * @type array
+   */
+  images: Image587C65Fa[]
+  /**
    * @description The prompt used for generating the image.
    * @type string
    */
   prompt: string
-  /**
-   * @description The generated images.
-   * @type array
-   */
-  images: ImageFileE741Ff6B[]
   /**
    * @description Seed used to generate the first image.
    * @type integer
@@ -650,7 +1355,7 @@ export type OutputBlackforestlabsFlux3KleinBaseEditImageLora = {
   seed: number
 }
 
-export type ImageSizeCd12C988 = {
+export type ImageSize9C52A6D4 = {
   /**
    * @description The width of the generated image.
    * @maximum 14142
@@ -667,12 +1372,47 @@ export type ImageSizeCd12C988 = {
   height?: number
 }
 
-export type BoundingBox = {
+export type Box806F3B73 = {
+  /**
+   * @description Left edge as a fraction of the image width (0-1).
+   * @minimum 0
+   * @maximum 1
+   * @example 0.3
+   * @type number
+   */
+  x_min: number
+  /**
+   * @description Right edge as a fraction of the image width (0-1).
+   * @minimum 0
+   * @maximum 1
+   * @example 0.7
+   * @type number
+   */
+  x_max: number
+  /**
+   * @description Bottom edge as a fraction of the image height (0-1).
+   * @minimum 0
+   * @maximum 1
+   * @example 0.9
+   * @type number
+   */
+  y_max: number
+  /**
+   * @description Top edge as a fraction of the image height (0-1).
+   * @minimum 0
+   * @maximum 1
+   * @example 0.4
+   * @type number
+   */
+  y_min: number
+}
+
+export type BoundingBoxD9E6Acab = {
   /**
    * @description Where the object goes in the output image.
    * @type object
    */
-  box: Box
+  box: Box806F3B73
   /**
    * @description Short name for the object in this box, e.g. `fox`. Write `<fox>` in the prompt to tie the box to those words; a box the prompt doesn't name is added to the scene. Defaults to `obj_<n>`.
    * @example fox
@@ -727,7 +1467,7 @@ export type InputBlackforestlabsFlux3KleinBaseTextToImageLora = {
    * @default square_hd
    */
   image_size?:
-    | ImageSizeCd12C988
+    | ImageSize9C52A6D4
     | InputBlackforestlabsFlux3KleinBaseTextToImageLoraImageSizeKey
   /**
    * @description The number of inference steps to perform.
@@ -760,7 +1500,7 @@ export type InputBlackforestlabsFlux3KleinBaseTextToImageLora = {
   /**
    * @description Optional layout: draw each described object inside its box. Box edges are fractions of the image size, with (0, 0) at the top-left. Name boxes in the prompt by label, e.g. `A red fox <fox> sits under a red umbrella <umbrella>`.
    */
-  bounding_boxes?: BoundingBox[] | null
+  bounding_boxes?: BoundingBoxD9E6Acab[] | null
   /**
    * @description The prompt to generate an image from. The model is trained on detailed captions: describe framing, subject, background and lighting.
    * @example A red fox standing in fresh snow at sunrise, its breath visible in the cold air. Soft golden light rakes across the snowfield from the left, pine forest softly blurred in the background, shot at eye level with a telephoto lens.
@@ -793,35 +1533,41 @@ export type InputBlackforestlabsFlux3KleinBaseTextToImageLora = {
   negative_prompt?: string
 }
 
-export type ImageFile39Ee312C = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image02D9860F = {
   /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
+   * @description The height of the image in pixels.
+   * @example 1024
    */
-  url: string
+  height?: number | null
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
 }
 
 export type OutputBlackforestlabsFlux3KleinBaseTextToImageLora = {
@@ -838,15 +1584,15 @@ export type OutputBlackforestlabsFlux3KleinBaseTextToImageLora = {
     [key: string]: number
   }
   /**
+   * @description The generated images.
+   * @type array
+   */
+  images: Image02D9860F[]
+  /**
    * @description The prompt used for generating the image.
    * @type string
    */
   prompt: string
-  /**
-   * @description The generated images.
-   * @type array
-   */
-  images: ImageFile39Ee312C[]
   /**
    * @description Seed used to generate the first image.
    * @type integer
@@ -1020,43 +1766,49 @@ export type InputBlackforestlabsFlux3KleinEditImage = {
   enable_safety_checker?: boolean
 }
 
-export type ImageFile9Fc9B41A = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image857A1189 = {
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
 }
 
 export type OutputBlackforestlabsFlux3KleinEditImage = {
   /**
-   * @description The generated images.
+   * @description Whether the generated images contain NSFW concepts.
    * @type array
    */
-  images: ImageFile9Fc9B41A[]
+  has_nsfw_concepts: boolean[]
   /**
    * @description The timings of the generation process.
    * @type object
@@ -1064,6 +1816,11 @@ export type OutputBlackforestlabsFlux3KleinEditImage = {
   timings: {
     [key: string]: number
   }
+  /**
+   * @description The generated images.
+   * @type array
+   */
+  images: Image857A1189[]
   /**
    * @description The prompt used for generating the image.
    * @type string
@@ -1074,11 +1831,6 @@ export type OutputBlackforestlabsFlux3KleinEditImage = {
    * @type integer
    */
   seed: number
-  /**
-   * @description Whether the generated images contain NSFW concepts.
-   * @type array
-   */
-  has_nsfw_concepts: boolean[]
 }
 
 export type ImageSize8525Cc23 = {
@@ -1269,35 +2021,41 @@ export type InputBlackforestlabsFlux3KleinEditImageLora = {
   enable_prompt_expansion?: boolean
 }
 
-export type ImageFile569218D3 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image80F4642C = {
   /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
+   * @description The height of the image in pixels.
+   * @example 1024
    */
-  url: string
+  height?: number | null
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
 }
 
 export type OutputBlackforestlabsFlux3KleinEditImageLora = {
@@ -1314,15 +2072,15 @@ export type OutputBlackforestlabsFlux3KleinEditImageLora = {
     [key: string]: number
   }
   /**
+   * @description The generated images.
+   * @type array
+   */
+  images: Image80F4642C[]
+  /**
    * @description The prompt used for generating the image.
    * @type string
    */
   prompt: string
-  /**
-   * @description The generated images.
-   * @type array
-   */
-  images: ImageFile569218D3[]
   /**
    * @description Seed used to generate the first image.
    * @type integer
@@ -1479,43 +2237,49 @@ export type InputBlackforestlabsFlux3KleinTextToImage = {
   enable_safety_checker?: boolean
 }
 
-export type ImageFile5C670B7B = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageE57F2A06 = {
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
 }
 
 export type OutputBlackforestlabsFlux3KleinTextToImage = {
   /**
-   * @description The generated images.
+   * @description Whether the generated images contain NSFW concepts.
    * @type array
    */
-  images: ImageFile5C670B7B[]
+  has_nsfw_concepts: boolean[]
   /**
    * @description The timings of the generation process.
    * @type object
@@ -1523,6 +2287,11 @@ export type OutputBlackforestlabsFlux3KleinTextToImage = {
   timings: {
     [key: string]: number
   }
+  /**
+   * @description The generated images.
+   * @type array
+   */
+  images: ImageE57F2A06[]
   /**
    * @description The prompt used for generating the image.
    * @type string
@@ -1533,11 +2302,6 @@ export type OutputBlackforestlabsFlux3KleinTextToImage = {
    * @type integer
    */
   seed: number
-  /**
-   * @description Whether the generated images contain NSFW concepts.
-   * @type array
-   */
-  has_nsfw_concepts: boolean[]
 }
 
 export type ImageSize5Ad4A5Ac = {
@@ -1711,35 +2475,41 @@ export type InputBlackforestlabsFlux3KleinTextToImageLora = {
   enable_prompt_expansion?: boolean
 }
 
-export type ImageFileE3Fc7D44 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image9F81Bd71 = {
   /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
+   * @description The height of the image in pixels.
+   * @example 1024
    */
-  url: string
+  height?: number | null
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
 }
 
 export type OutputBlackforestlabsFlux3KleinTextToImageLora = {
@@ -1756,20 +2526,75 @@ export type OutputBlackforestlabsFlux3KleinTextToImageLora = {
     [key: string]: number
   }
   /**
+   * @description The generated images.
+   * @type array
+   */
+  images: Image9F81Bd71[]
+  /**
    * @description The prompt used for generating the image.
    * @type string
    */
   prompt: string
   /**
-   * @description The generated images.
-   * @type array
-   */
-  images: ImageFileE3Fc7D44[]
-  /**
    * @description Seed used to generate the first image.
    * @type integer
    */
   seed: number
+}
+
+export type Box2F651388 = {
+  /**
+   * @description Right edge as a fraction of the image width (0-1).
+   * @minimum 0
+   * @maximum 1
+   * @example 0.7
+   * @type number
+   */
+  x_max: number
+  /**
+   * @description Left edge as a fraction of the image width (0-1).
+   * @minimum 0
+   * @maximum 1
+   * @example 0.3
+   * @type number
+   */
+  x_min: number
+  /**
+   * @description Top edge as a fraction of the image height (0-1).
+   * @minimum 0
+   * @maximum 1
+   * @example 0.4
+   * @type number
+   */
+  y_min: number
+  /**
+   * @description Bottom edge as a fraction of the image height (0-1).
+   * @minimum 0
+   * @maximum 1
+   * @example 0.9
+   * @type number
+   */
+  y_max: number
+}
+
+export type BoundingBoxDd5C71D0 = {
+  /**
+   * @description Where the object goes in the output image.
+   * @type object
+   */
+  box: Box2F651388
+  /**
+   * @description Short name for the object in this box, e.g. `fox`. Write `<fox>` in the prompt to tie the box to those words; a box the prompt doesn't name is added to the scene. Defaults to `obj_<n>`.
+   * @example fox
+   */
+  label?: string | null
+  /**
+   * @description What to draw in this box: the object and its look.
+   * @maxLength 500
+   * @example a red fox with thick orange fur and a white-tipped tail
+   * @type string
+   */
+  description: string
 }
 
 export const inputBlackforestlabsFlux3TextToImageResolutionEnum = {
@@ -1782,6 +2607,14 @@ export const inputBlackforestlabsFlux3TextToImageResolutionEnum = {
 
 export type InputBlackforestlabsFlux3TextToImageResolutionEnumKey =
   (typeof inputBlackforestlabsFlux3TextToImageResolutionEnum)[keyof typeof inputBlackforestlabsFlux3TextToImageResolutionEnum]
+
+export const inputBlackforestlabsFlux3TextToImageOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+} as const
+
+export type InputBlackforestlabsFlux3TextToImageOutputFormatEnumKey =
+  (typeof inputBlackforestlabsFlux3TextToImageOutputFormatEnum)[keyof typeof inputBlackforestlabsFlux3TextToImageOutputFormatEnum]
 
 export const inputBlackforestlabsFlux3TextToImageAspectRatioEnum = {
   auto: 'auto',
@@ -1804,21 +2637,29 @@ export const inputBlackforestlabsFlux3TextToImageAspectRatioEnum = {
 export type InputBlackforestlabsFlux3TextToImageAspectRatioEnumKey =
   (typeof inputBlackforestlabsFlux3TextToImageAspectRatioEnum)[keyof typeof inputBlackforestlabsFlux3TextToImageAspectRatioEnum]
 
-export const inputBlackforestlabsFlux3TextToImageOutputFormatEnum = {
-  jpeg: 'jpeg',
-  png: 'png',
-} as const
-
-export type InputBlackforestlabsFlux3TextToImageOutputFormatEnumKey =
-  (typeof inputBlackforestlabsFlux3TextToImageOutputFormatEnum)[keyof typeof inputBlackforestlabsFlux3TextToImageOutputFormatEnum]
-
 export type InputBlackforestlabsFlux3TextToImage = {
   /**
-   * @description The model version.
-   * @default 'latest'
+   * @description Output resolution tier. 4k can take several minutes.
+   * @default '1k'
    * @type string | undefined
    */
-  version?: 'latest'
+  resolution?: InputBlackforestlabsFlux3TextToImageResolutionEnumKey
+  /**
+   * @description The format of the generated image.
+   * @default 'jpeg'
+   * @type string | undefined
+   */
+  output_format?: InputBlackforestlabsFlux3TextToImageOutputFormatEnumKey
+  /**
+   * @description Output aspect ratio. Auto uses the first reference image when editing.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBlackforestlabsFlux3TextToImageAspectRatioEnumKey
+  /**
+   * @description Optional layout: draw each described object inside its box. Box edges are fractions of the image size, with (0, 0) at the top-left. Name boxes in the prompt by label, e.g. `A red fox <fox> sits under a red umbrella <umbrella>`.
+   */
+  bounding_boxes?: BoundingBoxDd5C71D0[] | null
   /**
    * @description Safety tolerance, from 0 (strictest) to 4.
    * @minimum 0
@@ -1828,17 +2669,11 @@ export type InputBlackforestlabsFlux3TextToImage = {
    */
   safety_tolerance?: number
   /**
-   * @description The prompt to generate an image from.
-   * @example A red fox leaping over a stream in a pine forest, low-angle wildlife photograph.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description Output resolution tier. 4k can take several minutes.
-   * @default '1k'
+   * @description The model version.
+   * @default 'latest'
    * @type string | undefined
    */
-  resolution?: InputBlackforestlabsFlux3TextToImageResolutionEnumKey
+  version?: 'latest'
   /**
    * @description Return the image as a data URI instead of storing it in request history.
    * @default false
@@ -1846,23 +2681,54 @@ export type InputBlackforestlabsFlux3TextToImage = {
    */
   sync_mode?: boolean
   /**
-   * @description Output aspect ratio. Auto uses the first reference image when editing.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputBlackforestlabsFlux3TextToImageAspectRatioEnumKey
-  /**
    * @description Expand the prompt while preserving its intent and reference roles.
    * @default false
    * @type boolean | undefined
    */
   enable_prompt_expansion?: boolean
   /**
-   * @description The format of the generated image.
-   * @default 'jpeg'
-   * @type string | undefined
+   * @description The prompt to generate an image from.
+   * @example A red fox leaping over a stream in a pine forest, low-angle wildlife photograph.
+   * @type string
    */
-  output_format?: InputBlackforestlabsFlux3TextToImageOutputFormatEnumKey
+  prompt: string
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image4197F85E = {
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
 }
 
 export type OutputBlackforestlabsFlux3TextToImage = {
@@ -1870,7 +2736,7 @@ export type OutputBlackforestlabsFlux3TextToImage = {
    * @description The generated image.
    * @type array
    */
-  images: ImageFile[]
+  images: Image4197F85E[]
 }
 
 export type Coordinates = {
@@ -1940,7 +2806,7 @@ export type InputBriaEmbedProduct = {
  * @description Represents an image file.
  * @type object
  */
-export type Image = {
+export type ImageB4842258 = {
   /**
    * @description The size of the file in bytes.
    * @example 4404019
@@ -1978,7 +2844,7 @@ export type OutputBriaEmbedProduct = {
    * @description Generated image with products embedded.
    * @type object
    */
-  image: Image
+  image: ImageB4842258
   /**
    * @description Seed used for generation.
    * @type integer
@@ -2392,70 +3258,58 @@ export type OutputBriaFibo2Edit = {
   }
 }
 
-export type PhotographicCharacteristicsFcc844F5 = {
+export type LightingA84842A3 = {
   /**
-   * @description The focus in the image to be generated.
+   * @description The conditions of the lighting in the image to be generated.
    */
-  focus?: string | null
+  conditions?: string | null
   /**
-   * @description The depth of field in the image to be generated.
+   * @description The direction of the lighting in the image to be generated.
    */
-  depth_of_field?: string | null
+  direction?: string | null
   /**
-   * @description The angle of the camera in the image to be generated.
+   * @description The shadows in the image to be generated.
    */
-  camera_angle?: string | null
-  /**
-   * @description The focal length of the lens in the image to be generated.
-   */
-  lens_focal_length?: string | null
+  shadows?: string | null
 }
 
-export type PromptObject572A2F1E = {
+export type AestheticsCa08C532 = {
   /**
-   * @description The location of the object in the image.
+   * @description The mood and atmosphere of the image to be generated.
    */
-  location?: string | null
+  mood_atmosphere?: string | null
+  /**
+   * @description The color scheme of the image to be generated.
+   */
+  color_scheme?: string | null
+  /**
+   * @description The composition of the image to be generated.
+   */
+  composition?: string | null
+}
+
+export type PromptObject2979Cb08 = {
   /**
    * @description The number of objects in the image.
    */
   number_of_objects?: number | null
   /**
-   * @description A description of the object to be generated.
+   * @description The relative size of the object in the image.
    */
-  description?: string | null
+  relative_size?: string | null
+  /**
+   * @description The relationship of the object to other objects in the image.
+   * @type string
+   */
+  relationship: string
   /**
    * @description The pose of the object in the image.
    */
   pose?: string | null
   /**
-   * @description The skin tone and texture of the object in the image.
+   * @description A description of the object to be generated.
    */
-  skin_tone_and_texture?: string | null
-  /**
-   * @description The action of the object in the image.
-   */
-  action?: string | null
-  /**
-   * @description The gender of the object in the image.
-   */
-  gender?: string | null
-  /**
-   * @description The shape and color of the object.
-   */
-  shape_and_color?: string | null
-  /**
-   * @description The relative size of the object in the image.
-   */
-  relative_size?: string | null
-  /**
-   * @description The appearance details of the object.
-   */
-  appearance_details?: string | null
-  /**
-   * @description The texture of the object.
-   */
-  texture?: string | null
+  description?: string | null
   /**
    * @description The orientation of the object in the image.
    */
@@ -2465,34 +3319,53 @@ export type PromptObject572A2F1E = {
    */
   clothing?: string | null
   /**
+   * @description The gender of the object in the image.
+   */
+  gender?: string | null
+  /**
+   * @description The appearance details of the object.
+   */
+  appearance_details?: string | null
+  /**
    * @description The expression of the object in the image.
    */
   expression?: string | null
   /**
-   * @description The relationship of the object to other objects in the image.
-   * @type string
-   */
-  relationship: string
-}
-
-export type TextRender4A5Eebe0 = {
-  /**
-   * @description Where the text sits in the image.
+   * @description The location of the object in the image.
    */
   location?: string | null
+  /**
+   * @description The action of the object in the image.
+   */
+  action?: string | null
+  /**
+   * @description The skin tone and texture of the object in the image.
+   */
+  skin_tone_and_texture?: string | null
+  /**
+   * @description The texture of the object.
+   */
+  texture?: string | null
+  /**
+   * @description The shape and color of the object.
+   */
+  shape_and_color?: string | null
+}
+
+export type TextRenderF507Bcb2 = {
   /**
    * @description The text to render. fibo-2 is also shown an image of it, so it renders as written.
    * @type string
    */
   text: string
   /**
-   * @description The style of the font.
-   */
-  font?: string | null
-  /**
    * @description Any other notable visual details of the text.
    */
   appearance_details?: string | null
+  /**
+   * @description The style of the font.
+   */
+  font?: string | null
   /**
    * @description The size of the text in the image.
    */
@@ -2501,81 +3374,74 @@ export type TextRender4A5Eebe0 = {
    * @description The color of the text.
    */
   color?: string | null
+  /**
+   * @description Where the text sits in the image.
+   */
+  location?: string | null
 }
 
-export type Lighting2A3Ab3E5 = {
+export type PhotographicCharacteristics5Eedb833 = {
   /**
-   * @description The shadows in the image to be generated.
+   * @description The focus in the image to be generated.
    */
-  shadows?: string | null
+  focus?: string | null
   /**
-   * @description The direction of the lighting in the image to be generated.
+   * @description The focal length of the lens in the image to be generated.
    */
-  direction?: string | null
+  lens_focal_length?: string | null
   /**
-   * @description The conditions of the lighting in the image to be generated.
+   * @description The angle of the camera in the image to be generated.
    */
-  conditions?: string | null
-}
-
-export type Aesthetics1F5Ff460 = {
+  camera_angle?: string | null
   /**
-   * @description The mood and atmosphere of the image to be generated.
+   * @description The depth of field in the image to be generated.
    */
-  mood_atmosphere?: string | null
-  /**
-   * @description The composition of the image to be generated.
-   */
-  composition?: string | null
-  /**
-   * @description The color scheme of the image to be generated.
-   */
-  color_scheme?: string | null
+  depth_of_field?: string | null
 }
 
 export type Vgl = {
-  /**
-   * @description The photographic characteristics of the image to be generated.
-   */
-  photographic_characteristics?: PhotographicCharacteristicsFcc844F5 | null
-  /**
-   * @description The artistic style of the image to be generated.
-   */
-  artistic_style?: string | null
-  /**
-   * @description The background setting of the image to be generated.
-   */
-  background_setting?: string | null
-  /**
-   * @description A list of objects in the image to be generated, along with their attributes and relationships to other objects in the image.
-   * @default []
-   */
-  objects?: PromptObject572A2F1E[] | null
-  /**
-   * @description The context of the image to be generated.
-   */
-  context?: string | null
   /**
    * @description A short description of the image to be generated.
    */
   short_description?: string | null
   /**
-   * @description A list of text to be rendered in the image.
-   * @default []
-   */
-  text_render?: TextRender4A5Eebe0[] | null
-  /**
    * @description The lighting of the image to be generated.
    */
-  lighting?: Lighting2A3Ab3E5 | null
+  lighting?: LightingA84842A3 | null
+  /**
+   * @description The aesthetics of the image to be generated.
+   */
+  aesthetics?: AestheticsCa08C532 | null
   /**
    * @description The style medium of the image to be generated.
    */
   style_medium?: string | null
   /**
-   * @description The aesthetics of the image to be generated.
+   * @description A list of objects in the image to be generated, along with their attributes and relationships to other objects in the image.
+   * @default []
    */
-  aesthetics?: Aesthetics1F5Ff460 | null
+  objects?: PromptObject2979Cb08[] | null
+  /**
+   * @description A list of text to be rendered in the image.
+   * @default []
+   */
+  text_render?: TextRenderF507Bcb2[] | null
+  /**
+   * @description The background setting of the image to be generated.
+   */
+  background_setting?: string | null
+  /**
+   * @description The photographic characteristics of the image to be generated.
+   */
+  photographic_characteristics?: PhotographicCharacteristics5Eedb833 | null
+  /**
+   * @description The context of the image to be generated.
+   */
+  context?: string | null
+  /**
+   * @description The artistic style of the image to be generated.
+   */
+  artistic_style?: string | null
 }
 
 export const inputBriaFibo2GenerateStyle = {
@@ -2587,6 +3453,14 @@ export const inputBriaFibo2GenerateStyle = {
 
 export type InputBriaFibo2GenerateStyleKey =
   (typeof inputBriaFibo2GenerateStyle)[keyof typeof inputBriaFibo2GenerateStyle]
+
+export const inputBriaFibo2GenerateResolutionEnum = {
+  '1K': '1K',
+  '2K': '2K',
+} as const
+
+export type InputBriaFibo2GenerateResolutionEnumKey =
+  (typeof inputBriaFibo2GenerateResolutionEnum)[keyof typeof inputBriaFibo2GenerateResolutionEnum]
 
 export const inputBriaFibo2GenerateAspectRatioEnum = {
   '1:1': '1:1',
@@ -2629,12 +3503,21 @@ export type InputBriaFibo2Generate = {
    */
   seed?: number
   /**
+   * @description Size of the image. 1K (the default): about one megapixel, 1024x1024 at 1:1 (1408x792 at 16:9). 2K: about four megapixels, the 1K image re-rendered at twice its width and height with finer detail, 2048x2048 at 1:1 (2816x1584 at 16:9). The extra pass takes about three times as long as the image itself. 1MP and 4MP are accepted as the same two sizes.
+   * @type string | undefined
+   */
+  resolution?: InputBriaFibo2GenerateResolutionEnumKey
+  /**
    * @description A reference image (inspire mode). With 'prompt', VGL uses it as a visual reference for the prompt's scene and generates a new image of that scene, not the image. Alone, the VGL describes the image itself, so the result is a close variation of it. Not with 'vgl'.
    */
   image_url?: string | null
   /**
+   * @description What to generate, in free-form text. It is expanded into a VGL, which is returned. With 'vgl', the change to make to it.
+   */
+  prompt?: string | null
+  /**
    * @description A VGL (Visual Generation Language) document: the structured JSON description of the scene. Alone, the model renders it as-is. With 'prompt', VGL changes it by the prompt (refine) and the result is rendered. Accepts what a previous request returned. Not with 'image_url' or 'style'.
-   * @example {"photographic_characteristics":{"focus":"crisp, ultra-sharp focus on the ribbed fabric texture, chain links, sunglasses, and suspended sand grains","depth_of_field":"moderately shallow, keeping the subject in sharp focus while the distant background mountains have a soft falloff","camera_angle":"low angle","lens_focal_length":"wide-angle lens"},"lighting":{"shadows":"a long, sharp shadow cast by the subject across the sand to the right","direction":"front-lit from the front-left by the flash, contrasting with the backlit ambient sky","conditions":"strong off-camera flash combined with ambient dusk twilight"},"background_setting":"Flat scrubby desert featuring sparse dry bushes, subtle footprints in the sand, and low dark silhouetted mountains along the horizon. The sky is a deep cobalt-blue with streaks of grey-violet clouds and a glowing orange and gold sunset band stretching along the left horizon.","objects":[{"location":"center-right","appearance_details":"glossy highlights on skin, windswept hair flying across her face, right arm swinging out behind with fingers spread","description":"A young woman with shoulder-length dark brown hair, twisting mid-motion with her body turning away while looking back over her shoulder at the camera with slightly parted lips. She wears wraparound mirrored silver sport sunglasses, a heavy silver chain necklace, a fitted white ribbed tank top, and loose light-grey cargo pants with large side pockets.","pose":"twisting mid-motion, turning body away while looking back over shoulder","skin_tone_and_texture":"warm skin tone with glossy highlights from the flash","orientation":"tilted dynamically, facing slightly left while head turns back","clothing":"fitted white ribbed tank top, loose light-grey cargo pants with large side pockets sitting low on hips, heavy silver chain necklace, wraparound mirrored silver sport sunglasses","expression":"confident, intense gaze with lips slightly parted","relationship":"main subject of the photograph, commanding the frame","action":"twisting and looking back over her shoulder while swinging right arm","gender":"female","shape_and_color":"dynamic human silhouette in white and grey with metallic accents","texture":"mixed textures of soft skin, ribbed cotton, heavy metallic links, and smooth synthetic sunglasses","relative_size":"large within frame"},{"location":"bottom-left foreground and surrounding legs","number_of_objects":1,"appearance_details":"individual sand grains sparkling under the hard flash light","description":"A burst of kicked-up sand billowing around her legs and to the lower left, with individual grains sharply frozen in mid-air by the flash.","texture":"grainy, particulate, and sharp","orientation":"scattered horizontally and vertically","relationship":"interacts with the model's movement, emphasizing action","action":"billowing and suspended in the air","shape_and_color":"cloud-like amorphous cluster of sandy beige and golden-brown particles","relative_size":"medium"}],"context":"This is a concept for an early-2000s retro-futuristic fashion editorial photograph intended for a high-end style magazine spread.","short_description":"An early-2000s fashion editorial photograph capturing a young woman dynamically twisting in a desert at dusk. Lit by a strong off-camera flash against a deep cobalt-blue and orange sunset sky, she wears Y2K-inspired streetwear including mirrored silver sunglasses, a white ribbed tank top, and loose cargo pants, surrounded by kicked-up sand.","artistic_style":"realistic","style_medium":"photograph","aesthetics":{"mood_atmosphere":"Y2K action-editorial energy, dynamic, confident, edgy, and cinematic","composition":"low angle shot, medium-tight framing cropped mid-thigh at the bottom, dynamic off-center placement following the rule of thirds","color_scheme":"high contrast palette featuring saturated cobalt blues, warm golden-orange sunset tones, and neutral greys and whites"}}
+   * @example {"short_description":"An early-2000s fashion editorial photograph capturing a young woman dynamically twisting in a desert at dusk. Lit by a strong off-camera flash against a deep cobalt-blue and orange sunset sky, she wears Y2K-inspired streetwear including mirrored silver sunglasses, a white ribbed tank top, and loose cargo pants, surrounded by kicked-up sand.","lighting":{"conditions":"strong off-camera flash combined with ambient dusk twilight","direction":"front-lit from the front-left by the flash, contrasting with the backlit ambient sky","shadows":"a long, sharp shadow cast by the subject across the sand to the right"},"aesthetics":{"mood_atmosphere":"Y2K action-editorial energy, dynamic, confident, edgy, and cinematic","color_scheme":"high contrast palette featuring saturated cobalt blues, warm golden-orange sunset tones, and neutral greys and whites","composition":"low angle shot, medium-tight framing cropped mid-thigh at the bottom, dynamic off-center placement following the rule of thirds"},"objects":[{"skin_tone_and_texture":"warm skin tone with glossy highlights from the flash","relative_size":"large within frame","gender":"female","relationship":"main subject of the photograph, commanding the frame","appearance_details":"glossy highlights on skin, windswept hair flying across her face, right arm swinging out behind with fingers spread","expression":"confident, intense gaze with lips slightly parted","location":"center-right","pose":"twisting mid-motion, turning body away while looking back over shoulder","action":"twisting and looking back over her shoulder while swinging right arm","description":"A young woman with shoulder-length dark brown hair, twisting mid-motion with her body turning away while looking back over her shoulder at the camera with slightly parted lips. She wears wraparound mirrored silver sport sunglasses, a heavy silver chain necklace, a fitted white ribbed tank top, and loose light-grey cargo pants with large side pockets.","texture":"mixed textures of soft skin, ribbed cotton, heavy metallic links, and smooth synthetic sunglasses","shape_and_color":"dynamic human silhouette in white and grey with metallic accents","orientation":"tilted dynamically, facing slightly left while head turns back","clothing":"fitted white ribbed tank top, loose light-grey cargo pants with large side pockets sitting low on hips, heavy silver chain necklace, wraparound mirrored silver sport sunglasses"},{"relative_size":"medium","number_of_objects":1,"appearance_details":"individual sand grains sparkling under the hard flash light","relationship":"interacts with the model's movement, emphasizing action","location":"bottom-left foreground and surrounding legs","action":"billowing and suspended in the air","description":"A burst of kicked-up sand billowing around her legs and to the lower left, with individual grains sharply frozen in mid-air by the flash.","texture":"grainy, particulate, and sharp","shape_and_color":"cloud-like amorphous cluster of sandy beige and golden-brown particles","orientation":"scattered horizontally and vertically"}],"style_medium":"photograph","context":"This is a concept for an early-2000s retro-futuristic fashion editorial photograph intended for a high-end style magazine spread.","background_setting":"Flat scrubby desert featuring sparse dry bushes, subtle footprints in the sand, and low dark silhouetted mountains along the horizon. The sky is a deep cobalt-blue with streaks of grey-violet clouds and a glowing orange and gold sunset band stretching along the left horizon.","photographic_characteristics":{"focus":"crisp, ultra-sharp focus on the ribbed fabric texture, chain links, sunglasses, and suspended sand grains","lens_focal_length":"wide-angle lens","camera_angle":"low angle","depth_of_field":"moderately shallow, keeping the subject in sharp focus while the distant background mountains have a soft falloff"},"artistic_style":"realistic"}
    */
   vgl?: Vgl | null
   /**
@@ -2643,10 +3526,6 @@ export type InputBriaFibo2Generate = {
    * @type string | undefined
    */
   aspect_ratio?: InputBriaFibo2GenerateAspectRatioEnumKey
-  /**
-   * @description What to generate, in free-form text. It is expanded into a VGL, which is returned. With 'vgl', the change to make to it.
-   */
-  prompt?: string | null
   /**
    * @description If true, returns the image directly in the response (increases latency).
    * @default false
@@ -3028,64 +3907,7 @@ export type InputBriaFiboBbqPreviewGenerate = {
     | null
 }
 
-/**
- * @description Represents an image file.
- * @type object
- */
-export type Image3F46352C = {
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
-  /**
-   * @description The height of the image in pixels.
-   * @example 1024
-   */
-  height?: number | null
-  /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
-  /**
-   * @description The width of the image in pixels.
-   * @example 1024
-   */
-  width?: number | null
-}
-
-export type OutputBriaFiboBbqPreviewGenerate = {
-  /**
-   * @description Generated images.
-   * @type array | undefined
-   */
-  images?: {
-    [key: string]: unknown
-  }[]
-  /**
-   * @description Generated image.
-   * @type object
-   */
-  image: Image3F46352C
-  /**
-   * @description Current prompt.
-   * @type object
-   */
-  structured_prompt: {
-    [key: string]: unknown
-  }
-}
+export type OutputBriaFiboBbqPreviewGenerate = unknown
 
 export type LightingEe9F9F38 = {
   /**
@@ -3986,30 +4808,11 @@ export type OutputBriaFiboEditColorize = {
   }
 }
 
-export type Aesthetics1F30141D = {
+export type PhotographicCharacteristicsF113675E = {
   /**
-   * @description The mood and atmosphere of the image to be generated.
+   * @description The angle of the camera in the image to be generated.
    */
-  mood_atmosphere?: string | null
-  /**
-   * @description The preference score of the image to be generated.
-   */
-  preference_score?: string | null
-  /**
-   * @description The color scheme of the image to be generated.
-   */
-  color_scheme?: string | null
-  /**
-   * @description The composition of the image to be generated.
-   */
-  composition?: string | null
-  /**
-   * @description The aesthetic score of the image to be generated.
-   */
-  aesthetic_score?: string | null
-}
-
-export type PhotographicCharacteristicsF9B96776 = {
+  camera_angle?: string | null
   /**
    * @description The focus in the image to be generated.
    */
@@ -4022,48 +4825,76 @@ export type PhotographicCharacteristicsF9B96776 = {
    * @description The focal length of the lens in the image to be generated.
    */
   lens_focal_length?: string | null
-  /**
-   * @description The angle of the camera in the image to be generated.
-   */
-  camera_angle?: string | null
 }
 
-export type LightingC8113626 = {
+export type Aesthetics84705B59 = {
   /**
-   * @description The direction of the lighting in the image to be generated.
+   * @description The mood and atmosphere of the image to be generated.
    */
-  direction?: string | null
+  mood_atmosphere?: string | null
   /**
-   * @description The shadows in the image to be generated.
+   * @description The color scheme of the image to be generated.
    */
-  shadows?: string | null
+  color_scheme?: string | null
   /**
-   * @description The conditions of the lighting in the image to be generated.
+   * @description The composition of the image to be generated.
    */
-  conditions?: string | null
+  composition?: string | null
+  /**
+   * @description The preference score of the image to be generated.
+   */
+  preference_score?: string | null
+  /**
+   * @description The aesthetic score of the image to be generated.
+   */
+  aesthetic_score?: string | null
 }
 
-export type PromptObjectFa5D5Bdb = {
+export type PromptObject81594Ca7 = {
   /**
-   * @description The orientation of the object in the image.
+   * @description The number of objects in the image.
    */
-  orientation?: string | null
-  /**
-   * @description A description of the object to be generated.
-   */
-  description?: string | null
+  number_of_objects?: number | null
   /**
    * @description The appearance details of the object.
    */
   appearance_details?: string | null
   /**
-   * @description The texture of the object.
+   * @description The skin tone and texture of the object in the image.
    */
-  texture?: string | null
+  skin_tone_and_texture?: string | null
   /**
-   * @description The number of objects in the image.
+   * @description The action of the object in the image.
    */
-  number_of_objects?: number | null
+  action?: string | null
+  /**
+   * @description The expression of the object in the image.
+   */
+  expression?: string | null
+  /**
+   * @description The clothing of the object in the image.
+   */
+  clothing?: string | null
+  /**
+   * @description A description of the object to be generated.
+   */
+  description?: string | null
+  /**
+   * @description The gender of the object in the image.
+   */
+  gender?: string | null
+  /**
+   * @description The orientation of the object in the image.
+   */
+  orientation?: string | null
+  /**
+   * @description The shape and color of the object.
+   */
+  shape_and_color?: string | null
+  /**
+   * @description The location of the object in the image.
+   */
+  location?: string | null
   /**
    * @description The pose of the object in the image.
    */
@@ -4074,77 +4905,52 @@ export type PromptObjectFa5D5Bdb = {
    */
   relationship: string
   /**
-   * @description The clothing of the object in the image.
-   */
-  clothing?: string | null
-  /**
-   * @description The expression of the object in the image.
-   */
-  expression?: string | null
-  /**
-   * @description The gender of the object in the image.
-   */
-  gender?: string | null
-  /**
-   * @description The skin tone and texture of the object in the image.
-   */
-  skin_tone_and_texture?: string | null
-  /**
-   * @description The shape and color of the object.
-   */
-  shape_and_color?: string | null
-  /**
-   * @description The location of the object in the image.
-   */
-  location?: string | null
-  /**
-   * @description The action of the object in the image.
-   */
-  action?: string | null
-  /**
    * @description The relative size of the object in the image.
    */
   relative_size?: string | null
+  /**
+   * @description The texture of the object.
+   */
+  texture?: string | null
 }
 
-export type VglF5Be743D = {
+export type Lighting9E1D378E = {
   /**
-   * @description The aesthetics of the image to be generated.
+   * @description The shadows in the image to be generated.
    */
-  aesthetics?: Aesthetics1F30141D | null
+  shadows?: string | null
   /**
-   * @description The background setting of the image to be generated.
+   * @description The direction of the lighting in the image to be generated.
    */
-  background_setting?: string | null
+  direction?: string | null
   /**
-   * @description The style medium of the image to be generated.
+   * @description The conditions of the lighting in the image to be generated.
    */
-  style_medium?: string | null
+  conditions?: string | null
+}
+
+export type VglD5394E79 = {
   /**
    * @description A list of text to be rendered in the image.
    * @default []
    */
   text_render?: unknown[] | null
   /**
-   * @description The context of the image to be generated.
+   * @description The background setting of the image to be generated.
    */
-  context?: string | null
+  background_setting?: string | null
+  /**
+   * @description The photographic characteristics of the image to be generated.
+   */
+  photographic_characteristics?: PhotographicCharacteristicsF113675E | null
+  /**
+   * @description The aesthetics of the image to be generated.
+   */
+  aesthetics?: Aesthetics84705B59 | null
   /**
    * @description A short description of the image to be generated.
    */
   short_description?: string | null
-  /**
-   * @description The photographic characteristics of the image to be generated.
-   */
-  photographic_characteristics?: PhotographicCharacteristicsF9B96776 | null
-  /**
-   * @description The lighting of the image to be generated.
-   */
-  lighting?: LightingC8113626 | null
-  /**
-   * @description The artistic style of the image to be generated.
-   */
-  artistic_style?: string | null
   /**
    * @description The edit instruction for the image.
    */
@@ -4153,38 +4959,64 @@ export type VglF5Be743D = {
    * @description A list of objects in the image to be generated, along with their attributes and relationships to other objects in the image.
    * @default []
    */
-  objects?: PromptObjectFa5D5Bdb[] | null
+  objects?: PromptObject81594Ca7[] | null
+  /**
+   * @description The lighting of the image to be generated.
+   */
+  lighting?: Lighting9E1D378E | null
+  /**
+   * @description The artistic style of the image to be generated.
+   */
+  artistic_style?: string | null
+  /**
+   * @description The context of the image to be generated.
+   */
+  context?: string | null
+  /**
+   * @description The style medium of the image to be generated.
+   */
+  style_medium?: string | null
 }
 
-export type InputBriaFiboEditEdit = {
+export type InputBriaFiboEditEdit = (
+  | {
+      /**
+       * @description Instruction for image editing. Send `instruction` or `vgl`, not both; one of them is required unless `original_vgl` is sent.
+       * @example change lighting to starlight nighttime
+       */
+      instruction: string | null
+    }
+  | {
+      /**
+       * @description A pre-built VGL document, edited from verbatim instead of building one from `instruction`. Send `instruction` or `vgl`, not both; one of them is required unless `original_vgl` is sent.
+       */
+      vgl: VglD5394E79 | null
+    }
+  | {
+      /**
+       * @description The VGL of the image as it is now. With `new_vgl`, edits by the difference between the two. `instruction` is optional with it, and `vgl` is not used.
+       */
+      original_vgl: VglD5394E79 | null
+    }
+) & {
   /**
-   * @description Mask image (file or URL). Optional
-   */
-  mask_url?: string | null
-  /**
-   * @description Guidance scale for text.
-   * @default 5
-   */
-  guidance_scale?: number | number
-  /**
-   * @description Negative prompt for image generation.
-   * @default ''
-   * @type string | undefined
-   */
-  negative_prompt?: string
-  /**
-   * @description The VGL of the image as it is now. With `new_vgl`, edits by the difference between the two.
-   */
-  original_vgl?: VglF5Be743D | null
-  /**
-   * @description The VGL of the image as it should end up. Requires `original_vgl`.
-   */
-  new_vgl?: VglF5Be743D | null
-  /**
-   * @description Instruction for image editing.
+   * @description Instruction for image editing. Send `instruction` or `vgl`, not both; one of them is required unless `original_vgl` is sent.
    * @example change lighting to starlight nighttime
    */
   instruction?: string | null
+  /**
+   * @description A pre-built VGL document, edited from verbatim instead of building one from `instruction`. Send `instruction` or `vgl`, not both; one of them is required unless `original_vgl` is sent.
+   */
+  vgl?: VglD5394E79 | null
+  /**
+   * @description Reference image (file or URL).
+   * @example https://v3b.fal.media/files/b/0a8b07e8/GYKVk2EVivg_MC3jRRZi3_png%20-%202026-01-13T094835.850%20(3).png
+   */
+  image_url?: string | null
+  /**
+   * @description The VGL of the image as it should end up. Requires `original_vgl`.
+   */
+  new_vgl?: VglD5394E79 | null
   /**
    * @description Random seed for reproducibility.
    * @default 5555
@@ -4192,16 +5024,14 @@ export type InputBriaFiboEditEdit = {
    */
   seed?: number
   /**
-   * @description If true, returns the image directly in the response (increases latency).
-   * @default false
-   * @type boolean | undefined
+   * @description The VGL of the image as it is now. With `new_vgl`, edits by the difference between the two. `instruction` is optional with it, and `vgl` is not used.
    */
-  sync_mode?: boolean
+  original_vgl?: VglD5394E79 | null
   /**
-   * @description Reference image (file or URL).
-   * @example https://v3b.fal.media/files/b/0a8b07e8/GYKVk2EVivg_MC3jRRZi3_png%20-%202026-01-13T094835.850%20(3).png
+   * @description Guidance scale for text.
+   * @default 5
    */
-  image_url?: string | null
+  guidance_scale?: number | number
   /**
    * @description Number of inference steps.
    * @minimum 20
@@ -4211,9 +5041,21 @@ export type InputBriaFiboEditEdit = {
    */
   steps_num?: number
   /**
-   * @description A pre-built VGL document, edited from verbatim instead of building one from `instruction`. Send this or `instruction`, not both.
+   * @description If true, returns the image directly in the response (increases latency).
+   * @default false
+   * @type boolean | undefined
    */
-  vgl?: VglF5Be743D | null
+  sync_mode?: boolean
+  /**
+   * @description Negative prompt for image generation.
+   * @default ''
+   * @type string | undefined
+   */
+  negative_prompt?: string
+  /**
+   * @description Mask image (file or URL). Optional
+   */
+  mask_url?: string | null
 }
 
 /**
@@ -4384,6 +5226,7 @@ export const inputBriaFiboEditRelightLightTypeEnum = {
   'soft overcast daylight lighting': 'soft overcast daylight lighting',
   'cloud-filtered lighting': 'cloud-filtered lighting',
   'fog-diffused lighting': 'fog-diffused lighting',
+  'side lighting': 'side lighting',
   'moonlight lighting': 'moonlight lighting',
   'starlight nighttime': 'starlight nighttime',
   'soft bokeh lighting': 'soft bokeh lighting',
@@ -4395,16 +5238,16 @@ export type InputBriaFiboEditRelightLightTypeEnumKey =
 
 export type InputBriaFiboEditRelight = {
   /**
-   * @description Where the light comes from.
-   * @example front
-   */
-  light_direction: InputBriaFiboEditRelightLightDirectionKey | null
-  /**
    * @description The source image.
    * @example https://bria-datasets.s3.us-east-1.amazonaws.com/Liza/bria_result+-+2026-01-13T095546.173.png
    * @type string
    */
   image_url: string
+  /**
+   * @description Where the light comes from.
+   * @example front
+   */
+  light_direction: InputBriaFiboEditRelightLightDirectionKey | null
   /**
    * @description The quality/style/time of day.
    * @example soft overcast daylight lighting
@@ -6802,6 +7645,72 @@ export type OutputBriaReplaceBackground = {
   image: Image46F5C286
 }
 
+export type InputBriaRmbg3 = {
+  /**
+   * @description Input image to remove the background from (file or URL).
+   * @example https://labs-assets.bria.ai/fal-examples/rmbg-3/crochet/input.png
+   * @example https://labs-assets.bria.ai/fal-examples/rmbg-3/scarf/input.png
+   * @example https://labs-assets.bria.ai/fal-examples/rmbg-3/dandelion/input.png
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Optional. Plain words for how to change the default cutout of the photo's obvious subject: add something ('the person with the mat and the plant'), drop something ('the woman at her desk without the lamp') or narrow it ('only the chair'). Everything kept is the original pixels with a new alpha channel. Leave it empty for the plain cutout of the obvious subject.
+   */
+  prompt?: string | null
+  /**
+   * @description If true, returns the image directly in the response (increases latency).
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image30Afcc99 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+}
+
+export type OutputBriaRmbg3 = {
+  /**
+   * @description The input image with its background removed: a PNG with an alpha channel.
+   * @type object
+   */
+  image: Image30Afcc99
+}
+
 export type InputBriaUpscaleCreative = {
   /**
    * @description If true, returns the image directly in the response (increases latency).
@@ -6830,14 +7739,112 @@ export type InputBriaUpscaleCreative = {
 
 export type OutputBriaUpscaleCreative = unknown
 
-export type ImageSize76Dc8599 = {
+export const inputBriaUpscaleImageExactOutputFormat = {
+  png: 'png',
+  jpeg: 'jpeg',
+} as const
+
+export type InputBriaUpscaleImageExactOutputFormatKey =
+  (typeof inputBriaUpscaleImageExactOutputFormat)[keyof typeof inputBriaUpscaleImageExactOutputFormat]
+
+export type InputBriaUpscaleImageExact = {
   /**
-   * @description The height of the generated image.
-   * @maximum 14142
-   * @default 512
+   * @description The start noise's seed. Seeds differ in fine detail only.
+   * @minimum 0
+   * @maximum 4294967295
+   * @default 0
    * @type integer | undefined
    */
-  height?: number
+  seed?: number
+  /**
+   * @description The result's exact width in px, set with output_height instead of upscale_factor. The size must be at least the image's own, at most 8x it (about 4K for images under 1 megapixel when that is larger, twice the size the model draws for a soft image) and 70 megapixels, and its width:height within 2% of the image's. Leave both empty to use upscale_factor.
+   */
+  output_width?: number | null
+  /**
+   * @description How sharp the image really is, as its real resolution relative to its size: 1 for a sharp image, 0.5 for one enlarged 2x before it got here. Lower values make the model draw more of the detail itself, and limit the result's size: the model draws 4x the real resolution, or about 4K if that is larger, and the result is at most twice that. So 3000 x 2000 at upscale_factor 3.4 and input_sharpness 0.4 comes back at 9600 x 6400, not 10200 x 6800. From 0.95 up, sizes are the same as at 1. With upscale_factor empty, the default size counts from the real resolution too.
+   * @maximum 1
+   * @default 1
+   * @type number | undefined
+   */
+  input_sharpness?: number
+  /**
+   * @description Return the image inline instead of as a URL.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description png or jpeg. Leave it empty to keep the image's format: a JPEG comes back as a JPEG, anything else as a PNG. A JPEG has no transparency, so jpeg returns the image as preserve_alpha false does.
+   */
+  output_format?: InputBriaUpscaleImageExactOutputFormatKey | null
+  /**
+   * @description The image to upscale (file or URL): at least 256 px a side and up to 16.8 megapixels. Very long, narrow images, from about 14:1, can be refused when their tiles would be longer than the model draws in one pass.
+   * @example https://bria-test-images.s3.amazonaws.com/increase_res/playground/sample_input_1000x1250.png
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description How many times larger each side gets, from 1 to 8: 2 doubles the width and height. Past 4x, a second round of the model redraws the result. Leave it empty for about 4K: about 16.8 megapixels from images up to 3.8 megapixels, 2x from larger ones. Empty is not 2x: a 512 x 512 image comes back at 4096 x 4096, 8x larger; set 2 to double it. A result past 70 megapixels is lowered to fit. With input_sharpness below 1, a factor above about 8 x input_sharpness can come back smaller (see input_sharpness). For an exact size, leave it empty and set output_width and output_height.
+   */
+  upscale_factor?: number | null
+  /**
+   * @description The result's exact height in px, set with output_width (see output_width).
+   */
+  output_height?: number | null
+  /**
+   * @description Re-attach the image's transparency, resized to the result.
+   * @default true
+   * @type boolean | undefined
+   */
+  preserve_alpha?: boolean
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image6548E7Fa = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+}
+
+export type OutputBriaUpscaleImageExact = {
+  /**
+   * @description The upscaled image, a PNG or a JPEG (see output_format).
+   * @type object
+   */
+  image: Image6548E7Fa
+}
+
+export type ImageSizeBe223B3F = {
   /**
    * @description The width of the generated image.
    * @maximum 14142
@@ -6845,7 +7852,29 @@ export type ImageSize76Dc8599 = {
    * @type integer | undefined
    */
   width?: number
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
 }
+
+export const inputBytedanceSeedreamV55EditImageSize = {
+  square_hd: 'square_hd',
+  square: 'square',
+  portrait_4_3: 'portrait_4_3',
+  portrait_16_9: 'portrait_16_9',
+  landscape_4_3: 'landscape_4_3',
+  landscape_16_9: 'landscape_16_9',
+  auto_1K: 'auto_1K',
+  'auto_1.5K': 'auto_1.5K',
+  auto_2K: 'auto_2K',
+} as const
+
+export type InputBytedanceSeedreamV55EditImageSizeKey =
+  (typeof inputBytedanceSeedreamV55EditImageSize)[keyof typeof inputBytedanceSeedreamV55EditImageSize]
 
 export const inputBytedanceSeedreamV55EditBackgroundEnum = {
   auto: 'auto',
@@ -6864,41 +7893,14 @@ export const inputBytedanceSeedreamV55EditOutputFormatEnum = {
 export type InputBytedanceSeedreamV55EditOutputFormatEnumKey =
   (typeof inputBytedanceSeedreamV55EditOutputFormatEnum)[keyof typeof inputBytedanceSeedreamV55EditOutputFormatEnum]
 
-export const inputBytedanceSeedreamV55EditImageSize = {
-  square_hd: 'square_hd',
-  square: 'square',
-  portrait_4_3: 'portrait_4_3',
-  portrait_16_9: 'portrait_16_9',
-  landscape_4_3: 'landscape_4_3',
-  landscape_16_9: 'landscape_16_9',
-  auto_1K: 'auto_1K',
-  'auto_1.5K': 'auto_1.5K',
-  auto_2K: 'auto_2K',
-} as const
-
-export type InputBytedanceSeedreamV55EditImageSizeKey =
-  (typeof inputBytedanceSeedreamV55EditImageSize)[keyof typeof inputBytedanceSeedreamV55EditImageSize]
-
 export type InputBytedanceSeedreamV55Edit = {
   /**
-   * @description `auto` lets the model choose from the prompt and output format. `transparent` returns an RGBA image and requires `output_format=png`.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  background?: InputBytedanceSeedreamV55EditBackgroundEnumKey
-  /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
+   * @description If set to true, the safety checker will be enabled. Disabling it requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @example true
    * @type boolean | undefined
    */
-  sync_mode?: boolean
-  /**
-   * @description The file format of the generated image.
-   * @default 'png'
-   * @example png
-   * @type string | undefined
-   */
-  output_format?: InputBytedanceSeedreamV55EditOutputFormatEnumKey
+  enable_safety_checker?: boolean
   /**
    * @description Whether to add the provider's visible watermark.
    * @default false
@@ -6906,23 +7908,11 @@ export type InputBytedanceSeedreamV55Edit = {
    */
   watermark?: boolean
   /**
-   * @description The text prompt used to edit the image.
-   * @example Replace the product in Figure 1 with that in Figure 2. Seamlessly render the logo in Figure 3 into the product design, in a frosted glass texture.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description List of URLs of input reference images. Up to 10 images are supported; if more are sent, only the last 10 are used.
-   * @example ["https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_1.png","https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_2.png","https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_3.png"]
-   * @type array
-   */
-  image_urls: string[]
-  /**
-   * @description The size of the generated image. Total pixels must be between 921600 and 4624220, with aspect ratio between 1/16 and 16.
+   * @description The size of the generated image. Total pixels must be between 921600 and 8294400, with aspect ratio between 1/16 and 16.
    * @default auto_2K
    * @example auto_2K
    */
-  image_size?: ImageSize76Dc8599 | InputBytedanceSeedreamV55EditImageSizeKey
+  image_size?: ImageSizeBe223B3F | InputBytedanceSeedreamV55EditImageSizeKey
   /**
    * @description Number of separate model generations to run with the prompt.
    * @minimum 1
@@ -6932,12 +7922,36 @@ export type InputBytedanceSeedreamV55Edit = {
    */
   num_images?: number
   /**
-   * @description If set to true, the safety checker will be enabled. Disabling it requires account authorization; unauthorized requests are always checked.
-   * @default true
-   * @example true
+   * @description `auto` lets the model choose from the prompt and output format. `transparent` returns an RGBA image and requires `output_format=png`.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  background?: InputBytedanceSeedreamV55EditBackgroundEnumKey
+  /**
+   * @description The file format of the generated image.
+   * @default 'png'
+   * @example png
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedreamV55EditOutputFormatEnumKey
+  /**
+   * @description List of URLs of input reference images. Up to 10 images are supported; if more are sent, only the last 10 are used.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_1.png","https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_2.png","https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_3.png"]
+   * @type array
+   */
+  image_urls: string[]
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
    * @type boolean | undefined
    */
-  enable_safety_checker?: boolean
+  sync_mode?: boolean
+  /**
+   * @description The text prompt used to edit the image.
+   * @example Replace the product in Figure 1 with that in Figure 2. Seamlessly render the logo in Figure 3 into the product design, in a frosted glass texture.
+   * @type string
+   */
+  prompt: string
 }
 
 /**
@@ -7248,14 +8262,7 @@ export type OutputBytedanceSeedreamV55Layerize = {
   images: Image65Fdf375[]
 }
 
-export type ImageSizeD129004A = {
-  /**
-   * @description The height of the generated image.
-   * @maximum 14142
-   * @default 512
-   * @type integer | undefined
-   */
-  height?: number
+export type ImageSizeA7Cd3F4C = {
   /**
    * @description The width of the generated image.
    * @maximum 14142
@@ -7263,16 +8270,14 @@ export type ImageSizeD129004A = {
    * @type integer | undefined
    */
   width?: number
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
 }
-
-export const inputBytedanceSeedreamV55TextToImageBackgroundEnum = {
-  auto: 'auto',
-  opaque: 'opaque',
-  transparent: 'transparent',
-} as const
-
-export type InputBytedanceSeedreamV55TextToImageBackgroundEnumKey =
-  (typeof inputBytedanceSeedreamV55TextToImageBackgroundEnum)[keyof typeof inputBytedanceSeedreamV55TextToImageBackgroundEnum]
 
 export const inputBytedanceSeedreamV55TextToImageOutputFormatEnum = {
   jpeg: 'jpeg',
@@ -7297,19 +8302,23 @@ export const inputBytedanceSeedreamV55TextToImageImageSize = {
 export type InputBytedanceSeedreamV55TextToImageImageSizeKey =
   (typeof inputBytedanceSeedreamV55TextToImageImageSize)[keyof typeof inputBytedanceSeedreamV55TextToImageImageSize]
 
+export const inputBytedanceSeedreamV55TextToImageBackgroundEnum = {
+  auto: 'auto',
+  opaque: 'opaque',
+  transparent: 'transparent',
+} as const
+
+export type InputBytedanceSeedreamV55TextToImageBackgroundEnumKey =
+  (typeof inputBytedanceSeedreamV55TextToImageBackgroundEnum)[keyof typeof inputBytedanceSeedreamV55TextToImageBackgroundEnum]
+
 export type InputBytedanceSeedreamV55TextToImage = {
   /**
-   * @description `auto` lets the model choose from the prompt and output format. `transparent` returns an RGBA image and requires `output_format=png`.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  background?: InputBytedanceSeedreamV55TextToImageBackgroundEnumKey
-  /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
+   * @description If set to true, the safety checker will be enabled. Disabling it requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @example true
    * @type boolean | undefined
    */
-  sync_mode?: boolean
+  enable_safety_checker?: boolean
   /**
    * @description The file format of the generated image.
    * @default 'png'
@@ -7318,24 +8327,12 @@ export type InputBytedanceSeedreamV55TextToImage = {
    */
   output_format?: InputBytedanceSeedreamV55TextToImageOutputFormatEnumKey
   /**
-   * @description Whether to add the provider's visible watermark.
-   * @default false
-   * @type boolean | undefined
-   */
-  watermark?: boolean
-  /**
-   * @description The text prompt used to generate the image.
-   * @example Vibrant editorial of a model in contemporary fashion fused with West African textile patterns and beadwork, Campbell Addy bold aesthetic, saturated palette, dramatic studio lighting, celebratory cultural richness, striking contemporary portraiture
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description The size of the generated image. Total pixels must be between 921600 and 4624220, with aspect ratio between 1/16 and 16.
+   * @description The size of the generated image. Total pixels must be between 921600 and 8294400, with aspect ratio between 1/16 and 16.
    * @default auto_2K
    * @example auto_2K
    */
   image_size?:
-    | ImageSizeD129004A
+    | ImageSizeA7Cd3F4C
     | InputBytedanceSeedreamV55TextToImageImageSizeKey
   /**
    * @description Number of separate model generations to run with the prompt.
@@ -7346,12 +8343,29 @@ export type InputBytedanceSeedreamV55TextToImage = {
    */
   num_images?: number
   /**
-   * @description If set to true, the safety checker will be enabled. Disabling it requires account authorization; unauthorized requests are always checked.
-   * @default true
-   * @example true
+   * @description `auto` lets the model choose from the prompt and output format. `transparent` returns an RGBA image and requires `output_format=png`.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  background?: InputBytedanceSeedreamV55TextToImageBackgroundEnumKey
+  /**
+   * @description Whether to add the provider's visible watermark.
+   * @default false
    * @type boolean | undefined
    */
-  enable_safety_checker?: boolean
+  watermark?: boolean
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The text prompt used to generate the image.
+   * @example Vibrant editorial of a model in contemporary fashion fused with West African textile patterns and beadwork, Campbell Addy bold aesthetic, saturated palette, dramatic studio lighting, celebratory cultural richness, striking contemporary portraiture
+   * @type string
+   */
+  prompt: string
 }
 
 /**
@@ -8658,6 +9672,326 @@ export type OutputBytedanceSeedreamV5ProTextToImage = {
   images: Image323200D0[]
 }
 
+export type ImageSize75Ccc2C3 = {
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+}
+
+export const inputBytedanceSeedreamV5ProUsEditBackgroundEnum = {
+  opaque: 'opaque',
+  transparent: 'transparent',
+} as const
+
+export type InputBytedanceSeedreamV5ProUsEditBackgroundEnumKey =
+  (typeof inputBytedanceSeedreamV5ProUsEditBackgroundEnum)[keyof typeof inputBytedanceSeedreamV5ProUsEditBackgroundEnum]
+
+export const inputBytedanceSeedreamV5ProUsEditImageSize = {
+  square_hd: 'square_hd',
+  square: 'square',
+  portrait_4_3: 'portrait_4_3',
+  portrait_16_9: 'portrait_16_9',
+  landscape_4_3: 'landscape_4_3',
+  landscape_16_9: 'landscape_16_9',
+  auto_1K: 'auto_1K',
+  'auto_1.5K': 'auto_1.5K',
+  auto_2K: 'auto_2K',
+} as const
+
+export type InputBytedanceSeedreamV5ProUsEditImageSizeKey =
+  (typeof inputBytedanceSeedreamV5ProUsEditImageSize)[keyof typeof inputBytedanceSeedreamV5ProUsEditImageSize]
+
+export const inputBytedanceSeedreamV5ProUsEditEnhancePromptModeEnum = {
+  standard: 'standard',
+  fast: 'fast',
+} as const
+
+export type InputBytedanceSeedreamV5ProUsEditEnhancePromptModeEnumKey =
+  (typeof inputBytedanceSeedreamV5ProUsEditEnhancePromptModeEnum)[keyof typeof inputBytedanceSeedreamV5ProUsEditEnhancePromptModeEnum]
+
+export const inputBytedanceSeedreamV5ProUsEditOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+} as const
+
+export type InputBytedanceSeedreamV5ProUsEditOutputFormatEnumKey =
+  (typeof inputBytedanceSeedreamV5ProUsEditOutputFormatEnum)[keyof typeof inputBytedanceSeedreamV5ProUsEditOutputFormatEnum]
+
+export type InputBytedanceSeedreamV5ProUsEdit = {
+  /**
+   * @description If set to true, the safety checker will be enabled. Disabling it requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @example true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Number of separate model generations to run with the prompt.
+   * @minimum 1
+   * @maximum 6
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
+  /**
+   * @description Use `transparent` with exactly one alpha-channel reference and PNG output to preserve transparency.
+   * @default 'opaque'
+   * @type string | undefined
+   */
+  background?: InputBytedanceSeedreamV5ProUsEditBackgroundEnumKey
+  /**
+   * @description The size of the generated image. Total pixels must be between 921600 and 4624220, with aspect ratio between 1/16 and 16.
+   * @default auto_2K
+   * @example auto_2K
+   */
+  image_size?: ImageSize75Ccc2C3 | InputBytedanceSeedreamV5ProUsEditImageSizeKey
+  /**
+   * @description List of URLs of input reference images. Up to 10 images are supported; if more are sent, only the last 10 are used.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_1.png","https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_2.png","https://storage.googleapis.com/falserverless/example_inputs/seedreamv45/seedream_v45_edit_input_3.png"]
+   * @type array
+   */
+  image_urls: string[]
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Whether to add the provider's visible watermark.
+   * @default false
+   * @type boolean | undefined
+   */
+  watermark?: boolean
+  /**
+   * @description The text prompt used to edit the image.
+   * @example Replace the product in Figure 1 with that in Figure 2. Seamlessly render the logo in Figure 3 into the product design, in a frosted glass texture.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Prompt optimization mode. `standard` prioritizes image quality; `fast` reduces generation time.
+   * @default 'standard'
+   * @type string | undefined
+   */
+  enhance_prompt_mode?: InputBytedanceSeedreamV5ProUsEditEnhancePromptModeEnumKey
+  /**
+   * @description The file format of the generated image.
+   * @default 'jpeg'
+   * @example jpeg
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedreamV5ProUsEditOutputFormatEnumKey
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageEd81Eb54 = {
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+}
+
+export type OutputBytedanceSeedreamV5ProUsEdit = {
+  /**
+   * @description Generated images.
+   * @example [{"url":"https://v3b.fal.media/files/b/0aa16df4/L8veDBOTxHhmpO5wQnioS_14c2d9c1736b4803a43796669c6d4fca.png"}]
+   * @type array
+   */
+  images: ImageEd81Eb54[]
+}
+
+export type ImageSize8F100D30 = {
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+}
+
+export const inputBytedanceSeedreamV5ProUsTextToImageOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+} as const
+
+export type InputBytedanceSeedreamV5ProUsTextToImageOutputFormatEnumKey =
+  (typeof inputBytedanceSeedreamV5ProUsTextToImageOutputFormatEnum)[keyof typeof inputBytedanceSeedreamV5ProUsTextToImageOutputFormatEnum]
+
+export const inputBytedanceSeedreamV5ProUsTextToImageImageSize = {
+  square_hd: 'square_hd',
+  square: 'square',
+  portrait_4_3: 'portrait_4_3',
+  portrait_16_9: 'portrait_16_9',
+  landscape_4_3: 'landscape_4_3',
+  landscape_16_9: 'landscape_16_9',
+  auto_1K: 'auto_1K',
+  'auto_1.5K': 'auto_1.5K',
+  auto_2K: 'auto_2K',
+} as const
+
+export type InputBytedanceSeedreamV5ProUsTextToImageImageSizeKey =
+  (typeof inputBytedanceSeedreamV5ProUsTextToImageImageSize)[keyof typeof inputBytedanceSeedreamV5ProUsTextToImageImageSize]
+
+export const inputBytedanceSeedreamV5ProUsTextToImageEnhancePromptModeEnum = {
+  standard: 'standard',
+  fast: 'fast',
+} as const
+
+export type InputBytedanceSeedreamV5ProUsTextToImageEnhancePromptModeEnumKey =
+  (typeof inputBytedanceSeedreamV5ProUsTextToImageEnhancePromptModeEnum)[keyof typeof inputBytedanceSeedreamV5ProUsTextToImageEnhancePromptModeEnum]
+
+export type InputBytedanceSeedreamV5ProUsTextToImage = {
+  /**
+   * @description The file format of the generated image.
+   * @default 'jpeg'
+   * @example jpeg
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedreamV5ProUsTextToImageOutputFormatEnumKey
+  /**
+   * @description Number of separate model generations to run with the prompt.
+   * @minimum 1
+   * @maximum 6
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The size of the generated image. Total pixels must be between 921600 and 4624220, with aspect ratio between 1/16 and 16.
+   * @default auto_2K
+   * @example auto_2K
+   */
+  image_size?:
+    | ImageSize8F100D30
+    | InputBytedanceSeedreamV5ProUsTextToImageImageSizeKey
+  /**
+   * @description Whether to add the provider's visible watermark.
+   * @default false
+   * @type boolean | undefined
+   */
+  watermark?: boolean
+  /**
+   * @description The text prompt used to generate the image.
+   * @example Vibrant editorial of a model in contemporary fashion fused with West African textile patterns and beadwork, Campbell Addy bold aesthetic, saturated palette, dramatic studio lighting, celebratory cultural richness, striking contemporary portraiture
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Prompt optimization mode. `standard` prioritizes image quality; `fast` reduces generation time.
+   * @default 'standard'
+   * @type string | undefined
+   */
+  enhance_prompt_mode?: InputBytedanceSeedreamV5ProUsTextToImageEnhancePromptModeEnumKey
+  /**
+   * @description If set to true, the safety checker will be enabled. Disabling it requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @example true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageC7606305 = {
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+}
+
+export type OutputBytedanceSeedreamV5ProUsTextToImage = {
+  /**
+   * @description Generated images.
+   * @example [{"url":"https://v3b.fal.media/files/b/0aa16df4/ktjX_-2KKAw7bCTQgopGV_5b49dc459dfe484fbb1218fce0e24bc7.png"}]
+   * @type array
+   */
+  images: ImageC7606305[]
+}
+
 export const inputClarityaiCrystalUpscalerOutputFormatEnum = {
   png: 'png',
   jpg: 'jpg',
@@ -8746,6 +10080,96 @@ export type OutputClarityaiCrystalUpscaler = {
    * @type array
    */
   images: Image45B39Fdb[]
+}
+
+export type InputComfyOrgTatamiImageToMaterial = {
+  /**
+   * @description Texture image to turn into PBR maps. Use a flat, top-down, evenly lit surface; square textures around 1024-2048 px match training best. Inputs larger than 2048 px on a side are downscaled to fit, and both sides are rounded to a multiple of 16.
+   * @example https://raw.githubusercontent.com/Comfy-Org/workflow_templates/3cc915de39c40d759e110dcb68d148ed9250c990/input/stratified_sandstone.png
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Wrap attention and the VAE around the image edges so the maps tile seamlessly. Turn off for an image that does not tile, so its opposite edges don't blend into each other.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_seamless_tiling?: boolean
+  /**
+   * @description Enable strict input and basecolor output screening. Authorized callers may set false for relaxed screening; mandatory child-safety checks remain on.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export const tatamiMapImageMapTypeEnum = {
+  basecolor: 'basecolor',
+  normal: 'normal',
+  height: 'height',
+  roughness: 'roughness',
+  ambient_occlusion: 'ambient_occlusion',
+} as const
+
+export type TatamiMapImageMapTypeEnumKey =
+  (typeof tatamiMapImageMapTypeEnum)[keyof typeof tatamiMapImageMapTypeEnum]
+
+export type TatamiMapImage = {
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description Which PBR map this image represents.
+   * @type string
+   */
+  map_type: TatamiMapImageMapTypeEnumKey
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+}
+
+export type OutputComfyOrgTatamiImageToMaterial = {
+  /**
+   * @description The five PBR maps, each tagged with its map_type, in the order basecolor (8-bit sRGB PNG), normal (tangent-space, 8-bit RGB PNG, unit normals in [0, 1]), height (16-bit grayscale PNG normalized per image, highest = white), roughness and ambient_occlusion (8-bit grayscale PNG).
+   * @type array
+   */
+  images: TatamiMapImage[]
+  /**
+   * @description One safety flag for the basecolor check. When true, all five maps are blacked out and the request is not billed.
+   * @type array
+   */
+  has_nsfw_concepts: boolean[]
+  /**
+   * @description Per-stage latency in seconds.
+   * @type object
+   */
+  timings: {
+    [key: string]: number
+  }
 }
 
 export type InputFalAiAuraFlow = {
@@ -9403,48 +10827,54 @@ export type InputFalAiBirefnet = {
   model?: InputFalAiBirefnetModelEnumKey
 }
 
-export type ImageFile5076Ee7F = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image60273426 = {
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
-  /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
-   * @description The width of the image
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
 }
 
 export type OutputFalAiBirefnet = {
   /**
-   * @description Mask used to remove the background
-   */
-  mask_image?: ImageFile5076Ee7F | null
-  /**
    * @description Image with background removed
-   * @example {"width":1024,"url":"https://storage.googleapis.com/falserverless/example_outputs/birefnet-output.png","content_type":"image/png","file_name":"birefnet-output.png","height":1024}
+   * @example {"height":1024,"width":1024,"url":"https://storage.googleapis.com/falserverless/example_outputs/birefnet-output.png","content_type":"image/png","file_name":"birefnet-output.png"}
    * @type object
    */
-  image: ImageFile5076Ee7F
+  image: Image60273426
+  /**
+   * @description Mask used to remove the background
+   */
+  mask_image?: Image60273426 | null
 }
 
 export const inputFalAiBirefnetV2OutputFormatEnum = {
@@ -9545,48 +10975,54 @@ export type InputFalAiBirefnetV2 = {
   sync_mode?: boolean
 }
 
-export type ImageFile6B9Fd502 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageDbc9A469 = {
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
-  /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
-   * @description The width of the image
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
 }
 
 export type OutputFalAiBirefnetV2 = {
   /**
-   * @description Mask used to remove the background
-   */
-  mask_image?: ImageFile6B9Fd502 | null
-  /**
    * @description Image with background removed. When `mask_only` is `True`, this contains the segmentation mask instead.
-   * @example {"width":1024,"url":"https://storage.googleapis.com/falserverless/example_outputs/birefnet-output.png","content_type":"image/png","file_name":"birefnet-output.png","height":1024}
+   * @example {"height":1024,"width":1024,"url":"https://storage.googleapis.com/falserverless/example_outputs/birefnet-output.png","content_type":"image/png","file_name":"birefnet-output.png"}
    * @type object
    */
-  image: ImageFile6B9Fd502
+  image: ImageDbc9A469
+  /**
+   * @description Mask used to remove the background
+   */
+  mask_image?: ImageDbc9A469 | null
 }
 
 export type ImageSize008B016A = {
@@ -9868,23 +11304,49 @@ export type InputFalAiBooguImage = {
   cfg_range_end?: number
 }
 
-export type ImageBde48C4C = {
-  url: string
-  height: number
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image579F7B6D = {
   /**
-   * @default image/jpeg
+   * @description The mime type of the file.
+   * @example image/png
    */
   content_type?: string | null
-  width: number
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
 }
 
 export type OutputFalAiBooguImage = {
   /**
-   * @description The generated images.
-   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/boogu_image_t2i.jpeg","height":1024,"content_type":"image/jpeg","width":1024}
+   * @description Whether the generated images contain NSFW concepts.
    * @type array
    */
-  images: ImageBde48C4C[]
+  has_nsfw_concepts: boolean[]
   timings: {
     [key: string]: number
   }
@@ -9897,15 +11359,16 @@ export type OutputFalAiBooguImage = {
    */
   seed: number
   /**
+   * @description The generated images.
+   * @example {"content_type":"image/jpeg","url":"https://storage.googleapis.com/falserverless/example_outputs/boogu_image_t2i.jpeg","height":1024,"width":1024}
+   * @type array
+   */
+  images: Image579F7B6D[]
+  /**
    * @description The prompt used for generating the image.
    * @type string
    */
   prompt: string
-  /**
-   * @description Whether the generated images contain NSFW concepts.
-   * @type array
-   */
-  has_nsfw_concepts: boolean[]
 }
 
 export type ImageSize33413233 = {
@@ -10041,23 +11504,49 @@ export type InputFalAiBooguImageEdit = {
   cfg_range_end?: number
 }
 
-export type ImageAa915B33 = {
-  url: string
-  height: number
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageDb9Da728 = {
   /**
-   * @default image/jpeg
+   * @description The mime type of the file.
+   * @example image/png
    */
   content_type?: string | null
-  width: number
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
 }
 
 export type OutputFalAiBooguImageEdit = {
   /**
-   * @description The generated images.
-   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/boogu_image_t2i.jpeg","height":1024,"content_type":"image/jpeg","width":1024}
+   * @description Whether the generated images contain NSFW concepts.
    * @type array
    */
-  images: ImageAa915B33[]
+  has_nsfw_concepts: boolean[]
   timings: {
     [key: string]: number
   }
@@ -10070,15 +11559,16 @@ export type OutputFalAiBooguImageEdit = {
    */
   seed: number
   /**
+   * @description The generated images.
+   * @example {"content_type":"image/jpeg","url":"https://storage.googleapis.com/falserverless/example_outputs/boogu_image_t2i.jpeg","height":1024,"width":1024}
+   * @type array
+   */
+  images: ImageDb9Da728[]
+  /**
    * @description The prompt used for generating the image.
    * @type string
    */
   prompt: string
-  /**
-   * @description Whether the generated images contain NSFW concepts.
-   * @type array
-   */
-  has_nsfw_concepts: boolean[]
 }
 
 export type InputFalAiBriaBackgroundRemove = {
@@ -12787,7 +14277,7 @@ export type InputFalAiChronoEdit = {
   turbo_mode?: boolean
 }
 
-export type ImageFile8217B922 = {
+export type ImageFile = {
   /**
    * @description The size of the file in bytes.
    * @example 4404019
@@ -12839,7 +14329,7 @@ export type OutputFalAiChronoEdit = {
    * @example [{"height":768,"width":1152,"url":"https://v3b.fal.media/files/b/koala/2_gRhwfsnmNKYtZ_dveyV.jpg","file_name":"2_gRhwfsnmNKYtZ_dveyV.jpg","content_type":"image/jpeg"}]
    * @type array
    */
-  images: ImageFile8217B922[]
+  images: ImageFile[]
 }
 
 export type ChronoLoraWeight = {
@@ -19588,60 +21078,62 @@ export type InputFalAiFilm = {
   num_frames?: number
 }
 
-export type ImageFile3287D826 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageA23E8Eb9 = {
   /**
-   * @description The size of the file in bytes.
-   * @example 4404019
+   * @description The URL where the file can be downloaded from.
+   * @type string
    */
-  file_size?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
+  url: string
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  url: string
+  file_size?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
   /**
-   * @description The width of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
-  width?: number | null
+  height?: number | null
 }
 
 export type VideoFile = {
-  /**
-   * @description The number of frames in the video
-   */
-  num_frames?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
-   * @description The FPS of the video
+   * @description The duration of the video
    */
-  fps?: number | null
+  duration?: number | null
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
-   * @description The height of the video
+   * @description The number of frames in the video
    */
-  height?: number | null
+  num_frames?: number | null
   /**
    * @description The mime type of the file.
    * @example image/png
@@ -19652,14 +21144,18 @@ export type VideoFile = {
    */
   width?: number | null
   /**
-   * @description The duration of the video
+   * @description The FPS of the video
    */
-  duration?: number | null
+  fps?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
+  /**
+   * @description The height of the video
+   */
+  height?: number | null
 }
 
 export type OutputFalAiFilm = {
@@ -19669,7 +21165,7 @@ export type OutputFalAiFilm = {
    * @example [{"url":"https://storage.googleapis.com/falserverless/example_outputs/film-mid-frame.jpeg"}]
    * @type array | undefined
    */
-  images?: ImageFile3287D826[]
+  images?: ImageA23E8Eb9[]
   /**
    * @description The generated video file, if output_type is 'video'.
    */
@@ -22930,21 +24426,11 @@ export type InputFalAiFlux2Flex = {
   enable_safety_checker?: boolean
 }
 
-export type ImageFileDb4748Bc = {
-  /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageCd8C3C69 = {
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
@@ -22956,9 +24442,25 @@ export type ImageFileDb4748Bc = {
    */
   file_size?: number | null
   /**
-   * @description The width of the image
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
 }
 
 export type OutputFalAiFlux2Flex = {
@@ -22967,7 +24469,7 @@ export type OutputFalAiFlux2Flex = {
    * @example [{"url":"https://storage.googleapis.com/falserverless/example_outputs/flux2_flex_t2i_output.png"}]
    * @type array
    */
-  images: ImageFileDb4748Bc[]
+  images: ImageCd8C3C69[]
   /**
    * @description The seed used for the generation.
    * @type integer
@@ -23088,21 +24590,11 @@ export type InputFalAiFlux2FlexEdit = {
   enable_safety_checker?: boolean
 }
 
-export type ImageFileD3A176C3 = {
-  /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image1C141B7C = {
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
@@ -23114,9 +24606,25 @@ export type ImageFileD3A176C3 = {
    */
   file_size?: number | null
   /**
-   * @description The width of the image
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
 }
 
 export type OutputFalAiFlux2FlexEdit = {
@@ -23125,7 +24633,7 @@ export type OutputFalAiFlux2FlexEdit = {
    * @example [{"url":"https://storage.googleapis.com/falserverless/example_outputs/flux2_flex_edit_output.png"}]
    * @type array
    */
-  images: ImageFileD3A176C3[]
+  images: Image1C141B7C[]
   /**
    * @description The seed used for the generation.
    * @type integer
@@ -25206,14 +26714,7 @@ export type OutputFalAiFlux2LoraGalleryVirtualTryon = {
   prompt: string
 }
 
-export type ImageSize22B1Cc3F = {
-  /**
-   * @description The height of the generated image.
-   * @maximum 14142
-   * @default 512
-   * @type integer | undefined
-   */
-  height?: number
+export type ImageSize3D025523 = {
   /**
    * @description The width of the generated image.
    * @maximum 14142
@@ -25221,6 +26722,13 @@ export type ImageSize22B1Cc3F = {
    * @type integer | undefined
    */
   width?: number
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
 }
 
 export const inputFalAiFlux2MaxSafetyToleranceEnum = {
@@ -25249,6 +26757,7 @@ export type InputFalAiFlux2MaxImageSizeKey =
 export const inputFalAiFlux2MaxOutputFormatEnum = {
   jpeg: 'jpeg',
   png: 'png',
+  webp: 'webp',
 } as const
 
 export type InputFalAiFlux2MaxOutputFormatEnumKey =
@@ -25256,15 +26765,15 @@ export type InputFalAiFlux2MaxOutputFormatEnumKey =
 
 export type InputFalAiFlux2Max = {
   /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
-  /**
    * @description The seed to use for the generation.
    */
   seed?: number | null
+  /**
+   * @description Whether to enable the safety checker. Disabling it requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
   /**
    * @description The safety tolerance level for the generated image. 1 being the most strict and 5 being the most permissive.
    * @default '2'
@@ -25275,56 +26784,62 @@ export type InputFalAiFlux2Max = {
    * @description The size of the generated image.
    * @default landscape_4_3
    */
-  image_size?: ImageSize22B1Cc3F | InputFalAiFlux2MaxImageSizeKey
-  /**
-   * @description Whether to enable the safety checker. Disabling it requires account authorization; unauthorized requests are always checked.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
-  /**
-   * @description The format of the generated image.
-   * @default 'jpeg'
-   * @type string | undefined
-   */
-  output_format?: InputFalAiFlux2MaxOutputFormatEnumKey
+  image_size?: ImageSize3D025523 | InputFalAiFlux2MaxImageSizeKey
   /**
    * @description The prompt to generate an image from.
    * @example A lavish, baroque-style image of a powerful sorceress in her arcane study. She is dressed in robes of deep emerald velvet embroidered with gold thread and shimmering beetle wings, holding a staff topped with a glowing, swirling galaxy trapped in a crystal orb.She stands before a massive oak desk covered in open grimoires with illuminated pages showing alchemical diagrams, bubbling potions in glass alembics, and a sleeping pseudodragon curled around a stack of scrolls. The room is filled with curiosities: shelves of leather-bound books, celestial globes, and dried magical herbs hanging from the ceiling. The lighting is chiaroscuro, from a large fireplace with green flames and a magical candelabra floating in mid-air. The brushwork is visible and textured, with rich, deep colors. The style is reminiscent of Rembrandt meets classic fantasy art. The words 'Flux 2 Max is available on fal' are written in elegant cursive font on the top of the image.
    * @type string
    */
   prompt: string
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The format of the generated image.
+   * @default 'jpeg'
+   * @type string | undefined
+   */
+  output_format?: InputFalAiFlux2MaxOutputFormatEnumKey
 }
 
-export type ImageFileD1Dd6E6F = {
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
-  /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image1C105452 = {
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
 }
 
 export type OutputFalAiFlux2Max = {
@@ -25338,17 +26853,10 @@ export type OutputFalAiFlux2Max = {
    * @example [{"url":"https://storage.googleapis.com/falserverless/example_outputs/flux2/max.jpg"}]
    * @type array
    */
-  images: ImageFileD1Dd6E6F[]
+  images: Image1C105452[]
 }
 
-export type ImageSize0111676A = {
-  /**
-   * @description The height of the generated image.
-   * @maximum 14142
-   * @default 512
-   * @type integer | undefined
-   */
-  height?: number
+export type ImageSize7E5Df4C6 = {
   /**
    * @description The width of the generated image.
    * @maximum 14142
@@ -25356,18 +26864,23 @@ export type ImageSize0111676A = {
    * @type integer | undefined
    */
   width?: number
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
 }
 
-export const inputFalAiFlux2MaxEditSafetyToleranceEnum = {
-  '1': '1',
-  '2': '2',
-  '3': '3',
-  '4': '4',
-  '5': '5',
+export const inputFalAiFlux2MaxEditOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
 } as const
 
-export type InputFalAiFlux2MaxEditSafetyToleranceEnumKey =
-  (typeof inputFalAiFlux2MaxEditSafetyToleranceEnum)[keyof typeof inputFalAiFlux2MaxEditSafetyToleranceEnum]
+export type InputFalAiFlux2MaxEditOutputFormatEnumKey =
+  (typeof inputFalAiFlux2MaxEditOutputFormatEnum)[keyof typeof inputFalAiFlux2MaxEditOutputFormatEnum]
 
 export const inputFalAiFlux2MaxEditImageSize = {
   auto: 'auto',
@@ -25382,50 +26895,18 @@ export const inputFalAiFlux2MaxEditImageSize = {
 export type InputFalAiFlux2MaxEditImageSizeKey =
   (typeof inputFalAiFlux2MaxEditImageSize)[keyof typeof inputFalAiFlux2MaxEditImageSize]
 
-export const inputFalAiFlux2MaxEditOutputFormatEnum = {
-  jpeg: 'jpeg',
-  png: 'png',
+export const inputFalAiFlux2MaxEditSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
 } as const
 
-export type InputFalAiFlux2MaxEditOutputFormatEnumKey =
-  (typeof inputFalAiFlux2MaxEditOutputFormatEnum)[keyof typeof inputFalAiFlux2MaxEditOutputFormatEnum]
+export type InputFalAiFlux2MaxEditSafetyToleranceEnumKey =
+  (typeof inputFalAiFlux2MaxEditSafetyToleranceEnum)[keyof typeof inputFalAiFlux2MaxEditSafetyToleranceEnum]
 
 export type InputFalAiFlux2MaxEdit = {
-  /**
-   * @description The safety tolerance level for the generated image. 1 being the most strict and 5 being the most permissive.
-   * @default '2'
-   * @type string | undefined
-   */
-  safety_tolerance?: InputFalAiFlux2MaxEditSafetyToleranceEnumKey
-  /**
-   * @description The size of the generated image. If `auto`, the size will be determined by the model.
-   * @default auto
-   */
-  image_size?: ImageSize0111676A | InputFalAiFlux2MaxEditImageSizeKey
-  /**
-   * @description The prompt to generate an image from.
-   * @example A high-fashion magazine cover featuring an android in an avant-garde geometric cloth dress, with logo prints from @Image1. The backdrop is an eye-catching scenery. The title text 'FAL MAGAZINE' spans the top in bold white serif font. Overlay text at the bottom right reads 'THE FUTURE OF AI' in a sleek, thin sans-serif font.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description The format of the generated image.
-   * @default 'jpeg'
-   * @type string | undefined
-   */
-  output_format?: InputFalAiFlux2MaxEditOutputFormatEnumKey
-  /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
-  /**
-   * @description List of URLs of input images for editing
-   * @example ["https://storage.googleapis.com/falserverless/example_inputs/flux2/max.jpg"]
-   * @type array
-   */
-  image_urls: string[]
   /**
    * @description Whether to enable the safety checker. Disabling it requires account authorization; unauthorized requests are always checked.
    * @default true
@@ -25433,40 +26914,81 @@ export type InputFalAiFlux2MaxEdit = {
    */
   enable_safety_checker?: boolean
   /**
+   * @description The format of the generated image.
+   * @default 'jpeg'
+   * @type string | undefined
+   */
+  output_format?: InputFalAiFlux2MaxEditOutputFormatEnumKey
+  /**
+   * @description The size of the generated image. If `auto`, the size will be determined by the model.
+   * @default auto
+   */
+  image_size?: ImageSize7E5Df4C6 | InputFalAiFlux2MaxEditImageSizeKey
+  /**
    * @description The seed to use for the generation.
    */
   seed?: number | null
+  /**
+   * @description List of URLs of input images for editing
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/flux2/max.jpg"]
+   * @type array
+   */
+  image_urls: string[]
+  /**
+   * @description The safety tolerance level for the generated image. 1 being the most strict and 5 being the most permissive.
+   * @default '2'
+   * @type string | undefined
+   */
+  safety_tolerance?: InputFalAiFlux2MaxEditSafetyToleranceEnumKey
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The prompt to generate an image from.
+   * @example A high-fashion magazine cover featuring an android in an avant-garde geometric cloth dress, with logo prints from @Image1. The backdrop is an eye-catching scenery. The title text 'FAL MAGAZINE' spans the top in bold white serif font. Overlay text at the bottom right reads 'THE FUTURE OF AI' in a sleek, thin sans-serif font.
+   * @type string
+   */
+  prompt: string
 }
 
-export type ImageFile6Bbb69Fa = {
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
-  /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageC48Eb129 = {
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
 }
 
 export type OutputFalAiFlux2MaxEdit = {
@@ -25480,7 +27002,7 @@ export type OutputFalAiFlux2MaxEdit = {
    * @example [{"url":"https://storage.googleapis.com/falserverless/example_outputs/flux2/max_edit_output.jpg"}]
    * @type array
    */
-  images: ImageFile6Bbb69Fa[]
+  images: ImageC48Eb129[]
 }
 
 export type ImageSize98D30054 = {
@@ -25573,49 +27095,55 @@ export type InputFalAiFlux2Pro = {
   image_size?: ImageSize98D30054 | InputFalAiFlux2ProImageSizeKey
 }
 
-export type ImageFileD1C9561A = {
-  /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image5A71Bdbf = {
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
-   * @description The mime type of the file.
-   * @example image/png
+   * @description The width of the image in pixels.
+   * @example 1024
    */
-  content_type?: string | null
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
 }
 
 export type OutputFalAiFlux2Pro = {
-  /**
-   * @description The seed used for the generation.
-   * @type integer
-   */
-  seed: number
   /**
    * @description The generated images.
    * @example [{"url":"https://storage.googleapis.com/falserverless/example_outputs/flux2_pro_t2i_output.png"}]
    * @type array
    */
-  images: ImageFileD1C9561A[]
+  images: Image5A71Bdbf[]
+  /**
+   * @description The seed used for the generation.
+   * @type integer
+   */
+  seed: number
 }
 
 export type ImageSize3C54D0Eb = {
@@ -25715,49 +27243,55 @@ export type InputFalAiFlux2ProEdit = {
   seed?: number | null
 }
 
-export type ImageFileCd8577C1 = {
-  /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image3Ec0Dbea = {
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
-   * @description The mime type of the file.
-   * @example image/png
+   * @description The width of the image in pixels.
+   * @example 1024
    */
-  content_type?: string | null
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
 }
 
 export type OutputFalAiFlux2ProEdit = {
-  /**
-   * @description The seed used for the generation.
-   * @type integer
-   */
-  seed: number
   /**
    * @description The generated images.
    * @example [{"url":"https://storage.googleapis.com/falserverless/example_outputs/flux2_pro_edit_output.png"}]
    * @type array
    */
-  images: ImageFileCd8577C1[]
+  images: Image3Ec0Dbea[]
+  /**
+   * @description The seed used for the generation.
+   * @type integer
+   */
+  seed: number
 }
 
 export const inputFalAiFlux2ProOutpaintModeEnum = {
@@ -25852,35 +27386,41 @@ export type InputFalAiFlux2ProOutpaint = {
   enable_safety_checker?: boolean
 }
 
-export type ImageFile7Ed13D1D = {
-  /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image9Cb013A6 = {
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
-   * @description The mime type of the file.
-   * @example image/png
+   * @description The width of the image in pixels.
+   * @example 1024
    */
-  content_type?: string | null
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
 }
 
 export type OutputFalAiFlux2ProOutpaint = {
@@ -25889,7 +27429,7 @@ export type OutputFalAiFlux2ProOutpaint = {
    * @example [{"url":"https://v3b.fal.media/files/b/0a9a3c6d/csgZL8-uzDQz2DIIzKVNZ_HJX1XzZU.jpg"}]
    * @type array
    */
-  images: ImageFile7Ed13D1D[]
+  images: Image9Cb013A6[]
 }
 
 export type ImageSize991C032D = {
@@ -35915,18 +37455,6 @@ export const inputFalAiFluxProKontextOutputFormatEnum = {
 export type InputFalAiFluxProKontextOutputFormatEnumKey =
   (typeof inputFalAiFluxProKontextOutputFormatEnum)[keyof typeof inputFalAiFluxProKontextOutputFormatEnum]
 
-export const inputFalAiFluxProKontextSafetyToleranceEnum = {
-  '1': '1',
-  '2': '2',
-  '3': '3',
-  '4': '4',
-  '5': '5',
-  '6': '6',
-} as const
-
-export type InputFalAiFluxProKontextSafetyToleranceEnumKey =
-  (typeof inputFalAiFluxProKontextSafetyToleranceEnum)[keyof typeof inputFalAiFluxProKontextSafetyToleranceEnum]
-
 export const inputFalAiFluxProKontextAspectRatio = {
   '21:9': '21:9',
   '16:9': '16:9',
@@ -35942,15 +37470,19 @@ export const inputFalAiFluxProKontextAspectRatio = {
 export type InputFalAiFluxProKontextAspectRatioKey =
   (typeof inputFalAiFluxProKontextAspectRatio)[keyof typeof inputFalAiFluxProKontextAspectRatio]
 
+export const inputFalAiFluxProKontextSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputFalAiFluxProKontextSafetyToleranceEnumKey =
+  (typeof inputFalAiFluxProKontextSafetyToleranceEnum)[keyof typeof inputFalAiFluxProKontextSafetyToleranceEnum]
+
 export type InputFalAiFluxProKontext = {
-  /**
-   * @description The number of images to generate.
-   * @minimum 1
-   * @maximum 4
-   * @default 1
-   * @type integer | undefined
-   */
-  num_images?: number
   /**
    * @description The format of the generated image.
    * @default 'jpeg'
@@ -35958,11 +37490,15 @@ export type InputFalAiFluxProKontext = {
    */
   output_format?: InputFalAiFluxProKontextOutputFormatEnumKey
   /**
-   * @description The safety tolerance level for the generated image. 1 being the most strict and 5 being the most permissive.
-   * @default '2'
-   * @type string | undefined
+   * @description The aspect ratio of the generated image.
    */
-  safety_tolerance?: InputFalAiFluxProKontextSafetyToleranceEnumKey
+  aspect_ratio?: InputFalAiFluxProKontextAspectRatioKey | null
+  /**
+   * @description The prompt to generate an image from.
+   * @example Put a donut next to the flour.
+   * @type string
+   */
+  prompt: string
   /**
    * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
    * @default false
@@ -35977,18 +37513,24 @@ export type InputFalAiFluxProKontext = {
    */
   seed?: number | null
   /**
+   * @description Safety tolerance: 1 is strictest, 6 most permissive.
+   * @default '2'
+   * @type string | undefined
+   */
+  safety_tolerance?: InputFalAiFluxProKontextSafetyToleranceEnumKey
+  /**
+   * @description Whether to enhance the prompt for better results.
+   * @default false
+   * @type boolean | undefined
+   */
+  enhance_prompt?: boolean
+  /**
    * @description Image prompt for the omni model.
    * @minLength 1
    * @example https://v3.fal.media/files/rabbit/rmgBxhwGYb2d3pl3x9sKf_output.png
    * @type string
    */
   image_url: string
-  /**
-   * @description The prompt to generate an image from.
-   * @example Put a donut next to the flour.
-   * @type string
-   */
-  prompt: string
   /**
    * @description
    *             The CFG (Classifier Free Guidance) scale is a measure of how close you want
@@ -36001,15 +37543,13 @@ export type InputFalAiFluxProKontext = {
    */
   guidance_scale?: number
   /**
-   * @description Whether to enhance the prompt for better results.
-   * @default false
-   * @type boolean | undefined
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
    */
-  enhance_prompt?: boolean
-  /**
-   * @description The aspect ratio of the generated image.
-   */
-  aspect_ratio?: InputFalAiFluxProKontextAspectRatioKey | null
+  num_images?: number
 }
 
 /**
@@ -36087,18 +37627,6 @@ export const inputFalAiFluxProKontextMaxOutputFormatEnum = {
 export type InputFalAiFluxProKontextMaxOutputFormatEnumKey =
   (typeof inputFalAiFluxProKontextMaxOutputFormatEnum)[keyof typeof inputFalAiFluxProKontextMaxOutputFormatEnum]
 
-export const inputFalAiFluxProKontextMaxSafetyToleranceEnum = {
-  '1': '1',
-  '2': '2',
-  '3': '3',
-  '4': '4',
-  '5': '5',
-  '6': '6',
-} as const
-
-export type InputFalAiFluxProKontextMaxSafetyToleranceEnumKey =
-  (typeof inputFalAiFluxProKontextMaxSafetyToleranceEnum)[keyof typeof inputFalAiFluxProKontextMaxSafetyToleranceEnum]
-
 export const inputFalAiFluxProKontextMaxAspectRatio = {
   '21:9': '21:9',
   '16:9': '16:9',
@@ -36114,15 +37642,19 @@ export const inputFalAiFluxProKontextMaxAspectRatio = {
 export type InputFalAiFluxProKontextMaxAspectRatioKey =
   (typeof inputFalAiFluxProKontextMaxAspectRatio)[keyof typeof inputFalAiFluxProKontextMaxAspectRatio]
 
+export const inputFalAiFluxProKontextMaxSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputFalAiFluxProKontextMaxSafetyToleranceEnumKey =
+  (typeof inputFalAiFluxProKontextMaxSafetyToleranceEnum)[keyof typeof inputFalAiFluxProKontextMaxSafetyToleranceEnum]
+
 export type InputFalAiFluxProKontextMax = {
-  /**
-   * @description The number of images to generate.
-   * @minimum 1
-   * @maximum 4
-   * @default 1
-   * @type integer | undefined
-   */
-  num_images?: number
   /**
    * @description The format of the generated image.
    * @default 'jpeg'
@@ -36130,11 +37662,15 @@ export type InputFalAiFluxProKontextMax = {
    */
   output_format?: InputFalAiFluxProKontextMaxOutputFormatEnumKey
   /**
-   * @description The safety tolerance level for the generated image. 1 being the most strict and 5 being the most permissive.
-   * @default '2'
-   * @type string | undefined
+   * @description The aspect ratio of the generated image.
    */
-  safety_tolerance?: InputFalAiFluxProKontextMaxSafetyToleranceEnumKey
+  aspect_ratio?: InputFalAiFluxProKontextMaxAspectRatioKey | null
+  /**
+   * @description The prompt to generate an image from.
+   * @example Put a donut next to the flour.
+   * @type string
+   */
+  prompt: string
   /**
    * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
    * @default false
@@ -36149,18 +37685,24 @@ export type InputFalAiFluxProKontextMax = {
    */
   seed?: number | null
   /**
+   * @description Safety tolerance: 1 is strictest, 6 most permissive.
+   * @default '2'
+   * @type string | undefined
+   */
+  safety_tolerance?: InputFalAiFluxProKontextMaxSafetyToleranceEnumKey
+  /**
+   * @description Whether to enhance the prompt for better results.
+   * @default false
+   * @type boolean | undefined
+   */
+  enhance_prompt?: boolean
+  /**
    * @description Image prompt for the omni model.
    * @minLength 1
    * @example https://v3.fal.media/files/rabbit/rmgBxhwGYb2d3pl3x9sKf_output.png
    * @type string
    */
   image_url: string
-  /**
-   * @description The prompt to generate an image from.
-   * @example Put a donut next to the flour.
-   * @type string
-   */
-  prompt: string
   /**
    * @description
    *             The CFG (Classifier Free Guidance) scale is a measure of how close you want
@@ -36173,15 +37715,13 @@ export type InputFalAiFluxProKontextMax = {
    */
   guidance_scale?: number
   /**
-   * @description Whether to enhance the prompt for better results.
-   * @default false
-   * @type boolean | undefined
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
    */
-  enhance_prompt?: boolean
-  /**
-   * @description The aspect ratio of the generated image.
-   */
-  aspect_ratio?: InputFalAiFluxProKontextMaxAspectRatioKey | null
+  num_images?: number
 }
 
 export type OutputFalAiFluxProKontextMax = {
@@ -36222,18 +37762,6 @@ export const inputFalAiFluxProKontextMaxMultiOutputFormatEnum = {
 export type InputFalAiFluxProKontextMaxMultiOutputFormatEnumKey =
   (typeof inputFalAiFluxProKontextMaxMultiOutputFormatEnum)[keyof typeof inputFalAiFluxProKontextMaxMultiOutputFormatEnum]
 
-export const inputFalAiFluxProKontextMaxMultiSafetyToleranceEnum = {
-  '1': '1',
-  '2': '2',
-  '3': '3',
-  '4': '4',
-  '5': '5',
-  '6': '6',
-} as const
-
-export type InputFalAiFluxProKontextMaxMultiSafetyToleranceEnumKey =
-  (typeof inputFalAiFluxProKontextMaxMultiSafetyToleranceEnum)[keyof typeof inputFalAiFluxProKontextMaxMultiSafetyToleranceEnum]
-
 export const inputFalAiFluxProKontextMaxMultiAspectRatio = {
   '21:9': '21:9',
   '16:9': '16:9',
@@ -36249,15 +37777,19 @@ export const inputFalAiFluxProKontextMaxMultiAspectRatio = {
 export type InputFalAiFluxProKontextMaxMultiAspectRatioKey =
   (typeof inputFalAiFluxProKontextMaxMultiAspectRatio)[keyof typeof inputFalAiFluxProKontextMaxMultiAspectRatio]
 
+export const inputFalAiFluxProKontextMaxMultiSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputFalAiFluxProKontextMaxMultiSafetyToleranceEnumKey =
+  (typeof inputFalAiFluxProKontextMaxMultiSafetyToleranceEnum)[keyof typeof inputFalAiFluxProKontextMaxMultiSafetyToleranceEnum]
+
 export type InputFalAiFluxProKontextMaxMulti = {
-  /**
-   * @description The number of images to generate.
-   * @minimum 1
-   * @maximum 4
-   * @default 1
-   * @type integer | undefined
-   */
-  num_images?: number
   /**
    * @description The format of the generated image.
    * @default 'jpeg'
@@ -36265,21 +37797,21 @@ export type InputFalAiFluxProKontextMaxMulti = {
    */
   output_format?: InputFalAiFluxProKontextMaxMultiOutputFormatEnumKey
   /**
-   * @description The safety tolerance level for the generated image. 1 being the most strict and 5 being the most permissive.
-   * @default '2'
-   * @type string | undefined
+   * @description The aspect ratio of the generated image.
    */
-  safety_tolerance?: InputFalAiFluxProKontextMaxMultiSafetyToleranceEnumKey
+  aspect_ratio?: InputFalAiFluxProKontextMaxMultiAspectRatioKey | null
+  /**
+   * @description The prompt to generate an image from.
+   * @example Put the little duckling on top of the woman's t-shirt.
+   * @type string
+   */
+  prompt: string
   /**
    * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
    * @default false
    * @type boolean | undefined
    */
   sync_mode?: boolean
-  /**
-   * @description The aspect ratio of the generated image.
-   */
-  aspect_ratio?: InputFalAiFluxProKontextMaxMultiAspectRatioKey | null
   /**
    * @description
    *             The same seed and the same prompt given to the same version of the model
@@ -36288,22 +37820,11 @@ export type InputFalAiFluxProKontextMaxMulti = {
    */
   seed?: number | null
   /**
-   * @description The prompt to generate an image from.
-   * @example Put the little duckling on top of the woman's t-shirt.
-   * @type string
+   * @description Safety tolerance: 1 is strictest, 6 most permissive.
+   * @default '2'
+   * @type string | undefined
    */
-  prompt: string
-  /**
-   * @description
-   *             The CFG (Classifier Free Guidance) scale is a measure of how close you want
-   *             the model to stick to your prompt when looking for a related image to show you.
-   *
-   * @minimum 1
-   * @maximum 20
-   * @default 3.5
-   * @type number | undefined
-   */
-  guidance_scale?: number
+  safety_tolerance?: InputFalAiFluxProKontextMaxMultiSafetyToleranceEnumKey
   /**
    * @description Whether to enhance the prompt for better results.
    * @default false
@@ -36316,6 +37837,25 @@ export type InputFalAiFluxProKontextMaxMulti = {
    * @type array
    */
   image_urls: string[]
+  /**
+   * @description
+   *             The CFG (Classifier Free Guidance) scale is a measure of how close you want
+   *             the model to stick to your prompt when looking for a related image to show you.
+   *
+   * @minimum 1
+   * @maximum 20
+   * @default 3.5
+   * @type number | undefined
+   */
+  guidance_scale?: number
+  /**
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
 }
 
 export type RegistryImageFastSdxlModelsImage = {
@@ -36357,26 +37897,6 @@ export type OutputFalAiFluxProKontextMaxMulti = {
   seed: number
 }
 
-export const inputFalAiFluxProKontextMaxTextToImageOutputFormatEnum = {
-  jpeg: 'jpeg',
-  png: 'png',
-} as const
-
-export type InputFalAiFluxProKontextMaxTextToImageOutputFormatEnumKey =
-  (typeof inputFalAiFluxProKontextMaxTextToImageOutputFormatEnum)[keyof typeof inputFalAiFluxProKontextMaxTextToImageOutputFormatEnum]
-
-export const inputFalAiFluxProKontextMaxTextToImageSafetyToleranceEnum = {
-  '1': '1',
-  '2': '2',
-  '3': '3',
-  '4': '4',
-  '5': '5',
-  '6': '6',
-} as const
-
-export type InputFalAiFluxProKontextMaxTextToImageSafetyToleranceEnumKey =
-  (typeof inputFalAiFluxProKontextMaxTextToImageSafetyToleranceEnum)[keyof typeof inputFalAiFluxProKontextMaxTextToImageSafetyToleranceEnum]
-
 export const inputFalAiFluxProKontextMaxTextToImageAspectRatioEnum = {
   '21:9': '21:9',
   '16:9': '16:9',
@@ -36392,27 +37912,39 @@ export const inputFalAiFluxProKontextMaxTextToImageAspectRatioEnum = {
 export type InputFalAiFluxProKontextMaxTextToImageAspectRatioEnumKey =
   (typeof inputFalAiFluxProKontextMaxTextToImageAspectRatioEnum)[keyof typeof inputFalAiFluxProKontextMaxTextToImageAspectRatioEnum]
 
+export const inputFalAiFluxProKontextMaxTextToImageSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputFalAiFluxProKontextMaxTextToImageSafetyToleranceEnumKey =
+  (typeof inputFalAiFluxProKontextMaxTextToImageSafetyToleranceEnum)[keyof typeof inputFalAiFluxProKontextMaxTextToImageSafetyToleranceEnum]
+
+export const inputFalAiFluxProKontextMaxTextToImageOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+} as const
+
+export type InputFalAiFluxProKontextMaxTextToImageOutputFormatEnumKey =
+  (typeof inputFalAiFluxProKontextMaxTextToImageOutputFormatEnum)[keyof typeof inputFalAiFluxProKontextMaxTextToImageOutputFormatEnum]
+
 export type InputFalAiFluxProKontextMaxTextToImage = {
   /**
-   * @description The number of images to generate.
-   * @minimum 1
-   * @maximum 4
-   * @default 1
-   * @type integer | undefined
-   */
-  num_images?: number
-  /**
-   * @description The format of the generated image.
-   * @default 'jpeg'
+   * @description The aspect ratio of the generated image.
+   * @default '1:1'
    * @type string | undefined
    */
-  output_format?: InputFalAiFluxProKontextMaxTextToImageOutputFormatEnumKey
+  aspect_ratio?: InputFalAiFluxProKontextMaxTextToImageAspectRatioEnumKey
   /**
-   * @description The safety tolerance level for the generated image. 1 being the most strict and 5 being the most permissive.
-   * @default '2'
-   * @type string | undefined
+   * @description The prompt to generate an image from.
+   * @example Extreme close-up of a single tiger eye, direct frontal view. Detailed iris and pupil. Sharp focus on eye texture and color. Natural lighting to capture authentic eye shine and depth. The word "FLUX" is painted over it in big, white brush strokes with visible texture.
+   * @type string
    */
-  safety_tolerance?: InputFalAiFluxProKontextMaxTextToImageSafetyToleranceEnumKey
+  prompt: string
   /**
    * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
    * @default false
@@ -36427,11 +37959,23 @@ export type InputFalAiFluxProKontextMaxTextToImage = {
    */
   seed?: number | null
   /**
-   * @description The prompt to generate an image from.
-   * @example Extreme close-up of a single tiger eye, direct frontal view. Detailed iris and pupil. Sharp focus on eye texture and color. Natural lighting to capture authentic eye shine and depth. The word "FLUX" is painted over it in big, white brush strokes with visible texture.
-   * @type string
+   * @description Safety tolerance: 1 is strictest, 6 most permissive.
+   * @default '2'
+   * @type string | undefined
    */
-  prompt: string
+  safety_tolerance?: InputFalAiFluxProKontextMaxTextToImageSafetyToleranceEnumKey
+  /**
+   * @description Whether to enhance the prompt for better results.
+   * @default false
+   * @type boolean | undefined
+   */
+  enhance_prompt?: boolean
+  /**
+   * @description The format of the generated image.
+   * @default 'jpeg'
+   * @type string | undefined
+   */
+  output_format?: InputFalAiFluxProKontextMaxTextToImageOutputFormatEnumKey
   /**
    * @description
    *             The CFG (Classifier Free Guidance) scale is a measure of how close you want
@@ -36444,17 +37988,13 @@ export type InputFalAiFluxProKontextMaxTextToImage = {
    */
   guidance_scale?: number
   /**
-   * @description Whether to enhance the prompt for better results.
-   * @default false
-   * @type boolean | undefined
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
    */
-  enhance_prompt?: boolean
-  /**
-   * @description The aspect ratio of the generated image.
-   * @default '1:1'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputFalAiFluxProKontextMaxTextToImageAspectRatioEnumKey
+  num_images?: number
 }
 
 export type OutputFalAiFluxProKontextMaxTextToImage = {
@@ -36494,18 +38034,6 @@ export const inputFalAiFluxProKontextMultiOutputFormatEnum = {
 export type InputFalAiFluxProKontextMultiOutputFormatEnumKey =
   (typeof inputFalAiFluxProKontextMultiOutputFormatEnum)[keyof typeof inputFalAiFluxProKontextMultiOutputFormatEnum]
 
-export const inputFalAiFluxProKontextMultiSafetyToleranceEnum = {
-  '1': '1',
-  '2': '2',
-  '3': '3',
-  '4': '4',
-  '5': '5',
-  '6': '6',
-} as const
-
-export type InputFalAiFluxProKontextMultiSafetyToleranceEnumKey =
-  (typeof inputFalAiFluxProKontextMultiSafetyToleranceEnum)[keyof typeof inputFalAiFluxProKontextMultiSafetyToleranceEnum]
-
 export const inputFalAiFluxProKontextMultiAspectRatio = {
   '21:9': '21:9',
   '16:9': '16:9',
@@ -36521,15 +38049,19 @@ export const inputFalAiFluxProKontextMultiAspectRatio = {
 export type InputFalAiFluxProKontextMultiAspectRatioKey =
   (typeof inputFalAiFluxProKontextMultiAspectRatio)[keyof typeof inputFalAiFluxProKontextMultiAspectRatio]
 
+export const inputFalAiFluxProKontextMultiSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputFalAiFluxProKontextMultiSafetyToleranceEnumKey =
+  (typeof inputFalAiFluxProKontextMultiSafetyToleranceEnum)[keyof typeof inputFalAiFluxProKontextMultiSafetyToleranceEnum]
+
 export type InputFalAiFluxProKontextMulti = {
-  /**
-   * @description The number of images to generate.
-   * @minimum 1
-   * @maximum 4
-   * @default 1
-   * @type integer | undefined
-   */
-  num_images?: number
   /**
    * @description The format of the generated image.
    * @default 'jpeg'
@@ -36537,21 +38069,21 @@ export type InputFalAiFluxProKontextMulti = {
    */
   output_format?: InputFalAiFluxProKontextMultiOutputFormatEnumKey
   /**
-   * @description The safety tolerance level for the generated image. 1 being the most strict and 5 being the most permissive.
-   * @default '2'
-   * @type string | undefined
+   * @description The aspect ratio of the generated image.
    */
-  safety_tolerance?: InputFalAiFluxProKontextMultiSafetyToleranceEnumKey
+  aspect_ratio?: InputFalAiFluxProKontextMultiAspectRatioKey | null
+  /**
+   * @description The prompt to generate an image from.
+   * @example Put the little duckling on top of the woman's t-shirt.
+   * @type string
+   */
+  prompt: string
   /**
    * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
    * @default false
    * @type boolean | undefined
    */
   sync_mode?: boolean
-  /**
-   * @description The aspect ratio of the generated image.
-   */
-  aspect_ratio?: InputFalAiFluxProKontextMultiAspectRatioKey | null
   /**
    * @description
    *             The same seed and the same prompt given to the same version of the model
@@ -36560,22 +38092,11 @@ export type InputFalAiFluxProKontextMulti = {
    */
   seed?: number | null
   /**
-   * @description The prompt to generate an image from.
-   * @example Put the little duckling on top of the woman's t-shirt.
-   * @type string
+   * @description Safety tolerance: 1 is strictest, 6 most permissive.
+   * @default '2'
+   * @type string | undefined
    */
-  prompt: string
-  /**
-   * @description
-   *             The CFG (Classifier Free Guidance) scale is a measure of how close you want
-   *             the model to stick to your prompt when looking for a related image to show you.
-   *
-   * @minimum 1
-   * @maximum 20
-   * @default 3.5
-   * @type number | undefined
-   */
-  guidance_scale?: number
+  safety_tolerance?: InputFalAiFluxProKontextMultiSafetyToleranceEnumKey
   /**
    * @description Whether to enhance the prompt for better results.
    * @default false
@@ -36588,6 +38109,25 @@ export type InputFalAiFluxProKontextMulti = {
    * @type array
    */
   image_urls: string[]
+  /**
+   * @description
+   *             The CFG (Classifier Free Guidance) scale is a measure of how close you want
+   *             the model to stick to your prompt when looking for a related image to show you.
+   *
+   * @minimum 1
+   * @maximum 20
+   * @default 3.5
+   * @type number | undefined
+   */
+  guidance_scale?: number
+  /**
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
 }
 
 export type OutputFalAiFluxProKontextMulti = {
@@ -36619,26 +38159,6 @@ export type OutputFalAiFluxProKontextMulti = {
   seed: number
 }
 
-export const inputFalAiFluxProKontextTextToImageOutputFormatEnum = {
-  jpeg: 'jpeg',
-  png: 'png',
-} as const
-
-export type InputFalAiFluxProKontextTextToImageOutputFormatEnumKey =
-  (typeof inputFalAiFluxProKontextTextToImageOutputFormatEnum)[keyof typeof inputFalAiFluxProKontextTextToImageOutputFormatEnum]
-
-export const inputFalAiFluxProKontextTextToImageSafetyToleranceEnum = {
-  '1': '1',
-  '2': '2',
-  '3': '3',
-  '4': '4',
-  '5': '5',
-  '6': '6',
-} as const
-
-export type InputFalAiFluxProKontextTextToImageSafetyToleranceEnumKey =
-  (typeof inputFalAiFluxProKontextTextToImageSafetyToleranceEnum)[keyof typeof inputFalAiFluxProKontextTextToImageSafetyToleranceEnum]
-
 export const inputFalAiFluxProKontextTextToImageAspectRatioEnum = {
   '21:9': '21:9',
   '16:9': '16:9',
@@ -36654,27 +38174,39 @@ export const inputFalAiFluxProKontextTextToImageAspectRatioEnum = {
 export type InputFalAiFluxProKontextTextToImageAspectRatioEnumKey =
   (typeof inputFalAiFluxProKontextTextToImageAspectRatioEnum)[keyof typeof inputFalAiFluxProKontextTextToImageAspectRatioEnum]
 
+export const inputFalAiFluxProKontextTextToImageSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputFalAiFluxProKontextTextToImageSafetyToleranceEnumKey =
+  (typeof inputFalAiFluxProKontextTextToImageSafetyToleranceEnum)[keyof typeof inputFalAiFluxProKontextTextToImageSafetyToleranceEnum]
+
+export const inputFalAiFluxProKontextTextToImageOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+} as const
+
+export type InputFalAiFluxProKontextTextToImageOutputFormatEnumKey =
+  (typeof inputFalAiFluxProKontextTextToImageOutputFormatEnum)[keyof typeof inputFalAiFluxProKontextTextToImageOutputFormatEnum]
+
 export type InputFalAiFluxProKontextTextToImage = {
   /**
-   * @description The number of images to generate.
-   * @minimum 1
-   * @maximum 4
-   * @default 1
-   * @type integer | undefined
-   */
-  num_images?: number
-  /**
-   * @description The format of the generated image.
-   * @default 'jpeg'
+   * @description The aspect ratio of the generated image.
+   * @default '1:1'
    * @type string | undefined
    */
-  output_format?: InputFalAiFluxProKontextTextToImageOutputFormatEnumKey
+  aspect_ratio?: InputFalAiFluxProKontextTextToImageAspectRatioEnumKey
   /**
-   * @description The safety tolerance level for the generated image. 1 being the most strict and 5 being the most permissive.
-   * @default '2'
-   * @type string | undefined
+   * @description The prompt to generate an image from.
+   * @example Extreme close-up of a single tiger eye, direct frontal view. Detailed iris and pupil. Sharp focus on eye texture and color. Natural lighting to capture authentic eye shine and depth. The word "FLUX" is painted over it in big, white brush strokes with visible texture.
+   * @type string
    */
-  safety_tolerance?: InputFalAiFluxProKontextTextToImageSafetyToleranceEnumKey
+  prompt: string
   /**
    * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
    * @default false
@@ -36689,11 +38221,23 @@ export type InputFalAiFluxProKontextTextToImage = {
    */
   seed?: number | null
   /**
-   * @description The prompt to generate an image from.
-   * @example Extreme close-up of a single tiger eye, direct frontal view. Detailed iris and pupil. Sharp focus on eye texture and color. Natural lighting to capture authentic eye shine and depth. The word "FLUX" is painted over it in big, white brush strokes with visible texture.
-   * @type string
+   * @description Safety tolerance: 1 is strictest, 6 most permissive.
+   * @default '2'
+   * @type string | undefined
    */
-  prompt: string
+  safety_tolerance?: InputFalAiFluxProKontextTextToImageSafetyToleranceEnumKey
+  /**
+   * @description Whether to enhance the prompt for better results.
+   * @default false
+   * @type boolean | undefined
+   */
+  enhance_prompt?: boolean
+  /**
+   * @description The format of the generated image.
+   * @default 'jpeg'
+   * @type string | undefined
+   */
+  output_format?: InputFalAiFluxProKontextTextToImageOutputFormatEnumKey
   /**
    * @description
    *             The CFG (Classifier Free Guidance) scale is a measure of how close you want
@@ -36706,17 +38250,13 @@ export type InputFalAiFluxProKontextTextToImage = {
    */
   guidance_scale?: number
   /**
-   * @description Whether to enhance the prompt for better results.
-   * @default false
-   * @type boolean | undefined
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
    */
-  enhance_prompt?: boolean
-  /**
-   * @description The aspect ratio of the generated image.
-   * @default '1:1'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputFalAiFluxProKontextTextToImageAspectRatioEnumKey
+  num_images?: number
 }
 
 export type OutputFalAiFluxProKontextTextToImage = {
@@ -36748,7 +38288,7 @@ export type OutputFalAiFluxProKontextTextToImage = {
   seed: number
 }
 
-export type ImageSizeE1Cf0512 = {
+export type ImageSize1016516A = {
   /**
    * @description The height of the generated image.
    * @maximum 14142
@@ -36765,13 +38305,17 @@ export type ImageSizeE1Cf0512 = {
   width?: number
 }
 
-export const inputFalAiFluxProV11OutputFormatEnum = {
-  jpeg: 'jpeg',
-  png: 'png',
+export const inputFalAiFluxProV11ImageSize = {
+  square_hd: 'square_hd',
+  square: 'square',
+  portrait_4_3: 'portrait_4_3',
+  portrait_16_9: 'portrait_16_9',
+  landscape_4_3: 'landscape_4_3',
+  landscape_16_9: 'landscape_16_9',
 } as const
 
-export type InputFalAiFluxProV11OutputFormatEnumKey =
-  (typeof inputFalAiFluxProV11OutputFormatEnum)[keyof typeof inputFalAiFluxProV11OutputFormatEnum]
+export type InputFalAiFluxProV11ImageSizeKey =
+  (typeof inputFalAiFluxProV11ImageSize)[keyof typeof inputFalAiFluxProV11ImageSize]
 
 export const inputFalAiFluxProV11SafetyToleranceEnum = {
   '1': '1',
@@ -36785,50 +38329,32 @@ export const inputFalAiFluxProV11SafetyToleranceEnum = {
 export type InputFalAiFluxProV11SafetyToleranceEnumKey =
   (typeof inputFalAiFluxProV11SafetyToleranceEnum)[keyof typeof inputFalAiFluxProV11SafetyToleranceEnum]
 
-export const inputFalAiFluxProV11ImageSize = {
-  square_hd: 'square_hd',
-  square: 'square',
-  portrait_4_3: 'portrait_4_3',
-  portrait_16_9: 'portrait_16_9',
-  landscape_4_3: 'landscape_4_3',
-  landscape_16_9: 'landscape_16_9',
+export const inputFalAiFluxProV11OutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
 } as const
 
-export type InputFalAiFluxProV11ImageSizeKey =
-  (typeof inputFalAiFluxProV11ImageSize)[keyof typeof inputFalAiFluxProV11ImageSize]
+export type InputFalAiFluxProV11OutputFormatEnumKey =
+  (typeof inputFalAiFluxProV11OutputFormatEnum)[keyof typeof inputFalAiFluxProV11OutputFormatEnum]
 
 export type InputFalAiFluxProV11 = {
   /**
-   * @description The number of images to generate.
-   * @minimum 1
-   * @maximum 4
-   * @default 1
-   * @type integer | undefined
+   * @description The size of the generated image.
+   * @default landscape_4_3
    */
-  num_images?: number
+  image_size?: ImageSize1016516A | InputFalAiFluxProV11ImageSizeKey
   /**
-   * @description The format of the generated image.
-   * @default 'jpeg'
-   * @type string | undefined
+   * @description The prompt to generate an image from.
+   * @example Extreme close-up of a single tiger eye, direct frontal view. Detailed iris and pupil. Sharp focus on eye texture and color. Natural lighting to capture authentic eye shine and depth. The word "FLUX" is painted over it in big, white brush strokes with visible texture.
+   * @type string
    */
-  output_format?: InputFalAiFluxProV11OutputFormatEnumKey
-  /**
-   * @description The safety tolerance level for the generated image. 1 being the most strict and 5 being the most permissive.
-   * @default '2'
-   * @type string | undefined
-   */
-  safety_tolerance?: InputFalAiFluxProV11SafetyToleranceEnumKey
+  prompt: string
   /**
    * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
    * @default false
    * @type boolean | undefined
    */
   sync_mode?: boolean
-  /**
-   * @description The size of the generated image.
-   * @default landscape_4_3
-   */
-  image_size?: ImageSizeE1Cf0512 | InputFalAiFluxProV11ImageSizeKey
   /**
    * @description
    *             The same seed and the same prompt given to the same version of the model
@@ -36837,17 +38363,31 @@ export type InputFalAiFluxProV11 = {
    */
   seed?: number | null
   /**
-   * @description The prompt to generate an image from.
-   * @example Extreme close-up of a single tiger eye, direct frontal view. Detailed iris and pupil. Sharp focus on eye texture and color. Natural lighting to capture authentic eye shine and depth. The word "FLUX" is painted over it in big, white brush strokes with visible texture.
-   * @type string
+   * @description Safety tolerance: 1 is strictest, 6 most permissive.
+   * @default '2'
+   * @type string | undefined
    */
-  prompt: string
+  safety_tolerance?: InputFalAiFluxProV11SafetyToleranceEnumKey
   /**
    * @description Whether to enhance the prompt for better results.
    * @default false
    * @type boolean | undefined
    */
   enhance_prompt?: boolean
+  /**
+   * @description The format of the generated image.
+   * @default 'jpeg'
+   * @type string | undefined
+   */
+  output_format?: InputFalAiFluxProV11OutputFormatEnumKey
+  /**
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
 }
 
 export type OutputFalAiFluxProV11 = {
@@ -36879,26 +38419,6 @@ export type OutputFalAiFluxProV11 = {
   seed: number
 }
 
-export const inputFalAiFluxProV11UltraOutputFormatEnum = {
-  jpeg: 'jpeg',
-  png: 'png',
-} as const
-
-export type InputFalAiFluxProV11UltraOutputFormatEnumKey =
-  (typeof inputFalAiFluxProV11UltraOutputFormatEnum)[keyof typeof inputFalAiFluxProV11UltraOutputFormatEnum]
-
-export const inputFalAiFluxProV11UltraSafetyToleranceEnum = {
-  '1': '1',
-  '2': '2',
-  '3': '3',
-  '4': '4',
-  '5': '5',
-  '6': '6',
-} as const
-
-export type InputFalAiFluxProV11UltraSafetyToleranceEnumKey =
-  (typeof inputFalAiFluxProV11UltraSafetyToleranceEnum)[keyof typeof inputFalAiFluxProV11UltraSafetyToleranceEnum]
-
 export const inputFalAiFluxProV11UltraAspectRatio = {
   '21:9': '21:9',
   '16:9': '16:9',
@@ -36914,62 +38434,27 @@ export const inputFalAiFluxProV11UltraAspectRatio = {
 export type InputFalAiFluxProV11UltraAspectRatioKey =
   (typeof inputFalAiFluxProV11UltraAspectRatio)[keyof typeof inputFalAiFluxProV11UltraAspectRatio]
 
+export const inputFalAiFluxProV11UltraSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputFalAiFluxProV11UltraSafetyToleranceEnumKey =
+  (typeof inputFalAiFluxProV11UltraSafetyToleranceEnum)[keyof typeof inputFalAiFluxProV11UltraSafetyToleranceEnum]
+
+export const inputFalAiFluxProV11UltraOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+} as const
+
+export type InputFalAiFluxProV11UltraOutputFormatEnumKey =
+  (typeof inputFalAiFluxProV11UltraOutputFormatEnum)[keyof typeof inputFalAiFluxProV11UltraOutputFormatEnum]
+
 export type InputFalAiFluxProV11Ultra = {
-  /**
-   * @description The number of images to generate.
-   * @minimum 1
-   * @maximum 4
-   * @default 1
-   * @type integer | undefined
-   */
-  num_images?: number
-  /**
-   * @description The format of the generated image.
-   * @default 'jpeg'
-   * @type string | undefined
-   */
-  output_format?: InputFalAiFluxProV11UltraOutputFormatEnumKey
-  /**
-   * @description The safety tolerance level for the generated image. 1 being the most strict and 5 being the most permissive.
-   * @default '2'
-   * @type string | undefined
-   */
-  safety_tolerance?: InputFalAiFluxProV11UltraSafetyToleranceEnumKey
-  /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
-  /**
-   * @description Generate less processed, more natural-looking images.
-   * @default false
-   * @type boolean | undefined
-   */
-  raw?: boolean
-  /**
-   * @description
-   *             The same seed and the same prompt given to the same version of the model
-   *             will output the same image every time.
-   *
-   */
-  seed?: number | null
-  /**
-   * @description The image URL to generate an image from.
-   */
-  image_url?: string | null
-  /**
-   * @description The prompt to generate an image from.
-   * @example Extreme close-up of a single tiger eye, direct frontal view. Detailed iris and pupil. Sharp focus on eye texture and color. Natural lighting to capture authentic eye shine and depth. The word "FLUX" is painted over it in big, white brush strokes with visible texture.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description Whether to enhance the prompt for better results.
-   * @default false
-   * @type boolean | undefined
-   */
-  enhance_prompt?: boolean
   /**
    * @description The strength of the image prompt, between 0 and 1.
    * @minimum 0
@@ -36983,6 +38468,61 @@ export type InputFalAiFluxProV11Ultra = {
    * @default 16:9
    */
   aspect_ratio?: InputFalAiFluxProV11UltraAspectRatioKey | (string & {})
+  /**
+   * @description Generate less processed, more natural-looking images.
+   * @default false
+   * @type boolean | undefined
+   */
+  raw?: boolean
+  /**
+   * @description The prompt to generate an image from.
+   * @example Extreme close-up of a single tiger eye, direct frontal view. Detailed iris and pupil. Sharp focus on eye texture and color. Natural lighting to capture authentic eye shine and depth. The word "FLUX" is painted over it in big, white brush strokes with visible texture.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description
+   *             The same seed and the same prompt given to the same version of the model
+   *             will output the same image every time.
+   *
+   */
+  seed?: number | null
+  /**
+   * @description Safety tolerance: 1 is strictest, 6 most permissive.
+   * @default '2'
+   * @type string | undefined
+   */
+  safety_tolerance?: InputFalAiFluxProV11UltraSafetyToleranceEnumKey
+  /**
+   * @description Whether to enhance the prompt for better results.
+   * @default false
+   * @type boolean | undefined
+   */
+  enhance_prompt?: boolean
+  /**
+   * @description The image URL to generate an image from.
+   */
+  image_url?: string | null
+  /**
+   * @description The format of the generated image.
+   * @default 'jpeg'
+   * @type string | undefined
+   */
+  output_format?: InputFalAiFluxProV11UltraOutputFormatEnumKey
+  /**
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
 }
 
 export type OutputFalAiFluxProV11Ultra = {
@@ -37014,26 +38554,6 @@ export type OutputFalAiFluxProV11Ultra = {
   seed: number
 }
 
-export const inputFalAiFluxProV11UltraFinetunedOutputFormatEnum = {
-  jpeg: 'jpeg',
-  png: 'png',
-} as const
-
-export type InputFalAiFluxProV11UltraFinetunedOutputFormatEnumKey =
-  (typeof inputFalAiFluxProV11UltraFinetunedOutputFormatEnum)[keyof typeof inputFalAiFluxProV11UltraFinetunedOutputFormatEnum]
-
-export const inputFalAiFluxProV11UltraFinetunedSafetyToleranceEnum = {
-  '1': '1',
-  '2': '2',
-  '3': '3',
-  '4': '4',
-  '5': '5',
-  '6': '6',
-} as const
-
-export type InputFalAiFluxProV11UltraFinetunedSafetyToleranceEnumKey =
-  (typeof inputFalAiFluxProV11UltraFinetunedSafetyToleranceEnum)[keyof typeof inputFalAiFluxProV11UltraFinetunedSafetyToleranceEnum]
-
 export const inputFalAiFluxProV11UltraFinetunedAspectRatio = {
   '21:9': '21:9',
   '16:9': '16:9',
@@ -37049,72 +38569,32 @@ export const inputFalAiFluxProV11UltraFinetunedAspectRatio = {
 export type InputFalAiFluxProV11UltraFinetunedAspectRatioKey =
   (typeof inputFalAiFluxProV11UltraFinetunedAspectRatio)[keyof typeof inputFalAiFluxProV11UltraFinetunedAspectRatio]
 
+export const inputFalAiFluxProV11UltraFinetunedSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputFalAiFluxProV11UltraFinetunedSafetyToleranceEnumKey =
+  (typeof inputFalAiFluxProV11UltraFinetunedSafetyToleranceEnum)[keyof typeof inputFalAiFluxProV11UltraFinetunedSafetyToleranceEnum]
+
+export const inputFalAiFluxProV11UltraFinetunedOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+} as const
+
+export type InputFalAiFluxProV11UltraFinetunedOutputFormatEnumKey =
+  (typeof inputFalAiFluxProV11UltraFinetunedOutputFormatEnum)[keyof typeof inputFalAiFluxProV11UltraFinetunedOutputFormatEnum]
+
 export type InputFalAiFluxProV11UltraFinetuned = {
-  /**
-   * @description The number of images to generate.
-   * @minimum 1
-   * @maximum 4
-   * @default 1
-   * @type integer | undefined
-   */
-  num_images?: number
-  /**
-   * @description The format of the generated image.
-   * @default 'jpeg'
-   * @type string | undefined
-   */
-  output_format?: InputFalAiFluxProV11UltraFinetunedOutputFormatEnumKey
-  /**
-   * @description The safety tolerance level for the generated image. 1 being the most strict and 5 being the most permissive.
-   * @default '2'
-   * @type string | undefined
-   */
-  safety_tolerance?: InputFalAiFluxProV11UltraFinetunedSafetyToleranceEnumKey
-  /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
   /**
    * @description References your specific model
    * @type string
    */
   finetune_id: string
-  /**
-   * @description
-   *         Controls finetune influence.
-   *         Increase this value if your target concept isn't showing up strongly enough.
-   *         The optimal setting depends on your finetune and prompt
-   *
-   * @minimum 0
-   * @maximum 2
-   * @type number
-   */
-  finetune_strength: number
-  /**
-   * @description Generate less processed, more natural-looking images.
-   * @default false
-   * @type boolean | undefined
-   */
-  raw?: boolean
-  /**
-   * @description The image URL to generate an image from.
-   */
-  image_url?: string | null
-  /**
-   * @description
-   *             The same seed and the same prompt given to the same version of the model
-   *             will output the same image every time.
-   *
-   */
-  seed?: number | null
-  /**
-   * @description The prompt to generate an image from.
-   * @example Extreme close-up of a single tiger eye, direct frontal view. Detailed iris and pupil. Sharp focus on eye texture and color. Natural lighting to capture authentic eye shine and depth. The word "FLUX" is painted over it in big, white brush strokes with visible texture.
-   * @type string
-   */
-  prompt: string
   /**
    * @description Whether to enhance the prompt for better results.
    * @default false
@@ -37136,6 +38616,66 @@ export type InputFalAiFluxProV11UltraFinetuned = {
   aspect_ratio?:
     | InputFalAiFluxProV11UltraFinetunedAspectRatioKey
     | (string & {})
+  /**
+   * @description Generate less processed, more natural-looking images.
+   * @default false
+   * @type boolean | undefined
+   */
+  raw?: boolean
+  /**
+   * @description The prompt to generate an image from.
+   * @example Extreme close-up of a single tiger eye, direct frontal view. Detailed iris and pupil. Sharp focus on eye texture and color. Natural lighting to capture authentic eye shine and depth. The word "FLUX" is painted over it in big, white brush strokes with visible texture.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description
+   *             The same seed and the same prompt given to the same version of the model
+   *             will output the same image every time.
+   *
+   */
+  seed?: number | null
+  /**
+   * @description
+   *         Controls finetune influence.
+   *         Increase this value if your target concept isn't showing up strongly enough.
+   *         The optimal setting depends on your finetune and prompt
+   *
+   * @minimum 0
+   * @maximum 2
+   * @type number
+   */
+  finetune_strength: number
+  /**
+   * @description Safety tolerance: 1 is strictest, 6 most permissive.
+   * @default '2'
+   * @type string | undefined
+   */
+  safety_tolerance?: InputFalAiFluxProV11UltraFinetunedSafetyToleranceEnumKey
+  /**
+   * @description The image URL to generate an image from.
+   */
+  image_url?: string | null
+  /**
+   * @description The format of the generated image.
+   * @default 'jpeg'
+   * @type string | undefined
+   */
+  output_format?: InputFalAiFluxProV11UltraFinetunedOutputFormatEnumKey
+  /**
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
 }
 
 export type OutputFalAiFluxProV11UltraFinetuned = {
@@ -37167,26 +38707,6 @@ export type OutputFalAiFluxProV11UltraFinetuned = {
   seed: number
 }
 
-export const inputFalAiFluxProV11UltraReduxOutputFormatEnum = {
-  jpeg: 'jpeg',
-  png: 'png',
-} as const
-
-export type InputFalAiFluxProV11UltraReduxOutputFormatEnumKey =
-  (typeof inputFalAiFluxProV11UltraReduxOutputFormatEnum)[keyof typeof inputFalAiFluxProV11UltraReduxOutputFormatEnum]
-
-export const inputFalAiFluxProV11UltraReduxSafetyToleranceEnum = {
-  '1': '1',
-  '2': '2',
-  '3': '3',
-  '4': '4',
-  '5': '5',
-  '6': '6',
-} as const
-
-export type InputFalAiFluxProV11UltraReduxSafetyToleranceEnumKey =
-  (typeof inputFalAiFluxProV11UltraReduxSafetyToleranceEnum)[keyof typeof inputFalAiFluxProV11UltraReduxSafetyToleranceEnum]
-
 export const inputFalAiFluxProV11UltraReduxAspectRatio = {
   '21:9': '21:9',
   '16:9': '16:9',
@@ -37202,64 +38722,27 @@ export const inputFalAiFluxProV11UltraReduxAspectRatio = {
 export type InputFalAiFluxProV11UltraReduxAspectRatioKey =
   (typeof inputFalAiFluxProV11UltraReduxAspectRatio)[keyof typeof inputFalAiFluxProV11UltraReduxAspectRatio]
 
+export const inputFalAiFluxProV11UltraReduxSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputFalAiFluxProV11UltraReduxSafetyToleranceEnumKey =
+  (typeof inputFalAiFluxProV11UltraReduxSafetyToleranceEnum)[keyof typeof inputFalAiFluxProV11UltraReduxSafetyToleranceEnum]
+
+export const inputFalAiFluxProV11UltraReduxOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+} as const
+
+export type InputFalAiFluxProV11UltraReduxOutputFormatEnumKey =
+  (typeof inputFalAiFluxProV11UltraReduxOutputFormatEnum)[keyof typeof inputFalAiFluxProV11UltraReduxOutputFormatEnum]
+
 export type InputFalAiFluxProV11UltraRedux = {
-  /**
-   * @description The number of images to generate.
-   * @minimum 1
-   * @maximum 4
-   * @default 1
-   * @type integer | undefined
-   */
-  num_images?: number
-  /**
-   * @description The format of the generated image.
-   * @default 'jpeg'
-   * @type string | undefined
-   */
-  output_format?: InputFalAiFluxProV11UltraReduxOutputFormatEnumKey
-  /**
-   * @description The safety tolerance level for the generated image. 1 being the most strict and 5 being the most permissive.
-   * @default '2'
-   * @type string | undefined
-   */
-  safety_tolerance?: InputFalAiFluxProV11UltraReduxSafetyToleranceEnumKey
-  /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
-  /**
-   * @description Generate less processed, more natural-looking images.
-   * @default false
-   * @type boolean | undefined
-   */
-  raw?: boolean
-  /**
-   * @description
-   *             The same seed and the same prompt given to the same version of the model
-   *             will output the same image every time.
-   *
-   */
-  seed?: number | null
-  /**
-   * @description The image URL to generate an image from. Needs to match the dimensions of the mask.
-   * @example https://fal.media/files/kangaroo/acQvq-Kmo2lajkgvcEHdv.png
-   * @type string
-   */
-  image_url: string
-  /**
-   * @description The prompt to generate an image from.
-   * @default ''
-   * @type string | undefined
-   */
-  prompt?: string
-  /**
-   * @description Whether to enhance the prompt for better results.
-   * @default false
-   * @type boolean | undefined
-   */
-  enhance_prompt?: boolean
   /**
    * @description The strength of the image prompt, between 0 and 1.
    * @minimum 0
@@ -37273,6 +38756,63 @@ export type InputFalAiFluxProV11UltraRedux = {
    * @default 16:9
    */
   aspect_ratio?: InputFalAiFluxProV11UltraReduxAspectRatioKey | (string & {})
+  /**
+   * @description Generate less processed, more natural-looking images.
+   * @default false
+   * @type boolean | undefined
+   */
+  raw?: boolean
+  /**
+   * @description The prompt to generate an image from.
+   * @default ''
+   * @type string | undefined
+   */
+  prompt?: string
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description
+   *             The same seed and the same prompt given to the same version of the model
+   *             will output the same image every time.
+   *
+   */
+  seed?: number | null
+  /**
+   * @description Safety tolerance: 1 is strictest, 6 most permissive.
+   * @default '2'
+   * @type string | undefined
+   */
+  safety_tolerance?: InputFalAiFluxProV11UltraReduxSafetyToleranceEnumKey
+  /**
+   * @description Whether to enhance the prompt for better results.
+   * @default false
+   * @type boolean | undefined
+   */
+  enhance_prompt?: boolean
+  /**
+   * @description The image URL to generate an image from. Needs to match the dimensions of the mask.
+   * @example https://fal.media/files/kangaroo/acQvq-Kmo2lajkgvcEHdv.png
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description The format of the generated image.
+   * @default 'jpeg'
+   * @type string | undefined
+   */
+  output_format?: InputFalAiFluxProV11UltraReduxOutputFormatEnumKey
+  /**
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
 }
 
 export type OutputFalAiFluxProV11UltraRedux = {
@@ -37304,7 +38844,7 @@ export type OutputFalAiFluxProV11UltraRedux = {
   seed: number
 }
 
-export type ImageSize7De3Ab83 = {
+export type ImageSizeFc711Abb = {
   /**
    * @description The height of the generated image.
    * @maximum 14142
@@ -37329,18 +38869,6 @@ export const inputFalAiFluxProV11ReduxOutputFormatEnum = {
 export type InputFalAiFluxProV11ReduxOutputFormatEnumKey =
   (typeof inputFalAiFluxProV11ReduxOutputFormatEnum)[keyof typeof inputFalAiFluxProV11ReduxOutputFormatEnum]
 
-export const inputFalAiFluxProV11ReduxSafetyToleranceEnum = {
-  '1': '1',
-  '2': '2',
-  '3': '3',
-  '4': '4',
-  '5': '5',
-  '6': '6',
-} as const
-
-export type InputFalAiFluxProV11ReduxSafetyToleranceEnumKey =
-  (typeof inputFalAiFluxProV11ReduxSafetyToleranceEnum)[keyof typeof inputFalAiFluxProV11ReduxSafetyToleranceEnum]
-
 export const inputFalAiFluxProV11ReduxImageSize = {
   square_hd: 'square_hd',
   square: 'square',
@@ -37353,45 +38881,19 @@ export const inputFalAiFluxProV11ReduxImageSize = {
 export type InputFalAiFluxProV11ReduxImageSizeKey =
   (typeof inputFalAiFluxProV11ReduxImageSize)[keyof typeof inputFalAiFluxProV11ReduxImageSize]
 
+export const inputFalAiFluxProV11ReduxSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputFalAiFluxProV11ReduxSafetyToleranceEnumKey =
+  (typeof inputFalAiFluxProV11ReduxSafetyToleranceEnum)[keyof typeof inputFalAiFluxProV11ReduxSafetyToleranceEnum]
+
 export type InputFalAiFluxProV11Redux = {
-  /**
-   * @description The number of images to generate.
-   * @minimum 1
-   * @maximum 4
-   * @default 1
-   * @type integer | undefined
-   */
-  num_images?: number
-  /**
-   * @description The format of the generated image.
-   * @default 'jpeg'
-   * @type string | undefined
-   */
-  output_format?: InputFalAiFluxProV11ReduxOutputFormatEnumKey
-  /**
-   * @description The safety tolerance level for the generated image. 1 being the most strict and 5 being the most permissive.
-   * @default '2'
-   * @type string | undefined
-   */
-  safety_tolerance?: InputFalAiFluxProV11ReduxSafetyToleranceEnumKey
-  /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
-  /**
-   * @description The size of the generated image.
-   * @default landscape_4_3
-   */
-  image_size?: ImageSize7De3Ab83 | InputFalAiFluxProV11ReduxImageSizeKey
-  /**
-   * @description
-   *             The same seed and the same prompt given to the same version of the model
-   *             will output the same image every time.
-   *
-   */
-  seed?: number | null
   /**
    * @description The number of inference steps to perform.
    * @minimum 1
@@ -37401,17 +38903,53 @@ export type InputFalAiFluxProV11Redux = {
    */
   num_inference_steps?: number
   /**
-   * @description The image URL to generate an image from. Needs to match the dimensions of the mask.
-   * @example https://fal.media/files/kangaroo/acQvq-Kmo2lajkgvcEHdv.png
-   * @type string
+   * @description The format of the generated image.
+   * @default 'jpeg'
+   * @type string | undefined
    */
-  image_url: string
+  output_format?: InputFalAiFluxProV11ReduxOutputFormatEnumKey
+  /**
+   * @description The size of the generated image.
+   * @default landscape_4_3
+   */
+  image_size?: ImageSizeFc711Abb | InputFalAiFluxProV11ReduxImageSizeKey
   /**
    * @description The prompt to generate an image from.
    * @default ''
    * @type string | undefined
    */
   prompt?: string
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description
+   *             The same seed and the same prompt given to the same version of the model
+   *             will output the same image every time.
+   *
+   */
+  seed?: number | null
+  /**
+   * @description Safety tolerance: 1 is strictest, 6 most permissive.
+   * @default '2'
+   * @type string | undefined
+   */
+  safety_tolerance?: InputFalAiFluxProV11ReduxSafetyToleranceEnumKey
+  /**
+   * @description Whether to enhance the prompt for better results.
+   * @default false
+   * @type boolean | undefined
+   */
+  enhance_prompt?: boolean
+  /**
+   * @description The image URL to generate an image from. Needs to match the dimensions of the mask.
+   * @example https://fal.media/files/kangaroo/acQvq-Kmo2lajkgvcEHdv.png
+   * @type string
+   */
+  image_url: string
   /**
    * @description
    *             The CFG (Classifier Free Guidance) scale is a measure of how close you want
@@ -37424,11 +38962,13 @@ export type InputFalAiFluxProV11Redux = {
    */
   guidance_scale?: number
   /**
-   * @description Whether to enhance the prompt for better results.
-   * @default false
-   * @type boolean | undefined
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
    */
-  enhance_prompt?: boolean
+  num_images?: number
 }
 
 export type OutputFalAiFluxProV11Redux = {
@@ -37544,14 +39084,6 @@ export type OutputFalAiFluxProV1Erase = {
   seed: number
 }
 
-export const inputFalAiFluxProV1FillOutputFormatEnum = {
-  jpeg: 'jpeg',
-  png: 'png',
-} as const
-
-export type InputFalAiFluxProV1FillOutputFormatEnumKey =
-  (typeof inputFalAiFluxProV1FillOutputFormatEnum)[keyof typeof inputFalAiFluxProV1FillOutputFormatEnum]
-
 export const inputFalAiFluxProV1FillSafetyToleranceEnum = {
   '1': '1',
   '2': '2',
@@ -37564,39 +39096,33 @@ export const inputFalAiFluxProV1FillSafetyToleranceEnum = {
 export type InputFalAiFluxProV1FillSafetyToleranceEnumKey =
   (typeof inputFalAiFluxProV1FillSafetyToleranceEnum)[keyof typeof inputFalAiFluxProV1FillSafetyToleranceEnum]
 
+export const inputFalAiFluxProV1FillOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+} as const
+
+export type InputFalAiFluxProV1FillOutputFormatEnumKey =
+  (typeof inputFalAiFluxProV1FillOutputFormatEnum)[keyof typeof inputFalAiFluxProV1FillOutputFormatEnum]
+
 export type InputFalAiFluxProV1Fill = {
-  /**
-   * @description The number of images to generate.
-   * @minimum 1
-   * @maximum 4
-   * @default 1
-   * @type integer | undefined
-   */
-  num_images?: number
-  /**
-   * @description The format of the generated image.
-   * @default 'jpeg'
-   * @type string | undefined
-   */
-  output_format?: InputFalAiFluxProV1FillOutputFormatEnumKey
-  /**
-   * @description The safety tolerance level for the generated image. 1 being the most strict and 5 being the most permissive.
-   * @default '2'
-   * @type string | undefined
-   */
-  safety_tolerance?: InputFalAiFluxProV1FillSafetyToleranceEnumKey
-  /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
   /**
    * @description The mask URL to inpaint the image. Needs to match the dimensions of the input image.
    * @example https://storage.googleapis.com/falserverless/flux-lora/example-images/mask_knight.jpeg
    * @type string
    */
   mask_url: string
+  /**
+   * @description The prompt to fill the masked part of the image.
+   * @example A knight in shining armour holding a greatshield with "FAL" on it
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
   /**
    * @description
    *             The same seed and the same prompt given to the same version of the model
@@ -37605,23 +39131,37 @@ export type InputFalAiFluxProV1Fill = {
    */
   seed?: number | null
   /**
-   * @description The image URL to generate an image from. Needs to match the dimensions of the mask.
-   * @example https://storage.googleapis.com/falserverless/flux-lora/example-images/knight.jpeg
-   * @type string
+   * @description Safety tolerance: 1 is strictest, 6 most permissive.
+   * @default '2'
+   * @type string | undefined
    */
-  image_url: string
-  /**
-   * @description The prompt to fill the masked part of the image.
-   * @example A knight in shining armour holding a greatshield with "FAL" on it
-   * @type string
-   */
-  prompt: string
+  safety_tolerance?: InputFalAiFluxProV1FillSafetyToleranceEnumKey
   /**
    * @description Whether to enhance the prompt for better results.
    * @default false
    * @type boolean | undefined
    */
   enhance_prompt?: boolean
+  /**
+   * @description The image URL to generate an image from. Needs to match the dimensions of the mask.
+   * @example https://storage.googleapis.com/falserverless/flux-lora/example-images/knight.jpeg
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description The format of the generated image.
+   * @default 'jpeg'
+   * @type string | undefined
+   */
+  output_format?: InputFalAiFluxProV1FillOutputFormatEnumKey
+  /**
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
 }
 
 export type OutputFalAiFluxProV1Fill = {
@@ -37653,14 +39193,6 @@ export type OutputFalAiFluxProV1Fill = {
   seed: number
 }
 
-export const inputFalAiFluxProV1FillFinetunedOutputFormatEnum = {
-  jpeg: 'jpeg',
-  png: 'png',
-} as const
-
-export type InputFalAiFluxProV1FillFinetunedOutputFormatEnumKey =
-  (typeof inputFalAiFluxProV1FillFinetunedOutputFormatEnum)[keyof typeof inputFalAiFluxProV1FillFinetunedOutputFormatEnum]
-
 export const inputFalAiFluxProV1FillFinetunedSafetyToleranceEnum = {
   '1': '1',
   '2': '2',
@@ -37673,27 +39205,38 @@ export const inputFalAiFluxProV1FillFinetunedSafetyToleranceEnum = {
 export type InputFalAiFluxProV1FillFinetunedSafetyToleranceEnumKey =
   (typeof inputFalAiFluxProV1FillFinetunedSafetyToleranceEnum)[keyof typeof inputFalAiFluxProV1FillFinetunedSafetyToleranceEnum]
 
+export const inputFalAiFluxProV1FillFinetunedOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+} as const
+
+export type InputFalAiFluxProV1FillFinetunedOutputFormatEnumKey =
+  (typeof inputFalAiFluxProV1FillFinetunedOutputFormatEnum)[keyof typeof inputFalAiFluxProV1FillFinetunedOutputFormatEnum]
+
 export type InputFalAiFluxProV1FillFinetuned = {
   /**
-   * @description The number of images to generate.
-   * @minimum 1
-   * @maximum 4
-   * @default 1
-   * @type integer | undefined
+   * @description References your specific model
+   * @type string
    */
-  num_images?: number
+  finetune_id: string
   /**
-   * @description The format of the generated image.
-   * @default 'jpeg'
-   * @type string | undefined
+   * @description Whether to enhance the prompt for better results.
+   * @default false
+   * @type boolean | undefined
    */
-  output_format?: InputFalAiFluxProV1FillFinetunedOutputFormatEnumKey
+  enhance_prompt?: boolean
   /**
-   * @description The safety tolerance level for the generated image. 1 being the most strict and 5 being the most permissive.
-   * @default '2'
-   * @type string | undefined
+   * @description The mask URL to inpaint the image. Needs to match the dimensions of the input image.
+   * @example https://storage.googleapis.com/falserverless/flux-lora/example-images/mask_knight.jpeg
+   * @type string
    */
-  safety_tolerance?: InputFalAiFluxProV1FillFinetunedSafetyToleranceEnumKey
+  mask_url: string
+  /**
+   * @description The prompt to fill the masked part of the image.
+   * @example A knight in shining armour holding a greatshield with "FAL" on it
+   * @type string
+   */
+  prompt: string
   /**
    * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
    * @default false
@@ -37701,10 +39244,12 @@ export type InputFalAiFluxProV1FillFinetuned = {
    */
   sync_mode?: boolean
   /**
-   * @description References your specific model
-   * @type string
+   * @description
+   *             The same seed and the same prompt given to the same version of the model
+   *             will output the same image every time.
+   *
    */
-  finetune_id: string
+  seed?: number | null
   /**
    * @description
    *         Controls finetune influence.
@@ -37717,18 +39262,11 @@ export type InputFalAiFluxProV1FillFinetuned = {
    */
   finetune_strength: number
   /**
-   * @description The mask URL to inpaint the image. Needs to match the dimensions of the input image.
-   * @example https://storage.googleapis.com/falserverless/flux-lora/example-images/mask_knight.jpeg
-   * @type string
+   * @description Safety tolerance: 1 is strictest, 6 most permissive.
+   * @default '2'
+   * @type string | undefined
    */
-  mask_url: string
-  /**
-   * @description
-   *             The same seed and the same prompt given to the same version of the model
-   *             will output the same image every time.
-   *
-   */
-  seed?: number | null
+  safety_tolerance?: InputFalAiFluxProV1FillFinetunedSafetyToleranceEnumKey
   /**
    * @description The image URL to generate an image from. Needs to match the dimensions of the mask.
    * @example https://storage.googleapis.com/falserverless/flux-lora/example-images/knight.jpeg
@@ -37736,17 +39274,19 @@ export type InputFalAiFluxProV1FillFinetuned = {
    */
   image_url: string
   /**
-   * @description The prompt to fill the masked part of the image.
-   * @example A knight in shining armour holding a greatshield with "FAL" on it
-   * @type string
+   * @description The format of the generated image.
+   * @default 'jpeg'
+   * @type string | undefined
    */
-  prompt: string
+  output_format?: InputFalAiFluxProV1FillFinetunedOutputFormatEnumKey
   /**
-   * @description Whether to enhance the prompt for better results.
-   * @default false
-   * @type boolean | undefined
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
    */
-  enhance_prompt?: boolean
+  num_images?: number
 }
 
 export type OutputFalAiFluxProV1FillFinetuned = {
@@ -42313,30 +43853,36 @@ export type InputFalAiGemini25FlashImage = {
   seed?: number | null
 }
 
-export type ImageFile1935Ad66 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image44B8F01D = {
   /**
-   * @description The width of the image
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
   /**
-   * @description The height of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
   height?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  file_name?: string | null
+  file_size?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
@@ -42347,10 +43893,10 @@ export type ImageFile1935Ad66 = {
 export type OutputFalAiGemini25FlashImage = {
   /**
    * @description The generated images.
-   * @example [{"content_type":"image/png","file_name":"nano-banana-t2i-output.png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-t2i-output.png"}]
+   * @example [{"file_name":"nano-banana-t2i-output.png","content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-t2i-output.png"}]
    * @type array
    */
-  images: ImageFile1935Ad66[]
+  images: Image44B8F01D[]
   /**
    * @description The description of the generated images.
    * @type string
@@ -42454,30 +44000,36 @@ export type InputFalAiGemini25FlashImageEdit = {
   image_urls: string[]
 }
 
-export type ImageFile1Da37185 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image07F0D778 = {
   /**
-   * @description The width of the image
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
   /**
-   * @description The height of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
   height?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  file_name?: string | null
+  file_size?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
@@ -42488,10 +44040,10 @@ export type ImageFile1Da37185 = {
 export type OutputFalAiGemini25FlashImageEdit = {
   /**
    * @description The edited images.
-   * @example [{"content_type":"image/png","file_name":"nano-banana-multi-edit-output.png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-multi-edit-output.png"}]
+   * @example [{"file_name":"nano-banana-multi-edit-output.png","content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-multi-edit-output.png"}]
    * @type array
    */
-  images: ImageFile1Da37185[]
+  images: Image07F0D778[]
   /**
    * @description The description of the generated images.
    * @type string
@@ -42798,46 +44350,177 @@ export type InputFalAiGemini3ProImagePreview = {
   aspect_ratio?: InputFalAiGemini3ProImagePreviewAspectRatioKey | null
 }
 
-export type GeminiVideoPart = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image0190Ac18 = {
   /**
-   * @description Video URL or data URI (up to 15 MB and 120 seconds), or a YouTube URL. Supported by Flash Image only.
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
    * @type string
    */
-  video_url: string
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+}
+
+export type GeminiTextPart3A82Ab42 = {
+  /**
+   * @description The text part discriminator.
+   * @type string
+   */
+  type: 'text'
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
   thought?: boolean | null
   /**
-   * @description The video part discriminator.
+   * @description Text at this position in the conversation.
    * @type string
    */
-  type: 'video'
+  text: string
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
   thought_signature?: string | null
 }
 
-export type GeminiAudioPart = {
+export type GeminiImagePart84Bd4B7C = {
+  /**
+   * @description The image part discriminator.
+   * @type string
+   */
+  type: 'image'
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
   thought?: boolean | null
+  /**
+   * @description Original image URL or data URI. Replayed without resizing or re-encoding.
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
+}
+
+export const geminiDocumentPart1B8F446CMimeTypeEnum = {
+  'application/pdf': 'application/pdf',
+  'text/plain': 'text/plain',
+} as const
+
+export type GeminiDocumentPart1B8F446CMimeTypeEnumKey =
+  (typeof geminiDocumentPart1B8F446CMimeTypeEnum)[keyof typeof geminiDocumentPart1B8F446CMimeTypeEnum]
+
+export type GeminiDocumentPart1B8F446C = {
+  /**
+   * @description The document part discriminator.
+   * @type string
+   */
+  type: 'document'
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
+  /**
+   * @description PDF or UTF-8 plain-text document URL or data URI (up to 15 MB).
+   * @type string
+   */
+  file_url: string
+  /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
+  /**
+   * @description The document's media type.
+   * @type string
+   */
+  mime_type: GeminiDocumentPart1B8F446CMimeTypeEnumKey
+}
+
+export type GeminiVideoPart = {
+  /**
+   * @description The video part discriminator.
+   * @type string
+   */
+  type: 'video'
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
+  /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
+  /**
+   * @description Video URL or data URI (up to 15 MB and 120 seconds), or a YouTube URL. Supported by Flash Image only.
+   * @type string
+   */
+  video_url: string
+}
+
+export type GeminiSignaturePart940E023D = {
+  /**
+   * @description The signature part discriminator.
+   * @type string
+   */
+  type: 'signature'
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
+  /**
+   * @description Provider-issued signature-only part, replayed unchanged.
+   * @minLength 1
+   * @type string
+   */
+  thought_signature: string
+}
+
+export type GeminiAudioPart = {
   /**
    * @description The audio part discriminator.
    * @type string
    */
   type: 'audio'
   /**
-   * @description Original audio URL or data URI from a previous Flash Image request (up to 15 MB).
-   * @type string
+   * @description Provider thought marker, preserved when replaying a returned conversation.
    */
-  audio_url: string
+  thought?: boolean | null
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
   thought_signature?: string | null
+  /**
+   * @description Original audio URL or data URI from a previous Flash Image request (up to 15 MB).
+   * @type string
+   */
+  audio_url: string
 }
 
 export const geminiVideoMessageRoleEnum = {
@@ -42850,34 +44533,34 @@ export type GeminiVideoMessageRoleEnumKey =
 
 export type GeminiVideoMessage = {
   /**
-   * @description Native Gemini conversation role.
-   * @type string
-   */
-  role: GeminiVideoMessageRoleEnumKey
-  /**
    * @description Ordered text, image, document, video, audio, and signature parts.
    * @type array
    */
   parts: (
-    | (GeminiTextPart & {
+    | (GeminiTextPart3A82Ab42 & {
         type: 'text'
       })
-    | (GeminiImagePart & {
+    | (GeminiImagePart84Bd4B7C & {
         type: 'image'
       })
-    | (GeminiDocumentPart & {
+    | (GeminiDocumentPart1B8F446C & {
         type: 'document'
       })
     | (GeminiVideoPart & {
         type: 'video'
       })
-    | (GeminiSignaturePart & {
+    | (GeminiSignaturePart940E023D & {
         type: 'signature'
       })
     | (GeminiAudioPart & {
         type: 'audio'
       })
   )[]
+  /**
+   * @description Native Gemini conversation role.
+   * @type string
+   */
+  role: GeminiVideoMessageRoleEnumKey
 }
 
 export type GeminiConversation = {
@@ -42888,37 +44571,6 @@ export type GeminiConversation = {
   messages: GeminiVideoMessage[]
 }
 
-export type ImageFile90782Ab0 = {
-  /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-}
-
 export type OutputFalAiGemini3ProImagePreview = {
   /**
    * @description Provider grounding metadata for the generated images, including search queries, source pages and image-source attribution when available.
@@ -42926,16 +44578,16 @@ export type OutputFalAiGemini3ProImagePreview = {
    */
   grounding_metadata?: object[]
   /**
+   * @description The generated images.
+   * @example [{"url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-pro-t2i-output.png","file_name":"nano-banana-pro-t2i-output.png","content_type":"image/png"}]
+   * @type array
+   */
+  images: Image0190Ac18[]
+  /**
    * @description Reusable per-generation conversations, populated only when return_history is true. Retain every part and thought signature when continuing a conversation.
    * @type array | undefined
    */
   conversations?: GeminiConversation[]
-  /**
-   * @description The generated images.
-   * @example [{"file_name":"nano-banana-pro-t2i-output.png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-pro-t2i-output.png","content_type":"image/png"}]
-   * @type array
-   */
-  images: ImageFile90782Ab0[]
   /**
    * @description The description of the generated images.
    * @type string
@@ -42943,35 +44595,133 @@ export type OutputFalAiGemini3ProImagePreview = {
   description: string
 }
 
-export const inputFalAiGemini3ProImagePreviewEditResolutionEnum = {
-  '1K': '1K',
-  '2K': '2K',
-  '4K': '4K',
+export type GeminiTextPart747A9B97 = {
+  /**
+   * @description Text at this position in the conversation.
+   * @type string
+   */
+  text: string
+  /**
+   * @description The text part discriminator.
+   * @type string
+   */
+  type: 'text'
+  /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
+}
+
+export type GeminiImagePartC952A0F9 = {
+  /**
+   * @description Original image URL or data URI. Replayed without resizing or re-encoding.
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description The image part discriminator.
+   * @type string
+   */
+  type: 'image'
+  /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
+}
+
+export const geminiDocumentPart59044D69MimeTypeEnum = {
+  'application/pdf': 'application/pdf',
+  'text/plain': 'text/plain',
 } as const
 
-export type InputFalAiGemini3ProImagePreviewEditResolutionEnumKey =
-  (typeof inputFalAiGemini3ProImagePreviewEditResolutionEnum)[keyof typeof inputFalAiGemini3ProImagePreviewEditResolutionEnum]
+export type GeminiDocumentPart59044D69MimeTypeEnumKey =
+  (typeof geminiDocumentPart59044D69MimeTypeEnum)[keyof typeof geminiDocumentPart59044D69MimeTypeEnum]
 
-export const inputFalAiGemini3ProImagePreviewEditSafetyToleranceEnum = {
-  '1': '1',
-  '2': '2',
-  '3': '3',
-  '4': '4',
-  '5': '5',
-  '6': '6',
+export type GeminiDocumentPart59044D69 = {
+  /**
+   * @description The document's media type.
+   * @type string
+   */
+  mime_type: GeminiDocumentPart59044D69MimeTypeEnumKey
+  /**
+   * @description PDF or UTF-8 plain-text document URL or data URI (up to 15 MB).
+   * @type string
+   */
+  file_url: string
+  /**
+   * @description The document part discriminator.
+   * @type string
+   */
+  type: 'document'
+  /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
+}
+
+export type GeminiSignaturePartD2Edbef2 = {
+  /**
+   * @description The signature part discriminator.
+   * @type string
+   */
+  type: 'signature'
+  /**
+   * @description Provider-issued signature-only part, replayed unchanged.
+   * @minLength 1
+   * @type string
+   */
+  thought_signature: string
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
+}
+
+export const geminiMessageF4Fe858ERoleEnum = {
+  user: 'user',
+  model: 'model',
 } as const
 
-export type InputFalAiGemini3ProImagePreviewEditSafetyToleranceEnumKey =
-  (typeof inputFalAiGemini3ProImagePreviewEditSafetyToleranceEnum)[keyof typeof inputFalAiGemini3ProImagePreviewEditSafetyToleranceEnum]
+export type GeminiMessageF4Fe858ERoleEnumKey =
+  (typeof geminiMessageF4Fe858ERoleEnum)[keyof typeof geminiMessageF4Fe858ERoleEnum]
 
-export const inputFalAiGemini3ProImagePreviewEditOutputFormatEnum = {
-  jpeg: 'jpeg',
-  png: 'png',
-  webp: 'webp',
-} as const
-
-export type InputFalAiGemini3ProImagePreviewEditOutputFormatEnumKey =
-  (typeof inputFalAiGemini3ProImagePreviewEditOutputFormatEnum)[keyof typeof inputFalAiGemini3ProImagePreviewEditOutputFormatEnum]
+export type GeminiMessageF4Fe858E = {
+  /**
+   * @description Native Gemini conversation role.
+   * @type string
+   */
+  role: GeminiMessageF4Fe858ERoleEnumKey
+  /**
+   * @description Ordered text, image, document, and signature parts.
+   * @type array
+   */
+  parts: (
+    | (GeminiTextPart747A9B97 & {
+        type: 'text'
+      })
+    | (GeminiImagePartC952A0F9 & {
+        type: 'image'
+      })
+    | (GeminiDocumentPart59044D69 & {
+        type: 'document'
+      })
+    | (GeminiSignaturePartD2Edbef2 & {
+        type: 'signature'
+      })
+  )[]
+}
 
 export const inputFalAiGemini3ProImagePreviewEditAspectRatio = {
   auto: 'auto',
@@ -42994,11 +44744,47 @@ export const inputFalAiGemini3ProImagePreviewEditAspectRatio = {
 export type InputFalAiGemini3ProImagePreviewEditAspectRatioKey =
   (typeof inputFalAiGemini3ProImagePreviewEditAspectRatio)[keyof typeof inputFalAiGemini3ProImagePreviewEditAspectRatio]
 
-export type InputFalAiGemini3ProImagePreviewEdit = {
-  /**
-   * @description Sampling temperature. Omit to use the provider default of 1. Explicit values use a direct Google or Vertex API.
-   */
-  temperature?: number | null
+export const inputFalAiGemini3ProImagePreviewEditSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputFalAiGemini3ProImagePreviewEditSafetyToleranceEnumKey =
+  (typeof inputFalAiGemini3ProImagePreviewEditSafetyToleranceEnum)[keyof typeof inputFalAiGemini3ProImagePreviewEditSafetyToleranceEnum]
+
+export const inputFalAiGemini3ProImagePreviewEditOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
+} as const
+
+export type InputFalAiGemini3ProImagePreviewEditOutputFormatEnumKey =
+  (typeof inputFalAiGemini3ProImagePreviewEditOutputFormatEnum)[keyof typeof inputFalAiGemini3ProImagePreviewEditOutputFormatEnum]
+
+export const inputFalAiGemini3ProImagePreviewEditResolutionEnum = {
+  '1K': '1K',
+  '2K': '2K',
+  '4K': '4K',
+} as const
+
+export type InputFalAiGemini3ProImagePreviewEditResolutionEnumKey =
+  (typeof inputFalAiGemini3ProImagePreviewEditResolutionEnum)[keyof typeof inputFalAiGemini3ProImagePreviewEditResolutionEnum]
+
+export type InputFalAiGemini3ProImagePreviewEdit = (
+  | {
+      image_urls: unknown
+    }
+  | {
+      history: unknown
+    }
+  | {
+      context: unknown
+    }
+) & {
   /**
    * @description The number of images to generate.
    * @minimum 1
@@ -43008,20 +44794,10 @@ export type InputFalAiGemini3ProImagePreviewEdit = {
    */
   num_images?: number
   /**
-   * @description Nucleus sampling probability. Omit to use the provider default of 0.95. Explicit values use a direct Google or Vertex API.
-   */
-  top_p?: number | null
-  /**
    * @description Previous native user/model turns. Replay a returned conversation's messages unchanged, including thought signatures; the current prompt is appended as a new user turn.
    * @type array | undefined
    */
-  history?: GeminiMessage[]
-  /**
-   * @description The resolution of the image to generate.
-   * @default '1K'
-   * @type string | undefined
-   */
-  resolution?: InputFalAiGemini3ProImagePreviewEditResolutionEnumKey
+  history?: GeminiMessageF4Fe858E[]
   /**
    * @description Return reusable native conversations with original image parts and provider thought signatures. Uses a native provider. Each generated conversation is independent; send its messages as history for the next turn.
    * @default false
@@ -43029,59 +44805,66 @@ export type InputFalAiGemini3ProImagePreviewEdit = {
    */
   return_history?: boolean
   /**
+   * @description The aspect ratio of the generated image, including 1:4, 4:1, 1:8 and 8:1.
+   * @default auto
+   */
+  aspect_ratio?: InputFalAiGemini3ProImagePreviewEditAspectRatioKey | null
+  /**
+   * @description Nucleus sampling probability. Omit to use the provider default of 0.95. Explicit values use a direct Google or Vertex API.
+   */
+  top_p?: number | null
+  /**
+   * @description Sampling temperature. Omit to use the provider default of 1. Explicit values use a direct Google or Vertex API.
+   */
+  temperature?: number | null
+  /**
+   * @description Ordered text, original images, PDF or UTF-8 text documents appended to the current prompt. Uses a native provider. Images count toward the total 14-reference limit.
+   * @type array | undefined
+   */
+  context?: (
+    | (GeminiTextPart747A9B97 & {
+        type: 'text'
+      })
+    | (GeminiImagePartC952A0F9 & {
+        type: 'image'
+      })
+    | (GeminiDocumentPart59044D69 & {
+        type: 'document'
+      })
+    | (GeminiSignaturePartD2Edbef2 & {
+        type: 'signature'
+      })
+  )[]
+  /**
+   * @description The seed for the random number generator.
+   */
+  seed?: number | null
+  /**
+   * @description Thinking effort. Pro Image supports only high; omit to retain its provider default. An explicit level requests summaries unless include_thoughts overrides it. Thinking cannot be disabled.
+   */
+  thinking_level?: 'high' | null
+  /**
+   * @description The URLs of the images to use for image-to-image generation or image editing. Required unless `history` or `context` is provided.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input.png","https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input-2.png"]
+   * @type array | undefined
+   */
+  image_urls?: string[]
+  /**
    * @description The safety tolerance level for content moderation. 1 is the most strict (blocks most content), 6 is the least strict.
    * @default '4'
    * @type string | undefined
    */
   safety_tolerance?: InputFalAiGemini3ProImagePreviewEditSafetyToleranceEnumKey
   /**
-   * @description Ordered text, original images, PDF or UTF-8 text documents appended to the current prompt. Uses a native provider. Images count toward the total 14-reference limit.
-   * @type array | undefined
+   * @description Whether to include thought summaries. Omit to preserve the existing behavior: an explicit thinking_level requests summaries. Set limit_generations=false to return summary text in description. This does not disable thinking or return intermediate thought images.
    */
-  context?: (
-    | (GeminiTextPart & {
-        type: 'text'
-      })
-    | (GeminiImagePart & {
-        type: 'image'
-      })
-    | (GeminiDocumentPart & {
-        type: 'document'
-      })
-    | (GeminiSignaturePart & {
-        type: 'signature'
-      })
-  )[]
+  include_thoughts?: boolean | null
   /**
    * @description Enable web search for the image generation task. This will allow the model to use the latest information from the web to generate the image.
    * @default false
    * @type boolean | undefined
    */
   enable_web_search?: boolean
-  /**
-   * @description The prompt for image editing.
-   * @minLength 3
-   * @maxLength 50000
-   * @example make a photo of the man driving the car down the california coastline
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
-  /**
-   * @description Experimental parameter to limit the number of generations from each round of prompting to 1. Set to `True` to to disregard any instructions in the prompt regarding the number of images to generate.
-   * @default true
-   * @type boolean | undefined
-   */
-  limit_generations?: boolean
-  /**
-   * @description Thinking effort. Pro Image supports only high; omit to retain its provider default. An explicit level requests summaries unless include_thoughts overrides it. Thinking cannot be disabled.
-   */
-  thinking_level?: 'high' | null
   /**
    * @description The format of the generated image.
    * @default 'png'
@@ -43096,59 +44879,214 @@ export type InputFalAiGemini3ProImagePreviewEdit = {
    */
   system_prompt?: string
   /**
-   * @description The URLs of the images to use for image-to-image generation or image editing.
-   * @example ["https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input.png","https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input-2.png"]
-   * @type array | undefined
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
    */
-  image_urls?: string[]
-  /**
-   * @description Whether to include thought summaries. Omit to preserve the existing behavior: an explicit thinking_level requests summaries. Set limit_generations=false to return summary text in description. This does not disable thinking or return intermediate thought images.
-   */
-  include_thoughts?: boolean | null
+  sync_mode?: boolean
   /**
    * @description Maximum output tokens for the generation. Omit to retain the provider default. Explicit values use a direct Google or Vertex API.
    */
   max_output_tokens?: number | null
   /**
-   * @description The seed for the random number generator.
+   * @description The resolution of the image to generate.
+   * @default '1K'
+   * @type string | undefined
    */
-  seed?: number | null
+  resolution?: InputFalAiGemini3ProImagePreviewEditResolutionEnumKey
   /**
-   * @description The aspect ratio of the generated image, including 1:4, 4:1, 1:8 and 8:1.
-   * @default auto
+   * @description The prompt for image editing.
+   * @minLength 3
+   * @maxLength 50000
+   * @example make a photo of the man driving the car down the california coastline
+   * @type string
    */
-  aspect_ratio?: InputFalAiGemini3ProImagePreviewEditAspectRatioKey | null
+  prompt: string
+  /**
+   * @description Experimental parameter to limit the number of generations from each round of prompting to 1. Set to `True` to to disregard any instructions in the prompt regarding the number of images to generate.
+   * @default true
+   * @type boolean | undefined
+   */
+  limit_generations?: boolean
 }
 
-export type ImageFile8475Ec0F = {
-  /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image1Ad8A5Be = {
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
-   * @description The height of the image
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
    */
-  height?: number | null
+  file_name?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
+}
+
+export type GeminiTextPartB93Bdb0C = {
   /**
-   * @description The width of the image
+   * @description The text part discriminator.
+   * @type string
    */
-  width?: number | null
+  type: 'text'
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
+  /**
+   * @description Text at this position in the conversation.
+   * @type string
+   */
+  text: string
+  /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
+}
+
+export type GeminiImagePartAd039952 = {
+  /**
+   * @description The image part discriminator.
+   * @type string
+   */
+  type: 'image'
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
+  /**
+   * @description Original image URL or data URI. Replayed without resizing or re-encoding.
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
+}
+
+export const geminiDocumentPart450D1Ac2MimeTypeEnum = {
+  'application/pdf': 'application/pdf',
+  'text/plain': 'text/plain',
+} as const
+
+export type GeminiDocumentPart450D1Ac2MimeTypeEnumKey =
+  (typeof geminiDocumentPart450D1Ac2MimeTypeEnum)[keyof typeof geminiDocumentPart450D1Ac2MimeTypeEnum]
+
+export type GeminiDocumentPart450D1Ac2 = {
+  /**
+   * @description The document part discriminator.
+   * @type string
+   */
+  type: 'document'
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
+  /**
+   * @description PDF or UTF-8 plain-text document URL or data URI (up to 15 MB).
+   * @type string
+   */
+  file_url: string
+  /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
+  /**
+   * @description The document's media type.
+   * @type string
+   */
+  mime_type: GeminiDocumentPart450D1Ac2MimeTypeEnumKey
+}
+
+export type GeminiSignaturePart40Bbfcb9 = {
+  /**
+   * @description The signature part discriminator.
+   * @type string
+   */
+  type: 'signature'
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
+  /**
+   * @description Provider-issued signature-only part, replayed unchanged.
+   * @minLength 1
+   * @type string
+   */
+  thought_signature: string
+}
+
+export const geminiVideoMessageAf9922DcRoleEnum = {
+  user: 'user',
+  model: 'model',
+} as const
+
+export type GeminiVideoMessageAf9922DcRoleEnumKey =
+  (typeof geminiVideoMessageAf9922DcRoleEnum)[keyof typeof geminiVideoMessageAf9922DcRoleEnum]
+
+export type GeminiVideoMessageAf9922Dc = {
+  /**
+   * @description Ordered text, image, document, video, audio, and signature parts.
+   * @type array
+   */
+  parts: (
+    | (GeminiTextPartB93Bdb0C & {
+        type: 'text'
+      })
+    | (GeminiImagePartAd039952 & {
+        type: 'image'
+      })
+    | (GeminiDocumentPart450D1Ac2 & {
+        type: 'document'
+      })
+    | (GeminiVideoPart & {
+        type: 'video'
+      })
+    | (GeminiSignaturePart40Bbfcb9 & {
+        type: 'signature'
+      })
+    | (GeminiAudioPart & {
+        type: 'audio'
+      })
+  )[]
+  /**
+   * @description Native Gemini conversation role.
+   * @type string
+   */
+  role: GeminiVideoMessageAf9922DcRoleEnumKey
+}
+
+export type GeminiConversationA8C2357D = {
+  /**
+   * @description One complete provider conversation. Pass messages as history in the next request, retaining every signature and part.
+   * @type array
+   */
+  messages: GeminiVideoMessageAf9922Dc[]
 }
 
 export type OutputFalAiGemini3ProImagePreviewEdit = {
@@ -43158,16 +45096,16 @@ export type OutputFalAiGemini3ProImagePreviewEdit = {
    */
   grounding_metadata?: object[]
   /**
+   * @description The edited images.
+   * @example [{"url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-pro-edit-output.png","file_name":"nano-banana-pro-edit-output.png","content_type":"image/png"}]
+   * @type array
+   */
+  images: Image1Ad8A5Be[]
+  /**
    * @description Reusable per-generation conversations, populated only when return_history is true. Retain every part and thought signature when continuing a conversation.
    * @type array | undefined
    */
-  conversations?: GeminiConversation[]
-  /**
-   * @description The edited images.
-   * @example [{"file_name":"nano-banana-pro-edit-output.png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-pro-edit-output.png","content_type":"image/png"}]
-   * @type array
-   */
-  images: ImageFile8475Ec0F[]
+  conversations?: GeminiConversationA8C2357D[]
   /**
    * @description The description of the generated images.
    * @type string
@@ -43540,20 +45478,20 @@ export type InputFalAiGemini31FlashImagePreview = {
   thinking_level?: InputFalAiGemini31FlashImagePreviewThinkingLevelKey | null
 }
 
-export type GeminiTextPart892Dc195 = {
+export type GeminiTextPart2Cb545Ca = {
   /**
    * @description Text at this position in the conversation.
    * @type string
    */
   text: string
   /**
-   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
-   */
-  thought_signature?: string | null
-  /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
   thought?: boolean | null
+  /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
   /**
    * @description The text part discriminator.
    * @type string
@@ -43561,7 +45499,16 @@ export type GeminiTextPart892Dc195 = {
   type: 'text'
 }
 
-export type GeminiImagePart56225A5B = {
+export type GeminiImagePartB5A68E40 = {
+  /**
+   * @description Original image URL or data URI. Replayed without resizing or re-encoding.
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
@@ -43571,30 +45518,26 @@ export type GeminiImagePart56225A5B = {
    * @type string
    */
   type: 'image'
-  /**
-   * @description Provider thought marker, preserved when replaying a returned conversation.
-   */
-  thought?: boolean | null
-  /**
-   * @description Original image URL or data URI. Replayed without resizing or re-encoding.
-   * @type string
-   */
-  image_url: string
 }
 
-export const geminiDocumentPart5E42E10BMimeTypeEnum = {
+export const geminiDocumentPart211C9050MimeTypeEnum = {
   'application/pdf': 'application/pdf',
   'text/plain': 'text/plain',
 } as const
 
-export type GeminiDocumentPart5E42E10BMimeTypeEnumKey =
-  (typeof geminiDocumentPart5E42E10BMimeTypeEnum)[keyof typeof geminiDocumentPart5E42E10BMimeTypeEnum]
+export type GeminiDocumentPart211C9050MimeTypeEnumKey =
+  (typeof geminiDocumentPart211C9050MimeTypeEnum)[keyof typeof geminiDocumentPart211C9050MimeTypeEnum]
 
-export type GeminiDocumentPart5E42E10B = {
+export type GeminiDocumentPart211C9050 = {
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
   thought_signature?: string | null
+  /**
+   * @description The document's media type.
+   * @type string
+   */
+  mime_type: GeminiDocumentPart211C9050MimeTypeEnumKey
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
@@ -43605,18 +45548,13 @@ export type GeminiDocumentPart5E42E10B = {
    */
   file_url: string
   /**
-   * @description The document's media type.
-   * @type string
-   */
-  mime_type: GeminiDocumentPart5E42E10BMimeTypeEnumKey
-  /**
    * @description The document part discriminator.
    * @type string
    */
   type: 'document'
 }
 
-export type GeminiVideoPart6Badf6B5 = {
+export type GeminiVideoPart605Eab6A = {
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
@@ -43637,7 +45575,11 @@ export type GeminiVideoPart6Badf6B5 = {
   type: 'video'
 }
 
-export type GeminiSignaturePartC83Caf92 = {
+export type GeminiSignaturePart60Eeadd1 = {
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
   /**
    * @description Provider-issued signature-only part, replayed unchanged.
    * @minLength 1
@@ -43645,17 +45587,13 @@ export type GeminiSignaturePartC83Caf92 = {
    */
   thought_signature: string
   /**
-   * @description Provider thought marker, preserved when replaying a returned conversation.
-   */
-  thought?: boolean | null
-  /**
    * @description The signature part discriminator.
    * @type string
    */
   type: 'signature'
 }
 
-export type GeminiAudioPart9D15D33E = {
+export type GeminiAudioPart3E1B596D = {
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
@@ -43676,36 +45614,36 @@ export type GeminiAudioPart9D15D33E = {
   type: 'audio'
 }
 
-export const geminiVideoMessage362F95A5RoleEnum = {
+export const geminiVideoMessage8Baa143ARoleEnum = {
   user: 'user',
   model: 'model',
 } as const
 
-export type GeminiVideoMessage362F95A5RoleEnumKey =
-  (typeof geminiVideoMessage362F95A5RoleEnum)[keyof typeof geminiVideoMessage362F95A5RoleEnum]
+export type GeminiVideoMessage8Baa143ARoleEnumKey =
+  (typeof geminiVideoMessage8Baa143ARoleEnum)[keyof typeof geminiVideoMessage8Baa143ARoleEnum]
 
-export type GeminiVideoMessage362F95A5 = {
+export type GeminiVideoMessage8Baa143A = {
   /**
    * @description Ordered text, image, document, video, audio, and signature parts.
    * @type array
    */
   parts: (
-    | (GeminiTextPart892Dc195 & {
+    | (GeminiTextPart2Cb545Ca & {
         type: 'text'
       })
-    | (GeminiImagePart56225A5B & {
+    | (GeminiImagePartB5A68E40 & {
         type: 'image'
       })
-    | (GeminiDocumentPart5E42E10B & {
+    | (GeminiDocumentPart211C9050 & {
         type: 'document'
       })
-    | (GeminiVideoPart6Badf6B5 & {
+    | (GeminiVideoPart605Eab6A & {
         type: 'video'
       })
-    | (GeminiSignaturePartC83Caf92 & {
+    | (GeminiSignaturePart60Eeadd1 & {
         type: 'signature'
       })
-    | (GeminiAudioPart9D15D33E & {
+    | (GeminiAudioPart3E1B596D & {
         type: 'audio'
       })
   )[]
@@ -43713,25 +45651,30 @@ export type GeminiVideoMessage362F95A5 = {
    * @description Native Gemini conversation role.
    * @type string
    */
-  role: GeminiVideoMessage362F95A5RoleEnumKey
+  role: GeminiVideoMessage8Baa143ARoleEnumKey
 }
 
-export type GeminiConversation6Fe9E346 = {
+export type GeminiConversation2Ef8E9C5 = {
   /**
    * @description One complete provider conversation. Pass messages as history in the next request, retaining every signature and part.
    * @type array
    */
-  messages: GeminiVideoMessage362F95A5[]
+  messages: GeminiVideoMessage8Baa143A[]
 }
 
-export type ImageFile113C3Ef5 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image160859Ec = {
   /**
-   * @description The size of the file in bytes.
-   * @example 4404019
+   * @description The mime type of the file.
+   * @example image/png
    */
-  file_size?: number | null
+  content_type?: string | null
   /**
-   * @description The width of the image
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
   /**
@@ -43740,55 +45683,47 @@ export type ImageFile113C3Ef5 = {
    */
   file_name?: string | null
   /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
-   * @description The mime type of the file.
-   * @example image/png
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  content_type?: string | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
+  file_size?: number | null
 }
 
 export type OutputFalAiGemini31FlashImagePreview = {
-  /**
-   * @description Reusable per-generation conversations, populated only when return_history is true. Retain every part and thought signature when continuing a conversation.
-   * @type array | undefined
-   */
-  conversations?: GeminiConversation6Fe9E346[]
-  /**
-   * @description The description of the generated images.
-   * @type string
-   */
-  description: string
   /**
    * @description Provider grounding metadata for the generated images, including search queries, source pages and image-source attribution when available.
    * @type array | undefined
    */
   grounding_metadata?: object[]
   /**
-   * @description The generated images.
-   * @example [{"url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-2-t2i-output.png","content_type":"image/png","file_name":"nano-banana-2-t2i-output.png"}]
-   * @type array
+   * @description Reusable per-generation conversations, populated only when return_history is true. Retain every part and thought signature when continuing a conversation.
+   * @type array | undefined
    */
-  images: ImageFile113C3Ef5[]
-}
-
-export type GeminiTextPart51Fc8Cca = {
+  conversations?: GeminiConversation2Ef8E9C5[]
   /**
-   * @description Text at this position in the conversation.
+   * @description The description of the generated images.
    * @type string
    */
-  text: string
+  description: string
   /**
-   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   * @description The generated images.
+   * @example [{"content_type":"image/png","file_name":"nano-banana-2-t2i-output.png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-2-t2i-output.png"}]
+   * @type array
    */
-  thought_signature?: string | null
+  images: Image160859Ec[]
+}
+
+export type GeminiTextPart3F6Ee05E = {
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
@@ -43798,46 +45733,60 @@ export type GeminiTextPart51Fc8Cca = {
    * @type string
    */
   type: 'text'
-}
-
-export type GeminiImagePart7A87896C = {
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
   thought_signature?: string | null
+  /**
+   * @description Text at this position in the conversation.
+   * @type string
+   */
+  text: string
+}
+
+export type GeminiImagePartD0Eb6748 = {
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
   /**
    * @description The image part discriminator.
    * @type string
    */
   type: 'image'
   /**
-   * @description Provider thought marker, preserved when replaying a returned conversation.
-   */
-  thought?: boolean | null
-  /**
    * @description Original image URL or data URI. Replayed without resizing or re-encoding.
    * @type string
    */
   image_url: string
-}
-
-export const geminiDocumentPartC18Bf4DcMimeTypeEnum = {
-  'application/pdf': 'application/pdf',
-  'text/plain': 'text/plain',
-} as const
-
-export type GeminiDocumentPartC18Bf4DcMimeTypeEnumKey =
-  (typeof geminiDocumentPartC18Bf4DcMimeTypeEnum)[keyof typeof geminiDocumentPartC18Bf4DcMimeTypeEnum]
-
-export type GeminiDocumentPartC18Bf4Dc = {
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
   thought_signature?: string | null
+}
+
+export const geminiDocumentPart3Abe3978MimeTypeEnum = {
+  'application/pdf': 'application/pdf',
+  'text/plain': 'text/plain',
+} as const
+
+export type GeminiDocumentPart3Abe3978MimeTypeEnumKey =
+  (typeof geminiDocumentPart3Abe3978MimeTypeEnum)[keyof typeof geminiDocumentPart3Abe3978MimeTypeEnum]
+
+export type GeminiDocumentPart3Abe3978 = {
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
   thought?: boolean | null
+  /**
+   * @description The document part discriminator.
+   * @type string
+   */
+  type: 'document'
+  /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
   /**
    * @description PDF or UTF-8 plain-text document URL or data URI (up to 15 MB).
    * @type string
@@ -43847,42 +45796,31 @@ export type GeminiDocumentPartC18Bf4Dc = {
    * @description The document's media type.
    * @type string
    */
-  mime_type: GeminiDocumentPartC18Bf4DcMimeTypeEnumKey
-  /**
-   * @description The document part discriminator.
-   * @type string
-   */
-  type: 'document'
+  mime_type: GeminiDocumentPart3Abe3978MimeTypeEnumKey
 }
 
-export type GeminiVideoPartDd0466Ea = {
-  /**
-   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
-   */
-  thought_signature?: string | null
+export type GeminiVideoPartF9Aff9Fe = {
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
   thought?: boolean | null
   /**
-   * @description Video URL or data URI (up to 15 MB and 120 seconds), or a YouTube URL. Supported by Flash Image only.
-   * @type string
-   */
-  video_url: string
-  /**
    * @description The video part discriminator.
    * @type string
    */
   type: 'video'
-}
-
-export type GeminiSignaturePart093D2611 = {
   /**
-   * @description Provider-issued signature-only part, replayed unchanged.
-   * @minLength 1
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
+  /**
+   * @description Video URL or data URI (up to 15 MB and 120 seconds), or a YouTube URL. Supported by Flash Image only.
    * @type string
    */
-  thought_signature: string
+  video_url: string
+}
+
+export type GeminiSignaturePart96189391 = {
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
@@ -43892,77 +45830,74 @@ export type GeminiSignaturePart093D2611 = {
    * @type string
    */
   type: 'signature'
+  /**
+   * @description Provider-issued signature-only part, replayed unchanged.
+   * @minLength 1
+   * @type string
+   */
+  thought_signature: string
 }
 
-export type GeminiAudioPart5A52Afad = {
-  /**
-   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
-   */
-  thought_signature?: string | null
+export type GeminiAudioPart1F05160D = {
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
   thought?: boolean | null
   /**
-   * @description Original audio URL or data URI from a previous Flash Image request (up to 15 MB).
-   * @type string
-   */
-  audio_url: string
-  /**
    * @description The audio part discriminator.
    * @type string
    */
   type: 'audio'
+  /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
+  /**
+   * @description Original audio URL or data URI from a previous Flash Image request (up to 15 MB).
+   * @type string
+   */
+  audio_url: string
 }
 
-export const geminiVideoMessageCcaf675ARoleEnum = {
+export const geminiVideoMessageDfb4FbeeRoleEnum = {
   user: 'user',
   model: 'model',
 } as const
 
-export type GeminiVideoMessageCcaf675ARoleEnumKey =
-  (typeof geminiVideoMessageCcaf675ARoleEnum)[keyof typeof geminiVideoMessageCcaf675ARoleEnum]
+export type GeminiVideoMessageDfb4FbeeRoleEnumKey =
+  (typeof geminiVideoMessageDfb4FbeeRoleEnum)[keyof typeof geminiVideoMessageDfb4FbeeRoleEnum]
 
-export type GeminiVideoMessageCcaf675A = {
+export type GeminiVideoMessageDfb4Fbee = {
+  /**
+   * @description Native Gemini conversation role.
+   * @type string
+   */
+  role: GeminiVideoMessageDfb4FbeeRoleEnumKey
   /**
    * @description Ordered text, image, document, video, audio, and signature parts.
    * @type array
    */
   parts: (
-    | (GeminiTextPart51Fc8Cca & {
+    | (GeminiTextPart3F6Ee05E & {
         type: 'text'
       })
-    | (GeminiImagePart7A87896C & {
+    | (GeminiImagePartD0Eb6748 & {
         type: 'image'
       })
-    | (GeminiDocumentPartC18Bf4Dc & {
+    | (GeminiDocumentPart3Abe3978 & {
         type: 'document'
       })
-    | (GeminiVideoPartDd0466Ea & {
+    | (GeminiVideoPartF9Aff9Fe & {
         type: 'video'
       })
-    | (GeminiSignaturePart093D2611 & {
+    | (GeminiSignaturePart96189391 & {
         type: 'signature'
       })
-    | (GeminiAudioPart5A52Afad & {
+    | (GeminiAudioPart1F05160D & {
         type: 'audio'
       })
   )[]
-  /**
-   * @description Native Gemini conversation role.
-   * @type string
-   */
-  role: GeminiVideoMessageCcaf675ARoleEnumKey
 }
-
-export const inputFalAiGemini31FlashImagePreviewEditOutputFormatEnum = {
-  jpeg: 'jpeg',
-  png: 'png',
-  webp: 'webp',
-} as const
-
-export type InputFalAiGemini31FlashImagePreviewEditOutputFormatEnumKey =
-  (typeof inputFalAiGemini31FlashImagePreviewEditOutputFormatEnum)[keyof typeof inputFalAiGemini31FlashImagePreviewEditOutputFormatEnum]
 
 export const inputFalAiGemini31FlashImagePreviewEditResolutionEnum = {
   '0.5K': '0.5K',
@@ -43974,17 +45909,13 @@ export const inputFalAiGemini31FlashImagePreviewEditResolutionEnum = {
 export type InputFalAiGemini31FlashImagePreviewEditResolutionEnumKey =
   (typeof inputFalAiGemini31FlashImagePreviewEditResolutionEnum)[keyof typeof inputFalAiGemini31FlashImagePreviewEditResolutionEnum]
 
-export const inputFalAiGemini31FlashImagePreviewEditSafetyToleranceEnum = {
-  '1': '1',
-  '2': '2',
-  '3': '3',
-  '4': '4',
-  '5': '5',
-  '6': '6',
+export const inputFalAiGemini31FlashImagePreviewEditThinkingLevel = {
+  minimal: 'minimal',
+  high: 'high',
 } as const
 
-export type InputFalAiGemini31FlashImagePreviewEditSafetyToleranceEnumKey =
-  (typeof inputFalAiGemini31FlashImagePreviewEditSafetyToleranceEnum)[keyof typeof inputFalAiGemini31FlashImagePreviewEditSafetyToleranceEnum]
+export type InputFalAiGemini31FlashImagePreviewEditThinkingLevelKey =
+  (typeof inputFalAiGemini31FlashImagePreviewEditThinkingLevel)[keyof typeof inputFalAiGemini31FlashImagePreviewEditThinkingLevel]
 
 export const inputFalAiGemini31FlashImagePreviewEditAspectRatio = {
   auto: 'auto',
@@ -44007,15 +45938,121 @@ export const inputFalAiGemini31FlashImagePreviewEditAspectRatio = {
 export type InputFalAiGemini31FlashImagePreviewEditAspectRatioKey =
   (typeof inputFalAiGemini31FlashImagePreviewEditAspectRatio)[keyof typeof inputFalAiGemini31FlashImagePreviewEditAspectRatio]
 
-export const inputFalAiGemini31FlashImagePreviewEditThinkingLevel = {
-  minimal: 'minimal',
-  high: 'high',
+export const inputFalAiGemini31FlashImagePreviewEditOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
 } as const
 
-export type InputFalAiGemini31FlashImagePreviewEditThinkingLevelKey =
-  (typeof inputFalAiGemini31FlashImagePreviewEditThinkingLevel)[keyof typeof inputFalAiGemini31FlashImagePreviewEditThinkingLevel]
+export type InputFalAiGemini31FlashImagePreviewEditOutputFormatEnumKey =
+  (typeof inputFalAiGemini31FlashImagePreviewEditOutputFormatEnum)[keyof typeof inputFalAiGemini31FlashImagePreviewEditOutputFormatEnum]
 
-export type InputFalAiGemini31FlashImagePreviewEdit = {
+export const inputFalAiGemini31FlashImagePreviewEditSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputFalAiGemini31FlashImagePreviewEditSafetyToleranceEnumKey =
+  (typeof inputFalAiGemini31FlashImagePreviewEditSafetyToleranceEnum)[keyof typeof inputFalAiGemini31FlashImagePreviewEditSafetyToleranceEnum]
+
+export type InputFalAiGemini31FlashImagePreviewEdit = (
+  | {
+      image_urls: unknown
+    }
+  | {
+      history: unknown
+    }
+  | {
+      context: unknown
+    }
+  | {
+      /**
+       * @minLength 1
+       * @type string
+       */
+      video_url: string
+    }
+  | {
+      /**
+       * @minLength 1
+       * @type string
+       */
+      audio_url: string
+    }
+  | {
+      /**
+       * @minLength 1
+       * @type string
+       */
+      pdf_url: string
+    }
+) & {
+  /**
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
+  /**
+   * @description The resolution of the image to generate.
+   * @default '1K'
+   * @type string | undefined
+   */
+  resolution?: InputFalAiGemini31FlashImagePreviewEditResolutionEnumKey
+  /**
+   * @description Whether to include thought summaries. Omit to preserve the existing behavior: an explicit thinking_level requests summaries. Set limit_generations=false to return summary text in description. This does not disable thinking or return intermediate thought images.
+   */
+  include_thoughts?: boolean | null
+  /**
+   * @description Controls thinking effort ('minimal' or 'high') and requests thought summaries. Omit to use the provider default ('minimal'); thinking cannot be disabled.
+   */
+  thinking_level?: InputFalAiGemini31FlashImagePreviewEditThinkingLevelKey | null
+  /**
+   * @description Maximum output tokens for the generation. Omit to retain the provider default. Explicit values use a direct Google or Vertex API.
+   */
+  max_output_tokens?: number | null
+  /**
+   * @description Ground image generation with Google Image Search. Can be combined with enable_web_search; source attribution is returned in grounding_metadata. Uses direct Google or Vertex APIs.
+   * @default false
+   * @type boolean | undefined
+   */
+  enable_image_search?: boolean
+  /**
+   * @description Optional PDF document to use as input context. Accepts an http(s)/data URL (downloaded and sent inline, max 15MB).
+   */
+  pdf_url?: string | null
+  /**
+   * @description Previous native Gemini turns, including original parts and thought signatures from conversations. The current prompt starts a new user turn.
+   * @type array | undefined
+   */
+  history?: GeminiVideoMessageDfb4Fbee[]
+  /**
+   * @description The URLs of the images to use for image-to-image generation or image editing. Optional when at least one of `video_url`, `audio_url`, `pdf_url`, `history` or `context` is provided.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input.png","https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input-2.png"]
+   * @type array | undefined
+   */
+  image_urls?: string[]
+  /**
+   * @description Nucleus sampling probability. Omit to use the provider default of 0.95. Explicit values use a direct Google or Vertex API.
+   */
+  top_p?: number | null
+  /**
+   * @description The aspect ratio of the generated image. Supports extreme ratios: 4:1, 1:4, 8:1, 1:8.
+   * @default auto
+   */
+  aspect_ratio?: InputFalAiGemini31FlashImagePreviewEditAspectRatioKey | null
+  /**
+   * @description The format of the generated image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputFalAiGemini31FlashImagePreviewEditOutputFormatEnumKey
   /**
    * @description Experimental parameter to limit the number of generations from each round of prompting to 1. Set to `True` to to disregard any instructions in the prompt regarding the number of images to generate and ignore any intermediate images generated by the model. This may affect generation quality.
    * @default true
@@ -44029,68 +46066,9 @@ export type InputFalAiGemini31FlashImagePreviewEdit = {
    */
   enable_web_search?: boolean
   /**
-   * @description The seed for the random number generator.
-   */
-  seed?: number | null
-  /**
    * @description Optional audio file to use as input context. Accepts an http(s)/data URL (downloaded and sent inline, max 15MB).
    */
   audio_url?: string | null
-  /**
-   * @description Optional video to use as input context. Accepts an http(s)/data URL to a video file (downloaded and sent inline, max 15MB) or a YouTube URL (passed through to the model without downloading).
-   */
-  video_url?: string | null
-  /**
-   * @description The format of the generated image.
-   * @default 'png'
-   * @type string | undefined
-   */
-  output_format?: InputFalAiGemini31FlashImagePreviewEditOutputFormatEnumKey
-  /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
-  /**
-   * @description Return reusable native conversations with original image parts and provider thought signatures. Uses a native provider. Each generated conversation is independent; send its messages as history for the next turn.
-   * @default false
-   * @type boolean | undefined
-   */
-  return_history?: boolean
-  /**
-   * @description Optional PDF document to use as input context. Accepts an http(s)/data URL (downloaded and sent inline, max 15MB).
-   */
-  pdf_url?: string | null
-  /**
-   * @description Sampling temperature. Omit to use the provider default of 1. Explicit values use a direct Google or Vertex API.
-   */
-  temperature?: number | null
-  /**
-   * @description Maximum output tokens for the generation. Omit to retain the provider default. Explicit values use a direct Google or Vertex API.
-   */
-  max_output_tokens?: number | null
-  /**
-   * @description The resolution of the image to generate.
-   * @default '1K'
-   * @type string | undefined
-   */
-  resolution?: InputFalAiGemini31FlashImagePreviewEditResolutionEnumKey
-  /**
-   * @description Nucleus sampling probability. Omit to use the provider default of 0.95. Explicit values use a direct Google or Vertex API.
-   */
-  top_p?: number | null
-  /**
-   * @description Whether to include thought summaries. Omit to preserve the existing behavior: an explicit thinking_level requests summaries. Set limit_generations=false to return summary text in description. This does not disable thinking or return intermediate thought images.
-   */
-  include_thoughts?: boolean | null
-  /**
-   * @description Optional system instruction that steers the model's persona and output style across the request. Leave blank to omit; when provided, it is sent as the system instruction to Gemini (or as a system message on OpenAI-compatible providers).
-   * @maxLength 50000
-   * @default ''
-   * @type string | undefined
-   */
-  system_prompt?: string
   /**
    * @description The safety tolerance level for content moderation. 1 is the most strict (blocks most content), 6 is the least strict.
    * @default '4'
@@ -44098,50 +46076,19 @@ export type InputFalAiGemini31FlashImagePreviewEdit = {
    */
   safety_tolerance?: InputFalAiGemini31FlashImagePreviewEditSafetyToleranceEnumKey
   /**
-   * @description The number of images to generate.
-   * @minimum 1
-   * @maximum 4
-   * @default 1
-   * @type integer | undefined
+   * @description Sampling temperature. Omit to use the provider default of 1. Explicit values use a direct Google or Vertex API.
    */
-  num_images?: number
+  temperature?: number | null
   /**
-   * @description The aspect ratio of the generated image. Supports extreme ratios: 4:1, 1:4, 8:1, 1:8.
-   * @default auto
+   * @description Optional video to use as input context. Accepts an http(s)/data URL to a video file (downloaded and sent inline, max 15MB) or a YouTube URL (passed through to the model without downloading).
    */
-  aspect_ratio?: InputFalAiGemini31FlashImagePreviewEditAspectRatioKey | null
+  video_url?: string | null
   /**
-   * @description Previous native Gemini turns, including original parts and thought signatures from conversations. The current prompt starts a new user turn.
-   * @type array | undefined
+   * @description Return reusable native conversations with original image parts and provider thought signatures. Uses a native provider. Each generated conversation is independent; send its messages as history for the next turn.
+   * @default false
+   * @type boolean | undefined
    */
-  history?: GeminiVideoMessageCcaf675A[]
-  /**
-   * @description The URLs of the images to use for image-to-image generation or image editing. Optional when at least one of `video_url`, `audio_url`, or `pdf_url` is provided.
-   * @example ["https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input.png","https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input-2.png"]
-   * @type array | undefined
-   */
-  image_urls?: string[]
-  /**
-   * @description Ordered text, image, PDF, UTF-8 text-file or video parts appended to the current prompt. Original media bytes are preserved; images count toward the total 14-reference limit.
-   * @type array | undefined
-   */
-  context?: (
-    | (GeminiTextPart51Fc8Cca & {
-        type: 'text'
-      })
-    | (GeminiImagePart7A87896C & {
-        type: 'image'
-      })
-    | (GeminiDocumentPartC18Bf4Dc & {
-        type: 'document'
-      })
-    | (GeminiVideoPartDd0466Ea & {
-        type: 'video'
-      })
-    | (GeminiSignaturePart093D2611 & {
-        type: 'signature'
-      })
-  )[]
+  return_history?: boolean
   /**
    * @description The prompt for image editing.
    * @minLength 3
@@ -44151,31 +46098,59 @@ export type InputFalAiGemini31FlashImagePreviewEdit = {
    */
   prompt: string
   /**
-   * @description Ground image generation with Google Image Search. Can be combined with enable_web_search; source attribution is returned in grounding_metadata. Uses direct Google or Vertex APIs.
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
    * @default false
    * @type boolean | undefined
    */
-  enable_image_search?: boolean
+  sync_mode?: boolean
   /**
-   * @description Controls thinking effort ('minimal' or 'high') and requests thought summaries. Omit to use the provider default ('minimal'); thinking cannot be disabled.
+   * @description The seed for the random number generator.
    */
-  thinking_level?: InputFalAiGemini31FlashImagePreviewEditThinkingLevelKey | null
+  seed?: number | null
+  /**
+   * @description Optional system instruction that steers the model's persona and output style across the request. Leave blank to omit; when provided, it is sent as the system instruction to Gemini (or as a system message on OpenAI-compatible providers).
+   * @maxLength 50000
+   * @default ''
+   * @type string | undefined
+   */
+  system_prompt?: string
+  /**
+   * @description Ordered text, image, PDF, UTF-8 text-file or video parts appended to the current prompt. Original media bytes are preserved; images count toward the total 14-reference limit.
+   * @type array | undefined
+   */
+  context?: (
+    | (GeminiTextPart3F6Ee05E & {
+        type: 'text'
+      })
+    | (GeminiImagePartD0Eb6748 & {
+        type: 'image'
+      })
+    | (GeminiDocumentPart3Abe3978 & {
+        type: 'document'
+      })
+    | (GeminiVideoPartF9Aff9Fe & {
+        type: 'video'
+      })
+    | (GeminiSignaturePart96189391 & {
+        type: 'signature'
+      })
+  )[]
 }
 
-export type GeminiTextPartBf860780 = {
+export type GeminiTextPart0A983C11 = {
   /**
    * @description Text at this position in the conversation.
    * @type string
    */
   text: string
   /**
-   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
-   */
-  thought_signature?: string | null
-  /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
   thought?: boolean | null
+  /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
   /**
    * @description The text part discriminator.
    * @type string
@@ -44183,7 +46158,16 @@ export type GeminiTextPartBf860780 = {
   type: 'text'
 }
 
-export type GeminiImagePart954C472E = {
+export type GeminiImagePart4Ae62D7F = {
+  /**
+   * @description Original image URL or data URI. Replayed without resizing or re-encoding.
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
@@ -44193,30 +46177,26 @@ export type GeminiImagePart954C472E = {
    * @type string
    */
   type: 'image'
-  /**
-   * @description Provider thought marker, preserved when replaying a returned conversation.
-   */
-  thought?: boolean | null
-  /**
-   * @description Original image URL or data URI. Replayed without resizing or re-encoding.
-   * @type string
-   */
-  image_url: string
 }
 
-export const geminiDocumentPart704Ad1FeMimeTypeEnum = {
+export const geminiDocumentPartF830D8EfMimeTypeEnum = {
   'application/pdf': 'application/pdf',
   'text/plain': 'text/plain',
 } as const
 
-export type GeminiDocumentPart704Ad1FeMimeTypeEnumKey =
-  (typeof geminiDocumentPart704Ad1FeMimeTypeEnum)[keyof typeof geminiDocumentPart704Ad1FeMimeTypeEnum]
+export type GeminiDocumentPartF830D8EfMimeTypeEnumKey =
+  (typeof geminiDocumentPartF830D8EfMimeTypeEnum)[keyof typeof geminiDocumentPartF830D8EfMimeTypeEnum]
 
-export type GeminiDocumentPart704Ad1Fe = {
+export type GeminiDocumentPartF830D8Ef = {
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
   thought_signature?: string | null
+  /**
+   * @description The document's media type.
+   * @type string
+   */
+  mime_type: GeminiDocumentPartF830D8EfMimeTypeEnumKey
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
@@ -44227,18 +46207,13 @@ export type GeminiDocumentPart704Ad1Fe = {
    */
   file_url: string
   /**
-   * @description The document's media type.
-   * @type string
-   */
-  mime_type: GeminiDocumentPart704Ad1FeMimeTypeEnumKey
-  /**
    * @description The document part discriminator.
    * @type string
    */
   type: 'document'
 }
 
-export type GeminiVideoPart25053460 = {
+export type GeminiVideoPart7D66D6F1 = {
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
@@ -44259,7 +46234,11 @@ export type GeminiVideoPart25053460 = {
   type: 'video'
 }
 
-export type GeminiSignaturePart0Bf79769 = {
+export type GeminiSignaturePartAdede334 = {
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
   /**
    * @description Provider-issued signature-only part, replayed unchanged.
    * @minLength 1
@@ -44267,17 +46246,13 @@ export type GeminiSignaturePart0Bf79769 = {
    */
   thought_signature: string
   /**
-   * @description Provider thought marker, preserved when replaying a returned conversation.
-   */
-  thought?: boolean | null
-  /**
    * @description The signature part discriminator.
    * @type string
    */
   type: 'signature'
 }
 
-export type GeminiAudioPartCc41272D = {
+export type GeminiAudioPart9889C128 = {
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
@@ -44298,36 +46273,36 @@ export type GeminiAudioPartCc41272D = {
   type: 'audio'
 }
 
-export const geminiVideoMessage8Fb14F30RoleEnum = {
+export const geminiVideoMessageF7570A21RoleEnum = {
   user: 'user',
   model: 'model',
 } as const
 
-export type GeminiVideoMessage8Fb14F30RoleEnumKey =
-  (typeof geminiVideoMessage8Fb14F30RoleEnum)[keyof typeof geminiVideoMessage8Fb14F30RoleEnum]
+export type GeminiVideoMessageF7570A21RoleEnumKey =
+  (typeof geminiVideoMessageF7570A21RoleEnum)[keyof typeof geminiVideoMessageF7570A21RoleEnum]
 
-export type GeminiVideoMessage8Fb14F30 = {
+export type GeminiVideoMessageF7570A21 = {
   /**
    * @description Ordered text, image, document, video, audio, and signature parts.
    * @type array
    */
   parts: (
-    | (GeminiTextPartBf860780 & {
+    | (GeminiTextPart0A983C11 & {
         type: 'text'
       })
-    | (GeminiImagePart954C472E & {
+    | (GeminiImagePart4Ae62D7F & {
         type: 'image'
       })
-    | (GeminiDocumentPart704Ad1Fe & {
+    | (GeminiDocumentPartF830D8Ef & {
         type: 'document'
       })
-    | (GeminiVideoPart25053460 & {
+    | (GeminiVideoPart7D66D6F1 & {
         type: 'video'
       })
-    | (GeminiSignaturePart0Bf79769 & {
+    | (GeminiSignaturePartAdede334 & {
         type: 'signature'
       })
-    | (GeminiAudioPartCc41272D & {
+    | (GeminiAudioPart9889C128 & {
         type: 'audio'
       })
   )[]
@@ -44335,25 +46310,30 @@ export type GeminiVideoMessage8Fb14F30 = {
    * @description Native Gemini conversation role.
    * @type string
    */
-  role: GeminiVideoMessage8Fb14F30RoleEnumKey
+  role: GeminiVideoMessageF7570A21RoleEnumKey
 }
 
-export type GeminiConversation21Bf8F25 = {
+export type GeminiConversation16C3Dc10 = {
   /**
    * @description One complete provider conversation. Pass messages as history in the next request, retaining every signature and part.
    * @type array
    */
-  messages: GeminiVideoMessage8Fb14F30[]
+  messages: GeminiVideoMessageF7570A21[]
 }
 
-export type ImageFileF94908A0 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image30D96693 = {
   /**
-   * @description The size of the file in bytes.
-   * @example 4404019
+   * @description The mime type of the file.
+   * @example image/png
    */
-  file_size?: number | null
+  content_type?: string | null
   /**
-   * @description The width of the image
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
   /**
@@ -44362,43 +46342,44 @@ export type ImageFileF94908A0 = {
    */
   file_name?: string | null
   /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
-   * @description The mime type of the file.
-   * @example image/png
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  content_type?: string | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
+  file_size?: number | null
 }
 
 export type OutputFalAiGemini31FlashImagePreviewEdit = {
-  /**
-   * @description Reusable per-generation conversations, populated only when return_history is true. Retain every part and thought signature when continuing a conversation.
-   * @type array | undefined
-   */
-  conversations?: GeminiConversation21Bf8F25[]
-  /**
-   * @description The description of the generated images.
-   * @type string
-   */
-  description: string
   /**
    * @description Provider grounding metadata for the generated images, including search queries, source pages and image-source attribution when available.
    * @type array | undefined
    */
   grounding_metadata?: object[]
   /**
+   * @description Reusable per-generation conversations, populated only when return_history is true. Retain every part and thought signature when continuing a conversation.
+   * @type array | undefined
+   */
+  conversations?: GeminiConversation16C3Dc10[]
+  /**
+   * @description The description of the generated images.
+   * @type string
+   */
+  description: string
+  /**
    * @description The edited images.
-   * @example [{"url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-2-edit-output.png","content_type":"image/png","file_name":"nano-banana-2-edit-output.png"}]
+   * @example [{"content_type":"image/png","file_name":"nano-banana-2-edit-output.png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-2-edit-output.png"}]
    * @type array
    */
-  images: ImageFileF94908A0[]
+  images: Image30D96693[]
 }
 
 export type InputFalAiGhiblify = {
@@ -52740,12 +54721,36 @@ export type OutputFalAiImageAppsV2PortraitEnhance = {
   images: Image1F98E491[]
 }
 
+export const aspectRatioC4Cdb683RatioEnum = {
+  '1:1': '1:1',
+  '16:9': '16:9',
+  '9:16': '9:16',
+  '4:3': '4:3',
+  '3:4': '3:4',
+} as const
+
+export type AspectRatioC4Cdb683RatioEnumKey =
+  (typeof aspectRatioC4Cdb683RatioEnum)[keyof typeof aspectRatioC4Cdb683RatioEnum]
+
+/**
+ * @description Aspect ratio model that calculates 4K resolution dimensions
+ * @type object
+ */
+export type AspectRatioC4Cdb683 = {
+  /**
+   * @description Aspect ratio for 4K resolution output
+   * @default '1:1'
+   * @type string | undefined
+   */
+  ratio?: AspectRatioC4Cdb683RatioEnumKey
+}
+
 export type InputFalAiImageAppsV2ProductHolding = {
   /**
    * @description Aspect ratio for 4K output
    * @type object | undefined
    */
-  aspect_ratio?: AspectRatio
+  aspect_ratio?: AspectRatioC4Cdb683
   /**
    * @description Image URL of the person who will hold the product
    * @example https://v3.fal.media/files/panda/oMob58qZJRtbDs5l45QKT_e3a1512c455d425fab2d62e07a51c506.png
@@ -52758,6 +54763,12 @@ export type InputFalAiImageAppsV2ProductHolding = {
    * @type string
    */
   product_image_url: string
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
 }
 
 /**
@@ -52806,18 +54817,48 @@ export type OutputFalAiImageAppsV2ProductHolding = {
   images: Image04172230[]
 }
 
+export const aspectRatio0Edeb11FRatioEnum = {
+  '1:1': '1:1',
+  '16:9': '16:9',
+  '9:16': '9:16',
+  '4:3': '4:3',
+  '3:4': '3:4',
+} as const
+
+export type AspectRatio0Edeb11FRatioEnumKey =
+  (typeof aspectRatio0Edeb11FRatioEnum)[keyof typeof aspectRatio0Edeb11FRatioEnum]
+
+/**
+ * @description Aspect ratio model that calculates 4K resolution dimensions
+ * @type object
+ */
+export type AspectRatio0Edeb11F = {
+  /**
+   * @description Aspect ratio for 4K resolution output
+   * @default '1:1'
+   * @type string | undefined
+   */
+  ratio?: AspectRatio0Edeb11FRatioEnumKey
+}
+
 export type InputFalAiImageAppsV2ProductPhotography = {
   /**
    * @description Aspect ratio for 4K output
    * @type object | undefined
    */
-  aspect_ratio?: AspectRatio
+  aspect_ratio?: AspectRatio0Edeb11F
   /**
    * @description Image URL of the product to create professional studio photography
    * @example https://v3.fal.media/files/tiger/WqtPStHkOu6W0lZcIlXD8_156e3c91cb3a4d12b7380cc43b5e4c67.png
    * @type string
    */
   product_image_url: string
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
 }
 
 /**
@@ -52955,6 +54996,30 @@ export type OutputFalAiImageAppsV2Relighting = {
   images: Image922Cbde4[]
 }
 
+export const aspectRatio3C4916CfRatioEnum = {
+  '1:1': '1:1',
+  '16:9': '16:9',
+  '9:16': '9:16',
+  '4:3': '4:3',
+  '3:4': '3:4',
+} as const
+
+export type AspectRatio3C4916CfRatioEnumKey =
+  (typeof aspectRatio3C4916CfRatioEnum)[keyof typeof aspectRatio3C4916CfRatioEnum]
+
+/**
+ * @description Aspect ratio model that calculates 4K resolution dimensions
+ * @type object
+ */
+export type AspectRatio3C4916Cf = {
+  /**
+   * @description Aspect ratio for 4K resolution output
+   * @default '1:1'
+   * @type string | undefined
+   */
+  ratio?: AspectRatio3C4916CfRatioEnumKey
+}
+
 export const inputFalAiImageAppsV2StyleTransferTargetStyleEnum = {
   anime_character: 'anime_character',
   cartoon_3d: 'cartoon_3d',
@@ -52989,25 +55054,31 @@ export type InputFalAiImageAppsV2StyleTransferTargetStyleEnumKey =
 
 export type InputFalAiImageAppsV2StyleTransfer = {
   /**
-   * @description Aspect ratio for 4K output
-   * @type object | undefined
-   */
-  aspect_ratio?: AspectRatio
-  /**
    * @description Optional reference image URL. When provided, the style will be inferred from this image instead of the selected preset style.
    */
   style_reference_image_url?: string | null
-  /**
-   * @default 'impressionist'
-   * @type string | undefined
-   */
-  target_style?: InputFalAiImageAppsV2StyleTransferTargetStyleEnumKey
   /**
    * @description Image URL for style transfer
    * @example https://v3.fal.media/files/tiger/vAohCtb_N8Q_cAs9Z03GS.jpeg
    * @type string
    */
   image_url: string
+  /**
+   * @description Aspect ratio for 4K output
+   * @type object | undefined
+   */
+  aspect_ratio?: AspectRatio3C4916Cf
+  /**
+   * @default 'impressionist'
+   * @type string | undefined
+   */
+  target_style?: InputFalAiImageAppsV2StyleTransferTargetStyleEnumKey
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
 }
 
 /**
@@ -53149,12 +55220,42 @@ export type OutputFalAiImageAppsV2TextureTransform = {
   images: ImageD875721B[]
 }
 
+export const aspectRatio4B958BfbRatioEnum = {
+  '1:1': '1:1',
+  '16:9': '16:9',
+  '9:16': '9:16',
+  '4:3': '4:3',
+  '3:4': '3:4',
+} as const
+
+export type AspectRatio4B958BfbRatioEnumKey =
+  (typeof aspectRatio4B958BfbRatioEnum)[keyof typeof aspectRatio4B958BfbRatioEnum]
+
+/**
+ * @description Aspect ratio model that calculates 4K resolution dimensions
+ * @type object
+ */
+export type AspectRatio4B958Bfb = {
+  /**
+   * @description Aspect ratio for 4K resolution output
+   * @default '1:1'
+   * @type string | undefined
+   */
+  ratio?: AspectRatio4B958BfbRatioEnumKey
+}
+
 export type InputFalAiImageAppsV2VirtualTryOn = {
   /**
    * @description Aspect ratio for 4K output (default: 3:4 for fashion)
    * @type object | undefined
    */
-  aspect_ratio?: AspectRatio
+  aspect_ratio?: AspectRatio4B958Bfb
+  /**
+   * @description Person photo URL
+   * @example https://v3.fal.media/files/tiger/4vxSHizex4UWR5fdnPs1A.jpeg
+   * @type string
+   */
+  person_image_url: string
   /**
    * @default true
    * @type boolean | undefined
@@ -53167,11 +55268,11 @@ export type InputFalAiImageAppsV2VirtualTryOn = {
    */
   clothing_image_url: string
   /**
-   * @description Person photo URL
-   * @example https://v3.fal.media/files/tiger/4vxSHizex4UWR5fdnPs1A.jpeg
-   * @type string
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
    */
-  person_image_url: string
+  enable_safety_checker?: boolean
 }
 
 /**
@@ -58369,6 +60470,24 @@ export type OutputFalAiKlingImageO1 = {
   images: Image8De7Daad[]
 }
 
+/**
+ * @description Element input for image generation with face/character control.
+ *
+ * Create an element by providing frontal_image_url (and optionally reference_image_urls).
+ * All fields are optional - provide what you have available.
+ * @type object
+ */
+export type ElementInputC8Cd7F1E = {
+  /**
+   * @description Additional reference images from different angles. 0-3 images supported. Optional.
+   */
+  reference_image_urls?: string[] | null
+  /**
+   * @description The frontal image of the element (main view). Optional.
+   */
+  frontal_image_url?: string | null
+}
+
 export const inputFalAiKlingImageO3ImageToImageResolutionEnum = {
   '1K': '1K',
   '2K': '2K',
@@ -58377,14 +60496,6 @@ export const inputFalAiKlingImageO3ImageToImageResolutionEnum = {
 
 export type InputFalAiKlingImageO3ImageToImageResolutionEnumKey =
   (typeof inputFalAiKlingImageO3ImageToImageResolutionEnum)[keyof typeof inputFalAiKlingImageO3ImageToImageResolutionEnum]
-
-export const inputFalAiKlingImageO3ImageToImageResultTypeEnum = {
-  single: 'single',
-  series: 'series',
-} as const
-
-export type InputFalAiKlingImageO3ImageToImageResultTypeEnumKey =
-  (typeof inputFalAiKlingImageO3ImageToImageResultTypeEnum)[keyof typeof inputFalAiKlingImageO3ImageToImageResultTypeEnum]
 
 export const inputFalAiKlingImageO3ImageToImageAspectRatioEnum = {
   '16:9': '16:9',
@@ -58410,6 +60521,14 @@ export const inputFalAiKlingImageO3ImageToImageOutputFormatEnum = {
 export type InputFalAiKlingImageO3ImageToImageOutputFormatEnumKey =
   (typeof inputFalAiKlingImageO3ImageToImageOutputFormatEnum)[keyof typeof inputFalAiKlingImageO3ImageToImageOutputFormatEnum]
 
+export const inputFalAiKlingImageO3ImageToImageResultTypeEnum = {
+  single: 'single',
+  series: 'series',
+} as const
+
+export type InputFalAiKlingImageO3ImageToImageResultTypeEnumKey =
+  (typeof inputFalAiKlingImageO3ImageToImageResultTypeEnum)[keyof typeof inputFalAiKlingImageO3ImageToImageResultTypeEnum]
+
 /**
  * @description Request model for Kling O3 Image-to-Image Generation.
  * @type object
@@ -58422,6 +60541,19 @@ export type InputFalAiKlingImageO3ImageToImage = {
    */
   resolution?: InputFalAiKlingImageO3ImageToImageResolutionEnumKey
   /**
+   * @description Text prompt for image generation. Reference images using @Image1, @Image2, etc. (or @Image if only one image). Max 2500 characters.
+   * @maxLength 2500
+   * @example Transform into photorealistic 3D render, add proper lighting and shadows, realistic materials and textures, maintain exact proportions and design from sketch, product visualization quality
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description List of reference images. Reference images in prompt using @Image1, @Image2, etc. (1-indexed). Max 10 images.
+   * @example ["https://v3b.fal.media/files/b/0a8d06d1/FTrwBsV9WI5twqMPkqvRh_19db9852c5ed4a109d81c52d27c9e433.png"]
+   * @type array
+   */
+  image_urls: string[]
+  /**
    * @description Number of images to generate (1-9). Only used when result_type is 'single'.
    * @minimum 1
    * @maximum 9
@@ -58430,29 +60562,9 @@ export type InputFalAiKlingImageO3ImageToImage = {
    */
   num_images?: number
   /**
-   * @description Authorized callers may set false to request relaxed screening.
-   * @default true
-   * @type boolean | undefined
+   * @description Number of images in series (2-9). Required when result_type is 'series'.
    */
-  enable_safety_checker?: boolean
-  /**
-   * @description If `True`, the media will be returned as a data URI.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
-  /**
-   * @description List of reference images. Reference images in prompt using @Image1, @Image2, etc. (1-indexed). Max 10 images.
-   * @example ["https://v3b.fal.media/files/b/0a8d06d1/FTrwBsV9WI5twqMPkqvRh_19db9852c5ed4a109d81c52d27c9e433.png"]
-   * @type array
-   */
-  image_urls: string[]
-  /**
-   * @description Result type. 'single' for one image, 'series' for a series of related images.
-   * @default 'single'
-   * @type string | undefined
-   */
-  result_type?: InputFalAiKlingImageO3ImageToImageResultTypeEnumKey
+  series_amount?: number | null
   /**
    * @description Aspect ratio of generated images. 'auto' intelligently determines based on input content.
    * @default 'auto'
@@ -58460,9 +60572,11 @@ export type InputFalAiKlingImageO3ImageToImage = {
    */
   aspect_ratio?: InputFalAiKlingImageO3ImageToImageAspectRatioEnumKey
   /**
-   * @description Number of images in series (2-9). Only used when result_type is 'series'.
+   * @description If `True`, the media will be returned as a data URI.
+   * @default false
+   * @type boolean | undefined
    */
-  series_amount?: number | null
+  sync_mode?: boolean
   /**
    * @description The format of the generated image.
    * @default 'png'
@@ -58470,16 +60584,21 @@ export type InputFalAiKlingImageO3ImageToImage = {
    */
   output_format?: InputFalAiKlingImageO3ImageToImageOutputFormatEnumKey
   /**
-   * @description Text prompt for image generation. Reference images using @Image1, @Image2, etc. (or @Image if only one image). Max 2500 characters.
-   * @maxLength 2500
-   * @example Transform into photorealistic 3D render, add proper lighting and shadows, realistic materials and textures, maintain exact proportions and design from sketch, product visualization quality
-   * @type string
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
    */
-  prompt: string
+  enable_safety_checker?: boolean
   /**
    * @description Optional: Elements (characters/objects) for face control. Reference in prompt as @Element1, @Element2, etc.
    */
-  elements?: ElementInput[] | null
+  elements?: ElementInputC8Cd7F1E[] | null
+  /**
+   * @description Result type. 'single' for one image, 'series' for a series of related images.
+   * @default 'single'
+   * @type string | undefined
+   */
+  result_type?: InputFalAiKlingImageO3ImageToImageResultTypeEnumKey
 }
 
 /**
@@ -58532,6 +60651,24 @@ export type OutputFalAiKlingImageO3ImageToImage = {
   images: Image0E4Cca23[]
 }
 
+/**
+ * @description Element input for image generation with face/character control.
+ *
+ * Create an element by providing frontal_image_url (and optionally reference_image_urls).
+ * All fields are optional - provide what you have available.
+ * @type object
+ */
+export type ElementInput78919938 = {
+  /**
+   * @description Additional reference images from different angles. 0-3 images supported. Optional.
+   */
+  reference_image_urls?: string[] | null
+  /**
+   * @description The frontal image of the element (main view). Optional.
+   */
+  frontal_image_url?: string | null
+}
+
 export const inputFalAiKlingImageO3TextToImageResolutionEnum = {
   '1K': '1K',
   '2K': '2K',
@@ -58555,14 +60692,6 @@ export const inputFalAiKlingImageO3TextToImageAspectRatioEnum = {
 export type InputFalAiKlingImageO3TextToImageAspectRatioEnumKey =
   (typeof inputFalAiKlingImageO3TextToImageAspectRatioEnum)[keyof typeof inputFalAiKlingImageO3TextToImageAspectRatioEnum]
 
-export const inputFalAiKlingImageO3TextToImageResultTypeEnum = {
-  single: 'single',
-  series: 'series',
-} as const
-
-export type InputFalAiKlingImageO3TextToImageResultTypeEnumKey =
-  (typeof inputFalAiKlingImageO3TextToImageResultTypeEnum)[keyof typeof inputFalAiKlingImageO3TextToImageResultTypeEnum]
-
 export const inputFalAiKlingImageO3TextToImageOutputFormatEnum = {
   jpeg: 'jpeg',
   png: 'png',
@@ -58571,6 +60700,14 @@ export const inputFalAiKlingImageO3TextToImageOutputFormatEnum = {
 
 export type InputFalAiKlingImageO3TextToImageOutputFormatEnumKey =
   (typeof inputFalAiKlingImageO3TextToImageOutputFormatEnum)[keyof typeof inputFalAiKlingImageO3TextToImageOutputFormatEnum]
+
+export const inputFalAiKlingImageO3TextToImageResultTypeEnum = {
+  single: 'single',
+  series: 'series',
+} as const
+
+export type InputFalAiKlingImageO3TextToImageResultTypeEnumKey =
+  (typeof inputFalAiKlingImageO3TextToImageResultTypeEnum)[keyof typeof inputFalAiKlingImageO3TextToImageResultTypeEnum]
 
 /**
  * @description Request model for Kling O3 Text-to-Image Generation.
@@ -58584,6 +60721,19 @@ export type InputFalAiKlingImageO3TextToImage = {
    */
   resolution?: InputFalAiKlingImageO3TextToImageResolutionEnumKey
   /**
+   * @description Text prompt for image generation. Max 2500 characters.
+   * @maxLength 2500
+   * @example A poster design says 'Kling Omni 3 Image is available on fal' with a cool font in the background as several rows and big font size. Big gap between the rows. High fashion model wearing a dress made entirely of living moss and small white flowers, standing in an abandoned greenhouse, shafts of light, editorial photography.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description If `True`, the media will be returned as a data URI.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
    * @description Number of images to generate (1-9). Only used when result_type is 'single'.
    * @minimum 1
    * @maximum 9
@@ -58592,17 +60742,9 @@ export type InputFalAiKlingImageO3TextToImage = {
    */
   num_images?: number
   /**
-   * @description Authorized callers may set false to request relaxed screening.
-   * @default true
-   * @type boolean | undefined
+   * @description Number of images in series (2-9). Required when result_type is 'series'.
    */
-  enable_safety_checker?: boolean
-  /**
-   * @description If `True`, the media will be returned as a data URI.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
+  series_amount?: number | null
   /**
    * @description Aspect ratio of generated images.
    * @default '16:9'
@@ -58610,32 +60752,27 @@ export type InputFalAiKlingImageO3TextToImage = {
    */
   aspect_ratio?: InputFalAiKlingImageO3TextToImageAspectRatioEnumKey
   /**
-   * @description Result type. 'single' for one image, 'series' for a series of related images.
-   * @default 'single'
-   * @type string | undefined
-   */
-  result_type?: InputFalAiKlingImageO3TextToImageResultTypeEnumKey
-  /**
    * @description The format of the generated image.
    * @default 'png'
    * @type string | undefined
    */
   output_format?: InputFalAiKlingImageO3TextToImageOutputFormatEnumKey
   /**
-   * @description Number of images in series (2-9). Only used when result_type is 'series'.
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
    */
-  series_amount?: number | null
+  enable_safety_checker?: boolean
   /**
    * @description Optional: Elements (characters/objects) for face control. Reference in prompt as @Element1, @Element2, etc.
    */
-  elements?: ElementInput[] | null
+  elements?: ElementInput78919938[] | null
   /**
-   * @description Text prompt for image generation. Max 2500 characters.
-   * @maxLength 2500
-   * @example A poster design says 'Kling Omni 3 Image is available on fal' with a cool font in the background as several rows and big font size. Big gap between the rows. High fashion model wearing a dress made entirely of living moss and small white flowers, standing in an abandoned greenhouse, shafts of light, editorial photography.
-   * @type string
+   * @description Result type. 'single' for one image, 'series' for a series of related images.
+   * @default 'single'
+   * @type string | undefined
    */
-  prompt: string
+  result_type?: InputFalAiKlingImageO3TextToImageResultTypeEnumKey
 }
 
 /**
@@ -59398,14 +61535,7 @@ export type OutputFalAiKolorsImageToImage = {
   has_nsfw_concepts: boolean[]
 }
 
-export type ImageSize79A621F5 = {
-  /**
-   * @description The height of the generated image.
-   * @maximum 14142
-   * @default 512
-   * @type integer | undefined
-   */
-  height?: number
+export type ImageSizeF129F3D9 = {
   /**
    * @description The width of the generated image.
    * @maximum 14142
@@ -59413,15 +61543,14 @@ export type ImageSize79A621F5 = {
    * @type integer | undefined
    */
   width?: number
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
 }
-
-export const inputFalAiKrea2TurboAccelerationEnum = {
-  none: 'none',
-  regular: 'regular',
-} as const
-
-export type InputFalAiKrea2TurboAccelerationEnumKey =
-  (typeof inputFalAiKrea2TurboAccelerationEnum)[keyof typeof inputFalAiKrea2TurboAccelerationEnum]
 
 export const inputFalAiKrea2TurboOutputFormatEnum = {
   jpeg: 'jpeg',
@@ -59430,6 +61559,14 @@ export const inputFalAiKrea2TurboOutputFormatEnum = {
 
 export type InputFalAiKrea2TurboOutputFormatEnumKey =
   (typeof inputFalAiKrea2TurboOutputFormatEnum)[keyof typeof inputFalAiKrea2TurboOutputFormatEnum]
+
+export const inputFalAiKrea2TurboAccelerationEnum = {
+  none: 'none',
+  regular: 'regular',
+} as const
+
+export type InputFalAiKrea2TurboAccelerationEnumKey =
+  (typeof inputFalAiKrea2TurboAccelerationEnum)[keyof typeof inputFalAiKrea2TurboAccelerationEnum]
 
 export const inputFalAiKrea2TurboImageSize = {
   square_hd: 'square_hd',
@@ -59445,17 +61582,23 @@ export type InputFalAiKrea2TurboImageSizeKey =
 
 export type InputFalAiKrea2Turbo = {
   /**
-   * @description The acceleration level to use for the image generation.
-   * @default 'none'
-   * @type string | undefined
+   * @description Random seed for reproducible generation. Image *i* uses `seed + i`.
    */
-  acceleration?: InputFalAiKrea2TurboAccelerationEnumKey
+  seed?: number | null
   /**
    * @description The format of the generated image. Default value: "png".
    * @default 'png'
    * @type string | undefined
    */
   output_format?: InputFalAiKrea2TurboOutputFormatEnumKey
+  /**
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
   /**
    * @description Base text description of the image to generate.
    * @minLength 1
@@ -59465,15 +61608,16 @@ export type InputFalAiKrea2Turbo = {
    */
   prompt: string
   /**
-   * @description Random seed for reproducible generation. Image *i* uses `seed + i`.
+   * @description The acceleration level to use for the image generation.
+   * @default 'none'
+   * @type string | undefined
    */
-  seed?: number | null
+  acceleration?: InputFalAiKrea2TurboAccelerationEnumKey
   /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
+   * @description The size of the generated image.
+   * @default square_hd
    */
-  sync_mode?: boolean
+  image_size?: ImageSizeF129F3D9 | InputFalAiKrea2TurboImageSizeKey
   /**
    * @description If true, the output safety checker is enabled. Disabling it requires account authorization; unauthorized requests are always checked, and images flagged as unsafe are returned as black images.
    * @default true
@@ -59481,50 +61625,49 @@ export type InputFalAiKrea2Turbo = {
    */
   enable_safety_checker?: boolean
   /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
    * @description If true, the prompt is expanded with an LLM into a more detailed image-generation prompt for higher quality results. On failure, the original prompt is used unchanged.
    * @default false
    * @type boolean | undefined
    */
   enable_prompt_expansion?: boolean
-  /**
-   * @description The size of the generated image.
-   * @default square_hd
-   */
-  image_size?: ImageSize79A621F5 | InputFalAiKrea2TurboImageSizeKey
-  /**
-   * @description The number of images to generate.
-   * @minimum 1
-   * @maximum 4
-   * @default 1
-   * @type integer | undefined
-   */
-  num_images?: number
 }
 
-export type ImageFileE5F4D9F7 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image10544032 = {
   /**
-   * @description The width of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
-  width?: number | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
+  height?: number | null
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The height of the image
+   * @description The URL where the file can be downloaded from.
+   * @type string
    */
-  height?: number | null
+  url: string
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -59534,21 +61677,10 @@ export type ImageFileE5F4D9F7 = {
 
 export type OutputFalAiKrea2Turbo = {
   /**
-   * @description Whether each generated image contains NSFW concepts.
+   * @description The generated images.
    * @type array
    */
-  has_nsfw_concepts: boolean[]
-  /**
-   * @description The prompt used for generation.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description The seed used to generate the image(s).
-   * @example 12345
-   * @type integer
-   */
-  seed: number
+  images: Image10544032[]
   /**
    * @description Timing information for the request, in seconds.
    * @type object
@@ -59557,17 +61689,44 @@ export type OutputFalAiKrea2Turbo = {
     [key: string]: number
   }
   /**
-   * @description The generated images.
+   * @description Whether each generated image contains NSFW concepts.
    * @type array
    */
-  images: ImageFileE5F4D9F7[]
+  has_nsfw_concepts: boolean[]
+  /**
+   * @description The seed used to generate the image(s).
+   * @example 12345
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The prompt used for generation.
+   * @type string
+   */
+  prompt: string
   /**
    * @description The final prompt after expansion, if prompt expansion was enabled.
    */
   actual_prompt?: string | null
 }
 
-export type ImageSizeB2A62997 = {
+export type LoRAInputDda079C4 = {
+  /**
+   * @description URL or HuggingFace repo ID (owner/repo) of the LoRA weights.
+   * @type string
+   */
+  path: string
+  /**
+   * @description Scale factor for LoRA application (0.0 to 4.0).
+   * @minimum 0
+   * @maximum 4
+   * @default 1
+   * @type number | undefined
+   */
+  scale?: number
+}
+
+export type ImageSize877Bab28 = {
   /**
    * @description The width of the generated image.
    * @maximum 14142
@@ -59582,22 +61741,6 @@ export type ImageSizeB2A62997 = {
    * @type integer | undefined
    */
   height?: number
-}
-
-export type LoRAInputDd697Ddb = {
-  /**
-   * @description Scale factor for LoRA application (0.0 to 4.0).
-   * @minimum 0
-   * @maximum 4
-   * @default 1
-   * @type number | undefined
-   */
-  scale?: number
-  /**
-   * @description URL or HuggingFace repo ID (owner/repo) of the LoRA weights.
-   * @type string
-   */
-  path: string
 }
 
 export const inputFalAiKrea2TurboLoraOutputFormatEnum = {
@@ -59630,11 +61773,15 @@ export type InputFalAiKrea2TurboLoraAccelerationEnumKey =
 
 export type InputFalAiKrea2TurboLora = {
   /**
-   * @description If true, the output safety checker is enabled. Disabling it requires account authorization; unauthorized requests are always checked, and images flagged as unsafe are returned as black images.
-   * @default true
-   * @type boolean | undefined
+   * @description List of LoRA weights to apply (maximum 3).
+   * @default []
+   * @type array | undefined
    */
-  enable_safety_checker?: boolean
+  loras?: LoRAInputDda079C4[]
+  /**
+   * @description Random seed for reproducible generation. Image *i* uses `seed + i`.
+   */
+  seed?: number | null
   /**
    * @description The format of the generated image. Default value: "png".
    * @default 'png'
@@ -59642,38 +61789,13 @@ export type InputFalAiKrea2TurboLora = {
    */
   output_format?: InputFalAiKrea2TurboLoraOutputFormatEnumKey
   /**
-   * @description The size of the generated image.
-   * @default square_hd
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
    */
-  image_size?: ImageSizeB2A62997 | InputFalAiKrea2TurboLoraImageSizeKey
-  /**
-   * @description Random seed for reproducible generation. Image *i* uses `seed + i`.
-   */
-  seed?: number | null
-  /**
-   * @description If true, the prompt is expanded with an LLM into a more detailed image-generation prompt for higher quality results. On failure, the original prompt is used unchanged.
-   * @default false
-   * @type boolean | undefined
-   */
-  enable_prompt_expansion?: boolean
-  /**
-   * @description The acceleration level to use for the image generation.
-   * @default 'none'
-   * @type string | undefined
-   */
-  acceleration?: InputFalAiKrea2TurboLoraAccelerationEnumKey
-  /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
-  /**
-   * @description List of LoRA weights to apply (maximum 3).
-   * @default []
-   * @type array | undefined
-   */
-  loras?: LoRAInputDd697Ddb[]
+  num_images?: number
   /**
    * @description Base text description of the image to generate.
    * @minLength 1
@@ -59683,39 +61805,66 @@ export type InputFalAiKrea2TurboLora = {
    */
   prompt: string
   /**
-   * @description The number of images to generate.
-   * @minimum 1
-   * @maximum 4
-   * @default 1
-   * @type integer | undefined
+   * @description The size of the generated image.
+   * @default square_hd
    */
-  num_images?: number
+  image_size?: ImageSize877Bab28 | InputFalAiKrea2TurboLoraImageSizeKey
+  /**
+   * @description The acceleration level to use for the image generation.
+   * @default 'none'
+   * @type string | undefined
+   */
+  acceleration?: InputFalAiKrea2TurboLoraAccelerationEnumKey
+  /**
+   * @description If true, the output safety checker is enabled. Disabling it requires account authorization; unauthorized requests are always checked, and images flagged as unsafe are returned as black images.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description If true, the prompt is expanded with an LLM into a more detailed image-generation prompt for higher quality results. On failure, the original prompt is used unchanged.
+   * @default false
+   * @type boolean | undefined
+   */
+  enable_prompt_expansion?: boolean
 }
 
-export type ImageFile7C8F3322 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageF567226D = {
   /**
-   * @description The width of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
-  width?: number | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
+  height?: number | null
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The height of the image
+   * @description The URL where the file can be downloaded from.
+   * @type string
    */
-  height?: number | null
+  url: string
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -59725,21 +61874,10 @@ export type ImageFile7C8F3322 = {
 
 export type OutputFalAiKrea2TurboLora = {
   /**
-   * @description Whether each generated image contains NSFW concepts.
+   * @description The generated images.
    * @type array
    */
-  has_nsfw_concepts: boolean[]
-  /**
-   * @description The prompt used for generation.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description The seed used to generate the image(s).
-   * @example 12345
-   * @type integer
-   */
-  seed: number
+  images: ImageF567226D[]
   /**
    * @description Timing information for the request, in seconds.
    * @type object
@@ -59748,24 +61886,28 @@ export type OutputFalAiKrea2TurboLora = {
     [key: string]: number
   }
   /**
-   * @description The generated images.
+   * @description Whether each generated image contains NSFW concepts.
    * @type array
    */
-  images: ImageFile7C8F3322[]
+  has_nsfw_concepts: boolean[]
+  /**
+   * @description The seed used to generate the image(s).
+   * @example 12345
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The prompt used for generation.
+   * @type string
+   */
+  prompt: string
   /**
    * @description The final prompt after expansion, if prompt expansion was enabled.
    */
   actual_prompt?: string | null
 }
 
-export type ImageSizeC75Fe64F = {
-  /**
-   * @description The height of the generated image.
-   * @maximum 14142
-   * @default 512
-   * @type integer | undefined
-   */
-  height?: number
+export type ImageSizeC29379C3 = {
   /**
    * @description The width of the generated image.
    * @maximum 14142
@@ -59773,15 +61915,14 @@ export type ImageSizeC75Fe64F = {
    * @type integer | undefined
    */
   width?: number
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
 }
-
-export const inputFalAiKrea2TurboStyleAccelerationEnum = {
-  none: 'none',
-  regular: 'regular',
-} as const
-
-export type InputFalAiKrea2TurboStyleAccelerationEnumKey =
-  (typeof inputFalAiKrea2TurboStyleAccelerationEnum)[keyof typeof inputFalAiKrea2TurboStyleAccelerationEnum]
 
 export const inputFalAiKrea2TurboStyleOutputFormatEnum = {
   jpeg: 'jpeg',
@@ -59803,6 +61944,14 @@ export const inputFalAiKrea2TurboStyleImageSize = {
 export type InputFalAiKrea2TurboStyleImageSizeKey =
   (typeof inputFalAiKrea2TurboStyleImageSize)[keyof typeof inputFalAiKrea2TurboStyleImageSize]
 
+export const inputFalAiKrea2TurboStyleAccelerationEnum = {
+  none: 'none',
+  regular: 'regular',
+} as const
+
+export type InputFalAiKrea2TurboStyleAccelerationEnumKey =
+  (typeof inputFalAiKrea2TurboStyleAccelerationEnum)[keyof typeof inputFalAiKrea2TurboStyleAccelerationEnum]
+
 export type InputFalAiKrea2TurboStyle = {
   /**
    * @description One to three image URLs used as style references.
@@ -59810,17 +61959,27 @@ export type InputFalAiKrea2TurboStyle = {
    */
   reference_image_urls: string[]
   /**
-   * @description The acceleration level to use for the image generation.
-   * @default 'none'
-   * @type string | undefined
-   */
-  acceleration?: InputFalAiKrea2TurboStyleAccelerationEnumKey
-  /**
    * @description The format of the generated image. Default value: "png".
    * @default 'png'
    * @type string | undefined
    */
   output_format?: InputFalAiKrea2TurboStyleOutputFormatEnumKey
+  /**
+   * @description Scale for the style adapter residual.
+   * @minimum 0
+   * @maximum 4
+   * @default 1
+   * @type number | undefined
+   */
+  style_scale?: number
+  /**
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
   /**
    * @description Base text description of the image to generate.
    * @minLength 1
@@ -59830,11 +61989,16 @@ export type InputFalAiKrea2TurboStyle = {
    */
   prompt: string
   /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
+   * @description The size of the generated image.
+   * @default square_hd
    */
-  sync_mode?: boolean
+  image_size?: ImageSizeC29379C3 | InputFalAiKrea2TurboStyleImageSizeKey
+  /**
+   * @description The acceleration level to use for the image generation.
+   * @default 'none'
+   * @type string | undefined
+   */
+  acceleration?: InputFalAiKrea2TurboStyleAccelerationEnumKey
   /**
    * @description Random seed for reproducible generation. Image *i* uses `seed + i`.
    */
@@ -59846,37 +62010,42 @@ export type InputFalAiKrea2TurboStyle = {
    */
   enable_safety_checker?: boolean
   /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
    * @description If true, the prompt is expanded with an LLM into a more detailed image-generation prompt for higher quality results. On failure, the original prompt is used unchanged.
    * @default false
    * @type boolean | undefined
    */
   enable_prompt_expansion?: boolean
-  /**
-   * @description The size of the generated image.
-   * @default square_hd
-   */
-  image_size?: ImageSizeC75Fe64F | InputFalAiKrea2TurboStyleImageSizeKey
-  /**
-   * @description The number of images to generate.
-   * @minimum 1
-   * @maximum 4
-   * @default 1
-   * @type integer | undefined
-   */
-  num_images?: number
-  /**
-   * @description Scale for the style adapter residual.
-   * @minimum 0
-   * @maximum 4
-   * @default 1
-   * @type number | undefined
-   */
-  style_scale?: number
 }
 
-export type ImageFile8590C057 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image3B88A48C = {
   /**
-   * @description The width of the image
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
   /**
@@ -59885,27 +62054,18 @@ export type ImageFile8590C057 = {
    */
   file_size?: number | null
   /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
-  /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
 }
 
 export type OutputFalAiKrea2TurboStyle = {
+  /**
+   * @description The generated images.
+   * @type array
+   */
+  images: Image3B88A48C[]
   /**
    * @description Timing information for the request, in seconds.
    * @type object
@@ -59914,30 +62074,25 @@ export type OutputFalAiKrea2TurboStyle = {
     [key: string]: number
   }
   /**
-   * @description The prompt used for generation.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description The generated images.
-   * @type array
-   */
-  images: ImageFile8590C057[]
-  /**
    * @description Whether each generated image contains NSFW concepts.
    * @type array
    */
   has_nsfw_concepts: boolean[]
-  /**
-   * @description The final prompt after expansion, if prompt expansion was enabled.
-   */
-  actual_prompt?: string | null
   /**
    * @description The seed used to generate the image(s).
    * @example 12345
    * @type integer
    */
   seed: number
+  /**
+   * @description The prompt used for generation.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The final prompt after expansion, if prompt expansion was enabled.
+   */
+  actual_prompt?: string | null
 }
 
 export type InputFalAiLcmSd15I2I = {
@@ -60877,69 +63032,7 @@ export type OutputFalAiLongcatImageEdit = {
   prompt: string
 }
 
-export const timestepsInputMethodEnum = {
-  default: 'default',
-  array: 'array',
-} as const
-
-export type TimestepsInputMethodEnumKey =
-  (typeof timestepsInputMethodEnum)[keyof typeof timestepsInputMethodEnum]
-
-export type TimestepsInput = {
-  /**
-   * @description
-   *             The method to use for the timesteps. If set to 'array', the timesteps will be set based
-   *             on the provided timesteps schedule in the `array` field.
-   *             Defaults to 'default' which means the scheduler will use the `num_inference_steps` parameter.
-   *
-   * @default 'default'
-   * @type string | undefined
-   */
-  method?: TimestepsInputMethodEnumKey
-  /**
-   * @description
-   *            Timesteps schedule to be used if 'custom' method is selected.
-   *
-   * @default []
-   * @type array | undefined
-   */
-  array?: number[]
-}
-
-export type ImageSize4Fc79D8C = {
-  /**
-   * @description The width of the generated image.
-   * @maximum 14142
-   * @default 512
-   * @type integer | undefined
-   */
-  width?: number
-  /**
-   * @description The height of the generated image.
-   * @maximum 14142
-   * @default 512
-   * @type integer | undefined
-   */
-  height?: number
-}
-
-export type Embedding27640733 = {
-  /**
-   * @description
-   *             The tokens to map the embedding weights to. Use these tokens in your
-   *             prompts. When omitted, tokens are generated as <s0>, <s1>, ... to
-   *             match the number of vectors in the embedding file.
-   *
-   */
-  tokens?: string[] | null
-  /**
-   * @description URL or the path to the embedding weights.
-   * @type string
-   */
-  path: string
-}
-
-export type IPAdapterA21D8Eac = {
+export type IPAdapterCf7C5Ad4 = {
   /**
    * @description
    *             The value to set the image projection shortcut to. For FaceID plus V1 models,
@@ -60951,19 +63044,31 @@ export type IPAdapterA21D8Eac = {
    */
   image_projection_shortcut?: boolean
   /**
-   * @description URL or the path to the InsightFace model weights.
-   */
-  insight_face_model_path?: string | null
-  /**
    * @description
    *             The mask to use for the IP adapter. When using a mask, the ip-adapter image size and the mask size must be the same
    *
    */
   ip_adapter_mask_url?: string | null
   /**
+   * @description
+   *             The scale of the IP adapter weight. This is used to scale the IP adapter weight
+   *             before merging it with the base model.
+   *
+   */
+  scale_json?: object | null
+  /**
    * @description Subfolder in the model directory where the IP adapter weights are stored.
    */
   model_subfolder?: string | null
+  /**
+   * @description Name of the weight file.
+   */
+  weight_name?: string | null
+  /**
+   * @description URL or the path to the IP adapter weights.
+   * @type string
+   */
+  path: string
   /**
    * @description The factor to apply to the unconditional noising of the IP adapter.
    * @minimum 0
@@ -60983,48 +63088,31 @@ export type IPAdapterA21D8Eac = {
    */
   scale?: number
   /**
-   * @description URL or the path to the IP adapter weights.
-   * @type string
-   */
-  path: string
-  /**
-   * @description
-   *             The scale of the IP adapter weight. This is used to scale the IP adapter weight
-   *             before merging it with the base model.
-   *
-   */
-  scale_json?: object | null
-  /**
    * @description URL of the image to be used as the IP adapter, or a list of up to 5 URLs.
    */
   ip_adapter_image_url: string | string[]
   /**
-   * @description Name of the weight file.
+   * @description The InsightFace model used to find the face in the image: `antelopev2` or `buffalo_l`.
    */
-  weight_name?: string | null
+  insight_face_model_path?: string | null
 }
 
-export type ControlNetA025B9Fa = {
+export type ControlNet6B90A9C6 = {
   /**
-   * @description optional URL to the controlnet config.json file.
+   * @description The optional variant if a Hugging Face repo key is used.
    */
-  config_url?: string | null
+  variant?: string | null
   /**
    * @description
-   *             The mask to use for the controlnet. When using a mask, the control image size and the mask size must be the same and divisible by 32.
+   *             The index of the IP adapter to be applied to the controlnet. This is only needed for InstantID ControlNets.
    *
    */
-  mask_url?: string | null
+  ip_adapter_index?: number | null
   /**
    * @description URL of the image to be used as the control net.
    * @type string
    */
   image_url: string
-  /**
-   * @description URL or the path to the control net weights.
-   * @type string
-   */
-  path: string
   /**
    * @description
    *             The percentage of the image to start applying the controlnet in terms of the total timesteps.
@@ -61035,6 +63123,21 @@ export type ControlNetA025B9Fa = {
    * @type number | undefined
    */
   start_percentage?: number
+  /**
+   * @description URL or the path to the control net weights.
+   * @type string
+   */
+  path: string
+  /**
+   * @description
+   *             The percentage of the image to end applying the controlnet in terms of the total timesteps.
+   *
+   * @minimum 0
+   * @maximum 1
+   * @default 1
+   * @type number | undefined
+   */
+  end_percentage?: number
   /**
    * @description
    *             The scale of the control net weight. This is used to scale the control net weight
@@ -61048,43 +63151,14 @@ export type ControlNetA025B9Fa = {
   conditioning_scale?: number
   /**
    * @description
-   *             The percentage of the image to end applying the controlnet in terms of the total timesteps.
-   *
-   * @minimum 0
-   * @maximum 1
-   * @default 1
-   * @type number | undefined
-   */
-  end_percentage?: number
-  /**
-   * @description
-   *             The index of the IP adapter to be applied to the controlnet. This is only needed for InstantID ControlNets.
+   *             The mask to use for the controlnet. When using a mask, the control image size and the mask size must be the same and divisible by 32.
    *
    */
-  ip_adapter_index?: number | null
+  mask_url?: string | null
   /**
-   * @description The optional variant if a Hugging Face repo key is used.
+   * @description optional URL to the controlnet config.json file.
    */
-  variant?: string | null
-}
-
-export type LoraWeight3346Fc9E = {
-  /**
-   * @description
-   *             The scale of the LoRA weight. This is used to scale the LoRA weight
-   *             before merging it with the base model.
-   *
-   * @minimum 0
-   * @maximum 4
-   * @default 1
-   * @type number | undefined
-   */
-  scale?: number
-  /**
-   * @description URL or the path to the LoRA weights.
-   * @type string
-   */
-  path: string
+  config_url?: string | null
 }
 
 export const sigmasInputMethodEnum = {
@@ -61097,23 +63171,92 @@ export type SigmasInputMethodEnumKey =
 
 export type SigmasInput = {
   /**
-   * @description
-   *             The method to use for the sigmas. If set to 'custom', the sigmas will be set based
-   *             on the provided sigmas schedule in the `array` field.
-   *             Defaults to 'default' which means the scheduler will use the sigmas of the scheduler.
-   *
+   * @description Use scheduler sigmas by default or `array` for custom sigmas.
    * @default 'default'
    * @type string | undefined
    */
   method?: SigmasInputMethodEnumKey
   /**
-   * @description
-   *            Sigmas schedule to be used if 'custom' method is selected.
-   *
+   * @description Sigmas for the `array` method.
    * @default []
    * @type array | undefined
    */
   array?: number[]
+}
+
+export type ImageSizeA9F79E74 = {
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+}
+
+export type EmbeddingC06D45F5 = {
+  /**
+   * @description URL or the path to the embedding weights.
+   * @type string
+   */
+  path: string
+  /**
+   * @description
+   *             The tokens to map the embedding weights to. Use these tokens in your
+   *             prompts. When omitted, tokens are generated as <s0>, <s1>, ... to
+   *             match the number of vectors in the embedding file.
+   *
+   */
+  tokens?: string[] | null
+}
+
+export const timestepsInputMethodEnum = {
+  default: 'default',
+  array: 'array',
+} as const
+
+export type TimestepsInputMethodEnumKey =
+  (typeof timestepsInputMethodEnum)[keyof typeof timestepsInputMethodEnum]
+
+export type TimestepsInput = {
+  /**
+   * @description Use `num_inference_steps` by default or `array` for custom timesteps.
+   * @default 'default'
+   * @type string | undefined
+   */
+  method?: TimestepsInputMethodEnumKey
+  /**
+   * @description Timesteps for the `array` method.
+   * @default []
+   * @type array | undefined
+   */
+  array?: number[]
+}
+
+export type LoraWeight50418Daa = {
+  /**
+   * @description URL or the path to the LoRA weights.
+   * @type string
+   */
+  path: string
+  /**
+   * @description
+   *             The scale of the LoRA weight. This is used to scale the LoRA weight
+   *             before merging it with the base model.
+   *
+   * @minimum 0
+   * @maximum 4
+   * @default 1
+   * @type number | undefined
+   */
+  scale?: number
 }
 
 export const inputFalAiLoraImageSize = {
@@ -61127,6 +63270,14 @@ export const inputFalAiLoraImageSize = {
 
 export type InputFalAiLoraImageSizeKey =
   (typeof inputFalAiLoraImageSize)[keyof typeof inputFalAiLoraImageSize]
+
+export const inputFalAiLoraPredictionTypeEnum = {
+  v_prediction: 'v_prediction',
+  epsilon: 'epsilon',
+} as const
+
+export type InputFalAiLoraPredictionTypeEnumKey =
+  (typeof inputFalAiLoraPredictionTypeEnum)[keyof typeof inputFalAiLoraPredictionTypeEnum]
 
 export const inputFalAiLoraImageFormatEnum = {
   jpeg: 'jpeg',
@@ -61153,273 +63304,7 @@ export const inputFalAiLoraScheduler = {
 export type InputFalAiLoraSchedulerKey =
   (typeof inputFalAiLoraScheduler)[keyof typeof inputFalAiLoraScheduler]
 
-export const inputFalAiLoraPredictionTypeEnum = {
-  v_prediction: 'v_prediction',
-  epsilon: 'epsilon',
-} as const
-
-export type InputFalAiLoraPredictionTypeEnumKey =
-  (typeof inputFalAiLoraPredictionTypeEnum)[keyof typeof inputFalAiLoraPredictionTypeEnum]
-
 export type InputFalAiLora = {
-  /**
-   * @description
-   *             The negative prompt to use.Use it to address details that you don't want
-   *             in the image. This could be colors, objects, scenery and even the small details
-   *             (e.g. moustache, blurry, low resolution).
-   *
-   * @default ''
-   * @example cartoon, painting, illustration, worst quality, low quality, normal quality
-   * @type string | undefined
-   */
-  negative_prompt?: string
-  /**
-   * @description The size of the tiles to be used for the image generation.
-   * @minimum 128
-   * @maximum 4096
-   * @default 4096
-   * @type integer | undefined
-   */
-  tile_height?: number
-  /**
-   * @description
-   *             Optionally override the timesteps to use for the denoising process. Only works with schedulers which support the `timesteps` argument in their `set_timesteps` method.
-   *             Defaults to not overriding, in which case the scheduler automatically sets the timesteps based on the `num_inference_steps` parameter.
-   *             If set to a custom timestep schedule, the `num_inference_steps` parameter will be ignored. Cannot be set if `sigmas` is set.
-   *
-   * @default {"method":"default","array":[]}
-   * @type object | undefined
-   */
-  timesteps?: TimestepsInput
-  /**
-   * @description URL or HuggingFace ID of the custom U-Net model to use for the image generation.
-   */
-  unet_name?: string | null
-  /**
-   * @description
-   *             The weight name of the image encoder model to use for the image generation.
-   *
-   * @default pytorch_model.bin
-   * @example pytorch_model.bin
-   */
-  image_encoder_weight_name?: string | null
-  /**
-   * @description
-   *             The URL of the IC Light model background image to use for the image generation.
-   *             Make sure to use a background compatible with the model.
-   *
-   */
-  ic_light_model_background_image_url?: string | null
-  /**
-   * @description
-   *             Number of images to generate in one request. Note that the higher the batch size,
-   *             the longer it will take to generate the images.
-   *
-   * @minimum 1
-   * @maximum 8
-   * @default 1
-   * @type integer | undefined
-   */
-  num_images?: number
-  /**
-   * @description The size of the tiles to be used for the image generation.
-   * @minimum 128
-   * @maximum 4096
-   * @default 4096
-   * @type integer | undefined
-   */
-  tile_width?: number
-  /**
-   * @description
-   *             The size of the generated image. You can choose between some presets or custom height and width
-   *             that **must be multiples of 8**.
-   *
-   * @default square_hd
-   */
-  image_size?: ImageSize4Fc79D8C | InputFalAiLoraImageSizeKey | null
-  /**
-   * @description The variant of the model to use for huggingface models, e.g. 'fp16'.
-   */
-  variant?: string | null
-  /**
-   * @description
-   *             The URL of the IC Light model to use for the image generation.
-   *
-   */
-  ic_light_model_url?: string | null
-  /**
-   * @description URL or HuggingFace ID of the base model to generate the image.
-   * @example stabilityai/stable-diffusion-xl-base-1.0
-   * @example runwayml/stable-diffusion-v1-5
-   * @example SG161222/Realistic_Vision_V2.0
-   * @type string
-   */
-  model_name: string
-  /**
-   * @description The format of the generated image.
-   * @default 'png'
-   * @example jpeg
-   * @type string | undefined
-   */
-  image_format?: InputFalAiLoraImageFormatEnumKey
-  /**
-   * @description
-   *             Increasing the amount of steps tells Stable Diffusion that it should take more steps
-   *             to generate your final result which can increase the amount of detail in your image.
-   *
-   * @minimum 1
-   * @maximum 150
-   * @default 30
-   * @type integer | undefined
-   */
-  num_inference_steps?: number
-  /**
-   * @description
-   *             The embeddings to use for the image generation. Only a single embedding is supported at the moment.
-   *             The embeddings will be used to map the tokens in the prompt to the embedding weights.
-   *
-   * @default []
-   * @type array | undefined
-   */
-  embeddings?: Embedding27640733[]
-  /**
-   * @description If set to true, the latents will be saved for debugging.
-   * @default false
-   * @type boolean | undefined
-   */
-  debug_latents?: boolean
-  /**
-   * @description Scheduler / sampler to use for the image denoising process.
-   */
-  scheduler?: InputFalAiLoraSchedulerKey | null
-  /**
-   * @description IP adapters for image generation (up to 5). A non-empty list requires image_encoder_path.
-   * @default []
-   * @type array | undefined
-   */
-  ip_adapter?: IPAdapterA21D8Eac[]
-  /**
-   * @description
-   *             The URL of the IC Light model image to use for the image generation.
-   *
-   */
-  ic_light_image_url?: string | null
-  /**
-   * @description
-   *             The control nets to use for the image generation. You can use up to 5 control nets
-   *             and they will be applied to the image at the specified timesteps.
-   *
-   * @default []
-   * @type array | undefined
-   */
-  controlnets?: ControlNetA025B9Fa[]
-  /**
-   * @description
-   *             The CFG (Classifier Free Guidance) scale is a measure of how close you want
-   *             the model to stick to your prompt when looking for a related image to show you.
-   *
-   * @minimum 0
-   * @maximum 20
-   * @default 7.5
-   * @type number | undefined
-   */
-  guidance_scale?: number
-  /**
-   * @description
-   *             The same seed and the same prompt given to the same version of Stable Diffusion
-   *             will output the same image every time.
-   *
-   */
-  seed?: number | null
-  /**
-   * @description
-   *             The LoRAs to use for the image generation. You can use up to 10 LoRAs
-   *             and they will be merged together to generate the final image.
-   *
-   * @default []
-   * @type array | undefined
-   */
-  loras?: LoraWeight3346Fc9E[]
-  /**
-   * @description
-   *             Whether to set the rescale_betas_snr_zero option or not for the sampler
-   *
-   * @default false
-   * @type boolean | undefined
-   */
-  rescale_betas_snr_zero?: boolean
-  /**
-   * @description The stride of the tiles to be used for the image generation.
-   * @minimum 64
-   * @maximum 2048
-   * @default 2048
-   * @type integer | undefined
-   */
-  tile_stride_height?: number
-  /**
-   * @description Subfolder containing the image encoder weights in image_encoder_path.
-   */
-  image_encoder_subfolder?: string | null
-  /**
-   * @description If set to true, the safety checker will be enabled.
-   * @default false
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
-  /**
-   * @description
-   *             If set to true, the prompt weighting syntax will be used.
-   *             Additionally, this will lift the 77 token limit by averaging embeddings.
-   *
-   * @default false
-   * @example true
-   * @type boolean | undefined
-   */
-  prompt_weighting?: boolean
-  /**
-   * @description The prompt to use for generating the image. Be as descriptive as possible for best results.
-   * @example Photo of a european medieval 40 year old queen, silver hair, highly detailed face, detailed eyes, head shot, intricate crown, age spots, wrinkles
-   * @example Photo of a classic red mustang car parked in las vegas strip at night
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description
-   *             If set to true, the controlnet will be applied to only the conditional predictions.
-   *
-   * @default false
-   * @type boolean | undefined
-   */
-  controlnet_guess_mode?: boolean
-  /**
-   * @description The stride of the tiles to be used for the image generation.
-   * @minimum 64
-   * @maximum 2048
-   * @default 2048
-   * @type integer | undefined
-   */
-  tile_stride_width?: number
-  /**
-   * @description The eta value to be used for the image generation.
-   * @minimum 0
-   * @maximum 1
-   * @default 0
-   * @type number | undefined
-   */
-  eta?: number
-  /**
-   * @description Hugging Face ID or HTTPS URL of the image encoder; required when ip_adapter is non-empty. Choose an encoder compatible with the IP-Adapter weights. For h94/IP-Adapter SDXL weights, use h94/IP-Adapter with image_encoder_subfolder='sdxl_models/image_encoder'; for SD1.5 weights, use image_encoder_subfolder='models/image_encoder'.
-   */
-  image_encoder_path?: string | null
-  /**
-   * @description
-   *             The type of prediction to use for the image generation.
-   *             The `epsilon` is the default.
-   *
-   * @default 'epsilon'
-   * @type string | undefined
-   */
-  prediction_type?: InputFalAiLoraPredictionTypeEnumKey
   /**
    * @description
    *             Skips part of the image generation process, leading to slightly different results.
@@ -61432,6 +63317,33 @@ export type InputFalAiLora = {
    */
   clip_skip?: number
   /**
+   * @description IP adapters for image generation (up to 5). A non-empty list requires image_encoder_path.
+   * @default []
+   * @type array | undefined
+   */
+  ip_adapter?: IPAdapterCf7C5Ad4[]
+  /**
+   * @description
+   *             If set to true, the controlnet will be applied to only the conditional predictions.
+   *
+   * @default false
+   * @type boolean | undefined
+   */
+  controlnet_guess_mode?: boolean
+  /**
+   * @description The variant of the model to use for huggingface models, e.g. 'fp16'.
+   */
+  variant?: string | null
+  /**
+   * @description
+   *             The control nets to use for the image generation. You can use up to 5 control nets
+   *             and they will be applied to the image at the specified timesteps.
+   *
+   * @default []
+   * @type array | undefined
+   */
+  controlnets?: ControlNet6B90A9C6[]
+  /**
    * @description
    *             Optionally override the sigmas to use for the denoising process. Only works with schedulers which support the `sigmas` argument in their `set_sigmas` method.
    *             Defaults to not overriding, in which case the scheduler automatically sets the sigmas based on the `num_inference_steps` parameter.
@@ -61442,11 +63354,242 @@ export type InputFalAiLora = {
    */
   sigmas?: SigmasInput
   /**
+   * @description The prompt to use for generating the image. Be as descriptive as possible for best results.
+   * @example Photo of a european medieval 40 year old queen, silver hair, highly detailed face, detailed eyes, head shot, intricate crown, age spots, wrinkles
+   * @example Photo of a classic red mustang car parked in las vegas strip at night
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description
+   *             The weight name of the image encoder model to use for the image generation.
+   *
+   * @default pytorch_model.bin
+   * @example pytorch_model.bin
+   */
+  image_encoder_weight_name?: string | null
+  /**
+   * @description If set to true, the latents will be saved for debugging.
+   * @default false
+   * @type boolean | undefined
+   */
+  debug_latents?: boolean
+  /**
+   * @description The stride of the tiles to be used for the image generation.
+   * @minimum 64
+   * @maximum 2048
+   * @default 2048
+   * @type integer | undefined
+   */
+  tile_stride_height?: number
+  /**
+   * @description
+   *             The size of the generated image. You can choose between some presets or custom height and width
+   *             that **must be multiples of 8**.
+   *
+   * @default square_hd
+   */
+  image_size?: ImageSizeA9F79E74 | InputFalAiLoraImageSizeKey | null
+  /**
+   * @description
+   *             The embeddings to use for the image generation. Only a single embedding is supported at the moment.
+   *             The embeddings will be used to map the tokens in the prompt to the embedding weights.
+   *
+   * @default []
+   * @type array | undefined
+   */
+  embeddings?: EmbeddingC06D45F5[]
+  /**
    * @description If set to true, the latents will be saved for debugging per pass.
    * @default false
    * @type boolean | undefined
    */
   debug_per_pass_latents?: boolean
+  /**
+   * @description
+   *             The type of prediction to use for the image generation.
+   *             The `epsilon` is the default.
+   *
+   * @default 'epsilon'
+   * @type string | undefined
+   */
+  prediction_type?: InputFalAiLoraPredictionTypeEnumKey
+  /**
+   * @description If set to true, the safety checker will be enabled.
+   * @default false
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description
+   *             Optionally override the timesteps to use for the denoising process. Only works with schedulers which support the `timesteps` argument in their `set_timesteps` method.
+   *             Defaults to not overriding, in which case the scheduler automatically sets the timesteps based on the `num_inference_steps` parameter.
+   *             If set to a custom timestep schedule, the `num_inference_steps` parameter will be ignored. Cannot be set if `sigmas` is set.
+   *
+   * @default {"method":"default","array":[]}
+   * @type object | undefined
+   */
+  timesteps?: TimestepsInput
+  /**
+   * @description
+   *             The negative prompt to use.Use it to address details that you don't want
+   *             in the image. This could be colors, objects, scenery and even the small details
+   *             (e.g. moustache, blurry, low resolution).
+   *
+   * @default ''
+   * @example cartoon, painting, illustration, worst quality, low quality, normal quality
+   * @type string | undefined
+   */
+  negative_prompt?: string
+  /**
+   * @description
+   *             The URL of the IC Light model to use for the image generation.
+   *
+   */
+  ic_light_model_url?: string | null
+  /**
+   * @description The size of the tiles to be used for the image generation.
+   * @minimum 128
+   * @maximum 4096
+   * @default 4096
+   * @type integer | undefined
+   */
+  tile_width?: number
+  /**
+   * @description The format of the generated image.
+   * @default 'png'
+   * @example jpeg
+   * @type string | undefined
+   */
+  image_format?: InputFalAiLoraImageFormatEnumKey
+  /**
+   * @description The eta value to be used for the image generation.
+   * @minimum 0
+   * @maximum 1
+   * @default 0
+   * @type number | undefined
+   */
+  eta?: number
+  /**
+   * @description
+   *             The URL of the IC Light model background image to use for the image generation.
+   *             Make sure to use a background compatible with the model.
+   *
+   */
+  ic_light_model_background_image_url?: string | null
+  /**
+   * @description
+   *             If set to true, the prompt weighting syntax will be used.
+   *             Additionally, this will lift the 77 token limit by averaging embeddings.
+   *
+   * @default false
+   * @example true
+   * @type boolean | undefined
+   */
+  prompt_weighting?: boolean
+  /**
+   * @description The stride of the tiles to be used for the image generation.
+   * @minimum 64
+   * @maximum 2048
+   * @default 2048
+   * @type integer | undefined
+   */
+  tile_stride_width?: number
+  /**
+   * @description Scheduler / sampler to use for the image denoising process.
+   */
+  scheduler?: InputFalAiLoraSchedulerKey | null
+  /**
+   * @description
+   *             The URL of the IC Light model image to use for the image generation.
+   *
+   */
+  ic_light_image_url?: string | null
+  /**
+   * @description
+   *             The CFG (Classifier Free Guidance) scale is a measure of how close you want
+   *             the model to stick to your prompt when looking for a related image to show you.
+   *
+   * @minimum 0
+   * @maximum 20
+   * @default 7.5
+   * @type number | undefined
+   */
+  guidance_scale?: number
+  /**
+   * @description URL or HuggingFace ID of the custom U-Net model to use for the image generation.
+   */
+  unet_name?: string | null
+  /**
+   * @description
+   *             Whether to set the rescale_betas_snr_zero option or not for the sampler
+   *
+   * @default false
+   * @type boolean | undefined
+   */
+  rescale_betas_snr_zero?: boolean
+  /**
+   * @description
+   *             Increasing the amount of steps tells Stable Diffusion that it should take more steps
+   *             to generate your final result which can increase the amount of detail in your image.
+   *
+   * @minimum 1
+   * @maximum 150
+   * @default 30
+   * @type integer | undefined
+   */
+  num_inference_steps?: number
+  /**
+   * @description Subfolder containing the image encoder weights in image_encoder_path.
+   */
+  image_encoder_subfolder?: string | null
+  /**
+   * @description The size of the tiles to be used for the image generation.
+   * @minimum 128
+   * @maximum 4096
+   * @default 4096
+   * @type integer | undefined
+   */
+  tile_height?: number
+  /**
+   * @description
+   *             Number of images to generate in one request. Note that the higher the batch size,
+   *             the longer it will take to generate the images.
+   *
+   * @minimum 1
+   * @maximum 8
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
+  /**
+   * @description
+   *             The same seed and the same prompt given to the same version of Stable Diffusion
+   *             will output the same image every time.
+   *
+   */
+  seed?: number | null
+  /**
+   * @description URL or HuggingFace ID of the base model to generate the image.
+   * @example stabilityai/stable-diffusion-xl-base-1.0
+   * @example runwayml/stable-diffusion-v1-5
+   * @example SG161222/Realistic_Vision_V2.0
+   * @type string
+   */
+  model_name: string
+  /**
+   * @description Hugging Face ID or HTTPS URL of the image encoder; required when ip_adapter is non-empty. Choose an encoder compatible with the IP-Adapter weights. For h94/IP-Adapter SDXL weights, use h94/IP-Adapter with image_encoder_subfolder='sdxl_models/image_encoder'; for SD1.5 weights, use image_encoder_subfolder='models/image_encoder'.
+   */
+  image_encoder_path?: string | null
+  /**
+   * @description
+   *             The LoRAs to use for the image generation. You can use up to 10 LoRAs
+   *             and they will be merged together to generate the final image.
+   *
+   * @default []
+   * @type array | undefined
+   */
+  loras?: LoraWeight50418Daa[]
 }
 
 export type File81797344 = {
@@ -61538,23 +63681,7 @@ export type OutputFalAiLora = {
   debug_latents: File81797344 | null
 }
 
-export type EmbeddingDd53B60E = {
-  /**
-   * @description
-   *             The tokens to map the embedding weights to. Use these tokens in your
-   *             prompts. When omitted, tokens are generated as <s0>, <s1>, ... to
-   *             match the number of vectors in the embedding file.
-   *
-   */
-  tokens?: string[] | null
-  /**
-   * @description URL or the path to the embedding weights.
-   * @type string
-   */
-  path: string
-}
-
-export type IPAdapter4A8413Db = {
+export type IPAdapterBbfbec9D = {
   /**
    * @description
    *             The value to set the image projection shortcut to. For FaceID plus V1 models,
@@ -61566,19 +63693,31 @@ export type IPAdapter4A8413Db = {
    */
   image_projection_shortcut?: boolean
   /**
-   * @description URL or the path to the InsightFace model weights.
-   */
-  insight_face_model_path?: string | null
-  /**
    * @description
    *             The mask to use for the IP adapter. When using a mask, the ip-adapter image size and the mask size must be the same
    *
    */
   ip_adapter_mask_url?: string | null
   /**
+   * @description
+   *             The scale of the IP adapter weight. This is used to scale the IP adapter weight
+   *             before merging it with the base model.
+   *
+   */
+  scale_json?: object | null
+  /**
    * @description Subfolder in the model directory where the IP adapter weights are stored.
    */
   model_subfolder?: string | null
+  /**
+   * @description Name of the weight file.
+   */
+  weight_name?: string | null
+  /**
+   * @description URL or the path to the IP adapter weights.
+   * @type string
+   */
+  path: string
   /**
    * @description The factor to apply to the unconditional noising of the IP adapter.
    * @minimum 0
@@ -61598,48 +63737,31 @@ export type IPAdapter4A8413Db = {
    */
   scale?: number
   /**
-   * @description URL or the path to the IP adapter weights.
-   * @type string
-   */
-  path: string
-  /**
-   * @description
-   *             The scale of the IP adapter weight. This is used to scale the IP adapter weight
-   *             before merging it with the base model.
-   *
-   */
-  scale_json?: object | null
-  /**
    * @description URL of the image to be used as the IP adapter, or a list of up to 5 URLs.
    */
   ip_adapter_image_url: string | string[]
   /**
-   * @description Name of the weight file.
+   * @description The InsightFace model used to find the face in the image: `antelopev2` or `buffalo_l`.
    */
-  weight_name?: string | null
+  insight_face_model_path?: string | null
 }
 
-export type ControlNetEc0Ea791 = {
+export type ControlNetBf50D9Cf = {
   /**
-   * @description optional URL to the controlnet config.json file.
+   * @description The optional variant if a Hugging Face repo key is used.
    */
-  config_url?: string | null
+  variant?: string | null
   /**
    * @description
-   *             The mask to use for the controlnet. When using a mask, the control image size and the mask size must be the same and divisible by 32.
+   *             The index of the IP adapter to be applied to the controlnet. This is only needed for InstantID ControlNets.
    *
    */
-  mask_url?: string | null
+  ip_adapter_index?: number | null
   /**
    * @description URL of the image to be used as the control net.
    * @type string
    */
   image_url: string
-  /**
-   * @description URL or the path to the control net weights.
-   * @type string
-   */
-  path: string
   /**
    * @description
    *             The percentage of the image to start applying the controlnet in terms of the total timesteps.
@@ -61650,6 +63772,21 @@ export type ControlNetEc0Ea791 = {
    * @type number | undefined
    */
   start_percentage?: number
+  /**
+   * @description URL or the path to the control net weights.
+   * @type string
+   */
+  path: string
+  /**
+   * @description
+   *             The percentage of the image to end applying the controlnet in terms of the total timesteps.
+   *
+   * @minimum 0
+   * @maximum 1
+   * @default 1
+   * @type number | undefined
+   */
+  end_percentage?: number
   /**
    * @description
    *             The scale of the control net weight. This is used to scale the control net weight
@@ -61663,27 +63800,38 @@ export type ControlNetEc0Ea791 = {
   conditioning_scale?: number
   /**
    * @description
-   *             The percentage of the image to end applying the controlnet in terms of the total timesteps.
-   *
-   * @minimum 0
-   * @maximum 1
-   * @default 1
-   * @type number | undefined
-   */
-  end_percentage?: number
-  /**
-   * @description
-   *             The index of the IP adapter to be applied to the controlnet. This is only needed for InstantID ControlNets.
+   *             The mask to use for the controlnet. When using a mask, the control image size and the mask size must be the same and divisible by 32.
    *
    */
-  ip_adapter_index?: number | null
+  mask_url?: string | null
   /**
-   * @description The optional variant if a Hugging Face repo key is used.
+   * @description optional URL to the controlnet config.json file.
    */
-  variant?: string | null
+  config_url?: string | null
 }
 
-export type LoraWeight2Ecc1Ddd = {
+export type Embedding9Dd69E52 = {
+  /**
+   * @description URL or the path to the embedding weights.
+   * @type string
+   */
+  path: string
+  /**
+   * @description
+   *             The tokens to map the embedding weights to. Use these tokens in your
+   *             prompts. When omitted, tokens are generated as <s0>, <s1>, ... to
+   *             match the number of vectors in the embedding file.
+   *
+   */
+  tokens?: string[] | null
+}
+
+export type LoraWeight2C59B61B = {
+  /**
+   * @description URL or the path to the LoRA weights.
+   * @type string
+   */
+  path: string
   /**
    * @description
    *             The scale of the LoRA weight. This is used to scale the LoRA weight
@@ -61695,12 +63843,15 @@ export type LoraWeight2Ecc1Ddd = {
    * @type number | undefined
    */
   scale?: number
-  /**
-   * @description URL or the path to the LoRA weights.
-   * @type string
-   */
-  path: string
 }
+
+export const inputFalAiLoraImageToImagePredictionTypeEnum = {
+  v_prediction: 'v_prediction',
+  epsilon: 'epsilon',
+} as const
+
+export type InputFalAiLoraImageToImagePredictionTypeEnumKey =
+  (typeof inputFalAiLoraImageToImagePredictionTypeEnum)[keyof typeof inputFalAiLoraImageToImagePredictionTypeEnum]
 
 export const inputFalAiLoraImageToImageImageFormatEnum = {
   jpeg: 'jpeg',
@@ -61727,15 +63878,124 @@ export const inputFalAiLoraImageToImageScheduler = {
 export type InputFalAiLoraImageToImageSchedulerKey =
   (typeof inputFalAiLoraImageToImageScheduler)[keyof typeof inputFalAiLoraImageToImageScheduler]
 
-export const inputFalAiLoraImageToImagePredictionTypeEnum = {
-  v_prediction: 'v_prediction',
-  epsilon: 'epsilon',
-} as const
-
-export type InputFalAiLoraImageToImagePredictionTypeEnumKey =
-  (typeof inputFalAiLoraImageToImagePredictionTypeEnum)[keyof typeof inputFalAiLoraImageToImagePredictionTypeEnum]
-
 export type InputFalAiLoraImageToImage = {
+  /**
+   * @description
+   *             Skips part of the image generation process, leading to slightly different results.
+   *             This means the image renders faster, too.
+   *
+   * @minimum 0
+   * @maximum 2
+   * @default 0
+   * @type integer | undefined
+   */
+  clip_skip?: number
+  /**
+   * @description IP adapters for image generation (up to 5). A non-empty list requires image_encoder_path.
+   * @default []
+   * @type array | undefined
+   */
+  ip_adapter?: IPAdapterBbfbec9D[]
+  /**
+   * @description
+   *             If set to true, the controlnet will be applied to only the conditional predictions.
+   *
+   * @default false
+   * @type boolean | undefined
+   */
+  controlnet_guess_mode?: boolean
+  /**
+   * @description The variant of the model to use for huggingface models, e.g. 'fp16'.
+   */
+  variant?: string | null
+  /**
+   * @description
+   *             The control nets to use for the image generation. You can use up to 5 control nets
+   *             and they will be applied to the image at the specified timesteps.
+   *
+   * @default []
+   * @type array | undefined
+   */
+  controlnets?: ControlNetBf50D9Cf[]
+  /**
+   * @description
+   *             Optionally override the sigmas to use for the denoising process. Only works with schedulers which support the `sigmas` argument in their `set_sigmas` method.
+   *             Defaults to not overriding, in which case the scheduler automatically sets the sigmas based on the `num_inference_steps` parameter.
+   *             If set to a custom sigma schedule, the `num_inference_steps` parameter will be ignored. Cannot be set if `timesteps` is set.
+   *
+   * @default {"method":"default","array":[]}
+   * @type object | undefined
+   */
+  sigmas?: SigmasInput
+  /**
+   * @description The prompt to use for generating the image. Be as descriptive as possible for best results.
+   * @example Photo of a european medieval 40 year old queen, silver hair, highly detailed face, detailed eyes, head shot, intricate crown, age spots, wrinkles
+   * @example Photo of a classic red mustang car parked in las vegas strip at night
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description
+   *             The weight name of the image encoder model to use for the image generation.
+   *
+   * @default pytorch_model.bin
+   * @example pytorch_model.bin
+   */
+  image_encoder_weight_name?: string | null
+  /**
+   * @description
+   *             The embeddings to use for the image generation. Only a single embedding is supported at the moment.
+   *             The embeddings will be used to map the tokens in the prompt to the embedding weights.
+   *
+   * @default []
+   * @type array | undefined
+   */
+  embeddings?: Embedding9Dd69E52[]
+  /**
+   * @description The stride of the tiles to be used for the image generation.
+   * @minimum 64
+   * @maximum 2048
+   * @default 2048
+   * @type integer | undefined
+   */
+  tile_stride_height?: number
+  /**
+   * @description
+   *             Optionally override the timesteps to use for the denoising process. Only works with schedulers which support the `timesteps` argument in their `set_timesteps` method.
+   *             Defaults to not overriding, in which case the scheduler automatically sets the timesteps based on the `num_inference_steps` parameter.
+   *             If set to a custom timestep schedule, the `num_inference_steps` parameter will be ignored. Cannot be set if `sigmas` is set.
+   *
+   * @default {"method":"default","array":[]}
+   * @type object | undefined
+   */
+  timesteps?: TimestepsInput
+  /**
+   * @description If set to true, the latents will be saved for debugging.
+   * @default false
+   * @type boolean | undefined
+   */
+  debug_latents?: boolean
+  /**
+   * @description If set to true, the latents will be saved for debugging per pass.
+   * @default false
+   * @type boolean | undefined
+   */
+  debug_per_pass_latents?: boolean
+  /**
+   * @description
+   *             The type of prediction to use for the image generation.
+   *             The `epsilon` is the default.
+   *
+   * @default 'epsilon'
+   * @type string | undefined
+   */
+  prediction_type?: InputFalAiLoraImageToImagePredictionTypeEnumKey
+  /**
+   * @description If set to true, the safety checker will be enabled.
+   * @default false
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
   /**
    * @description
    *             The negative prompt to use.Use it to address details that you don't want
@@ -61748,53 +64008,11 @@ export type InputFalAiLoraImageToImage = {
    */
   negative_prompt?: string
   /**
-   * @description The size of the tiles to be used for the image generation.
-   * @minimum 128
-   * @maximum 4096
-   * @default 4096
-   * @type integer | undefined
-   */
-  tile_height?: number
-  /**
    * @description
-   *             Optionally override the timesteps to use for the denoising process. Only works with schedulers which support the `timesteps` argument in their `set_timesteps` method.
-   *             Defaults to not overriding, in which case the scheduler automatically sets the timesteps based on the `num_inference_steps` parameter.
-   *             If set to a custom timestep schedule, the `num_inference_steps` parameter will be ignored. Cannot be set if `sigmas` is set.
-   *
-   * @default {"method":"default","array":[]}
-   * @type object | undefined
-   */
-  timesteps?: TimestepsInput
-  /**
-   * @description URL or HuggingFace ID of the custom U-Net model to use for the image generation.
-   */
-  unet_name?: string | null
-  /**
-   * @description
-   *             The weight name of the image encoder model to use for the image generation.
-   *
-   * @default pytorch_model.bin
-   * @example pytorch_model.bin
-   */
-  image_encoder_weight_name?: string | null
-  /**
-   * @description
-   *             The URL of the IC Light model background image to use for the image generation.
-   *             Make sure to use a background compatible with the model.
+   *             The URL of the IC Light model to use for the image generation.
    *
    */
-  ic_light_model_background_image_url?: string | null
-  /**
-   * @description
-   *             Number of images to generate in one request. Note that the higher the batch size,
-   *             the longer it will take to generate the images.
-   *
-   * @minimum 1
-   * @maximum 8
-   * @default 1
-   * @type integer | undefined
-   */
-  num_images?: number
+  ic_light_model_url?: string | null
   /**
    * @description The size of the tiles to be used for the image generation.
    * @minimum 128
@@ -61811,70 +64029,46 @@ export type InputFalAiLoraImageToImage = {
    */
   image_format?: InputFalAiLoraImageToImageImageFormatEnumKey
   /**
-   * @description The variant of the model to use for huggingface models, e.g. 'fp16'.
-   */
-  variant?: string | null
-  /**
-   * @description
-   *             The URL of the IC Light model to use for the image generation.
-   *
-   */
-  ic_light_model_url?: string | null
-  /**
-   * @description URL or HuggingFace ID of the base model to generate the image.
-   * @example stabilityai/stable-diffusion-xl-base-1.0
-   * @example runwayml/stable-diffusion-v1-5
-   * @example SG161222/Realistic_Vision_V2.0
-   * @type string
-   */
-  model_name: string
-  /**
-   * @description
-   *             Increasing the amount of steps tells Stable Diffusion that it should take more steps
-   *             to generate your final result which can increase the amount of detail in your image.
-   *
-   * @minimum 1
-   * @maximum 150
-   * @default 30
-   * @type integer | undefined
-   */
-  num_inference_steps?: number
-  /**
-   * @description
-   *             The embeddings to use for the image generation. Only a single embedding is supported at the moment.
-   *             The embeddings will be used to map the tokens in the prompt to the embedding weights.
-   *
-   * @default []
-   * @type array | undefined
-   */
-  embeddings?: EmbeddingDd53B60E[]
-  /**
-   * @description If set to true, the latents will be saved for debugging.
-   * @default false
-   * @type boolean | undefined
-   */
-  debug_latents?: boolean
-  /**
-   * @description Scheduler / sampler to use for the image denoising process.
-   */
-  scheduler?: InputFalAiLoraImageToImageSchedulerKey | null
-  /**
-   * @description The amount of noise to add to noise image for image. Only used if the image_url is provided. 1.0 is complete noise and values near 0 are minimal noise.
+   * @description The eta value to be used for the image generation.
+   * @minimum 0
    * @maximum 1
-   * @default 0.5
+   * @default 0
    * @type number | undefined
    */
-  noise_strength?: number
-  /**
-   * @description IP adapters for image generation (up to 5). A non-empty list requires image_encoder_path.
-   * @default []
-   * @type array | undefined
-   */
-  ip_adapter?: IPAdapter4A8413Db[]
+  eta?: number
   /**
    * @description URL of image to use for image to image/inpainting.
    */
   image_url?: string | null
+  /**
+   * @description
+   *             The URL of the IC Light model background image to use for the image generation.
+   *             Make sure to use a background compatible with the model.
+   *
+   */
+  ic_light_model_background_image_url?: string | null
+  /**
+   * @description
+   *             If set to true, the prompt weighting syntax will be used.
+   *             Additionally, this will lift the 77 token limit by averaging embeddings.
+   *
+   * @default false
+   * @example true
+   * @type boolean | undefined
+   */
+  prompt_weighting?: boolean
+  /**
+   * @description The stride of the tiles to be used for the image generation.
+   * @minimum 64
+   * @maximum 2048
+   * @default 2048
+   * @type integer | undefined
+   */
+  tile_stride_width?: number
+  /**
+   * @description Scheduler / sampler to use for the image denoising process.
+   */
+  scheduler?: InputFalAiLoraImageToImageSchedulerKey | null
   /**
    * @description
    *             The URL of the IC Light model image to use for the image generation.
@@ -61882,14 +64076,12 @@ export type InputFalAiLoraImageToImage = {
    */
   ic_light_image_url?: string | null
   /**
-   * @description
-   *             The control nets to use for the image generation. You can use up to 5 control nets
-   *             and they will be applied to the image at the specified timesteps.
-   *
-   * @default []
-   * @type array | undefined
+   * @description The amount of noise to add to noise image for image. Only used if the image_url is provided. 1.0 is complete noise and values near 0 are minimal noise.
+   * @maximum 1
+   * @default 0.5
+   * @type number | undefined
    */
-  controlnets?: ControlNetEc0Ea791[]
+  noise_strength?: number
   /**
    * @description
    *             The CFG (Classifier Free Guidance) scale is a measure of how close you want
@@ -61902,21 +64094,9 @@ export type InputFalAiLoraImageToImage = {
    */
   guidance_scale?: number
   /**
-   * @description
-   *             The same seed and the same prompt given to the same version of Stable Diffusion
-   *             will output the same image every time.
-   *
+   * @description URL or HuggingFace ID of the custom U-Net model to use for the image generation.
    */
-  seed?: number | null
-  /**
-   * @description
-   *             The LoRAs to use for the image generation. You can use up to 10 LoRAs
-   *             and they will be merged together to generate the final image.
-   *
-   * @default []
-   * @type array | undefined
-   */
-  loras?: LoraWeight2Ecc1Ddd[]
+  unet_name?: string | null
   /**
    * @description
    *             Whether to set the rescale_betas_snr_zero option or not for the sampler
@@ -61926,104 +64106,67 @@ export type InputFalAiLoraImageToImage = {
    */
   rescale_betas_snr_zero?: boolean
   /**
-   * @description The stride of the tiles to be used for the image generation.
-   * @minimum 64
-   * @maximum 2048
-   * @default 2048
+   * @description
+   *             Increasing the amount of steps tells Stable Diffusion that it should take more steps
+   *             to generate your final result which can increase the amount of detail in your image.
+   *
+   * @minimum 1
+   * @maximum 150
+   * @default 30
    * @type integer | undefined
    */
-  tile_stride_height?: number
+  num_inference_steps?: number
   /**
    * @description Subfolder containing the image encoder weights in image_encoder_path.
    */
   image_encoder_subfolder?: string | null
   /**
-   * @description If set to true, the safety checker will be enabled.
-   * @default false
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
-  /**
-   * @description
-   *             If set to true, the prompt weighting syntax will be used.
-   *             Additionally, this will lift the 77 token limit by averaging embeddings.
-   *
-   * @default false
-   * @example true
-   * @type boolean | undefined
-   */
-  prompt_weighting?: boolean
-  /**
-   * @description The prompt to use for generating the image. Be as descriptive as possible for best results.
-   * @example Photo of a european medieval 40 year old queen, silver hair, highly detailed face, detailed eyes, head shot, intricate crown, age spots, wrinkles
-   * @example Photo of a classic red mustang car parked in las vegas strip at night
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description
-   *             If set to true, the controlnet will be applied to only the conditional predictions.
-   *
-   * @default false
-   * @type boolean | undefined
-   */
-  controlnet_guess_mode?: boolean
-  /**
-   * @description The stride of the tiles to be used for the image generation.
-   * @minimum 64
-   * @maximum 2048
-   * @default 2048
+   * @description The size of the tiles to be used for the image generation.
+   * @minimum 128
+   * @maximum 4096
+   * @default 4096
    * @type integer | undefined
    */
-  tile_stride_width?: number
+  tile_height?: number
   /**
-   * @description The eta value to be used for the image generation.
-   * @minimum 0
-   * @maximum 1
-   * @default 0
-   * @type number | undefined
+   * @description
+   *             Number of images to generate in one request. Note that the higher the batch size,
+   *             the longer it will take to generate the images.
+   *
+   * @minimum 1
+   * @maximum 8
+   * @default 1
+   * @type integer | undefined
    */
-  eta?: number
+  num_images?: number
+  /**
+   * @description
+   *             The same seed and the same prompt given to the same version of Stable Diffusion
+   *             will output the same image every time.
+   *
+   */
+  seed?: number | null
+  /**
+   * @description URL or HuggingFace ID of the base model to generate the image.
+   * @example stabilityai/stable-diffusion-xl-base-1.0
+   * @example runwayml/stable-diffusion-v1-5
+   * @example SG161222/Realistic_Vision_V2.0
+   * @type string
+   */
+  model_name: string
   /**
    * @description Hugging Face ID or HTTPS URL of the image encoder; required when ip_adapter is non-empty. Choose an encoder compatible with the IP-Adapter weights. For h94/IP-Adapter SDXL weights, use h94/IP-Adapter with image_encoder_subfolder='sdxl_models/image_encoder'; for SD1.5 weights, use image_encoder_subfolder='models/image_encoder'.
    */
   image_encoder_path?: string | null
   /**
    * @description
-   *             The type of prediction to use for the image generation.
-   *             The `epsilon` is the default.
+   *             The LoRAs to use for the image generation. You can use up to 10 LoRAs
+   *             and they will be merged together to generate the final image.
    *
-   * @default 'epsilon'
-   * @type string | undefined
+   * @default []
+   * @type array | undefined
    */
-  prediction_type?: InputFalAiLoraImageToImagePredictionTypeEnumKey
-  /**
-   * @description
-   *             Skips part of the image generation process, leading to slightly different results.
-   *             This means the image renders faster, too.
-   *
-   * @minimum 0
-   * @maximum 2
-   * @default 0
-   * @type integer | undefined
-   */
-  clip_skip?: number
-  /**
-   * @description
-   *             Optionally override the sigmas to use for the denoising process. Only works with schedulers which support the `sigmas` argument in their `set_sigmas` method.
-   *             Defaults to not overriding, in which case the scheduler automatically sets the sigmas based on the `num_inference_steps` parameter.
-   *             If set to a custom sigma schedule, the `num_inference_steps` parameter will be ignored. Cannot be set if `timesteps` is set.
-   *
-   * @default {"method":"default","array":[]}
-   * @type object | undefined
-   */
-  sigmas?: SigmasInput
-  /**
-   * @description If set to true, the latents will be saved for debugging per pass.
-   * @default false
-   * @type boolean | undefined
-   */
-  debug_per_pass_latents?: boolean
+  loras?: LoraWeight2C59B61B[]
 }
 
 export type File9A935D8E = {
@@ -62115,23 +64258,7 @@ export type OutputFalAiLoraImageToImage = {
   debug_latents: File9A935D8E | null
 }
 
-export type EmbeddingF10F3C42 = {
-  /**
-   * @description
-   *             The tokens to map the embedding weights to. Use these tokens in your
-   *             prompts. When omitted, tokens are generated as <s0>, <s1>, ... to
-   *             match the number of vectors in the embedding file.
-   *
-   */
-  tokens?: string[] | null
-  /**
-   * @description URL or the path to the embedding weights.
-   * @type string
-   */
-  path: string
-}
-
-export type IPAdapter54883611 = {
+export type IPAdapterF00A9Ea3 = {
   /**
    * @description
    *             The value to set the image projection shortcut to. For FaceID plus V1 models,
@@ -62143,19 +64270,31 @@ export type IPAdapter54883611 = {
    */
   image_projection_shortcut?: boolean
   /**
-   * @description URL or the path to the InsightFace model weights.
-   */
-  insight_face_model_path?: string | null
-  /**
    * @description
    *             The mask to use for the IP adapter. When using a mask, the ip-adapter image size and the mask size must be the same
    *
    */
   ip_adapter_mask_url?: string | null
   /**
+   * @description
+   *             The scale of the IP adapter weight. This is used to scale the IP adapter weight
+   *             before merging it with the base model.
+   *
+   */
+  scale_json?: object | null
+  /**
    * @description Subfolder in the model directory where the IP adapter weights are stored.
    */
   model_subfolder?: string | null
+  /**
+   * @description Name of the weight file.
+   */
+  weight_name?: string | null
+  /**
+   * @description URL or the path to the IP adapter weights.
+   * @type string
+   */
+  path: string
   /**
    * @description The factor to apply to the unconditional noising of the IP adapter.
    * @minimum 0
@@ -62175,48 +64314,31 @@ export type IPAdapter54883611 = {
    */
   scale?: number
   /**
-   * @description URL or the path to the IP adapter weights.
-   * @type string
-   */
-  path: string
-  /**
-   * @description
-   *             The scale of the IP adapter weight. This is used to scale the IP adapter weight
-   *             before merging it with the base model.
-   *
-   */
-  scale_json?: object | null
-  /**
    * @description URL of the image to be used as the IP adapter, or a list of up to 5 URLs.
    */
   ip_adapter_image_url: string | string[]
   /**
-   * @description Name of the weight file.
+   * @description The InsightFace model used to find the face in the image: `antelopev2` or `buffalo_l`.
    */
-  weight_name?: string | null
+  insight_face_model_path?: string | null
 }
 
-export type ControlNet602B4D87 = {
+export type ControlNetD1825905 = {
   /**
-   * @description optional URL to the controlnet config.json file.
+   * @description The optional variant if a Hugging Face repo key is used.
    */
-  config_url?: string | null
+  variant?: string | null
   /**
    * @description
-   *             The mask to use for the controlnet. When using a mask, the control image size and the mask size must be the same and divisible by 32.
+   *             The index of the IP adapter to be applied to the controlnet. This is only needed for InstantID ControlNets.
    *
    */
-  mask_url?: string | null
+  ip_adapter_index?: number | null
   /**
    * @description URL of the image to be used as the control net.
    * @type string
    */
   image_url: string
-  /**
-   * @description URL or the path to the control net weights.
-   * @type string
-   */
-  path: string
   /**
    * @description
    *             The percentage of the image to start applying the controlnet in terms of the total timesteps.
@@ -62227,6 +64349,21 @@ export type ControlNet602B4D87 = {
    * @type number | undefined
    */
   start_percentage?: number
+  /**
+   * @description URL or the path to the control net weights.
+   * @type string
+   */
+  path: string
+  /**
+   * @description
+   *             The percentage of the image to end applying the controlnet in terms of the total timesteps.
+   *
+   * @minimum 0
+   * @maximum 1
+   * @default 1
+   * @type number | undefined
+   */
+  end_percentage?: number
   /**
    * @description
    *             The scale of the control net weight. This is used to scale the control net weight
@@ -62240,27 +64377,38 @@ export type ControlNet602B4D87 = {
   conditioning_scale?: number
   /**
    * @description
-   *             The percentage of the image to end applying the controlnet in terms of the total timesteps.
-   *
-   * @minimum 0
-   * @maximum 1
-   * @default 1
-   * @type number | undefined
-   */
-  end_percentage?: number
-  /**
-   * @description
-   *             The index of the IP adapter to be applied to the controlnet. This is only needed for InstantID ControlNets.
+   *             The mask to use for the controlnet. When using a mask, the control image size and the mask size must be the same and divisible by 32.
    *
    */
-  ip_adapter_index?: number | null
+  mask_url?: string | null
   /**
-   * @description The optional variant if a Hugging Face repo key is used.
+   * @description optional URL to the controlnet config.json file.
    */
-  variant?: string | null
+  config_url?: string | null
 }
 
-export type LoraWeight0Ee534E3 = {
+export type Embedding62Ef6Ac6 = {
+  /**
+   * @description URL or the path to the embedding weights.
+   * @type string
+   */
+  path: string
+  /**
+   * @description
+   *             The tokens to map the embedding weights to. Use these tokens in your
+   *             prompts. When omitted, tokens are generated as <s0>, <s1>, ... to
+   *             match the number of vectors in the embedding file.
+   *
+   */
+  tokens?: string[] | null
+}
+
+export type LoraWeightDf725951 = {
+  /**
+   * @description URL or the path to the LoRA weights.
+   * @type string
+   */
+  path: string
   /**
    * @description
    *             The scale of the LoRA weight. This is used to scale the LoRA weight
@@ -62272,12 +64420,15 @@ export type LoraWeight0Ee534E3 = {
    * @type number | undefined
    */
   scale?: number
-  /**
-   * @description URL or the path to the LoRA weights.
-   * @type string
-   */
-  path: string
 }
+
+export const inputFalAiLoraInpaintPredictionTypeEnum = {
+  v_prediction: 'v_prediction',
+  epsilon: 'epsilon',
+} as const
+
+export type InputFalAiLoraInpaintPredictionTypeEnumKey =
+  (typeof inputFalAiLoraInpaintPredictionTypeEnum)[keyof typeof inputFalAiLoraInpaintPredictionTypeEnum]
 
 export const inputFalAiLoraInpaintImageFormatEnum = {
   jpeg: 'jpeg',
@@ -62304,15 +64455,128 @@ export const inputFalAiLoraInpaintScheduler = {
 export type InputFalAiLoraInpaintSchedulerKey =
   (typeof inputFalAiLoraInpaintScheduler)[keyof typeof inputFalAiLoraInpaintScheduler]
 
-export const inputFalAiLoraInpaintPredictionTypeEnum = {
-  v_prediction: 'v_prediction',
-  epsilon: 'epsilon',
-} as const
-
-export type InputFalAiLoraInpaintPredictionTypeEnumKey =
-  (typeof inputFalAiLoraInpaintPredictionTypeEnum)[keyof typeof inputFalAiLoraInpaintPredictionTypeEnum]
-
 export type InputFalAiLoraInpaint = {
+  /**
+   * @description
+   *             Skips part of the image generation process, leading to slightly different results.
+   *             This means the image renders faster, too.
+   *
+   * @minimum 0
+   * @maximum 2
+   * @default 0
+   * @type integer | undefined
+   */
+  clip_skip?: number
+  /**
+   * @description IP adapters for image generation (up to 5). A non-empty list requires image_encoder_path.
+   * @default []
+   * @type array | undefined
+   */
+  ip_adapter?: IPAdapterF00A9Ea3[]
+  /**
+   * @description
+   *             If set to true, the controlnet will be applied to only the conditional predictions.
+   *
+   * @default false
+   * @type boolean | undefined
+   */
+  controlnet_guess_mode?: boolean
+  /**
+   * @description The variant of the model to use for huggingface models, e.g. 'fp16'.
+   */
+  variant?: string | null
+  /**
+   * @description
+   *             The control nets to use for the image generation. You can use up to 5 control nets
+   *             and they will be applied to the image at the specified timesteps.
+   *
+   * @default []
+   * @type array | undefined
+   */
+  controlnets?: ControlNetD1825905[]
+  /**
+   * @description
+   *             Optionally override the sigmas to use for the denoising process. Only works with schedulers which support the `sigmas` argument in their `set_sigmas` method.
+   *             Defaults to not overriding, in which case the scheduler automatically sets the sigmas based on the `num_inference_steps` parameter.
+   *             If set to a custom sigma schedule, the `num_inference_steps` parameter will be ignored. Cannot be set if `timesteps` is set.
+   *
+   * @default {"method":"default","array":[]}
+   * @type object | undefined
+   */
+  sigmas?: SigmasInput
+  /**
+   * @description The prompt to use for generating the image. Be as descriptive as possible for best results.
+   * @example Photo of a european medieval 40 year old queen, silver hair, highly detailed face, detailed eyes, head shot, intricate crown, age spots, wrinkles
+   * @example Photo of a classic red mustang car parked in las vegas strip at night
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description
+   *             The weight name of the image encoder model to use for the image generation.
+   *
+   * @default pytorch_model.bin
+   * @example pytorch_model.bin
+   */
+  image_encoder_weight_name?: string | null
+  /**
+   * @description URL of black-and-white image to use as mask during inpainting.
+   */
+  mask_url?: string | null
+  /**
+   * @description
+   *             The embeddings to use for the image generation. Only a single embedding is supported at the moment.
+   *             The embeddings will be used to map the tokens in the prompt to the embedding weights.
+   *
+   * @default []
+   * @type array | undefined
+   */
+  embeddings?: Embedding62Ef6Ac6[]
+  /**
+   * @description The stride of the tiles to be used for the image generation.
+   * @minimum 64
+   * @maximum 2048
+   * @default 2048
+   * @type integer | undefined
+   */
+  tile_stride_height?: number
+  /**
+   * @description
+   *             Optionally override the timesteps to use for the denoising process. Only works with schedulers which support the `timesteps` argument in their `set_timesteps` method.
+   *             Defaults to not overriding, in which case the scheduler automatically sets the timesteps based on the `num_inference_steps` parameter.
+   *             If set to a custom timestep schedule, the `num_inference_steps` parameter will be ignored. Cannot be set if `sigmas` is set.
+   *
+   * @default {"method":"default","array":[]}
+   * @type object | undefined
+   */
+  timesteps?: TimestepsInput
+  /**
+   * @description If set to true, the latents will be saved for debugging.
+   * @default false
+   * @type boolean | undefined
+   */
+  debug_latents?: boolean
+  /**
+   * @description If set to true, the latents will be saved for debugging per pass.
+   * @default false
+   * @type boolean | undefined
+   */
+  debug_per_pass_latents?: boolean
+  /**
+   * @description
+   *             The type of prediction to use for the image generation.
+   *             The `epsilon` is the default.
+   *
+   * @default 'epsilon'
+   * @type string | undefined
+   */
+  prediction_type?: InputFalAiLoraInpaintPredictionTypeEnumKey
+  /**
+   * @description If set to true, the safety checker will be enabled.
+   * @default false
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
   /**
    * @description
    *             The negative prompt to use.Use it to address details that you don't want
@@ -62325,53 +64589,11 @@ export type InputFalAiLoraInpaint = {
    */
   negative_prompt?: string
   /**
-   * @description The size of the tiles to be used for the image generation.
-   * @minimum 128
-   * @maximum 4096
-   * @default 4096
-   * @type integer | undefined
-   */
-  tile_height?: number
-  /**
    * @description
-   *             Optionally override the timesteps to use for the denoising process. Only works with schedulers which support the `timesteps` argument in their `set_timesteps` method.
-   *             Defaults to not overriding, in which case the scheduler automatically sets the timesteps based on the `num_inference_steps` parameter.
-   *             If set to a custom timestep schedule, the `num_inference_steps` parameter will be ignored. Cannot be set if `sigmas` is set.
-   *
-   * @default {"method":"default","array":[]}
-   * @type object | undefined
-   */
-  timesteps?: TimestepsInput
-  /**
-   * @description URL or HuggingFace ID of the custom U-Net model to use for the image generation.
-   */
-  unet_name?: string | null
-  /**
-   * @description
-   *             The weight name of the image encoder model to use for the image generation.
-   *
-   * @default pytorch_model.bin
-   * @example pytorch_model.bin
-   */
-  image_encoder_weight_name?: string | null
-  /**
-   * @description
-   *             The URL of the IC Light model background image to use for the image generation.
-   *             Make sure to use a background compatible with the model.
+   *             The URL of the IC Light model to use for the image generation.
    *
    */
-  ic_light_model_background_image_url?: string | null
-  /**
-   * @description
-   *             Number of images to generate in one request. Note that the higher the batch size,
-   *             the longer it will take to generate the images.
-   *
-   * @minimum 1
-   * @maximum 8
-   * @default 1
-   * @type integer | undefined
-   */
-  num_images?: number
+  ic_light_model_url?: string | null
   /**
    * @description The size of the tiles to be used for the image generation.
    * @minimum 128
@@ -62388,70 +64610,46 @@ export type InputFalAiLoraInpaint = {
    */
   image_format?: InputFalAiLoraInpaintImageFormatEnumKey
   /**
-   * @description The variant of the model to use for huggingface models, e.g. 'fp16'.
-   */
-  variant?: string | null
-  /**
-   * @description
-   *             The URL of the IC Light model to use for the image generation.
-   *
-   */
-  ic_light_model_url?: string | null
-  /**
-   * @description URL or HuggingFace ID of the base model to generate the image.
-   * @example stabilityai/stable-diffusion-xl-base-1.0
-   * @example runwayml/stable-diffusion-v1-5
-   * @example SG161222/Realistic_Vision_V2.0
-   * @type string
-   */
-  model_name: string
-  /**
-   * @description
-   *             Increasing the amount of steps tells Stable Diffusion that it should take more steps
-   *             to generate your final result which can increase the amount of detail in your image.
-   *
-   * @minimum 1
-   * @maximum 150
-   * @default 30
-   * @type integer | undefined
-   */
-  num_inference_steps?: number
-  /**
-   * @description
-   *             The embeddings to use for the image generation. Only a single embedding is supported at the moment.
-   *             The embeddings will be used to map the tokens in the prompt to the embedding weights.
-   *
-   * @default []
-   * @type array | undefined
-   */
-  embeddings?: EmbeddingF10F3C42[]
-  /**
-   * @description If set to true, the latents will be saved for debugging.
-   * @default false
-   * @type boolean | undefined
-   */
-  debug_latents?: boolean
-  /**
-   * @description Scheduler / sampler to use for the image denoising process.
-   */
-  scheduler?: InputFalAiLoraInpaintSchedulerKey | null
-  /**
-   * @description The amount of noise to add to noise image for image. Only used if the image_url is provided. 1.0 is complete noise and values near 0 are minimal noise.
+   * @description The eta value to be used for the image generation.
+   * @minimum 0
    * @maximum 1
-   * @default 0.5
+   * @default 0
    * @type number | undefined
    */
-  noise_strength?: number
-  /**
-   * @description IP adapters for image generation (up to 5). A non-empty list requires image_encoder_path.
-   * @default []
-   * @type array | undefined
-   */
-  ip_adapter?: IPAdapter54883611[]
+  eta?: number
   /**
    * @description URL of image to use for image to image/inpainting.
    */
   image_url?: string | null
+  /**
+   * @description
+   *             The URL of the IC Light model background image to use for the image generation.
+   *             Make sure to use a background compatible with the model.
+   *
+   */
+  ic_light_model_background_image_url?: string | null
+  /**
+   * @description
+   *             If set to true, the prompt weighting syntax will be used.
+   *             Additionally, this will lift the 77 token limit by averaging embeddings.
+   *
+   * @default false
+   * @example true
+   * @type boolean | undefined
+   */
+  prompt_weighting?: boolean
+  /**
+   * @description The stride of the tiles to be used for the image generation.
+   * @minimum 64
+   * @maximum 2048
+   * @default 2048
+   * @type integer | undefined
+   */
+  tile_stride_width?: number
+  /**
+   * @description Scheduler / sampler to use for the image denoising process.
+   */
+  scheduler?: InputFalAiLoraInpaintSchedulerKey | null
   /**
    * @description
    *             The URL of the IC Light model image to use for the image generation.
@@ -62459,14 +64657,12 @@ export type InputFalAiLoraInpaint = {
    */
   ic_light_image_url?: string | null
   /**
-   * @description
-   *             The control nets to use for the image generation. You can use up to 5 control nets
-   *             and they will be applied to the image at the specified timesteps.
-   *
-   * @default []
-   * @type array | undefined
+   * @description The amount of noise to add to noise image for image. Only used if the image_url is provided. 1.0 is complete noise and values near 0 are minimal noise.
+   * @maximum 1
+   * @default 0.5
+   * @type number | undefined
    */
-  controlnets?: ControlNet602B4D87[]
+  noise_strength?: number
   /**
    * @description
    *             The CFG (Classifier Free Guidance) scale is a measure of how close you want
@@ -62479,21 +64675,9 @@ export type InputFalAiLoraInpaint = {
    */
   guidance_scale?: number
   /**
-   * @description
-   *             The same seed and the same prompt given to the same version of Stable Diffusion
-   *             will output the same image every time.
-   *
+   * @description URL or HuggingFace ID of the custom U-Net model to use for the image generation.
    */
-  seed?: number | null
-  /**
-   * @description
-   *             The LoRAs to use for the image generation. You can use up to 10 LoRAs
-   *             and they will be merged together to generate the final image.
-   *
-   * @default []
-   * @type array | undefined
-   */
-  loras?: LoraWeight0Ee534E3[]
+  unet_name?: string | null
   /**
    * @description
    *             Whether to set the rescale_betas_snr_zero option or not for the sampler
@@ -62503,108 +64687,67 @@ export type InputFalAiLoraInpaint = {
    */
   rescale_betas_snr_zero?: boolean
   /**
-   * @description The stride of the tiles to be used for the image generation.
-   * @minimum 64
-   * @maximum 2048
-   * @default 2048
+   * @description
+   *             Increasing the amount of steps tells Stable Diffusion that it should take more steps
+   *             to generate your final result which can increase the amount of detail in your image.
+   *
+   * @minimum 1
+   * @maximum 150
+   * @default 30
    * @type integer | undefined
    */
-  tile_stride_height?: number
+  num_inference_steps?: number
   /**
    * @description Subfolder containing the image encoder weights in image_encoder_path.
    */
   image_encoder_subfolder?: string | null
   /**
-   * @description If set to true, the safety checker will be enabled.
-   * @default false
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
-  /**
-   * @description
-   *             If set to true, the prompt weighting syntax will be used.
-   *             Additionally, this will lift the 77 token limit by averaging embeddings.
-   *
-   * @default false
-   * @example true
-   * @type boolean | undefined
-   */
-  prompt_weighting?: boolean
-  /**
-   * @description The prompt to use for generating the image. Be as descriptive as possible for best results.
-   * @example Photo of a european medieval 40 year old queen, silver hair, highly detailed face, detailed eyes, head shot, intricate crown, age spots, wrinkles
-   * @example Photo of a classic red mustang car parked in las vegas strip at night
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description
-   *             If set to true, the controlnet will be applied to only the conditional predictions.
-   *
-   * @default false
-   * @type boolean | undefined
-   */
-  controlnet_guess_mode?: boolean
-  /**
-   * @description The stride of the tiles to be used for the image generation.
-   * @minimum 64
-   * @maximum 2048
-   * @default 2048
+   * @description The size of the tiles to be used for the image generation.
+   * @minimum 128
+   * @maximum 4096
+   * @default 4096
    * @type integer | undefined
    */
-  tile_stride_width?: number
+  tile_height?: number
   /**
-   * @description The eta value to be used for the image generation.
-   * @minimum 0
-   * @maximum 1
-   * @default 0
-   * @type number | undefined
+   * @description
+   *             Number of images to generate in one request. Note that the higher the batch size,
+   *             the longer it will take to generate the images.
+   *
+   * @minimum 1
+   * @maximum 8
+   * @default 1
+   * @type integer | undefined
    */
-  eta?: number
+  num_images?: number
   /**
-   * @description URL of black-and-white image to use as mask during inpainting.
+   * @description
+   *             The same seed and the same prompt given to the same version of Stable Diffusion
+   *             will output the same image every time.
+   *
    */
-  mask_url?: string | null
+  seed?: number | null
+  /**
+   * @description URL or HuggingFace ID of the base model to generate the image.
+   * @example stabilityai/stable-diffusion-xl-base-1.0
+   * @example runwayml/stable-diffusion-v1-5
+   * @example SG161222/Realistic_Vision_V2.0
+   * @type string
+   */
+  model_name: string
   /**
    * @description Hugging Face ID or HTTPS URL of the image encoder; required when ip_adapter is non-empty. Choose an encoder compatible with the IP-Adapter weights. For h94/IP-Adapter SDXL weights, use h94/IP-Adapter with image_encoder_subfolder='sdxl_models/image_encoder'; for SD1.5 weights, use image_encoder_subfolder='models/image_encoder'.
    */
   image_encoder_path?: string | null
   /**
    * @description
-   *             The type of prediction to use for the image generation.
-   *             The `epsilon` is the default.
+   *             The LoRAs to use for the image generation. You can use up to 10 LoRAs
+   *             and they will be merged together to generate the final image.
    *
-   * @default 'epsilon'
-   * @type string | undefined
+   * @default []
+   * @type array | undefined
    */
-  prediction_type?: InputFalAiLoraInpaintPredictionTypeEnumKey
-  /**
-   * @description
-   *             Skips part of the image generation process, leading to slightly different results.
-   *             This means the image renders faster, too.
-   *
-   * @minimum 0
-   * @maximum 2
-   * @default 0
-   * @type integer | undefined
-   */
-  clip_skip?: number
-  /**
-   * @description
-   *             Optionally override the sigmas to use for the denoising process. Only works with schedulers which support the `sigmas` argument in their `set_sigmas` method.
-   *             Defaults to not overriding, in which case the scheduler automatically sets the sigmas based on the `num_inference_steps` parameter.
-   *             If set to a custom sigma schedule, the `num_inference_steps` parameter will be ignored. Cannot be set if `timesteps` is set.
-   *
-   * @default {"method":"default","array":[]}
-   * @type object | undefined
-   */
-  sigmas?: SigmasInput
-  /**
-   * @description If set to true, the latents will be saved for debugging per pass.
-   * @default false
-   * @type boolean | undefined
-   */
-  debug_per_pass_latents?: boolean
+  loras?: LoraWeightDf725951[]
 }
 
 export type FileCac69Ac2 = {
@@ -63828,11 +65971,6 @@ export type InputFalAiMoondream3PreviewSegment = {
 
 export type UsageInfo = {
   /**
-   * @description Number of input tokens processed
-   * @type integer
-   */
-  input_tokens: number
-  /**
    * @description Number of output tokens generated
    * @type integer
    */
@@ -63843,32 +65981,37 @@ export type UsageInfo = {
    */
   decode_time_ms: number
   /**
+   * @description Time to first token in milliseconds
+   * @type number
+   */
+  ttft_ms: number
+  /**
    * @description Time taken for prefill in milliseconds
    * @type number
    */
   prefill_time_ms: number
   /**
-   * @description Time to first token in milliseconds
-   * @type number
+   * @description Number of input tokens processed
+   * @type integer
    */
-  ttft_ms: number
+  input_tokens: number
 }
 
-export type ImageFileCd3B2146 = {
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+export type ImageFile59Afd54C = {
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The width of the image
+   * @description The height of the image
    */
-  width?: number | null
+  height?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -63880,12 +66023,22 @@ export type ImageFileCd3B2146 = {
    */
   file_size?: number | null
   /**
-   * @description The height of the image
+   * @description The width of the image
    */
-  height?: number | null
+  width?: number | null
 }
 
 export type _Object = {
+  /**
+   * @description Top boundary of detection box in normalized format (0 to 1)
+   * @type number
+   */
+  y_min: number
+  /**
+   * @description Bottom boundary of detection box in normalized format (0 to 1)
+   * @type number
+   */
+  y_max: number
   /**
    * @description Right boundary of detection box in normalized format (0 to 1)
    * @type number
@@ -63896,25 +66049,20 @@ export type _Object = {
    * @type number
    */
   x_min: number
-  /**
-   * @description Bottom boundary of detection box in normalized format (0 to 1)
-   * @type number
-   */
-  y_max: number
-  /**
-   * @description Top boundary of detection box in normalized format (0 to 1)
-   * @type number
-   */
-  y_min: number
 }
 
 export type OutputFalAiMoondream3PreviewSegment = {
   /**
    * @description Usage information for the request
-   * @example {"input_tokens":737,"output_tokens":23,"decode_time_ms":811.5944429300725,"prefill_time_ms":54.45315001998097,"ttft_ms":91.87838807702065}
+   * @example {"output_tokens":23,"decode_time_ms":811.5944429300725,"ttft_ms":91.87838807702065,"prefill_time_ms":54.45315001998097,"input_tokens":737}
    * @type object
    */
   usage_info: UsageInfo
+  /**
+   * @description SVG path data representing the segmentation mask. If not detected, will be null.
+   * @example M.657,.996C.610,.984,.529,.938,.447,.875C.411,.848,.363,.815,.341,.802C.188,.714,.093,.623,.038,.511C.011,.455,.000,.406,.000,.340C.000,.269,.006,.234,.025,.186C.051,.123,.092,.079,.161,.042C.240,-0.000,.355,-0.011,.433,.017C.462,.027,.535,.066,.571,.091C.701,.180,.807,.265,.850,.311C.911,.379,.962,.468,.984,.545C.995,.585,.997,.601,.997,.664C.997,.765,.984,.811,.935,.879C.878,.958,.796,1.001,.705,1.000C.685,.999,.664,.998,.657,.996z
+   */
+  path?: string | null
   /**
    * @description Reason for finishing the output generation
    * @example stop
@@ -63922,20 +66070,15 @@ export type OutputFalAiMoondream3PreviewSegment = {
    */
   finish_reason: string
   /**
-   * @description Segmentation mask image. If no object detected or preview not requested, will be null.
-   * @example {"content_type":"image/png","width":1024,"file_name":"segmentation_out.png","url":"https://storage.googleapis.com/falserverless/example_outputs/moondream-3-preview/segmentation_out.png","height":1024}
+   * @description Segmentation mask image, or null if preview is disabled or no renderable mask is available.
+   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/moondream-3-preview/segmentation_out.png","height":1024,"width":1024,"file_name":"segmentation_out.png","content_type":"image/png"}
    */
-  image?: ImageFileCd3B2146 | null
+  image?: ImageFile59Afd54C | null
   /**
    * @description Bounding box of the segmented object. If not detected, will be null.
-   * @example {"x_max":0.732421875,"x_min":0.5390625,"y_max":0.53515625,"y_min":0.2998046875}
+   * @example {"y_min":0.2998046875,"y_max":0.53515625,"x_max":0.732421875,"x_min":0.5390625}
    */
   bbox?: _Object | null
-  /**
-   * @description SVG path data representing the segmentation mask. If not detected, will be null.
-   * @example M.657,.996C.610,.984,.529,.938,.447,.875C.411,.848,.363,.815,.341,.802C.188,.714,.093,.623,.038,.511C.011,.455,.000,.406,.000,.340C.000,.269,.006,.234,.025,.186C.051,.123,.092,.079,.161,.042C.240,-0.000,.355,-0.011,.433,.017C.462,.027,.535,.066,.571,.091C.701,.180,.807,.265,.850,.311C.911,.379,.962,.468,.984,.545C.995,.585,.997,.601,.997,.664C.997,.765,.984,.811,.935,.879C.878,.958,.796,1.001,.705,1.000C.685,.999,.664,.998,.657,.996z
-   */
-  path?: string | null
 }
 
 export type ImageSizeCf87723E = {
@@ -64322,28 +66465,34 @@ export type InputFalAiNanoBanana = {
   safety_tolerance?: InputFalAiNanoBananaSafetyToleranceEnumKey
 }
 
-export type ImageFileBd2C3Eb8 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageE7Ff20E9 = {
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
   /**
-   * @description The width of the image
+   * @description The URL where the file can be downloaded from.
+   * @type string
    */
-  width?: number | null
+  url: string
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
-  /**
-   * @description The height of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
   height?: number | null
   /**
@@ -64355,16 +66504,16 @@ export type ImageFileBd2C3Eb8 = {
 
 export type OutputFalAiNanoBanana = {
   /**
+   * @description The generated images.
+   * @example [{"file_name":"nano-banana-t2i-output.png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-t2i-output.png","content_type":"image/png"}]
+   * @type array
+   */
+  images: ImageE7Ff20E9[]
+  /**
    * @description The description of the generated images.
    * @type string
    */
   description: string
-  /**
-   * @description The generated images.
-   * @example [{"file_name":"nano-banana-t2i-output.png","content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-t2i-output.png"}]
-   * @type array
-   */
-  images: ImageFileBd2C3Eb8[]
 }
 
 export type GeminiTextPartC591F96C = {
@@ -64732,57 +66881,67 @@ export type InputFalAiNanoBanana2 = {
   resolution?: InputFalAiNanoBanana2ResolutionEnumKey
 }
 
-export type GeminiTextPart2Abd25C2 = {
-  /**
-   * @description Provider thought marker, preserved when replaying a returned conversation.
-   */
-  thought?: boolean | null
-  /**
-   * @description The text part discriminator.
-   * @type string
-   */
-  type: 'text'
+export type GeminiTextPartBa4Acda9 = {
   /**
    * @description Text at this position in the conversation.
    * @type string
    */
   text: string
   /**
+   * @description The text part discriminator.
+   * @type string
+   */
+  type: 'text'
+  /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
   thought_signature?: string | null
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
 }
 
-export type GeminiImagePart22Ce8Da8 = {
+export type GeminiImagePart8F901787 = {
   /**
    * @description Original image URL or data URI. Replayed without resizing or re-encoding.
    * @type string
    */
   image_url: string
   /**
-   * @description Provider thought marker, preserved when replaying a returned conversation.
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
-  thought?: boolean | null
+  thought_signature?: string | null
   /**
    * @description The image part discriminator.
    * @type string
    */
   type: 'image'
   /**
-   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   * @description Provider thought marker, preserved when replaying a returned conversation.
    */
-  thought_signature?: string | null
+  thought?: boolean | null
 }
 
-export const geminiDocumentPart134E66F8MimeTypeEnum = {
+export const geminiDocumentPart300297F7MimeTypeEnum = {
   'application/pdf': 'application/pdf',
   'text/plain': 'text/plain',
 } as const
 
-export type GeminiDocumentPart134E66F8MimeTypeEnumKey =
-  (typeof geminiDocumentPart134E66F8MimeTypeEnum)[keyof typeof geminiDocumentPart134E66F8MimeTypeEnum]
+export type GeminiDocumentPart300297F7MimeTypeEnumKey =
+  (typeof geminiDocumentPart300297F7MimeTypeEnum)[keyof typeof geminiDocumentPart300297F7MimeTypeEnum]
 
-export type GeminiDocumentPart134E66F8 = {
+export type GeminiDocumentPart300297F7 = {
+  /**
+   * @description The document's media type.
+   * @type string
+   */
+  mime_type: GeminiDocumentPart300297F7MimeTypeEnumKey
+  /**
+   * @description The document part discriminator.
+   * @type string
+   */
+  type: 'document'
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
@@ -64796,44 +66955,30 @@ export type GeminiDocumentPart134E66F8 = {
    * @type string
    */
   file_url: string
-  /**
-   * @description The document part discriminator.
-   * @type string
-   */
-  type: 'document'
-  /**
-   * @description The document's media type.
-   * @type string
-   */
-  mime_type: GeminiDocumentPart134E66F8MimeTypeEnumKey
 }
 
-export type GeminiVideoPart0Dc32D62 = {
-  /**
-   * @description Provider thought marker, preserved when replaying a returned conversation.
-   */
-  thought?: boolean | null
-  /**
-   * @description The video part discriminator.
-   * @type string
-   */
-  type: 'video'
+export type GeminiVideoPart0E08D4C9 = {
   /**
    * @description Video URL or data URI (up to 15 MB and 120 seconds), or a YouTube URL. Supported by Flash Image only.
    * @type string
    */
   video_url: string
   /**
+   * @description The video part discriminator.
+   * @type string
+   */
+  type: 'video'
+  /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
   thought_signature?: string | null
-}
-
-export type GeminiSignaturePartA74Bc787 = {
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
   thought?: boolean | null
+}
+
+export type GeminiSignaturePartB356E408 = {
   /**
    * @description The signature part discriminator.
    * @type string
@@ -64845,106 +66990,116 @@ export type GeminiSignaturePartA74Bc787 = {
    * @type string
    */
   thought_signature: string
-}
-
-export type GeminiAudioPart87E5A433 = {
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
   thought?: boolean | null
+}
+
+export type GeminiAudioPartD4Ad9474 = {
   /**
    * @description The audio part discriminator.
    * @type string
    */
   type: 'audio'
   /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
+  /**
    * @description Original audio URL or data URI from a previous Flash Image request (up to 15 MB).
    * @type string
    */
   audio_url: string
   /**
-   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   * @description Provider thought marker, preserved when replaying a returned conversation.
    */
-  thought_signature?: string | null
+  thought?: boolean | null
 }
 
-export const geminiVideoMessageF118Abb2RoleEnum = {
+export const geminiVideoMessageEf33F2B9RoleEnum = {
   user: 'user',
   model: 'model',
 } as const
 
-export type GeminiVideoMessageF118Abb2RoleEnumKey =
-  (typeof geminiVideoMessageF118Abb2RoleEnum)[keyof typeof geminiVideoMessageF118Abb2RoleEnum]
+export type GeminiVideoMessageEf33F2B9RoleEnumKey =
+  (typeof geminiVideoMessageEf33F2B9RoleEnum)[keyof typeof geminiVideoMessageEf33F2B9RoleEnum]
 
-export type GeminiVideoMessageF118Abb2 = {
-  /**
-   * @description Native Gemini conversation role.
-   * @type string
-   */
-  role: GeminiVideoMessageF118Abb2RoleEnumKey
+export type GeminiVideoMessageEf33F2B9 = {
   /**
    * @description Ordered text, image, document, video, audio, and signature parts.
    * @type array
    */
   parts: (
-    | (GeminiTextPart2Abd25C2 & {
+    | (GeminiTextPartBa4Acda9 & {
         type: 'text'
       })
-    | (GeminiImagePart22Ce8Da8 & {
+    | (GeminiImagePart8F901787 & {
         type: 'image'
       })
-    | (GeminiDocumentPart134E66F8 & {
+    | (GeminiDocumentPart300297F7 & {
         type: 'document'
       })
-    | (GeminiVideoPart0Dc32D62 & {
+    | (GeminiVideoPart0E08D4C9 & {
         type: 'video'
       })
-    | (GeminiSignaturePartA74Bc787 & {
+    | (GeminiSignaturePartB356E408 & {
         type: 'signature'
       })
-    | (GeminiAudioPart87E5A433 & {
+    | (GeminiAudioPartD4Ad9474 & {
         type: 'audio'
       })
   )[]
+  /**
+   * @description Native Gemini conversation role.
+   * @type string
+   */
+  role: GeminiVideoMessageEf33F2B9RoleEnumKey
 }
 
-export type GeminiConversation817E36Fb = {
+export type GeminiConversation66394F2C = {
   /**
    * @description One complete provider conversation. Pass messages as history in the next request, retaining every signature and part.
    * @type array
    */
-  messages: GeminiVideoMessageF118Abb2[]
+  messages: GeminiVideoMessageEf33F2B9[]
 }
 
-export type ImageFileD9E8Aca2 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image1Ded42B3 = {
   /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
+   * @description The height of the image in pixels.
+   * @example 1024
    */
-  url: string
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
+  height?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
   /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
-   * @description The height of the image
+   * @description The URL where the file can be downloaded from.
+   * @type string
    */
-  height?: number | null
+  url: string
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
 }
 
 export type OutputFalAiNanoBanana2 = {
@@ -64952,30 +67107,26 @@ export type OutputFalAiNanoBanana2 = {
    * @description Reusable per-generation conversations, populated only when return_history is true. Retain every part and thought signature when continuing a conversation.
    * @type array | undefined
    */
-  conversations?: GeminiConversation817E36Fb[]
+  conversations?: GeminiConversation66394F2C[]
   /**
    * @description Provider grounding metadata for the generated images, including search queries, source pages and image-source attribution when available.
    * @type array | undefined
    */
   grounding_metadata?: object[]
   /**
-   * @description The generated images.
-   * @example [{"url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-2-t2i-output.png","content_type":"image/png","file_name":"nano-banana-2-t2i-output.png"}]
-   * @type array
-   */
-  images: ImageFileD9E8Aca2[]
-  /**
    * @description The description of the generated images.
    * @type string
    */
   description: string
+  /**
+   * @description The generated images.
+   * @example [{"file_name":"nano-banana-2-t2i-output.png","content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-2-t2i-output.png"}]
+   * @type array
+   */
+  images: Image1Ded42B3[]
 }
 
-export type GeminiTextPart1E6A6513 = {
-  /**
-   * @description Provider thought marker, preserved when replaying a returned conversation.
-   */
-  thought?: boolean | null
+export type GeminiTextPartB41Cb80B = {
   /**
    * @description The text part discriminator.
    * @type string
@@ -64987,97 +67138,101 @@ export type GeminiTextPart1E6A6513 = {
    */
   text: string
   /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
+  /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
   thought_signature?: string | null
 }
 
-export type GeminiImagePart2Fb4E975 = {
-  /**
-   * @description Original image URL or data URI. Replayed without resizing or re-encoding.
-   * @type string
-   */
-  image_url: string
-  /**
-   * @description Provider thought marker, preserved when replaying a returned conversation.
-   */
-  thought?: boolean | null
+export type GeminiImagePart91A05Fb5 = {
   /**
    * @description The image part discriminator.
    * @type string
    */
   type: 'image'
   /**
-   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
-   */
-  thought_signature?: string | null
-}
-
-export const geminiDocumentPartB10Bc885MimeTypeEnum = {
-  'application/pdf': 'application/pdf',
-  'text/plain': 'text/plain',
-} as const
-
-export type GeminiDocumentPartB10Bc885MimeTypeEnumKey =
-  (typeof geminiDocumentPartB10Bc885MimeTypeEnum)[keyof typeof geminiDocumentPartB10Bc885MimeTypeEnum]
-
-export type GeminiDocumentPartB10Bc885 = {
-  /**
-   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
-   */
-  thought_signature?: string | null
-  /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
   thought?: boolean | null
   /**
-   * @description PDF or UTF-8 plain-text document URL or data URI (up to 15 MB).
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
+  /**
+   * @description Original image URL or data URI. Replayed without resizing or re-encoding.
    * @type string
    */
-  file_url: string
+  image_url: string
+}
+
+export const geminiDocumentPart49A41245MimeTypeEnum = {
+  'application/pdf': 'application/pdf',
+  'text/plain': 'text/plain',
+} as const
+
+export type GeminiDocumentPart49A41245MimeTypeEnumKey =
+  (typeof geminiDocumentPart49A41245MimeTypeEnum)[keyof typeof geminiDocumentPart49A41245MimeTypeEnum]
+
+export type GeminiDocumentPart49A41245 = {
   /**
    * @description The document part discriminator.
    * @type string
    */
   type: 'document'
   /**
-   * @description The document's media type.
-   * @type string
-   */
-  mime_type: GeminiDocumentPartB10Bc885MimeTypeEnumKey
-}
-
-export type GeminiVideoPartC74761B3 = {
-  /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
   thought?: boolean | null
+  /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
+  /**
+   * @description The document's media type.
+   * @type string
+   */
+  mime_type: GeminiDocumentPart49A41245MimeTypeEnumKey
+  /**
+   * @description PDF or UTF-8 plain-text document URL or data URI (up to 15 MB).
+   * @type string
+   */
+  file_url: string
+}
+
+export type GeminiVideoPartC70Cf22B = {
   /**
    * @description The video part discriminator.
    * @type string
    */
   type: 'video'
   /**
-   * @description Video URL or data URI (up to 15 MB and 120 seconds), or a YouTube URL. Supported by Flash Image only.
-   * @type string
+   * @description Provider thought marker, preserved when replaying a returned conversation.
    */
-  video_url: string
+  thought?: boolean | null
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
   thought_signature?: string | null
+  /**
+   * @description Video URL or data URI (up to 15 MB and 120 seconds), or a YouTube URL. Supported by Flash Image only.
+   * @type string
+   */
+  video_url: string
 }
 
-export type GeminiSignaturePart618Dbbf2 = {
-  /**
-   * @description Provider thought marker, preserved when replaying a returned conversation.
-   */
-  thought?: boolean | null
+export type GeminiSignaturePart327E368A = {
   /**
    * @description The signature part discriminator.
    * @type string
    */
   type: 'signature'
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
   /**
    * @description Provider-issued signature-only part, replayed unchanged.
    * @minLength 1
@@ -65086,16 +67241,16 @@ export type GeminiSignaturePart618Dbbf2 = {
   thought_signature: string
 }
 
-export type GeminiAudioPart0F745B5E = {
-  /**
-   * @description Provider thought marker, preserved when replaying a returned conversation.
-   */
-  thought?: boolean | null
+export type GeminiAudioPart09033F46 = {
   /**
    * @description The audio part discriminator.
    * @type string
    */
   type: 'audio'
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
   /**
    * @description Original audio URL or data URI from a previous Flash Image request (up to 15 MB).
    * @type string
@@ -65107,45 +67262,63 @@ export type GeminiAudioPart0F745B5E = {
   thought_signature?: string | null
 }
 
-export const geminiVideoMessage316947C3RoleEnum = {
+export const geminiVideoMessage4B84CcbbRoleEnum = {
   user: 'user',
   model: 'model',
 } as const
 
-export type GeminiVideoMessage316947C3RoleEnumKey =
-  (typeof geminiVideoMessage316947C3RoleEnum)[keyof typeof geminiVideoMessage316947C3RoleEnum]
+export type GeminiVideoMessage4B84CcbbRoleEnumKey =
+  (typeof geminiVideoMessage4B84CcbbRoleEnum)[keyof typeof geminiVideoMessage4B84CcbbRoleEnum]
 
-export type GeminiVideoMessage316947C3 = {
+export type GeminiVideoMessage4B84Ccbb = {
   /**
    * @description Native Gemini conversation role.
    * @type string
    */
-  role: GeminiVideoMessage316947C3RoleEnumKey
+  role: GeminiVideoMessage4B84CcbbRoleEnumKey
   /**
    * @description Ordered text, image, document, video, audio, and signature parts.
    * @type array
    */
   parts: (
-    | (GeminiTextPart1E6A6513 & {
+    | (GeminiTextPartB41Cb80B & {
         type: 'text'
       })
-    | (GeminiImagePart2Fb4E975 & {
+    | (GeminiImagePart91A05Fb5 & {
         type: 'image'
       })
-    | (GeminiDocumentPartB10Bc885 & {
+    | (GeminiDocumentPart49A41245 & {
         type: 'document'
       })
-    | (GeminiVideoPartC74761B3 & {
+    | (GeminiVideoPartC70Cf22B & {
         type: 'video'
       })
-    | (GeminiSignaturePart618Dbbf2 & {
+    | (GeminiSignaturePart327E368A & {
         type: 'signature'
       })
-    | (GeminiAudioPart0F745B5E & {
+    | (GeminiAudioPart09033F46 & {
         type: 'audio'
       })
   )[]
 }
+
+export const inputFalAiNanoBanana2EditResolutionEnum = {
+  '0.5K': '0.5K',
+  '1K': '1K',
+  '2K': '2K',
+  '4K': '4K',
+} as const
+
+export type InputFalAiNanoBanana2EditResolutionEnumKey =
+  (typeof inputFalAiNanoBanana2EditResolutionEnum)[keyof typeof inputFalAiNanoBanana2EditResolutionEnum]
+
+export const inputFalAiNanoBanana2EditThinkingLevel = {
+  minimal: 'minimal',
+  high: 'high',
+} as const
+
+export type InputFalAiNanoBanana2EditThinkingLevelKey =
+  (typeof inputFalAiNanoBanana2EditThinkingLevel)[keyof typeof inputFalAiNanoBanana2EditThinkingLevel]
 
 export const inputFalAiNanoBanana2EditSafetyToleranceEnum = {
   '1': '1',
@@ -65158,14 +67331,6 @@ export const inputFalAiNanoBanana2EditSafetyToleranceEnum = {
 
 export type InputFalAiNanoBanana2EditSafetyToleranceEnumKey =
   (typeof inputFalAiNanoBanana2EditSafetyToleranceEnum)[keyof typeof inputFalAiNanoBanana2EditSafetyToleranceEnum]
-
-export const inputFalAiNanoBanana2EditThinkingLevel = {
-  minimal: 'minimal',
-  high: 'high',
-} as const
-
-export type InputFalAiNanoBanana2EditThinkingLevelKey =
-  (typeof inputFalAiNanoBanana2EditThinkingLevel)[keyof typeof inputFalAiNanoBanana2EditThinkingLevel]
 
 export const inputFalAiNanoBanana2EditOutputFormatEnum = {
   jpeg: 'jpeg',
@@ -65197,17 +67362,54 @@ export const inputFalAiNanoBanana2EditAspectRatio = {
 export type InputFalAiNanoBanana2EditAspectRatioKey =
   (typeof inputFalAiNanoBanana2EditAspectRatio)[keyof typeof inputFalAiNanoBanana2EditAspectRatio]
 
-export const inputFalAiNanoBanana2EditResolutionEnum = {
-  '0.5K': '0.5K',
-  '1K': '1K',
-  '2K': '2K',
-  '4K': '4K',
-} as const
-
-export type InputFalAiNanoBanana2EditResolutionEnumKey =
-  (typeof inputFalAiNanoBanana2EditResolutionEnum)[keyof typeof inputFalAiNanoBanana2EditResolutionEnum]
-
-export type InputFalAiNanoBanana2Edit = {
+export type InputFalAiNanoBanana2Edit = (
+  | {
+      image_urls: unknown
+    }
+  | {
+      history: unknown
+    }
+  | {
+      context: unknown
+    }
+  | {
+      /**
+       * @minLength 1
+       * @type string
+       */
+      video_url: string
+    }
+  | {
+      /**
+       * @minLength 1
+       * @type string
+       */
+      audio_url: string
+    }
+  | {
+      /**
+       * @minLength 1
+       * @type string
+       */
+      pdf_url: string
+    }
+) & {
+  /**
+   * @description Enable web search for the image generation task. This will allow the model to use the latest information from the web to generate the image.
+   * @default false
+   * @type boolean | undefined
+   */
+  enable_web_search?: boolean
+  /**
+   * @description The resolution of the image to generate.
+   * @default '1K'
+   * @type string | undefined
+   */
+  resolution?: InputFalAiNanoBanana2EditResolutionEnumKey
+  /**
+   * @description Controls thinking effort ('minimal' or 'high') and requests thought summaries. Omit to use the provider default ('minimal'); thinking cannot be disabled.
+   */
+  thinking_level?: InputFalAiNanoBanana2EditThinkingLevelKey | null
   /**
    * @description The safety tolerance level for content moderation. 1 is the most strict (blocks most content), 6 is the least strict.
    * @default '4'
@@ -65215,11 +67417,30 @@ export type InputFalAiNanoBanana2Edit = {
    */
   safety_tolerance?: InputFalAiNanoBanana2EditSafetyToleranceEnumKey
   /**
-   * @description Ground image generation with Google Image Search. Can be combined with enable_web_search; source attribution is returned in grounding_metadata. Uses direct Google or Vertex APIs.
+   * @description The seed for the random number generator.
+   */
+  seed?: number | null
+  /**
+   * @description Previous native Gemini turns, including original parts and thought signatures from conversations. The current prompt starts a new user turn.
+   * @type array | undefined
+   */
+  history?: GeminiVideoMessage4B84Ccbb[]
+  /**
+   * @description Return reusable native conversations with original image parts and provider thought signatures. Uses a native provider. Each generated conversation is independent; send its messages as history for the next turn.
    * @default false
    * @type boolean | undefined
    */
-  enable_image_search?: boolean
+  return_history?: boolean
+  /**
+   * @description The format of the generated image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputFalAiNanoBanana2EditOutputFormatEnumKey
+  /**
+   * @description Optional audio file to use as input context. Accepts an http(s)/data URL (downloaded and sent inline, max 15MB).
+   */
+  audio_url?: string | null
   /**
    * @description The number of images to generate.
    * @minimum 1
@@ -65229,20 +67450,55 @@ export type InputFalAiNanoBanana2Edit = {
    */
   num_images?: number
   /**
-   * @description Optional system instruction that steers the model's persona and output style across the request. Leave blank to omit; when provided, it is sent as the system instruction to Gemini (or as a system message on OpenAI-compatible providers).
-   * @maxLength 50000
-   * @default ''
-   * @type string | undefined
+   * @description The URLs of the images to use for image-to-image generation or image editing. Optional when at least one of `video_url`, `audio_url`, `pdf_url`, `history` or `context` is provided.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input.png","https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input-2.png"]
+   * @type array | undefined
    */
-  system_prompt?: string
+  image_urls?: string[]
   /**
-   * @description Optional audio file to use as input context. Accepts an http(s)/data URL (downloaded and sent inline, max 15MB).
+   * @description Maximum output tokens for the generation. Omit to retain the provider default. Explicit values use a direct Google or Vertex API.
    */
-  audio_url?: string | null
+  max_output_tokens?: number | null
   /**
-   * @description Controls thinking effort ('minimal' or 'high') and requests thought summaries. Omit to use the provider default ('minimal'); thinking cannot be disabled.
+   * @description Ordered text, image, PDF, UTF-8 text-file or video parts appended to the current prompt. Original media bytes are preserved; images count toward the total 14-reference limit.
+   * @type array | undefined
    */
-  thinking_level?: InputFalAiNanoBanana2EditThinkingLevelKey | null
+  context?: (
+    | (GeminiTextPartB41Cb80B & {
+        type: 'text'
+      })
+    | (GeminiImagePart91A05Fb5 & {
+        type: 'image'
+      })
+    | (GeminiDocumentPart49A41245 & {
+        type: 'document'
+      })
+    | (GeminiVideoPartC70Cf22B & {
+        type: 'video'
+      })
+    | (GeminiSignaturePart327E368A & {
+        type: 'signature'
+      })
+  )[]
+  /**
+   * @description The aspect ratio of the generated image. Supports extreme ratios: 4:1, 1:4, 8:1, 1:8.
+   * @default auto
+   */
+  aspect_ratio?: InputFalAiNanoBanana2EditAspectRatioKey | null
+  /**
+   * @description Sampling temperature. Omit to use the provider default of 1. Explicit values use a direct Google or Vertex API.
+   */
+  temperature?: number | null
+  /**
+   * @description Whether to include thought summaries. Omit to preserve the existing behavior: an explicit thinking_level requests summaries. Set limit_generations=false to return summary text in description. This does not disable thinking or return intermediate thought images.
+   */
+  include_thoughts?: boolean | null
+  /**
+   * @description Experimental parameter to limit the number of generations from each round of prompting to 1. Set to `True` to to disregard any instructions in the prompt regarding the number of images to generate and ignore any intermediate images generated by the model. This may affect generation quality.
+   * @default true
+   * @type boolean | undefined
+   */
+  limit_generations?: boolean
   /**
    * @description The prompt for image editing.
    * @minLength 3
@@ -65252,159 +67508,99 @@ export type InputFalAiNanoBanana2Edit = {
    */
   prompt: string
   /**
-   * @description Nucleus sampling probability. Omit to use the provider default of 0.95. Explicit values use a direct Google or Vertex API.
-   */
-  top_p?: number | null
-  /**
    * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
    * @default false
    * @type boolean | undefined
    */
   sync_mode?: boolean
   /**
-   * @description The seed for the random number generator.
-   */
-  seed?: number | null
-  /**
-   * @description Whether to include thought summaries. Omit to preserve the existing behavior: an explicit thinking_level requests summaries. Set limit_generations=false to return summary text in description. This does not disable thinking or return intermediate thought images.
-   */
-  include_thoughts?: boolean | null
-  /**
-   * @description Optional video to use as input context. Accepts an http(s)/data URL to a video file (downloaded and sent inline, max 15MB) or a YouTube URL (passed through to the model without downloading).
-   */
-  video_url?: string | null
-  /**
-   * @description Ordered text, image, PDF, UTF-8 text-file or video parts appended to the current prompt. Original media bytes are preserved; images count toward the total 14-reference limit.
-   * @type array | undefined
-   */
-  context?: (
-    | (GeminiTextPart1E6A6513 & {
-        type: 'text'
-      })
-    | (GeminiImagePart2Fb4E975 & {
-        type: 'image'
-      })
-    | (GeminiDocumentPartB10Bc885 & {
-        type: 'document'
-      })
-    | (GeminiVideoPartC74761B3 & {
-        type: 'video'
-      })
-    | (GeminiSignaturePart618Dbbf2 & {
-        type: 'signature'
-      })
-  )[]
-  /**
-   * @description Maximum output tokens for the generation. Omit to retain the provider default. Explicit values use a direct Google or Vertex API.
-   */
-  max_output_tokens?: number | null
-  /**
-   * @description Previous native Gemini turns, including original parts and thought signatures from conversations. The current prompt starts a new user turn.
-   * @type array | undefined
-   */
-  history?: GeminiVideoMessage316947C3[]
-  /**
-   * @description Experimental parameter to limit the number of generations from each round of prompting to 1. Set to `True` to to disregard any instructions in the prompt regarding the number of images to generate and ignore any intermediate images generated by the model. This may affect generation quality.
-   * @default true
-   * @type boolean | undefined
-   */
-  limit_generations?: boolean
-  /**
-   * @description The format of the generated image.
-   * @default 'png'
-   * @type string | undefined
-   */
-  output_format?: InputFalAiNanoBanana2EditOutputFormatEnumKey
-  /**
-   * @description Enable web search for the image generation task. This will allow the model to use the latest information from the web to generate the image.
+   * @description Ground image generation with Google Image Search. Can be combined with enable_web_search; source attribution is returned in grounding_metadata. Uses direct Google or Vertex APIs.
    * @default false
    * @type boolean | undefined
    */
-  enable_web_search?: boolean
-  /**
-   * @description Sampling temperature. Omit to use the provider default of 1. Explicit values use a direct Google or Vertex API.
-   */
-  temperature?: number | null
-  /**
-   * @description The aspect ratio of the generated image. Supports extreme ratios: 4:1, 1:4, 8:1, 1:8.
-   * @default auto
-   */
-  aspect_ratio?: InputFalAiNanoBanana2EditAspectRatioKey | null
+  enable_image_search?: boolean
   /**
    * @description Optional PDF document to use as input context. Accepts an http(s)/data URL (downloaded and sent inline, max 15MB).
    */
   pdf_url?: string | null
   /**
-   * @description Return reusable native conversations with original image parts and provider thought signatures. Uses a native provider. Each generated conversation is independent; send its messages as history for the next turn.
-   * @default false
-   * @type boolean | undefined
+   * @description Optional video to use as input context. Accepts an http(s)/data URL to a video file (downloaded and sent inline, max 15MB) or a YouTube URL (passed through to the model without downloading).
    */
-  return_history?: boolean
+  video_url?: string | null
   /**
-   * @description The resolution of the image to generate.
-   * @default '1K'
+   * @description Nucleus sampling probability. Omit to use the provider default of 0.95. Explicit values use a direct Google or Vertex API.
+   */
+  top_p?: number | null
+  /**
+   * @description Optional system instruction that steers the model's persona and output style across the request. Leave blank to omit; when provided, it is sent as the system instruction to Gemini (or as a system message on OpenAI-compatible providers).
+   * @maxLength 50000
+   * @default ''
    * @type string | undefined
    */
-  resolution?: InputFalAiNanoBanana2EditResolutionEnumKey
-  /**
-   * @description The URLs of the images to use for image-to-image generation or image editing. Optional when at least one of `video_url`, `audio_url`, or `pdf_url` is provided.
-   * @example ["https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input.png","https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input-2.png"]
-   * @type array | undefined
-   */
-  image_urls?: string[]
+  system_prompt?: string
 }
 
-export type GeminiTextPart149B4679 = {
-  /**
-   * @description Provider thought marker, preserved when replaying a returned conversation.
-   */
-  thought?: boolean | null
-  /**
-   * @description The text part discriminator.
-   * @type string
-   */
-  type: 'text'
+export type GeminiTextPartD8018Fbc = {
   /**
    * @description Text at this position in the conversation.
    * @type string
    */
   text: string
   /**
+   * @description The text part discriminator.
+   * @type string
+   */
+  type: 'text'
+  /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
   thought_signature?: string | null
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
 }
 
-export type GeminiImagePart6B168597 = {
+export type GeminiImagePart65904022 = {
   /**
    * @description Original image URL or data URI. Replayed without resizing or re-encoding.
    * @type string
    */
   image_url: string
   /**
-   * @description Provider thought marker, preserved when replaying a returned conversation.
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
-  thought?: boolean | null
+  thought_signature?: string | null
   /**
    * @description The image part discriminator.
    * @type string
    */
   type: 'image'
   /**
-   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   * @description Provider thought marker, preserved when replaying a returned conversation.
    */
-  thought_signature?: string | null
+  thought?: boolean | null
 }
 
-export const geminiDocumentPart5A2Dca07MimeTypeEnum = {
+export const geminiDocumentPartC56205B2MimeTypeEnum = {
   'application/pdf': 'application/pdf',
   'text/plain': 'text/plain',
 } as const
 
-export type GeminiDocumentPart5A2Dca07MimeTypeEnumKey =
-  (typeof geminiDocumentPart5A2Dca07MimeTypeEnum)[keyof typeof geminiDocumentPart5A2Dca07MimeTypeEnum]
+export type GeminiDocumentPartC56205B2MimeTypeEnumKey =
+  (typeof geminiDocumentPartC56205B2MimeTypeEnum)[keyof typeof geminiDocumentPartC56205B2MimeTypeEnum]
 
-export type GeminiDocumentPart5A2Dca07 = {
+export type GeminiDocumentPartC56205B2 = {
+  /**
+   * @description The document's media type.
+   * @type string
+   */
+  mime_type: GeminiDocumentPartC56205B2MimeTypeEnumKey
+  /**
+   * @description The document part discriminator.
+   * @type string
+   */
+  type: 'document'
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
@@ -65418,44 +67614,30 @@ export type GeminiDocumentPart5A2Dca07 = {
    * @type string
    */
   file_url: string
-  /**
-   * @description The document part discriminator.
-   * @type string
-   */
-  type: 'document'
-  /**
-   * @description The document's media type.
-   * @type string
-   */
-  mime_type: GeminiDocumentPart5A2Dca07MimeTypeEnumKey
 }
 
-export type GeminiVideoPartF4F5D959 = {
-  /**
-   * @description Provider thought marker, preserved when replaying a returned conversation.
-   */
-  thought?: boolean | null
-  /**
-   * @description The video part discriminator.
-   * @type string
-   */
-  type: 'video'
+export type GeminiVideoPart08A4C09C = {
   /**
    * @description Video URL or data URI (up to 15 MB and 120 seconds), or a YouTube URL. Supported by Flash Image only.
    * @type string
    */
   video_url: string
   /**
+   * @description The video part discriminator.
+   * @type string
+   */
+  type: 'video'
+  /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
   thought_signature?: string | null
-}
-
-export type GeminiSignaturePart57575022 = {
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
   thought?: boolean | null
+}
+
+export type GeminiSignaturePart33439037 = {
   /**
    * @description The signature part discriminator.
    * @type string
@@ -65467,106 +67649,116 @@ export type GeminiSignaturePart57575022 = {
    * @type string
    */
   thought_signature: string
-}
-
-export type GeminiAudioPart29Fbf0B6 = {
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
   thought?: boolean | null
+}
+
+export type GeminiAudioPartCcb2A24B = {
   /**
    * @description The audio part discriminator.
    * @type string
    */
   type: 'audio'
   /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
+  /**
    * @description Original audio URL or data URI from a previous Flash Image request (up to 15 MB).
    * @type string
    */
   audio_url: string
   /**
-   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   * @description Provider thought marker, preserved when replaying a returned conversation.
    */
-  thought_signature?: string | null
+  thought?: boolean | null
 }
 
-export const geminiVideoMessage604580C9RoleEnum = {
+export const geminiVideoMessage7Ba3Be6CRoleEnum = {
   user: 'user',
   model: 'model',
 } as const
 
-export type GeminiVideoMessage604580C9RoleEnumKey =
-  (typeof geminiVideoMessage604580C9RoleEnum)[keyof typeof geminiVideoMessage604580C9RoleEnum]
+export type GeminiVideoMessage7Ba3Be6CRoleEnumKey =
+  (typeof geminiVideoMessage7Ba3Be6CRoleEnum)[keyof typeof geminiVideoMessage7Ba3Be6CRoleEnum]
 
-export type GeminiVideoMessage604580C9 = {
-  /**
-   * @description Native Gemini conversation role.
-   * @type string
-   */
-  role: GeminiVideoMessage604580C9RoleEnumKey
+export type GeminiVideoMessage7Ba3Be6C = {
   /**
    * @description Ordered text, image, document, video, audio, and signature parts.
    * @type array
    */
   parts: (
-    | (GeminiTextPart149B4679 & {
+    | (GeminiTextPartD8018Fbc & {
         type: 'text'
       })
-    | (GeminiImagePart6B168597 & {
+    | (GeminiImagePart65904022 & {
         type: 'image'
       })
-    | (GeminiDocumentPart5A2Dca07 & {
+    | (GeminiDocumentPartC56205B2 & {
         type: 'document'
       })
-    | (GeminiVideoPartF4F5D959 & {
+    | (GeminiVideoPart08A4C09C & {
         type: 'video'
       })
-    | (GeminiSignaturePart57575022 & {
+    | (GeminiSignaturePart33439037 & {
         type: 'signature'
       })
-    | (GeminiAudioPart29Fbf0B6 & {
+    | (GeminiAudioPartCcb2A24B & {
         type: 'audio'
       })
   )[]
+  /**
+   * @description Native Gemini conversation role.
+   * @type string
+   */
+  role: GeminiVideoMessage7Ba3Be6CRoleEnumKey
 }
 
-export type GeminiConversation7Dd7598E = {
+export type GeminiConversation51553Cd3 = {
   /**
    * @description One complete provider conversation. Pass messages as history in the next request, retaining every signature and part.
    * @type array
    */
-  messages: GeminiVideoMessage604580C9[]
+  messages: GeminiVideoMessage7Ba3Be6C[]
 }
 
-export type ImageFileE9B68C99 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageF43F2C36 = {
   /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
+   * @description The height of the image in pixels.
+   * @example 1024
    */
-  url: string
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
+  height?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
   /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
-   * @description The height of the image
+   * @description The URL where the file can be downloaded from.
+   * @type string
    */
-  height?: number | null
+  url: string
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
 }
 
 export type OutputFalAiNanoBanana2Edit = {
@@ -65574,23 +67766,23 @@ export type OutputFalAiNanoBanana2Edit = {
    * @description Reusable per-generation conversations, populated only when return_history is true. Retain every part and thought signature when continuing a conversation.
    * @type array | undefined
    */
-  conversations?: GeminiConversation7Dd7598E[]
+  conversations?: GeminiConversation51553Cd3[]
   /**
    * @description Provider grounding metadata for the generated images, including search queries, source pages and image-source attribution when available.
    * @type array | undefined
    */
   grounding_metadata?: object[]
   /**
-   * @description The edited images.
-   * @example [{"url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-2-edit-output.png","content_type":"image/png","file_name":"nano-banana-2-edit-output.png"}]
-   * @type array
-   */
-  images: ImageFileE9B68C99[]
-  /**
    * @description The description of the generated images.
    * @type string
    */
   description: string
+  /**
+   * @description The edited images.
+   * @example [{"file_name":"nano-banana-2-edit-output.png","content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-2-edit-output.png"}]
+   * @type array
+   */
+  images: ImageF43F2C36[]
 }
 
 export type GeminiTextPart8C4A2Ace = {
@@ -65892,16 +68084,16 @@ export type InputFalAiNanoBananaPro = {
   prompt: string
 }
 
-export type GeminiTextPart80Ab108F = {
-  /**
-   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
-   */
-  thought_signature?: string | null
+export type GeminiTextPart0B7A34Aa = {
   /**
    * @description Text at this position in the conversation.
    * @type string
    */
   text: string
+  /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
@@ -65913,7 +68105,12 @@ export type GeminiTextPart80Ab108F = {
   type: 'text'
 }
 
-export type GeminiImagePartA66C6B31 = {
+export type GeminiImagePart8B54A854 = {
+  /**
+   * @description Original image URL or data URI. Replayed without resizing or re-encoding.
+   * @type string
+   */
+  image_url: string
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
@@ -65922,11 +68119,6 @@ export type GeminiImagePartA66C6B31 = {
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
   thought?: boolean | null
-  /**
-   * @description Original image URL or data URI. Replayed without resizing or re-encoding.
-   * @type string
-   */
-  image_url: string
   /**
    * @description The image part discriminator.
    * @type string
@@ -65934,33 +68126,33 @@ export type GeminiImagePartA66C6B31 = {
   type: 'image'
 }
 
-export const geminiDocumentPartBb68Dbe1MimeTypeEnum = {
+export const geminiDocumentPartCf83Bba4MimeTypeEnum = {
   'application/pdf': 'application/pdf',
   'text/plain': 'text/plain',
 } as const
 
-export type GeminiDocumentPartBb68Dbe1MimeTypeEnumKey =
-  (typeof geminiDocumentPartBb68Dbe1MimeTypeEnum)[keyof typeof geminiDocumentPartBb68Dbe1MimeTypeEnum]
+export type GeminiDocumentPartCf83Bba4MimeTypeEnumKey =
+  (typeof geminiDocumentPartCf83Bba4MimeTypeEnum)[keyof typeof geminiDocumentPartCf83Bba4MimeTypeEnum]
 
-export type GeminiDocumentPartBb68Dbe1 = {
-  /**
-   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
-   */
-  thought_signature?: string | null
+export type GeminiDocumentPartCf83Bba4 = {
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
   thought?: boolean | null
   /**
+   * @description The document's media type.
+   * @type string
+   */
+  mime_type: GeminiDocumentPartCf83Bba4MimeTypeEnumKey
+  /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
+  /**
    * @description PDF or UTF-8 plain-text document URL or data URI (up to 15 MB).
    * @type string
    */
   file_url: string
-  /**
-   * @description The document's media type.
-   * @type string
-   */
-  mime_type: GeminiDocumentPartBb68Dbe1MimeTypeEnumKey
   /**
    * @description The document part discriminator.
    * @type string
@@ -65968,16 +68160,16 @@ export type GeminiDocumentPartBb68Dbe1 = {
   type: 'document'
 }
 
-export type GeminiVideoPart6Ab6B92F = {
+export type GeminiVideoPart32Ab1F4A = {
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
   /**
    * @description Video URL or data URI (up to 15 MB and 120 seconds), or a YouTube URL. Supported by Flash Image only.
    * @type string
    */
   video_url: string
-  /**
-   * @description Provider thought marker, preserved when replaying a returned conversation.
-   */
-  thought?: boolean | null
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
@@ -65989,7 +68181,7 @@ export type GeminiVideoPart6Ab6B92F = {
   type: 'video'
 }
 
-export type GeminiSignaturePartC8F21F8A = {
+export type GeminiSignaturePart87Db96C7 = {
   /**
    * @description Provider-issued signature-only part, replayed unchanged.
    * @minLength 1
@@ -66007,11 +68199,7 @@ export type GeminiSignaturePartC8F21F8A = {
   type: 'signature'
 }
 
-export type GeminiAudioPart1C7197Ce = {
-  /**
-   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
-   */
-  thought_signature?: string | null
+export type GeminiAudioPartF535E80B = {
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
@@ -66022,42 +68210,46 @@ export type GeminiAudioPart1C7197Ce = {
    */
   audio_url: string
   /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
+  /**
    * @description The audio part discriminator.
    * @type string
    */
   type: 'audio'
 }
 
-export const geminiVideoMessage85B0645FRoleEnum = {
+export const geminiVideoMessage22F27F5ARoleEnum = {
   user: 'user',
   model: 'model',
 } as const
 
-export type GeminiVideoMessage85B0645FRoleEnumKey =
-  (typeof geminiVideoMessage85B0645FRoleEnum)[keyof typeof geminiVideoMessage85B0645FRoleEnum]
+export type GeminiVideoMessage22F27F5ARoleEnumKey =
+  (typeof geminiVideoMessage22F27F5ARoleEnum)[keyof typeof geminiVideoMessage22F27F5ARoleEnum]
 
-export type GeminiVideoMessage85B0645F = {
+export type GeminiVideoMessage22F27F5A = {
   /**
    * @description Ordered text, image, document, video, audio, and signature parts.
    * @type array
    */
   parts: (
-    | (GeminiTextPart80Ab108F & {
+    | (GeminiTextPart0B7A34Aa & {
         type: 'text'
       })
-    | (GeminiImagePartA66C6B31 & {
+    | (GeminiImagePart8B54A854 & {
         type: 'image'
       })
-    | (GeminiDocumentPartBb68Dbe1 & {
+    | (GeminiDocumentPartCf83Bba4 & {
         type: 'document'
       })
-    | (GeminiVideoPart6Ab6B92F & {
+    | (GeminiVideoPart32Ab1F4A & {
         type: 'video'
       })
-    | (GeminiSignaturePartC8F21F8A & {
+    | (GeminiSignaturePart87Db96C7 & {
         type: 'signature'
       })
-    | (GeminiAudioPart1C7197Ce & {
+    | (GeminiAudioPartF535E80B & {
         type: 'audio'
       })
   )[]
@@ -66065,46 +68257,52 @@ export type GeminiVideoMessage85B0645F = {
    * @description Native Gemini conversation role.
    * @type string
    */
-  role: GeminiVideoMessage85B0645FRoleEnumKey
+  role: GeminiVideoMessage22F27F5ARoleEnumKey
 }
 
-export type GeminiConversationB7Be7026 = {
+export type GeminiConversationA04685B3 = {
   /**
    * @description One complete provider conversation. Pass messages as history in the next request, retaining every signature and part.
    * @type array
    */
-  messages: GeminiVideoMessage85B0645F[]
+  messages: GeminiVideoMessage22F27F5A[]
 }
 
-export type ImageFile5Db1A4Ef = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageDb462478 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
   /**
-   * @description The size of the file in bytes.
-   * @example 4404019
+   * @description The height of the image in pixels.
+   * @example 1024
    */
-  file_size?: number | null
+  height?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
-   * @description The width of the image
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
+  file_size?: number | null
 }
 
 export type OutputFalAiNanoBananaPro = {
@@ -66114,33 +68312,24 @@ export type OutputFalAiNanoBananaPro = {
    */
   grounding_metadata?: object[]
   /**
+   * @description Reusable per-generation conversations, populated only when return_history is true. Retain every part and thought signature when continuing a conversation.
+   * @type array | undefined
+   */
+  conversations?: GeminiConversationA04685B3[]
+  /**
    * @description The description of the generated images.
    * @type string
    */
   description: string
   /**
-   * @description Reusable per-generation conversations, populated only when return_history is true. Retain every part and thought signature when continuing a conversation.
-   * @type array | undefined
-   */
-  conversations?: GeminiConversationB7Be7026[]
-  /**
    * @description The generated images.
-   * @example [{"file_name":"nano-banana-pro-t2i-output.png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-pro-t2i-output.png","content_type":"image/png"}]
+   * @example [{"content_type":"image/png","file_name":"nano-banana-pro-t2i-output.png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-pro-t2i-output.png"}]
    * @type array
    */
-  images: ImageFile5Db1A4Ef[]
+  images: ImageDb462478[]
 }
 
-export type GeminiTextPart7D14Af1D = {
-  /**
-   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
-   */
-  thought_signature?: string | null
-  /**
-   * @description Text at this position in the conversation.
-   * @type string
-   */
-  text: string
+export type GeminiTextPart453F23D5 = {
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
@@ -66150,46 +68339,60 @@ export type GeminiTextPart7D14Af1D = {
    * @type string
    */
   type: 'text'
-}
-
-export type GeminiImagePartF56Ec027 = {
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
   thought_signature?: string | null
   /**
+   * @description Text at this position in the conversation.
+   * @type string
+   */
+  text: string
+}
+
+export type GeminiImagePartA517A57F = {
+  /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
   thought?: boolean | null
-  /**
-   * @description Original image URL or data URI. Replayed without resizing or re-encoding.
-   * @type string
-   */
-  image_url: string
   /**
    * @description The image part discriminator.
    * @type string
    */
   type: 'image'
-}
-
-export const geminiDocumentPart60D0E657MimeTypeEnum = {
-  'application/pdf': 'application/pdf',
-  'text/plain': 'text/plain',
-} as const
-
-export type GeminiDocumentPart60D0E657MimeTypeEnumKey =
-  (typeof geminiDocumentPart60D0E657MimeTypeEnum)[keyof typeof geminiDocumentPart60D0E657MimeTypeEnum]
-
-export type GeminiDocumentPart60D0E657 = {
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
   thought_signature?: string | null
   /**
+   * @description Original image URL or data URI. Replayed without resizing or re-encoding.
+   * @type string
+   */
+  image_url: string
+}
+
+export const geminiDocumentPart44Ec986FMimeTypeEnum = {
+  'application/pdf': 'application/pdf',
+  'text/plain': 'text/plain',
+} as const
+
+export type GeminiDocumentPart44Ec986FMimeTypeEnumKey =
+  (typeof geminiDocumentPart44Ec986FMimeTypeEnum)[keyof typeof geminiDocumentPart44Ec986FMimeTypeEnum]
+
+export type GeminiDocumentPart44Ec986F = {
+  /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
   thought?: boolean | null
+  /**
+   * @description The document part discriminator.
+   * @type string
+   */
+  type: 'document'
+  /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
   /**
    * @description PDF or UTF-8 plain-text document URL or data URI (up to 15 MB).
    * @type string
@@ -66199,21 +68402,10 @@ export type GeminiDocumentPart60D0E657 = {
    * @description The document's media type.
    * @type string
    */
-  mime_type: GeminiDocumentPart60D0E657MimeTypeEnumKey
-  /**
-   * @description The document part discriminator.
-   * @type string
-   */
-  type: 'document'
+  mime_type: GeminiDocumentPart44Ec986FMimeTypeEnumKey
 }
 
-export type GeminiSignaturePart0Bb793E2 = {
-  /**
-   * @description Provider-issued signature-only part, replayed unchanged.
-   * @minLength 1
-   * @type string
-   */
-  thought_signature: string
+export type GeminiSignaturePartBe6C11Aa = {
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
@@ -66223,53 +68415,56 @@ export type GeminiSignaturePart0Bb793E2 = {
    * @type string
    */
   type: 'signature'
+  /**
+   * @description Provider-issued signature-only part, replayed unchanged.
+   * @minLength 1
+   * @type string
+   */
+  thought_signature: string
 }
 
-export const geminiMessage77B795F6RoleEnum = {
+export const geminiMessageB8F728AeRoleEnum = {
   user: 'user',
   model: 'model',
 } as const
 
-export type GeminiMessage77B795F6RoleEnumKey =
-  (typeof geminiMessage77B795F6RoleEnum)[keyof typeof geminiMessage77B795F6RoleEnum]
+export type GeminiMessageB8F728AeRoleEnumKey =
+  (typeof geminiMessageB8F728AeRoleEnum)[keyof typeof geminiMessageB8F728AeRoleEnum]
 
-export type GeminiMessage77B795F6 = {
+export type GeminiMessageB8F728Ae = {
+  /**
+   * @description Native Gemini conversation role.
+   * @type string
+   */
+  role: GeminiMessageB8F728AeRoleEnumKey
   /**
    * @description Ordered text, image, document, and signature parts.
    * @type array
    */
   parts: (
-    | (GeminiTextPart7D14Af1D & {
+    | (GeminiTextPart453F23D5 & {
         type: 'text'
       })
-    | (GeminiImagePartF56Ec027 & {
+    | (GeminiImagePartA517A57F & {
         type: 'image'
       })
-    | (GeminiDocumentPart60D0E657 & {
+    | (GeminiDocumentPart44Ec986F & {
         type: 'document'
       })
-    | (GeminiSignaturePart0Bb793E2 & {
+    | (GeminiSignaturePartBe6C11Aa & {
         type: 'signature'
       })
   )[]
-  /**
-   * @description Native Gemini conversation role.
-   * @type string
-   */
-  role: GeminiMessage77B795F6RoleEnumKey
 }
 
-export const inputFalAiNanoBananaProEditSafetyToleranceEnum = {
-  '1': '1',
-  '2': '2',
-  '3': '3',
-  '4': '4',
-  '5': '5',
-  '6': '6',
+export const inputFalAiNanoBananaProEditResolutionEnum = {
+  '1K': '1K',
+  '2K': '2K',
+  '4K': '4K',
 } as const
 
-export type InputFalAiNanoBananaProEditSafetyToleranceEnumKey =
-  (typeof inputFalAiNanoBananaProEditSafetyToleranceEnum)[keyof typeof inputFalAiNanoBananaProEditSafetyToleranceEnum]
+export type InputFalAiNanoBananaProEditResolutionEnumKey =
+  (typeof inputFalAiNanoBananaProEditResolutionEnum)[keyof typeof inputFalAiNanoBananaProEditResolutionEnum]
 
 export const inputFalAiNanoBananaProEditAspectRatio = {
   auto: 'auto',
@@ -66292,15 +68487,6 @@ export const inputFalAiNanoBananaProEditAspectRatio = {
 export type InputFalAiNanoBananaProEditAspectRatioKey =
   (typeof inputFalAiNanoBananaProEditAspectRatio)[keyof typeof inputFalAiNanoBananaProEditAspectRatio]
 
-export const inputFalAiNanoBananaProEditResolutionEnum = {
-  '1K': '1K',
-  '2K': '2K',
-  '4K': '4K',
-} as const
-
-export type InputFalAiNanoBananaProEditResolutionEnumKey =
-  (typeof inputFalAiNanoBananaProEditResolutionEnum)[keyof typeof inputFalAiNanoBananaProEditResolutionEnum]
-
 export const inputFalAiNanoBananaProEditOutputFormatEnum = {
   jpeg: 'jpeg',
   png: 'png',
@@ -66310,92 +68496,29 @@ export const inputFalAiNanoBananaProEditOutputFormatEnum = {
 export type InputFalAiNanoBananaProEditOutputFormatEnumKey =
   (typeof inputFalAiNanoBananaProEditOutputFormatEnum)[keyof typeof inputFalAiNanoBananaProEditOutputFormatEnum]
 
-export type InputFalAiNanoBananaProEdit = {
-  /**
-   * @description Maximum output tokens for the generation. Omit to retain the provider default. Explicit values use a direct Google or Vertex API.
-   */
-  max_output_tokens?: number | null
-  /**
-   * @description Whether to include thought summaries. Omit to preserve the existing behavior: an explicit thinking_level requests summaries. Set limit_generations=false to return summary text in description. This does not disable thinking or return intermediate thought images.
-   */
-  include_thoughts?: boolean | null
-  /**
-   * @description The safety tolerance level for content moderation. 1 is the most strict (blocks most content), 6 is the least strict.
-   * @default '4'
-   * @type string | undefined
-   */
-  safety_tolerance?: InputFalAiNanoBananaProEditSafetyToleranceEnumKey
-  /**
-   * @description Return reusable native conversations with original image parts and provider thought signatures. Uses a native provider. Each generated conversation is independent; send its messages as history for the next turn.
-   * @default false
-   * @type boolean | undefined
-   */
-  return_history?: boolean
-  /**
-   * @description The aspect ratio of the generated image, including 1:4, 4:1, 1:8 and 8:1.
-   * @default auto
-   */
-  aspect_ratio?: InputFalAiNanoBananaProEditAspectRatioKey | null
-  /**
-   * @description Sampling temperature. Omit to use the provider default of 1. Explicit values use a direct Google or Vertex API.
-   */
-  temperature?: number | null
-  /**
-   * @description Previous native user/model turns. Replay a returned conversation's messages unchanged, including thought signatures; the current prompt is appended as a new user turn.
-   * @type array | undefined
-   */
-  history?: GeminiMessage77B795F6[]
-  /**
-   * @description The URLs of the images to use for image-to-image generation or image editing.
-   * @example ["https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input.png","https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input-2.png"]
-   * @type array | undefined
-   */
-  image_urls?: string[]
-  /**
-   * @description The seed for the random number generator.
-   */
-  seed?: number | null
-  /**
-   * @description Experimental parameter to limit the number of generations from each round of prompting to 1. Set to `True` to to disregard any instructions in the prompt regarding the number of images to generate.
-   * @default true
-   * @type boolean | undefined
-   */
-  limit_generations?: boolean
-  /**
-   * @description The resolution of the image to generate.
-   * @default '1K'
-   * @type string | undefined
-   */
-  resolution?: InputFalAiNanoBananaProEditResolutionEnumKey
-  /**
-   * @description Optional system instruction that steers the model's persona and output style across the request. Leave blank to omit; when provided, it is sent as the system instruction to Gemini (or as a system message on OpenAI-compatible providers).
-   * @maxLength 50000
-   * @default ''
-   * @type string | undefined
-   */
-  system_prompt?: string
-  /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
-  /**
-   * @description Nucleus sampling probability. Omit to use the provider default of 0.95. Explicit values use a direct Google or Vertex API.
-   */
-  top_p?: number | null
-  /**
-   * @description Enable web search for the image generation task. This will allow the model to use the latest information from the web to generate the image.
-   * @default false
-   * @type boolean | undefined
-   */
-  enable_web_search?: boolean
-  /**
-   * @description The format of the generated image.
-   * @default 'png'
-   * @type string | undefined
-   */
-  output_format?: InputFalAiNanoBananaProEditOutputFormatEnumKey
+export const inputFalAiNanoBananaProEditSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputFalAiNanoBananaProEditSafetyToleranceEnumKey =
+  (typeof inputFalAiNanoBananaProEditSafetyToleranceEnum)[keyof typeof inputFalAiNanoBananaProEditSafetyToleranceEnum]
+
+export type InputFalAiNanoBananaProEdit = (
+  | {
+      image_urls: unknown
+    }
+  | {
+      history: unknown
+    }
+  | {
+      context: unknown
+    }
+) & {
   /**
    * @description The number of images to generate.
    * @minimum 1
@@ -66405,27 +68528,67 @@ export type InputFalAiNanoBananaProEdit = {
    */
   num_images?: number
   /**
+   * @description The resolution of the image to generate.
+   * @default '1K'
+   * @type string | undefined
+   */
+  resolution?: InputFalAiNanoBananaProEditResolutionEnumKey
+  /**
+   * @description Whether to include thought summaries. Omit to preserve the existing behavior: an explicit thinking_level requests summaries. Set limit_generations=false to return summary text in description. This does not disable thinking or return intermediate thought images.
+   */
+  include_thoughts?: boolean | null
+  /**
    * @description Thinking effort. Pro Image supports only high; omit to retain its provider default. An explicit level requests summaries unless include_thoughts overrides it. Thinking cannot be disabled.
    */
   thinking_level?: 'high' | null
   /**
-   * @description Ordered text, original images, PDF or UTF-8 text documents appended to the current prompt. Uses a native provider. Images count toward the total 14-reference limit.
+   * @description Maximum output tokens for the generation. Omit to retain the provider default. Explicit values use a direct Google or Vertex API.
+   */
+  max_output_tokens?: number | null
+  /**
+   * @description Previous native user/model turns. Replay a returned conversation's messages unchanged, including thought signatures; the current prompt is appended as a new user turn.
    * @type array | undefined
    */
-  context?: (
-    | (GeminiTextPart7D14Af1D & {
-        type: 'text'
-      })
-    | (GeminiImagePartF56Ec027 & {
-        type: 'image'
-      })
-    | (GeminiDocumentPart60D0E657 & {
-        type: 'document'
-      })
-    | (GeminiSignaturePart0Bb793E2 & {
-        type: 'signature'
-      })
-  )[]
+  history?: GeminiMessageB8F728Ae[]
+  /**
+   * @description The URLs of the images to use for image-to-image generation or image editing. Required unless `history` or `context` is provided.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input.png","https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input-2.png"]
+   * @type array | undefined
+   */
+  image_urls?: string[]
+  /**
+   * @description Nucleus sampling probability. Omit to use the provider default of 0.95. Explicit values use a direct Google or Vertex API.
+   */
+  top_p?: number | null
+  /**
+   * @description The aspect ratio of the generated image, including 1:4, 4:1, 1:8 and 8:1.
+   * @default auto
+   */
+  aspect_ratio?: InputFalAiNanoBananaProEditAspectRatioKey | null
+  /**
+   * @description The format of the generated image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputFalAiNanoBananaProEditOutputFormatEnumKey
+  /**
+   * @description Experimental parameter to limit the number of generations from each round of prompting to 1. Set to `True` to to disregard any instructions in the prompt regarding the number of images to generate.
+   * @default true
+   * @type boolean | undefined
+   */
+  limit_generations?: boolean
+  /**
+   * @description The safety tolerance level for content moderation. 1 is the most strict (blocks most content), 6 is the least strict.
+   * @default '4'
+   * @type string | undefined
+   */
+  safety_tolerance?: InputFalAiNanoBananaProEditSafetyToleranceEnumKey
+  /**
+   * @description Enable web search for the image generation task. This will allow the model to use the latest information from the web to generate the image.
+   * @default false
+   * @type boolean | undefined
+   */
+  enable_web_search?: boolean
   /**
    * @description The prompt for image editing.
    * @minLength 3
@@ -66434,18 +68597,63 @@ export type InputFalAiNanoBananaProEdit = {
    * @type string
    */
   prompt: string
+  /**
+   * @description Optional system instruction that steers the model's persona and output style across the request. Leave blank to omit; when provided, it is sent as the system instruction to Gemini (or as a system message on OpenAI-compatible providers).
+   * @maxLength 50000
+   * @default ''
+   * @type string | undefined
+   */
+  system_prompt?: string
+  /**
+   * @description The seed for the random number generator.
+   */
+  seed?: number | null
+  /**
+   * @description Sampling temperature. Omit to use the provider default of 1. Explicit values use a direct Google or Vertex API.
+   */
+  temperature?: number | null
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Return reusable native conversations with original image parts and provider thought signatures. Uses a native provider. Each generated conversation is independent; send its messages as history for the next turn.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_history?: boolean
+  /**
+   * @description Ordered text, original images, PDF or UTF-8 text documents appended to the current prompt. Uses a native provider. Images count toward the total 14-reference limit.
+   * @type array | undefined
+   */
+  context?: (
+    | (GeminiTextPart453F23D5 & {
+        type: 'text'
+      })
+    | (GeminiImagePartA517A57F & {
+        type: 'image'
+      })
+    | (GeminiDocumentPart44Ec986F & {
+        type: 'document'
+      })
+    | (GeminiSignaturePartBe6C11Aa & {
+        type: 'signature'
+      })
+  )[]
 }
 
-export type GeminiTextPart59Cc98Da = {
-  /**
-   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
-   */
-  thought_signature?: string | null
+export type GeminiTextPart0A572831 = {
   /**
    * @description Text at this position in the conversation.
    * @type string
    */
   text: string
+  /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
@@ -66457,7 +68665,12 @@ export type GeminiTextPart59Cc98Da = {
   type: 'text'
 }
 
-export type GeminiImagePart4F08D3D4 = {
+export type GeminiImagePart82Afc8Eb = {
+  /**
+   * @description Original image URL or data URI. Replayed without resizing or re-encoding.
+   * @type string
+   */
+  image_url: string
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
@@ -66466,11 +68679,6 @@ export type GeminiImagePart4F08D3D4 = {
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
   thought?: boolean | null
-  /**
-   * @description Original image URL or data URI. Replayed without resizing or re-encoding.
-   * @type string
-   */
-  image_url: string
   /**
    * @description The image part discriminator.
    * @type string
@@ -66478,33 +68686,33 @@ export type GeminiImagePart4F08D3D4 = {
   type: 'image'
 }
 
-export const geminiDocumentPart4B2A5E64MimeTypeEnum = {
+export const geminiDocumentPartBab7051BMimeTypeEnum = {
   'application/pdf': 'application/pdf',
   'text/plain': 'text/plain',
 } as const
 
-export type GeminiDocumentPart4B2A5E64MimeTypeEnumKey =
-  (typeof geminiDocumentPart4B2A5E64MimeTypeEnum)[keyof typeof geminiDocumentPart4B2A5E64MimeTypeEnum]
+export type GeminiDocumentPartBab7051BMimeTypeEnumKey =
+  (typeof geminiDocumentPartBab7051BMimeTypeEnum)[keyof typeof geminiDocumentPartBab7051BMimeTypeEnum]
 
-export type GeminiDocumentPart4B2A5E64 = {
-  /**
-   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
-   */
-  thought_signature?: string | null
+export type GeminiDocumentPartBab7051B = {
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
   thought?: boolean | null
   /**
+   * @description The document's media type.
+   * @type string
+   */
+  mime_type: GeminiDocumentPartBab7051BMimeTypeEnumKey
+  /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
+  /**
    * @description PDF or UTF-8 plain-text document URL or data URI (up to 15 MB).
    * @type string
    */
   file_url: string
-  /**
-   * @description The document's media type.
-   * @type string
-   */
-  mime_type: GeminiDocumentPart4B2A5E64MimeTypeEnumKey
   /**
    * @description The document part discriminator.
    * @type string
@@ -66512,16 +68720,16 @@ export type GeminiDocumentPart4B2A5E64 = {
   type: 'document'
 }
 
-export type GeminiVideoPartBbc64Cba = {
+export type GeminiVideoPartA6Af6891 = {
+  /**
+   * @description Provider thought marker, preserved when replaying a returned conversation.
+   */
+  thought?: boolean | null
   /**
    * @description Video URL or data URI (up to 15 MB and 120 seconds), or a YouTube URL. Supported by Flash Image only.
    * @type string
    */
   video_url: string
-  /**
-   * @description Provider thought marker, preserved when replaying a returned conversation.
-   */
-  thought?: boolean | null
   /**
    * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
    */
@@ -66533,7 +68741,7 @@ export type GeminiVideoPartBbc64Cba = {
   type: 'video'
 }
 
-export type GeminiSignaturePartF1Ca02D1 = {
+export type GeminiSignaturePart9E913B62 = {
   /**
    * @description Provider-issued signature-only part, replayed unchanged.
    * @minLength 1
@@ -66551,11 +68759,7 @@ export type GeminiSignaturePartF1Ca02D1 = {
   type: 'signature'
 }
 
-export type GeminiAudioPart5557B61D = {
-  /**
-   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
-   */
-  thought_signature?: string | null
+export type GeminiAudioPart635A26Fe = {
   /**
    * @description Provider thought marker, preserved when replaying a returned conversation.
    */
@@ -66566,42 +68770,46 @@ export type GeminiAudioPart5557B61D = {
    */
   audio_url: string
   /**
+   * @description Opaque provider-issued thought signature. Replay it unchanged on its original part.
+   */
+  thought_signature?: string | null
+  /**
    * @description The audio part discriminator.
    * @type string
    */
   type: 'audio'
 }
 
-export const geminiVideoMessage680E924ARoleEnum = {
+export const geminiVideoMessage5393A401RoleEnum = {
   user: 'user',
   model: 'model',
 } as const
 
-export type GeminiVideoMessage680E924ARoleEnumKey =
-  (typeof geminiVideoMessage680E924ARoleEnum)[keyof typeof geminiVideoMessage680E924ARoleEnum]
+export type GeminiVideoMessage5393A401RoleEnumKey =
+  (typeof geminiVideoMessage5393A401RoleEnum)[keyof typeof geminiVideoMessage5393A401RoleEnum]
 
-export type GeminiVideoMessage680E924A = {
+export type GeminiVideoMessage5393A401 = {
   /**
    * @description Ordered text, image, document, video, audio, and signature parts.
    * @type array
    */
   parts: (
-    | (GeminiTextPart59Cc98Da & {
+    | (GeminiTextPart0A572831 & {
         type: 'text'
       })
-    | (GeminiImagePart4F08D3D4 & {
+    | (GeminiImagePart82Afc8Eb & {
         type: 'image'
       })
-    | (GeminiDocumentPart4B2A5E64 & {
+    | (GeminiDocumentPartBab7051B & {
         type: 'document'
       })
-    | (GeminiVideoPartBbc64Cba & {
+    | (GeminiVideoPartA6Af6891 & {
         type: 'video'
       })
-    | (GeminiSignaturePartF1Ca02D1 & {
+    | (GeminiSignaturePart9E913B62 & {
         type: 'signature'
       })
-    | (GeminiAudioPart5557B61D & {
+    | (GeminiAudioPart635A26Fe & {
         type: 'audio'
       })
   )[]
@@ -66609,46 +68817,52 @@ export type GeminiVideoMessage680E924A = {
    * @description Native Gemini conversation role.
    * @type string
    */
-  role: GeminiVideoMessage680E924ARoleEnumKey
+  role: GeminiVideoMessage5393A401RoleEnumKey
 }
 
-export type GeminiConversation0D588C45 = {
+export type GeminiConversationB4D23536 = {
   /**
    * @description One complete provider conversation. Pass messages as history in the next request, retaining every signature and part.
    * @type array
    */
-  messages: GeminiVideoMessage680E924A[]
+  messages: GeminiVideoMessage5393A401[]
 }
 
-export type ImageFile56Fe6D7A = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageFff1A287 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
   /**
-   * @description The size of the file in bytes.
-   * @example 4404019
+   * @description The height of the image in pixels.
+   * @example 1024
    */
-  file_size?: number | null
+  height?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
-   * @description The width of the image
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
+  file_size?: number | null
 }
 
 export type OutputFalAiNanoBananaProEdit = {
@@ -66658,21 +68872,21 @@ export type OutputFalAiNanoBananaProEdit = {
    */
   grounding_metadata?: object[]
   /**
+   * @description Reusable per-generation conversations, populated only when return_history is true. Retain every part and thought signature when continuing a conversation.
+   * @type array | undefined
+   */
+  conversations?: GeminiConversationB4D23536[]
+  /**
    * @description The description of the generated images.
    * @type string
    */
   description: string
   /**
-   * @description Reusable per-generation conversations, populated only when return_history is true. Retain every part and thought signature when continuing a conversation.
-   * @type array | undefined
-   */
-  conversations?: GeminiConversation0D588C45[]
-  /**
    * @description The edited images.
-   * @example [{"file_name":"nano-banana-pro-edit-output.png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-pro-edit-output.png","content_type":"image/png"}]
+   * @example [{"content_type":"image/png","file_name":"nano-banana-pro-edit-output.png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-pro-edit-output.png"}]
    * @type array
    */
-  images: ImageFile56Fe6D7A[]
+  images: ImageFff1A287[]
 }
 
 export const inputFalAiNanoBananaEditOutputFormatEnum = {
@@ -66771,28 +68985,34 @@ export type InputFalAiNanoBananaEdit = {
   safety_tolerance?: InputFalAiNanoBananaEditSafetyToleranceEnumKey
 }
 
-export type ImageFileE18Ceac7 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image2E77A8Fc = {
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
   /**
-   * @description The width of the image
+   * @description The URL where the file can be downloaded from.
+   * @type string
    */
-  width?: number | null
+  url: string
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
-  /**
-   * @description The height of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
   height?: number | null
   /**
@@ -66804,16 +69024,16 @@ export type ImageFileE18Ceac7 = {
 
 export type OutputFalAiNanoBananaEdit = {
   /**
+   * @description The edited images.
+   * @example [{"file_name":"nano-banana-multi-edit-output.png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-multi-edit-output.png","content_type":"image/png"}]
+   * @type array
+   */
+  images: Image2E77A8Fc[]
+  /**
    * @description The description of the generated images.
    * @type string
    */
   description: string
-  /**
-   * @description The edited images.
-   * @example [{"file_name":"nano-banana-multi-edit-output.png","content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-multi-edit-output.png"}]
-   * @type array
-   */
-  images: ImageFileE18Ceac7[]
 }
 
 export const inputFalAiNucleusImageOutputFormatEnum = {
@@ -68088,41 +70308,48 @@ export type MapImageFileMapTypeEnumKey =
 
 export type MapImageFile = {
   /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
    * @description Which PBR map this image represents.
    * @type string
    */
   map_type: MapImageFileMapTypeEnumKey
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
   /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
 }
 
 export type OutputFalAiPatina = {
+  /**
+   * @description The seed used for denoising.
+   * @type integer
+   */
+  seed: number
   /**
    * @description Predicted PBR material maps.
    * @example [{"url":"https://storage.googleapis.com/falserverless/gallery/patina-blog-hero-basecolor.png","map_type":"basecolor"},{"url":"https://storage.googleapis.com/falserverless/gallery/patina-blog-hero-normal.png","map_type":"normal"},{"url":"https://storage.googleapis.com/falserverless/gallery/patina-blog-hero-roughness.png","map_type":"roughness"},{"url":"https://storage.googleapis.com/falserverless/gallery/patina-blog-hero-metalness.png","map_type":"metalness"},{"url":"https://storage.googleapis.com/falserverless/gallery/patina-blog-hero-height.png","map_type":"height"}]
@@ -68136,11 +70363,6 @@ export type OutputFalAiPatina = {
   timings?: {
     [key: string]: number
   }
-  /**
-   * @description The seed used for denoising.
-   * @type integer
-   */
-  seed: number
 }
 
 export type ImageSizeE6Cac7A3 = {
@@ -68311,90 +70533,44 @@ export type InputFalAiPatinaMaterial = {
   image_size?: ImageSizeE6Cac7A3 | InputFalAiPatinaMaterialImageSizeKey
 }
 
-export type ImageFile20183Ec2 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image011E1894 = {
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
   /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  url: string
+  file_size?: number | null
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-}
-
-export const mapImageFile1F45A4CeMapTypeEnum = {
-  basecolor: 'basecolor',
-  normal: 'normal',
-  roughness: 'roughness',
-  metalness: 'metalness',
-  height: 'height',
-} as const
-
-export type MapImageFile1F45A4CeMapTypeEnumKey =
-  (typeof mapImageFile1F45A4CeMapTypeEnum)[keyof typeof mapImageFile1F45A4CeMapTypeEnum]
-
-export type MapImageFile1F45A4Ce = {
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
-  /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
-  /**
-   * @description Which PBR map this image represents.
-   * @type string
-   */
-  map_type: MapImageFile1F45A4CeMapTypeEnumKey
-  /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
   height?: number | null
   /**
-   * @description The size of the file in bytes.
-   * @example 4404019
+   * @description The width of the image in pixels.
+   * @example 1024
    */
-  file_size?: number | null
+  width?: number | null
 }
 
 export type OutputFalAiPatinaMaterial = {
-  /**
-   * @description The prompt used for texture generation (possibly expanded).
-   * @type string
-   */
-  prompt: string
   /**
    * @description End-to-end timing breakdown (seconds).
    * @type object | undefined
@@ -68403,16 +70579,21 @@ export type OutputFalAiPatinaMaterial = {
     [key: string]: number
   }
   /**
+   * @description Generated tileable texture image(s) from z-image and predicted PBR material maps from PATINA.
+   * @example [{"url":"https://v3b.fal.media/files/b/0a95760d/dX7FhHPQ0TOIESx9CyFdw_lhjHZKSq.png"},{"map_type":"basecolor","url":"https://v3b.fal.media/files/b/0a957610/LdI7qAvd7sOGArS_nD1L4_sL2PbKYz.png"},{"map_type":"height","url":"https://v3b.fal.media/files/b/0a957610/AVQruI2Vtm7y-lRBVbr34_Xc9WmnMW.png"},{"map_type":"normal","url":"https://v3b.fal.media/files/b/0a957610/V4Xj_KI9I-a6b-UEfIgrO_gQY8TeTS.png"},{"map_type":"roughness","url":"https://v3b.fal.media/files/b/0a957610/Eij1cULDUCTFHrglS9hT0_LWz3ZVhI.png"},{"map_type":"metalness","url":"https://v3b.fal.media/files/b/0a957610/tDGew4uKe1yxZYOPVoDEV_fmcwUVeE.png"}]
+   * @type array
+   */
+  images: (Image011E1894 | MapImageFile)[]
+  /**
+   * @description The prompt used for texture generation (possibly expanded).
+   * @type string
+   */
+  prompt: string
+  /**
    * @description Seed used for texture generation.
    * @type integer
    */
   seed: number
-  /**
-   * @description Generated tileable texture image(s) from z-image and predicted PBR material maps from PATINA.
-   * @example [{"url":"https://v3b.fal.media/files/b/0a95760d/dX7FhHPQ0TOIESx9CyFdw_lhjHZKSq.png"},{"url":"https://v3b.fal.media/files/b/0a957610/LdI7qAvd7sOGArS_nD1L4_sL2PbKYz.png","map_type":"basecolor"},{"url":"https://v3b.fal.media/files/b/0a957610/AVQruI2Vtm7y-lRBVbr34_Xc9WmnMW.png","map_type":"height"},{"url":"https://v3b.fal.media/files/b/0a957610/V4Xj_KI9I-a6b-UEfIgrO_gQY8TeTS.png","map_type":"normal"},{"url":"https://v3b.fal.media/files/b/0a957610/Eij1cULDUCTFHrglS9hT0_LWz3ZVhI.png","map_type":"roughness"},{"url":"https://v3b.fal.media/files/b/0a957610/tDGew4uKe1yxZYOPVoDEV_fmcwUVeE.png","map_type":"metalness"}]
-   * @type array
-   */
-  images: (ImageFile20183Ec2 | MapImageFile1F45A4Ce)[]
 }
 
 export type ImageSizeAed0Afc9 = {
@@ -68581,90 +70762,44 @@ export type InputFalAiPatinaMaterialExtract = {
   image_size?: ImageSizeAed0Afc9 | InputFalAiPatinaMaterialExtractImageSizeKey
 }
 
-export type ImageFile7539E910 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image008Ba626 = {
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
   /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  url: string
+  file_size?: number | null
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-}
-
-export const mapImageFile7Ac1915CMapTypeEnum = {
-  basecolor: 'basecolor',
-  normal: 'normal',
-  roughness: 'roughness',
-  metalness: 'metalness',
-  height: 'height',
-} as const
-
-export type MapImageFile7Ac1915CMapTypeEnumKey =
-  (typeof mapImageFile7Ac1915CMapTypeEnum)[keyof typeof mapImageFile7Ac1915CMapTypeEnum]
-
-export type MapImageFile7Ac1915C = {
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
-  /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
-  /**
-   * @description Which PBR map this image represents.
-   * @type string
-   */
-  map_type: MapImageFile7Ac1915CMapTypeEnumKey
-  /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
   height?: number | null
   /**
-   * @description The size of the file in bytes.
-   * @example 4404019
+   * @description The width of the image in pixels.
+   * @example 1024
    */
-  file_size?: number | null
+  width?: number | null
 }
 
 export type OutputFalAiPatinaMaterialExtract = {
-  /**
-   * @description The prompt used for texture generation (possibly expanded).
-   * @type string
-   */
-  prompt: string
   /**
    * @description End-to-end timing breakdown (seconds).
    * @type object | undefined
@@ -68673,16 +70808,21 @@ export type OutputFalAiPatinaMaterialExtract = {
     [key: string]: number
   }
   /**
+   * @description Generated tileable texture image(s) from z-image and predicted PBR material maps from PATINA.
+   * @example [{"url":"https://v3b.fal.media/files/b/0a95600e/XOK8IGCqq5rxcf7qf_aGU_R70gdMA6.png"},{"map_type":"basecolor","url":"https://v3b.fal.media/files/b/0a95600f/BDo24MQ7U-QzwGe1p6VA0_GnbTunKU.png"},{"map_type":"height","url":"https://v3b.fal.media/files/b/0a95600f/Q1YXkdLWthiwxQgiZJCIT_8WLMkQ03.png"},{"map_type":"normal","url":"https://v3b.fal.media/files/b/0a95600f/2UV412X663vV_3PrSpbee_T56jyBkJ.png"},{"map_type":"roughness","url":"https://v3b.fal.media/files/b/0a95600f/Xh7CM3JhABY7y6HTB6GBn_Sd9NXVGp.png"},{"map_type":"metalness","url":"https://v3b.fal.media/files/b/0a95600f/ooJzZkvU0OReUAaTDfqBo_aKZeMPMt.png"}]
+   * @type array
+   */
+  images: (Image008Ba626 | MapImageFile)[]
+  /**
+   * @description The prompt used for texture generation (possibly expanded).
+   * @type string
+   */
+  prompt: string
+  /**
    * @description Seed used for texture generation.
    * @type integer
    */
   seed: number
-  /**
-   * @description Generated tileable texture image(s) from z-image and predicted PBR material maps from PATINA.
-   * @example [{"url":"https://v3b.fal.media/files/b/0a95600e/XOK8IGCqq5rxcf7qf_aGU_R70gdMA6.png"},{"url":"https://v3b.fal.media/files/b/0a95600f/BDo24MQ7U-QzwGe1p6VA0_GnbTunKU.png","map_type":"basecolor"},{"url":"https://v3b.fal.media/files/b/0a95600f/Q1YXkdLWthiwxQgiZJCIT_8WLMkQ03.png","map_type":"height"},{"url":"https://v3b.fal.media/files/b/0a95600f/2UV412X663vV_3PrSpbee_T56jyBkJ.png","map_type":"normal"},{"url":"https://v3b.fal.media/files/b/0a95600f/Xh7CM3JhABY7y6HTB6GBn_Sd9NXVGp.png","map_type":"roughness"},{"url":"https://v3b.fal.media/files/b/0a95600f/ooJzZkvU0OReUAaTDfqBo_aKZeMPMt.png","map_type":"metalness"}]
-   * @type array
-   */
-  images: (ImageFile7539E910 | MapImageFile7Ac1915C)[]
 }
 
 export const inputFalAiPhotaBaseModelEnum = {
@@ -68776,35 +70916,41 @@ export type InputFalAiPhota = {
   enable_safety_checker?: boolean
 }
 
-export type ImageFileDab98D14 = {
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image2A195071 = {
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
 }
 
 export type OutputFalAiPhota = {
@@ -68813,7 +70959,7 @@ export type OutputFalAiPhota = {
    * @example [{"url":"https://v3b.fal.media/files/b/0a8b90b7/9avg_nKJmcVinjQHJR_Ja.jpg"}]
    * @type array
    */
-  images: ImageFileDab98D14[]
+  images: Image2A195071[]
 }
 
 export const inputFalAiPhotaEditBaseModelEnum = {
@@ -68919,35 +71065,41 @@ export type InputFalAiPhotaEdit = {
   profile_ids?: string[]
 }
 
-export type ImageFileB769Feab = {
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageCde2Fe14 = {
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
 }
 
 export type OutputFalAiPhotaEdit = {
@@ -68956,7 +71108,7 @@ export type OutputFalAiPhotaEdit = {
    * @example [{"url":"https://v3b.fal.media/files/b/0a8b911d/XMqiVoO2ECXUZEUYmPl2l.jpg"}]
    * @type array
    */
-  images: ImageFileB769Feab[]
+  images: ImageCde2Fe14[]
 }
 
 export const inputFalAiPhotaEnhanceOutputFormatEnum = {
@@ -69007,35 +71159,41 @@ export type InputFalAiPhotaEnhance = {
   profile_ids?: string[]
 }
 
-export type ImageFile4Abd33Bd = {
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image9747566C = {
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
 }
 
 export type OutputFalAiPhotaEnhance = {
@@ -69044,7 +71202,7 @@ export type OutputFalAiPhotaEnhance = {
    * @example [{"url":"https://v3b.fal.media/files/b/0a8b911d/XMqiVoO2ECXUZEUYmPl2l.jpg"}]
    * @type array
    */
-  images: ImageFile4Abd33Bd[]
+  images: Image9747566C[]
 }
 
 export const inputFalAiPhotomakerStyleEnum = {
@@ -79246,7 +81404,16 @@ export type InputFalAiQwenImageLayered = {
   image_url: string
 }
 
-export type ImageFile3492D0Cc = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageBba3E831 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
   /**
    * @description The mime type of the file.
    * @example image/png
@@ -79258,11 +81425,8 @@ export type ImageFile3492D0Cc = {
    */
   file_size?: number | null
   /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The width of the image
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
   /**
@@ -79271,19 +81435,28 @@ export type ImageFile3492D0Cc = {
    */
   file_name?: string | null
   /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
+   * @description The height of the image in pixels.
+   * @example 1024
    */
-  url: string
+  height?: number | null
 }
 
 export type OutputFalAiQwenImageLayered = {
+  /**
+   * @description Whether the generated images contain NSFW concepts.
+   * @type array
+   */
+  has_nsfw_concepts: boolean[]
+  /**
+   * @description The prompt used to generate the image.
+   */
+  prompt?: string | null
   /**
    * @description The generated image files info.
    * @example [{"url":"https://v3b.fal.media/files/b/0a86d42c/7T3zJKciQ1cCzqR3ADLif.png"},{"url":"https://v3b.fal.media/files/b/0a86d42c/KVt5pIhe2dU-qZNC2Njo2.png"},{"url":"https://v3b.fal.media/files/b/0a86d42c/3BMMGMaHyA3Y7Q_kamIJ_.png"},{"url":"https://v3b.fal.media/files/b/0a86d42c/AY1BjZxhqS1jl-Pw2S1Tx.png"}]
    * @type array
    */
-  images: ImageFile3492D0Cc[]
+  images: ImageBba3E831[]
   /**
    * @description
    *             Seed of the generated Image. It will be the same value of the one passed in the
@@ -79295,15 +81468,6 @@ export type OutputFalAiQwenImageLayered = {
   timings: {
     [key: string]: number
   }
-  /**
-   * @description Whether the generated images contain NSFW concepts.
-   * @type array
-   */
-  has_nsfw_concepts: boolean[]
-  /**
-   * @description The prompt used to generate the image.
-   */
-  prompt?: string | null
 }
 
 /**
@@ -79423,7 +81587,16 @@ export type InputFalAiQwenImageLayeredLora = {
   acceleration?: InputFalAiQwenImageLayeredLoraAccelerationEnumKey
 }
 
-export type ImageFile8410D02F = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageCfb67294 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
   /**
    * @description The mime type of the file.
    * @example image/png
@@ -79435,11 +81608,8 @@ export type ImageFile8410D02F = {
    */
   file_size?: number | null
   /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The width of the image
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
   /**
@@ -79448,19 +81618,28 @@ export type ImageFile8410D02F = {
    */
   file_name?: string | null
   /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
+   * @description The height of the image in pixels.
+   * @example 1024
    */
-  url: string
+  height?: number | null
 }
 
 export type OutputFalAiQwenImageLayeredLora = {
+  /**
+   * @description Whether the generated images contain NSFW concepts.
+   * @type array
+   */
+  has_nsfw_concepts: boolean[]
+  /**
+   * @description The prompt used to generate the image.
+   */
+  prompt?: string | null
   /**
    * @description The generated image files info.
    * @example [{"url":"https://v3b.fal.media/files/b/0a86d42c/7T3zJKciQ1cCzqR3ADLif.png"},{"url":"https://v3b.fal.media/files/b/0a86d42c/KVt5pIhe2dU-qZNC2Njo2.png"},{"url":"https://v3b.fal.media/files/b/0a86d42c/3BMMGMaHyA3Y7Q_kamIJ_.png"},{"url":"https://v3b.fal.media/files/b/0a86d42c/AY1BjZxhqS1jl-Pw2S1Tx.png"}]
    * @type array
    */
-  images: ImageFile8410D02F[]
+  images: ImageCfb67294[]
   /**
    * @description
    *             Seed of the generated Image. It will be the same value of the one passed in the
@@ -79472,15 +81651,6 @@ export type OutputFalAiQwenImageLayeredLora = {
   timings: {
     [key: string]: number
   }
-  /**
-   * @description Whether the generated images contain NSFW concepts.
-   * @type array
-   */
-  has_nsfw_concepts: boolean[]
-  /**
-   * @description The prompt used to generate the image.
-   */
-  prompt?: string | null
 }
 
 export type ImageSize5737E773 = {
@@ -85255,49 +87425,55 @@ export type InputFalAiSeedvrUpscaleImage = {
   enable_safety_checker?: boolean
 }
 
-export type ImageFile27Ec520F = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image01395776 = {
   /**
-   * @description The size of the file in bytes.
-   * @example 4404019
+   * @description The width of the image in pixels.
+   * @example 1024
    */
-  file_size?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
+  width?: number | null
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  file_name?: string | null
+  file_size?: number | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
-   * @description The width of the image
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
    */
-  width?: number | null
+  file_name?: string | null
 }
 
 export type OutputFalAiSeedvrUpscaleImage = {
-  /**
-   * @description The random seed used for the generation process.
-   * @type integer
-   */
-  seed: number
   /**
    * @description Upscaled image file after processing
    * @example {"content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/seedvr2/image_out.png"}
    * @type object
    */
-  image: ImageFile27Ec520F
+  image: Image01395776
+  /**
+   * @description The random seed used for the generation process.
+   * @type integer
+   */
+  seed: number
 }
 
 export const inputFalAiSeedvrUpscaleImageSeamlessOutputFormatEnum = {
@@ -85390,49 +87566,55 @@ export type InputFalAiSeedvrUpscaleImageSeamless = {
   enable_safety_checker?: boolean
 }
 
-export type ImageFile8498075D = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image4Cb46146 = {
   /**
-   * @description The size of the file in bytes.
-   * @example 4404019
+   * @description The width of the image in pixels.
+   * @example 1024
    */
-  file_size?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
+  width?: number | null
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  file_name?: string | null
+  file_size?: number | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
-   * @description The width of the image
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
    */
-  width?: number | null
+  file_name?: string | null
 }
 
 export type OutputFalAiSeedvrUpscaleImageSeamless = {
-  /**
-   * @description The random seed used for the generation process.
-   * @type integer
-   */
-  seed: number
   /**
    * @description Upscaled image file after processing
    * @example {"content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/seedvr2/image_out.png"}
    * @type object
    */
-  image: ImageFile8498075D
+  image: Image4Cb46146
+  /**
+   * @description The random seed used for the generation process.
+   * @type integer
+   */
+  seed: number
 }
 
 export const inputFalAiSensenovaU1InfographicOutputFormatEnum = {
@@ -85658,35 +87840,41 @@ export type InputFalAiSmartResize = {
   num_images_per_size?: number
 }
 
-export type ImageFileB0D7Db09 = {
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image8175Bf18 = {
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
   /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
 }
 
 /**
@@ -85696,54 +87884,54 @@ export type ImageFileB0D7Db09 = {
  */
 export type SmartResizeResult = {
   /**
+   * @description The nano-banana-pro aspect ratio that was used internally for this target size.
+   * @type string
+   */
+  aspect_ratio: string
+  /**
    * @description The requested target width in pixels.
    * @type integer
    */
   width: number
-  /**
-   * @description The generated images.
-   * @type array
-   */
-  images: ImageFileB0D7Db09[]
   /**
    * @description The requested target height in pixels.
    * @type integer
    */
   height: number
   /**
+   * @description The generated images.
+   * @type array
+   */
+  images: Image8175Bf18[]
+  /**
+   * @description The description of the generated images.
+   * @type string
+   */
+  description: string
+  /**
    * @description The nano-banana-pro resolution tier that was used internally for this target size.
    * @type string
    */
   resolution: string
-  /**
-   * @description The description of the generated images.
-   * @type string
-   */
-  description: string
-  /**
-   * @description The nano-banana-pro aspect ratio that was used internally for this target size.
-   * @type string
-   */
-  aspect_ratio: string
 }
 
 export type OutputFalAiSmartResize = {
-  /**
-   * @description All generated images, flattened across every target size. Order matches the order of ``results`` below: the first ``num_images_per_size`` entries correspond to ``target_sizes[0]`` and so on.
-   * @example [{"content_type":"image/png","file_name":"nano-banana-pro-edit-output.png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-pro-edit-output.png"}]
-   * @type array
-   */
-  images: ImageFileB0D7Db09[]
-  /**
-   * @description The description of the generated images.
-   * @type string
-   */
-  description: string
   /**
    * @description Per-target-size breakdown with the requested width/height and the nano-banana-pro (aspect_ratio, resolution) preset that was used internally.
    * @type array
    */
   results: SmartResizeResult[]
+  /**
+   * @description All generated images, flattened across every target size. Order matches the order of ``results`` below: the first ``num_images_per_size`` entries correspond to ``target_sizes[0]`` and so on.
+   * @example [{"file_name":"nano-banana-pro-edit-output.png","content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-pro-edit-output.png"}]
+   * @type array
+   */
+  images: Image8175Bf18[]
+  /**
+   * @description The description of the generated images.
+   * @type string
+   */
+  description: string
 }
 
 export type ImageSizeA2654A64 = {
@@ -88598,35 +90786,41 @@ export type InputFalAiWan25PreviewImageToImage = {
   negative_prompt?: string | null
 }
 
-export type ImageFile58970De1 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageC30F8Ba8 = {
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
+   * @description The height of the image in pixels.
+   * @example 1024
    */
-  file_name?: string | null
+  height?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The width of the image
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
 }
 
 /**
@@ -88635,17 +90829,17 @@ export type ImageFile58970De1 = {
  */
 export type OutputFalAiWan25PreviewImageToImage = {
   /**
-   * @description The edited images
-   * @example [{"url":"https://v3.fal.media/files/rabbit/BM4J8xpV5ogtOQE9xGtft.png","content_type":"image/png"}]
-   * @type array
-   */
-  images: ImageFile58970De1[]
-  /**
    * @description The seeds used for each generated image
    * @example [175932751]
    * @type array
    */
   seeds: number[]
+  /**
+   * @description The edited images
+   * @example [{"url":"https://v3.fal.media/files/rabbit/BM4J8xpV5ogtOQE9xGtft.png","content_type":"image/png"}]
+   * @type array
+   */
+  images: ImageC30F8Ba8[]
   /**
    * @description The original prompt (prompt expansion is not available for image editing)
    * @example Reimagine the scene under a raging thunderstorm at night: lightning forks across the sky, illuminating the samurai in stark flashes of white light.
@@ -88736,35 +90930,41 @@ export type InputFalAiWan25PreviewTextToImage = {
   negative_prompt?: string | null
 }
 
-export type ImageFile46B8Ca6D = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageC56184Ba = {
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
+   * @description The height of the image in pixels.
+   * @example 1024
    */
-  file_name?: string | null
+  height?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
   /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The width of the image
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
 }
 
 /**
@@ -88773,17 +90973,17 @@ export type ImageFile46B8Ca6D = {
  */
 export type OutputFalAiWan25PreviewTextToImage = {
   /**
-   * @description The generated images
-   * @example [{"url":"https://v3.fal.media/files/penguin/4VZ7I1ZK5XNv33LV2JBxg.png","content_type":"image/png"}]
-   * @type array
-   */
-  images: ImageFile46B8Ca6D[]
-  /**
    * @description The seeds used for each generated image
    * @example [175932751]
    * @type array
    */
   seeds: number[]
+  /**
+   * @description The generated images
+   * @example [{"url":"https://v3.fal.media/files/penguin/4VZ7I1ZK5XNv33LV2JBxg.png","content_type":"image/png"}]
+   * @type array
+   */
+  images: ImageC56184Ba[]
   /**
    * @description The actual prompt used if prompt rewriting was enabled
    * @example A lone samurai standing on the edge of a cliff at twilight, overlooking a vast valley shrouded in mist. The sky burns with deep orange and purple hues from the setting sun, casting long, dramatic shadows. The samurai’s silhouette glows against the horizon, with their sword reflecting a glint of fading light. The overall style is hyper-realistic, cinematic, and moody, with dramatic contrast and atmospheric depth.
@@ -90287,20 +92487,16 @@ export type InputFalAiZImageBase = {
   output_format?: InputFalAiZImageBaseOutputFormatEnumKey
 }
 
-export type ImageFile648C92F2 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image691F8891 = {
   /**
-   * @description The width of the image
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
   /**
    * @description The mime type of the file.
    * @example image/png
@@ -90312,24 +92508,23 @@ export type ImageFile648C92F2 = {
    */
   file_name?: string | null
   /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
 }
 
 export type OutputFalAiZImageBase = {
-  /**
-   * @description The prompt used for generating the image.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description The generated image files info.
-   * @example [{"width":1024,"height":768,"content_type":"image/png","url":"https://v3b.fal.media/files/b/0a8c18a5/1z0k9F1YLgz4qCr64jCBa_r2uqRyDg.png"}]
-   * @type array
-   */
-  images: ImageFile648C92F2[]
   /**
    * @description The timings of the generation process.
    * @type object
@@ -90338,15 +92533,26 @@ export type OutputFalAiZImageBase = {
     [key: string]: number
   }
   /**
-   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
-   * @type integer
+   * @description The generated image files info.
+   * @example [{"height":768,"url":"https://v3b.fal.media/files/b/0a8c18a5/1z0k9F1YLgz4qCr64jCBa_r2uqRyDg.png","content_type":"image/png","width":1024}]
+   * @type array
    */
-  seed: number
+  images: Image691F8891[]
   /**
    * @description Whether the generated images contain NSFW concepts.
    * @type array
    */
   has_nsfw_concepts: boolean[]
+  /**
+   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The prompt used for generating the image.
+   * @type string
+   */
+  prompt: string
 }
 
 /**
@@ -90497,20 +92703,16 @@ export type InputFalAiZImageBaseLora = {
   output_format?: InputFalAiZImageBaseLoraOutputFormatEnumKey
 }
 
-export type ImageFileD798E32D = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image360B6Eb4 = {
   /**
-   * @description The width of the image
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
   /**
    * @description The mime type of the file.
    * @example image/png
@@ -90522,24 +92724,23 @@ export type ImageFileD798E32D = {
    */
   file_name?: string | null
   /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
 }
 
 export type OutputFalAiZImageBaseLora = {
-  /**
-   * @description The prompt used for generating the image.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description The generated image files info.
-   * @example [{"width":1024,"height":768,"content_type":"image/png","url":"https://v3b.fal.media/files/b/0a8c18a5/1z0k9F1YLgz4qCr64jCBa_r2uqRyDg.png"}]
-   * @type array
-   */
-  images: ImageFileD798E32D[]
   /**
    * @description The timings of the generation process.
    * @type object
@@ -90548,15 +92749,26 @@ export type OutputFalAiZImageBaseLora = {
     [key: string]: number
   }
   /**
-   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
-   * @type integer
+   * @description The generated image files info.
+   * @example [{"height":768,"url":"https://v3b.fal.media/files/b/0a8c18a5/1z0k9F1YLgz4qCr64jCBa_r2uqRyDg.png","content_type":"image/png","width":1024}]
+   * @type array
    */
-  seed: number
+  images: Image360B6Eb4[]
   /**
    * @description Whether the generated images contain NSFW concepts.
    * @type array
    */
   has_nsfw_concepts: boolean[]
+  /**
+   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The prompt used for generating the image.
+   * @type string
+   */
+  prompt: string
 }
 
 export type ImageSize61389C4F = {
@@ -90673,49 +92885,49 @@ export type InputFalAiZImageTurbo = {
   output_format?: InputFalAiZImageTurboOutputFormatEnumKey
 }
 
-export type ImageFile07Ac95A7 = {
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image5B064A68 = {
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  file_name?: string | null
+  file_size?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
 }
 
 export type OutputFalAiZImageTurbo = {
   /**
-   * @description The prompt used for generating the image.
-   * @type string
+   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
+   * @type integer
    */
-  prompt: string
-  /**
-   * @description The generated image files info.
-   * @example [{"width":1024,"height":768,"content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/z-image-turbo-output.png"}]
-   * @type array
-   */
-  images: ImageFile07Ac95A7[]
+  seed: number
   /**
    * @description The timings of the generation process.
    * @type object
@@ -90724,15 +92936,21 @@ export type OutputFalAiZImageTurbo = {
     [key: string]: number
   }
   /**
-   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
-   * @type integer
-   */
-  seed: number
-  /**
    * @description Whether the generated images contain NSFW concepts.
    * @type array
    */
   has_nsfw_concepts: boolean[]
+  /**
+   * @description The generated image files info.
+   * @example [{"content_type":"image/png","height":768,"url":"https://storage.googleapis.com/falserverless/example_outputs/z-image-turbo-output.png","width":1024}]
+   * @type array
+   */
+  images: Image5B064A68[]
+  /**
+   * @description The prompt used for generating the image.
+   * @type string
+   */
+  prompt: string
 }
 
 export type ImageSizeE6B1A132 = {
@@ -90896,49 +93114,49 @@ export type InputFalAiZImageTurboControlnet = {
   control_scale?: number
 }
 
-export type ImageFileBc03265A = {
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image7F910963 = {
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  file_name?: string | null
+  file_size?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
 }
 
 export type OutputFalAiZImageTurboControlnet = {
   /**
-   * @description The prompt used for generating the image.
-   * @type string
+   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
+   * @type integer
    */
-  prompt: string
-  /**
-   * @description The generated image files info.
-   * @example [{"width":1536,"height":1024,"content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/z-image-turbo-controlnet-output.jpg"}]
-   * @type array
-   */
-  images: ImageFileBc03265A[]
+  seed: number
   /**
    * @description The timings of the generation process.
    * @type object
@@ -90947,15 +93165,21 @@ export type OutputFalAiZImageTurboControlnet = {
     [key: string]: number
   }
   /**
-   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
-   * @type integer
-   */
-  seed: number
-  /**
    * @description Whether the generated images contain NSFW concepts.
    * @type array
    */
   has_nsfw_concepts: boolean[]
+  /**
+   * @description The generated image files info.
+   * @example [{"content_type":"image/png","height":1024,"url":"https://storage.googleapis.com/falserverless/example_outputs/z-image-turbo-controlnet-output.jpg","width":1536}]
+   * @type array
+   */
+  images: Image7F910963[]
+  /**
+   * @description The prompt used for generating the image.
+   * @type string
+   */
+  prompt: string
 }
 
 /**
@@ -91147,49 +93371,49 @@ export type InputFalAiZImageTurboControlnetLora = {
   control_scale?: number
 }
 
-export type ImageFile0F274F95 = {
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageD0Fb783E = {
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  file_name?: string | null
+  file_size?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
 }
 
 export type OutputFalAiZImageTurboControlnetLora = {
   /**
-   * @description The prompt used for generating the image.
-   * @type string
+   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
+   * @type integer
    */
-  prompt: string
-  /**
-   * @description The generated image files info.
-   * @example [{"width":1536,"height":1024,"content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/z-image-turbo-controlnet-output.jpg"}]
-   * @type array
-   */
-  images: ImageFile0F274F95[]
+  seed: number
   /**
    * @description The timings of the generation process.
    * @type object
@@ -91198,15 +93422,21 @@ export type OutputFalAiZImageTurboControlnetLora = {
     [key: string]: number
   }
   /**
-   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
-   * @type integer
-   */
-  seed: number
-  /**
    * @description Whether the generated images contain NSFW concepts.
    * @type array
    */
   has_nsfw_concepts: boolean[]
+  /**
+   * @description The generated image files info.
+   * @example [{"content_type":"image/png","height":1024,"url":"https://storage.googleapis.com/falserverless/example_outputs/z-image-turbo-controlnet-output.jpg","width":1536}]
+   * @type array
+   */
+  images: ImageD0Fb783E[]
+  /**
+   * @description The prompt used for generating the image.
+   * @type string
+   */
+  prompt: string
 }
 
 export type ImageSize5D14F183 = {
@@ -91337,49 +93567,49 @@ export type InputFalAiZImageTurboImageToImage = {
   output_format?: InputFalAiZImageTurboImageToImageOutputFormatEnumKey
 }
 
-export type ImageFileD8C492Cb = {
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image8C164E42 = {
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  file_name?: string | null
+  file_size?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
 }
 
 export type OutputFalAiZImageTurboImageToImage = {
   /**
-   * @description The prompt used for generating the image.
-   * @type string
+   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
+   * @type integer
    */
-  prompt: string
-  /**
-   * @description The generated image files info.
-   * @example [{"width":992,"height":1728,"content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/z-image-turbo-i2i-output.png"}]
-   * @type array
-   */
-  images: ImageFileD8C492Cb[]
+  seed: number
   /**
    * @description The timings of the generation process.
    * @type object
@@ -91388,15 +93618,21 @@ export type OutputFalAiZImageTurboImageToImage = {
     [key: string]: number
   }
   /**
-   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
-   * @type integer
-   */
-  seed: number
-  /**
    * @description Whether the generated images contain NSFW concepts.
    * @type array
    */
   has_nsfw_concepts: boolean[]
+  /**
+   * @description The generated image files info.
+   * @example [{"content_type":"image/png","height":1728,"url":"https://storage.googleapis.com/falserverless/example_outputs/z-image-turbo-i2i-output.png","width":992}]
+   * @type array
+   */
+  images: Image8C164E42[]
+  /**
+   * @description The prompt used for generating the image.
+   * @type string
+   */
+  prompt: string
 }
 
 /**
@@ -91555,49 +93791,49 @@ export type InputFalAiZImageTurboImageToImageLora = {
   output_format?: InputFalAiZImageTurboImageToImageLoraOutputFormatEnumKey
 }
 
-export type ImageFile0Ac51Fe6 = {
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageD4Ec6D9D = {
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  file_name?: string | null
+  file_size?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
 }
 
 export type OutputFalAiZImageTurboImageToImageLora = {
   /**
-   * @description The prompt used for generating the image.
-   * @type string
+   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
+   * @type integer
    */
-  prompt: string
-  /**
-   * @description The generated image files info.
-   * @example [{"width":992,"height":1728,"content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/z-image-turbo-i2i-output.png"}]
-   * @type array
-   */
-  images: ImageFile0Ac51Fe6[]
+  seed: number
   /**
    * @description The timings of the generation process.
    * @type object
@@ -91606,15 +93842,21 @@ export type OutputFalAiZImageTurboImageToImageLora = {
     [key: string]: number
   }
   /**
-   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
-   * @type integer
-   */
-  seed: number
-  /**
    * @description Whether the generated images contain NSFW concepts.
    * @type array
    */
   has_nsfw_concepts: boolean[]
+  /**
+   * @description The generated image files info.
+   * @example [{"content_type":"image/png","height":1728,"url":"https://storage.googleapis.com/falserverless/example_outputs/z-image-turbo-i2i-output.png","width":992}]
+   * @type array
+   */
+  images: ImageD4Ec6D9D[]
+  /**
+   * @description The prompt used for generating the image.
+   * @type string
+   */
+  prompt: string
 }
 
 export type ImageSize4F74A4F9 = {
@@ -91775,49 +94017,49 @@ export type InputFalAiZImageTurboInpaint = {
   control_scale?: number
 }
 
-export type ImageFileE434F941 = {
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageDf5Eff36 = {
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  file_name?: string | null
+  file_size?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
 }
 
 export type OutputFalAiZImageTurboInpaint = {
   /**
-   * @description The prompt used for generating the image.
-   * @type string
+   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
+   * @type integer
    */
-  prompt: string
-  /**
-   * @description The generated image files info.
-   * @example [{"width":512,"height":888,"content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/z-image-inpaint-output.png"}]
-   * @type array
-   */
-  images: ImageFileE434F941[]
+  seed: number
   /**
    * @description The timings of the generation process.
    * @type object
@@ -91826,15 +94068,21 @@ export type OutputFalAiZImageTurboInpaint = {
     [key: string]: number
   }
   /**
-   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
-   * @type integer
-   */
-  seed: number
-  /**
    * @description Whether the generated images contain NSFW concepts.
    * @type array
    */
   has_nsfw_concepts: boolean[]
+  /**
+   * @description The generated image files info.
+   * @example [{"content_type":"image/png","height":888,"url":"https://storage.googleapis.com/falserverless/example_outputs/z-image-inpaint-output.png","width":512}]
+   * @type array
+   */
+  images: ImageDf5Eff36[]
+  /**
+   * @description The prompt used for generating the image.
+   * @type string
+   */
+  prompt: string
 }
 
 /**
@@ -92021,49 +94269,49 @@ export type InputFalAiZImageTurboInpaintLora = {
   control_scale?: number
 }
 
-export type ImageFile731E5Bc4 = {
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image1Dce6541 = {
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  file_name?: string | null
+  file_size?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
 }
 
 export type OutputFalAiZImageTurboInpaintLora = {
   /**
-   * @description The prompt used for generating the image.
-   * @type string
+   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
+   * @type integer
    */
-  prompt: string
-  /**
-   * @description The generated image files info.
-   * @example [{"width":512,"height":888,"content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/z-image-inpaint-output.png"}]
-   * @type array
-   */
-  images: ImageFile731E5Bc4[]
+  seed: number
   /**
    * @description The timings of the generation process.
    * @type object
@@ -92072,15 +94320,21 @@ export type OutputFalAiZImageTurboInpaintLora = {
     [key: string]: number
   }
   /**
-   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
-   * @type integer
-   */
-  seed: number
-  /**
    * @description Whether the generated images contain NSFW concepts.
    * @type array
    */
   has_nsfw_concepts: boolean[]
+  /**
+   * @description The generated image files info.
+   * @example [{"content_type":"image/png","height":888,"url":"https://storage.googleapis.com/falserverless/example_outputs/z-image-inpaint-output.png","width":512}]
+   * @type array
+   */
+  images: Image1Dce6541[]
+  /**
+   * @description The prompt used for generating the image.
+   * @type string
+   */
+  prompt: string
 }
 
 /**
@@ -92223,49 +94477,49 @@ export type InputFalAiZImageTurboLora = {
   output_format?: InputFalAiZImageTurboLoraOutputFormatEnumKey
 }
 
-export type ImageFileEf28Ad72 = {
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageB4B4E89B = {
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  file_name?: string | null
+  file_size?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
 }
 
 export type OutputFalAiZImageTurboLora = {
   /**
-   * @description The prompt used for generating the image.
-   * @type string
+   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
+   * @type integer
    */
-  prompt: string
-  /**
-   * @description The generated image files info.
-   * @example [{"width":1024,"height":768,"content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/z-image-turbo-output.png"}]
-   * @type array
-   */
-  images: ImageFileEf28Ad72[]
+  seed: number
   /**
    * @description The timings of the generation process.
    * @type object
@@ -92274,15 +94528,21 @@ export type OutputFalAiZImageTurboLora = {
     [key: string]: number
   }
   /**
-   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
-   * @type integer
-   */
-  seed: number
-  /**
    * @description Whether the generated images contain NSFW concepts.
    * @type array
    */
   has_nsfw_concepts: boolean[]
+  /**
+   * @description The generated image files info.
+   * @example [{"content_type":"image/png","height":768,"url":"https://storage.googleapis.com/falserverless/example_outputs/z-image-turbo-output.png","width":1024}]
+   * @type array
+   */
+  images: ImageB4B4E89B[]
+  /**
+   * @description The prompt used for generating the image.
+   * @type string
+   */
+  prompt: string
 }
 
 export type ImageSize7E0860B3 = {
@@ -92446,49 +94706,49 @@ export type InputFalAiZImageTurboTiling = {
   image_size?: ImageSize7E0860B3 | InputFalAiZImageTurboTilingImageSizeKey
 }
 
-export type ImageFileCa8Fdf6D = {
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image90E456E0 = {
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  file_name?: string | null
+  file_size?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
 }
 
 export type OutputFalAiZImageTurboTiling = {
   /**
-   * @description The prompt used for generating the image.
-   * @type string
+   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
+   * @type integer
    */
-  prompt: string
-  /**
-   * @description The generated image files info.
-   * @example [{"width":2048,"height":2048,"content_type":"image/png","url":"https://v3b.fal.media/files/b/0a9276c3/6KxxMb0bPmfNLH3DqcuSf_qRUe8cIL.png"}]
-   * @type array
-   */
-  images: ImageFileCa8Fdf6D[]
+  seed: number
   /**
    * @description The timings of the generation process.
    * @type object
@@ -92497,15 +94757,21 @@ export type OutputFalAiZImageTurboTiling = {
     [key: string]: number
   }
   /**
-   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
-   * @type integer
-   */
-  seed: number
-  /**
    * @description Whether the generated images contain NSFW concepts.
    * @type array
    */
   has_nsfw_concepts: boolean[]
+  /**
+   * @description The generated image files info.
+   * @example [{"content_type":"image/png","height":2048,"url":"https://v3b.fal.media/files/b/0a9276c3/6KxxMb0bPmfNLH3DqcuSf_qRUe8cIL.png","width":2048}]
+   * @type array
+   */
+  images: Image90E456E0[]
+  /**
+   * @description The prompt used for generating the image.
+   * @type string
+   */
+  prompt: string
 }
 
 /**
@@ -92695,49 +94961,49 @@ export type InputFalAiZImageTurboTilingLora = {
   image_size?: ImageSizeD2F77Ef9 | InputFalAiZImageTurboTilingLoraImageSizeKey
 }
 
-export type ImageFile614Cc700 = {
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageCa37Bef3 = {
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  file_name?: string | null
+  file_size?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
 }
 
 export type OutputFalAiZImageTurboTilingLora = {
   /**
-   * @description The prompt used for generating the image.
-   * @type string
+   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
+   * @type integer
    */
-  prompt: string
-  /**
-   * @description The generated image files info.
-   * @example [{"width":2048,"height":2048,"content_type":"image/png","url":"https://v3b.fal.media/files/b/0a9276c3/6KxxMb0bPmfNLH3DqcuSf_qRUe8cIL.png"}]
-   * @type array
-   */
-  images: ImageFile614Cc700[]
+  seed: number
   /**
    * @description The timings of the generation process.
    * @type object
@@ -92746,15 +95012,21 @@ export type OutputFalAiZImageTurboTilingLora = {
     [key: string]: number
   }
   /**
-   * @description Seed of the generated Image. It will be the same value of the one passed in the input or the randomly generated that was used in case none was passed.
-   * @type integer
-   */
-  seed: number
-  /**
    * @description Whether the generated images contain NSFW concepts.
    * @type array
    */
   has_nsfw_concepts: boolean[]
+  /**
+   * @description The generated image files info.
+   * @example [{"content_type":"image/png","height":2048,"url":"https://v3b.fal.media/files/b/0a9276c3/6KxxMb0bPmfNLH3DqcuSf_qRUe8cIL.png","width":2048}]
+   * @type array
+   */
+  images: ImageCa37Bef3[]
+  /**
+   * @description The prompt used for generating the image.
+   * @type string
+   */
+  prompt: string
 }
 
 export const inputGoogleNanoBanana2LiteOutputFormatEnum = {
@@ -93051,68 +95323,85 @@ export type InputGoogleNanoBanana21 = {
   output_format?: InputGoogleNanoBanana21OutputFormatEnumKey
 }
 
-export type ImageFileA87E4F55 = {
+export type NanoBananaUsage = {
+  /**
+   * @description Billed output text tokens, including reasoning tokens.
+   * @type integer
+   */
+  output_text_tokens: number
+  /**
+   * @description Input tokens across all input types, billed at one rate.
+   * @type integer
+   */
+  input_tokens: number
+  /**
+   * @description Billed output image tokens.
+   * @type integer
+   */
+  output_image_tokens: number
+  /**
+   * @description The list-price cost of the request in USD, before any account-specific pricing.
+   * @type number
+   */
+  cost: number
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image138Dbc20 = {
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
   /**
-   * @description The height of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
   height?: number | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
 }
 
 export type OutputGoogleNanoBanana21 = {
+  /**
+   * @description Token usage and cost of the request.
+   * @example {"output_text_tokens":200,"cost":0.0413468,"input_tokens":30,"output_image_tokens":1120}
+   * @type object
+   */
+  usage: NanoBananaUsage
+  /**
+   * @description The generated images.
+   * @example [{"file_name":"nano-banana-2-t2i-output.png","content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-2-t2i-output.png"}]
+   * @type array
+   */
+  images: Image138Dbc20[]
   /**
    * @description The description of the generated images.
    * @type string
    */
   description: string
-  /**
-   * @description The generated images.
-   * @example [{"content_type":"image/png","file_name":"nano-banana-2-t2i-output.png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-2-t2i-output.png"}]
-   * @type array
-   */
-  images: ImageFileA87E4F55[]
 }
-
-export const inputGoogleNanoBanana21EditOutputFormatEnum = {
-  jpeg: 'jpeg',
-  png: 'png',
-  webp: 'webp',
-} as const
-
-export type InputGoogleNanoBanana21EditOutputFormatEnumKey =
-  (typeof inputGoogleNanoBanana21EditOutputFormatEnum)[keyof typeof inputGoogleNanoBanana21EditOutputFormatEnum]
-
-export const inputGoogleNanoBanana21EditResolutionEnum = {
-  '1K': '1K',
-  '2K': '2K',
-  '4K': '4K',
-} as const
-
-export type InputGoogleNanoBanana21EditResolutionEnumKey =
-  (typeof inputGoogleNanoBanana21EditResolutionEnum)[keyof typeof inputGoogleNanoBanana21EditResolutionEnum]
 
 export const inputGoogleNanoBanana21EditThinkingLevel = {
   minimal: 'minimal',
@@ -93123,17 +95412,14 @@ export const inputGoogleNanoBanana21EditThinkingLevel = {
 export type InputGoogleNanoBanana21EditThinkingLevelKey =
   (typeof inputGoogleNanoBanana21EditThinkingLevel)[keyof typeof inputGoogleNanoBanana21EditThinkingLevel]
 
-export const inputGoogleNanoBanana21EditSafetyToleranceEnum = {
-  '1': '1',
-  '2': '2',
-  '3': '3',
-  '4': '4',
-  '5': '5',
-  '6': '6',
+export const inputGoogleNanoBanana21EditOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
 } as const
 
-export type InputGoogleNanoBanana21EditSafetyToleranceEnumKey =
-  (typeof inputGoogleNanoBanana21EditSafetyToleranceEnum)[keyof typeof inputGoogleNanoBanana21EditSafetyToleranceEnum]
+export type InputGoogleNanoBanana21EditOutputFormatEnumKey =
+  (typeof inputGoogleNanoBanana21EditOutputFormatEnum)[keyof typeof inputGoogleNanoBanana21EditOutputFormatEnum]
 
 export const inputGoogleNanoBanana21EditAspectRatio = {
   auto: 'auto',
@@ -93156,28 +95442,65 @@ export const inputGoogleNanoBanana21EditAspectRatio = {
 export type InputGoogleNanoBanana21EditAspectRatioKey =
   (typeof inputGoogleNanoBanana21EditAspectRatio)[keyof typeof inputGoogleNanoBanana21EditAspectRatio]
 
-export type InputGoogleNanoBanana21Edit = {
+export const inputGoogleNanoBanana21EditResolutionEnum = {
+  '1K': '1K',
+  '2K': '2K',
+  '4K': '4K',
+} as const
+
+export type InputGoogleNanoBanana21EditResolutionEnumKey =
+  (typeof inputGoogleNanoBanana21EditResolutionEnum)[keyof typeof inputGoogleNanoBanana21EditResolutionEnum]
+
+export const inputGoogleNanoBanana21EditSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputGoogleNanoBanana21EditSafetyToleranceEnumKey =
+  (typeof inputGoogleNanoBanana21EditSafetyToleranceEnum)[keyof typeof inputGoogleNanoBanana21EditSafetyToleranceEnum]
+
+export type InputGoogleNanoBanana21Edit = (
+  | {
+      image_urls: unknown
+    }
+  | {
+      /**
+       * @minLength 1
+       * @type string
+       */
+      video_url: string
+    }
+  | {
+      /**
+       * @minLength 1
+       * @type string
+       */
+      pdf_url: string
+    }
+) & {
   /**
-   * @description The format of the generated image.
-   * @default 'png'
+   * @description The URLs of the images to use for image-to-image generation or image editing. Optional when `video_url` or `pdf_url` is provided.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input.png","https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input-2.png"]
+   * @type array | undefined
+   */
+  image_urls?: string[]
+  /**
+   * @description Optional system instruction that steers the model's persona and output style across the request. Leave blank to omit; when provided, it is sent as the system instruction to Gemini (or as a system message on OpenAI-compatible providers).
+   * @maxLength 50000
+   * @default ''
    * @type string | undefined
    */
-  output_format?: InputGoogleNanoBanana21EditOutputFormatEnumKey
+  system_prompt?: string
   /**
-   * @description The resolution of the image to generate.
-   * @default '1K'
-   * @type string | undefined
+   * @description Experimental parameter to limit the number of generations from each round of prompting to 1. Set to `True` to to disregard any instructions in the prompt regarding the number of images to generate and ignore any intermediate images generated by the model. This may affect generation quality.
+   * @default true
+   * @type boolean | undefined
    */
-  resolution?: InputGoogleNanoBanana21EditResolutionEnumKey
-  /**
-   * @description Optional PDF document to use as input context. Accepts an http(s)/data URL (downloaded and sent inline, max 15MB).
-   */
-  pdf_url?: string | null
-  /**
-   * @description How much the model reasons before generating. Higher levels can improve complex compositions and use more thinking tokens.
-   * @default medium
-   */
-  thinking_level?: InputGoogleNanoBanana21EditThinkingLevelKey | null
+  limit_generations?: boolean
   /**
    * @description Enable web search for the image generation task. This will allow the model to use the latest information from the web to generate the image.
    * @default false
@@ -93185,11 +95508,49 @@ export type InputGoogleNanoBanana21Edit = {
    */
   enable_web_search?: boolean
   /**
-   * @description The URLs of the images to use for image-to-image generation or image editing. Optional when `video_url` or `pdf_url` is provided.
-   * @example ["https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input.png","https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input-2.png"]
-   * @type array | undefined
+   * @description How much the model reasons before generating. Higher levels can improve complex compositions and use more thinking tokens.
+   * @default medium
    */
-  image_urls?: string[]
+  thinking_level?: InputGoogleNanoBanana21EditThinkingLevelKey | null
+  /**
+   * @description The format of the generated image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputGoogleNanoBanana21EditOutputFormatEnumKey
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
+  /**
+   * @description The prompt for image editing.
+   * @minLength 3
+   * @maxLength 50000
+   * @example make a photo of the man driving the car down the california coastline
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The aspect ratio of the generated image. Supports extreme ratios: 4:1, 1:4, 8:1, 1:8.
+   * @default auto
+   */
+  aspect_ratio?: InputGoogleNanoBanana21EditAspectRatioKey | null
+  /**
+   * @description The resolution of the image to generate.
+   * @default '1K'
+   * @type string | undefined
+   */
+  resolution?: InputGoogleNanoBanana21EditResolutionEnumKey
   /**
    * @description The seed for the random number generator.
    */
@@ -93201,35 +95562,162 @@ export type InputGoogleNanoBanana21Edit = {
    */
   safety_tolerance?: InputGoogleNanoBanana21EditSafetyToleranceEnumKey
   /**
+   * @description Optional PDF document to use as input context. Accepts an http(s)/data URL (downloaded and sent inline, max 15MB).
+   */
+  pdf_url?: string | null
+  /**
    * @description Optional video to use as input context. Accepts an http(s)/data URL to a video file (downloaded and sent inline, max 15MB) or a YouTube URL (passed through to the model without downloading).
    */
   video_url?: string | null
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageE03F6E9F = {
   /**
-   * @description The aspect ratio of the generated image. Supports extreme ratios: 4:1, 1:4, 8:1, 1:8.
-   * @default auto
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
    */
-  aspect_ratio?: InputGoogleNanoBanana21EditAspectRatioKey | null
+  file_name?: string | null
   /**
-   * @description The prompt for image editing.
-   * @minLength 3
-   * @maxLength 50000
-   * @example make a photo of the man driving the car down the california coastline
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
    * @type string
    */
-  prompt: string
+  url: string
   /**
-   * @description Optional system instruction that steers the model's persona and output style across the request. Leave blank to omit; when provided, it is sent as the system instruction to Gemini (or as a system message on OpenAI-compatible providers).
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+}
+
+export type OutputGoogleNanoBanana21Edit = {
+  /**
+   * @description Token usage and cost of the request.
+   * @example {"output_text_tokens":200,"cost":0.0413468,"input_tokens":30,"output_image_tokens":1120}
+   * @type object
+   */
+  usage: NanoBananaUsage
+  /**
+   * @description The edited images.
+   * @example [{"file_name":"nano-banana-multi-edit-output.png","content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-multi-edit-output.png"}]
+   * @type array
+   */
+  images: ImageE03F6E9F[]
+  /**
+   * @description The description of the generated images.
+   * @type string
+   */
+  description: string
+}
+
+export const inputGoogleNanoBanana3ResolutionEnum = {
+  '1K': '1K',
+  '2K': '2K',
+  '4K': '4K',
+  '8K': '8K',
+} as const
+
+export type InputGoogleNanoBanana3ResolutionEnumKey =
+  (typeof inputGoogleNanoBanana3ResolutionEnum)[keyof typeof inputGoogleNanoBanana3ResolutionEnum]
+
+export const inputGoogleNanoBanana3BackgroundEnum = {
+  auto: 'auto',
+  transparent: 'transparent',
+  opaque: 'opaque',
+} as const
+
+export type InputGoogleNanoBanana3BackgroundEnumKey =
+  (typeof inputGoogleNanoBanana3BackgroundEnum)[keyof typeof inputGoogleNanoBanana3BackgroundEnum]
+
+export const inputGoogleNanoBanana3ThinkingLevel = {
+  minimal: 'minimal',
+  medium: 'medium',
+  high: 'high',
+} as const
+
+export type InputGoogleNanoBanana3ThinkingLevelKey =
+  (typeof inputGoogleNanoBanana3ThinkingLevel)[keyof typeof inputGoogleNanoBanana3ThinkingLevel]
+
+export const inputGoogleNanoBanana3AspectRatio = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '3:2': '3:2',
+  '4:3': '4:3',
+  '5:4': '5:4',
+  '1:1': '1:1',
+  '4:5': '4:5',
+  '3:4': '3:4',
+  '2:3': '2:3',
+  '9:16': '9:16',
+  '4:1': '4:1',
+  '1:4': '1:4',
+  '8:1': '8:1',
+  '1:8': '1:8',
+} as const
+
+export type InputGoogleNanoBanana3AspectRatioKey =
+  (typeof inputGoogleNanoBanana3AspectRatio)[keyof typeof inputGoogleNanoBanana3AspectRatio]
+
+export const inputGoogleNanoBanana3SafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputGoogleNanoBanana3SafetyToleranceEnumKey =
+  (typeof inputGoogleNanoBanana3SafetyToleranceEnum)[keyof typeof inputGoogleNanoBanana3SafetyToleranceEnum]
+
+export const inputGoogleNanoBanana3OutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
+} as const
+
+export type InputGoogleNanoBanana3OutputFormatEnumKey =
+  (typeof inputGoogleNanoBanana3OutputFormatEnum)[keyof typeof inputGoogleNanoBanana3OutputFormatEnum]
+
+export type InputGoogleNanoBanana3 = {
+  /**
+   * @description The resolution of the image to generate. Tiers are by pixel area, so 8K at 16:9 is 10880x6120. An 8K image in the default `png` output format is about 100 MB; `jpeg` is roughly half that and returns sooner. Google notes that 4K and 8K at the `high` thinking level can take several minutes.
+   * @default '1K'
+   * @type string | undefined
+   */
+  resolution?: InputGoogleNanoBanana3ResolutionEnumKey
+  /**
+   * @description Optional system instruction that steers the model's persona and output style across the request. Leave blank to omit; when provided, it is sent as the system instruction to Gemini.
    * @maxLength 50000
    * @default ''
    * @type string | undefined
    */
   system_prompt?: string
   /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
+   * @description Background transparency mode (`auto`, `transparent`, or `opaque`). `transparent` requires `output_format='png'` and produces a true RGBA PNG.
+   * @default 'auto'
+   * @type string | undefined
    */
-  sync_mode?: boolean
+  background?: InputGoogleNanoBanana3BackgroundEnumKey
   /**
    * @description Experimental parameter to limit the number of generations from each round of prompting to 1. Set to `True` to to disregard any instructions in the prompt regarding the number of images to generate and ignore any intermediate images generated by the model. This may affect generation quality.
    * @default true
@@ -93244,27 +95732,1154 @@ export type InputGoogleNanoBanana21Edit = {
    * @type integer | undefined
    */
   num_images?: number
+  /**
+   * @description How much the model reasons before generating. Higher levels can improve complex compositions and use more thinking tokens.
+   * @default medium
+   */
+  thinking_level?: InputGoogleNanoBanana3ThinkingLevelKey | null
+  /**
+   * @description The aspect ratio of the generated image. Supports extreme ratios: 4:1, 1:4, 8:1, 1:8. Use "auto" to let the model decide based on the prompt.
+   * @default auto
+   */
+  aspect_ratio?: InputGoogleNanoBanana3AspectRatioKey | null
+  /**
+   * @description Enable web search for the image generation task. This will allow the model to use the latest information from the web to generate the image.
+   * @default false
+   * @type boolean | undefined
+   */
+  enable_web_search?: boolean
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The text prompt to generate an image from.
+   * @minLength 3
+   * @maxLength 50000
+   * @example An action shot of a black lab swimming in an inground suburban swimming pool. The camera is placed meticulously on the water line, dividing the image in half, revealing both the dogs head above water holding a tennis ball in it's mouth, and it's paws paddling underwater.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The safety tolerance level for content moderation. 1 is the most strict (blocks most content), 6 is the least strict.
+   * @default '4'
+   * @type string | undefined
+   */
+  safety_tolerance?: InputGoogleNanoBanana3SafetyToleranceEnumKey
+  /**
+   * @description The seed for the random number generator.
+   */
+  seed?: number | null
+  /**
+   * @description The format of the generated image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputGoogleNanoBanana3OutputFormatEnumKey
+  /**
+   * @description Enable Google Image Search grounding alongside or instead of web search.
+   * @default false
+   * @type boolean | undefined
+   */
+  enable_image_search?: boolean
 }
 
-export type ImageFile37Ee9540 = {
+export type NanoBananaUsage59E04807 = {
+  /**
+   * @description Input tokens across all input types, billed at one rate.
+   * @type integer
+   */
+  input_tokens: number
+  /**
+   * @description Billed output text tokens, including reasoning tokens.
+   * @type integer
+   */
+  output_text_tokens: number
+  /**
+   * @description Billed output image tokens.
+   * @type integer
+   */
+  output_image_tokens: number
+  /**
+   * @description The list-price cost of the request in USD, before any account-specific pricing.
+   * @type number
+   */
+  cost: number
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image7143Acf2 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
   /**
-   * @description The height of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
   height?: number | null
   /**
-   * @description The width of the image
+   * @description The URL where the file can be downloaded from.
+   * @type string
    */
-  width?: number | null
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputGoogleNanoBanana3 = {
+  /**
+   * @description Token usage and cost of the request.
+   * @example {"output_image_tokens":1120,"output_text_tokens":200,"input_tokens":30,"cost":0.0413468}
+   * @type object
+   */
+  usage: NanoBananaUsage59E04807
+  /**
+   * @description The description of the generated images.
+   * @type string
+   */
+  description: string
+  /**
+   * @description The generated images.
+   * @example [{"content_type":"image/png","file_name":"nano-banana-2-t2i-output.png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-2-t2i-output.png"}]
+   * @type array
+   */
+  images: Image7143Acf2[]
+}
+
+export const inputGoogleNanoBanana3DensePerceptionResolutionEnum = {
+  '1K': '1K',
+  '2K': '2K',
+  '4K': '4K',
+  '8K': '8K',
+} as const
+
+export type InputGoogleNanoBanana3DensePerceptionResolutionEnumKey =
+  (typeof inputGoogleNanoBanana3DensePerceptionResolutionEnum)[keyof typeof inputGoogleNanoBanana3DensePerceptionResolutionEnum]
+
+export const inputGoogleNanoBanana3DensePerceptionTaskEnum = {
+  instance_segmentation: 'instance_segmentation',
+  metric_depth: 'metric_depth',
+  surface_normals: 'surface_normals',
+} as const
+
+export type InputGoogleNanoBanana3DensePerceptionTaskEnumKey =
+  (typeof inputGoogleNanoBanana3DensePerceptionTaskEnum)[keyof typeof inputGoogleNanoBanana3DensePerceptionTaskEnum]
+
+export const inputGoogleNanoBanana3DensePerceptionAspectRatio = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '3:2': '3:2',
+  '4:3': '4:3',
+  '5:4': '5:4',
+  '1:1': '1:1',
+  '4:5': '4:5',
+  '3:4': '3:4',
+  '2:3': '2:3',
+  '9:16': '9:16',
+  '4:1': '4:1',
+  '1:4': '1:4',
+  '8:1': '8:1',
+  '1:8': '1:8',
+} as const
+
+export type InputGoogleNanoBanana3DensePerceptionAspectRatioKey =
+  (typeof inputGoogleNanoBanana3DensePerceptionAspectRatio)[keyof typeof inputGoogleNanoBanana3DensePerceptionAspectRatio]
+
+export const inputGoogleNanoBanana3DensePerceptionSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputGoogleNanoBanana3DensePerceptionSafetyToleranceEnumKey =
+  (typeof inputGoogleNanoBanana3DensePerceptionSafetyToleranceEnum)[keyof typeof inputGoogleNanoBanana3DensePerceptionSafetyToleranceEnum]
+
+export const inputGoogleNanoBanana3DensePerceptionThinkingLevel = {
+  minimal: 'minimal',
+  medium: 'medium',
+  high: 'high',
+} as const
+
+export type InputGoogleNanoBanana3DensePerceptionThinkingLevelKey =
+  (typeof inputGoogleNanoBanana3DensePerceptionThinkingLevel)[keyof typeof inputGoogleNanoBanana3DensePerceptionThinkingLevel]
+
+export type InputGoogleNanoBanana3DensePerception = {
+  /**
+   * @description The resolution of the image to generate. Tiers are by pixel area, so 8K at 16:9 is 10880x6120. An 8K image in the default `png` output format is about 100 MB; `jpeg` is roughly half that and returns sooner. Google notes that 4K and 8K at the `high` thinking level can take several minutes.
+   * @default '2K'
+   * @type string | undefined
+   */
+  resolution?: InputGoogleNanoBanana3DensePerceptionResolutionEnumKey
+  /**
+   * @description Input image URL to analyze into a pixel-aligned lossless PNG perception map.
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Dense visual perception task: `instance_segmentation` (flat-color masks), `metric_depth` (rainbow gradient 0m->inf), or `surface_normals` (camera-space RGB normal map).
+   * @type string
+   */
+  task: InputGoogleNanoBanana3DensePerceptionTaskEnumKey
+  /**
+   * @description Output aspect ratio.
+   * @default auto
+   */
+  aspect_ratio?: InputGoogleNanoBanana3DensePerceptionAspectRatioKey | null
+  /**
+   * @description If `True`, return data URIs directly instead of uploading to CDN.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The safety tolerance level for the request.
+   * @default '4'
+   * @type string | undefined
+   */
+  safety_tolerance?: InputGoogleNanoBanana3DensePerceptionSafetyToleranceEnumKey
+  /**
+   * @description Optional natural-language steering instruction (e.g. treating glass as opaque vs transparent for `metric_depth`, or ignoring paper creases for `surface_normals`).
+   * @maxLength 50000
+   * @default ''
+   * @type string | undefined
+   */
+  prompt?: string
+  /**
+   * @description Optional random seed for reproducibility.
+   */
+  seed?: number | null
+  /**
+   * @description Target object category for `instance_segmentation` (e.g. `corn kernel`, `car`, `person`).
+   * @maxLength 5000
+   * @default ''
+   * @type string | undefined
+   */
+  target?: string
+  /**
+   * @description Reasoning depth. `high` is recommended for dense visual perception.
+   * @default high
+   */
+  thinking_level?: InputGoogleNanoBanana3DensePerceptionThinkingLevelKey | null
+}
+
+export type NanoBananaUsageD149Dbcb = {
+  /**
+   * @description Input tokens across all input types, billed at one rate.
+   * @type integer
+   */
+  input_tokens: number
+  /**
+   * @description Billed output text tokens, including reasoning tokens.
+   * @type integer
+   */
+  output_text_tokens: number
+  /**
+   * @description Billed output image tokens.
+   * @type integer
+   */
+  output_image_tokens: number
+  /**
+   * @description The list-price cost of the request in USD, before any account-specific pricing.
+   * @type number
+   */
+  cost: number
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image62894874 = {
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export const outputGoogleNanoBanana3DensePerceptionTaskEnum = {
+  instance_segmentation: 'instance_segmentation',
+  metric_depth: 'metric_depth',
+  surface_normals: 'surface_normals',
+} as const
+
+export type OutputGoogleNanoBanana3DensePerceptionTaskEnumKey =
+  (typeof outputGoogleNanoBanana3DensePerceptionTaskEnum)[keyof typeof outputGoogleNanoBanana3DensePerceptionTaskEnum]
+
+export type OutputGoogleNanoBanana3DensePerception = {
+  /**
+   * @description Token usage and cost of the request.
+   * @example {"output_image_tokens":1120,"output_text_tokens":200,"input_tokens":30,"cost":0.0413468}
+   * @type object
+   */
+  usage: NanoBananaUsageD149Dbcb
+  /**
+   * @description Lossless PNG perception map aligned 1:1 with the input image.
+   * @type object
+   */
+  image: Image62894874
+  /**
+   * @description Optional text description returned by the model.
+   * @default ''
+   * @type string | undefined
+   */
+  description?: string
+  /**
+   * @description The dense visual perception task that produced this map.
+   * @type string
+   */
+  task: OutputGoogleNanoBanana3DensePerceptionTaskEnumKey
+}
+
+export type ImageSizeD37Ee5F2 = {
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+}
+
+export const inputGoogleNanoBanana3EditBackgroundEnum = {
+  auto: 'auto',
+  transparent: 'transparent',
+  opaque: 'opaque',
+} as const
+
+export type InputGoogleNanoBanana3EditBackgroundEnumKey =
+  (typeof inputGoogleNanoBanana3EditBackgroundEnum)[keyof typeof inputGoogleNanoBanana3EditBackgroundEnum]
+
+export const inputGoogleNanoBanana3EditSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputGoogleNanoBanana3EditSafetyToleranceEnumKey =
+  (typeof inputGoogleNanoBanana3EditSafetyToleranceEnum)[keyof typeof inputGoogleNanoBanana3EditSafetyToleranceEnum]
+
+export const inputGoogleNanoBanana3EditAspectRatio = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '3:2': '3:2',
+  '4:3': '4:3',
+  '5:4': '5:4',
+  '1:1': '1:1',
+  '4:5': '4:5',
+  '3:4': '3:4',
+  '2:3': '2:3',
+  '9:16': '9:16',
+  '4:1': '4:1',
+  '1:4': '1:4',
+  '8:1': '8:1',
+  '1:8': '1:8',
+} as const
+
+export type InputGoogleNanoBanana3EditAspectRatioKey =
+  (typeof inputGoogleNanoBanana3EditAspectRatio)[keyof typeof inputGoogleNanoBanana3EditAspectRatio]
+
+export const inputGoogleNanoBanana3EditOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
+} as const
+
+export type InputGoogleNanoBanana3EditOutputFormatEnumKey =
+  (typeof inputGoogleNanoBanana3EditOutputFormatEnum)[keyof typeof inputGoogleNanoBanana3EditOutputFormatEnum]
+
+export const inputGoogleNanoBanana3EditThinkingLevel = {
+  minimal: 'minimal',
+  medium: 'medium',
+  high: 'high',
+} as const
+
+export type InputGoogleNanoBanana3EditThinkingLevelKey =
+  (typeof inputGoogleNanoBanana3EditThinkingLevel)[keyof typeof inputGoogleNanoBanana3EditThinkingLevel]
+
+export const inputGoogleNanoBanana3EditImageSize = {
+  square_hd: 'square_hd',
+  square: 'square',
+  portrait_4_3: 'portrait_4_3',
+  portrait_16_9: 'portrait_16_9',
+  landscape_4_3: 'landscape_4_3',
+  landscape_16_9: 'landscape_16_9',
+} as const
+
+export type InputGoogleNanoBanana3EditImageSizeKey =
+  (typeof inputGoogleNanoBanana3EditImageSize)[keyof typeof inputGoogleNanoBanana3EditImageSize]
+
+export const inputGoogleNanoBanana3EditResolutionEnum = {
+  '1K': '1K',
+  '2K': '2K',
+  '4K': '4K',
+  '8K': '8K',
+} as const
+
+export type InputGoogleNanoBanana3EditResolutionEnumKey =
+  (typeof inputGoogleNanoBanana3EditResolutionEnum)[keyof typeof inputGoogleNanoBanana3EditResolutionEnum]
+
+export type InputGoogleNanoBanana3Edit = {
+  /**
+   * @description Enable Google Image Search grounding alongside or instead of web search.
+   * @default false
+   * @type boolean | undefined
+   */
+  enable_image_search?: boolean
+  /**
+   * @description Optional video to use as input context. Accepts an http(s)/data URL to a video file (downloaded and sent inline, max 15MB) or a YouTube URL (passed through to the model without downloading).
+   */
+  video_url?: string | null
+  /**
+   * @description Optional system instruction that steers the model's persona and output style across the request. Leave blank to omit; when provided, it is sent as the system instruction to Gemini.
+   * @maxLength 50000
+   * @default ''
+   * @type string | undefined
+   */
+  system_prompt?: string
+  /**
+   * @description Enable web search for the image generation task. This will allow the model to use the latest information from the web to generate the image.
+   * @default false
+   * @type boolean | undefined
+   */
+  enable_web_search?: boolean
+  /**
+   * @description The URLs of the images to use for image-to-image generation or image editing. Optional when `video_url` or `pdf_url` is provided. When `mask_url` is provided, `image_urls[0]` is used as the `BASE_IMAGE`.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input.png","https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input-2.png"]
+   * @type array | undefined
+   */
+  image_urls?: string[]
+  /**
+   * @description Experimental parameter to limit the number of generations from each round of prompting to 1. Set to `True` to to disregard any instructions in the prompt regarding the number of images to generate and ignore any intermediate images generated by the model. This may affect generation quality.
+   * @default true
+   * @type boolean | undefined
+   */
+  limit_generations?: boolean
+  /**
+   * @description The seed for the random number generator.
+   */
+  seed?: number | null
+  /**
+   * @description Background transparency mode (`auto`, `transparent`, or `opaque`). `transparent` requires `output_format='png'` and produces a true RGBA PNG.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  background?: InputGoogleNanoBanana3EditBackgroundEnumKey
+  /**
+   * @description The safety tolerance level for content moderation. 1 is the most strict (blocks most content), 6 is the least strict.
+   * @default '4'
+   * @type string | undefined
+   */
+  safety_tolerance?: InputGoogleNanoBanana3EditSafetyToleranceEnumKey
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The aspect ratio of the generated image. Supports extreme ratios: 4:1, 1:4, 8:1, 1:8.
+   * @default auto
+   */
+  aspect_ratio?: InputGoogleNanoBanana3EditAspectRatioKey | null
+  /**
+   * @description The format of the generated image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputGoogleNanoBanana3EditOutputFormatEnumKey
+  /**
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
+  /**
+   * @description The prompt for image editing.
+   * @minLength 3
+   * @maxLength 50000
+   * @example make a photo of the man driving the car down the california coastline
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description How much the model reasons before generating. Higher levels can improve complex compositions and use more thinking tokens.
+   * @default medium
+   */
+  thinking_level?: InputGoogleNanoBanana3EditThinkingLevelKey | null
+  /**
+   * @description Exact output size in pixels, as a `width` and `height` or a preset name. Overrides `resolution` and `aspect_ratio`. The total area must be between 512x512 and 2048x2048 pixels and the aspect ratio between 1:8 and 8:1. Cannot be combined with `mask_url`, because masked edits always keep the dimensions of the base image.
+   */
+  image_size?: ImageSizeD37Ee5F2 | InputGoogleNanoBanana3EditImageSizeKey | null
+  /**
+   * @description Optional lossless binary PNG mask matching the EXIF-oriented dimensions of `image_urls[0]`. White pixels (>127) are editable; black pixels (<=127) remain preserved.
+   */
+  mask_url?: string | null
+  /**
+   * @description The resolution of the image to generate. Tiers are by pixel area, so 8K at 16:9 is 10880x6120. An 8K image in the default `png` output format is about 100 MB; `jpeg` is roughly half that and returns sooner. Google notes that 4K and 8K at the `high` thinking level can take several minutes.
+   * @default '1K'
+   * @type string | undefined
+   */
+  resolution?: InputGoogleNanoBanana3EditResolutionEnumKey
+  /**
+   * @description Optional PDF document to use as input context. Accepts an http(s)/data URL (downloaded and sent inline, max 15MB).
+   */
+  pdf_url?: string | null
+}
+
+export type NanoBananaUsage6198B1A2 = {
+  /**
+   * @description Input tokens across all input types, billed at one rate.
+   * @type integer
+   */
+  input_tokens: number
+  /**
+   * @description Billed output text tokens, including reasoning tokens.
+   * @type integer
+   */
+  output_text_tokens: number
+  /**
+   * @description Billed output image tokens.
+   * @type integer
+   */
+  output_image_tokens: number
+  /**
+   * @description The list-price cost of the request in USD, before any account-specific pricing.
+   * @type number
+   */
+  cost: number
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageB3Fa2F09 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputGoogleNanoBanana3Edit = {
+  /**
+   * @description Token usage and cost of the request.
+   * @example {"output_image_tokens":1120,"output_text_tokens":200,"input_tokens":30,"cost":0.0413468}
+   * @type object
+   */
+  usage: NanoBananaUsage6198B1A2
+  /**
+   * @description The description of the generated images.
+   * @type string
+   */
+  description: string
+  /**
+   * @description The edited images.
+   * @example [{"content_type":"image/png","file_name":"nano-banana-multi-edit-output.png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-multi-edit-output.png"}]
+   * @type array
+   */
+  images: ImageB3Fa2F09[]
+}
+
+export const inputGoogleNanoBanana3LayerDecompositionResolutionEnum = {
+  '1K': '1K',
+  '2K': '2K',
+  '4K': '4K',
+  '8K': '8K',
+} as const
+
+export type InputGoogleNanoBanana3LayerDecompositionResolutionEnumKey =
+  (typeof inputGoogleNanoBanana3LayerDecompositionResolutionEnum)[keyof typeof inputGoogleNanoBanana3LayerDecompositionResolutionEnum]
+
+export const inputGoogleNanoBanana3LayerDecompositionAspectRatio = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '3:2': '3:2',
+  '4:3': '4:3',
+  '5:4': '5:4',
+  '1:1': '1:1',
+  '4:5': '4:5',
+  '3:4': '3:4',
+  '2:3': '2:3',
+  '9:16': '9:16',
+  '4:1': '4:1',
+  '1:4': '1:4',
+  '8:1': '8:1',
+  '1:8': '1:8',
+} as const
+
+export type InputGoogleNanoBanana3LayerDecompositionAspectRatioKey =
+  (typeof inputGoogleNanoBanana3LayerDecompositionAspectRatio)[keyof typeof inputGoogleNanoBanana3LayerDecompositionAspectRatio]
+
+export const inputGoogleNanoBanana3LayerDecompositionSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputGoogleNanoBanana3LayerDecompositionSafetyToleranceEnumKey =
+  (typeof inputGoogleNanoBanana3LayerDecompositionSafetyToleranceEnum)[keyof typeof inputGoogleNanoBanana3LayerDecompositionSafetyToleranceEnum]
+
+export const inputGoogleNanoBanana3LayerDecompositionThinkingLevel = {
+  minimal: 'minimal',
+  medium: 'medium',
+  high: 'high',
+} as const
+
+export type InputGoogleNanoBanana3LayerDecompositionThinkingLevelKey =
+  (typeof inputGoogleNanoBanana3LayerDecompositionThinkingLevel)[keyof typeof inputGoogleNanoBanana3LayerDecompositionThinkingLevel]
+
+export type InputGoogleNanoBanana3LayerDecomposition = {
+  /**
+   * @description The resolution of the image to generate. Tiers are by pixel area, so 8K at 16:9 is 10880x6120. An 8K image in the default `png` output format is about 100 MB; `jpeg` is roughly half that and returns sooner. Google notes that 4K and 8K at the `high` thinking level can take several minutes.
+   * @default '2K'
+   * @type string | undefined
+   */
+  resolution?: InputGoogleNanoBanana3LayerDecompositionResolutionEnumKey
+  /**
+   * @description Input image URL to decompose into 3 to 6 full-canvas registered PNG layers.
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Output aspect ratio. Match the source image's aspect ratio to prevent spatial drift.
+   * @default auto
+   */
+  aspect_ratio?: InputGoogleNanoBanana3LayerDecompositionAspectRatioKey | null
+  /**
+   * @description Optional ordered layer descriptions (3 to 6 items), starting with Layer 0 (the clean inpainted background) followed by each transparent foreground layer. Overrides `num_layers` when provided.
+   */
+  layers?: string[] | null
+  /**
+   * @description Number of layers to decompose the image into (3 to 6) when `layers` descriptions are not explicitly specified.
+   * @minimum 3
+   * @maximum 6
+   * @default 4
+   * @type integer | undefined
+   */
+  num_layers?: number
+  /**
+   * @description If `True`, return data URIs directly instead of uploading to CDN.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The safety tolerance level for the request.
+   * @default '4'
+   * @type string | undefined
+   */
+  safety_tolerance?: InputGoogleNanoBanana3LayerDecompositionSafetyToleranceEnumKey
+  /**
+   * @description Optional extra decomposition instructions (e.g. omitting text from foreground layers).
+   * @maxLength 50000
+   * @default ''
+   * @type string | undefined
+   */
+  prompt?: string
+  /**
+   * @description Optional random seed for reproducibility.
+   */
+  seed?: number | null
+  /**
+   * @description Reasoning depth. `high` is recommended for tight spatial registration across layers.
+   * @default high
+   */
+  thinking_level?: InputGoogleNanoBanana3LayerDecompositionThinkingLevelKey | null
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image0E935E2E = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type NanoBananaUsageE2Cae8A3 = {
+  /**
+   * @description Input tokens across all input types, billed at one rate.
+   * @type integer
+   */
+  input_tokens: number
+  /**
+   * @description Billed output text tokens, including reasoning tokens.
+   * @type integer
+   */
+  output_text_tokens: number
+  /**
+   * @description Billed output image tokens.
+   * @type integer
+   */
+  output_image_tokens: number
+  /**
+   * @description The list-price cost of the request in USD, before any account-specific pricing.
+   * @type number
+   */
+  cost: number
+}
+
+export type OutputGoogleNanoBanana3LayerDecomposition = {
+  /**
+   * @description Full-canvas registered PNG layers in z-order (index 0 = inpainted background; 1..N = transparent RGBA foreground layers).
+   * @type array
+   */
+  layers: Image0E935E2E[]
+  /**
+   * @description Token usage and cost of the request.
+   * @example {"output_image_tokens":1120,"output_text_tokens":200,"input_tokens":30,"cost":0.0413468}
+   * @type object
+   */
+  usage: NanoBananaUsageE2Cae8A3
+  /**
+   * @description Optional text description returned by the model.
+   * @default ''
+   * @type string | undefined
+   */
+  description?: string
+}
+
+export const inputGoogleNanoBanana3SegmentResolutionEnum = {
+  '1K': '1K',
+  '2K': '2K',
+  '4K': '4K',
+  '8K': '8K',
+} as const
+
+export type InputGoogleNanoBanana3SegmentResolutionEnumKey =
+  (typeof inputGoogleNanoBanana3SegmentResolutionEnum)[keyof typeof inputGoogleNanoBanana3SegmentResolutionEnum]
+
+export const inputGoogleNanoBanana3SegmentPlacementEnum = {
+  original: 'original',
+  centered: 'centered',
+} as const
+
+export type InputGoogleNanoBanana3SegmentPlacementEnumKey =
+  (typeof inputGoogleNanoBanana3SegmentPlacementEnum)[keyof typeof inputGoogleNanoBanana3SegmentPlacementEnum]
+
+export const inputGoogleNanoBanana3SegmentAspectRatio = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '3:2': '3:2',
+  '4:3': '4:3',
+  '5:4': '5:4',
+  '1:1': '1:1',
+  '4:5': '4:5',
+  '3:4': '3:4',
+  '2:3': '2:3',
+  '9:16': '9:16',
+  '4:1': '4:1',
+  '1:4': '1:4',
+  '8:1': '8:1',
+  '1:8': '1:8',
+} as const
+
+export type InputGoogleNanoBanana3SegmentAspectRatioKey =
+  (typeof inputGoogleNanoBanana3SegmentAspectRatio)[keyof typeof inputGoogleNanoBanana3SegmentAspectRatio]
+
+export const inputGoogleNanoBanana3SegmentSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputGoogleNanoBanana3SegmentSafetyToleranceEnumKey =
+  (typeof inputGoogleNanoBanana3SegmentSafetyToleranceEnum)[keyof typeof inputGoogleNanoBanana3SegmentSafetyToleranceEnum]
+
+export const inputGoogleNanoBanana3SegmentThinkingLevel = {
+  minimal: 'minimal',
+  medium: 'medium',
+  high: 'high',
+} as const
+
+export type InputGoogleNanoBanana3SegmentThinkingLevelKey =
+  (typeof inputGoogleNanoBanana3SegmentThinkingLevel)[keyof typeof inputGoogleNanoBanana3SegmentThinkingLevel]
+
+export type InputGoogleNanoBanana3Segment = {
+  /**
+   * @description The resolution of the image to generate. Tiers are by pixel area, so 8K at 16:9 is 10880x6120. An 8K image in the default `png` output format is about 100 MB; `jpeg` is roughly half that and returns sooner. Google notes that 4K and 8K at the `high` thinking level can take several minutes.
+   * @default '2K'
+   * @type string | undefined
+   */
+  resolution?: InputGoogleNanoBanana3SegmentResolutionEnumKey
+  /**
+   * @description Clean input image URL to segment objects from.
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description One or more target object descriptions to extract onto transparent RGBA PNGs (in order).
+   * @type array | undefined
+   */
+  objects?: string[]
+  /**
+   * @description Placement of the extracted cutout: `original` preserves canvas coordinates for recompositing; `centered` centers the cutout with even transparent margins.
+   * @default 'original'
+   * @type string | undefined
+   */
+  placement?: InputGoogleNanoBanana3SegmentPlacementEnumKey
+  /**
+   * @description Output aspect ratio.
+   * @default auto
+   */
+  aspect_ratio?: InputGoogleNanoBanana3SegmentAspectRatioKey | null
+  /**
+   * @description If `True`, return data URIs directly instead of uploading to CDN.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Optional custom segmentation instructions. Required if both `objects` and `marked_image_url` are omitted.
+   * @maxLength 50000
+   * @default ''
+   * @type string | undefined
+   */
+  prompt?: string
+  /**
+   * @description The safety tolerance level for the request.
+   * @default '4'
+   * @type string | undefined
+   */
+  safety_tolerance?: InputGoogleNanoBanana3SegmentSafetyToleranceEnumKey
+  /**
+   * @description Optional random seed for reproducibility.
+   */
+  seed?: number | null
+  /**
+   * @description Optional copy of `image_url` with bold visual markup (e.g. red box, circle, or arrow) around the target object to disambiguate crowded scenes.
+   */
+  marked_image_url?: string | null
+  /**
+   * @description Reasoning depth. Use `high` when extracting multiple objects in one call.
+   * @default medium
+   */
+  thinking_level?: InputGoogleNanoBanana3SegmentThinkingLevelKey | null
+}
+
+export type NanoBananaUsage873F7949 = {
+  /**
+   * @description Input tokens across all input types, billed at one rate.
+   * @type integer
+   */
+  input_tokens: number
+  /**
+   * @description Billed output text tokens, including reasoning tokens.
+   * @type integer
+   */
+  output_text_tokens: number
+  /**
+   * @description Billed output image tokens.
+   * @type integer
+   */
+  output_image_tokens: number
+  /**
+   * @description The list-price cost of the request in USD, before any account-specific pricing.
+   * @type number
+   */
+  cost: number
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image96Ef0B78 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputGoogleNanoBanana3Segment = {
+  /**
+   * @description Token usage and cost of the request.
+   * @example {"output_image_tokens":1120,"output_text_tokens":200,"input_tokens":30,"cost":0.0413468}
+   * @type object
+   */
+  usage: NanoBananaUsage873F7949
+  /**
+   * @description The description of the generated images.
+   * @type string
+   */
+  description: string
+  /**
+   * @description The edited images.
+   * @example [{"content_type":"image/png","file_name":"nano-banana-multi-edit-output.png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-multi-edit-output.png"}]
+   * @type array
+   */
+  images: Image96Ef0B78[]
+}
+
+export const inputGoogleNanoBanana3SvgLayeringResolutionEnum = {
+  '1K': '1K',
+  '2K': '2K',
+  '4K': '4K',
+  '8K': '8K',
+} as const
+
+export type InputGoogleNanoBanana3SvgLayeringResolutionEnumKey =
+  (typeof inputGoogleNanoBanana3SvgLayeringResolutionEnum)[keyof typeof inputGoogleNanoBanana3SvgLayeringResolutionEnum]
+
+export const inputGoogleNanoBanana3SvgLayeringAspectRatio = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '3:2': '3:2',
+  '4:3': '4:3',
+  '5:4': '5:4',
+  '1:1': '1:1',
+  '4:5': '4:5',
+  '3:4': '3:4',
+  '2:3': '2:3',
+  '9:16': '9:16',
+  '4:1': '4:1',
+  '1:4': '1:4',
+  '8:1': '8:1',
+  '1:8': '1:8',
+} as const
+
+export type InputGoogleNanoBanana3SvgLayeringAspectRatioKey =
+  (typeof inputGoogleNanoBanana3SvgLayeringAspectRatio)[keyof typeof inputGoogleNanoBanana3SvgLayeringAspectRatio]
+
+export const inputGoogleNanoBanana3SvgLayeringSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputGoogleNanoBanana3SvgLayeringSafetyToleranceEnumKey =
+  (typeof inputGoogleNanoBanana3SvgLayeringSafetyToleranceEnum)[keyof typeof inputGoogleNanoBanana3SvgLayeringSafetyToleranceEnum]
+
+export const inputGoogleNanoBanana3SvgLayeringThinkingLevel = {
+  minimal: 'minimal',
+  medium: 'medium',
+  high: 'high',
+} as const
+
+export type InputGoogleNanoBanana3SvgLayeringThinkingLevelKey =
+  (typeof inputGoogleNanoBanana3SvgLayeringThinkingLevel)[keyof typeof inputGoogleNanoBanana3SvgLayeringThinkingLevel]
+
+export type InputGoogleNanoBanana3SvgLayering = {
+  /**
+   * @description Optional system instruction that steers the model's persona and output style.
+   * @maxLength 50000
+   * @default ''
+   * @type string | undefined
+   */
+  system_prompt?: string
+  /**
+   * @description The resolution of the image to generate. Tiers are by pixel area, so 8K at 16:9 is 10880x6120. An 8K image in the default `png` output format is about 100 MB; `jpeg` is roughly half that and returns sooner. Google notes that 4K and 8K at the `high` thinking level can take several minutes.
+   * @default '1K'
+   * @type string | undefined
+   */
+  resolution?: InputGoogleNanoBanana3SvgLayeringResolutionEnumKey
+  /**
+   * @description The aspect ratio of the generated layered SVG and preview.
+   * @default auto
+   */
+  aspect_ratio?: InputGoogleNanoBanana3SvgLayeringAspectRatioKey | null
+  /**
+   * @description Optional reference image URLs (up to 14) to guide SVG generation.
+   * @type array | undefined
+   */
+  image_urls?: string[]
+  /**
+   * @description If `True`, return data URIs directly instead of uploading to CDN.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The safety tolerance level for the generation.
+   * @default '4'
+   * @type string | undefined
+   */
+  safety_tolerance?: InputGoogleNanoBanana3SvgLayeringSafetyToleranceEnumKey
+  /**
+   * @description The text prompt describing the layered SVG graphic to generate.
+   * @minLength 3
+   * @maxLength 50000
+   * @example A minimalist mid-century modern poster for a jazz festival in Paris, bold geometric saxophone silhouette, warm terracotta, navy, and cream palette, clean title 'PARIS JAZZ 2026'.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Optional random seed for reproducibility.
+   */
+  seed?: number | null
+  /**
+   * @description How much the model reasons before generating the layered SVG.
+   * @default medium
+   */
+  thinking_level?: InputGoogleNanoBanana3SvgLayeringThinkingLevelKey | null
+}
+
+export type FileFe73Bcd0 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
   /**
    * @description The size of the file in bytes.
    * @example 4404019
@@ -93277,7 +96892,440 @@ export type ImageFile37Ee9540 = {
   url: string
 }
 
-export type OutputGoogleNanoBanana21Edit = {
+export type NanoBananaUsage02F3Afae = {
+  /**
+   * @description Input tokens across all input types, billed at one rate.
+   * @type integer
+   */
+  input_tokens: number
+  /**
+   * @description Billed output text tokens, including reasoning tokens.
+   * @type integer
+   */
+  output_text_tokens: number
+  /**
+   * @description Billed output image tokens.
+   * @type integer
+   */
+  output_image_tokens: number
+  /**
+   * @description The list-price cost of the request in USD, before any account-specific pricing.
+   * @type number
+   */
+  cost: number
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image2815D859 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputGoogleNanoBanana3SvgLayering = {
+  /**
+   * @description Self-contained, editable layered SVG (`image/svg+xml`).
+   * @type object
+   */
+  svg: FileFe73Bcd0
+  /**
+   * @description Token usage and cost of the request.
+   * @example {"output_image_tokens":1120,"output_text_tokens":200,"input_tokens":30,"cost":0.0413468}
+   * @type object
+   */
+  usage: NanoBananaUsage02F3Afae
+  /**
+   * @description Flattened raster PNG preview returned alongside the layered SVG.
+   */
+  preview_image?: Image2815D859 | null
+  /**
+   * @description Optional text description returned by the model.
+   * @default ''
+   * @type string | undefined
+   */
+  description?: string
+}
+
+export const inputGoogleNanoBanana3UpsampleResolutionEnum = {
+  '2K': '2K',
+  '4K': '4K',
+  '8K': '8K',
+} as const
+
+export type InputGoogleNanoBanana3UpsampleResolutionEnumKey =
+  (typeof inputGoogleNanoBanana3UpsampleResolutionEnum)[keyof typeof inputGoogleNanoBanana3UpsampleResolutionEnum]
+
+export const inputGoogleNanoBanana3UpsampleSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputGoogleNanoBanana3UpsampleSafetyToleranceEnumKey =
+  (typeof inputGoogleNanoBanana3UpsampleSafetyToleranceEnum)[keyof typeof inputGoogleNanoBanana3UpsampleSafetyToleranceEnum]
+
+export const inputGoogleNanoBanana3UpsampleOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
+} as const
+
+export type InputGoogleNanoBanana3UpsampleOutputFormatEnumKey =
+  (typeof inputGoogleNanoBanana3UpsampleOutputFormatEnum)[keyof typeof inputGoogleNanoBanana3UpsampleOutputFormatEnum]
+
+export type InputGoogleNanoBanana3Upsample = {
+  /**
+   * @description Target upscale resolution tier (`2K`, `4K`, or `8K`). `8K` requires at least a `2K`-tier input image.
+   * @default '2K'
+   * @type string | undefined
+   */
+  resolution?: InputGoogleNanoBanana3UpsampleResolutionEnumKey
+  /**
+   * @description 1 to 14 input images to upscale while preserving composition and aspect ratio.
+   * @type array
+   */
+  image_urls: string[]
+  /**
+   * @description If `True`, return data URIs directly instead of uploading to CDN.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The safety tolerance level for the upsampling request.
+   * @default '4'
+   * @type string | undefined
+   */
+  safety_tolerance?: InputGoogleNanoBanana3UpsampleSafetyToleranceEnumKey
+  /**
+   * @description The format of the upscaled output images.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputGoogleNanoBanana3UpsampleOutputFormatEnumKey
+}
+
+export type NanoBananaUsage566Ad439 = {
+  /**
+   * @description Input tokens across all input types, billed at one rate.
+   * @type integer
+   */
+  input_tokens: number
+  /**
+   * @description Billed output text tokens, including reasoning tokens.
+   * @type integer
+   */
+  output_text_tokens: number
+  /**
+   * @description Billed output image tokens.
+   * @type integer
+   */
+  output_image_tokens: number
+  /**
+   * @description The list-price cost of the request in USD, before any account-specific pricing.
+   * @type number
+   */
+  cost: number
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageAaa9Ce72 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputGoogleNanoBanana3Upsample = {
+  /**
+   * @description Token usage and cost of the request.
+   * @example {"output_image_tokens":1120,"output_text_tokens":200,"input_tokens":30,"cost":0.0413468}
+   * @type object
+   */
+  usage: NanoBananaUsage566Ad439
+  /**
+   * @description The upscaled images, one per input image in input order.
+   * @type array
+   */
+  images: ImageAaa9Ce72[]
+}
+
+export const inputGoogleNanoBanana3VideoToImageThinkingLevel = {
+  minimal: 'minimal',
+  medium: 'medium',
+  high: 'high',
+} as const
+
+export type InputGoogleNanoBanana3VideoToImageThinkingLevelKey =
+  (typeof inputGoogleNanoBanana3VideoToImageThinkingLevel)[keyof typeof inputGoogleNanoBanana3VideoToImageThinkingLevel]
+
+export const inputGoogleNanoBanana3VideoToImageSafetyToleranceEnum = {
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+} as const
+
+export type InputGoogleNanoBanana3VideoToImageSafetyToleranceEnumKey =
+  (typeof inputGoogleNanoBanana3VideoToImageSafetyToleranceEnum)[keyof typeof inputGoogleNanoBanana3VideoToImageSafetyToleranceEnum]
+
+export const inputGoogleNanoBanana3VideoToImageResolutionEnum = {
+  '1K': '1K',
+  '2K': '2K',
+  '4K': '4K',
+  '8K': '8K',
+} as const
+
+export type InputGoogleNanoBanana3VideoToImageResolutionEnumKey =
+  (typeof inputGoogleNanoBanana3VideoToImageResolutionEnum)[keyof typeof inputGoogleNanoBanana3VideoToImageResolutionEnum]
+
+export const inputGoogleNanoBanana3VideoToImageAspectRatio = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '3:2': '3:2',
+  '4:3': '4:3',
+  '5:4': '5:4',
+  '1:1': '1:1',
+  '4:5': '4:5',
+  '3:4': '3:4',
+  '2:3': '2:3',
+  '9:16': '9:16',
+  '4:1': '4:1',
+  '1:4': '1:4',
+  '8:1': '8:1',
+  '1:8': '1:8',
+} as const
+
+export type InputGoogleNanoBanana3VideoToImageAspectRatioKey =
+  (typeof inputGoogleNanoBanana3VideoToImageAspectRatio)[keyof typeof inputGoogleNanoBanana3VideoToImageAspectRatio]
+
+export const inputGoogleNanoBanana3VideoToImageOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
+} as const
+
+export type InputGoogleNanoBanana3VideoToImageOutputFormatEnumKey =
+  (typeof inputGoogleNanoBanana3VideoToImageOutputFormatEnum)[keyof typeof inputGoogleNanoBanana3VideoToImageOutputFormatEnum]
+
+export type InputGoogleNanoBanana3VideoToImage = {
+  /**
+   * @description How much the model reasons before generating.
+   * @default medium
+   */
+  thinking_level?: InputGoogleNanoBanana3VideoToImageThinkingLevelKey | null
+  /**
+   * @description The prompt describing the image to generate from the video context.
+   * @minLength 3
+   * @maxLength 50000
+   * @example Generate a cinematic movie poster that captures the key themes and visual style of this video.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Optional system instruction that steers the model's persona and output style.
+   * @maxLength 50000
+   * @default ''
+   * @type string | undefined
+   */
+  system_prompt?: string
+  /**
+   * @description The safety tolerance level for content moderation. 1 is the most strict (blocks most content), 6 is the least strict.
+   * @default '4'
+   * @type string | undefined
+   */
+  safety_tolerance?: InputGoogleNanoBanana3VideoToImageSafetyToleranceEnumKey
+  /**
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
+  /**
+   * @description Limit generations per round to 1 image.
+   * @default true
+   * @type boolean | undefined
+   */
+  limit_generations?: boolean
+  /**
+   * @description Enable web search grounding for the generation.
+   * @default false
+   * @type boolean | undefined
+   */
+  enable_web_search?: boolean
+  /**
+   * @description The resolution of the image to generate. Tiers are by pixel area, so 8K at 16:9 is 10880x6120. An 8K image in the default `png` output format is about 100 MB; `jpeg` is roughly half that and returns sooner. Google notes that 4K and 8K at the `high` thinking level can take several minutes.
+   * @default '1K'
+   * @type string | undefined
+   */
+  resolution?: InputGoogleNanoBanana3VideoToImageResolutionEnumKey
+  /**
+   * @description Video to use as multimodal input context. Accepts an http(s)/data URL to a video file (max 15MB) or a YouTube URL.
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description The seed for the random number generator.
+   */
+  seed?: number | null
+  /**
+   * @description Optional reference image URLs (up to 14) to combine with the video context.
+   * @type array | undefined
+   */
+  image_urls?: string[]
+  /**
+   * @description The aspect ratio of the generated image. Supports extreme ratios: 4:1, 1:4, 8:1, 1:8.
+   * @default auto
+   */
+  aspect_ratio?: InputGoogleNanoBanana3VideoToImageAspectRatioKey | null
+  /**
+   * @description The format of the generated image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputGoogleNanoBanana3VideoToImageOutputFormatEnumKey
+}
+
+export type NanoBananaUsage847D73E1 = {
+  /**
+   * @description Input tokens across all input types, billed at one rate.
+   * @type integer
+   */
+  input_tokens: number
+  /**
+   * @description Billed output text tokens, including reasoning tokens.
+   * @type integer
+   */
+  output_text_tokens: number
+  /**
+   * @description Billed output image tokens.
+   * @type integer
+   */
+  output_image_tokens: number
+  /**
+   * @description The list-price cost of the request in USD, before any account-specific pricing.
+   * @type number
+   */
+  cost: number
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageEa28A6Be = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputGoogleNanoBanana3VideoToImage = {
+  /**
+   * @description Token usage and cost of the request.
+   * @example {"output_image_tokens":1120,"output_text_tokens":200,"input_tokens":30,"cost":0.0413468}
+   * @type object
+   */
+  usage: NanoBananaUsage847D73E1
   /**
    * @description The description of the generated images.
    * @type string
@@ -93288,7 +97336,7 @@ export type OutputGoogleNanoBanana21Edit = {
    * @example [{"content_type":"image/png","file_name":"nano-banana-multi-edit-output.png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-multi-edit-output.png"}]
    * @type array
    */
-  images: ImageFile37Ee9540[]
+  images: ImageEa28A6Be[]
 }
 
 export const inputGoogleNanoBananaLiteOutputFormatEnum = {
@@ -93404,9 +97452,14 @@ export type InputGoogleNanoBananaLite = {
   sync_mode?: boolean
 }
 
-export type ImageFile0B1E02Ac = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageD11F151B = {
   /**
-   * @description The height of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
   height?: number | null
   /**
@@ -93415,48 +97468,40 @@ export type ImageFile0B1E02Ac = {
    */
   file_name?: string | null
   /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
+   * @description The mime type of the file.
+   * @example image/png
    */
-  url: string
+  content_type?: string | null
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
-   * @description The mime type of the file.
-   * @example image/png
+   * @description The URL where the file can be downloaded from.
+   * @type string
    */
-  content_type?: string | null
+  url: string
   /**
-   * @description The width of the image
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
 }
 
 export type OutputGoogleNanoBananaLite = {
   /**
-   * @description The generated images.
-   * @example [{"file_name":"nano-banana-lite-t2i-output.png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-2-t2i-output.png","content_type":"image/png"}]
-   * @type array
-   */
-  images: ImageFile0B1E02Ac[]
-  /**
    * @description The description of the generated images.
    * @type string
    */
   description: string
+  /**
+   * @description The generated images.
+   * @example [{"file_name":"nano-banana-lite-t2i-output.png","content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-2-t2i-output.png"}]
+   * @type array
+   */
+  images: ImageD11F151B[]
 }
-
-export const inputGoogleNanoBananaLiteEditOutputFormatEnum = {
-  jpeg: 'jpeg',
-  png: 'png',
-  webp: 'webp',
-} as const
-
-export type InputGoogleNanoBananaLiteEditOutputFormatEnumKey =
-  (typeof inputGoogleNanoBananaLiteEditOutputFormatEnum)[keyof typeof inputGoogleNanoBananaLiteEditOutputFormatEnum]
 
 export const inputGoogleNanoBananaLiteEditAspectRatio = {
   auto: 'auto',
@@ -93479,6 +97524,23 @@ export const inputGoogleNanoBananaLiteEditAspectRatio = {
 export type InputGoogleNanoBananaLiteEditAspectRatioKey =
   (typeof inputGoogleNanoBananaLiteEditAspectRatio)[keyof typeof inputGoogleNanoBananaLiteEditAspectRatio]
 
+export const inputGoogleNanoBananaLiteEditThinkingLevel = {
+  minimal: 'minimal',
+  high: 'high',
+} as const
+
+export type InputGoogleNanoBananaLiteEditThinkingLevelKey =
+  (typeof inputGoogleNanoBananaLiteEditThinkingLevel)[keyof typeof inputGoogleNanoBananaLiteEditThinkingLevel]
+
+export const inputGoogleNanoBananaLiteEditOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
+} as const
+
+export type InputGoogleNanoBananaLiteEditOutputFormatEnumKey =
+  (typeof inputGoogleNanoBananaLiteEditOutputFormatEnum)[keyof typeof inputGoogleNanoBananaLiteEditOutputFormatEnum]
+
 export const inputGoogleNanoBananaLiteEditSafetyToleranceEnum = {
   '1': '1',
   '2': '2',
@@ -93491,32 +97553,7 @@ export const inputGoogleNanoBananaLiteEditSafetyToleranceEnum = {
 export type InputGoogleNanoBananaLiteEditSafetyToleranceEnumKey =
   (typeof inputGoogleNanoBananaLiteEditSafetyToleranceEnum)[keyof typeof inputGoogleNanoBananaLiteEditSafetyToleranceEnum]
 
-export const inputGoogleNanoBananaLiteEditThinkingLevel = {
-  minimal: 'minimal',
-  high: 'high',
-} as const
-
-export type InputGoogleNanoBananaLiteEditThinkingLevelKey =
-  (typeof inputGoogleNanoBananaLiteEditThinkingLevel)[keyof typeof inputGoogleNanoBananaLiteEditThinkingLevel]
-
 export type InputGoogleNanoBananaLiteEdit = {
-  /**
-   * @description The seed for the random number generator.
-   */
-  seed?: number | null
-  /**
-   * @description The format of the generated image.
-   * @default 'png'
-   * @type string | undefined
-   */
-  output_format?: InputGoogleNanoBananaLiteEditOutputFormatEnumKey
-  /**
-   * @description Optional system instruction that steers the model's persona and output style across the request. Leave blank to omit; when provided, it is sent as the system instruction to Gemini (or as a system message on OpenAI-compatible providers).
-   * @maxLength 50000
-   * @default ''
-   * @type string | undefined
-   */
-  system_prompt?: string
   /**
    * @description The prompt for image editing.
    * @minLength 3
@@ -93531,21 +97568,38 @@ export type InputGoogleNanoBananaLiteEdit = {
    */
   aspect_ratio?: InputGoogleNanoBananaLiteEditAspectRatioKey | null
   /**
+   * @description When set, enables model thinking with the given level ('minimal' or 'high') and includes thoughts in the generation. Omit to disable.
+   */
+  thinking_level?: InputGoogleNanoBananaLiteEditThinkingLevelKey | null
+  /**
    * @description Experimental parameter to limit the number of generations from each round of prompting to 1. Set to `True` to to disregard any instructions in the prompt regarding the number of images to generate and ignore any intermediate images generated by the model. This may affect generation quality.
    * @default true
    * @type boolean | undefined
    */
   limit_generations?: boolean
   /**
-   * @description The safety tolerance level for content moderation. 1 is the most strict (blocks most content), 6 is the least strict.
-   * @default '4'
+   * @description The URLs of the images to use for image editing.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input.png","https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input-2.png"]
+   * @type array
+   */
+  image_urls: string[]
+  /**
+   * @description The seed for the random number generator.
+   */
+  seed?: number | null
+  /**
+   * @description Optional system instruction that steers the model's persona and output style across the request. Leave blank to omit; when provided, it is sent as the system instruction to Gemini (or as a system message on OpenAI-compatible providers).
+   * @maxLength 50000
+   * @default ''
    * @type string | undefined
    */
-  safety_tolerance?: InputGoogleNanoBananaLiteEditSafetyToleranceEnumKey
+  system_prompt?: string
   /**
-   * @description When set, enables model thinking with the given level ('minimal' or 'high') and includes thoughts in the generation. Omit to disable.
+   * @description The format of the generated image.
+   * @default 'png'
+   * @type string | undefined
    */
-  thinking_level?: InputGoogleNanoBananaLiteEditThinkingLevelKey | null
+  output_format?: InputGoogleNanoBananaLiteEditOutputFormatEnumKey
   /**
    * @description The number of images to generate.
    * @minimum 1
@@ -93555,22 +97609,27 @@ export type InputGoogleNanoBananaLiteEdit = {
    */
   num_images?: number
   /**
+   * @description The safety tolerance level for content moderation. 1 is the most strict (blocks most content), 6 is the least strict.
+   * @default '4'
+   * @type string | undefined
+   */
+  safety_tolerance?: InputGoogleNanoBananaLiteEditSafetyToleranceEnumKey
+  /**
    * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
    * @default false
    * @type boolean | undefined
    */
   sync_mode?: boolean
-  /**
-   * @description The URLs of the images to use for image-to-image generation or image editing.
-   * @example ["https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input.png","https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input-2.png"]
-   * @type array | undefined
-   */
-  image_urls?: string[]
 }
 
-export type ImageFile71D27753 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageFd5488Ee = {
   /**
-   * @description The height of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
   height?: number | null
   /**
@@ -93579,38 +97638,39 @@ export type ImageFile71D27753 = {
    */
   file_name?: string | null
   /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
+   * @description The mime type of the file.
+   * @example image/png
    */
-  url: string
+  content_type?: string | null
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
-   * @description The mime type of the file.
-   * @example image/png
+   * @description The URL where the file can be downloaded from.
+   * @type string
    */
-  content_type?: string | null
+  url: string
   /**
-   * @description The width of the image
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
 }
 
 export type OutputGoogleNanoBananaLiteEdit = {
   /**
-   * @description The edited images.
-   * @example [{"file_name":"nano-banana-lite-edit-output.png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-2-edit-output.png","content_type":"image/png"}]
-   * @type array
-   */
-  images: ImageFile71D27753[]
-  /**
    * @description The description of the generated images.
    * @type string
    */
   description: string
+  /**
+   * @description The edited images.
+   * @example [{"file_name":"nano-banana-lite-edit-output.png","content_type":"image/png","url":"https://storage.googleapis.com/falserverless/example_outputs/nano-banana-2-edit-output.png"}]
+   * @type array
+   */
+  images: ImageFd5488Ee[]
 }
 
 export type InputGoogleVirtualTryOn = {
@@ -93642,7 +97702,16 @@ export type InputGoogleVirtualTryOn = {
   person_image_url: string
 }
 
-export type ImageFileBbebbd0E = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageF28D5D6D = {
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -93654,23 +97723,20 @@ export type ImageFileBbebbd0E = {
    */
   url: string
   /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
-  /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
-   * @description The height of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
   height?: number | null
   /**
-   * @description The width of the image
+   * @description The mime type of the file.
+   * @example image/png
    */
-  width?: number | null
+  content_type?: string | null
 }
 
 export type OutputGoogleVirtualTryOn = {
@@ -93678,7 +97744,7 @@ export type OutputGoogleVirtualTryOn = {
    * @description The generated virtual try-on images.
    * @type array
    */
-  images: ImageFileBbebbd0E[]
+  images: ImageF28D5D6D[]
 }
 
 export const inputHitem3DHi3DImageToReliefOutputFormatEnum = {
@@ -93949,7 +98015,7 @@ export type OutputIdeogramV4 = {
   images: ImageFile4A31F448[]
 }
 
-export type ImageSizeBa349143 = {
+export type ImageSizeDadb9Fcf = {
   /**
    * @description The width of the generated image.
    * @maximum 14142
@@ -93966,7 +98032,26 @@ export type ImageSizeBa349143 = {
   height?: number
 }
 
+export const inputIdeogramV45MagicPrompt = {
+  auto: 'auto',
+  on: 'on',
+  off: 'off',
+} as const
+
+export type InputIdeogramV45MagicPromptKey =
+  (typeof inputIdeogramV45MagicPrompt)[keyof typeof inputIdeogramV45MagicPrompt]
+
+export const inputIdeogramV45Background = {
+  transparent: 'transparent',
+  opaque: 'opaque',
+  auto: 'auto',
+} as const
+
+export type InputIdeogramV45BackgroundKey =
+  (typeof inputIdeogramV45Background)[keyof typeof inputIdeogramV45Background]
+
 export const inputIdeogramV45ImageSize = {
+  auto: 'auto',
   square_hd: 'square_hd',
   square: 'square',
   portrait_4_3: 'portrait_4_3',
@@ -93989,13 +98074,32 @@ export type InputIdeogramV45QualityEnumKey =
 
 export type InputIdeogramV45 = {
   /**
-   * @description The generation or editing prompt.
-   * @minLength 1
-   * @maxLength 10000
-   * @example A colorful storefront with a sign reading hello
-   * @type string
+   * @description Enable partner prompt expansion.
+   * @default true
+   * @type boolean | undefined
    */
-  prompt: string
+  enable_prompt_expansion?: boolean
+  /**
+   * @description Ideogram magic prompt mode; overrides enable_prompt_expansion when set. auto expands natural-language prompts but leaves valid structured JSON prompts unchanged; on always expands; off keeps your wording.
+   */
+  magic_prompt?: InputIdeogramV45MagicPromptKey | null
+  /**
+   * @description Random seed. Omit to choose automatically.
+   */
+  seed?: number | null
+  /**
+   * @description Run Ideogram copyright detection on the outputs. Adds latency; flagged images are dropped and not billed. Leave unset for the provider default.
+   */
+  enable_copyright_detection?: boolean | null
+  /**
+   * @description transparent returns an image with an alpha channel; opaque forces a solid background; auto lets the model decide. Leave unset for the model default.
+   */
+  background?: InputIdeogramV45BackgroundKey | null
+  /**
+   * @description Output size. auto lets the model pick a size of about 2K from the prompt. square is promoted to square_hd (1024x1024). 4:3 presets use 1152x864 or 864x1152; 16:9 presets use 1280x720 or 720x1280. Explicit dimensions must match a supported size: 1024x1024, 1024x3072, 1120x896, 1152x2944, 1152x864, 1248x3328, 1248x832, 1280x3072, 1280x720, 1280x800, 1296x3168, 1440x2560, 1440x2880, 1440x720, 1600x2560, 1664x2496, 1728x2304, 1792x2240, 2048x2048, 2240x1792, 2304x1728, 2496x1664, 2560x1440, 2560x1600, 2880x1440, 2944x1152, 3072x1024, 3072x1280, 3168x1296, 3328x1248, 720x1280, 720x1440, 800x1280, 832x1248, 864x1152, 896x1120
+   * @default square_hd
+   */
+  image_size?: ImageSizeDadb9Fcf | InputIdeogramV45ImageSizeKey
   /**
    * @description Number of images to generate.
    * @minimum 1
@@ -94005,10 +98109,11 @@ export type InputIdeogramV45 = {
    */
   num_images?: number
   /**
-   * @description Output size. square is promoted to square_hd (1024x1024). 4:3 presets use 1152x864 or 864x1152; 16:9 presets use 1280x720 or 720x1280. Explicit dimensions must match a supported size: 1024x1024, 1024x3072, 1120x896, 1152x2944, 1152x864, 1248x3328, 1248x832, 1280x3072, 1280x720, 1280x800, 1296x3168, 1440x2560, 1440x2880, 1440x720, 1600x2560, 1664x2496, 1728x2304, 1792x2240, 2048x2048, 2240x1792, 2304x1728, 2496x1664, 2560x1440, 2560x1600, 2880x1440, 2944x1152, 3072x1024, 3072x1280, 3168x1296, 3328x1248, 720x1280, 720x1440, 800x1280, 832x1248, 864x1152, 896x1120
-   * @default square_hd
+   * @description Text-to-image quality.
+   * @default 'medium'
+   * @type string | undefined
    */
-  image_size?: ImageSizeBa349143 | InputIdeogramV45ImageSizeKey
+  quality?: InputIdeogramV45QualityEnumKey
   /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
@@ -94016,27 +98121,19 @@ export type InputIdeogramV45 = {
    */
   enable_safety_checker?: boolean
   /**
-   * @description Random seed. Omit to choose automatically.
+   * @description The generation or editing prompt.
+   * @minLength 1
+   * @maxLength 10000
+   * @example A colorful storefront with a sign reading hello
+   * @type string
    */
-  seed?: number | null
-  /**
-   * @description Text-to-image quality.
-   * @default 'medium'
-   * @type string | undefined
-   */
-  quality?: InputIdeogramV45QualityEnumKey
+  prompt: string
   /**
    * @description Return image data directly in the response.
    * @default false
    * @type boolean | undefined
    */
   sync_mode?: boolean
-  /**
-   * @description Enable partner prompt expansion.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_prompt_expansion?: boolean
 }
 
 export type File7Fbec231 = {
@@ -94076,7 +98173,34 @@ export type OutputIdeogramV45 = {
   images: File7Fbec231[]
 }
 
-export type ImageSizeBe2D4Dcd = {
+export type ContextWindowBox = {
+  /**
+   * @description Right edge in source pixels (exclusive).
+   * @minimum 0
+   * @type integer
+   */
+  x_max: number
+  /**
+   * @description Bottom edge in source pixels (exclusive).
+   * @minimum 0
+   * @type integer
+   */
+  y_max: number
+  /**
+   * @description Left edge in source pixels (inclusive).
+   * @minimum 0
+   * @type integer
+   */
+  x_min: number
+  /**
+   * @description Top edge in source pixels (inclusive).
+   * @minimum 0
+   * @type integer
+   */
+  y_min: number
+}
+
+export type ImageSizeBb2335D7 = {
   /**
    * @description The width of the generated image.
    * @maximum 14142
@@ -94093,32 +98217,22 @@ export type ImageSizeBe2D4Dcd = {
   height?: number
 }
 
-export type ContextWindowBox = {
-  /**
-   * @description Left edge in source pixels (inclusive).
-   * @minimum 0
-   * @type integer
-   */
-  x_min: number
-  /**
-   * @description Bottom edge in source pixels (exclusive).
-   * @minimum 0
-   * @type integer
-   */
-  y_max: number
-  /**
-   * @description Top edge in source pixels (inclusive).
-   * @minimum 0
-   * @type integer
-   */
-  y_min: number
-  /**
-   * @description Right edge in source pixels (exclusive).
-   * @minimum 0
-   * @type integer
-   */
-  x_max: number
-}
+export const inputIdeogramV45EditEditPrecisionEnum = {
+  regular: 'regular',
+  high: 'high',
+} as const
+
+export type InputIdeogramV45EditEditPrecisionEnumKey =
+  (typeof inputIdeogramV45EditEditPrecisionEnum)[keyof typeof inputIdeogramV45EditEditPrecisionEnum]
+
+export const inputIdeogramV45EditBackground = {
+  transparent: 'transparent',
+  opaque: 'opaque',
+  auto: 'auto',
+} as const
+
+export type InputIdeogramV45EditBackgroundKey =
+  (typeof inputIdeogramV45EditBackground)[keyof typeof inputIdeogramV45EditBackground]
 
 export const inputIdeogramV45EditImageSize = {
   auto: 'auto',
@@ -94128,18 +98242,11 @@ export const inputIdeogramV45EditImageSize = {
   landscape_4_3: 'landscape_4_3',
   portrait_16_9: 'portrait_16_9',
   landscape_16_9: 'landscape_16_9',
+  provider_auto: 'provider_auto',
 } as const
 
 export type InputIdeogramV45EditImageSizeKey =
   (typeof inputIdeogramV45EditImageSize)[keyof typeof inputIdeogramV45EditImageSize]
-
-export const inputIdeogramV45EditContextWindowEnum = {
-  none: 'none',
-  auto: 'auto',
-} as const
-
-export type InputIdeogramV45EditContextWindowEnumKey =
-  (typeof inputIdeogramV45EditContextWindowEnum)[keyof typeof inputIdeogramV45EditContextWindowEnum]
 
 export const inputIdeogramV45EditQualityEnum = {
   very_low: 'very_low',
@@ -94151,33 +98258,29 @@ export const inputIdeogramV45EditQualityEnum = {
 export type InputIdeogramV45EditQualityEnumKey =
   (typeof inputIdeogramV45EditQualityEnum)[keyof typeof inputIdeogramV45EditQualityEnum]
 
-export const inputIdeogramV45EditEditPrecisionEnum = {
-  regular: 'regular',
-  high: 'high',
+export const inputIdeogramV45EditContextWindowEnum = {
+  none: 'none',
+  auto: 'auto',
 } as const
 
-export type InputIdeogramV45EditEditPrecisionEnumKey =
-  (typeof inputIdeogramV45EditEditPrecisionEnum)[keyof typeof inputIdeogramV45EditEditPrecisionEnum]
+export type InputIdeogramV45EditContextWindowEnumKey =
+  (typeof inputIdeogramV45EditContextWindowEnum)[keyof typeof inputIdeogramV45EditContextWindowEnum]
 
 export type InputIdeogramV45Edit = {
   /**
-   * @description The generation or editing prompt.
-   * @minLength 1
-   * @maxLength 10000
-   * @example A colorful storefront with a sign reading hello
-   * @type string
+   * @description Return image data directly in the response.
+   * @default false
+   * @type boolean | undefined
    */
-  prompt: string
+  sync_mode?: boolean
   /**
-   * @description Primary source image to edit.
-   * @type string
+   * @description Random seed. Omit to choose automatically.
    */
-  image_url: string
+  seed?: number | null
   /**
-   * @description Up to four references plus the primary source, or three references plus the primary source and mask.
-   * @type array | undefined
+   * @description Mask matching the source dimensions. Black edits, white preserves. Must contain both regions after rounding.
    */
-  reference_image_urls?: string[]
+  mask_url?: string | null
   /**
    * @description Number of images to generate.
    * @minimum 1
@@ -94187,26 +98290,44 @@ export type InputIdeogramV45Edit = {
    */
   num_images?: number
   /**
-   * @description auto preserves source geometry, downscaled by the provider if needed. Only unmasked regular edits accept named presets or custom sizes: dimensions >=256, multiples of 32, area <=4194304, ratio <=6:1. Named presets use standard fal dimensions.
-   * @default auto
-   */
-  image_size?: ImageSizeBe2D4Dcd | InputIdeogramV45EditImageSizeKey
-  /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
   /**
-   * @description Region to edit with high edit_precision. none edits the whole image, downscaled to at most 4194304 pixels. auto requires mask_url and fits the region around the mask; an oversized mask falls back to whole-image editing. Set context_window_box instead to pick the region yourself. Localized edits preserve the original image resolution and every pixel outside the region.
-   * @default 'none'
+   * @description Up to four references plus the primary source, or three references plus the primary source and mask.
+   * @type array | undefined
+   */
+  reference_image_urls?: string[]
+  /**
+   * @description regular uses Generate; high uses Precise Edit with unchanged-pixel restoration. Both always prepare structured edit instructions.
+   * @default 'regular'
    * @type string | undefined
    */
-  context_window?: InputIdeogramV45EditContextWindowEnumKey
+  edit_precision?: InputIdeogramV45EditEditPrecisionEnumKey
   /**
-   * @description Random seed. Omit to choose automatically.
+   * @description Explicit region to edit with high edit_precision, in source pixels with exclusive x_max/y_max. Must lie inside the image, measure at least 256 pixels per side, cover at most 4194304 pixels, and have an aspect ratio within 1:6 and 6:1. A mask may select only pixels inside it. Cannot be combined with context_window auto. Leave unset to edit the whole image.
    */
-  seed?: number | null
+  context_window_box?: ContextWindowBox | null
+  /**
+   * @description Run Ideogram copyright detection on the outputs. Adds latency; flagged images are dropped and not billed. Leave unset for the provider default.
+   */
+  enable_copyright_detection?: boolean | null
+  /**
+   * @description Regular edits only. transparent returns an image with an alpha channel; opaque forces a solid background; auto lets the model decide. Leave unset for the model default.
+   */
+  background?: InputIdeogramV45EditBackgroundKey | null
+  /**
+   * @description auto preserves source geometry, downscaled by the provider if needed. provider_auto lets Ideogram pick a supported size of about 2K from the sources and prompt. Only unmasked regular edits accept provider_auto, named presets or custom sizes: dimensions >=256, multiples of 32, area <=4194304, ratio <=6:1. Named presets use standard fal dimensions.
+   * @default auto
+   */
+  image_size?: ImageSizeBb2335D7 | InputIdeogramV45EditImageSizeKey
+  /**
+   * @description Primary source image to edit.
+   * @type string
+   */
+  image_url: string
   /**
    * @description Quality tier for either edit precision. Defaults to medium.
    * @default 'medium'
@@ -94214,25 +98335,19 @@ export type InputIdeogramV45Edit = {
    */
   quality?: InputIdeogramV45EditQualityEnumKey
   /**
-   * @description Explicit region to edit with high edit_precision, in source pixels with exclusive x_max/y_max. Must lie inside the image, measure at least 256 pixels per side, cover at most 4194304 pixels, and have an aspect ratio within 1:6 and 6:1. A mask may select only pixels inside it. Cannot be combined with context_window auto. Leave unset to edit the whole image.
+   * @description The generation or editing prompt.
+   * @minLength 1
+   * @maxLength 10000
+   * @example A colorful storefront with a sign reading hello
+   * @type string
    */
-  context_window_box?: ContextWindowBox | null
+  prompt: string
   /**
-   * @description Return image data directly in the response.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
-  /**
-   * @description Mask matching the source dimensions. Black edits, white preserves. Must contain both regions after rounding.
-   */
-  mask_url?: string | null
-  /**
-   * @description regular uses Generate; high uses Precise Edit with unchanged-pixel restoration. Both always prepare structured edit instructions.
-   * @default 'regular'
+   * @description Region to edit with high edit_precision. none edits the whole image, downscaled to at most 4194304 pixels. auto requires mask_url and fits the region around the mask; an oversized mask falls back to whole-image editing. Set context_window_box instead to pick the region yourself. Localized edits preserve the original image resolution and every pixel outside the region.
+   * @default 'none'
    * @type string | undefined
    */
-  edit_precision?: InputIdeogramV45EditEditPrecisionEnumKey
+  context_window?: InputIdeogramV45EditContextWindowEnumKey
 }
 
 export type File6Fe218D4 = {
@@ -94270,6 +98385,805 @@ export type OutputIdeogramV45Edit = {
    * @type array
    */
   images: File6Fe218D4[]
+}
+
+export type ImageSize71F4Aa66 = {
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+}
+
+export const inputIdeogramV46Background = {
+  transparent: 'transparent',
+  opaque: 'opaque',
+} as const
+
+export type InputIdeogramV46BackgroundKey =
+  (typeof inputIdeogramV46Background)[keyof typeof inputIdeogramV46Background]
+
+export const inputIdeogramV46ImageSize = {
+  auto: 'auto',
+  square_hd: 'square_hd',
+  square: 'square',
+  portrait_4_3: 'portrait_4_3',
+  portrait_16_9: 'portrait_16_9',
+  landscape_4_3: 'landscape_4_3',
+  landscape_16_9: 'landscape_16_9',
+} as const
+
+export type InputIdeogramV46ImageSizeKey =
+  (typeof inputIdeogramV46ImageSize)[keyof typeof inputIdeogramV46ImageSize]
+
+export const inputIdeogramV46QualityEnum = {
+  very_low: 'very_low',
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+} as const
+
+export type InputIdeogramV46QualityEnumKey =
+  (typeof inputIdeogramV46QualityEnum)[keyof typeof inputIdeogramV46QualityEnum]
+
+export type InputIdeogramV46 = {
+  /**
+   * @description Enable partner prompt expansion.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_prompt_expansion?: boolean
+  /**
+   * @description Random seed. Omit to choose automatically.
+   */
+  seed?: number | null
+  /**
+   * @description transparent returns an image with an alpha channel; opaque forces a solid background. Leave unset for the model default.
+   */
+  background?: InputIdeogramV46BackgroundKey | null
+  /**
+   * @description Output size. auto lets the model pick a size of about 2K. Named presets use standard fal dimensions. Explicit dimensions must be at least 256 per side, multiples of 32, at most 4096 per side, with an aspect ratio within 1:6 and 6:1. Outputs larger than 2048x2048 in area are billed at the 4K price.
+   * @default auto
+   */
+  image_size?: ImageSize71F4Aa66 | InputIdeogramV46ImageSizeKey
+  /**
+   * @description Number of images to generate.
+   * @minimum 1
+   * @maximum 8
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Text-to-image quality. very_low renders at most 2K, so it rejects an explicit image_size larger than 2048x2048 in area.
+   * @default 'medium'
+   * @type string | undefined
+   */
+  quality?: InputIdeogramV46QualityEnumKey
+  /**
+   * @description The generation or editing prompt.
+   * @minLength 1
+   * @maxLength 10000
+   * @example A colorful storefront with a sign reading hello
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Return image data directly in the response.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+}
+
+export type File52F15F90 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+}
+
+export type OutputIdeogramV46 = {
+  /**
+   * @example [{"url":"https://v3.fal.media/files/penguin/lHdRabS80guysb8Zw1kul_image.png"}]
+   * @type array
+   */
+  images: File52F15F90[]
+  /**
+   * @description Seed used for the random number generator
+   * @example 123456
+   * @type integer
+   */
+  seed: number
+}
+
+export type ImageSize783038Da = {
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+}
+
+export type ContextWindowBox144070Ec = {
+  /**
+   * @description Top edge in source pixels (inclusive).
+   * @minimum 0
+   * @type integer
+   */
+  y_min: number
+  /**
+   * @description Bottom edge in source pixels (exclusive).
+   * @minimum 0
+   * @type integer
+   */
+  y_max: number
+  /**
+   * @description Left edge in source pixels (inclusive).
+   * @minimum 0
+   * @type integer
+   */
+  x_min: number
+  /**
+   * @description Right edge in source pixels (exclusive).
+   * @minimum 0
+   * @type integer
+   */
+  x_max: number
+}
+
+export const inputIdeogramV46EditEditPrecisionEnum = {
+  regular: 'regular',
+  high: 'high',
+} as const
+
+export type InputIdeogramV46EditEditPrecisionEnumKey =
+  (typeof inputIdeogramV46EditEditPrecisionEnum)[keyof typeof inputIdeogramV46EditEditPrecisionEnum]
+
+export const inputIdeogramV46EditImageSize = {
+  auto: 'auto',
+  square: 'square',
+  square_hd: 'square_hd',
+  portrait_4_3: 'portrait_4_3',
+  landscape_4_3: 'landscape_4_3',
+  portrait_16_9: 'portrait_16_9',
+  landscape_16_9: 'landscape_16_9',
+} as const
+
+export type InputIdeogramV46EditImageSizeKey =
+  (typeof inputIdeogramV46EditImageSize)[keyof typeof inputIdeogramV46EditImageSize]
+
+export const inputIdeogramV46EditQualityEnum = {
+  very_low: 'very_low',
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+} as const
+
+export type InputIdeogramV46EditQualityEnumKey =
+  (typeof inputIdeogramV46EditQualityEnum)[keyof typeof inputIdeogramV46EditQualityEnum]
+
+export const inputIdeogramV46EditContextWindowEnum = {
+  none: 'none',
+  auto: 'auto',
+} as const
+
+export type InputIdeogramV46EditContextWindowEnumKey =
+  (typeof inputIdeogramV46EditContextWindowEnum)[keyof typeof inputIdeogramV46EditContextWindowEnum]
+
+export const inputIdeogramV46EditBackground = {
+  transparent: 'transparent',
+  opaque: 'opaque',
+} as const
+
+export type InputIdeogramV46EditBackgroundKey =
+  (typeof inputIdeogramV46EditBackground)[keyof typeof inputIdeogramV46EditBackground]
+
+export type InputIdeogramV46Edit = {
+  /**
+   * @description Up to four references plus the primary source, or three references plus the primary source and mask.
+   * @type array | undefined
+   */
+  reference_image_urls?: string[]
+  /**
+   * @description Return image data directly in the response.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description regular uses Generate; high uses Precise Edit with unchanged-pixel restoration. Both always prepare structured edit instructions.
+   * @default 'regular'
+   * @type string | undefined
+   */
+  edit_precision?: InputIdeogramV46EditEditPrecisionEnumKey
+  /**
+   * @description Mask matching the source dimensions. Black edits, white preserves. Must contain both regions after rounding.
+   */
+  mask_url?: string | null
+  /**
+   * @description auto preserves source geometry. Only unmasked regular edits accept named presets or custom sizes: dimensions >=256, multiples of 32, at most 4096 per side, ratio <=6:1. very_low quality rejects a custom size larger than 2048x2048 in area. Named presets use standard fal dimensions. Outputs larger than 2048x2048 in area are billed at the 4K price.
+   * @default auto
+   */
+  image_size?: ImageSize783038Da | InputIdeogramV46EditImageSizeKey
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Quality tier for either edit precision. Defaults to medium.
+   * @default 'medium'
+   * @type string | undefined
+   */
+  quality?: InputIdeogramV46EditQualityEnumKey
+  /**
+   * @description Region to edit with high edit_precision. none edits the whole image at its source resolution, downscaled only to fit 4096x4096 in area; outputs larger than 2048x2048 in area are billed at the 4K price. auto requires mask_url and fits the region around the mask; an oversized mask falls back to whole-image editing. Set context_window_box instead to pick the region yourself. Localized edits preserve the original image resolution and every pixel outside the region.
+   * @default 'none'
+   * @type string | undefined
+   */
+  context_window?: InputIdeogramV46EditContextWindowEnumKey
+  /**
+   * @description Primary source image to edit.
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Number of images to generate.
+   * @minimum 1
+   * @maximum 8
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
+  /**
+   * @description Regular edits only. transparent returns an image with an alpha channel; opaque forces a solid background. Leave unset for the model default.
+   */
+  background?: InputIdeogramV46EditBackgroundKey | null
+  /**
+   * @description Random seed. Omit to choose automatically.
+   */
+  seed?: number | null
+  /**
+   * @description Explicit region to edit with high edit_precision, in source pixels with exclusive x_max/y_max. Must lie inside the image, measure at least 256 pixels per side, cover at most 4194304 pixels, and have an aspect ratio within 1:6 and 6:1. A mask may select only pixels inside it. Cannot be combined with context_window auto. Leave unset to edit the whole image.
+   */
+  context_window_box?: ContextWindowBox144070Ec | null
+  /**
+   * @description The generation or editing prompt.
+   * @minLength 1
+   * @maxLength 10000
+   * @example A colorful storefront with a sign reading hello
+   * @type string
+   */
+  prompt: string
+}
+
+export type File9Ff1Bd2F = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+}
+
+export type OutputIdeogramV46Edit = {
+  /**
+   * @example [{"url":"https://v3.fal.media/files/penguin/lHdRabS80guysb8Zw1kul_image.png"}]
+   * @type array
+   */
+  images: File9Ff1Bd2F[]
+  /**
+   * @description Seed used for the random number generator
+   * @example 123456
+   * @type integer
+   */
+  seed: number
+}
+
+export const inputIdeogramV46LayerizeResolutionEnum = {
+  auto: 'auto',
+  '1K': '1K',
+  '2K': '2K',
+} as const
+
+export type InputIdeogramV46LayerizeResolutionEnumKey =
+  (typeof inputIdeogramV46LayerizeResolutionEnum)[keyof typeof inputIdeogramV46LayerizeResolutionEnum]
+
+export type InputIdeogramV46Layerize = {
+  /**
+   * @description The flat image to split into layers. JPEG, PNG or WebP, up to 50 MB.
+   * @example https://storage.googleapis.com/falserverless/example_inputs/dog.png
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Return detected text as text layers with content, font and style instead of as images.
+   * @default false
+   * @type boolean | undefined
+   */
+  editable_text?: boolean
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Resolution tier of the layers. auto lets the model choose.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  resolution?: InputIdeogramV46LayerizeResolutionEnumKey
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Describes what to separate into layers. Leave unset to let the model pick every distinct object.
+   */
+  prompt?: string | null
+}
+
+export type LayerGradientStopV46 = {
+  /**
+   * @description Color at this position.
+   * @type string
+   */
+  color: string
+  /**
+   * @description Position along the gradient, from 0 to 1.
+   * @type number
+   */
+  position: number
+}
+
+export type LayerFillV46 = {
+  /**
+   * @description Color of a solid fill.
+   */
+  color?: string | null
+  /**
+   * @description Color stops of a gradient fill.
+   */
+  stops?: LayerGradientStopV46[] | null
+  /**
+   * @description Fill type: solid or gradient.
+   * @type string
+   */
+  type: string
+  /**
+   * @description Angle of a gradient fill, in degrees.
+   */
+  angle_deg?: number | null
+}
+
+export type LayerStrokeV46 = {
+  /**
+   * @description Stroke color.
+   * @type string
+   */
+  color: string
+  /**
+   * @description Stroke width, in pixels.
+   * @type number
+   */
+  width_px: number
+}
+
+export type LayerTextLayoutV46 = {
+  /**
+   * @description First-line indent, in pixels.
+   */
+  text_indent_px?: number | null
+  /**
+   * @description Line height, as a multiple of the font size.
+   */
+  line_height?: number | null
+  /**
+   * @description Horizontal alignment: left, center, right or justify.
+   * @type string
+   */
+  alignment: string
+  /**
+   * @description Vertical alignment: top, middle or bottom.
+   */
+  vertical_alignment?: string | null
+  /**
+   * @description How the box fits its text: auto_width, auto_height or fixed.
+   */
+  resize_mode?: string | null
+  /**
+   * @description Letter spacing, in em.
+   */
+  letter_spacing_em?: number | null
+  /**
+   * @description Case transform: none, uppercase or lowercase.
+   */
+  text_transform?: string | null
+}
+
+export type LayerTextSpanV46 = {
+  /**
+   * @description Color of the span.
+   */
+  color?: string | null
+  /**
+   * @description Text of the span.
+   * @type string
+   */
+  text: string
+  /**
+   * @description Formatting of the span, such as bold, italic or underline.
+   */
+  formatting?: string[] | null
+}
+
+export type LayerPointV46 = {
+  /**
+   * @description Horizontal coordinate.
+   * @type number
+   */
+  x: number
+  /**
+   * @description Vertical coordinate.
+   * @type number
+   */
+  y: number
+}
+
+export type LayerTextShapeV46 = {
+  /**
+   * @description Points of the path.
+   */
+  points?: LayerPointV46[] | null
+  /**
+   * @description Angle of the middle of the arc.
+   */
+  middle_angle?: number | null
+  /**
+   * @description Whether the text faces the arc center.
+   */
+  inward?: boolean | null
+  /**
+   * @description Top edge of the envelope, as fractions of the layer box.
+   */
+  top?: LayerPointV46[] | null
+  /**
+   * @description Arc center, x.
+   */
+  center_x?: number | null
+  /**
+   * @description Shape the text follows: arc, path or envelope.
+   * @type string
+   */
+  type: string
+  /**
+   * @description Bottom edge of the envelope, as fractions of the layer box.
+   */
+  bottom?: LayerPointV46[] | null
+  /**
+   * @description How far glyphs lean along the path, from 0 to 1.
+   */
+  lean?: number | null
+  /**
+   * @description Arc radius.
+   */
+  radius?: number | null
+  /**
+   * @description Arc center, y.
+   */
+  center_y?: number | null
+}
+
+export type FileFd5Fac15 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type LayerFontV46 = {
+  /**
+   * @description Horizontal stretch of the glyphs. 1 is unscaled.
+   */
+  horizontal_scale?: number | null
+  /**
+   * @description The font file.
+   */
+  file?: FileFd5Fac15 | null
+  /**
+   * @description Font style: normal, italic or oblique.
+   * @type string
+   */
+  style: string
+  /**
+   * @description Font family name.
+   * @type string
+   */
+  family: string
+  /**
+   * @description Font weight, from 100 to 900.
+   * @type integer
+   */
+  weight: number
+  /**
+   * @description Font size, in canvas pixels.
+   * @type number
+   */
+  size_px: number
+}
+
+export type LayerShadowV46 = {
+  /**
+   * @description Shadow color.
+   * @type string
+   */
+  color: string
+  /**
+   * @description Horizontal offset, in pixels.
+   * @type number
+   */
+  offset_x_px: number
+  /**
+   * @description Vertical offset, in pixels.
+   * @type number
+   */
+  offset_y_px: number
+  /**
+   * @description Blur radius, in pixels.
+   * @type number
+   */
+  blur_px: number
+}
+
+export type LayerTextV46 = {
+  /**
+   * @description Blend mode, such as normal or multiply.
+   */
+  blend_mode?: string | null
+  /**
+   * @description Fill of the text.
+   * @type object
+   */
+  fill: LayerFillV46
+  /**
+   * @description Outlines of the text.
+   */
+  strokes?: LayerStrokeV46[] | null
+  /**
+   * @description Alignment and spacing.
+   * @type object
+   */
+  layout: LayerTextLayoutV46
+  /**
+   * @description Runs of the text with their own color or formatting.
+   */
+  spans?: LayerTextSpanV46[] | null
+  /**
+   * @description The full text of the layer.
+   * @type string
+   */
+  content: string
+  /**
+   * @description Curve or envelope the text follows, if any.
+   */
+  shape?: LayerTextShapeV46 | null
+  /**
+   * @description Font of the text.
+   * @type object
+   */
+  font: LayerFontV46
+  /**
+   * @description Opacity of the text, from 0 to 1.
+   */
+  opacity?: number | null
+  /**
+   * @description Shadows of the text.
+   */
+  shadows?: LayerShadowV46[] | null
+}
+
+export type LayerBorderSideV46 = {
+  /**
+   * @description Border color.
+   * @type string
+   */
+  color: string
+  /**
+   * @description Border style: solid, dashed or dotted.
+   * @type string
+   */
+  style: string
+  /**
+   * @description Border width, in pixels.
+   * @type number
+   */
+  width_px: number
+}
+
+export type LayerContainerV46 = {
+  /**
+   * @description Background color.
+   */
+  background_color?: string | null
+  /**
+   * @description Borders, keyed by side.
+   */
+  border?: {
+    [key: string]: LayerBorderSideV46
+  } | null
+  /**
+   * @description Corner radius, in pixels.
+   */
+  border_radius_px?: number | null
+  /**
+   * @description Opacity of the container, from 0 to 1.
+   */
+  opacity?: number | null
+  /**
+   * @description Shadow of the container.
+   */
+  box_shadow?: LayerShadowV46 | null
+}
+
+export type LayerBoxV46 = {
+  /**
+   * @description Left edge of the layer on the canvas, in pixels.
+   * @type number
+   */
+  x: number
+  /**
+   * @description Height of the layer on the canvas, in pixels.
+   * @type number
+   */
+  height: number
+  /**
+   * @description Top edge of the layer on the canvas, in pixels.
+   * @type number
+   */
+  y: number
+  /**
+   * @description Width of the layer on the canvas, in pixels.
+   * @type number
+   */
+  width: number
+}
+
+export const layerV46TypeEnum = {
+  image: 'image',
+  text: 'text',
+  container: 'container',
+} as const
+
+export type LayerV46TypeEnumKey =
+  (typeof layerV46TypeEnum)[keyof typeof layerV46TypeEnum]
+
+export type LayerV46 = {
+  /**
+   * @description Content and style of a text layer.
+   */
+  text?: LayerTextV46 | null
+  /**
+   * @description Clockwise rotation of the layer, in degrees.
+   * @type number
+   */
+  rotation: number
+  /**
+   * @description Style of a container layer, a plain styled box.
+   */
+  container?: LayerContainerV46 | null
+  /**
+   * @description The layer image, transparent outside the object.
+   */
+  image?: FileFd5Fac15 | null
+  /**
+   * @description Kind of layer; the field of the same name holds its content. Always image unless `editable_text` is on.
+   * @type string
+   */
+  type: LayerV46TypeEnumKey
+  /**
+   * @description Where to draw the layer on the canvas.
+   * @type object
+   */
+  box: LayerBoxV46
+}
+
+export type OutputIdeogramV46Layerize = {
+  /**
+   * @description Canvas height in pixels.
+   * @type integer
+   */
+  height: number
+  /**
+   * @description Seed used for the random number generator
+   * @example 42
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description Layers in drawing order. The first is the background; draw each later layer on top of the previous ones at its box to rebuild the input.
+   * @type array
+   */
+  layers: LayerV46[]
+  /**
+   * @description Canvas width in pixels.
+   * @type integer
+   */
+  width: number
 }
 
 export type ImageSizeE8B90471 = {
@@ -96275,6 +101189,533 @@ export type OutputImagineartImagineart20PreviewTextToImage = {
   images: Image0976Fd9B[]
 }
 
+export const inputKandinskyImageSrV2UpscaleFactorEnum = {
+  '1': 1,
+  '2': 2,
+  '4': 4,
+} as const
+
+export type InputKandinskyImageSrV2UpscaleFactorEnumKey =
+  (typeof inputKandinskyImageSrV2UpscaleFactorEnum)[keyof typeof inputKandinskyImageSrV2UpscaleFactorEnum]
+
+export const inputKandinskyImageSrV2OutputFormatEnum = {
+  png: 'png',
+  jpeg: 'jpeg',
+  webp: 'webp',
+} as const
+
+export type InputKandinskyImageSrV2OutputFormatEnumKey =
+  (typeof inputKandinskyImageSrV2OutputFormatEnum)[keyof typeof inputKandinskyImageSrV2OutputFormatEnum]
+
+export type InputKandinskyImageSrV2 = {
+  /**
+   * @description Output scale. 1 restores the image at its original resolution; 2 and 4 upscale it. The output's longest side is at most 8192 pixels.
+   * @default 4
+   * @type number | undefined
+   */
+  upscale_factor?: InputKandinskyImageSrV2UpscaleFactorEnumKey
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The format of the output image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputKandinskyImageSrV2OutputFormatEnumKey
+  /**
+   * @description URL of the image to upscale or enhance.
+   * @example https://storage.googleapis.com/falserverless/example_inputs/dog.png
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description How much detail the model may invent: 0 is most faithful (best for fine text), 4 is the calibrated default, 8 is most creative.
+   * @minimum 0
+   * @maximum 8
+   * @default 4
+   * @type integer | undefined
+   */
+  creativity?: number
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image3Ed0A469 = {
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+}
+
+export type OutputKandinskyImageSrV2 = {
+  /**
+   * @description Timings for each step in the pipeline.
+   * @type object
+   */
+  timings: {
+    [key: string]: number
+  }
+  /**
+   * @description The upscaled image.
+   * @type object
+   */
+  image: Image3Ed0A469
+}
+
+export type KlingV4ImageElement = {
+  /**
+   * @description Additional views of the element from different angles (1-3).
+   * @type array
+   */
+  reference_image_urls: string[]
+  /**
+   * @description The frontal image of the element (main view).
+   *
+   * Max file size: 30.0MB, Min width: 300px, Min height: 300px, Min aspect ratio: 0.40, Max aspect ratio: 2.50, Timeout: 20.0s
+   * @type string
+   */
+  frontal_image_url: string
+}
+
+export const inputKlingV4ImageToImageAspectRatioEnum = {
+  auto: 'auto',
+  '16:9': '16:9',
+  '9:16': '9:16',
+  '1:1': '1:1',
+  '4:3': '4:3',
+  '3:4': '3:4',
+  '3:2': '3:2',
+  '2:3': '2:3',
+  '21:9': '21:9',
+} as const
+
+export type InputKlingV4ImageToImageAspectRatioEnumKey =
+  (typeof inputKlingV4ImageToImageAspectRatioEnum)[keyof typeof inputKlingV4ImageToImageAspectRatioEnum]
+
+export const inputKlingV4ImageToImageResultTypeEnum = {
+  single: 'single',
+  series: 'series',
+} as const
+
+export type InputKlingV4ImageToImageResultTypeEnumKey =
+  (typeof inputKlingV4ImageToImageResultTypeEnum)[keyof typeof inputKlingV4ImageToImageResultTypeEnum]
+
+export const inputKlingV4ImageToImageResolutionEnum = {
+  '2K': '2K',
+  '4K': '4K',
+  '8K': '8K',
+} as const
+
+export type InputKlingV4ImageToImageResolutionEnumKey =
+  (typeof inputKlingV4ImageToImageResolutionEnum)[keyof typeof inputKlingV4ImageToImageResolutionEnum]
+
+export type InputKlingV4ImageToImage = {
+  /**
+   * @description If `True`, the media will be returned as a data URI.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Number of images in the series (2-10), or 'auto' to let the model choose. Only used when result_type is 'series'.
+   * @default 4
+   */
+  series_amount?: number | 'auto'
+  /**
+   * @description Elements, referenced as @Element1, @Element2, ... (max 7). Images and elements combined must not exceed 10.
+   * @example null
+   */
+  elements?: KlingV4ImageElement[] | null
+  /**
+   * @description Aspect ratio of generated images. 'auto' picks one from the input content.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputKlingV4ImageToImageAspectRatioEnumKey
+  /**
+   * @description Number of independent images to generate (1-9). Only used when result_type is 'single'.
+   * @minimum 1
+   * @maximum 9
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
+  /**
+   * @description 'single' returns independent images; 'series' returns a coherent set of related images.
+   * @default 'single'
+   * @type string | undefined
+   */
+  result_type?: InputKlingV4ImageToImageResultTypeEnumKey
+  /**
+   * @description Text prompt. Reference images as @Image1, @Image2, ... and elements as @Element1, @Element2, ... With 8 or more images and elements combined, the limit drops to 10,000 English (4,200 non-English) characters.
+   * @minLength 1
+   * @maxLength 50000
+   * @example Turn @Image1 into a photorealistic product render.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Output resolution.
+   * @default '2K'
+   * @type string | undefined
+   */
+  resolution?: InputKlingV4ImageToImageResolutionEnumKey
+  /**
+   * @description Reference images (1-10).
+   * @example ["https://v3b.fal.media/files/b/0a8d06d1/FTrwBsV9WI5twqMPkqvRh_19db9852c5ed4a109d81c52d27c9e433.png"]
+   * @type array
+   */
+  image_urls: string[]
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageE32F99A0 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputKlingV4ImageToImage = {
+  /**
+   * @description The generated images. A series is returned in order.
+   * @example [{"url":"https://v3b.fal.media/files/b/0a8d069f/8kVewB_BV3u0f8vORGZYy_4b654d5a07b64b498ebdb091a76611ad.png","content_type":"image/png","file_name":"4b654d5a07b64b498ebdb091a76611ad.png","file_size":1748857}]
+   * @type array
+   */
+  images: ImageE32F99A0[]
+}
+
+export const inputKlingV4LongImageLengthEnum = {
+  short: 'short',
+  medium: 'medium',
+  long: 'long',
+} as const
+
+export type InputKlingV4LongImageLengthEnumKey =
+  (typeof inputKlingV4LongImageLengthEnum)[keyof typeof inputKlingV4LongImageLengthEnum]
+
+export const inputKlingV4LongImageResolutionEnum = {
+  '1K': '1K',
+  '2K': '2K',
+} as const
+
+export type InputKlingV4LongImageResolutionEnumKey =
+  (typeof inputKlingV4LongImageResolutionEnum)[keyof typeof inputKlingV4LongImageResolutionEnum]
+
+export const inputKlingV4LongImageSkillEnum = {
+  ecommerce: 'ecommerce',
+  webpage: 'webpage',
+} as const
+
+export type InputKlingV4LongImageSkillEnumKey =
+  (typeof inputKlingV4LongImageSkillEnum)[keyof typeof inputKlingV4LongImageSkillEnum]
+
+export type InputKlingV4LongImage = {
+  /**
+   * @description Product reference images (1-3) for 'ecommerce', referenced as @Image1, @Image2, ... Not supported for 'webpage'.
+   * @example null
+   */
+  image_urls?: string[] | null
+  /**
+   * @description Optional 'webpage' subject reference: the design is built around the subject it shows. Referenced as @SubjectImage. Not supported for 'ecommerce'.
+   * @example null
+   */
+  subject_image_url?: string | null
+  /**
+   * @description Page length for 'ecommerce': short (~2-5 sections), medium (~6-10) or long (~11-18). Ignored for 'webpage'.
+   * @default 'medium'
+   * @type string | undefined
+   */
+  length?: InputKlingV4LongImageLengthEnumKey
+  /**
+   * @description If `True`, the media will be returned as a data URI.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Output resolution.
+   * @default '1K'
+   * @type string | undefined
+   */
+  resolution?: InputKlingV4LongImageResolutionEnumKey
+  /**
+   * @description Text prompt for the long image. Reference images as @Image1, @Image2, ...
+   * @minLength 1
+   * @maxLength 166000
+   * @example Design a visual long image for a specialty coffee brand's official website, including the hero section, product showcase, roasting philosophy, store information, and footer.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description 'ecommerce' designs a product detail page and requires 1-3 product images; 'webpage' designs a website.
+   * @default 'webpage'
+   * @type string | undefined
+   */
+  skill?: InputKlingV4LongImageSkillEnumKey
+  /**
+   * @description Optional 'webpage' style reference: the design follows its visual and layout style. Referenced as @StyleImage. Not supported for 'ecommerce'.
+   * @example null
+   */
+  style_image_url?: string | null
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageE4C07B37 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputKlingV4LongImage = {
+  /**
+   * @description The generated long image.
+   * @example {"url":"https://v3b.fal.media/files/b/0a8d069f/8kVewB_BV3u0f8vORGZYy_4b654d5a07b64b498ebdb091a76611ad.png","content_type":"image/png","file_name":"4b654d5a07b64b498ebdb091a76611ad.png","file_size":1748857}
+   * @type object
+   */
+  image: ImageE4C07B37
+}
+
+export const inputKlingV4TextToImageResultTypeEnum = {
+  single: 'single',
+  series: 'series',
+} as const
+
+export type InputKlingV4TextToImageResultTypeEnumKey =
+  (typeof inputKlingV4TextToImageResultTypeEnum)[keyof typeof inputKlingV4TextToImageResultTypeEnum]
+
+export const inputKlingV4TextToImageResolutionEnum = {
+  '2K': '2K',
+  '4K': '4K',
+  '8K': '8K',
+} as const
+
+export type InputKlingV4TextToImageResolutionEnumKey =
+  (typeof inputKlingV4TextToImageResolutionEnum)[keyof typeof inputKlingV4TextToImageResolutionEnum]
+
+export const inputKlingV4TextToImageAspectRatioEnum = {
+  auto: 'auto',
+  '16:9': '16:9',
+  '9:16': '9:16',
+  '1:1': '1:1',
+  '4:3': '4:3',
+  '3:4': '3:4',
+  '3:2': '3:2',
+  '2:3': '2:3',
+  '21:9': '21:9',
+} as const
+
+export type InputKlingV4TextToImageAspectRatioEnumKey =
+  (typeof inputKlingV4TextToImageAspectRatioEnum)[keyof typeof inputKlingV4TextToImageAspectRatioEnum]
+
+export type InputKlingV4TextToImage = {
+  /**
+   * @description 'single' returns independent images; 'series' returns a coherent set of related images.
+   * @default 'single'
+   * @type string | undefined
+   */
+  result_type?: InputKlingV4TextToImageResultTypeEnumKey
+  /**
+   * @description Output resolution.
+   * @default '2K'
+   * @type string | undefined
+   */
+  resolution?: InputKlingV4TextToImageResolutionEnumKey
+  /**
+   * @description If `True`, the media will be returned as a data URI.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Text prompt for image generation.
+   * @minLength 1
+   * @maxLength 50000
+   * @example High fashion model wearing a dress made of living moss, standing in an abandoned greenhouse, shafts of light, editorial photography.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Aspect ratio of generated images. 'auto' picks one from the input content.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputKlingV4TextToImageAspectRatioEnumKey
+  /**
+   * @description Number of independent images to generate (1-9). Only used when result_type is 'single'.
+   * @minimum 1
+   * @maximum 9
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
+  /**
+   * @description Number of images in the series (2-10), or 'auto' to let the model choose. Only used when result_type is 'series'.
+   * @default 4
+   */
+  series_amount?: number | 'auto'
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image5203B412 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputKlingV4TextToImage = {
+  /**
+   * @description The generated images. A series is returned in order.
+   * @example [{"url":"https://v3b.fal.media/files/b/0a8d069f/8kVewB_BV3u0f8vORGZYy_4b654d5a07b64b498ebdb091a76611ad.png","content_type":"image/png","file_name":"4b654d5a07b64b498ebdb091a76611ad.png","file_size":1748857}]
+   * @type array
+   */
+  images: Image5203B412[]
+}
+
+export type Style = {
+  /**
+   * @description How strongly the style influences the generated image. Negative values push away from the style.
+   * @minimum -2
+   * @maximum 2
+   * @default 1
+   * @type number | undefined
+   */
+  strength?: number
+  /**
+   * @description Krea style identifier (a LoRA-based preset style) returned by the Krea styles catalog.
+   * @pattern ^[^/\\:\x00-\x1f\x7f]{1,128}$
+   * @type string
+   */
+  id: string
+}
+
 export type ImageStyleReference = {
   /**
    * @description Publicly accessible URL of a reference image.
@@ -96293,11 +101734,6 @@ export type ImageStyleReference = {
 
 export type Moodboard = {
   /**
-   * @description Krea moodboard identifier (UUID).
-   * @type string
-   */
-  id: string
-  /**
    * @description How strongly the moodboard influences the generated image.
    * @minimum 0
    * @maximum 1
@@ -96305,22 +101741,12 @@ export type Moodboard = {
    * @type number | undefined
    */
   strength?: number
-}
-
-export type Style = {
   /**
-   * @description Krea style identifier (a LoRA-based preset style) returned by the Krea styles catalog.
+   * @description Krea moodboard identifier (UUID).
+   * @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
    * @type string
    */
   id: string
-  /**
-   * @description How strongly the style influences the generated image. Negative values push away from the style.
-   * @minimum -2
-   * @maximum 2
-   * @default 1
-   * @type number | undefined
-   */
-  strength?: number
 }
 
 export const inputKreaV2LargeTextToImageAspectRatioEnum = {
@@ -96330,6 +101756,7 @@ export const inputKreaV2LargeTextToImageAspectRatioEnum = {
   '16:9': '16:9',
   '2.35:1': '2.35:1',
   '4:5': '4:5',
+  '3:4': '3:4',
   '2:3': '2:3',
   '9:16': '9:16',
 } as const
@@ -96353,18 +101780,27 @@ export type InputKreaV2LargeTextToImageCreativityEnumKey =
  */
 export type InputKreaV2LargeTextToImage = {
   /**
-   * @description Aspect ratio of the generated image.
-   * @default '1:1'
-   * @example 1:1
-   * @type string | undefined
+   * @description Complexity slider from -100 to 100. 0 is neutral.
+   * @minimum -100
+   * @maximum 100
+   * @default 0
+   * @type integer | undefined
    */
-  aspect_ratio?: InputKreaV2LargeTextToImageAspectRatioEnumKey
+  complexity?: number
   /**
-   * @description Optional list of reference images that guide the style of the generated image. At most 10 entries.
+   * @description Intensity slider from -100 to 100. 0 is neutral.
+   * @minimum -100
+   * @maximum 100
+   * @default 0
+   * @type integer | undefined
+   */
+  intensity?: number
+  /**
+   * @description Optional list of Krea preset styles (LoRA-based) to apply. Each entry references a style by `id` from the Krea styles catalog. At most 10 entries.
    * @default []
    * @type array | undefined
    */
-  image_style_references?: ImageStyleReference[]
+  styles?: Style[]
   /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
@@ -96372,11 +101808,30 @@ export type InputKreaV2LargeTextToImage = {
    */
   enable_safety_checker?: boolean
   /**
-   * @description Controls how loosely the model interprets the prompt. Higher values produce more creative results that may drift from the prompt; lower values stay closer to the prompt.
-   * @default 'medium'
+   * @description Aspect ratio of the generated image.
+   * @default '1:1'
+   * @example 1:1
    * @type string | undefined
    */
-  creativity?: InputKreaV2LargeTextToImageCreativityEnumKey
+  aspect_ratio?: InputKreaV2LargeTextToImageAspectRatioEnumKey
+  /**
+   * @description Random seed for reproducible generation.
+   */
+  seed?: number | null
+  /**
+   * @description Movement slider from -100 to 100. 0 is neutral.
+   * @minimum -100
+   * @maximum 100
+   * @default 0
+   * @type integer | undefined
+   */
+  movement?: number
+  /**
+   * @description Optional list of reference images that guide the style of the generated image. At most 10 entries.
+   * @default []
+   * @type array | undefined
+   */
+  image_style_references?: ImageStyleReference[]
   /**
    * @description Text description of the image to generate.
    * @minLength 1
@@ -96392,15 +101847,11 @@ export type InputKreaV2LargeTextToImage = {
    */
   moodboards?: Moodboard[]
   /**
-   * @description Optional list of Krea preset styles (LoRA-based) to apply. Each entry references a style by `id` from the Krea styles catalog. At most 10 entries.
-   * @default []
-   * @type array | undefined
+   * @description Controls how loosely the model interprets the prompt. Higher values produce more creative results that may drift from the prompt; lower values stay closer to the prompt.
+   * @default 'medium'
+   * @type string | undefined
    */
-  styles?: Style[]
-  /**
-   * @description Random seed for reproducible generation.
-   */
-  seed?: number | null
+  creativity?: InputKreaV2LargeTextToImageCreativityEnumKey
 }
 
 /**
@@ -96462,6 +101913,7 @@ export const inputKreaV2MediumTextToImageAspectRatioEnum = {
   '16:9': '16:9',
   '2.35:1': '2.35:1',
   '4:5': '4:5',
+  '3:4': '3:4',
   '2:3': '2:3',
   '9:16': '9:16',
 } as const
@@ -96485,18 +101937,27 @@ export type InputKreaV2MediumTextToImageCreativityEnumKey =
  */
 export type InputKreaV2MediumTextToImage = {
   /**
-   * @description Aspect ratio of the generated image.
-   * @default '1:1'
-   * @example 1:1
-   * @type string | undefined
+   * @description Complexity slider from -100 to 100. 0 is neutral.
+   * @minimum -100
+   * @maximum 100
+   * @default 0
+   * @type integer | undefined
    */
-  aspect_ratio?: InputKreaV2MediumTextToImageAspectRatioEnumKey
+  complexity?: number
   /**
-   * @description Optional list of reference images that guide the style of the generated image. At most 10 entries.
+   * @description Intensity slider from -100 to 100. 0 is neutral.
+   * @minimum -100
+   * @maximum 100
+   * @default 0
+   * @type integer | undefined
+   */
+  intensity?: number
+  /**
+   * @description Optional list of Krea preset styles (LoRA-based) to apply. Each entry references a style by `id` from the Krea styles catalog. At most 10 entries.
    * @default []
    * @type array | undefined
    */
-  image_style_references?: ImageStyleReference[]
+  styles?: Style[]
   /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
@@ -96504,11 +101965,30 @@ export type InputKreaV2MediumTextToImage = {
    */
   enable_safety_checker?: boolean
   /**
-   * @description Controls how loosely the model interprets the prompt. Higher values produce more creative results that may drift from the prompt; lower values stay closer to the prompt.
-   * @default 'medium'
+   * @description Aspect ratio of the generated image.
+   * @default '1:1'
+   * @example 1:1
    * @type string | undefined
    */
-  creativity?: InputKreaV2MediumTextToImageCreativityEnumKey
+  aspect_ratio?: InputKreaV2MediumTextToImageAspectRatioEnumKey
+  /**
+   * @description Random seed for reproducible generation.
+   */
+  seed?: number | null
+  /**
+   * @description Movement slider from -100 to 100. 0 is neutral.
+   * @minimum -100
+   * @maximum 100
+   * @default 0
+   * @type integer | undefined
+   */
+  movement?: number
+  /**
+   * @description Optional list of reference images that guide the style of the generated image. At most 10 entries.
+   * @default []
+   * @type array | undefined
+   */
+  image_style_references?: ImageStyleReference[]
   /**
    * @description Text description of the image to generate.
    * @minLength 1
@@ -96524,15 +102004,11 @@ export type InputKreaV2MediumTextToImage = {
    */
   moodboards?: Moodboard[]
   /**
-   * @description Optional list of Krea preset styles (LoRA-based) to apply. Each entry references a style by `id` from the Krea styles catalog. At most 10 entries.
-   * @default []
-   * @type array | undefined
+   * @description Controls how loosely the model interprets the prompt. Higher values produce more creative results that may drift from the prompt; lower values stay closer to the prompt.
+   * @default 'medium'
+   * @type string | undefined
    */
-  styles?: Style[]
-  /**
-   * @description Random seed for reproducible generation.
-   */
-  seed?: number | null
+  creativity?: InputKreaV2MediumTextToImageCreativityEnumKey
 }
 
 /**
@@ -96594,6 +102070,7 @@ export const inputKreaV2MediumTurboTextToImageAspectRatioEnum = {
   '16:9': '16:9',
   '2.35:1': '2.35:1',
   '4:5': '4:5',
+  '3:4': '3:4',
   '2:3': '2:3',
   '9:16': '9:16',
 } as const
@@ -96623,18 +102100,27 @@ export type InputKreaV2MediumTurboTextToImageCreativityEnumKey =
  */
 export type InputKreaV2MediumTurboTextToImage = {
   /**
-   * @description Aspect ratio of the generated image.
-   * @default '1:1'
-   * @example 1:1
-   * @type string | undefined
+   * @description Complexity slider from -100 to 100. 0 is neutral.
+   * @minimum -100
+   * @maximum 100
+   * @default 0
+   * @type integer | undefined
    */
-  aspect_ratio?: InputKreaV2MediumTurboTextToImageAspectRatioEnumKey
+  complexity?: number
   /**
-   * @description Optional list of reference images that guide the style of the generated image. At most 10 entries.
+   * @description Intensity slider from -100 to 100. 0 is neutral.
+   * @minimum -100
+   * @maximum 100
+   * @default 0
+   * @type integer | undefined
+   */
+  intensity?: number
+  /**
+   * @description Optional list of Krea preset styles (LoRA-based) to apply. Each entry references a style by `id` from the Krea styles catalog. At most 10 entries.
    * @default []
    * @type array | undefined
    */
-  image_style_references?: ImageStyleReference[]
+  styles?: Style[]
   /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
@@ -96642,11 +102128,30 @@ export type InputKreaV2MediumTurboTextToImage = {
    */
   enable_safety_checker?: boolean
   /**
-   * @description Controls how loosely the model interprets the prompt. Higher values produce more creative results that may drift from the prompt; lower values stay closer to the prompt.
-   * @default 'medium'
+   * @description Aspect ratio of the generated image.
+   * @default '1:1'
+   * @example 1:1
    * @type string | undefined
    */
-  creativity?: InputKreaV2MediumTurboTextToImageCreativityEnumKey
+  aspect_ratio?: InputKreaV2MediumTurboTextToImageAspectRatioEnumKey
+  /**
+   * @description Random seed for reproducible generation.
+   */
+  seed?: number | null
+  /**
+   * @description Movement slider from -100 to 100. 0 is neutral.
+   * @minimum -100
+   * @maximum 100
+   * @default 0
+   * @type integer | undefined
+   */
+  movement?: number
+  /**
+   * @description Optional list of reference images that guide the style of the generated image. At most 10 entries.
+   * @default []
+   * @type array | undefined
+   */
+  image_style_references?: ImageStyleReference[]
   /**
    * @description Text description of the image to generate.
    * @minLength 1
@@ -96662,15 +102167,11 @@ export type InputKreaV2MediumTurboTextToImage = {
    */
   moodboards?: Moodboard[]
   /**
-   * @description Optional list of Krea preset styles (LoRA-based) to apply. Each entry references a style by `id` from the Krea styles catalog. At most 10 entries.
-   * @default []
-   * @type array | undefined
+   * @description Controls how loosely the model interprets the prompt. Higher values produce more creative results that may drift from the prompt; lower values stay closer to the prompt.
+   * @default 'medium'
+   * @type string | undefined
    */
-  styles?: Style[]
-  /**
-   * @description Random seed for reproducible generation.
-   */
-  seed?: number | null
+  creativity?: InputKreaV2MediumTurboTextToImageCreativityEnumKey
 }
 
 /**
@@ -96725,51 +102226,7 @@ export type OutputKreaV2MediumTurboTextToImage = {
   images: ImageD91Cda69[]
 }
 
-export type EditRegion = {
-  /**
-   * @description Top edge as a fraction of image height.
-   * @minimum 0
-   * @type number
-   */
-  y: number
-  /**
-   * @description Height as a fraction of image height.
-   * @maximum 1
-   * @type number
-   */
-  height: number
-  /**
-   * @description Zero-based index into image_urls.
-   * @minimum 0
-   * @type integer
-   */
-  image_idx: number
-  /**
-   * @description Edit instruction for this region; may reference other @labels.
-   * @maxLength 5000
-   * @default ''
-   * @type string | undefined
-   */
-  note?: string
-  /**
-   * @description Refer to this region as @label. Defaults to its one-based position.
-   */
-  label?: string | null
-  /**
-   * @description Width as a fraction of image width.
-   * @maximum 1
-   * @type number
-   */
-  width: number
-  /**
-   * @description Left edge as a fraction of image width.
-   * @minimum 0
-   * @type number
-   */
-  x: number
-}
-
-export type ImageSize2Fe750Ee = {
+export type ImageSizeE7E3F056 = {
   /**
    * @description The height of the generated image.
    * @maximum 14142
@@ -96786,22 +102243,49 @@ export type ImageSize2Fe750Ee = {
   width?: number
 }
 
-export const inputKreaV3EditOutputFormatEnum = {
-  png: 'png',
-  jpeg: 'jpeg',
-} as const
-
-export type InputKreaV3EditOutputFormatEnumKey =
-  (typeof inputKreaV3EditOutputFormatEnum)[keyof typeof inputKreaV3EditOutputFormatEnum]
-
-export const inputKreaV3EditReasoningLevelEnum = {
-  medium: 'medium',
-  high: 'high',
-  ultra: 'ultra',
-} as const
-
-export type InputKreaV3EditReasoningLevelEnumKey =
-  (typeof inputKreaV3EditReasoningLevelEnum)[keyof typeof inputKreaV3EditReasoningLevelEnum]
+export type EditRegion = {
+  /**
+   * @description Height as a fraction of image height.
+   * @maximum 1
+   * @type number
+   */
+  height: number
+  /**
+   * @description Zero-based index into image_urls.
+   * @minimum 0
+   * @type integer
+   */
+  image_idx: number
+  /**
+   * @description Left edge as a fraction of image width.
+   * @minimum 0
+   * @type number
+   */
+  x: number
+  /**
+   * @description Width as a fraction of image width.
+   * @maximum 1
+   * @type number
+   */
+  width: number
+  /**
+   * @description Edit instruction for this region; may reference other @labels.
+   * @maxLength 5000
+   * @default ''
+   * @type string | undefined
+   */
+  note?: string
+  /**
+   * @description Top edge as a fraction of image height.
+   * @minimum 0
+   * @type number
+   */
+  y: number
+  /**
+   * @description Refer to this region as @label. Defaults to its one-based position.
+   */
+  label?: string | null
+}
 
 export const inputKreaV3EditImageSize = {
   square_hd: 'square_hd',
@@ -96816,29 +102300,37 @@ export const inputKreaV3EditImageSize = {
 export type InputKreaV3EditImageSizeKey =
   (typeof inputKreaV3EditImageSize)[keyof typeof inputKreaV3EditImageSize]
 
+export const inputKreaV3EditReasoningLevelEnum = {
+  medium: 'medium',
+  high: 'high',
+  ultra: 'ultra',
+} as const
+
+export type InputKreaV3EditReasoningLevelEnumKey =
+  (typeof inputKreaV3EditReasoningLevelEnum)[keyof typeof inputKreaV3EditReasoningLevelEnum]
+
+export const inputKreaV3EditOutputFormatEnum = {
+  png: 'png',
+  jpeg: 'jpeg',
+} as const
+
+export type InputKreaV3EditOutputFormatEnumKey =
+  (typeof inputKreaV3EditOutputFormatEnum)[keyof typeof inputKreaV3EditOutputFormatEnum]
+
 export type InputKreaV3Edit = {
   /**
-   * @description With high or ultra reasoning, true preserves pixels outside the edit regions on the chosen canvas; false disables automatic region cropping and preservation. Omit to retain automatic preservation. With image_size=auto, keeps the canvas dimensions; an explicit image_size preserves the resized input. Billing uses the generated render dimensions. Use PNG for lossless output.
+   * @description Output size, rounded up to multiples of 16, at most 4,220,160 total pixels (1680×2512). auto lets the prompt expander pick the aspect ratio at about 2048×2048.
+   * @default auto
    */
-  regional_edit?: boolean | null
+  image_size?: ImageSizeE7E3F056 | InputKreaV3EditImageSizeKey
   /**
-   * @description Reference images to edit or combine (1-8). Order sets the <image-N> tags.
-   * @example ["https://v3b.fal.media/files/b/0a90b2a1/i89tMXz0SmiwL0ZvbnUvS_image_00240.png"]
-   * @type array
+   * @description Return images as data URIs instead of saving them in request history.
+   * @default false
+   * @type boolean | undefined
    */
-  image_urls: string[]
+  sync_mode?: boolean
   /**
-   * @description Latent noise seed. Use a new seed when editing a previous output again.
-   */
-  seed?: number | null
-  /**
-   * @description Output image format.
-   * @default 'png'
-   * @type string | undefined
-   */
-  output_format?: InputKreaV3EditOutputFormatEnumKey
-  /**
-   * @description How much effort the prompt expander spends reasoning about the given editing task. Higher reasoning effort means slower generation time.
+   * @description How much effort the prompt expander spends reasoning about the given editing task. Higher reasoning effort means slower generation time. `medium` is Krea's fast mode, `high` is Krea's high mode and `ultra` is Krea's ultra mode.
    * @default 'medium'
    * @type string | undefined
    */
@@ -96851,22 +102343,6 @@ export type InputKreaV3Edit = {
    */
   prompt?: string
   /**
-   * @description Check output images for unsafe content. Disabling requires account authorization.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
-  /**
-   * @description Bounding boxes on reference images, with optional labels and editing notes. Requires high or ultra reasoning.
-   * @type array | undefined
-   */
-  regions?: EditRegion[]
-  /**
-   * @description Output size, rounded up to multiples of 16, at most 4,220,160 total pixels (1680×2512). auto lets the prompt expander pick the aspect ratio at about 2048×2048.
-   * @default auto
-   */
-  image_size?: ImageSize2Fe750Ee | InputKreaV3EditImageSizeKey
-  /**
    * @description What to keep out of the image.
    * @maxLength 1024
    * @default ''
@@ -96874,11 +102350,36 @@ export type InputKreaV3Edit = {
    */
   negative_prompt?: string
   /**
-   * @description Return images as data URIs instead of saving them in request history.
-   * @default false
+   * @description Bounding boxes on reference images, with optional labels and editing notes. Requires high or ultra reasoning.
+   * @type array | undefined
+   */
+  regions?: EditRegion[]
+  /**
+   * @description Latent noise seed. Use a new seed when editing a previous output again.
+   */
+  seed?: number | null
+  /**
+   * @description Output image format.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputKreaV3EditOutputFormatEnumKey
+  /**
+   * @description With high or ultra reasoning, true preserves pixels outside the edit regions on the chosen canvas, apart from the invisible watermark; false disables automatic region cropping and preservation. Omit to retain automatic preservation. With image_size=auto, keeps the canvas dimensions, so high reasoning accepts input images up to 25 MP; an explicit image_size preserves the resized input. Billing uses the generated render dimensions. Use PNG for lossless output.
+   */
+  regional_edit?: boolean | null
+  /**
+   * @description Reference images to edit or combine (1-8). Order sets the <image-N> tags.
+   * @example ["https://v3b.fal.media/files/b/0a90b2a1/i89tMXz0SmiwL0ZvbnUvS_image_00240.png"]
+   * @type array
+   */
+  image_urls: string[]
+  /**
+   * @description Check output images for unsafe content. Disabling requires account authorization.
+   * @default true
    * @type boolean | undefined
    */
-  sync_mode?: boolean
+  enable_safety_checker?: boolean
 }
 
 export type ImageFile63Fdd09F = {
@@ -96940,6 +102441,245 @@ export type OutputKreaV3Edit = {
    * @type array
    */
   has_nsfw_concepts: boolean[]
+}
+
+export type ImageSizeD0Cd7D17 = {
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+}
+
+export type LoRAInputC07Edc53 = {
+  /**
+   * @description HTTPS URL of the LoRA weights: the `training_artifact` of the Krea 3 trainer.
+   * @type string
+   */
+  path: string
+  /**
+   * @description Scale factor for LoRA application (0.0 to 4.0).
+   * @minimum 0
+   * @maximum 4
+   * @default 1
+   * @type number | undefined
+   */
+  scale?: number
+}
+
+export type EditRegionA3Cf81E1 = {
+  /**
+   * @description Top edge as a fraction of image height.
+   * @minimum 0
+   * @type number
+   */
+  y: number
+  /**
+   * @description Refer to this region as @label. Defaults to its one-based position.
+   */
+  label?: string | null
+  /**
+   * @description Width as a fraction of image width.
+   * @maximum 1
+   * @type number
+   */
+  width: number
+  /**
+   * @description Zero-based index into image_urls.
+   * @minimum 0
+   * @type integer
+   */
+  image_idx: number
+  /**
+   * @description Left edge as a fraction of image width.
+   * @minimum 0
+   * @type number
+   */
+  x: number
+  /**
+   * @description Edit instruction for this region; may reference other @labels.
+   * @maxLength 5000
+   * @default ''
+   * @type string | undefined
+   */
+  note?: string
+  /**
+   * @description Height as a fraction of image height.
+   * @maximum 1
+   * @type number
+   */
+  height: number
+}
+
+export const inputKreaV3EditLoraOutputFormatEnum = {
+  png: 'png',
+  jpeg: 'jpeg',
+} as const
+
+export type InputKreaV3EditLoraOutputFormatEnumKey =
+  (typeof inputKreaV3EditLoraOutputFormatEnum)[keyof typeof inputKreaV3EditLoraOutputFormatEnum]
+
+export const inputKreaV3EditLoraImageSize = {
+  square_hd: 'square_hd',
+  square: 'square',
+  portrait_4_3: 'portrait_4_3',
+  portrait_16_9: 'portrait_16_9',
+  landscape_4_3: 'landscape_4_3',
+  landscape_16_9: 'landscape_16_9',
+  auto: 'auto',
+} as const
+
+export type InputKreaV3EditLoraImageSizeKey =
+  (typeof inputKreaV3EditLoraImageSize)[keyof typeof inputKreaV3EditLoraImageSize]
+
+export const inputKreaV3EditLoraReasoningLevelEnum = {
+  medium: 'medium',
+  high: 'high',
+  ultra: 'ultra',
+} as const
+
+export type InputKreaV3EditLoraReasoningLevelEnumKey =
+  (typeof inputKreaV3EditLoraReasoningLevelEnum)[keyof typeof inputKreaV3EditLoraReasoningLevelEnum]
+
+export type InputKreaV3EditLora = {
+  /**
+   * @description Output image format.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputKreaV3EditLoraOutputFormatEnumKey
+  /**
+   * @description Check output images for unsafe content. Disabling requires account authorization.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Output size, rounded up to multiples of 16, at most 4,220,160 total pixels (1680×2512). auto lets the prompt expander pick the aspect ratio at about 2048×2048.
+   * @default auto
+   */
+  image_size?: ImageSizeD0Cd7D17 | InputKreaV3EditLoraImageSizeKey
+  /**
+   * @description LoRA weights to apply (maximum 3), trained with the Krea 3 trainer.
+   * @default []
+   * @type array | undefined
+   */
+  loras?: LoRAInputC07Edc53[]
+  /**
+   * @description How much effort the prompt expander spends reasoning about the given editing task. Higher reasoning effort means slower generation time. `medium` is Krea's fast mode, `high` is Krea's high mode and `ultra` is Krea's ultra mode.
+   * @default 'medium'
+   * @type string | undefined
+   */
+  reasoning_level?: InputKreaV3EditLoraReasoningLevelEnumKey
+  /**
+   * @description Return images as data URIs instead of saving them in request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Bounding boxes on reference images, with optional labels and editing notes. Requires high or ultra reasoning.
+   * @type array | undefined
+   */
+  regions?: EditRegionA3Cf81E1[]
+  /**
+   * @description Latent noise seed. Use a new seed when editing a previous output again.
+   */
+  seed?: number | null
+  /**
+   * @description With high or ultra reasoning, true preserves pixels outside the edit regions on the chosen canvas, apart from the invisible watermark; false disables automatic region cropping and preservation. Omit to retain automatic preservation. With image_size=auto, keeps the canvas dimensions, so high reasoning accepts input images up to 25 MP; an explicit image_size preserves the resized input. Billing uses the generated render dimensions. Use PNG for lossless output.
+   */
+  regional_edit?: boolean | null
+  /**
+   * @description Reference images to edit or combine (1-8). Order sets the <image-N> tags.
+   * @example ["https://v3b.fal.media/files/b/0a90b2a1/i89tMXz0SmiwL0ZvbnUvS_image_00240.png"]
+   * @type array
+   */
+  image_urls: string[]
+  /**
+   * @description What to keep out of the image.
+   * @maxLength 1024
+   * @default ''
+   * @type string | undefined
+   */
+  negative_prompt?: string
+  /**
+   * @description Edit instruction. Refer to images as <image-1>, <image-2>, ... and regions as @label. May be omitted when a region has a note.
+   * @maxLength 5000
+   * @default ''
+   * @type string | undefined
+   */
+  prompt?: string
+}
+
+export type ImageFileF62B8Dba = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image
+   */
+  width?: number | null
+  /**
+   * @description The height of the image
+   */
+  height?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputKreaV3EditLora = {
+  /**
+   * @description Generated images.
+   * @type array
+   */
+  images: ImageFileF62B8Dba[]
+  /**
+   * @description Latent noise seed used for generation.
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description Prompt used for generation, after expansion.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Safety result for each image.
+   * @type array
+   */
+  has_nsfw_concepts: boolean[]
+  /**
+   * @description Seconds spent in each generation stage; `inference` is the total GPU sampling time.
+   * @type object
+   */
+  timings: {
+    [key: string]: number
+  }
 }
 
 export type InputKreaV3Realtime = {
@@ -97030,7 +102770,7 @@ export type OutputKreaV3Realtime = {
   images: Image64Dc0C1A[]
 }
 
-export type ImageSize665E16E4 = {
+export type ImageSize78B8A2F0 = {
   /**
    * @description The height of the generated image.
    * @maximum 14142
@@ -97055,14 +102795,6 @@ export const inputKreaV3TextToImageOutputFormatEnum = {
 export type InputKreaV3TextToImageOutputFormatEnumKey =
   (typeof inputKreaV3TextToImageOutputFormatEnum)[keyof typeof inputKreaV3TextToImageOutputFormatEnum]
 
-export const inputKreaV3TextToImageReasoningLevelEnum = {
-  medium: 'medium',
-  high: 'high',
-} as const
-
-export type InputKreaV3TextToImageReasoningLevelEnumKey =
-  (typeof inputKreaV3TextToImageReasoningLevelEnum)[keyof typeof inputKreaV3TextToImageReasoningLevelEnum]
-
 export const inputKreaV3TextToImageImageSize = {
   square_hd: 'square_hd',
   square: 'square',
@@ -97076,11 +102808,43 @@ export const inputKreaV3TextToImageImageSize = {
 export type InputKreaV3TextToImageImageSizeKey =
   (typeof inputKreaV3TextToImageImageSize)[keyof typeof inputKreaV3TextToImageImageSize]
 
+export const inputKreaV3TextToImageReasoningLevelEnum = {
+  medium: 'medium',
+  high: 'high',
+} as const
+
+export type InputKreaV3TextToImageReasoningLevelEnumKey =
+  (typeof inputKreaV3TextToImageReasoningLevelEnum)[keyof typeof inputKreaV3TextToImageReasoningLevelEnum]
+
 export type InputKreaV3TextToImage = {
   /**
    * @description Latent noise seed. Use a new seed when editing a previous output again.
    */
   seed?: number | null
+  /**
+   * @description Output image format.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputKreaV3TextToImageOutputFormatEnumKey
+  /**
+   * @description Output size, rounded up to multiples of 16, at most 4,220,160 total pixels (1680×2512). auto lets the prompt expander pick the aspect ratio at about 2048×2048.
+   * @default auto
+   */
+  image_size?: ImageSize78B8A2F0 | InputKreaV3TextToImageImageSizeKey
+  /**
+   * @description Check output images for unsafe content. Disabling requires account authorization.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description What to keep out of the image.
+   * @maxLength 1024
+   * @default ''
+   * @type string | undefined
+   */
+  negative_prompt?: string
   /**
    * @description Description of the image to generate.
    * @minLength 1
@@ -97090,41 +102854,17 @@ export type InputKreaV3TextToImage = {
    */
   prompt: string
   /**
-   * @description Output image format.
-   * @default 'png'
-   * @type string | undefined
-   */
-  output_format?: InputKreaV3TextToImageOutputFormatEnumKey
-  /**
-   * @description How much effort the prompt expander spends reasoning about the given prompt. Higher reasoning effort means slower generation time.
-   * @default 'medium'
-   * @type string | undefined
-   */
-  reasoning_level?: InputKreaV3TextToImageReasoningLevelEnumKey
-  /**
-   * @description Check output images for unsafe content. Disabling requires account authorization.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
-  /**
-   * @description Output size, rounded up to multiples of 16, at most 4,220,160 total pixels (1680×2512). auto lets the prompt expander pick the aspect ratio at about 2048×2048.
-   * @default auto
-   */
-  image_size?: ImageSize665E16E4 | InputKreaV3TextToImageImageSizeKey
-  /**
-   * @description What to keep out of the image.
-   * @maxLength 1024
-   * @default ''
-   * @type string | undefined
-   */
-  negative_prompt?: string
-  /**
    * @description Return images as data URIs instead of saving them in request history.
    * @default false
    * @type boolean | undefined
    */
   sync_mode?: boolean
+  /**
+   * @description How much effort the prompt expander spends reasoning about the given prompt. Higher reasoning effort means slower generation time. `medium` is Krea's fast mode and `high` is Krea's high mode.
+   * @default 'medium'
+   * @type string | undefined
+   */
+  reasoning_level?: InputKreaV3TextToImageReasoningLevelEnumKey
 }
 
 export type ImageFile1C401Dac = {
@@ -97186,6 +102926,186 @@ export type OutputKreaV3TextToImage = {
    * @type array
    */
   has_nsfw_concepts: boolean[]
+}
+
+export type ImageSize015Ad65F = {
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+}
+
+export type LoRAInputF17D3E6B = {
+  /**
+   * @description HTTPS URL of the LoRA weights: the `training_artifact` of the Krea 3 trainer.
+   * @type string
+   */
+  path: string
+  /**
+   * @description Scale factor for LoRA application (0.0 to 4.0).
+   * @minimum 0
+   * @maximum 4
+   * @default 1
+   * @type number | undefined
+   */
+  scale?: number
+}
+
+export const inputKreaV3TextToImageLoraOutputFormatEnum = {
+  png: 'png',
+  jpeg: 'jpeg',
+} as const
+
+export type InputKreaV3TextToImageLoraOutputFormatEnumKey =
+  (typeof inputKreaV3TextToImageLoraOutputFormatEnum)[keyof typeof inputKreaV3TextToImageLoraOutputFormatEnum]
+
+export const inputKreaV3TextToImageLoraImageSize = {
+  square_hd: 'square_hd',
+  square: 'square',
+  portrait_4_3: 'portrait_4_3',
+  portrait_16_9: 'portrait_16_9',
+  landscape_4_3: 'landscape_4_3',
+  landscape_16_9: 'landscape_16_9',
+  auto: 'auto',
+} as const
+
+export type InputKreaV3TextToImageLoraImageSizeKey =
+  (typeof inputKreaV3TextToImageLoraImageSize)[keyof typeof inputKreaV3TextToImageLoraImageSize]
+
+export const inputKreaV3TextToImageLoraReasoningLevelEnum = {
+  medium: 'medium',
+  high: 'high',
+} as const
+
+export type InputKreaV3TextToImageLoraReasoningLevelEnumKey =
+  (typeof inputKreaV3TextToImageLoraReasoningLevelEnum)[keyof typeof inputKreaV3TextToImageLoraReasoningLevelEnum]
+
+export type InputKreaV3TextToImageLora = {
+  /**
+   * @description Output image format.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputKreaV3TextToImageLoraOutputFormatEnumKey
+  /**
+   * @description Check output images for unsafe content. Disabling requires account authorization.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Output size, rounded up to multiples of 16, at most 4,220,160 total pixels (1680×2512). auto lets the prompt expander pick the aspect ratio at about 2048×2048.
+   * @default auto
+   */
+  image_size?: ImageSize015Ad65F | InputKreaV3TextToImageLoraImageSizeKey
+  /**
+   * @description LoRA weights to apply (maximum 3), trained with the Krea 3 trainer.
+   * @default []
+   * @type array | undefined
+   */
+  loras?: LoRAInputF17D3E6B[]
+  /**
+   * @description How much effort the prompt expander spends reasoning about the given prompt. Higher reasoning effort means slower generation time. `medium` is Krea's fast mode and `high` is Krea's high mode.
+   * @default 'medium'
+   * @type string | undefined
+   */
+  reasoning_level?: InputKreaV3TextToImageLoraReasoningLevelEnumKey
+  /**
+   * @description Return images as data URIs instead of saving them in request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Latent noise seed. Use a new seed when editing a previous output again.
+   */
+  seed?: number | null
+  /**
+   * @description What to keep out of the image.
+   * @maxLength 1024
+   * @default ''
+   * @type string | undefined
+   */
+  negative_prompt?: string
+  /**
+   * @description Description of the image to generate.
+   * @minLength 1
+   * @maxLength 5000
+   * @example A red fox curled up asleep in fresh snow at dawn, soft pink light on the pine trees behind it
+   * @type string
+   */
+  prompt: string
+}
+
+export type ImageFileAa68C1Df = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image
+   */
+  width?: number | null
+  /**
+   * @description The height of the image
+   */
+  height?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputKreaV3TextToImageLora = {
+  /**
+   * @description Generated images.
+   * @type array
+   */
+  images: ImageFileAa68C1Df[]
+  /**
+   * @description Latent noise seed used for generation.
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description Prompt used for generation, after expansion.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Safety result for each image.
+   * @type array
+   */
+  has_nsfw_concepts: boolean[]
+  /**
+   * @description Seconds spent in each generation stage; `inference` is the total GPU sampling time.
+   * @type object
+   */
+  timings: {
+    [key: string]: number
+  }
 }
 
 export const inputLumaAgentUni1V1EditStyleEnum = {
@@ -97562,6 +103482,258 @@ export type OutputLumaAgentUni1V1TextToImage = {
    * @type array
    */
   images: FileC229Fd57[]
+}
+
+export type ImageSizeE319E570 = {
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+}
+
+export const inputMetaMuseImage2ImageSize = {
+  square_hd: 'square_hd',
+  square: 'square',
+  portrait_4_3: 'portrait_4_3',
+  portrait_16_9: 'portrait_16_9',
+  landscape_4_3: 'landscape_4_3',
+  landscape_16_9: 'landscape_16_9',
+} as const
+
+export type InputMetaMuseImage2ImageSizeKey =
+  (typeof inputMetaMuseImage2ImageSize)[keyof typeof inputMetaMuseImage2ImageSize]
+
+export const inputMetaMuseImage2OutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
+} as const
+
+export type InputMetaMuseImage2OutputFormatEnumKey =
+  (typeof inputMetaMuseImage2OutputFormatEnum)[keyof typeof inputMetaMuseImage2OutputFormatEnum]
+
+export type InputMetaMuseImage2 = {
+  /**
+   * @description Exact output size in pixels, as {width, height} or a preset (square_hd, square, portrait_4_3, portrait_16_9, landscape_4_3, landscape_16_9). Each side is rounded up to a multiple of 16; the result must be 262,144 to 4,608,000 pixels (up to about 4.6 megapixels, e.g. 2560x1792) with an aspect ratio from 1:4 to 4:1. Takes precedence over `aspect_ratio`. Set it on edits to keep the input's size; otherwise an edit may come back larger.
+   * @example {"height":1536,"width":1024}
+   */
+  image_size?: ImageSizeE319E570 | InputMetaMuseImage2ImageSizeKey | null
+  /**
+   * @description The text prompt used to generate or edit the image.
+   * @minLength 1
+   * @example A cinematic editorial portrait in soft window light with crisp typography
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description If `True`, the image is returned as a data URI and is not persisted in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The format of the generated image.
+   * @default 'webp'
+   * @type string | undefined
+   */
+  output_format?: InputMetaMuseImage2OutputFormatEnumKey
+  /**
+   * @description Any custom output aspect ratio as "width:height", for example "16:9", "5:4", or "1920:1200". The ratio must be between 1:4 and 4:1. Only the ratio is used: the image is rendered at roughly 2.4 megapixels with each side a multiple of 16. If omitted, the model chooses the output dimensions automatically.
+   * @example 16:9
+   */
+  aspect_ratio?: string | null
+  /**
+   * @description The number of images to generate.
+   * @minimum 1
+   * @maximum 10
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image95C53Eb9 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+}
+
+export type OutputMetaMuseImage2 = {
+  /**
+   * @description The generated or edited images.
+   * @type array
+   */
+  images: Image95C53Eb9[]
+}
+
+export type ImageSize2Eda04Cf = {
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+}
+
+export const inputMetaMuseImage2EditImageSize = {
+  square_hd: 'square_hd',
+  square: 'square',
+  portrait_4_3: 'portrait_4_3',
+  portrait_16_9: 'portrait_16_9',
+  landscape_4_3: 'landscape_4_3',
+  landscape_16_9: 'landscape_16_9',
+} as const
+
+export type InputMetaMuseImage2EditImageSizeKey =
+  (typeof inputMetaMuseImage2EditImageSize)[keyof typeof inputMetaMuseImage2EditImageSize]
+
+export const inputMetaMuseImage2EditOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
+} as const
+
+export type InputMetaMuseImage2EditOutputFormatEnumKey =
+  (typeof inputMetaMuseImage2EditOutputFormatEnum)[keyof typeof inputMetaMuseImage2EditOutputFormatEnum]
+
+export type InputMetaMuseImage2Edit = {
+  /**
+   * @description Exact output size in pixels, as {width, height} or a preset (square_hd, square, portrait_4_3, portrait_16_9, landscape_4_3, landscape_16_9). Each side is rounded up to a multiple of 16; the result must be 262,144 to 4,608,000 pixels (up to about 4.6 megapixels, e.g. 2560x1792) with an aspect ratio from 1:4 to 4:1. Takes precedence over `aspect_ratio`. Set it on edits to keep the input's size; otherwise an edit may come back larger.
+   * @example {"height":1536,"width":1024}
+   */
+  image_size?: ImageSize2Eda04Cf | InputMetaMuseImage2EditImageSizeKey | null
+  /**
+   * @description Reference images used for the edit. Provide between 1 and 10 HTTP(S) or data URLs.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/kontext_example_input.webp"]
+   * @type array
+   */
+  image_urls: string[]
+  /**
+   * @description The text prompt used to generate or edit the image.
+   * @minLength 1
+   * @example A cinematic editorial portrait in soft window light with crisp typography
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description If `True`, the image is returned as a data URI and is not persisted in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The format of the generated image.
+   * @default 'webp'
+   * @type string | undefined
+   */
+  output_format?: InputMetaMuseImage2EditOutputFormatEnumKey
+  /**
+   * @description Any custom output aspect ratio as "width:height", for example "16:9", "5:4", or "1920:1200". The ratio must be between 1:4 and 4:1. Only the ratio is used: the image is rendered at roughly 2.4 megapixels with each side a multiple of 16. If omitted, the model chooses the output dimensions automatically.
+   * @example 16:9
+   */
+  aspect_ratio?: string | null
+  /**
+   * @description The number of edited images to generate.
+   * @minimum 1
+   * @maximum 10
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image3C64A26C = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+}
+
+export type OutputMetaMuseImage2Edit = {
+  /**
+   * @description The generated or edited images.
+   * @type array
+   */
+  images: Image3C64A26C[]
 }
 
 export const inputMetaMuseImageEditOutputFormatEnum = {
@@ -98177,7 +104349,611 @@ export type OutputMicrosoftMaiImage25Edit = {
   description: string
 }
 
-export type ImageSize0C8743A3 = {
+export type ImageSize605Cd89E = {
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+}
+
+export const inputMicrosoftMaiImage27EditBackgroundEnum = {
+  opaque: 'opaque',
+  transparent: 'transparent',
+} as const
+
+export type InputMicrosoftMaiImage27EditBackgroundEnumKey =
+  (typeof inputMicrosoftMaiImage27EditBackgroundEnum)[keyof typeof inputMicrosoftMaiImage27EditBackgroundEnum]
+
+export const inputMicrosoftMaiImage27EditOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
+} as const
+
+export type InputMicrosoftMaiImage27EditOutputFormatEnumKey =
+  (typeof inputMicrosoftMaiImage27EditOutputFormatEnum)[keyof typeof inputMicrosoftMaiImage27EditOutputFormatEnum]
+
+export const inputMicrosoftMaiImage27EditImageSize = {
+  square_hd: 'square_hd',
+  portrait_4_3: 'portrait_4_3',
+  landscape_4_3: 'landscape_4_3',
+  portrait_3_2: 'portrait_3_2',
+  landscape_3_2: 'landscape_3_2',
+  portrait_16_9: 'portrait_16_9',
+  landscape_16_9: 'landscape_16_9',
+} as const
+
+export type InputMicrosoftMaiImage27EditImageSizeKey =
+  (typeof inputMicrosoftMaiImage27EditImageSize)[keyof typeof inputMicrosoftMaiImage27EditImageSize]
+
+export const inputMicrosoftMaiImage27EditResolutionEnum = {
+  '1K': '1K',
+  '2K': '2K',
+} as const
+
+export type InputMicrosoftMaiImage27EditResolutionEnumKey =
+  (typeof inputMicrosoftMaiImage27EditResolutionEnum)[keyof typeof inputMicrosoftMaiImage27EditResolutionEnum]
+
+export type InputMicrosoftMaiImage27Edit = {
+  /**
+   * @description The instruction describing how to edit the input images.
+   * @minLength 1
+   * @maxLength 20000
+   * @example Make the teapot bright blue.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Use "transparent" for a transparent background (requires png or webp output).
+   * @default 'opaque'
+   * @type string | undefined
+   */
+  background?: InputMicrosoftMaiImage27EditBackgroundEnumKey
+  /**
+   * @description The format of the edited image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputMicrosoftMaiImage27EditOutputFormatEnumKey
+  /**
+   * @description The size of the edited image. If not set, the model picks a size close to the input. Each side must be at least 768 pixels and the total pixel count at most 4,194,304 (2048x2048). Custom sizes are rounded down to a multiple of 16.
+   */
+  image_size?:
+    | ImageSize605Cd89E
+    | InputMicrosoftMaiImage27EditImageSizeKey
+    | null
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Resolution of preset image sizes: "1K" (about 1 megapixel) or "2K" (each side doubled). Ignored for custom sizes.
+   * @default '1K'
+   * @type string | undefined
+   */
+  resolution?: InputMicrosoftMaiImage27EditResolutionEnumKey
+  /**
+   * @description The URLs of the images to edit or reference (up to 5).
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input.png"]
+   * @type array
+   */
+  image_urls: string[]
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image0D3C5Eb7 = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+}
+
+export type OutputMicrosoftMaiImage27Edit = {
+  /**
+   * @description The generated images.
+   * @type array
+   */
+  images: Image0D3C5Eb7[]
+}
+
+export type ImageSize7E58Ef19 = {
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+}
+
+export const inputMicrosoftMaiImage27FlashEditBackgroundEnum = {
+  opaque: 'opaque',
+  transparent: 'transparent',
+} as const
+
+export type InputMicrosoftMaiImage27FlashEditBackgroundEnumKey =
+  (typeof inputMicrosoftMaiImage27FlashEditBackgroundEnum)[keyof typeof inputMicrosoftMaiImage27FlashEditBackgroundEnum]
+
+export const inputMicrosoftMaiImage27FlashEditOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
+} as const
+
+export type InputMicrosoftMaiImage27FlashEditOutputFormatEnumKey =
+  (typeof inputMicrosoftMaiImage27FlashEditOutputFormatEnum)[keyof typeof inputMicrosoftMaiImage27FlashEditOutputFormatEnum]
+
+export const inputMicrosoftMaiImage27FlashEditImageSize = {
+  square_hd: 'square_hd',
+  portrait_4_3: 'portrait_4_3',
+  landscape_4_3: 'landscape_4_3',
+  portrait_3_2: 'portrait_3_2',
+  landscape_3_2: 'landscape_3_2',
+  portrait_16_9: 'portrait_16_9',
+  landscape_16_9: 'landscape_16_9',
+} as const
+
+export type InputMicrosoftMaiImage27FlashEditImageSizeKey =
+  (typeof inputMicrosoftMaiImage27FlashEditImageSize)[keyof typeof inputMicrosoftMaiImage27FlashEditImageSize]
+
+export const inputMicrosoftMaiImage27FlashEditResolutionEnum = {
+  '1K': '1K',
+  '2K': '2K',
+} as const
+
+export type InputMicrosoftMaiImage27FlashEditResolutionEnumKey =
+  (typeof inputMicrosoftMaiImage27FlashEditResolutionEnum)[keyof typeof inputMicrosoftMaiImage27FlashEditResolutionEnum]
+
+export type InputMicrosoftMaiImage27FlashEdit = {
+  /**
+   * @description The instruction describing how to edit the input images.
+   * @minLength 1
+   * @maxLength 20000
+   * @example Make the teapot bright blue.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Use "transparent" for a transparent background (requires png or webp output).
+   * @default 'opaque'
+   * @type string | undefined
+   */
+  background?: InputMicrosoftMaiImage27FlashEditBackgroundEnumKey
+  /**
+   * @description The format of the edited image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputMicrosoftMaiImage27FlashEditOutputFormatEnumKey
+  /**
+   * @description The size of the edited image. If not set, the model picks a size close to the input. Each side must be at least 768 pixels and the total pixel count at most 4,194,304 (2048x2048). Custom sizes are rounded down to a multiple of 16.
+   */
+  image_size?:
+    | ImageSize7E58Ef19
+    | InputMicrosoftMaiImage27FlashEditImageSizeKey
+    | null
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Resolution of preset image sizes: "1K" (about 1 megapixel) or "2K" (each side doubled). Ignored for custom sizes.
+   * @default '1K'
+   * @type string | undefined
+   */
+  resolution?: InputMicrosoftMaiImage27FlashEditResolutionEnumKey
+  /**
+   * @description The URLs of the images to edit or reference (up to 5).
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/nano-banana-edit-input.png"]
+   * @type array
+   */
+  image_urls: string[]
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image7Fa5E2F0 = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+}
+
+export type OutputMicrosoftMaiImage27FlashEdit = {
+  /**
+   * @description The generated images.
+   * @type array
+   */
+  images: Image7Fa5E2F0[]
+}
+
+export type ImageSize676124Ca = {
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+}
+
+export const inputMicrosoftMaiImage27FlashTextToImageBackgroundEnum = {
+  opaque: 'opaque',
+  transparent: 'transparent',
+} as const
+
+export type InputMicrosoftMaiImage27FlashTextToImageBackgroundEnumKey =
+  (typeof inputMicrosoftMaiImage27FlashTextToImageBackgroundEnum)[keyof typeof inputMicrosoftMaiImage27FlashTextToImageBackgroundEnum]
+
+export const inputMicrosoftMaiImage27FlashTextToImageOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
+} as const
+
+export type InputMicrosoftMaiImage27FlashTextToImageOutputFormatEnumKey =
+  (typeof inputMicrosoftMaiImage27FlashTextToImageOutputFormatEnum)[keyof typeof inputMicrosoftMaiImage27FlashTextToImageOutputFormatEnum]
+
+export const inputMicrosoftMaiImage27FlashTextToImageImageSize = {
+  square_hd: 'square_hd',
+  portrait_4_3: 'portrait_4_3',
+  landscape_4_3: 'landscape_4_3',
+  portrait_3_2: 'portrait_3_2',
+  landscape_3_2: 'landscape_3_2',
+  portrait_16_9: 'portrait_16_9',
+  landscape_16_9: 'landscape_16_9',
+} as const
+
+export type InputMicrosoftMaiImage27FlashTextToImageImageSizeKey =
+  (typeof inputMicrosoftMaiImage27FlashTextToImageImageSize)[keyof typeof inputMicrosoftMaiImage27FlashTextToImageImageSize]
+
+export const inputMicrosoftMaiImage27FlashTextToImageResolutionEnum = {
+  '1K': '1K',
+  '2K': '2K',
+} as const
+
+export type InputMicrosoftMaiImage27FlashTextToImageResolutionEnumKey =
+  (typeof inputMicrosoftMaiImage27FlashTextToImageResolutionEnum)[keyof typeof inputMicrosoftMaiImage27FlashTextToImageResolutionEnum]
+
+export type InputMicrosoftMaiImage27FlashTextToImage = {
+  /**
+   * @description The text prompt to generate an image from.
+   * @minLength 1
+   * @maxLength 20000
+   * @example A ceramic teapot beside a sunlit window, realistic photography.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Use "transparent" for a transparent background (requires png or webp output).
+   * @default 'opaque'
+   * @type string | undefined
+   */
+  background?: InputMicrosoftMaiImage27FlashTextToImageBackgroundEnumKey
+  /**
+   * @description The format of the generated image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputMicrosoftMaiImage27FlashTextToImageOutputFormatEnumKey
+  /**
+   * @description The size of the generated image. Each side must be at least 768 pixels and the total pixel count at most 4,194,304 (2048x2048). Custom sizes are rounded down to a multiple of 16.
+   * @default square_hd
+   */
+  image_size?:
+    | ImageSize676124Ca
+    | InputMicrosoftMaiImage27FlashTextToImageImageSizeKey
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Resolution of preset image sizes: "1K" (about 1 megapixel) or "2K" (each side doubled). Ignored for custom sizes.
+   * @default '1K'
+   * @type string | undefined
+   */
+  resolution?: InputMicrosoftMaiImage27FlashTextToImageResolutionEnumKey
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image579E5Dc1 = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+}
+
+export type OutputMicrosoftMaiImage27FlashTextToImage = {
+  /**
+   * @description The generated images.
+   * @type array
+   */
+  images: Image579E5Dc1[]
+}
+
+export type ImageSize70F913F3 = {
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+}
+
+export const inputMicrosoftMaiImage27TextToImageBackgroundEnum = {
+  opaque: 'opaque',
+  transparent: 'transparent',
+} as const
+
+export type InputMicrosoftMaiImage27TextToImageBackgroundEnumKey =
+  (typeof inputMicrosoftMaiImage27TextToImageBackgroundEnum)[keyof typeof inputMicrosoftMaiImage27TextToImageBackgroundEnum]
+
+export const inputMicrosoftMaiImage27TextToImageOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
+} as const
+
+export type InputMicrosoftMaiImage27TextToImageOutputFormatEnumKey =
+  (typeof inputMicrosoftMaiImage27TextToImageOutputFormatEnum)[keyof typeof inputMicrosoftMaiImage27TextToImageOutputFormatEnum]
+
+export const inputMicrosoftMaiImage27TextToImageImageSize = {
+  square_hd: 'square_hd',
+  portrait_4_3: 'portrait_4_3',
+  landscape_4_3: 'landscape_4_3',
+  portrait_3_2: 'portrait_3_2',
+  landscape_3_2: 'landscape_3_2',
+  portrait_16_9: 'portrait_16_9',
+  landscape_16_9: 'landscape_16_9',
+} as const
+
+export type InputMicrosoftMaiImage27TextToImageImageSizeKey =
+  (typeof inputMicrosoftMaiImage27TextToImageImageSize)[keyof typeof inputMicrosoftMaiImage27TextToImageImageSize]
+
+export const inputMicrosoftMaiImage27TextToImageResolutionEnum = {
+  '1K': '1K',
+  '2K': '2K',
+} as const
+
+export type InputMicrosoftMaiImage27TextToImageResolutionEnumKey =
+  (typeof inputMicrosoftMaiImage27TextToImageResolutionEnum)[keyof typeof inputMicrosoftMaiImage27TextToImageResolutionEnum]
+
+export type InputMicrosoftMaiImage27TextToImage = {
+  /**
+   * @description The text prompt to generate an image from.
+   * @minLength 1
+   * @maxLength 20000
+   * @example A ceramic teapot beside a sunlit window, realistic photography.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Use "transparent" for a transparent background (requires png or webp output).
+   * @default 'opaque'
+   * @type string | undefined
+   */
+  background?: InputMicrosoftMaiImage27TextToImageBackgroundEnumKey
+  /**
+   * @description The format of the generated image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputMicrosoftMaiImage27TextToImageOutputFormatEnumKey
+  /**
+   * @description The size of the generated image. Each side must be at least 768 pixels and the total pixel count at most 4,194,304 (2048x2048). Custom sizes are rounded down to a multiple of 16.
+   * @default square_hd
+   */
+  image_size?:
+    | ImageSize70F913F3
+    | InputMicrosoftMaiImage27TextToImageImageSizeKey
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Resolution of preset image sizes: "1K" (about 1 megapixel) or "2K" (each side doubled). Ignored for custom sizes.
+   * @default '1K'
+   * @type string | undefined
+   */
+  resolution?: InputMicrosoftMaiImage27TextToImageResolutionEnumKey
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageDcad4124 = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+}
+
+export type OutputMicrosoftMaiImage27TextToImage = {
+  /**
+   * @description The generated images.
+   * @type array
+   */
+  images: ImageDcad4124[]
+}
+
+/**
+ * @description A MiniMax H3-Image LoRA adapter.
+ * @type object
+ */
+export type LoRAInput553B2Fcd = {
+  /**
+   * @description Name of the LoRA weight file. Only used when `path` is a HuggingFace repo and it holds more than one LoRA.
+   */
+  weight_name?: string | null
+  /**
+   * @description HTTPS URL or HuggingFace repo id (owner/repo) of the LoRA safetensors file, at most 2.5 GB. Keys are `diffusion_model.<module>.lora_A.weight` / `.lora_B.weight` for the `attn.qkv_proj`, `attn.out_proj`, `mlp.fc1` and `mlp.fc2` projections of `blocks.0`-`blocks.49` and `token_refiner.blocks.0`-`1`, and optionally `condition_proj`, `video_patch_proj` and `final_layer.video_out`, as the MiniMax H3-Image trainer and ai-toolkit export.
+   * @type string
+   */
+  path: string
+  /**
+   * @description Strength of the LoRA (0.0 to 4.0).
+   * @minimum 0
+   * @maximum 4
+   * @default 1
+   * @type number | undefined
+   */
+  scale?: number
+}
+
+export type ImageSize01364219 = {
   /**
    * @description The height of the generated image.
    * @maximum 14142
@@ -98194,16 +104970,6 @@ export type ImageSize0C8743A3 = {
   width?: number
 }
 
-export const inputMinimaxH3ImageEditOutputFormatEnum = {
-  jpeg: 'jpeg',
-  png: 'png',
-  webp: 'webp',
-  jpg: 'jpg',
-} as const
-
-export type InputMinimaxH3ImageEditOutputFormatEnumKey =
-  (typeof inputMinimaxH3ImageEditOutputFormatEnum)[keyof typeof inputMinimaxH3ImageEditOutputFormatEnum]
-
 export const inputMinimaxH3ImageEditImageSize = {
   square_hd: 'square_hd',
   square: 'square',
@@ -98217,7 +104983,22 @@ export const inputMinimaxH3ImageEditImageSize = {
 export type InputMinimaxH3ImageEditImageSizeKey =
   (typeof inputMinimaxH3ImageEditImageSize)[keyof typeof inputMinimaxH3ImageEditImageSize]
 
+export const inputMinimaxH3ImageEditOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
+  jpg: 'jpg',
+} as const
+
+export type InputMinimaxH3ImageEditOutputFormatEnumKey =
+  (typeof inputMinimaxH3ImageEditOutputFormatEnum)[keyof typeof inputMinimaxH3ImageEditOutputFormatEnum]
+
 export type InputMinimaxH3ImageEdit = {
+  /**
+   * @description Up to 4 LoRA adapters to apply. Requests with LoRAs bill a surcharge. With prompt expansion on, trigger words named in a LoRA's safetensors metadata (`trigger_phrase`, `modelspec.trigger_phrase` or kohya/ai-toolkit tags) are kept in the expanded prompt and never drawn as text. Keep each LoRA's trigger words in your prompt too: it follows the expanded one, unless together they exceed 32000 characters. A bare trigger word in your prompt is sent as `<trigger> style` so it is not drawn as text; quote it to have it drawn.
+   * @type array | undefined
+   */
+  loras?: LoRAInput553B2Fcd[]
   /**
    * @description The images to edit or compose, at most 16, in the order the prompt cites them. Each side must be 128 to 8192 pixels.
    * @example ["https://storage.googleapis.com/falserverless/example_inputs/dog.png"]
@@ -98233,6 +105014,17 @@ export type InputMinimaxH3ImageEdit = {
    */
   prompt: string
   /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The size of the generated image. Output area must be 655360 to 20000000 pixels, inclusive, with aspect ratio between 1:3 and 3:1, inclusive. `auto` keeps the first image's aspect ratio, limited to 1:3..3:1, within a 2048x2048 area.
+   * @default auto
+   */
+  image_size?: ImageSize01364219 | InputMinimaxH3ImageEditImageSizeKey
+  /**
    * @description The number of images to generate, all from one expanded prompt.
    * @minimum 1
    * @maximum 10
@@ -98246,17 +105038,57 @@ export type InputMinimaxH3ImageEdit = {
    * @type string | undefined
    */
   output_format?: InputMinimaxH3ImageEditOutputFormatEnumKey
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageA880F23F = {
   /**
-   * @description The size of the generated image. Output area must be 655360 to 20000000 pixels, inclusive, with aspect ratio between 1:3 and 3:1, inclusive. `auto` keeps the first image's aspect ratio, limited to 1:3..3:1, within a 2048x2048 area.
-   * @default auto
+   * @description The URL where the file can be downloaded from.
+   * @type string
    */
-  image_size?: ImageSize0C8743A3 | InputMinimaxH3ImageEditImageSizeKey
+  url: string
   /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  sync_mode?: boolean
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+}
+
+export type InputTokenDetails = {
+  /**
+   * @minimum 0
+   * @type integer
+   */
+  text_tokens: number
+  /**
+   * @minimum 0
+   * @type integer
+   */
+  image_tokens: number
+  [key: string]: unknown
 }
 
 export type TokenDetails = {
@@ -98268,20 +105100,6 @@ export type TokenDetails = {
   [key: string]: unknown
 }
 
-export type InputTokenDetails = {
-  /**
-   * @minimum 0
-   * @type integer
-   */
-  image_tokens: number
-  /**
-   * @minimum 0
-   * @type integer
-   */
-  text_tokens: number
-  [key: string]: unknown
-}
-
 /**
  * @description Successful-image usage, including the provider's enhancement conversion.
  *
@@ -98290,78 +105108,32 @@ export type InputTokenDetails = {
  * @type object
  */
 export type ImageUsage = {
-  output_tokens_details: TokenDetails
-  /**
-   * @minimum 0
-   * @type integer
-   */
-  generated_images: number
-  /**
-   * @minimum 0
-   * @type integer
-   */
-  input_tokens: number
-  /**
-   * @minimum 0
-   * @type integer
-   */
-  output_tokens: number
   input_tokens_details: InputTokenDetails
   /**
    * @minimum 0
    * @type integer
    */
+  output_tokens: number
+  /**
+   * @minimum 0
+   * @type integer
+   */
   total_tokens: number
+  /**
+   * @minimum 0
+   * @type integer
+   */
+  generated_images: number
+  output_tokens_details: TokenDetails
+  /**
+   * @minimum 0
+   * @type integer
+   */
+  input_tokens: number
   [key: string]: unknown
 }
 
-export type ImageFileD4D4C03C = {
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
-  /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
-}
-
 export type OutputMinimaxH3ImageEdit = {
-  /**
-   * @description Validated successful-image token usage, including prompt enhancement in input text tokens.
-   */
-  usage?: ImageUsage | null
-  /**
-   * @description Seconds spent in each generation stage.
-   * @type object
-   */
-  timings: {
-    [key: string]: number
-  }
-  /**
-   * @description The expanded prompt when available; null when expansion was disabled or the partner omitted it.
-   */
-  actual_prompt?: string | null
   /**
    * @description Whether each generated image was flagged by the safety checker.
    * @type array
@@ -98371,10 +105143,25 @@ export type OutputMinimaxH3ImageEdit = {
    * @description The generated images.
    * @type array
    */
-  images: ImageFileD4D4C03C[]
+  images: ImageA880F23F[]
+  /**
+   * @description The expanded prompt when available; null when expansion was disabled or the partner omitted it.
+   */
+  actual_prompt?: string | null
+  /**
+   * @description Seconds spent in each generation stage.
+   * @type object
+   */
+  timings: {
+    [key: string]: number
+  }
+  /**
+   * @description Validated successful-image token usage, including prompt enhancement in input text tokens.
+   */
+  usage?: ImageUsage | null
 }
 
-export type ImageSize770Bc297 = {
+export type ImageSize44Fb8965 = {
   /**
    * @description The height of the generated image.
    * @maximum 14142
@@ -98414,13 +105201,11 @@ export const inputMinimaxH3ImageHighspeedEditImageSize = {
 export type InputMinimaxH3ImageHighspeedEditImageSizeKey =
   (typeof inputMinimaxH3ImageHighspeedEditImageSize)[keyof typeof inputMinimaxH3ImageHighspeedEditImageSize]
 
+/**
+ * @description ``/highspeed/edit``: Highspeed editing, without LoRAs.
+ * @type object
+ */
 export type InputMinimaxH3ImageHighspeedEdit = {
-  /**
-   * @description The images to edit or compose, at most 16, in the order the prompt cites them. Each side must be 128 to 8192 pixels.
-   * @example ["https://storage.googleapis.com/falserverless/example_inputs/dog.png"]
-   * @type array
-   */
-  image_urls: string[]
   /**
    * @description The edit to make. Refer to the input images as Image 1, Image 2, ... in `image_urls` order.
    * @minLength 1
@@ -98430,6 +105215,24 @@ export type InputMinimaxH3ImageHighspeedEdit = {
    */
   prompt: string
   /**
+   * @description The format of the generated image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputMinimaxH3ImageHighspeedEditOutputFormatEnumKey
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The images to edit or compose, at most 16, in the order the prompt cites them. Each side must be 128 to 8192 pixels.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/dog.png"]
+   * @type array
+   */
+  image_urls: string[]
+  /**
    * @description The number of images to generate, all from one expanded prompt.
    * @minimum 1
    * @maximum 10
@@ -98438,43 +105241,22 @@ export type InputMinimaxH3ImageHighspeedEdit = {
    */
   num_images?: number
   /**
-   * @description The format of the generated image.
-   * @default 'png'
-   * @type string | undefined
-   */
-  output_format?: InputMinimaxH3ImageHighspeedEditOutputFormatEnumKey
-  /**
    * @description The size of the generated image. Output area must be 655360 to 20000000 pixels, inclusive, with aspect ratio between 1:3 and 3:1, inclusive. `auto` keeps the first image's aspect ratio, limited to 1:3..3:1, within a 2048x2048 area.
    * @default auto
    */
-  image_size?: ImageSize770Bc297 | InputMinimaxH3ImageHighspeedEditImageSizeKey
-  /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
+  image_size?: ImageSize44Fb8965 | InputMinimaxH3ImageHighspeedEditImageSizeKey
 }
 
-export type ImageFile753F082C = {
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image40C42Bab = {
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
   /**
    * @description The size of the file in bytes.
    * @example 4404019
@@ -98485,24 +105267,24 @@ export type ImageFile753F082C = {
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
 }
 
 export type OutputMinimaxH3ImageHighspeedEdit = {
-  /**
-   * @description Validated successful-image token usage, including prompt enhancement in input text tokens.
-   */
-  usage?: ImageUsage | null
-  /**
-   * @description Seconds spent in each generation stage.
-   * @type object
-   */
-  timings: {
-    [key: string]: number
-  }
-  /**
-   * @description The expanded prompt when available; null when expansion was disabled or the partner omitted it.
-   */
-  actual_prompt?: string | null
   /**
    * @description Whether each generated image was flagged by the safety checker.
    * @type array
@@ -98512,10 +105294,25 @@ export type OutputMinimaxH3ImageHighspeedEdit = {
    * @description The generated images.
    * @type array
    */
-  images: ImageFile753F082C[]
+  images: Image40C42Bab[]
+  /**
+   * @description The expanded prompt when available; null when expansion was disabled or the partner omitted it.
+   */
+  actual_prompt?: string | null
+  /**
+   * @description Seconds spent in each generation stage.
+   * @type object
+   */
+  timings: {
+    [key: string]: number
+  }
+  /**
+   * @description Validated successful-image token usage, including prompt enhancement in input text tokens.
+   */
+  usage?: ImageUsage | null
 }
 
-export type ImageSize484D9784 = {
+export type ImageSizeF1B15106 = {
   /**
    * @description The height of the generated image.
    * @maximum 14142
@@ -98554,6 +105351,10 @@ export const inputMinimaxH3ImageHighspeedTextToImageImageSize = {
 export type InputMinimaxH3ImageHighspeedTextToImageImageSizeKey =
   (typeof inputMinimaxH3ImageHighspeedTextToImageImageSize)[keyof typeof inputMinimaxH3ImageHighspeedTextToImageImageSize]
 
+/**
+ * @description ``/highspeed``: Highspeed text-to-image, without LoRAs.
+ * @type object
+ */
 export type InputMinimaxH3ImageHighspeedTextToImage = {
   /**
    * @description The prompt to generate an image from. With prompt expansion on, it is rewritten into the long, complete description the model works best with; with it off, it is used verbatim.
@@ -98563,6 +105364,18 @@ export type InputMinimaxH3ImageHighspeedTextToImage = {
    * @type string
    */
   prompt: string
+  /**
+   * @description The format of the generated image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputMinimaxH3ImageHighspeedTextToImageOutputFormatEnumKey
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
   /**
    * @description Rewrite the prompt with a language model into a detailed image description before generation. If expansion fails, the request fails instead of generating from the unexpanded prompt.
    * @default true
@@ -98578,45 +105391,24 @@ export type InputMinimaxH3ImageHighspeedTextToImage = {
    */
   num_images?: number
   /**
-   * @description The format of the generated image.
-   * @default 'png'
-   * @type string | undefined
-   */
-  output_format?: InputMinimaxH3ImageHighspeedTextToImageOutputFormatEnumKey
-  /**
    * @description The exact output size. Output area must be 655360 to 20000000 pixels, inclusive, with aspect ratio between 1:3 and 3:1, inclusive.
    * @default {"height":2048,"width":2048}
    */
   image_size?:
-    | ImageSize484D9784
+    | ImageSizeF1B15106
     | InputMinimaxH3ImageHighspeedTextToImageImageSizeKey
-  /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
 }
 
-export type ImageFileE86990Dd = {
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image3A34Bf18 = {
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
   /**
    * @description The size of the file in bytes.
    * @example 4404019
@@ -98627,24 +105419,24 @@ export type ImageFileE86990Dd = {
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
 }
 
 export type OutputMinimaxH3ImageHighspeedTextToImage = {
-  /**
-   * @description Validated successful-image token usage, including prompt enhancement in input text tokens.
-   */
-  usage?: ImageUsage | null
-  /**
-   * @description Seconds spent in each generation stage.
-   * @type object
-   */
-  timings: {
-    [key: string]: number
-  }
-  /**
-   * @description The expanded prompt when available; null when expansion was disabled or the partner omitted it.
-   */
-  actual_prompt?: string | null
   /**
    * @description Whether each generated image was flagged by the safety checker.
    * @type array
@@ -98654,10 +105446,49 @@ export type OutputMinimaxH3ImageHighspeedTextToImage = {
    * @description The generated images.
    * @type array
    */
-  images: ImageFileE86990Dd[]
+  images: Image3A34Bf18[]
+  /**
+   * @description The expanded prompt when available; null when expansion was disabled or the partner omitted it.
+   */
+  actual_prompt?: string | null
+  /**
+   * @description Seconds spent in each generation stage.
+   * @type object
+   */
+  timings: {
+    [key: string]: number
+  }
+  /**
+   * @description Validated successful-image token usage, including prompt enhancement in input text tokens.
+   */
+  usage?: ImageUsage | null
 }
 
-export type ImageSizeA2531F10 = {
+/**
+ * @description A MiniMax H3-Image LoRA adapter.
+ * @type object
+ */
+export type LoRAInput74Db028E = {
+  /**
+   * @description Name of the LoRA weight file. Only used when `path` is a HuggingFace repo and it holds more than one LoRA.
+   */
+  weight_name?: string | null
+  /**
+   * @description HTTPS URL or HuggingFace repo id (owner/repo) of the LoRA safetensors file, at most 2.5 GB. Keys are `diffusion_model.<module>.lora_A.weight` / `.lora_B.weight` for the `attn.qkv_proj`, `attn.out_proj`, `mlp.fc1` and `mlp.fc2` projections of `blocks.0`-`blocks.49` and `token_refiner.blocks.0`-`1`, and optionally `condition_proj`, `video_patch_proj` and `final_layer.video_out`, as the MiniMax H3-Image trainer and ai-toolkit export.
+   * @type string
+   */
+  path: string
+  /**
+   * @description Strength of the LoRA (0.0 to 4.0).
+   * @minimum 0
+   * @maximum 4
+   * @default 1
+   * @type number | undefined
+   */
+  scale?: number
+}
+
+export type ImageSizeF5B6Edca = {
   /**
    * @description The height of the generated image.
    * @maximum 14142
@@ -98674,16 +105505,6 @@ export type ImageSizeA2531F10 = {
   width?: number
 }
 
-export const inputMinimaxH3ImageTextToImageOutputFormatEnum = {
-  jpeg: 'jpeg',
-  png: 'png',
-  webp: 'webp',
-  jpg: 'jpg',
-} as const
-
-export type InputMinimaxH3ImageTextToImageOutputFormatEnumKey =
-  (typeof inputMinimaxH3ImageTextToImageOutputFormatEnum)[keyof typeof inputMinimaxH3ImageTextToImageOutputFormatEnum]
-
 export const inputMinimaxH3ImageTextToImageImageSize = {
   square_hd: 'square_hd',
   square: 'square',
@@ -98696,7 +105517,39 @@ export const inputMinimaxH3ImageTextToImageImageSize = {
 export type InputMinimaxH3ImageTextToImageImageSizeKey =
   (typeof inputMinimaxH3ImageTextToImageImageSize)[keyof typeof inputMinimaxH3ImageTextToImageImageSize]
 
+export const inputMinimaxH3ImageTextToImageOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
+  jpg: 'jpg',
+} as const
+
+export type InputMinimaxH3ImageTextToImageOutputFormatEnumKey =
+  (typeof inputMinimaxH3ImageTextToImageOutputFormatEnum)[keyof typeof inputMinimaxH3ImageTextToImageOutputFormatEnum]
+
 export type InputMinimaxH3ImageTextToImage = {
+  /**
+   * @description Up to 4 LoRA adapters to apply. Requests with LoRAs bill a surcharge. With prompt expansion on, trigger words named in a LoRA's safetensors metadata (`trigger_phrase`, `modelspec.trigger_phrase` or kohya/ai-toolkit tags) are kept in the expanded prompt and never drawn as text. Keep each LoRA's trigger words in your prompt too: it follows the expanded one, unless together they exceed 32000 characters. A bare trigger word in your prompt is sent as `<trigger> style` so it is not drawn as text; quote it to have it drawn.
+   * @type array | undefined
+   */
+  loras?: LoRAInput74Db028E[]
+  /**
+   * @description Rewrite the prompt with a language model into a detailed image description before generation. If expansion fails, the request fails instead of generating from the unexpanded prompt.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_prompt_expansion?: boolean
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The exact output size. Output area must be 655360 to 20000000 pixels, inclusive, with aspect ratio between 1:3 and 3:1, inclusive.
+   * @default {"height":2048,"width":2048}
+   */
+  image_size?: ImageSizeF5B6Edca | InputMinimaxH3ImageTextToImageImageSizeKey
   /**
    * @description The prompt to generate an image from. With prompt expansion on, it is rewritten into the long, complete description the model works best with; with it off, it is used verbatim.
    * @minLength 1
@@ -98705,12 +105558,6 @@ export type InputMinimaxH3ImageTextToImage = {
    * @type string
    */
   prompt: string
-  /**
-   * @description Rewrite the prompt with a language model into a detailed image description before generation. If expansion fails, the request fails instead of generating from the unexpanded prompt.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_prompt_expansion?: boolean
   /**
    * @description The number of images to generate, all from one expanded prompt.
    * @minimum 1
@@ -98725,38 +105572,18 @@ export type InputMinimaxH3ImageTextToImage = {
    * @type string | undefined
    */
   output_format?: InputMinimaxH3ImageTextToImageOutputFormatEnumKey
-  /**
-   * @description The exact output size. Output area must be 655360 to 20000000 pixels, inclusive, with aspect ratio between 1:3 and 3:1, inclusive.
-   * @default {"height":2048,"width":2048}
-   */
-  image_size?: ImageSizeA2531F10 | InputMinimaxH3ImageTextToImageImageSizeKey
-  /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
 }
 
-export type ImageFile375Dea6D = {
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageA0F4F44C = {
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
    */
   url: string
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
   /**
    * @description The size of the file in bytes.
    * @example 4404019
@@ -98767,24 +105594,24 @@ export type ImageFile375Dea6D = {
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
 }
 
 export type OutputMinimaxH3ImageTextToImage = {
-  /**
-   * @description Validated successful-image token usage, including prompt enhancement in input text tokens.
-   */
-  usage?: ImageUsage | null
-  /**
-   * @description Seconds spent in each generation stage.
-   * @type object
-   */
-  timings: {
-    [key: string]: number
-  }
-  /**
-   * @description The expanded prompt when available; null when expansion was disabled or the partner omitted it.
-   */
-  actual_prompt?: string | null
   /**
    * @description Whether each generated image was flagged by the safety checker.
    * @type array
@@ -98794,7 +105621,22 @@ export type OutputMinimaxH3ImageTextToImage = {
    * @description The generated images.
    * @type array
    */
-  images: ImageFile375Dea6D[]
+  images: ImageA0F4F44C[]
+  /**
+   * @description The expanded prompt when available; null when expansion was disabled or the partner omitted it.
+   */
+  actual_prompt?: string | null
+  /**
+   * @description Seconds spent in each generation stage.
+   * @type object
+   */
+  timings: {
+    [key: string]: number
+  }
+  /**
+   * @description Validated successful-image token usage, including prompt enhancement in input text tokens.
+   */
+  usage?: ImageUsage | null
 }
 
 export type ImageSizeBddff223 = {
@@ -99110,44 +105952,50 @@ export type InputOpenaiGptImage2 = {
   quality?: InputOpenaiGptImage2QualityEnumKey
 }
 
-export type ImageFile40B66Aaa = {
-  /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageD0082B5D = {
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
 }
 
 export type OutputOpenaiGptImage2 = {
   /**
    * @description The generated images.
-   * @example [{"file_name":"EnWrO3XWjPE0nxBDpaQrj.png","url":"https://v3b.fal.media/files/b/0a869129/EnWrO3XWjPE0nxBDpaQrj.png","height":1024,"width":1024,"content_type":"image/png"}]
+   * @example [{"height":1024,"width":1024,"file_name":"EnWrO3XWjPE0nxBDpaQrj.png","content_type":"image/png","url":"https://v3b.fal.media/files/b/0a869129/EnWrO3XWjPE0nxBDpaQrj.png"}]
    * @type array
    */
-  images: ImageFile40B66Aaa[]
+  images: ImageD0082B5D[]
 }
 
 export type ImageSize531126B9 = {
@@ -99283,21 +106131,11 @@ export type InputOpenaiGptImage25FlareEdit = {
   prompt: string
 }
 
-export type ImageFileC0948983 = {
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
-  /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image639F407E = {
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
@@ -99309,18 +106147,34 @@ export type ImageFileC0948983 = {
    */
   content_type?: string | null
   /**
-   * @description The width of the image
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
 }
 
 export type OutputOpenaiGptImage25FlareEdit = {
   /**
    * @description The generated images.
-   * @example [{"file_name":"yUt7tifLSbg1WzWWgfj2o.png","height":1024,"url":"https://v3b.fal.media/files/b/0a8691b0/yUt7tifLSbg1WzWWgfj2o.png","content_type":"image/png","width":1024}]
+   * @example [{"file_name":"yUt7tifLSbg1WzWWgfj2o.png","content_type":"image/png","width":1024,"url":"https://v3b.fal.media/files/b/0a8691b0/yUt7tifLSbg1WzWWgfj2o.png","height":1024}]
    * @type array
    */
-  images: ImageFileC0948983[]
+  images: Image639F407E[]
 }
 
 export type ImageSize52B8266A = {
@@ -99448,21 +106302,11 @@ export type InputOpenaiGptImage25FlareTextToImage = {
   enable_safety_checker?: boolean
 }
 
-export type ImageFile0C79Cbf0 = {
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
-  /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageA6Cd42D3 = {
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
@@ -99474,18 +106318,34 @@ export type ImageFile0C79Cbf0 = {
    */
   content_type?: string | null
   /**
-   * @description The width of the image
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
 }
 
 export type OutputOpenaiGptImage25FlareTextToImage = {
   /**
    * @description The generated images.
-   * @example [{"file_name":"EnWrO3XWjPE0nxBDpaQrj.png","height":1024,"url":"https://v3b.fal.media/files/b/0a869129/EnWrO3XWjPE0nxBDpaQrj.png","content_type":"image/png","width":1024}]
+   * @example [{"file_name":"EnWrO3XWjPE0nxBDpaQrj.png","content_type":"image/png","width":1024,"url":"https://v3b.fal.media/files/b/0a869129/EnWrO3XWjPE0nxBDpaQrj.png","height":1024}]
    * @type array
    */
-  images: ImageFile0C79Cbf0[]
+  images: ImageA6Cd42D3[]
 }
 
 export type ImageSize9E2559Eb = {
@@ -99621,21 +106481,11 @@ export type InputOpenaiGptImage25SunburstEdit = {
   prompt: string
 }
 
-export type ImageFileEe4Fb295 = {
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
-  /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image01Eca71E = {
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
@@ -99647,18 +106497,34 @@ export type ImageFileEe4Fb295 = {
    */
   content_type?: string | null
   /**
-   * @description The width of the image
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
 }
 
 export type OutputOpenaiGptImage25SunburstEdit = {
   /**
    * @description The generated images.
-   * @example [{"file_name":"yUt7tifLSbg1WzWWgfj2o.png","height":1024,"url":"https://v3b.fal.media/files/b/0a8691b0/yUt7tifLSbg1WzWWgfj2o.png","content_type":"image/png","width":1024}]
+   * @example [{"file_name":"yUt7tifLSbg1WzWWgfj2o.png","content_type":"image/png","width":1024,"url":"https://v3b.fal.media/files/b/0a8691b0/yUt7tifLSbg1WzWWgfj2o.png","height":1024}]
    * @type array
    */
-  images: ImageFileEe4Fb295[]
+  images: Image01Eca71E[]
 }
 
 export type ImageSize4C7Dca58 = {
@@ -99786,21 +106652,11 @@ export type InputOpenaiGptImage25SunburstTextToImage = {
   enable_safety_checker?: boolean
 }
 
-export type ImageFile952D8E36 = {
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
-  /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image3B5A1773 = {
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
@@ -99812,18 +106668,34 @@ export type ImageFile952D8E36 = {
    */
   content_type?: string | null
   /**
-   * @description The width of the image
+   * @description The width of the image in pixels.
+   * @example 1024
    */
   width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
 }
 
 export type OutputOpenaiGptImage25SunburstTextToImage = {
   /**
    * @description The generated images.
-   * @example [{"file_name":"EnWrO3XWjPE0nxBDpaQrj.png","height":1024,"url":"https://v3b.fal.media/files/b/0a869129/EnWrO3XWjPE0nxBDpaQrj.png","content_type":"image/png","width":1024}]
+   * @example [{"file_name":"EnWrO3XWjPE0nxBDpaQrj.png","content_type":"image/png","width":1024,"url":"https://v3b.fal.media/files/b/0a869129/EnWrO3XWjPE0nxBDpaQrj.png","height":1024}]
    * @type array
    */
-  images: ImageFile952D8E36[]
+  images: Image3B5A1773[]
 }
 
 export type ImageSize25A4C300 = {
@@ -99995,7 +106867,26 @@ export type InputOpenaiGptImage26FlareEdit = {
   image_size?: ImageSize25A4C300 | InputOpenaiGptImage26FlareEditImageSizeKey
 }
 
-export type ImageFile63Bc82Dc = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageEc51D0Fd = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -100007,21 +106898,8 @@ export type ImageFile63Bc82Dc = {
    */
   file_size?: number | null
   /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
   height?: number | null
 }
@@ -100029,10 +106907,10 @@ export type ImageFile63Bc82Dc = {
 export type OutputOpenaiGptImage26FlareEdit = {
   /**
    * @description The generated images.
-   * @example [{"file_name":"yUt7tifLSbg1WzWWgfj2o.png","content_type":"image/png","url":"https://v3b.fal.media/files/b/0a8691b0/yUt7tifLSbg1WzWWgfj2o.png","width":1024,"height":1024}]
+   * @example [{"url":"https://v3b.fal.media/files/b/0a8691b0/yUt7tifLSbg1WzWWgfj2o.png","content_type":"image/png","width":1024,"file_name":"yUt7tifLSbg1WzWWgfj2o.png","height":1024}]
    * @type array
    */
-  images: ImageFile63Bc82Dc[]
+  images: ImageEc51D0Fd[]
 }
 
 export type ImageSizeB058Dfcd = {
@@ -100211,7 +107089,26 @@ export type InputOpenaiGptImage26FlareTextToImage = {
   prompt: string
 }
 
-export type ImageFile0C60100D = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image8Bd54B7E = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -100223,21 +107120,8 @@ export type ImageFile0C60100D = {
    */
   file_size?: number | null
   /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
   height?: number | null
 }
@@ -100245,10 +107129,10 @@ export type ImageFile0C60100D = {
 export type OutputOpenaiGptImage26FlareTextToImage = {
   /**
    * @description The generated images.
-   * @example [{"file_name":"EnWrO3XWjPE0nxBDpaQrj.png","content_type":"image/png","url":"https://v3b.fal.media/files/b/0a869129/EnWrO3XWjPE0nxBDpaQrj.png","width":1024,"height":1024}]
+   * @example [{"url":"https://v3b.fal.media/files/b/0a869129/EnWrO3XWjPE0nxBDpaQrj.png","content_type":"image/png","width":1024,"file_name":"EnWrO3XWjPE0nxBDpaQrj.png","height":1024}]
    * @type array
    */
-  images: ImageFile0C60100D[]
+  images: Image8Bd54B7E[]
 }
 
 export type ImageSize7730E098 = {
@@ -100420,7 +107304,26 @@ export type InputOpenaiGptImage26SunburstEdit = {
   image_size?: ImageSize7730E098 | InputOpenaiGptImage26SunburstEditImageSizeKey
 }
 
-export type ImageFile82855854 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageDa601B7F = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -100432,21 +107335,8 @@ export type ImageFile82855854 = {
    */
   file_size?: number | null
   /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
   height?: number | null
 }
@@ -100454,10 +107344,10 @@ export type ImageFile82855854 = {
 export type OutputOpenaiGptImage26SunburstEdit = {
   /**
    * @description The generated images.
-   * @example [{"file_name":"yUt7tifLSbg1WzWWgfj2o.png","content_type":"image/png","url":"https://v3b.fal.media/files/b/0a8691b0/yUt7tifLSbg1WzWWgfj2o.png","width":1024,"height":1024}]
+   * @example [{"url":"https://v3b.fal.media/files/b/0a8691b0/yUt7tifLSbg1WzWWgfj2o.png","content_type":"image/png","width":1024,"file_name":"yUt7tifLSbg1WzWWgfj2o.png","height":1024}]
    * @type array
    */
-  images: ImageFile82855854[]
+  images: ImageDa601B7F[]
 }
 
 export type ImageSize334D32C5 = {
@@ -100636,7 +107526,26 @@ export type InputOpenaiGptImage26SunburstTextToImage = {
   prompt: string
 }
 
-export type ImageFile7360Da05 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image17E7F88C = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -100648,21 +107557,8 @@ export type ImageFile7360Da05 = {
    */
   file_size?: number | null
   /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
-  /**
-   * @description The height of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
   height?: number | null
 }
@@ -100670,10 +107566,10 @@ export type ImageFile7360Da05 = {
 export type OutputOpenaiGptImage26SunburstTextToImage = {
   /**
    * @description The generated images.
-   * @example [{"file_name":"EnWrO3XWjPE0nxBDpaQrj.png","content_type":"image/png","url":"https://v3b.fal.media/files/b/0a869129/EnWrO3XWjPE0nxBDpaQrj.png","width":1024,"height":1024}]
+   * @example [{"url":"https://v3b.fal.media/files/b/0a869129/EnWrO3XWjPE0nxBDpaQrj.png","content_type":"image/png","width":1024,"file_name":"EnWrO3XWjPE0nxBDpaQrj.png","height":1024}]
    * @type array
    */
-  images: ImageFile7360Da05[]
+  images: Image17E7F88C[]
 }
 
 export type ImageSize4Abf015B = {
@@ -100803,44 +107699,50 @@ export type InputOpenaiGptImage2Edit = {
   quality?: InputOpenaiGptImage2EditQualityEnumKey
 }
 
-export type ImageFile842E4A31 = {
-  /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
-   */
-  file_name?: string | null
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
-  /**
-   * @description The height of the image
-   */
-  height?: number | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageE9Ee06B8 = {
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
 }
 
 export type OutputOpenaiGptImage2Edit = {
   /**
    * @description The generated images.
-   * @example [{"file_name":"yUt7tifLSbg1WzWWgfj2o.png","url":"https://v3b.fal.media/files/b/0a8691b0/yUt7tifLSbg1WzWWgfj2o.png","height":1024,"width":1024,"content_type":"image/png"}]
+   * @example [{"height":1024,"width":1024,"file_name":"yUt7tifLSbg1WzWWgfj2o.png","content_type":"image/png","url":"https://v3b.fal.media/files/b/0a8691b0/yUt7tifLSbg1WzWWgfj2o.png"}]
    * @type array
    */
-  images: ImageFile842E4A31[]
+  images: ImageE9Ee06B8[]
 }
 
 export const inputPixelcutBackgroundRemovalOutputFormatEnum = {
@@ -100945,6 +107847,118 @@ export type OutputPixelcutBackgroundRemoval = {
    * @description Result file (for zip output format)
    */
   file?: FileA82F1239 | null
+}
+
+export const inputPixelcutExpandOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+} as const
+
+export type InputPixelcutExpandOutputFormatEnumKey =
+  (typeof inputPixelcutExpandOutputFormatEnum)[keyof typeof inputPixelcutExpandOutputFormatEnum]
+
+export type InputPixelcutExpand = {
+  /**
+   * @description Pixels to add on the top (0-2000).
+   * @minimum 0
+   * @maximum 2000
+   * @example 0
+   * @example 0
+   * @type integer
+   */
+  top: number
+  /**
+   * @description Pixels to add on the left (0-2000).
+   * @minimum 0
+   * @maximum 2000
+   * @example 400
+   * @example 304
+   * @type integer
+   */
+  left: number
+  /**
+   * @description Format of the result image.
+   * @default 'jpeg'
+   * @type string | undefined
+   */
+  output_format?: InputPixelcutExpandOutputFormatEnumKey
+  /**
+   * @description Pixels to add on the right (0-2000).
+   * @minimum 0
+   * @maximum 2000
+   * @example 400
+   * @example 304
+   * @type integer
+   */
+  right: number
+  /**
+   * @description Image to expand (JPEG, PNG or WebP), 128 to 6000 px per side, up to 25 MB.
+   * @example https://cdn3.pixelcut.app/fal/extend-image/perfume.png
+   * @example https://cdn3.pixelcut.app/fal/extend-image/tote.png
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description If true, return the image as a data URI instead of a URL, and do not store it.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Pixels to add on the bottom (0-2000).
+   * @minimum 0
+   * @maximum 2000
+   * @example 0
+   * @example 0
+   * @type integer
+   */
+  bottom: number
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image504F7A01 = {
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+}
+
+export type OutputPixelcutExpand = {
+  /**
+   * @description The expanded image.
+   * @example {"url":"https://cdn3.pixelcut.app/fal/extend-image/perfume_result.png"}
+   * @example {"url":"https://cdn3.pixelcut.app/fal/extend-image/tote_result.png"}
+   */
+  image?: Image504F7A01 | null
 }
 
 export type ShadowLightSourcePosition = {
@@ -101358,6 +108372,72 @@ export type OutputPixelcutProductPhoto = {
   image?: Image73C26E5F | null
 }
 
+export const inputRecraftRemoveBackgroundOutputFormatEnum = {
+  webp: 'webp',
+  png: 'png',
+} as const
+
+export type InputRecraftRemoveBackgroundOutputFormatEnumKey =
+  (typeof inputRecraftRemoveBackgroundOutputFormatEnum)[keyof typeof inputRecraftRemoveBackgroundOutputFormatEnum]
+
+export type InputRecraftRemoveBackground = {
+  /**
+   * @description Raster output format. WebP is lossless. SVG inputs always return SVG.
+   * @default 'webp'
+   * @type string | undefined
+   */
+  output_format?: InputRecraftRemoveBackgroundOutputFormatEnumKey
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description URL of a PNG, JPG, WebP or SVG image under 20 MB and up to 16 MP, with sides between 256 and 4096 pixels. Smaller SVGs are scaled up by Recraft.
+   * @example https://storage.googleapis.com/falserverless/example_inputs/man_wave.png
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Return the image as a data URI instead of uploading it to the CDN.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+}
+
+export type File149A6C3C = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputRecraftRemoveBackground = {
+  /**
+   * @description The image with its background removed.
+   * @type object
+   */
+  image: File149A6C3C
+}
+
 export type RGBColor241Aefd4 = {
   /**
    * @description Red color value
@@ -101474,6 +108554,124 @@ export type OutputRecraftV41FlashTextToImage = {
    * @type array
    */
   images: FileE5Efeb67[]
+}
+
+export type ImageSize81B64Cd3 = {
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+}
+
+export type RGBColorF31D1Ab3 = {
+  /**
+   * @description Red color value
+   * @minimum 0
+   * @maximum 255
+   * @default 0
+   * @type integer | undefined
+   */
+  r?: number
+  /**
+   * @description Blue color value
+   * @minimum 0
+   * @maximum 255
+   * @default 0
+   * @type integer | undefined
+   */
+  b?: number
+  /**
+   * @description Green color value
+   * @minimum 0
+   * @maximum 255
+   * @default 0
+   * @type integer | undefined
+   */
+  g?: number
+}
+
+export const inputRecraftV41FlashV2TextToImageImageSize = {
+  square_hd: 'square_hd',
+  square: 'square',
+  portrait_4_3: 'portrait_4_3',
+  portrait_16_9: 'portrait_16_9',
+  landscape_4_3: 'landscape_4_3',
+  landscape_16_9: 'landscape_16_9',
+} as const
+
+export type InputRecraftV41FlashV2TextToImageImageSizeKey =
+  (typeof inputRecraftV41FlashV2TextToImageImageSize)[keyof typeof inputRecraftV41FlashV2TextToImageImageSize]
+
+export type InputRecraftV41FlashV2TextToImage = {
+  /**
+   * @minLength 1
+   * @maxLength 10000
+   * @example Tilt-shift miniature effect on a real Portuguese fishing village at golden hour, colorful boats in the harbor appearing toy-like, selective focus band across the middle, saturated primary colors of blue red and yellow boats against white buildings, 90mm tilt-shift lens, the familiar made fantastical, Wes Anderson color sensibility
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description If set to true, the safety checker will be enabled. Disabling it requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @default square_hd
+   * @example landscape_16_9
+   */
+  image_size?: ImageSize81B64Cd3 | InputRecraftV41FlashV2TextToImageImageSizeKey
+  /**
+   * @description An array of preferable colors
+   * @default []
+   * @type array | undefined
+   */
+  colors?: RGBColorF31D1Ab3[]
+  /**
+   * @description The preferable background color of the generated images.
+   */
+  background_color?: RGBColorF31D1Ab3 | null
+}
+
+export type File4002Da54 = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+}
+
+export type OutputRecraftV41FlashV2TextToImage = {
+  /**
+   * @example [{"file_size":272628,"content_type":"image/webp","url":"https://storage.googleapis.com/falserverless/example_outputs/recraft-v4/standard-output.webp","file_name":"image.webp"}]
+   * @type array
+   */
+  images: File4002Da54[]
 }
 
 export type RGBColorE746Bc1A = {
@@ -102044,6 +109242,67 @@ export type OutputRecraftV4StyleTextToVector = {
    * @description The custom style used or created for this generation.
    */
   style_id?: string | null
+}
+
+export const inputRecraftVectorizeProShapeStackingEnum = {
+  hierarchical: 'hierarchical',
+  cut_out: 'cut_out',
+} as const
+
+export type InputRecraftVectorizeProShapeStackingEnumKey =
+  (typeof inputRecraftVectorizeProShapeStackingEnum)[keyof typeof inputRecraftVectorizeProShapeStackingEnum]
+
+export type InputRecraftVectorizePro = {
+  /**
+   * @description How shapes are layered in the SVG. `hierarchical` stacks shapes so lower shapes stay whole and are partly covered by the ones above. `cut_out` makes shapes not overlap, so each visible region belongs to one shape, which suits plotters, vinyl cutters and screen printing.
+   * @default 'hierarchical'
+   * @type string | undefined
+   */
+  shape_stacking?: InputRecraftVectorizeProShapeStackingEnumKey
+  /**
+   * @description The URL of the image to be vectorized. Must be in PNG, JPG or WEBP format, less than 5 MB in size, have resolution less than 16 MP and max dimension less than 4096 pixels, min dimension more than 256 pixels.
+   * @example https://storage.googleapis.com/falserverless/example_inputs/man_wave.png
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export type File5A6977B6 = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputRecraftVectorizePro = {
+  /**
+   * @description The vectorized image.
+   * @example {"file_name":"image.svg","content_type":"image/svg+xml","url":"https://v3.fal.media/files/koala/pUQbC18DsP4KxcIBA53y2_image.svg","file_size":85336}
+   * @type object
+   */
+  image: File5A6977B6
 }
 
 export const inputReve21EditOutputFormatEnum = {
@@ -103725,6 +110984,1522 @@ export type OutputSmoretalkAiRembgEnhance = {
   image: File97Dd26Cf
 }
 
+export const inputSperidlabsIrisZResolutionEnum = {
+  auto: 'auto',
+  '512': '512',
+  '1024': '1024',
+} as const
+
+export type InputSperidlabsIrisZResolutionEnumKey =
+  (typeof inputSperidlabsIrisZResolutionEnum)[keyof typeof inputSperidlabsIrisZResolutionEnum]
+
+export type InputSperidlabsIrisZ = {
+  /**
+   * @description URL of the image to estimate depth for.
+   * @example https://storage.googleapis.com/falserverless/example_inputs/dog.png
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Number of depth sampling steps.
+   * @minimum 1
+   * @maximum 16
+   * @default 4
+   * @type integer | undefined
+   */
+  num_inference_steps?: number
+  /**
+   * @description Number of seeds whose depth predictions are aligned and median-combined. Larger ensembles are more accurate and proportionally slower; each member is billed.
+   * @minimum 1
+   * @maximum 10
+   * @default 1
+   * @type integer | undefined
+   */
+  ensemble_size?: number
+  /**
+   * @description Random seed. Ensemble members use consecutive seeds from this value.
+   */
+  seed?: number | null
+  /**
+   * @description Working resolution of the model. `auto` uses 512 for images under 0.5 MP and 1024 otherwise. The depth map is returned at the input image's size.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  resolution?: InputSperidlabsIrisZResolutionEnumKey
+}
+
+export type File8798C3A1 = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image4D1F95B0 = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+}
+
+export type OutputSperidlabsIrisZ = {
+  /**
+   * @description Relative log depth as a float32 `.npy` array (height x width). Larger values are farther; sky pixels are 1.0 when the model detects sky.
+   * @type object
+   */
+  depth_map: File8798C3A1
+  /**
+   * @description Colorized depth map (near = red, far = blue, sky = black).
+   * @type object
+   */
+  image: Image4D1F95B0
+  /**
+   * @description The first seed used for depth sampling.
+   * @type integer
+   */
+  seed: number
+}
+
+export const inputSperidlabsIrisZDepthToImageOutputFormatEnum = {
+  png: 'png',
+  jpeg: 'jpeg',
+} as const
+
+export type InputSperidlabsIrisZDepthToImageOutputFormatEnumKey =
+  (typeof inputSperidlabsIrisZDepthToImageOutputFormatEnum)[keyof typeof inputSperidlabsIrisZDepthToImageOutputFormatEnum]
+
+export const inputSperidlabsIrisZDepthToImageResolutionEnum = {
+  '512': '512',
+  '1024': '1024',
+} as const
+
+export type InputSperidlabsIrisZDepthToImageResolutionEnumKey =
+  (typeof inputSperidlabsIrisZDepthToImageResolutionEnum)[keyof typeof inputSperidlabsIrisZDepthToImageResolutionEnum]
+
+export const inputSperidlabsIrisZDepthToImageDepthFormatEnum = {
+  depth: 'depth',
+  disparity: 'disparity',
+  colorized: 'colorized',
+} as const
+
+export type InputSperidlabsIrisZDepthToImageDepthFormatEnumKey =
+  (typeof inputSperidlabsIrisZDepthToImageDepthFormatEnum)[keyof typeof inputSperidlabsIrisZDepthToImageDepthFormatEnum]
+
+export type InputSperidlabsIrisZDepthToImage = {
+  /**
+   * @description The number of inference steps to perform.
+   * @minimum 1
+   * @maximum 50
+   * @default 50
+   * @type integer | undefined
+   */
+  num_inference_steps?: number
+  /**
+   * @description The format of the generated image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputSperidlabsIrisZDepthToImageOutputFormatEnumKey
+  /**
+   * @description The prompt to generate an image from. Prompts are truncated to 512 text-encoder tokens. Leave empty for an unconditional image.
+   * @maxLength 4096
+   * @default ''
+   * @example the same street in winter, snow on the rooftops
+   * @type string | undefined
+   */
+  prompt?: string
+  /**
+   * @description The same seed, prompt and depth map given to the same version of the model will output the same image every time.
+   */
+  seed?: number | null
+  /**
+   * @description Output resolution tier; the depth map's aspect ratio is kept.
+   * @default '1024'
+   * @type string | undefined
+   */
+  resolution?: InputSperidlabsIrisZDepthToImageResolutionEnumKey
+  /**
+   * @description URL of the depth map to paint an image from.
+   * @example https://v3b.fal.media/files/b/0ab2162d/EAn6KNdG-1qqxttNmLiGD.png
+   * @type string
+   */
+  depth_image_url: string
+  /**
+   * @description How to read the depth map: `depth` (bright = far), `disparity` (bright = near), or `colorized` (the colored depth image returned by this model's depth endpoints).
+   * @default 'colorized'
+   * @type string | undefined
+   */
+  depth_format?: InputSperidlabsIrisZDepthToImageDepthFormatEnumKey
+  /**
+   * @description If set to true, the safety checker will be enabled. Disabling it requires account authorization; unauthorized requests are always checked, and images flagged as unsafe are returned as black images.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Classifier-free guidance scale. Defaults to the model's own value (3.5 for Iris-Z, 4.0 for Iris-Z small).
+   */
+  guidance_scale?: number | null
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageF22E577A = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+}
+
+export type OutputSperidlabsIrisZDepthToImage = {
+  /**
+   * @description Whether the generated images contain NSFW concepts.
+   * @type array
+   */
+  has_nsfw_concepts: boolean[]
+  /**
+   * @description The generated images.
+   * @type array
+   */
+  images: ImageF22E577A[]
+  /**
+   * @description The prompt used for generation.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The seed used for generation.
+   * @type integer
+   */
+  seed: number
+}
+
+export const inputSperidlabsIrisZSmallResolutionEnum = {
+  auto: 'auto',
+  '512': '512',
+  '1024': '1024',
+} as const
+
+export type InputSperidlabsIrisZSmallResolutionEnumKey =
+  (typeof inputSperidlabsIrisZSmallResolutionEnum)[keyof typeof inputSperidlabsIrisZSmallResolutionEnum]
+
+export type InputSperidlabsIrisZSmall = {
+  /**
+   * @description URL of the image to estimate depth for.
+   * @example https://storage.googleapis.com/falserverless/example_inputs/dog.png
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Number of depth sampling steps.
+   * @minimum 1
+   * @maximum 16
+   * @default 4
+   * @type integer | undefined
+   */
+  num_inference_steps?: number
+  /**
+   * @description Number of seeds whose depth predictions are aligned and median-combined. Larger ensembles are more accurate and proportionally slower; each member is billed.
+   * @minimum 1
+   * @maximum 10
+   * @default 1
+   * @type integer | undefined
+   */
+  ensemble_size?: number
+  /**
+   * @description Random seed. Ensemble members use consecutive seeds from this value.
+   */
+  seed?: number | null
+  /**
+   * @description Working resolution of the model. `auto` uses 512 for images under 0.5 MP and 1024 otherwise. The depth map is returned at the input image's size.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  resolution?: InputSperidlabsIrisZSmallResolutionEnumKey
+}
+
+export type File8152A7Cd = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image3F7Aa788 = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+}
+
+export type OutputSperidlabsIrisZSmall = {
+  /**
+   * @description Relative log depth as a float32 `.npy` array (height x width). Larger values are farther; sky pixels are 1.0 when the model detects sky.
+   * @type object
+   */
+  depth_map: File8152A7Cd
+  /**
+   * @description Colorized depth map (near = red, far = blue, sky = black).
+   * @type object
+   */
+  image: Image3F7Aa788
+  /**
+   * @description The first seed used for depth sampling.
+   * @type integer
+   */
+  seed: number
+}
+
+export const inputSperidlabsIrisZSmallDepthToImageOutputFormatEnum = {
+  png: 'png',
+  jpeg: 'jpeg',
+} as const
+
+export type InputSperidlabsIrisZSmallDepthToImageOutputFormatEnumKey =
+  (typeof inputSperidlabsIrisZSmallDepthToImageOutputFormatEnum)[keyof typeof inputSperidlabsIrisZSmallDepthToImageOutputFormatEnum]
+
+export const inputSperidlabsIrisZSmallDepthToImageResolutionEnum = {
+  '512': '512',
+  '1024': '1024',
+} as const
+
+export type InputSperidlabsIrisZSmallDepthToImageResolutionEnumKey =
+  (typeof inputSperidlabsIrisZSmallDepthToImageResolutionEnum)[keyof typeof inputSperidlabsIrisZSmallDepthToImageResolutionEnum]
+
+export const inputSperidlabsIrisZSmallDepthToImageDepthFormatEnum = {
+  depth: 'depth',
+  disparity: 'disparity',
+  colorized: 'colorized',
+} as const
+
+export type InputSperidlabsIrisZSmallDepthToImageDepthFormatEnumKey =
+  (typeof inputSperidlabsIrisZSmallDepthToImageDepthFormatEnum)[keyof typeof inputSperidlabsIrisZSmallDepthToImageDepthFormatEnum]
+
+export type InputSperidlabsIrisZSmallDepthToImage = {
+  /**
+   * @description The number of inference steps to perform.
+   * @minimum 1
+   * @maximum 50
+   * @default 50
+   * @type integer | undefined
+   */
+  num_inference_steps?: number
+  /**
+   * @description The format of the generated image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputSperidlabsIrisZSmallDepthToImageOutputFormatEnumKey
+  /**
+   * @description The prompt to generate an image from. Prompts are truncated to 512 text-encoder tokens. Leave empty for an unconditional image.
+   * @maxLength 4096
+   * @default ''
+   * @example the same street in winter, snow on the rooftops
+   * @type string | undefined
+   */
+  prompt?: string
+  /**
+   * @description The same seed, prompt and depth map given to the same version of the model will output the same image every time.
+   */
+  seed?: number | null
+  /**
+   * @description Output resolution tier; the depth map's aspect ratio is kept.
+   * @default '1024'
+   * @type string | undefined
+   */
+  resolution?: InputSperidlabsIrisZSmallDepthToImageResolutionEnumKey
+  /**
+   * @description URL of the depth map to paint an image from.
+   * @example https://v3b.fal.media/files/b/0ab2162d/EAn6KNdG-1qqxttNmLiGD.png
+   * @type string
+   */
+  depth_image_url: string
+  /**
+   * @description How to read the depth map: `depth` (bright = far), `disparity` (bright = near), or `colorized` (the colored depth image returned by this model's depth endpoints).
+   * @default 'colorized'
+   * @type string | undefined
+   */
+  depth_format?: InputSperidlabsIrisZSmallDepthToImageDepthFormatEnumKey
+  /**
+   * @description If set to true, the safety checker will be enabled. Disabling it requires account authorization; unauthorized requests are always checked, and images flagged as unsafe are returned as black images.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Classifier-free guidance scale. Defaults to the model's own value (3.5 for Iris-Z, 4.0 for Iris-Z small).
+   */
+  guidance_scale?: number | null
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageF4473C32 = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+}
+
+export type OutputSperidlabsIrisZSmallDepthToImage = {
+  /**
+   * @description Whether the generated images contain NSFW concepts.
+   * @type array
+   */
+  has_nsfw_concepts: boolean[]
+  /**
+   * @description The generated images.
+   * @type array
+   */
+  images: ImageF4473C32[]
+  /**
+   * @description The prompt used for generation.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The seed used for generation.
+   * @type integer
+   */
+  seed: number
+}
+
+export type ImageSize35F4A241 = {
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+}
+
+export const inputSperidlabsIrisZSmallTextToImageOutputFormatEnum = {
+  png: 'png',
+  jpeg: 'jpeg',
+} as const
+
+export type InputSperidlabsIrisZSmallTextToImageOutputFormatEnumKey =
+  (typeof inputSperidlabsIrisZSmallTextToImageOutputFormatEnum)[keyof typeof inputSperidlabsIrisZSmallTextToImageOutputFormatEnum]
+
+export const inputSperidlabsIrisZSmallTextToImageImageSize = {
+  square_hd: 'square_hd',
+  square: 'square',
+  portrait_4_3: 'portrait_4_3',
+  portrait_16_9: 'portrait_16_9',
+  landscape_4_3: 'landscape_4_3',
+  landscape_16_9: 'landscape_16_9',
+} as const
+
+export type InputSperidlabsIrisZSmallTextToImageImageSizeKey =
+  (typeof inputSperidlabsIrisZSmallTextToImageImageSize)[keyof typeof inputSperidlabsIrisZSmallTextToImageImageSize]
+
+export type InputSperidlabsIrisZSmallTextToImage = {
+  /**
+   * @description The number of inference steps to perform.
+   * @minimum 1
+   * @maximum 50
+   * @default 50
+   * @type integer | undefined
+   */
+  num_inference_steps?: number
+  /**
+   * @description If set to true, the safety checker will be enabled. Disabling it requires account authorization; unauthorized requests are always checked, and images flagged as unsafe are returned as black images.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Classifier-free guidance scale. Defaults to the model's own value (3.5 for Iris-Z, 4.0 for Iris-Z small).
+   */
+  guidance_scale?: number | null
+  /**
+   * @description The format of the generated image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputSperidlabsIrisZSmallTextToImageOutputFormatEnumKey
+  /**
+   * @description The prompt to generate an image from. Prompts are truncated to 512 text-encoder tokens.
+   * @maxLength 4096
+   * @example a lighthouse on a rocky cliff at dusk, waves crashing below
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The same seed and the same prompt given to the same version of the model will output the same image every time.
+   */
+  seed?: number | null
+  /**
+   * @description The size of the generated image. Both sides must be multiples of 16 between 256 and 2048, with at most 1310720 pixels. The model was trained at 512 and 1024.
+   * @default square_hd
+   */
+  image_size?:
+    | ImageSize35F4A241
+    | InputSperidlabsIrisZSmallTextToImageImageSizeKey
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image85C66300 = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+}
+
+export type OutputSperidlabsIrisZSmallTextToImage = {
+  /**
+   * @description Whether the generated images contain NSFW concepts.
+   * @type array
+   */
+  has_nsfw_concepts: boolean[]
+  /**
+   * @description The generated images.
+   * @type array
+   */
+  images: Image85C66300[]
+  /**
+   * @description The prompt used for generation.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The seed used for generation.
+   * @type integer
+   */
+  seed: number
+}
+
+export type ImageSize95658667 = {
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+}
+
+export const inputSperidlabsIrisZSmallTextToRgbdOutputFormatEnum = {
+  png: 'png',
+  jpeg: 'jpeg',
+} as const
+
+export type InputSperidlabsIrisZSmallTextToRgbdOutputFormatEnumKey =
+  (typeof inputSperidlabsIrisZSmallTextToRgbdOutputFormatEnum)[keyof typeof inputSperidlabsIrisZSmallTextToRgbdOutputFormatEnum]
+
+export const inputSperidlabsIrisZSmallTextToRgbdImageSize = {
+  square_hd: 'square_hd',
+  square: 'square',
+  portrait_4_3: 'portrait_4_3',
+  portrait_16_9: 'portrait_16_9',
+  landscape_4_3: 'landscape_4_3',
+  landscape_16_9: 'landscape_16_9',
+} as const
+
+export type InputSperidlabsIrisZSmallTextToRgbdImageSizeKey =
+  (typeof inputSperidlabsIrisZSmallTextToRgbdImageSize)[keyof typeof inputSperidlabsIrisZSmallTextToRgbdImageSize]
+
+export type InputSperidlabsIrisZSmallTextToRgbd = {
+  /**
+   * @description The number of inference steps to perform.
+   * @minimum 1
+   * @maximum 50
+   * @default 50
+   * @type integer | undefined
+   */
+  num_inference_steps?: number
+  /**
+   * @description If set to true, the safety checker will be enabled. Disabling it requires account authorization; unauthorized requests are always checked, and images flagged as unsafe are returned as black images.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Classifier-free guidance scale. Defaults to the model's own value (3.5 for Iris-Z, 4.0 for Iris-Z small).
+   */
+  guidance_scale?: number | null
+  /**
+   * @description The format of the generated image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputSperidlabsIrisZSmallTextToRgbdOutputFormatEnumKey
+  /**
+   * @description The prompt to generate an image from. Prompts are truncated to 512 text-encoder tokens.
+   * @maxLength 4096
+   * @example a lighthouse on a rocky cliff at dusk, waves crashing below
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The same seed and the same prompt given to the same version of the model will output the same image every time.
+   */
+  seed?: number | null
+  /**
+   * @description The size of the generated image. Both sides must be multiples of 16 between 256 and 2048, with at most 1310720 pixels. The model was trained at 512 and 1024.
+   * @default square_hd
+   */
+  image_size?:
+    | ImageSize95658667
+    | InputSperidlabsIrisZSmallTextToRgbdImageSizeKey
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageF45C6C0C = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+}
+
+export type FileAbd3Fa8F = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type OutputSperidlabsIrisZSmallTextToRgbd = {
+  /**
+   * @description Colorized depth of the generated image (near = red, far = blue).
+   * @type object
+   */
+  depth_image: ImageF45C6C0C
+  /**
+   * @description The generated image.
+   * @type object
+   */
+  image: ImageF45C6C0C
+  /**
+   * @description Whether the generated image contains NSFW concepts.
+   * @type array
+   */
+  has_nsfw_concepts: boolean[]
+  /**
+   * @description Relative log depth as a float32 `.npy` array (height x width). Larger values are farther; sky pixels are 1.0 when the model detects sky.
+   * @type object
+   */
+  depth_map: FileAbd3Fa8F
+  /**
+   * @description The seed used for generation.
+   * @type integer
+   */
+  seed: number
+}
+
+export type ImageSizeE963F35D = {
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+}
+
+export const inputSperidlabsIrisZTextToImageOutputFormatEnum = {
+  png: 'png',
+  jpeg: 'jpeg',
+} as const
+
+export type InputSperidlabsIrisZTextToImageOutputFormatEnumKey =
+  (typeof inputSperidlabsIrisZTextToImageOutputFormatEnum)[keyof typeof inputSperidlabsIrisZTextToImageOutputFormatEnum]
+
+export const inputSperidlabsIrisZTextToImageImageSize = {
+  square_hd: 'square_hd',
+  square: 'square',
+  portrait_4_3: 'portrait_4_3',
+  portrait_16_9: 'portrait_16_9',
+  landscape_4_3: 'landscape_4_3',
+  landscape_16_9: 'landscape_16_9',
+} as const
+
+export type InputSperidlabsIrisZTextToImageImageSizeKey =
+  (typeof inputSperidlabsIrisZTextToImageImageSize)[keyof typeof inputSperidlabsIrisZTextToImageImageSize]
+
+export type InputSperidlabsIrisZTextToImage = {
+  /**
+   * @description The number of inference steps to perform.
+   * @minimum 1
+   * @maximum 50
+   * @default 50
+   * @type integer | undefined
+   */
+  num_inference_steps?: number
+  /**
+   * @description If set to true, the safety checker will be enabled. Disabling it requires account authorization; unauthorized requests are always checked, and images flagged as unsafe are returned as black images.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Classifier-free guidance scale. Defaults to the model's own value (3.5 for Iris-Z, 4.0 for Iris-Z small).
+   */
+  guidance_scale?: number | null
+  /**
+   * @description The format of the generated image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputSperidlabsIrisZTextToImageOutputFormatEnumKey
+  /**
+   * @description The prompt to generate an image from. Prompts are truncated to 512 text-encoder tokens.
+   * @maxLength 4096
+   * @example a lighthouse on a rocky cliff at dusk, waves crashing below
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The same seed and the same prompt given to the same version of the model will output the same image every time.
+   */
+  seed?: number | null
+  /**
+   * @description The size of the generated image. Both sides must be multiples of 16 between 256 and 2048, with at most 1310720 pixels. The model was trained at 512 and 1024.
+   * @default square_hd
+   */
+  image_size?: ImageSizeE963F35D | InputSperidlabsIrisZTextToImageImageSizeKey
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image339E6758 = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+}
+
+export type OutputSperidlabsIrisZTextToImage = {
+  /**
+   * @description Whether the generated images contain NSFW concepts.
+   * @type array
+   */
+  has_nsfw_concepts: boolean[]
+  /**
+   * @description The generated images.
+   * @type array
+   */
+  images: Image339E6758[]
+  /**
+   * @description The prompt used for generation.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The seed used for generation.
+   * @type integer
+   */
+  seed: number
+}
+
+export type ImageSizeFcdfa853 = {
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+}
+
+export const inputSperidlabsIrisZTextToRgbdOutputFormatEnum = {
+  png: 'png',
+  jpeg: 'jpeg',
+} as const
+
+export type InputSperidlabsIrisZTextToRgbdOutputFormatEnumKey =
+  (typeof inputSperidlabsIrisZTextToRgbdOutputFormatEnum)[keyof typeof inputSperidlabsIrisZTextToRgbdOutputFormatEnum]
+
+export const inputSperidlabsIrisZTextToRgbdImageSize = {
+  square_hd: 'square_hd',
+  square: 'square',
+  portrait_4_3: 'portrait_4_3',
+  portrait_16_9: 'portrait_16_9',
+  landscape_4_3: 'landscape_4_3',
+  landscape_16_9: 'landscape_16_9',
+} as const
+
+export type InputSperidlabsIrisZTextToRgbdImageSizeKey =
+  (typeof inputSperidlabsIrisZTextToRgbdImageSize)[keyof typeof inputSperidlabsIrisZTextToRgbdImageSize]
+
+export type InputSperidlabsIrisZTextToRgbd = {
+  /**
+   * @description The number of inference steps to perform.
+   * @minimum 1
+   * @maximum 50
+   * @default 50
+   * @type integer | undefined
+   */
+  num_inference_steps?: number
+  /**
+   * @description If set to true, the safety checker will be enabled. Disabling it requires account authorization; unauthorized requests are always checked, and images flagged as unsafe are returned as black images.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Classifier-free guidance scale. Defaults to the model's own value (3.5 for Iris-Z, 4.0 for Iris-Z small).
+   */
+  guidance_scale?: number | null
+  /**
+   * @description The format of the generated image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputSperidlabsIrisZTextToRgbdOutputFormatEnumKey
+  /**
+   * @description The prompt to generate an image from. Prompts are truncated to 512 text-encoder tokens.
+   * @maxLength 4096
+   * @example a lighthouse on a rocky cliff at dusk, waves crashing below
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The same seed and the same prompt given to the same version of the model will output the same image every time.
+   */
+  seed?: number | null
+  /**
+   * @description The size of the generated image. Both sides must be multiples of 16 between 256 and 2048, with at most 1310720 pixels. The model was trained at 512 and 1024.
+   * @default square_hd
+   */
+  image_size?: ImageSizeFcdfa853 | InputSperidlabsIrisZTextToRgbdImageSizeKey
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageDadeaf74 = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+}
+
+export type File555D535B = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type OutputSperidlabsIrisZTextToRgbd = {
+  /**
+   * @description Colorized depth of the generated image (near = red, far = blue).
+   * @type object
+   */
+  depth_image: ImageDadeaf74
+  /**
+   * @description The generated image.
+   * @type object
+   */
+  image: ImageDadeaf74
+  /**
+   * @description Whether the generated image contains NSFW concepts.
+   * @type array
+   */
+  has_nsfw_concepts: boolean[]
+  /**
+   * @description Relative log depth as a float32 `.npy` array (height x width). Larger values are farther; sky pixels are 1.0 when the model detects sky.
+   * @type object
+   */
+  depth_map: File555D535B
+  /**
+   * @description The seed used for generation.
+   * @type integer
+   */
+  seed: number
+}
+
+export const inputSperidlabsIris360DevOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
+} as const
+
+export type InputSperidlabsIris360DevOutputFormatEnumKey =
+  (typeof inputSperidlabsIris360DevOutputFormatEnum)[keyof typeof inputSperidlabsIris360DevOutputFormatEnum]
+
+export type InputSperidlabsIris360Dev = {
+  /**
+   * @description Up to 4 photos of one place. The first is placed straight ahead unless the prompt names directions; the rest land where they belong.
+   * @example ["https://storage.googleapis.com/falserverless/model_tests/FlowEdit/lighthouse.png"]
+   * @type array | undefined
+   */
+  image_urls?: string[]
+  /**
+   * @description Rewrite the prompt by direction (ahead, right, behind, left, overhead, underfoot) with the model's own language model before generating. Leave unset (null) for the model default: rewrites prompts without photos and sends prompts with photos as typed. Set true to rewrite any prompt (even with photos), or false to never rewrite.
+   */
+  enable_prompt_expansion?: boolean | null
+  /**
+   * @description The format of the output image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputSperidlabsIris360DevOutputFormatEnumKey
+  /**
+   * @description The same seed and request produce the same panorama.
+   */
+  seed?: number | null
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Place 'No people are present anywhere in the space.' in the prompt template (the model's default). Set false when people may appear in the panorama.
+   * @default true
+   * @type boolean | undefined
+   */
+  no_people?: boolean
+  /**
+   * @description The place to generate: what it is, then what is ahead, to the right, behind, to the left, overhead and underfoot, with materials, colours and light. With photos, describe what they don't show. May be empty when photos are given.
+   * @maxLength 4096
+   * @default ''
+   * @example A sunlit greenhouse with a curved glass roof on white iron ribs, rows of ferns and orchids on wooden benches, a gravel path, morning light through condensation on the glass.
+   * @type string | undefined
+   */
+  prompt?: string
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image01496F6C = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputSperidlabsIris360Dev = {
+  /**
+   * @description Timings of the request steps.
+   * @type object
+   */
+  timings: {
+    [key: string]: number
+  }
+  /**
+   * @description The rewritten prompt the model received, when it was expanded.
+   */
+  actual_prompt?: string | null
+  /**
+   * @description The prompt as given.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The seed used for generation.
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The generated 2:1 equirectangular panorama.
+   * @type array
+   */
+  images: Image01496F6C[]
+  /**
+   * @description Whether each generated image contains NSFW concepts.
+   * @type array
+   */
+  has_nsfw_concepts: boolean[]
+}
+
+export const inputSperidlabsIris360DevFastOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
+} as const
+
+export type InputSperidlabsIris360DevFastOutputFormatEnumKey =
+  (typeof inputSperidlabsIris360DevFastOutputFormatEnum)[keyof typeof inputSperidlabsIris360DevFastOutputFormatEnum]
+
+export type InputSperidlabsIris360DevFast = {
+  /**
+   * @description Up to 4 photos of one place. The first is placed straight ahead unless the prompt names directions; the rest land where they belong.
+   * @example ["https://storage.googleapis.com/falserverless/model_tests/FlowEdit/lighthouse.png"]
+   * @type array | undefined
+   */
+  image_urls?: string[]
+  /**
+   * @description Rewrite the prompt by direction (ahead, right, behind, left, overhead, underfoot) with the model's own language model before generating. Leave unset (null) for the model default: rewrites prompts without photos and sends prompts with photos as typed. Set true to rewrite any prompt (even with photos), or false to never rewrite.
+   */
+  enable_prompt_expansion?: boolean | null
+  /**
+   * @description The format of the output image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputSperidlabsIris360DevFastOutputFormatEnumKey
+  /**
+   * @description The same seed and request produce the same panorama.
+   */
+  seed?: number | null
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Place 'No people are present anywhere in the space.' in the prompt template (the model's default). Set false when people may appear in the panorama.
+   * @default true
+   * @type boolean | undefined
+   */
+  no_people?: boolean
+  /**
+   * @description The place to generate: what it is, then what is ahead, to the right, behind, to the left, overhead and underfoot, with materials, colours and light. With photos, describe what they don't show. May be empty when photos are given.
+   * @maxLength 4096
+   * @default ''
+   * @example A sunlit greenhouse with a curved glass roof on white iron ribs, rows of ferns and orchids on wooden benches, a gravel path, morning light through condensation on the glass.
+   * @type string | undefined
+   */
+  prompt?: string
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image7Fb26881 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputSperidlabsIris360DevFast = {
+  /**
+   * @description Timings of the request steps.
+   * @type object
+   */
+  timings: {
+    [key: string]: number
+  }
+  /**
+   * @description The rewritten prompt the model received, when it was expanded.
+   */
+  actual_prompt?: string | null
+  /**
+   * @description The prompt as given.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The seed used for generation.
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The generated 2:1 equirectangular panorama.
+   * @type array
+   */
+  images: Image7Fb26881[]
+  /**
+   * @description Whether each generated image contains NSFW concepts.
+   * @type array
+   */
+  has_nsfw_concepts: boolean[]
+}
+
+export const inputSperidlabsIris360ProWidthEnum = {
+  '2048': 2048,
+  '3200': 3200,
+  '4096': 4096,
+  '8192': 8192,
+} as const
+
+export type InputSperidlabsIris360ProWidthEnumKey =
+  (typeof inputSperidlabsIris360ProWidthEnum)[keyof typeof inputSperidlabsIris360ProWidthEnum]
+
+export type InputSperidlabsIris360Pro = {
+  /**
+   * @description Up to 10 photographs of the place: the panorama faces the first one
+   * @default []
+   * @type array | undefined
+   */
+  image_urls?: string[]
+  /**
+   * @description Rewrite the prompt with Iris's prompt enhancer before generating
+   * @default true
+   * @type boolean | undefined
+   */
+  enhance_prompt?: boolean
+  /**
+   * @description What the place looks like. Optional when images are given
+   * @maxLength 2000
+   * @default ''
+   * @example A sunlit Scandinavian living room with a stone fireplace and tall windows onto a snowy forest
+   * @type string | undefined
+   */
+  prompt?: string
+  /**
+   * @description Random when absent
+   */
+  seed?: number | null
+  /**
+   * @description Width of the equirectangular panorama, twice its height. 8192 is the 4096 one upscaled
+   * @default 4096
+   * @type number | undefined
+   */
+  width?: InputSperidlabsIris360ProWidthEnumKey
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image5E376B3C = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+}
+
+export type OutputSperidlabsIris360Pro = {
+  /**
+   * @description The seed it was generated with
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The prompt it was generated from, after enhancement
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The 2:1 equirectangular panorama
+   * @type object
+   */
+  image: Image5E376B3C
+}
+
 export const inputTopazAdjustImageModelEnum = {
   'Adjust V2': 'Adjust V2',
   'White Balance': 'White Balance',
@@ -104848,14 +113623,14 @@ export type InputXaiGrokImagineImage = {
   num_images?: number
 }
 
-export type ImageFile0F2C4Eac = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image7461E689 = {
   /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
-  /**
-   * @description The height of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
   height?: number | null
   /**
@@ -104863,10 +113638,6 @@ export type ImageFile0F2C4Eac = {
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -104877,19 +113648,29 @@ export type ImageFile0F2C4Eac = {
    * @type string
    */
   url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
 }
 
 export type OutputXaiGrokImagineImage = {
+  /**
+   * @description The enhanced prompt that was used to generate the image.
+   */
+  revised_prompt?: string | null
   /**
    * @description The URL of the generated image.
    * @example [{"url":"https://v3b.fal.media/files/b/0a8b90b7/9avg_nKJmcVinjQHJR_Ja.jpg"}]
    * @type array
    */
-  images: ImageFile0F2C4Eac[]
-  /**
-   * @description The enhanced prompt that was used to generate the image.
-   */
-  revised_prompt?: string | null
+  images: Image7461E689[]
 }
 
 export const inputXaiGrokImagineImageEditOutputFormatEnum = {
@@ -104983,14 +113764,14 @@ export type InputXaiGrokImagineImageEdit = {
   prompt: string
 }
 
-export type ImageFile13Ca5B53 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image902Cf95C = {
   /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
-  /**
-   * @description The height of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
   height?: number | null
   /**
@@ -104998,10 +113779,6 @@ export type ImageFile13Ca5B53 = {
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -105012,19 +113789,29 @@ export type ImageFile13Ca5B53 = {
    * @type string
    */
   url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
 }
 
 export type OutputXaiGrokImagineImageEdit = {
+  /**
+   * @description The enhanced prompt that was used to generate the image.
+   */
+  revised_prompt?: string | null
   /**
    * @description The URL of the edited image.
    * @example [{"url":"https://v3b.fal.media/files/b/0a8b911d/XMqiVoO2ECXUZEUYmPl2l.jpg"}]
    * @type array
    */
-  images: ImageFile13Ca5B53[]
-  /**
-   * @description The enhanced prompt that was used to generate the image.
-   */
-  revised_prompt?: string | null
+  images: Image902Cf95C[]
 }
 
 export const inputXaiGrokImagineImageQualityEditOutputFormatEnum = {
@@ -105118,14 +113905,14 @@ export type InputXaiGrokImagineImageQualityEdit = {
   aspect_ratio?: InputXaiGrokImagineImageQualityEditAspectRatioEnumKey
 }
 
-export type ImageFile09Eb3765 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image46515Fc6 = {
   /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
-  /**
-   * @description The height of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
   height?: number | null
   /**
@@ -105133,10 +113920,6 @@ export type ImageFile09Eb3765 = {
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -105147,19 +113930,29 @@ export type ImageFile09Eb3765 = {
    * @type string
    */
   url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
 }
 
 export type OutputXaiGrokImagineImageQualityEdit = {
+  /**
+   * @description The enhanced prompt that was used to generate the image.
+   */
+  revised_prompt?: string | null
   /**
    * @description The URL of the edited image.
    * @example [{"url":"https://v3b.fal.media/files/b/0a8b911d/XMqiVoO2ECXUZEUYmPl2l.jpg"}]
    * @type array
    */
-  images: ImageFile09Eb3765[]
-  /**
-   * @description The enhanced prompt that was used to generate the image.
-   */
-  revised_prompt?: string | null
+  images: Image46515Fc6[]
 }
 
 export const inputXaiGrokImagineImageQualityTextToImageOutputFormatEnum = {
@@ -105246,14 +114039,14 @@ export type InputXaiGrokImagineImageQualityTextToImage = {
   aspect_ratio?: InputXaiGrokImagineImageQualityTextToImageAspectRatioEnumKey
 }
 
-export type ImageFile93B37B06 = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image2Eefe53B = {
   /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
-  /**
-   * @description The height of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
   height?: number | null
   /**
@@ -105261,10 +114054,6 @@ export type ImageFile93B37B06 = {
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The width of the image
-   */
-  width?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -105275,19 +114064,29 @@ export type ImageFile93B37B06 = {
    * @type string
    */
   url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
 }
 
 export type OutputXaiGrokImagineImageQualityTextToImage = {
+  /**
+   * @description The enhanced prompt that was used to generate the image.
+   */
+  revised_prompt?: string | null
   /**
    * @description The URL of the generated image.
    * @example [{"url":"https://v3b.fal.media/files/b/0a8b90b7/9avg_nKJmcVinjQHJR_Ja.jpg"}]
    * @type array
    */
-  images: ImageFile93B37B06[]
-  /**
-   * @description The enhanced prompt that was used to generate the image.
-   */
-  revised_prompt?: string | null
+  images: Image2Eefe53B[]
 }
 
 export const inputXaiGrokImagineImageV20EditOutputFormatEnum = {
@@ -105399,21 +114198,21 @@ export type InputXaiGrokImagineImageV20Edit = {
   prompt: string
 }
 
-export type ImageFileE6E8546A = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageC861A995 = {
   /**
-   * @description The width of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
-  width?: number | null
+  height?: number | null
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -105425,9 +114224,15 @@ export type ImageFileE6E8546A = {
    */
   url: string
   /**
-   * @description The height of the image
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  height?: number | null
+  file_size?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
 }
 
 export type OutputXaiGrokImagineImageV20Edit = {
@@ -105440,7 +114245,7 @@ export type OutputXaiGrokImagineImageV20Edit = {
    * @example [{"url":"https://v3b.fal.media/files/b/0a8b911d/XMqiVoO2ECXUZEUYmPl2l.jpg"}]
    * @type array
    */
-  images: ImageFileE6E8546A[]
+  images: ImageC861A995[]
 }
 
 export const inputXaiGrokImagineImageV20TextToImageAspectRatioEnum = {
@@ -105546,21 +114351,21 @@ export type InputXaiGrokImagineImageV20TextToImage = {
   prompt: string
 }
 
-export type ImageFileD82C94Af = {
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image857B0336 = {
   /**
-   * @description The width of the image
+   * @description The height of the image in pixels.
+   * @example 1024
    */
-  width?: number | null
+  height?: number | null
   /**
    * @description The mime type of the file.
    * @example image/png
    */
   content_type?: string | null
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -105572,9 +114377,15 @@ export type ImageFileD82C94Af = {
    */
   url: string
   /**
-   * @description The height of the image
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  height?: number | null
+  file_size?: number | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
 }
 
 export type OutputXaiGrokImagineImageV20TextToImage = {
@@ -105587,7 +114398,7 @@ export type OutputXaiGrokImagineImageV20TextToImage = {
    * @example [{"url":"https://v3b.fal.media/files/b/0a8b90b7/9avg_nKJmcVinjQHJR_Ja.jpg"}]
    * @type array
    */
-  images: ImageFileD82C94Af[]
+  images: Image857B0336[]
 }
 
 export type FalImageEndpoints = {
@@ -105602,6 +114413,26 @@ export type FalImageEndpoints = {
   'alibaba/qwen-image-3/text-to-image': {
     input: InputAlibabaQwenImage3TextToImage
     output: OutputAlibabaQwenImage3TextToImage
+  }
+  'baidu/unlimited-svg': {
+    input: InputBaiduUnlimitedSvg
+    output: OutputBaiduUnlimitedSvg
+  }
+  'blackforestlabs/flux-3.1/edit-image': {
+    input: InputBlackforestlabsFlux31EditImage
+    output: OutputBlackforestlabsFlux31EditImage
+  }
+  'blackforestlabs/flux-3.1/fast/edit-image': {
+    input: InputBlackforestlabsFlux31FastEditImage
+    output: OutputBlackforestlabsFlux31FastEditImage
+  }
+  'blackforestlabs/flux-3.1/fast/text-to-image': {
+    input: InputBlackforestlabsFlux31FastTextToImage
+    output: OutputBlackforestlabsFlux31FastTextToImage
+  }
+  'blackforestlabs/flux-3.1/text-to-image': {
+    input: InputBlackforestlabsFlux31TextToImage
+    output: OutputBlackforestlabsFlux31TextToImage
   }
   'blackforestlabs/flux-3/edit-image': {
     input: InputBlackforestlabsFlux3EditImage
@@ -105755,9 +114586,17 @@ export type FalImageEndpoints = {
     input: InputBriaReplaceBackground
     output: OutputBriaReplaceBackground
   }
+  'bria/rmbg-3': {
+    input: InputBriaRmbg3
+    output: OutputBriaRmbg3
+  }
   'bria/upscale/creative': {
     input: InputBriaUpscaleCreative
     output: OutputBriaUpscaleCreative
+  }
+  'bria/upscale/image/exact': {
+    input: InputBriaUpscaleImageExact
+    output: OutputBriaUpscaleImageExact
   }
   'bytedance/seedream/v5.5/edit': {
     input: InputBytedanceSeedreamV55Edit
@@ -105803,9 +114642,21 @@ export type FalImageEndpoints = {
     input: InputBytedanceSeedreamV5ProTextToImage
     output: OutputBytedanceSeedreamV5ProTextToImage
   }
+  'bytedance/seedream/v5/pro/us/edit': {
+    input: InputBytedanceSeedreamV5ProUsEdit
+    output: OutputBytedanceSeedreamV5ProUsEdit
+  }
+  'bytedance/seedream/v5/pro/us/text-to-image': {
+    input: InputBytedanceSeedreamV5ProUsTextToImage
+    output: OutputBytedanceSeedreamV5ProUsTextToImage
+  }
   'clarityai/crystal-upscaler': {
     input: InputClarityaiCrystalUpscaler
     output: OutputClarityaiCrystalUpscaler
+  }
+  'comfy-org/tatami/image-to-material': {
+    input: InputComfyOrgTatamiImageToMaterial
+    output: OutputComfyOrgTatamiImageToMaterial
   }
   'fal-ai/aura-flow': {
     input: InputFalAiAuraFlow
@@ -108130,6 +116981,38 @@ export type FalImageEndpoints = {
     input: InputGoogleNanoBanana21Edit
     output: OutputGoogleNanoBanana21Edit
   }
+  'google/nano-banana-3': {
+    input: InputGoogleNanoBanana3
+    output: OutputGoogleNanoBanana3
+  }
+  'google/nano-banana-3/dense-perception': {
+    input: InputGoogleNanoBanana3DensePerception
+    output: OutputGoogleNanoBanana3DensePerception
+  }
+  'google/nano-banana-3/edit': {
+    input: InputGoogleNanoBanana3Edit
+    output: OutputGoogleNanoBanana3Edit
+  }
+  'google/nano-banana-3/layer-decomposition': {
+    input: InputGoogleNanoBanana3LayerDecomposition
+    output: OutputGoogleNanoBanana3LayerDecomposition
+  }
+  'google/nano-banana-3/segment': {
+    input: InputGoogleNanoBanana3Segment
+    output: OutputGoogleNanoBanana3Segment
+  }
+  'google/nano-banana-3/svg-layering': {
+    input: InputGoogleNanoBanana3SvgLayering
+    output: OutputGoogleNanoBanana3SvgLayering
+  }
+  'google/nano-banana-3/upsample': {
+    input: InputGoogleNanoBanana3Upsample
+    output: OutputGoogleNanoBanana3Upsample
+  }
+  'google/nano-banana-3/video-to-image': {
+    input: InputGoogleNanoBanana3VideoToImage
+    output: OutputGoogleNanoBanana3VideoToImage
+  }
   'google/nano-banana-lite': {
     input: InputGoogleNanoBananaLite
     output: OutputGoogleNanoBananaLite
@@ -108165,6 +117048,18 @@ export type FalImageEndpoints = {
   'ideogram/v4.5/edit': {
     input: InputIdeogramV45Edit
     output: OutputIdeogramV45Edit
+  }
+  'ideogram/v4.6': {
+    input: InputIdeogramV46
+    output: OutputIdeogramV46
+  }
+  'ideogram/v4.6/edit': {
+    input: InputIdeogramV46Edit
+    output: OutputIdeogramV46Edit
+  }
+  'ideogram/v4.6/layerize': {
+    input: InputIdeogramV46Layerize
+    output: OutputIdeogramV46Layerize
   }
   'ideogram/v4/fast': {
     input: InputIdeogramV4Fast
@@ -108222,6 +117117,22 @@ export type FalImageEndpoints = {
     input: InputImagineartImagineart20PreviewTextToImage
     output: OutputImagineartImagineart20PreviewTextToImage
   }
+  'kandinsky/image-sr/v2': {
+    input: InputKandinskyImageSrV2
+    output: OutputKandinskyImageSrV2
+  }
+  'kling/v4/image-to-image': {
+    input: InputKlingV4ImageToImage
+    output: OutputKlingV4ImageToImage
+  }
+  'kling/v4/long-image': {
+    input: InputKlingV4LongImage
+    output: OutputKlingV4LongImage
+  }
+  'kling/v4/text-to-image': {
+    input: InputKlingV4TextToImage
+    output: OutputKlingV4TextToImage
+  }
   'krea/v2/large/text-to-image': {
     /**
      * @description Input for Krea-2 Large image generation.
@@ -108256,6 +117167,10 @@ export type FalImageEndpoints = {
     input: InputKreaV3Edit
     output: OutputKreaV3Edit
   }
+  'krea/v3/edit/lora': {
+    input: InputKreaV3EditLora
+    output: OutputKreaV3EditLora
+  }
   'krea/v3/realtime': {
     input: InputKreaV3Realtime
     output: OutputKreaV3Realtime
@@ -108263,6 +117178,10 @@ export type FalImageEndpoints = {
   'krea/v3/text-to-image': {
     input: InputKreaV3TextToImage
     output: OutputKreaV3TextToImage
+  }
+  'krea/v3/text-to-image/lora': {
+    input: InputKreaV3TextToImageLora
+    output: OutputKreaV3TextToImageLora
   }
   'luma/agent/uni-1/v1/edit': {
     input: InputLumaAgentUni1V1Edit
@@ -108279,6 +117198,14 @@ export type FalImageEndpoints = {
   'luma/agent/uni-1/v1/text-to-image': {
     input: InputLumaAgentUni1V1TextToImage
     output: OutputLumaAgentUni1V1TextToImage
+  }
+  'meta/muse-image-2': {
+    input: InputMetaMuseImage2
+    output: OutputMetaMuseImage2
+  }
+  'meta/muse-image-2/edit': {
+    input: InputMetaMuseImage2Edit
+    output: OutputMetaMuseImage2Edit
   }
   'meta/muse-image/edit': {
     input: InputMetaMuseImageEdit
@@ -108304,15 +117231,39 @@ export type FalImageEndpoints = {
     input: InputMicrosoftMaiImage25Edit
     output: OutputMicrosoftMaiImage25Edit
   }
+  'microsoft/mai-image-2.7/edit': {
+    input: InputMicrosoftMaiImage27Edit
+    output: OutputMicrosoftMaiImage27Edit
+  }
+  'microsoft/mai-image-2.7/flash/edit': {
+    input: InputMicrosoftMaiImage27FlashEdit
+    output: OutputMicrosoftMaiImage27FlashEdit
+  }
+  'microsoft/mai-image-2.7/flash/text-to-image': {
+    input: InputMicrosoftMaiImage27FlashTextToImage
+    output: OutputMicrosoftMaiImage27FlashTextToImage
+  }
+  'microsoft/mai-image-2.7/text-to-image': {
+    input: InputMicrosoftMaiImage27TextToImage
+    output: OutputMicrosoftMaiImage27TextToImage
+  }
   'minimax/h3-image/edit': {
     input: InputMinimaxH3ImageEdit
     output: OutputMinimaxH3ImageEdit
   }
   'minimax/h3-image/highspeed/edit': {
+    /**
+     * @description ``/highspeed/edit``: Highspeed editing, without LoRAs.
+     * @type object
+     */
     input: InputMinimaxH3ImageHighspeedEdit
     output: OutputMinimaxH3ImageHighspeedEdit
   }
   'minimax/h3-image/highspeed/text-to-image': {
+    /**
+     * @description ``/highspeed``: Highspeed text-to-image, without LoRAs.
+     * @type object
+     */
     input: InputMinimaxH3ImageHighspeedTextToImage
     output: OutputMinimaxH3ImageHighspeedTextToImage
   }
@@ -108400,13 +117351,25 @@ export type FalImageEndpoints = {
     input: InputPixelcutBackgroundRemoval
     output: OutputPixelcutBackgroundRemoval
   }
+  'pixelcut/expand': {
+    input: InputPixelcutExpand
+    output: OutputPixelcutExpand
+  }
   'pixelcut/product-photo': {
     input: InputPixelcutProductPhoto
     output: OutputPixelcutProductPhoto
   }
+  'recraft/remove-background': {
+    input: InputRecraftRemoveBackground
+    output: OutputRecraftRemoveBackground
+  }
   'recraft/v4.1/flash/text-to-image': {
     input: InputRecraftV41FlashTextToImage
     output: OutputRecraftV41FlashTextToImage
+  }
+  'recraft/v4.1/flash/v2/text-to-image': {
+    input: InputRecraftV41FlashV2TextToImage
+    output: OutputRecraftV41FlashV2TextToImage
   }
   'recraft/v4/style/pro/text-to-image': {
     input: InputRecraftV4StyleProTextToImage
@@ -108423,6 +117386,10 @@ export type FalImageEndpoints = {
   'recraft/v4/style/text-to-vector': {
     input: InputRecraftV4StyleTextToVector
     output: OutputRecraftV4StyleTextToVector
+  }
+  'recraft/vectorize/pro': {
+    input: InputRecraftVectorizePro
+    output: OutputRecraftVectorizePro
   }
   'reve/2.1/edit': {
     /**
@@ -108495,6 +117462,50 @@ export type FalImageEndpoints = {
   'smoretalk-ai/rembg-enhance': {
     input: InputSmoretalkAiRembgEnhance
     output: OutputSmoretalkAiRembgEnhance
+  }
+  'speridlabs/iris-z': {
+    input: InputSperidlabsIrisZ
+    output: OutputSperidlabsIrisZ
+  }
+  'speridlabs/iris-z/depth-to-image': {
+    input: InputSperidlabsIrisZDepthToImage
+    output: OutputSperidlabsIrisZDepthToImage
+  }
+  'speridlabs/iris-z/small': {
+    input: InputSperidlabsIrisZSmall
+    output: OutputSperidlabsIrisZSmall
+  }
+  'speridlabs/iris-z/small/depth-to-image': {
+    input: InputSperidlabsIrisZSmallDepthToImage
+    output: OutputSperidlabsIrisZSmallDepthToImage
+  }
+  'speridlabs/iris-z/small/text-to-image': {
+    input: InputSperidlabsIrisZSmallTextToImage
+    output: OutputSperidlabsIrisZSmallTextToImage
+  }
+  'speridlabs/iris-z/small/text-to-rgbd': {
+    input: InputSperidlabsIrisZSmallTextToRgbd
+    output: OutputSperidlabsIrisZSmallTextToRgbd
+  }
+  'speridlabs/iris-z/text-to-image': {
+    input: InputSperidlabsIrisZTextToImage
+    output: OutputSperidlabsIrisZTextToImage
+  }
+  'speridlabs/iris-z/text-to-rgbd': {
+    input: InputSperidlabsIrisZTextToRgbd
+    output: OutputSperidlabsIrisZTextToRgbd
+  }
+  'speridlabs/iris360-dev': {
+    input: InputSperidlabsIris360Dev
+    output: OutputSperidlabsIris360Dev
+  }
+  'speridlabs/iris360-dev/fast': {
+    input: InputSperidlabsIris360DevFast
+    output: OutputSperidlabsIris360DevFast
+  }
+  'speridlabs/iris360-pro': {
+    input: InputSperidlabsIris360Pro
+    output: OutputSperidlabsIris360Pro
   }
   'topaz/adjust/image': {
     input: InputTopazAdjustImage
@@ -108581,6 +117592,14 @@ export type FalImageEndpoints = {
 export const falPostEndpointIdEndpointId = {
   'alibaba/qwen-image-3/edit': 'alibaba/qwen-image-3/edit',
   'alibaba/qwen-image-3/text-to-image': 'alibaba/qwen-image-3/text-to-image',
+  'baidu/unlimited-svg': 'baidu/unlimited-svg',
+  'blackforestlabs/flux-3.1/edit-image': 'blackforestlabs/flux-3.1/edit-image',
+  'blackforestlabs/flux-3.1/fast/edit-image':
+    'blackforestlabs/flux-3.1/fast/edit-image',
+  'blackforestlabs/flux-3.1/fast/text-to-image':
+    'blackforestlabs/flux-3.1/fast/text-to-image',
+  'blackforestlabs/flux-3.1/text-to-image':
+    'blackforestlabs/flux-3.1/text-to-image',
   'blackforestlabs/flux-3/edit-image': 'blackforestlabs/flux-3/edit-image',
   'blackforestlabs/flux-3/klein/base/edit-image/lora':
     'blackforestlabs/flux-3/klein/base/edit-image/lora',
@@ -108627,7 +117646,9 @@ export const falPostEndpointIdEndpointId = {
   'bria/increase-resolution': 'bria/increase-resolution',
   'bria/product-dimensions': 'bria/product-dimensions',
   'bria/replace-background': 'bria/replace-background',
+  'bria/rmbg-3': 'bria/rmbg-3',
   'bria/upscale/creative': 'bria/upscale/creative',
+  'bria/upscale/image/exact': 'bria/upscale/image/exact',
   'bytedance/seedream/v5.5/edit': 'bytedance/seedream/v5.5/edit',
   'bytedance/seedream/v5.5/layerize': 'bytedance/seedream/v5.5/layerize',
   'bytedance/seedream/v5.5/text-to-image':
@@ -108644,7 +117665,11 @@ export const falPostEndpointIdEndpointId = {
   'bytedance/seedream/v5/pro/layerize': 'bytedance/seedream/v5/pro/layerize',
   'bytedance/seedream/v5/pro/text-to-image':
     'bytedance/seedream/v5/pro/text-to-image',
+  'bytedance/seedream/v5/pro/us/edit': 'bytedance/seedream/v5/pro/us/edit',
+  'bytedance/seedream/v5/pro/us/text-to-image':
+    'bytedance/seedream/v5/pro/us/text-to-image',
   'clarityai/crystal-upscaler': 'clarityai/crystal-upscaler',
+  'comfy-org/tatami/image-to-material': 'comfy-org/tatami/image-to-material',
   'fal-ai/aura-flow': 'fal-ai/aura-flow',
   'fal-ai/aura-sr': 'fal-ai/aura-sr',
   'fal-ai/bagel': 'fal-ai/bagel',
@@ -109273,6 +118298,16 @@ export const falPostEndpointIdEndpointId = {
   'google/nano-banana-2-lite': 'google/nano-banana-2-lite',
   'google/nano-banana-2.1': 'google/nano-banana-2.1',
   'google/nano-banana-2.1/edit': 'google/nano-banana-2.1/edit',
+  'google/nano-banana-3': 'google/nano-banana-3',
+  'google/nano-banana-3/dense-perception':
+    'google/nano-banana-3/dense-perception',
+  'google/nano-banana-3/edit': 'google/nano-banana-3/edit',
+  'google/nano-banana-3/layer-decomposition':
+    'google/nano-banana-3/layer-decomposition',
+  'google/nano-banana-3/segment': 'google/nano-banana-3/segment',
+  'google/nano-banana-3/svg-layering': 'google/nano-banana-3/svg-layering',
+  'google/nano-banana-3/upsample': 'google/nano-banana-3/upsample',
+  'google/nano-banana-3/video-to-image': 'google/nano-banana-3/video-to-image',
   'google/nano-banana-lite': 'google/nano-banana-lite',
   'google/nano-banana-lite/edit': 'google/nano-banana-lite/edit',
   'google/virtual-try-on': 'google/virtual-try-on',
@@ -109280,6 +118315,9 @@ export const falPostEndpointIdEndpointId = {
   'ideogram/v4': 'ideogram/v4',
   'ideogram/v4.5': 'ideogram/v4.5',
   'ideogram/v4.5/edit': 'ideogram/v4.5/edit',
+  'ideogram/v4.6': 'ideogram/v4.6',
+  'ideogram/v4.6/edit': 'ideogram/v4.6/edit',
+  'ideogram/v4.6/layerize': 'ideogram/v4.6/layerize',
   'ideogram/v4/fast': 'ideogram/v4/fast',
   'ideogram/v4/image-to-image': 'ideogram/v4/image-to-image',
   'ideogram/v4/image-to-image/lora': 'ideogram/v4/image-to-image/lora',
@@ -109297,22 +118335,36 @@ export const falPostEndpointIdEndpointId = {
     'imagineart/imagineart-2.0-edit-preview/image-to-image',
   'imagineart/imagineart-2.0-preview/text-to-image':
     'imagineart/imagineart-2.0-preview/text-to-image',
+  'kandinsky/image-sr/v2': 'kandinsky/image-sr/v2',
+  'kling/v4/image-to-image': 'kling/v4/image-to-image',
+  'kling/v4/long-image': 'kling/v4/long-image',
+  'kling/v4/text-to-image': 'kling/v4/text-to-image',
   'krea/v2/large/text-to-image': 'krea/v2/large/text-to-image',
   'krea/v2/medium/text-to-image': 'krea/v2/medium/text-to-image',
   'krea/v2/medium/turbo/text-to-image': 'krea/v2/medium/turbo/text-to-image',
   'krea/v3/edit': 'krea/v3/edit',
+  'krea/v3/edit/lora': 'krea/v3/edit/lora',
   'krea/v3/realtime': 'krea/v3/realtime',
   'krea/v3/text-to-image': 'krea/v3/text-to-image',
+  'krea/v3/text-to-image/lora': 'krea/v3/text-to-image/lora',
   'luma/agent/uni-1/v1/edit': 'luma/agent/uni-1/v1/edit',
   'luma/agent/uni-1/v1/max': 'luma/agent/uni-1/v1/max',
   'luma/agent/uni-1/v1/max/edit': 'luma/agent/uni-1/v1/max/edit',
   'luma/agent/uni-1/v1/text-to-image': 'luma/agent/uni-1/v1/text-to-image',
+  'meta/muse-image-2': 'meta/muse-image-2',
+  'meta/muse-image-2/edit': 'meta/muse-image-2/edit',
   'meta/muse-image/edit': 'meta/muse-image/edit',
   'meta/muse-image/text-to-image': 'meta/muse-image/text-to-image',
   'microsoft/mai-image-2.5': 'microsoft/mai-image-2.5',
   'microsoft/mai-image-2.5-pro': 'microsoft/mai-image-2.5-pro',
   'microsoft/mai-image-2.5-pro/edit': 'microsoft/mai-image-2.5-pro/edit',
   'microsoft/mai-image-2.5/edit': 'microsoft/mai-image-2.5/edit',
+  'microsoft/mai-image-2.7/edit': 'microsoft/mai-image-2.7/edit',
+  'microsoft/mai-image-2.7/flash/edit': 'microsoft/mai-image-2.7/flash/edit',
+  'microsoft/mai-image-2.7/flash/text-to-image':
+    'microsoft/mai-image-2.7/flash/text-to-image',
+  'microsoft/mai-image-2.7/text-to-image':
+    'microsoft/mai-image-2.7/text-to-image',
   'minimax/h3-image/edit': 'minimax/h3-image/edit',
   'minimax/h3-image/highspeed/edit': 'minimax/h3-image/highspeed/edit',
   'minimax/h3-image/highspeed/text-to-image':
@@ -109334,12 +118386,16 @@ export const falPostEndpointIdEndpointId = {
     'openai/gpt-image-2.6/sunburst/text-to-image',
   'openai/gpt-image-2/edit': 'openai/gpt-image-2/edit',
   'pixelcut/background-removal': 'pixelcut/background-removal',
+  'pixelcut/expand': 'pixelcut/expand',
   'pixelcut/product-photo': 'pixelcut/product-photo',
+  'recraft/remove-background': 'recraft/remove-background',
   'recraft/v4.1/flash/text-to-image': 'recraft/v4.1/flash/text-to-image',
+  'recraft/v4.1/flash/v2/text-to-image': 'recraft/v4.1/flash/v2/text-to-image',
   'recraft/v4/style/pro/text-to-image': 'recraft/v4/style/pro/text-to-image',
   'recraft/v4/style/pro/text-to-vector': 'recraft/v4/style/pro/text-to-vector',
   'recraft/v4/style/text-to-image': 'recraft/v4/style/text-to-image',
   'recraft/v4/style/text-to-vector': 'recraft/v4/style/text-to-vector',
+  'recraft/vectorize/pro': 'recraft/vectorize/pro',
   'reve/2.1/edit': 'reve/2.1/edit',
   'reve/2.1/remix': 'reve/2.1/remix',
   'reve/2.1/text-to-image': 'reve/2.1/text-to-image',
@@ -109360,6 +118416,20 @@ export const falPostEndpointIdEndpointId = {
   'rundiffusion-fal/rundiffusion-photo-flux':
     'rundiffusion-fal/rundiffusion-photo-flux',
   'smoretalk-ai/rembg-enhance': 'smoretalk-ai/rembg-enhance',
+  'speridlabs/iris-z': 'speridlabs/iris-z',
+  'speridlabs/iris-z/depth-to-image': 'speridlabs/iris-z/depth-to-image',
+  'speridlabs/iris-z/small': 'speridlabs/iris-z/small',
+  'speridlabs/iris-z/small/depth-to-image':
+    'speridlabs/iris-z/small/depth-to-image',
+  'speridlabs/iris-z/small/text-to-image':
+    'speridlabs/iris-z/small/text-to-image',
+  'speridlabs/iris-z/small/text-to-rgbd':
+    'speridlabs/iris-z/small/text-to-rgbd',
+  'speridlabs/iris-z/text-to-image': 'speridlabs/iris-z/text-to-image',
+  'speridlabs/iris-z/text-to-rgbd': 'speridlabs/iris-z/text-to-rgbd',
+  'speridlabs/iris360-dev': 'speridlabs/iris360-dev',
+  'speridlabs/iris360-dev/fast': 'speridlabs/iris360-dev/fast',
+  'speridlabs/iris360-pro': 'speridlabs/iris360-pro',
   'topaz/adjust/image': 'topaz/adjust/image',
   'topaz/denoise/image': 'topaz/denoise/image',
   'topaz/restore/image': 'topaz/restore/image',
@@ -109396,6 +118466,11 @@ export type FalPostEndpointIdStatus200 = unknown
 export type FalPostEndpointIdBody =
   | InputAlibabaQwenImage3Edit
   | InputAlibabaQwenImage3TextToImage
+  | InputBaiduUnlimitedSvg
+  | InputBlackforestlabsFlux31EditImage
+  | InputBlackforestlabsFlux31FastEditImage
+  | InputBlackforestlabsFlux31FastTextToImage
+  | InputBlackforestlabsFlux31TextToImage
   | InputBlackforestlabsFlux3EditImage
   | InputBlackforestlabsFlux3KleinBaseEditImageLora
   | InputBlackforestlabsFlux3KleinBaseTextToImageLora
@@ -109433,7 +118508,9 @@ export type FalPostEndpointIdBody =
   | InputBriaIncreaseResolution
   | InputBriaProductDimensions
   | InputBriaReplaceBackground
+  | InputBriaRmbg3
   | InputBriaUpscaleCreative
+  | InputBriaUpscaleImageExact
   | InputBytedanceSeedreamV55Edit
   | InputBytedanceSeedreamV55Layerize
   | InputBytedanceSeedreamV55TextToImage
@@ -109445,7 +118522,10 @@ export type FalPostEndpointIdBody =
   | InputBytedanceSeedreamV5ProEdit
   | InputBytedanceSeedreamV5ProLayerize
   | InputBytedanceSeedreamV5ProTextToImage
+  | InputBytedanceSeedreamV5ProUsEdit
+  | InputBytedanceSeedreamV5ProUsTextToImage
   | InputClarityaiCrystalUpscaler
+  | InputComfyOrgTatamiImageToMaterial
   | InputFalAiAuraFlow
   | InputFalAiAuraSr
   | InputFalAiBagel
@@ -109957,6 +119037,14 @@ export type FalPostEndpointIdBody =
   | InputGoogleNanoBanana2Lite
   | InputGoogleNanoBanana21
   | InputGoogleNanoBanana21Edit
+  | InputGoogleNanoBanana3
+  | InputGoogleNanoBanana3DensePerception
+  | InputGoogleNanoBanana3Edit
+  | InputGoogleNanoBanana3LayerDecomposition
+  | InputGoogleNanoBanana3Segment
+  | InputGoogleNanoBanana3SvgLayering
+  | InputGoogleNanoBanana3Upsample
+  | InputGoogleNanoBanana3VideoToImage
   | InputGoogleNanoBananaLite
   | InputGoogleNanoBananaLiteEdit
   | InputGoogleVirtualTryOn
@@ -109964,6 +119052,9 @@ export type FalPostEndpointIdBody =
   | InputIdeogramV4
   | InputIdeogramV45
   | InputIdeogramV45Edit
+  | InputIdeogramV46
+  | InputIdeogramV46Edit
+  | InputIdeogramV46Layerize
   | InputIdeogramV4Fast
   | InputIdeogramV4ImageToImage
   | InputIdeogramV4ImageToImageLora
@@ -109977,22 +119068,34 @@ export type FalPostEndpointIdBody =
   | InputImagineartImagineart15ProPreviewTextToImage
   | InputImagineartImagineart20EditPreviewImageToImage
   | InputImagineartImagineart20PreviewTextToImage
+  | InputKandinskyImageSrV2
+  | InputKlingV4ImageToImage
+  | InputKlingV4LongImage
+  | InputKlingV4TextToImage
   | InputKreaV2LargeTextToImage
   | InputKreaV2MediumTextToImage
   | InputKreaV2MediumTurboTextToImage
   | InputKreaV3Edit
+  | InputKreaV3EditLora
   | InputKreaV3Realtime
   | InputKreaV3TextToImage
+  | InputKreaV3TextToImageLora
   | InputLumaAgentUni1V1Edit
   | InputLumaAgentUni1V1Max
   | InputLumaAgentUni1V1MaxEdit
   | InputLumaAgentUni1V1TextToImage
+  | InputMetaMuseImage2
+  | InputMetaMuseImage2Edit
   | InputMetaMuseImageEdit
   | InputMetaMuseImageTextToImage
   | InputMicrosoftMaiImage25
   | InputMicrosoftMaiImage25Pro
   | InputMicrosoftMaiImage25ProEdit
   | InputMicrosoftMaiImage25Edit
+  | InputMicrosoftMaiImage27Edit
+  | InputMicrosoftMaiImage27FlashEdit
+  | InputMicrosoftMaiImage27FlashTextToImage
+  | InputMicrosoftMaiImage27TextToImage
   | InputMinimaxH3ImageEdit
   | InputMinimaxH3ImageHighspeedEdit
   | InputMinimaxH3ImageHighspeedTextToImage
@@ -110009,12 +119112,16 @@ export type FalPostEndpointIdBody =
   | InputOpenaiGptImage26SunburstTextToImage
   | InputOpenaiGptImage2Edit
   | InputPixelcutBackgroundRemoval
+  | InputPixelcutExpand
   | InputPixelcutProductPhoto
+  | InputRecraftRemoveBackground
   | InputRecraftV41FlashTextToImage
+  | InputRecraftV41FlashV2TextToImage
   | InputRecraftV4StyleProTextToImage
   | InputRecraftV4StyleProTextToVector
   | InputRecraftV4StyleTextToImage
   | InputRecraftV4StyleTextToVector
+  | InputRecraftVectorizePro
   | InputReve21Edit
   | InputReve21Remix
   | InputReve21TextToImage
@@ -110027,6 +119134,17 @@ export type FalPostEndpointIdBody =
   | InputRundiffusionFalJuggernautFluxProImageToImage
   | InputRundiffusionFalRundiffusionPhotoFlux
   | InputSmoretalkAiRembgEnhance
+  | InputSperidlabsIrisZ
+  | InputSperidlabsIrisZDepthToImage
+  | InputSperidlabsIrisZSmall
+  | InputSperidlabsIrisZSmallDepthToImage
+  | InputSperidlabsIrisZSmallTextToImage
+  | InputSperidlabsIrisZSmallTextToRgbd
+  | InputSperidlabsIrisZTextToImage
+  | InputSperidlabsIrisZTextToRgbd
+  | InputSperidlabsIris360Dev
+  | InputSperidlabsIris360DevFast
+  | InputSperidlabsIris360Pro
   | InputTopazAdjustImage
   | InputTopazDenoiseImage
   | InputTopazRestoreImage
@@ -110063,6 +119181,14 @@ export type FalPostEndpointIdResponse = FalPostEndpointIdStatus200
 export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'alibaba/qwen-image-3/edit': 'alibaba/qwen-image-3/edit',
   'alibaba/qwen-image-3/text-to-image': 'alibaba/qwen-image-3/text-to-image',
+  'baidu/unlimited-svg': 'baidu/unlimited-svg',
+  'blackforestlabs/flux-3.1/edit-image': 'blackforestlabs/flux-3.1/edit-image',
+  'blackforestlabs/flux-3.1/fast/edit-image':
+    'blackforestlabs/flux-3.1/fast/edit-image',
+  'blackforestlabs/flux-3.1/fast/text-to-image':
+    'blackforestlabs/flux-3.1/fast/text-to-image',
+  'blackforestlabs/flux-3.1/text-to-image':
+    'blackforestlabs/flux-3.1/text-to-image',
   'blackforestlabs/flux-3/edit-image': 'blackforestlabs/flux-3/edit-image',
   'blackforestlabs/flux-3/klein/base/edit-image/lora':
     'blackforestlabs/flux-3/klein/base/edit-image/lora',
@@ -110109,7 +119235,9 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'bria/increase-resolution': 'bria/increase-resolution',
   'bria/product-dimensions': 'bria/product-dimensions',
   'bria/replace-background': 'bria/replace-background',
+  'bria/rmbg-3': 'bria/rmbg-3',
   'bria/upscale/creative': 'bria/upscale/creative',
+  'bria/upscale/image/exact': 'bria/upscale/image/exact',
   'bytedance/seedream/v5.5/edit': 'bytedance/seedream/v5.5/edit',
   'bytedance/seedream/v5.5/layerize': 'bytedance/seedream/v5.5/layerize',
   'bytedance/seedream/v5.5/text-to-image':
@@ -110126,7 +119254,11 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'bytedance/seedream/v5/pro/layerize': 'bytedance/seedream/v5/pro/layerize',
   'bytedance/seedream/v5/pro/text-to-image':
     'bytedance/seedream/v5/pro/text-to-image',
+  'bytedance/seedream/v5/pro/us/edit': 'bytedance/seedream/v5/pro/us/edit',
+  'bytedance/seedream/v5/pro/us/text-to-image':
+    'bytedance/seedream/v5/pro/us/text-to-image',
   'clarityai/crystal-upscaler': 'clarityai/crystal-upscaler',
+  'comfy-org/tatami/image-to-material': 'comfy-org/tatami/image-to-material',
   'fal-ai/aura-flow': 'fal-ai/aura-flow',
   'fal-ai/aura-sr': 'fal-ai/aura-sr',
   'fal-ai/bagel': 'fal-ai/bagel',
@@ -110755,6 +119887,16 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'google/nano-banana-2-lite': 'google/nano-banana-2-lite',
   'google/nano-banana-2.1': 'google/nano-banana-2.1',
   'google/nano-banana-2.1/edit': 'google/nano-banana-2.1/edit',
+  'google/nano-banana-3': 'google/nano-banana-3',
+  'google/nano-banana-3/dense-perception':
+    'google/nano-banana-3/dense-perception',
+  'google/nano-banana-3/edit': 'google/nano-banana-3/edit',
+  'google/nano-banana-3/layer-decomposition':
+    'google/nano-banana-3/layer-decomposition',
+  'google/nano-banana-3/segment': 'google/nano-banana-3/segment',
+  'google/nano-banana-3/svg-layering': 'google/nano-banana-3/svg-layering',
+  'google/nano-banana-3/upsample': 'google/nano-banana-3/upsample',
+  'google/nano-banana-3/video-to-image': 'google/nano-banana-3/video-to-image',
   'google/nano-banana-lite': 'google/nano-banana-lite',
   'google/nano-banana-lite/edit': 'google/nano-banana-lite/edit',
   'google/virtual-try-on': 'google/virtual-try-on',
@@ -110762,6 +119904,9 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'ideogram/v4': 'ideogram/v4',
   'ideogram/v4.5': 'ideogram/v4.5',
   'ideogram/v4.5/edit': 'ideogram/v4.5/edit',
+  'ideogram/v4.6': 'ideogram/v4.6',
+  'ideogram/v4.6/edit': 'ideogram/v4.6/edit',
+  'ideogram/v4.6/layerize': 'ideogram/v4.6/layerize',
   'ideogram/v4/fast': 'ideogram/v4/fast',
   'ideogram/v4/image-to-image': 'ideogram/v4/image-to-image',
   'ideogram/v4/image-to-image/lora': 'ideogram/v4/image-to-image/lora',
@@ -110779,22 +119924,36 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
     'imagineart/imagineart-2.0-edit-preview/image-to-image',
   'imagineart/imagineart-2.0-preview/text-to-image':
     'imagineart/imagineart-2.0-preview/text-to-image',
+  'kandinsky/image-sr/v2': 'kandinsky/image-sr/v2',
+  'kling/v4/image-to-image': 'kling/v4/image-to-image',
+  'kling/v4/long-image': 'kling/v4/long-image',
+  'kling/v4/text-to-image': 'kling/v4/text-to-image',
   'krea/v2/large/text-to-image': 'krea/v2/large/text-to-image',
   'krea/v2/medium/text-to-image': 'krea/v2/medium/text-to-image',
   'krea/v2/medium/turbo/text-to-image': 'krea/v2/medium/turbo/text-to-image',
   'krea/v3/edit': 'krea/v3/edit',
+  'krea/v3/edit/lora': 'krea/v3/edit/lora',
   'krea/v3/realtime': 'krea/v3/realtime',
   'krea/v3/text-to-image': 'krea/v3/text-to-image',
+  'krea/v3/text-to-image/lora': 'krea/v3/text-to-image/lora',
   'luma/agent/uni-1/v1/edit': 'luma/agent/uni-1/v1/edit',
   'luma/agent/uni-1/v1/max': 'luma/agent/uni-1/v1/max',
   'luma/agent/uni-1/v1/max/edit': 'luma/agent/uni-1/v1/max/edit',
   'luma/agent/uni-1/v1/text-to-image': 'luma/agent/uni-1/v1/text-to-image',
+  'meta/muse-image-2': 'meta/muse-image-2',
+  'meta/muse-image-2/edit': 'meta/muse-image-2/edit',
   'meta/muse-image/edit': 'meta/muse-image/edit',
   'meta/muse-image/text-to-image': 'meta/muse-image/text-to-image',
   'microsoft/mai-image-2.5': 'microsoft/mai-image-2.5',
   'microsoft/mai-image-2.5-pro': 'microsoft/mai-image-2.5-pro',
   'microsoft/mai-image-2.5-pro/edit': 'microsoft/mai-image-2.5-pro/edit',
   'microsoft/mai-image-2.5/edit': 'microsoft/mai-image-2.5/edit',
+  'microsoft/mai-image-2.7/edit': 'microsoft/mai-image-2.7/edit',
+  'microsoft/mai-image-2.7/flash/edit': 'microsoft/mai-image-2.7/flash/edit',
+  'microsoft/mai-image-2.7/flash/text-to-image':
+    'microsoft/mai-image-2.7/flash/text-to-image',
+  'microsoft/mai-image-2.7/text-to-image':
+    'microsoft/mai-image-2.7/text-to-image',
   'minimax/h3-image/edit': 'minimax/h3-image/edit',
   'minimax/h3-image/highspeed/edit': 'minimax/h3-image/highspeed/edit',
   'minimax/h3-image/highspeed/text-to-image':
@@ -110816,12 +119975,16 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
     'openai/gpt-image-2.6/sunburst/text-to-image',
   'openai/gpt-image-2/edit': 'openai/gpt-image-2/edit',
   'pixelcut/background-removal': 'pixelcut/background-removal',
+  'pixelcut/expand': 'pixelcut/expand',
   'pixelcut/product-photo': 'pixelcut/product-photo',
+  'recraft/remove-background': 'recraft/remove-background',
   'recraft/v4.1/flash/text-to-image': 'recraft/v4.1/flash/text-to-image',
+  'recraft/v4.1/flash/v2/text-to-image': 'recraft/v4.1/flash/v2/text-to-image',
   'recraft/v4/style/pro/text-to-image': 'recraft/v4/style/pro/text-to-image',
   'recraft/v4/style/pro/text-to-vector': 'recraft/v4/style/pro/text-to-vector',
   'recraft/v4/style/text-to-image': 'recraft/v4/style/text-to-image',
   'recraft/v4/style/text-to-vector': 'recraft/v4/style/text-to-vector',
+  'recraft/vectorize/pro': 'recraft/vectorize/pro',
   'reve/2.1/edit': 'reve/2.1/edit',
   'reve/2.1/remix': 'reve/2.1/remix',
   'reve/2.1/text-to-image': 'reve/2.1/text-to-image',
@@ -110842,6 +120005,20 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'rundiffusion-fal/rundiffusion-photo-flux':
     'rundiffusion-fal/rundiffusion-photo-flux',
   'smoretalk-ai/rembg-enhance': 'smoretalk-ai/rembg-enhance',
+  'speridlabs/iris-z': 'speridlabs/iris-z',
+  'speridlabs/iris-z/depth-to-image': 'speridlabs/iris-z/depth-to-image',
+  'speridlabs/iris-z/small': 'speridlabs/iris-z/small',
+  'speridlabs/iris-z/small/depth-to-image':
+    'speridlabs/iris-z/small/depth-to-image',
+  'speridlabs/iris-z/small/text-to-image':
+    'speridlabs/iris-z/small/text-to-image',
+  'speridlabs/iris-z/small/text-to-rgbd':
+    'speridlabs/iris-z/small/text-to-rgbd',
+  'speridlabs/iris-z/text-to-image': 'speridlabs/iris-z/text-to-image',
+  'speridlabs/iris-z/text-to-rgbd': 'speridlabs/iris-z/text-to-rgbd',
+  'speridlabs/iris360-dev': 'speridlabs/iris360-dev',
+  'speridlabs/iris360-dev/fast': 'speridlabs/iris360-dev/fast',
+  'speridlabs/iris360-pro': 'speridlabs/iris360-pro',
   'topaz/adjust/image': 'topaz/adjust/image',
   'topaz/denoise/image': 'topaz/denoise/image',
   'topaz/restore/image': 'topaz/restore/image',
@@ -110877,6 +120054,11 @@ export type FalGetEndpointIdRequestsRequestIdPath = {
 export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputAlibabaQwenImage3Edit
   | OutputAlibabaQwenImage3TextToImage
+  | OutputBaiduUnlimitedSvg
+  | OutputBlackforestlabsFlux31EditImage
+  | OutputBlackforestlabsFlux31FastEditImage
+  | OutputBlackforestlabsFlux31FastTextToImage
+  | OutputBlackforestlabsFlux31TextToImage
   | OutputBlackforestlabsFlux3EditImage
   | OutputBlackforestlabsFlux3KleinBaseEditImageLora
   | OutputBlackforestlabsFlux3KleinBaseTextToImageLora
@@ -110914,7 +120096,9 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputBriaIncreaseResolution
   | OutputBriaProductDimensions
   | OutputBriaReplaceBackground
+  | OutputBriaRmbg3
   | OutputBriaUpscaleCreative
+  | OutputBriaUpscaleImageExact
   | OutputBytedanceSeedreamV55Edit
   | OutputBytedanceSeedreamV55Layerize
   | OutputBytedanceSeedreamV55TextToImage
@@ -110926,7 +120110,10 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputBytedanceSeedreamV5ProEdit
   | OutputBytedanceSeedreamV5ProLayerize
   | OutputBytedanceSeedreamV5ProTextToImage
+  | OutputBytedanceSeedreamV5ProUsEdit
+  | OutputBytedanceSeedreamV5ProUsTextToImage
   | OutputClarityaiCrystalUpscaler
+  | OutputComfyOrgTatamiImageToMaterial
   | OutputFalAiAuraFlow
   | OutputFalAiAuraSr
   | OutputFalAiBagel
@@ -111438,6 +120625,14 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputGoogleNanoBanana2Lite
   | OutputGoogleNanoBanana21
   | OutputGoogleNanoBanana21Edit
+  | OutputGoogleNanoBanana3
+  | OutputGoogleNanoBanana3DensePerception
+  | OutputGoogleNanoBanana3Edit
+  | OutputGoogleNanoBanana3LayerDecomposition
+  | OutputGoogleNanoBanana3Segment
+  | OutputGoogleNanoBanana3SvgLayering
+  | OutputGoogleNanoBanana3Upsample
+  | OutputGoogleNanoBanana3VideoToImage
   | OutputGoogleNanoBananaLite
   | OutputGoogleNanoBananaLiteEdit
   | OutputGoogleVirtualTryOn
@@ -111445,6 +120640,9 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputIdeogramV4
   | OutputIdeogramV45
   | OutputIdeogramV45Edit
+  | OutputIdeogramV46
+  | OutputIdeogramV46Edit
+  | OutputIdeogramV46Layerize
   | OutputIdeogramV4Fast
   | OutputIdeogramV4ImageToImage
   | OutputIdeogramV4ImageToImageLora
@@ -111458,22 +120656,34 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputImagineartImagineart15ProPreviewTextToImage
   | OutputImagineartImagineart20EditPreviewImageToImage
   | OutputImagineartImagineart20PreviewTextToImage
+  | OutputKandinskyImageSrV2
+  | OutputKlingV4ImageToImage
+  | OutputKlingV4LongImage
+  | OutputKlingV4TextToImage
   | OutputKreaV2LargeTextToImage
   | OutputKreaV2MediumTextToImage
   | OutputKreaV2MediumTurboTextToImage
   | OutputKreaV3Edit
+  | OutputKreaV3EditLora
   | OutputKreaV3Realtime
   | OutputKreaV3TextToImage
+  | OutputKreaV3TextToImageLora
   | OutputLumaAgentUni1V1Edit
   | OutputLumaAgentUni1V1Max
   | OutputLumaAgentUni1V1MaxEdit
   | OutputLumaAgentUni1V1TextToImage
+  | OutputMetaMuseImage2
+  | OutputMetaMuseImage2Edit
   | OutputMetaMuseImageEdit
   | OutputMetaMuseImageTextToImage
   | OutputMicrosoftMaiImage25
   | OutputMicrosoftMaiImage25Pro
   | OutputMicrosoftMaiImage25ProEdit
   | OutputMicrosoftMaiImage25Edit
+  | OutputMicrosoftMaiImage27Edit
+  | OutputMicrosoftMaiImage27FlashEdit
+  | OutputMicrosoftMaiImage27FlashTextToImage
+  | OutputMicrosoftMaiImage27TextToImage
   | OutputMinimaxH3ImageEdit
   | OutputMinimaxH3ImageHighspeedEdit
   | OutputMinimaxH3ImageHighspeedTextToImage
@@ -111490,12 +120700,16 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputOpenaiGptImage26SunburstTextToImage
   | OutputOpenaiGptImage2Edit
   | OutputPixelcutBackgroundRemoval
+  | OutputPixelcutExpand
   | OutputPixelcutProductPhoto
+  | OutputRecraftRemoveBackground
   | OutputRecraftV41FlashTextToImage
+  | OutputRecraftV41FlashV2TextToImage
   | OutputRecraftV4StyleProTextToImage
   | OutputRecraftV4StyleProTextToVector
   | OutputRecraftV4StyleTextToImage
   | OutputRecraftV4StyleTextToVector
+  | OutputRecraftVectorizePro
   | OutputReve21Edit
   | OutputReve21Remix
   | OutputReve21TextToImage
@@ -111508,6 +120722,17 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputRundiffusionFalJuggernautFluxProImageToImage
   | OutputRundiffusionFalRundiffusionPhotoFlux
   | OutputSmoretalkAiRembgEnhance
+  | OutputSperidlabsIrisZ
+  | OutputSperidlabsIrisZDepthToImage
+  | OutputSperidlabsIrisZSmall
+  | OutputSperidlabsIrisZSmallDepthToImage
+  | OutputSperidlabsIrisZSmallTextToImage
+  | OutputSperidlabsIrisZSmallTextToRgbd
+  | OutputSperidlabsIrisZTextToImage
+  | OutputSperidlabsIrisZTextToRgbd
+  | OutputSperidlabsIris360Dev
+  | OutputSperidlabsIris360DevFast
+  | OutputSperidlabsIris360Pro
   | OutputTopazAdjustImage
   | OutputTopazDenoiseImage
   | OutputTopazRestoreImage

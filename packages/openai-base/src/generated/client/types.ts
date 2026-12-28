@@ -301,7 +301,9 @@ export type CreateTranscriptionResponseJson = {
    */
   languages?: TranscriptionLanguage[]
   /**
-   * @description The log probabilities of the tokens in the transcription. Only returned with the models `gpt-4o-transcribe` and `gpt-4o-mini-transcribe` if `logprobs` is added to the `include` array.
+   * @description Token log probabilities for the transcription. Returned when `include` contains
+   * `logprobs` with `response_format=json` on `gpt-transcribe` or a supported
+   * legacy transcription model.
    *
    * @type array | undefined
    */
@@ -1048,9 +1050,8 @@ export type ChatCompletionRequestAssistantMessage = {
 }
 
 /**
- * @description Developer-provided instructions that the model should follow, regardless of
- * messages sent by the user. With o1 models and newer, `developer` messages
- * replace the previous `system` messages.
+ * @description Developer-provided instructions that the model should follow, regardless of messages sent by the user.
+ * On current reasoning models, `developer` messages replace `system` messages.
  *
  * @type object
  */
@@ -1093,9 +1094,8 @@ export type ChatCompletionRequestSystemMessageContentPart =
   ChatCompletionRequestMessageContentPartText
 
 /**
- * @description Developer-provided instructions that the model should follow, regardless of
- * messages sent by the user. With o1 models and newer, use `developer` messages
- * for this purpose instead.
+ * @description Developer-provided instructions that the model should follow, regardless of messages sent by the user.
+ * Use `developer` messages for instructions on current reasoning models.
  *
  * @type object
  */
@@ -1387,7 +1387,10 @@ export type ChatCompletionToolChoiceOption =
 
 export const chatModel = {
   'gpt-6-astra': 'gpt-6-astra',
+  'gpt-6.2-astra': 'gpt-6.2-astra',
+  'gpt-6.3-astra': 'gpt-6.3-astra',
   'gpt-6.1-sol': 'gpt-6.1-sol',
+  'gpt-6.2-sol': 'gpt-6.2-sol',
   'gpt-6.1-terra': 'gpt-6.1-terra',
   'gpt-6-sol': 'gpt-6-sol',
   'gpt-6-luna': 'gpt-6-luna',
@@ -1606,7 +1609,7 @@ export type CustomToolChatCompletions = {
 }
 
 /**
- * @example gpt-6-astra
+ * @example gpt-6.3-astra
  */
 export type ModelIdsShared = string | ChatModelKey
 
@@ -1831,7 +1834,8 @@ export type ServiceTierKey = (typeof serviceTier)[keyof typeof serviceTier]
 export type ServiceTier = ServiceTierKey | null
 
 /**
- * @description Not supported with latest reasoning models `o3` and `o4-mini`.
+ * @description Omit `stop` for models that do not support stop sequences, including
+ * `gpt-6.3-astra` and `gpt-6-luna`.
  *
  * Up to 4 sequences where the API will stop generating further tokens. The
  * returned text will not contain the stop sequence.
@@ -2612,6 +2616,29 @@ export type WebSearchApproximateLocation = {
   timezone?: string | null
 } | null
 
+export const searchContentType = {
+  text: 'text',
+  image: 'image',
+} as const
+
+export type SearchContentTypeKey =
+  (typeof searchContentType)[keyof typeof searchContentType]
+
+/**
+ * @description The content types to include in web search results.
+ * @type array
+ */
+export type SearchContentTypes = SearchContentTypeKey[]
+
+/**
+ * @description Image settings applied to web search.
+ * @type object
+ */
+export type WebSearchImageSettingsParam = {
+  max_results?: number | null
+  caption?: boolean | null
+}
+
 export const webSearchToolTypeEnum = {
   web_search: 'web_search',
   web_search_2025_08_26: 'web_search_2025_08_26',
@@ -2664,6 +2691,16 @@ export type WebSearchTool = {
    * @type string | undefined
    */
   search_context_size?: WebSearchToolSearchContextSizeEnumKey
+  /**
+   * @description The content types to include in web search results.
+   * @type array | undefined
+   */
+  search_content_types?: SearchContentTypes
+  /**
+   * @description Image settings applied to web search.
+   * @type object | undefined
+   */
+  image_settings?: WebSearchImageSettingsParam
 }
 
 /**
@@ -3079,17 +3116,22 @@ export type ImageGenTool = {
    */
   complexity?: ImageGenToolComplexityEnumKey
   /**
-   * @description The quality of the generated image. The GPT image models support `low`,
-   * `medium`, and `high`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`,
-   * including their `2026-09-08` snapshots, also support `xhigh` and `max`.
-   * Default: `auto`.
+   * @description Output quality defaults to `auto`. Choose `low`, `medium`, or `high`.
+   * GPT Image 2.6 and 2.5 Sunburst and Flare also support `xhigh` and `max`.
    *
    * @default 'auto'
    * @type string | undefined
    */
   quality?: ImageGenToolQualityEnumKey
   /**
-   * @description The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
+   * @description Use `auto` (default) or a standard size such as `1024x1024`, `1536x1024` or `1024x1536`.
+   * Sunburst and Flare also support custom `WIDTHxHEIGHT` sizes such as `1536x864`.
+   * The deprecated `gpt-image-2` and `gpt-image-2-2026-04-21` models support custom sizes
+   * until their scheduled shutdown on February 10, 2027.
+   * Both edges must be multiples of 16 and at most 3840 pixels. The aspect ratio must be
+   * between 1:3 and 3:1, with 655,360 to 8,294,400 pixels in total. For GPT Image 2.5,
+   * resolutions above `2560x1440` are experimental.
+   *
    * @default auto
    */
   size?: (string & {}) | ImageGenToolSizeKey
@@ -3307,7 +3349,7 @@ export type ContainerAutoParam = {
     | ContainerNetworkPolicyDisabledParam
     | ContainerNetworkPolicyAllowlistParam
   /**
-   * @description An optional list of skills referenced by id or inline data.
+   * @description An optional list of skills referenced by id or inline data. Across all inline skills in this list, decoded ZIP data must total at most 50 MiB and Base64 text must total at most 70,254,592 characters, including line breaks. Skill references do not count toward these limits.
    * @type array | undefined
    */
   skills?: (SkillReferenceParam | InlineSkillParam)[]
@@ -3572,14 +3614,6 @@ export const searchContextSize = {
 export type SearchContextSizeKey =
   (typeof searchContextSize)[keyof typeof searchContextSize]
 
-export const searchContentType = {
-  text: 'text',
-  image: 'image',
-} as const
-
-export type SearchContentTypeKey =
-  (typeof searchContentType)[keyof typeof searchContentType]
-
 export const webSearchPreviewToolTypeEnum = {
   web_search_preview: 'web_search_preview',
   web_search_preview_2025_03_11: 'web_search_preview_2025_03_11',
@@ -3626,7 +3660,7 @@ export type ApplyPatchToolParam = {
  * @description A tool that can be used to generate a response.
  *
  */
-export type Tool =
+export type ReplayTool =
   | FunctionTool
   | FileSearchTool
   | ComputerTool
@@ -3662,7 +3696,7 @@ export type AdditionalToolsItemParam = {
    * @description A list of additional tools made available at this item.
    * @type array
    */
-  tools: Tool[]
+  tools: ReplayTool[]
 }
 
 /**
@@ -4495,83 +4529,6 @@ export type ComputerToolCall = {
   status: ComputerToolCallStatusEnumKey
 }
 
-export type DirectToolCallCaller = {
-  /**
-   * @default 'direct'
-   * @type string
-   */
-  type: 'direct'
-}
-
-export type ProgramToolCallCaller = {
-  /**
-   * @default 'program'
-   * @type string
-   */
-  type: 'program'
-  /**
-   * @description The call ID of the program item that produced this tool call.
-   * @type string
-   */
-  caller_id: string
-}
-
-/**
- * @description The execution context that produced this tool call.
- */
-export type ToolCallCaller = DirectToolCallCaller | ProgramToolCallCaller
-
-/**
- * @description A call to a custom tool created by the model.
- *
- * @type object
- */
-export type CustomToolCall = {
-  /**
-   * @description The type of the custom tool call. Always `custom_tool_call`.
-   *
-   * @type string
-   */
-  type: 'custom_tool_call'
-  /**
-   * @description The unique ID of the custom tool call in the OpenAI platform.
-   *
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description An identifier used to map this custom tool call to a tool call output.
-   *
-   * @type string
-   */
-  call_id: string
-  caller?: ToolCallCaller | null
-  /**
-   * @description The namespace of the custom tool being called.
-   *
-   * @type string | undefined
-   */
-  namespace?: string
-  /**
-   * @description The name of the custom tool being called.
-   *
-   * @type string
-   */
-  name: string
-  /**
-   * @description The input for the custom tool call generated by the model.
-   *
-   * @type string
-   */
-  input: string
-  /**
-   * @description Whether the custom tool call runs asynchronously.
-   *
-   * @type boolean | undefined
-   */
-  async?: boolean
-}
-
 export const promptCacheBreakpointConfigTtlEnum = {
   '30m': '30m',
   '12h': '12h',
@@ -4706,53 +4663,6 @@ export type InputFileContent = {
   detail?: FileInputDetailKey
 }
 
-export type FunctionAndCustomToolCallOutput =
-  | InputTextContent
-  | InputImageContent
-  | InputFileContent
-
-/**
- * @description The output of a custom tool call from your code, being sent back to the model.
- *
- * @type object
- */
-export type CustomToolCallOutput = {
-  /**
-   * @description The type of the custom tool call output. Always `custom_tool_call_output`.
-   *
-   * @type string
-   */
-  type: 'custom_tool_call_output'
-  /**
-   * @description The unique ID of the custom tool call output in the OpenAI platform.
-   *
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description The call ID, used to map this custom tool call output to a custom tool call.
-   *
-   * @type string
-   */
-  call_id: string
-  caller?: ToolCallCallerParam | null
-  /**
-   * @description The output from the custom tool call generated by your code.
-   * Can be a string or an list of output content.
-   *
-   */
-  output: string | FunctionAndCustomToolCallOutput[]
-}
-
-export const detailEnum = {
-  low: 'low',
-  high: 'high',
-  auto: 'auto',
-  original: 'original',
-} as const
-
-export type DetailEnumKey = (typeof detailEnum)[keyof typeof detailEnum]
-
 export type InputContent =
   | InputTextContent
   | InputImageContent
@@ -4790,7 +4700,6 @@ export type EasyInputMessageRoleEnumKey =
  * `assistant` role are presumed to have been generated by the model in previous
  * interactions.
  *
- * @type object
  */
 export type EasyInputMessage = {
   /**
@@ -4801,7 +4710,7 @@ export type EasyInputMessage = {
    */
   role: EasyInputMessageRoleEnumKey
   /**
-   * @description Text, image, or audio input to the model, used to generate a response.
+   * @description Text, image, or file input to the model, used to generate a response.
    * Can also contain previous assistant responses.
    *
    */
@@ -4813,540 +4722,6 @@ export type EasyInputMessage = {
    * @type string | undefined
    */
   type?: 'message'
-}
-
-export const fileDetailEnum = {
-  auto: 'auto',
-  low: 'low',
-  high: 'high',
-} as const
-
-export type FileDetailEnumKey =
-  (typeof fileDetailEnum)[keyof typeof fileDetailEnum]
-
-export type VectorStoreFileAttributes = {
-  [key: string]: string | number | boolean
-} | null
-
-export const fileSearchToolCallStatusEnum = {
-  in_progress: 'in_progress',
-  searching: 'searching',
-  completed: 'completed',
-  incomplete: 'incomplete',
-  failed: 'failed',
-} as const
-
-export type FileSearchToolCallStatusEnumKey =
-  (typeof fileSearchToolCallStatusEnum)[keyof typeof fileSearchToolCallStatusEnum]
-
-/**
- * @description The results of a file search tool call. See the
- * [file search guide](https://developers.openai.com/api/docs/guides/tools-file-search) for more information.
- *
- * @type object
- */
-export type FileSearchToolCall = {
-  /**
-   * @description The unique ID of the file search tool call.
-   *
-   * @type string
-   */
-  id: string
-  /**
-   * @description The type of the file search tool call. Always `file_search_call`.
-   *
-   * @type string
-   */
-  type: 'file_search_call'
-  /**
-   * @description The status of the file search tool call. One of `in_progress`,
-   * `searching`, `incomplete` or `failed`,
-   *
-   * @type string
-   */
-  status: FileSearchToolCallStatusEnumKey
-  /**
-   * @description The queries used to search for files.
-   *
-   * @type array
-   */
-  queries: string[]
-  results?:
-    | {
-        /**
-         * @description The unique ID of the file.
-         *
-         * @type string | undefined
-         */
-        file_id?: string
-        /**
-         * @description The text that was retrieved from the file.
-         *
-         * @type string | undefined
-         */
-        text?: string
-        /**
-         * @description The name of the file.
-         *
-         * @type string | undefined
-         */
-        filename?: string
-        attributes?: VectorStoreFileAttributes
-        /**
-         * @description The relevance score of the file - a value between 0 and 1.
-         *
-         *
-         * Format: `float`
-         * @type number | undefined
-         */
-        score?: number
-      }[]
-    | null
-}
-
-/**
- * @description A text input to the model.
- * @type object
- */
-export type InputTextContentParam = {
-  /**
-   * @description The type of the input item. Always `input_text`.
-   * @default 'input_text'
-   * @type string
-   */
-  type: 'input_text'
-  /**
-   * @description The text input to the model.
-   * @maxLength 10485760
-   * @type string
-   */
-  text: string
-  prompt_cache_breakpoint?: PromptCacheBreakpointParam | null
-}
-
-/**
- * @description An image input to the model. Learn about [image inputs](https://developers.openai.com/api/docs/guides/images-vision)
- * @type object
- */
-export type InputImageContentParamAutoParam = {
-  /**
-   * @description The type of the input item. Always `input_image`.
-   * @default 'input_image'
-   * @type string
-   */
-  type: 'input_image'
-  image_url?: string | null
-  file_id?: string | null
-  detail?: DetailEnumKey | null
-  prompt_cache_breakpoint?: PromptCacheBreakpointParam | null
-}
-
-/**
- * @description A file input to the model.
- * @type object
- */
-export type InputFileContentParam = {
-  /**
-   * @description The type of the input item. Always `input_file`.
-   * @default 'input_file'
-   * @type string
-   */
-  type: 'input_file'
-  file_id?: string | null
-  filename?: string | null
-  file_data?: string | null
-  file_url?: string | null
-  /**
-   * @description The detail level of the file to be sent to the model. Use `auto` to let the system select the detail level; for GPT-5.6 and later models, `auto` uses high-quality rendering, which may increase input token usage. Use `low` for lower-cost rendering, or `high` to render the file at higher quality. Defaults to `auto`.
-   * @type string | undefined
-   */
-  detail?: FileDetailEnumKey
-  prompt_cache_breakpoint?: PromptCacheBreakpointParam | null
-}
-
-/**
- * @description The output of a function tool call.
- * @type object
- */
-export type FunctionCallOutputItemParam = {
-  id?: string | null
-  call_id?: string | null
-  /**
-   * @description The type of the function tool call output. Always `function_call_output`.
-   * @default 'function_call_output'
-   * @type string
-   */
-  type: 'function_call_output'
-  /**
-   * @description Text, image, or file output of the function tool call.
-   */
-  output:
-    | string
-    | (
-        | InputTextContentParam
-        | InputImageContentParamAutoParam
-        | InputFileContentParam
-      )[]
-  name?: string | null
-  namespace?: string | null
-  caller?: ToolCallCallerParam | null
-  status?: FunctionCallItemStatusKey | null
-}
-
-/**
- * @description Commands and limits describing how to run the shell tool call.
- * @type object
- */
-export type FunctionShellActionParam = {
-  /**
-   * @description Ordered shell commands for the execution environment to run.
-   * @type array
-   */
-  commands: string[]
-  timeout_ms?: number | null
-  max_output_length?: number | null
-}
-
-export const functionShellCallItemStatus = {
-  in_progress: 'in_progress',
-  completed: 'completed',
-  incomplete: 'incomplete',
-} as const
-
-export type FunctionShellCallItemStatusKey =
-  (typeof functionShellCallItemStatus)[keyof typeof functionShellCallItemStatus]
-
-/**
- * @description A tool representing a request to execute one or more shell commands.
- * @type object
- */
-export type FunctionShellCallItemParam = {
-  id?: string | null
-  /**
-   * @description The unique ID of the shell tool call generated by the model.
-   * @minLength 1
-   * @maxLength 64
-   * @type string
-   */
-  call_id: string
-  caller?: ToolCallCallerParam | null
-  /**
-   * @description The type of the item. Always `shell_call`.
-   * @default 'shell_call'
-   * @type string
-   */
-  type: 'shell_call'
-  /**
-   * @description The shell commands and limits that describe how to run the tool call.
-   * @type object
-   */
-  action: FunctionShellActionParam
-  status?: FunctionShellCallItemStatusKey | null
-  environment?: (LocalEnvironmentParam | ContainerReferenceParam) | null
-}
-
-/**
- * @description Indicates that the shell call exceeded its configured time limit.
- * @type object
- */
-export type FunctionShellCallOutputTimeoutOutcomeParam = {
-  /**
-   * @description The outcome type. Always `timeout`.
-   * @default 'timeout'
-   * @type string
-   */
-  type: 'timeout'
-}
-
-/**
- * @description Indicates that the shell commands finished and returned an exit code.
- * @type object
- */
-export type FunctionShellCallOutputExitOutcomeParam = {
-  /**
-   * @description The outcome type. Always `exit`.
-   * @default 'exit'
-   * @type string
-   */
-  type: 'exit'
-  /**
-   * @description The exit code returned by the shell process.
-   * @type integer
-   */
-  exit_code: number
-}
-
-/**
- * @description The exit or timeout outcome associated with this shell call.
- */
-export type FunctionShellCallOutputOutcomeParam =
-  | FunctionShellCallOutputTimeoutOutcomeParam
-  | FunctionShellCallOutputExitOutcomeParam
-
-/**
- * @description Captured stdout and stderr for a portion of a shell tool call output.
- * @type object
- */
-export type FunctionShellCallOutputContentParam = {
-  /**
-   * @description Captured stdout output for the shell call.
-   * @maxLength 10485760
-   * @type string
-   */
-  stdout: string
-  /**
-   * @description Captured stderr output for the shell call.
-   * @maxLength 10485760
-   * @type string
-   */
-  stderr: string
-  /**
-   * @description The exit or timeout outcome associated with this shell call.
-   */
-  outcome: FunctionShellCallOutputOutcomeParam
-}
-
-/**
- * @description The streamed output items emitted by a shell tool call.
- * @type object
- */
-export type FunctionShellCallOutputItemParam = {
-  id?: string | null
-  /**
-   * @description The unique ID of the shell tool call generated by the model.
-   * @minLength 1
-   * @maxLength 64
-   * @type string
-   */
-  call_id: string
-  caller?: ToolCallCallerParam | null
-  /**
-   * @description The type of the item. Always `shell_call_output`.
-   * @default 'shell_call_output'
-   * @type string
-   */
-  type: 'shell_call_output'
-  /**
-   * @description Captured chunks of stdout and stderr output, along with their associated outcomes.
-   * @type array
-   */
-  output: FunctionShellCallOutputContentParam[]
-  status?: FunctionShellCallItemStatusKey | null
-  max_output_length?: number | null
-}
-
-export const functionToolCallStatusEnum = {
-  in_progress: 'in_progress',
-  completed: 'completed',
-  incomplete: 'incomplete',
-} as const
-
-export type FunctionToolCallStatusEnumKey =
-  (typeof functionToolCallStatusEnum)[keyof typeof functionToolCallStatusEnum]
-
-/**
- * @description A tool call to run a function. See the
- * [function calling guide](https://developers.openai.com/api/docs/guides/function-calling) for more information.
- *
- * @type object
- */
-export type FunctionToolCall = {
-  /**
-   * @description The unique ID of the function tool call.
-   *
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description The type of the function tool call. Always `function_call`.
-   *
-   * @type string
-   */
-  type: 'function_call'
-  /**
-   * @description The unique ID of the function tool call generated by the model.
-   *
-   * @type string
-   */
-  call_id: string
-  caller?: ToolCallCaller | null
-  /**
-   * @description The namespace of the function to run.
-   *
-   * @type string | undefined
-   */
-  namespace?: string
-  /**
-   * @description The name of the function to run.
-   *
-   * @type string
-   */
-  name: string
-  /**
-   * @description A JSON string of the arguments to pass to the function.
-   *
-   * @type string
-   */
-  arguments: string
-  /**
-   * @description The status of the item. One of `in_progress`, `completed`, or
-   * `incomplete`. Populated when items are returned via API.
-   *
-   * @type string | undefined
-   */
-  status?: FunctionToolCallStatusEnumKey
-  /**
-   * @description Whether the function tool call runs asynchronously.
-   *
-   * @type boolean | undefined
-   */
-  async?: boolean
-}
-
-export type HTTPError = {
-  /**
-   * @default 'http_error'
-   * @type string
-   */
-  type: 'http_error'
-  code: number
-  message: string
-}
-
-export const imageBackground = {
-  transparent: 'transparent',
-  opaque: 'opaque',
-  auto: 'auto',
-} as const
-
-export type ImageBackgroundKey =
-  (typeof imageBackground)[keyof typeof imageBackground]
-
-export const imageGenToolCallModerationDetailsModerationStageEnum = {
-  input: 'input',
-  output: 'output',
-  unknown: 'unknown',
-} as const
-
-export type ImageGenToolCallModerationDetailsModerationStageEnumKey =
-  (typeof imageGenToolCallModerationDetailsModerationStageEnum)[keyof typeof imageGenToolCallModerationDetailsModerationStageEnum]
-
-export type ImageGenToolCallModerationDetails = {
-  /**
-   * @description The stage where moderation blocked the image generation call.
-   * @type string
-   */
-  moderation_stage: ImageGenToolCallModerationDetailsModerationStageEnumKey
-  /**
-   * @description Public moderation categories. New category values may be added over time.
-   * @type array
-   */
-  categories: string[]
-}
-
-export type ImageGenToolCallError = {
-  code: string | null
-  /**
-   * @description The error type.
-   * @type string
-   */
-  type: string
-  /**
-   * @description A description of the error.
-   * @type string
-   */
-  message: string
-  param: string | null
-  /**
-   * @description Public details for a `moderation_blocked` error, when available.
-   * @type object | undefined
-   */
-  moderation_details?: ImageGenToolCallModerationDetails
-}
-
-export const imageOutputFormat = {
-  png: 'png',
-  webp: 'webp',
-  jpeg: 'jpeg',
-  gif: 'gif',
-  svg: 'svg',
-} as const
-
-export type ImageOutputFormatKey =
-  (typeof imageOutputFormat)[keyof typeof imageOutputFormat]
-
-export type SvgUsage = {
-  model: string
-  input_tokens: number
-  output_tokens: number
-  total_tokens: number
-  reasoning_tokens: number
-}
-
-export const imageGenToolCallStatusEnum = {
-  in_progress: 'in_progress',
-  completed: 'completed',
-  generating: 'generating',
-  failed: 'failed',
-} as const
-
-export type ImageGenToolCallStatusEnumKey =
-  (typeof imageGenToolCallStatusEnum)[keyof typeof imageGenToolCallStatusEnum]
-
-export const imageGenToolCallSize = {
-  '1024x1024': '1024x1024',
-  '1024x1536': '1024x1536',
-  '1536x1024': '1536x1024',
-} as const
-
-export type ImageGenToolCallSizeKey =
-  (typeof imageGenToolCallSize)[keyof typeof imageGenToolCallSize]
-
-export const imageGenToolCallQuality = {
-  low: 'low',
-  medium: 'medium',
-  high: 'high',
-  xhigh: 'xhigh',
-  max: 'max',
-  auto: 'auto',
-} as const
-
-export type ImageGenToolCallQualityKey =
-  (typeof imageGenToolCallQuality)[keyof typeof imageGenToolCallQuality]
-
-/**
- * @description An image generation request made by the model.
- * @type object
- */
-export type ImageGenToolCall = {
-  /**
-   * @description The type of the image generation call. Always `image_generation_call`.
-   * @type string
-   */
-  type: 'image_generation_call'
-  /**
-   * @description The unique ID of the image generation call.
-   * @type string
-   */
-  id: string
-  /**
-   * @description The status of the image generation call.
-   * @type string
-   */
-  status: ImageGenToolCallStatusEnumKey
-  result: string | null
-  /**
-   * @description Details of a moderation failure, when available.
-   * @type object | undefined
-   */
-  error?: ImageGenToolCallError
-  size?: ((string & {}) | ImageGenToolCallSizeKey) | null
-  quality?: ImageGenToolCallQualityKey | null
-  action?: ImageGenActionEnumKey | null
-  background?: ImageBackgroundKey | null
-  output_format?: ImageOutputFormatKey | null
-  svg_usage?: SvgUsage
-  revised_prompt?: string | null
 }
 
 export const inputMessageRoleEnum = {
@@ -5372,7 +4747,6 @@ export type InputMessageStatusEnumKey =
  * hierarchy. Instructions given with the `developer` or `system` role take
  * precedence over instructions given with the `user` role.
  *
- * @type object
  */
 export type InputMessage = {
   /**
@@ -5517,6 +4891,86 @@ export type OutputMessage = {
   status: OutputMessageStatusEnumKey
 }
 
+export type VectorStoreFileAttributes = {
+  [key: string]: string | number | boolean
+} | null
+
+export const fileSearchToolCallStatusEnum = {
+  in_progress: 'in_progress',
+  searching: 'searching',
+  completed: 'completed',
+  incomplete: 'incomplete',
+  failed: 'failed',
+} as const
+
+export type FileSearchToolCallStatusEnumKey =
+  (typeof fileSearchToolCallStatusEnum)[keyof typeof fileSearchToolCallStatusEnum]
+
+/**
+ * @description The results of a file search tool call. See the
+ * [file search guide](https://developers.openai.com/api/docs/guides/tools-file-search) for more information.
+ *
+ * @type object
+ */
+export type FileSearchToolCall = {
+  /**
+   * @description The unique ID of the file search tool call.
+   *
+   * @type string
+   */
+  id: string
+  /**
+   * @description The type of the file search tool call. Always `file_search_call`.
+   *
+   * @type string
+   */
+  type: 'file_search_call'
+  /**
+   * @description The status of the file search tool call. One of `in_progress`,
+   * `searching`, `incomplete` or `failed`,
+   *
+   * @type string
+   */
+  status: FileSearchToolCallStatusEnumKey
+  /**
+   * @description The queries used to search for files.
+   *
+   * @type array
+   */
+  queries: string[]
+  results?:
+    | {
+        /**
+         * @description The unique ID of the file.
+         *
+         * @type string | undefined
+         */
+        file_id?: string
+        /**
+         * @description The text that was retrieved from the file.
+         *
+         * @type string | undefined
+         */
+        text?: string
+        /**
+         * @description The name of the file.
+         *
+         * @type string | undefined
+         */
+        filename?: string
+        attributes?: VectorStoreFileAttributes
+        /**
+         * @description The relevance score of the file - a value between 0 and 1.
+         *
+         *
+         * Format: `float`
+         * @type number | undefined
+         */
+        score?: number
+      }[]
+    | null
+}
+
 export const webSearchCallStatus = {
   in_progress: 'in_progress',
   searching: 'searching',
@@ -5623,6 +5077,80 @@ export type WebSearchActionFind = {
   pattern: string
 }
 
+export type WebSearchImageResult = {
+  /**
+   * @description The result type. Always `image_result`.
+   * @default 'image_result'
+   * @type string
+   */
+  type: 'image_result'
+  /**
+   * @description The canonical image URL for the result.
+   *
+   * Format: `uri`
+   * @type string
+   */
+  image_url: string
+  thumbnail_url: string | null
+  /**
+   * @description The source website that published the image.
+   *
+   * Format: `uri`
+   * @type string
+   */
+  source_website_url: string
+  caption: string | null
+  /**
+   * @description Indexed original image width in pixels, when available. May differ from the current asset.
+   * @type integer | undefined
+   */
+  image_width?: number
+  /**
+   * @description Indexed original image height in pixels, when available. May differ from the current asset.
+   * @type integer | undefined
+   */
+  image_height?: number
+  /**
+   * @description Indexed thumbnail width in pixels, when available. May differ from the current asset.
+   * @type integer | undefined
+   */
+  thumbnail_width?: number
+  /**
+   * @description Indexed thumbnail height in pixels, when available. May differ from the current asset.
+   * @type integer | undefined
+   */
+  thumbnail_height?: number
+}
+
+export type WebSearchResult =
+  | {
+      /**
+       * @default 'text_result'
+       * @type string
+       */
+      type: 'text_result'
+      /**
+       * @description The URL of the webpage result.
+       *
+       * Format: `uri`
+       * @type string | undefined
+       */
+      url?: string
+      /**
+       * @description The title of the webpage result.
+       * @type string | undefined
+       */
+      title?: string
+      /**
+       * @description The snippet of the webpage result.
+       * @type string | undefined
+       */
+      snippet?: string
+    }
+  | WebSearchImageResult
+
+export type Results = WebSearchResult[] | null
+
 /**
  * @description The results of a web search tool call. See the
  * [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -5654,6 +5182,208 @@ export type WebSearchToolCall = {
    *
    */
   action: WebSearchActionSearch | WebSearchActionOpenPage | WebSearchActionFind
+  results?: Results
+}
+
+export type DirectToolCallCaller = {
+  /**
+   * @default 'direct'
+   * @type string
+   */
+  type: 'direct'
+}
+
+export type ProgramToolCallCaller = {
+  /**
+   * @default 'program'
+   * @type string
+   */
+  type: 'program'
+  /**
+   * @description The call ID of the program item that produced this tool call.
+   * @type string
+   */
+  caller_id: string
+}
+
+/**
+ * @description The execution context that produced this tool call.
+ */
+export type ToolCallCaller = DirectToolCallCaller | ProgramToolCallCaller
+
+export const functionToolCallStatusEnum = {
+  in_progress: 'in_progress',
+  completed: 'completed',
+  incomplete: 'incomplete',
+} as const
+
+export type FunctionToolCallStatusEnumKey =
+  (typeof functionToolCallStatusEnum)[keyof typeof functionToolCallStatusEnum]
+
+/**
+ * @description A tool call to run a function. See the
+ * [function calling guide](https://developers.openai.com/api/docs/guides/function-calling) for more information.
+ *
+ * @type object
+ */
+export type FunctionToolCall = {
+  /**
+   * @description The unique ID of the function tool call.
+   *
+   * @type string | undefined
+   */
+  id?: string
+  /**
+   * @description The type of the function tool call. Always `function_call`.
+   *
+   * @type string
+   */
+  type: 'function_call'
+  /**
+   * @description The unique ID of the function tool call generated by the model.
+   *
+   * @type string
+   */
+  call_id: string
+  caller?: ToolCallCaller | null
+  /**
+   * @description The namespace of the function to run.
+   *
+   * @type string | undefined
+   */
+  namespace?: string
+  /**
+   * @description The name of the function to run.
+   *
+   * @type string
+   */
+  name: string
+  /**
+   * @description A JSON string of the arguments to pass to the function.
+   *
+   * @type string
+   */
+  arguments: string
+  /**
+   * @description The status of the item. One of `in_progress`, `completed`, or
+   * `incomplete`. Populated when items are returned via API.
+   *
+   * @type string | undefined
+   */
+  status?: FunctionToolCallStatusEnumKey
+  /**
+   * @description Whether the function tool call runs asynchronously.
+   *
+   * @type boolean | undefined
+   */
+  async?: boolean
+}
+
+/**
+ * @description A text input to the model.
+ * @type object
+ */
+export type InputTextContentParam = {
+  /**
+   * @description The type of the input item. Always `input_text`.
+   * @default 'input_text'
+   * @type string
+   */
+  type: 'input_text'
+  /**
+   * @description The text input to the model.
+   * @maxLength 10485760
+   * @type string
+   */
+  text: string
+  prompt_cache_breakpoint?: PromptCacheBreakpointParam | null
+}
+
+export const detailEnum = {
+  low: 'low',
+  high: 'high',
+  auto: 'auto',
+  original: 'original',
+} as const
+
+export type DetailEnumKey = (typeof detailEnum)[keyof typeof detailEnum]
+
+/**
+ * @description An image input to the model. Learn about [image inputs](https://developers.openai.com/api/docs/guides/images-vision)
+ * @type object
+ */
+export type InputImageContentParamAutoParam = {
+  /**
+   * @description The type of the input item. Always `input_image`.
+   * @default 'input_image'
+   * @type string
+   */
+  type: 'input_image'
+  image_url?: string | null
+  file_id?: string | null
+  detail?: DetailEnumKey | null
+  prompt_cache_breakpoint?: PromptCacheBreakpointParam | null
+}
+
+export const fileDetailEnum = {
+  auto: 'auto',
+  low: 'low',
+  high: 'high',
+} as const
+
+export type FileDetailEnumKey =
+  (typeof fileDetailEnum)[keyof typeof fileDetailEnum]
+
+/**
+ * @description A file input to the model.
+ * @type object
+ */
+export type InputFileContentParam = {
+  /**
+   * @description The type of the input item. Always `input_file`.
+   * @default 'input_file'
+   * @type string
+   */
+  type: 'input_file'
+  file_id?: string | null
+  filename?: string | null
+  file_data?: string | null
+  file_url?: string | null
+  /**
+   * @description The detail level of the file to be sent to the model. Use `auto` to let the system select the detail level; for GPT-5.6 and later models, `auto` uses high-quality rendering, which may increase input token usage. Use `low` for lower-cost rendering, or `high` to render the file at higher quality. Defaults to `auto`.
+   * @type string | undefined
+   */
+  detail?: FileDetailEnumKey
+  prompt_cache_breakpoint?: PromptCacheBreakpointParam | null
+}
+
+/**
+ * @description The output of a function tool call.
+ * @type object
+ */
+export type FunctionCallOutputItemParam = {
+  id?: string | null
+  call_id?: string | null
+  /**
+   * @description The type of the function tool call output. Always `function_call_output`.
+   * @default 'function_call_output'
+   * @type string
+   */
+  type: 'function_call_output'
+  /**
+   * @description Text, image, or file output of the function tool call.
+   */
+  output:
+    | string
+    | (
+        | InputTextContentParam
+        | InputImageContentParamAutoParam
+        | InputFileContentParam
+      )[]
+  name?: string | null
+  namespace?: string | null
+  caller?: ToolCallCallerParam | null
+  status?: FunctionCallItemStatusKey | null
 }
 
 export type ToolSearchCallItemParam = {
@@ -5785,80 +5515,6 @@ export type ToolSearchOutputItemParam = {
 }
 
 /**
- * @description JSON Schema response format. Used to generate structured JSON responses.
- * Learn more about [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs).
- *
- * @type object
- */
-export type TextResponseFormatJsonSchema = {
-  /**
-   * @description The type of response format being defined. Always `json_schema`.
-   * @type string
-   */
-  type: 'json_schema'
-  /**
-   * @description A description of what the response format is for, used by the model to
-   * determine how to respond in the format.
-   *
-   * @type string | undefined
-   */
-  description?: string
-  /**
-   * @description The name of the response format. Must be a-z, A-Z, 0-9, or contain
-   * underscores and dashes, with a maximum length of 64.
-   *
-   * @type string
-   */
-  name: string
-  /**
-   * @description The schema for the response format, described as a JSON Schema object.
-   * Learn how to build JSON schemas [here](https://json-schema.org/).
-   *
-   * @type object
-   */
-  schema: ResponseFormatJsonSchemaSchema
-  strict?: boolean | null
-}
-
-/**
- * @description An update to the conversation's response configuration. Supply reasoning,
- * text, or both. Each setting stays in effect until a later update replaces it.
- *
- * @type object
- */
-export type ResponseConfigurationUpdateItemParam = {
-  id?: string | null
-  /**
-   * @description The item type. Always `configuration_update`.
-   * @default 'configuration_update'
-   * @type string
-   */
-  type: 'configuration_update'
-  /**
-   * @description Updates to reasoning configuration. Only effort is supported.
-   * @type object | undefined
-   */
-  reasoning?: {
-    /**
-     * @description The reasoning effort to use for subsequent responses until another
-     * configuration update replaces it.
-     *
-     */
-    effort?: ReasoningEffort
-  }
-  /**
-   * @description The text output configuration for subsequent responses.
-   * @type object | undefined
-   */
-  text?: {
-    /**
-     * @description Use a JSON schema for structured output or text to return to plain text.
-     */
-    format: ResponseFormatText | TextResponseFormatJsonSchema
-  }
-}
-
-/**
  * @description A summary text from the model.
  * @type object
  */
@@ -5944,6 +5600,142 @@ export type ReasoningItem = {
    * @type string | undefined
    */
   status?: ReasoningItemStatusEnumKey
+}
+
+export const imageGenToolCallModerationDetailsModerationStageEnum = {
+  input: 'input',
+  output: 'output',
+  unknown: 'unknown',
+} as const
+
+export type ImageGenToolCallModerationDetailsModerationStageEnumKey =
+  (typeof imageGenToolCallModerationDetailsModerationStageEnum)[keyof typeof imageGenToolCallModerationDetailsModerationStageEnum]
+
+export type ImageGenToolCallModerationDetails = {
+  /**
+   * @description The stage where moderation blocked the image generation call.
+   * @type string
+   */
+  moderation_stage: ImageGenToolCallModerationDetailsModerationStageEnumKey
+  /**
+   * @description Public moderation categories. New category values may be added over time.
+   * @type array
+   */
+  categories: string[]
+}
+
+export type ImageGenToolCallError = {
+  code: string | null
+  /**
+   * @description The error type.
+   * @type string
+   */
+  type: string
+  /**
+   * @description A description of the error.
+   * @type string
+   */
+  message: string
+  param: string | null
+  /**
+   * @description Public details for a `moderation_blocked` error, when available.
+   * @type object | undefined
+   */
+  moderation_details?: ImageGenToolCallModerationDetails
+}
+
+export const imageBackground = {
+  transparent: 'transparent',
+  opaque: 'opaque',
+  auto: 'auto',
+} as const
+
+export type ImageBackgroundKey =
+  (typeof imageBackground)[keyof typeof imageBackground]
+
+export const imageOutputFormat = {
+  png: 'png',
+  webp: 'webp',
+  jpeg: 'jpeg',
+  gif: 'gif',
+  svg: 'svg',
+} as const
+
+export type ImageOutputFormatKey =
+  (typeof imageOutputFormat)[keyof typeof imageOutputFormat]
+
+export type SvgUsage = {
+  model: string
+  input_tokens: number
+  output_tokens: number
+  total_tokens: number
+  reasoning_tokens: number
+}
+
+export const imageGenToolCallStatusEnum = {
+  in_progress: 'in_progress',
+  completed: 'completed',
+  generating: 'generating',
+  failed: 'failed',
+} as const
+
+export type ImageGenToolCallStatusEnumKey =
+  (typeof imageGenToolCallStatusEnum)[keyof typeof imageGenToolCallStatusEnum]
+
+export const imageGenToolCallSize = {
+  '1024x1024': '1024x1024',
+  '1024x1536': '1024x1536',
+  '1536x1024': '1536x1024',
+} as const
+
+export type ImageGenToolCallSizeKey =
+  (typeof imageGenToolCallSize)[keyof typeof imageGenToolCallSize]
+
+export const imageGenToolCallQuality = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  xhigh: 'xhigh',
+  max: 'max',
+  auto: 'auto',
+} as const
+
+export type ImageGenToolCallQualityKey =
+  (typeof imageGenToolCallQuality)[keyof typeof imageGenToolCallQuality]
+
+/**
+ * @description An image generation request made by the model.
+ * @type object
+ */
+export type ImageGenToolCall = {
+  /**
+   * @description The type of the image generation call. Always `image_generation_call`.
+   * @type string
+   */
+  type: 'image_generation_call'
+  /**
+   * @description The unique ID of the image generation call.
+   * @type string
+   */
+  id: string
+  /**
+   * @description The status of the image generation call.
+   * @type string
+   */
+  status: ImageGenToolCallStatusEnumKey
+  result: string | null
+  /**
+   * @description Details of a moderation failure, when available.
+   * @type object | undefined
+   */
+  error?: ImageGenToolCallError
+  size?: ((string & {}) | ImageGenToolCallSizeKey) | null
+  quality?: ImageGenToolCallQualityKey | null
+  action?: ImageGenActionEnumKey | null
+  background?: ImageBackgroundKey | null
+  output_format?: ImageOutputFormatKey | null
+  svg_usage?: SvgUsage
+  revised_prompt?: string | null
 }
 
 /**
@@ -6054,6 +5846,148 @@ export type LocalShellToolCallOutput = {
    */
   output: string
   status?: LocalShellToolCallOutputStatusKey | null
+}
+
+/**
+ * @description Commands and limits describing how to run the shell tool call.
+ * @type object
+ */
+export type FunctionShellActionParam = {
+  /**
+   * @description Ordered shell commands for the execution environment to run.
+   * @type array
+   */
+  commands: string[]
+  timeout_ms?: number | null
+  max_output_length?: number | null
+}
+
+export const functionShellCallItemStatus = {
+  in_progress: 'in_progress',
+  completed: 'completed',
+  incomplete: 'incomplete',
+} as const
+
+export type FunctionShellCallItemStatusKey =
+  (typeof functionShellCallItemStatus)[keyof typeof functionShellCallItemStatus]
+
+/**
+ * @description A tool representing a request to execute one or more shell commands.
+ * @type object
+ */
+export type FunctionShellCallItemParam = {
+  id?: string | null
+  /**
+   * @description The unique ID of the shell tool call generated by the model.
+   * @minLength 1
+   * @maxLength 64
+   * @type string
+   */
+  call_id: string
+  caller?: ToolCallCallerParam | null
+  /**
+   * @description The type of the item. Always `shell_call`.
+   * @default 'shell_call'
+   * @type string
+   */
+  type: 'shell_call'
+  /**
+   * @description The shell commands and limits that describe how to run the tool call.
+   * @type object
+   */
+  action: FunctionShellActionParam
+  status?: FunctionShellCallItemStatusKey | null
+  environment?: (LocalEnvironmentParam | ContainerReferenceParam) | null
+}
+
+/**
+ * @description Indicates that the shell call exceeded its configured time limit.
+ * @type object
+ */
+export type FunctionShellCallOutputTimeoutOutcomeParam = {
+  /**
+   * @description The outcome type. Always `timeout`.
+   * @default 'timeout'
+   * @type string
+   */
+  type: 'timeout'
+}
+
+/**
+ * @description Indicates that the shell commands finished and returned an exit code.
+ * @type object
+ */
+export type FunctionShellCallOutputExitOutcomeParam = {
+  /**
+   * @description The outcome type. Always `exit`.
+   * @default 'exit'
+   * @type string
+   */
+  type: 'exit'
+  /**
+   * @description The exit code returned by the shell process.
+   * @type integer
+   */
+  exit_code: number
+}
+
+/**
+ * @description The exit or timeout outcome associated with this shell call.
+ */
+export type FunctionShellCallOutputOutcomeParam =
+  | FunctionShellCallOutputTimeoutOutcomeParam
+  | FunctionShellCallOutputExitOutcomeParam
+
+/**
+ * @description Captured stdout and stderr for a portion of a shell tool call output.
+ * @type object
+ */
+export type FunctionShellCallOutputContentParam = {
+  /**
+   * @description Captured stdout output for the shell call.
+   * @maxLength 10485760
+   * @type string
+   */
+  stdout: string
+  /**
+   * @description Captured stderr output for the shell call.
+   * @maxLength 10485760
+   * @type string
+   */
+  stderr: string
+  /**
+   * @description The exit or timeout outcome associated with this shell call.
+   */
+  outcome: FunctionShellCallOutputOutcomeParam
+}
+
+/**
+ * @description The streamed output items emitted by a shell tool call.
+ * @type object
+ */
+export type FunctionShellCallOutputItemParam = {
+  id?: string | null
+  /**
+   * @description The unique ID of the shell tool call generated by the model.
+   * @minLength 1
+   * @maxLength 64
+   * @type string
+   */
+  call_id: string
+  caller?: ToolCallCallerParam | null
+  /**
+   * @description The type of the item. Always `shell_call_output`.
+   * @default 'shell_call_output'
+   * @type string
+   */
+  type: 'shell_call_output'
+  /**
+   * @description Captured chunks of stdout and stderr output, along with their associated outcomes.
+   * @type array
+   */
+  output: FunctionShellCallOutputContentParam[]
+  status?: FunctionShellCallItemStatusKey | null
+  max_output_length?: number | null
 }
 
 /**
@@ -6196,6 +6130,16 @@ export type MCPToolExecutionError = {
   content: unknown
 }
 
+export type HTTPError = {
+  /**
+   * @default 'http_error'
+   * @type string
+   */
+  type: 'http_error'
+  code: number
+  message: string
+}
+
 export type MCPToolCallError =
   | MCPProtocolError
   | MCPToolExecutionError
@@ -6262,39 +6206,160 @@ export type MCPToolCall = {
   approval_request_id?: string | null
 }
 
+export type ReturnedInputAudioFormat = {
+  /**
+   * @description The source encoding, such as audio/pcm or audio/wav.
+   * @type string
+   */
+  type: string
+  /**
+   * @description The source sample rate in Hz for raw audio.
+   * @type integer | undefined
+   */
+  sample_rate?: number
+}
+
 /**
- * @description Content item used to generate a response.
- *
+ * @description Each recording has exactly one uploaded file ID or base64 data URL. Submit tool audio when creating a response over HTTP or WebSocket (`response.create`), counting input tokens, or compacting. `response.steer` and direct Conversations writes do not support tool audio.
  */
-export type Item =
-  | InputMessage
-  | OutputMessage
-  | FileSearchToolCall
-  | ComputerToolCall
-  | ComputerCallOutputItemParam
-  | WebSearchToolCall
-  | FunctionToolCall
-  | FunctionCallOutputItemParam
-  | ToolSearchCallItemParam
-  | ToolSearchOutputItemParam
-  | AdditionalToolsItemParam
-  | ResponseConfigurationUpdateItemParam
-  | ReasoningItem
-  | CompactionSummaryItemParam
-  | ImageGenToolCall
-  | CodeInterpreterToolCall
-  | LocalShellToolCall
-  | LocalShellToolCallOutput
-  | FunctionShellCallItemParam
-  | FunctionShellCallOutputItemParam
-  | ApplyPatchToolCallItemParam
-  | ApplyPatchToolCallOutputItemParam
-  | MCPListTools
-  | MCPApprovalRequest
-  | MCPApprovalResponse
-  | MCPToolCall
-  | CustomToolCallOutput
-  | CustomToolCall
+export type ToolAudioContent = (
+  | {
+      /**
+       * @description The ID of the uploaded audio file.
+       * @type string
+       */
+      file_id: string
+    }
+  | {
+      /**
+       * @description The base64-encoded audio data URL.
+       *
+       * Format: `uri`
+       * @type string
+       */
+      audio_url: string
+    }
+) & {
+  /**
+   * @description The type of the input item. Always `input_audio`.
+   * @default 'input_audio'
+   * @type string
+   */
+  type: 'input_audio'
+  /**
+   * @description The base64-encoded audio data URL.
+   *
+   * Format: `uri`
+   * @type string | undefined
+   */
+  audio_url?: string
+  /**
+   * @description The ID of the uploaded audio file.
+   * @type string | undefined
+   */
+  file_id?: string
+  format?: ReturnedInputAudioFormat
+  prompt_cache_breakpoint?: PromptCacheBreakpointParam | null
+}
+
+export type FunctionAndCustomToolCallOutput =
+  | InputTextContent
+  | InputImageContent
+  | InputFileContent
+  | (ToolAudioContent & {
+      type: 'input_audio'
+    })
+
+/**
+ * @description The output of a custom tool call from your code, being sent back to the model.
+ *
+ * @type object
+ */
+export type CustomToolCallOutput = {
+  /**
+   * @description The type of the custom tool call output. Always `custom_tool_call_output`.
+   *
+   * @type string
+   */
+  type: 'custom_tool_call_output'
+  /**
+   * @description The unique ID of the custom tool call output in the OpenAI platform.
+   *
+   * @type string | undefined
+   */
+  id?: string
+  /**
+   * @description The call ID, used to map this custom tool call output to a custom tool call.
+   *
+   * @type string
+   */
+  call_id: string
+  caller?: ToolCallCallerParam | null
+  /**
+   * @description The output from the custom tool call generated by your code.
+   * Can be a string or a list of text, image, file, or audio parts.
+   * Each audio part contains exactly one file ID or base64 data URL.
+   * Submit audio when creating a response over HTTP or WebSocket, counting input
+   * tokens, or compacting. Steering and direct Conversations writes do not support tool audio.
+   *
+   */
+  output: string | FunctionAndCustomToolCallOutput[]
+}
+
+export type ToolOutputWithAudio = {
+  output: []
+}
+
+/**
+ * @description A call to a custom tool created by the model.
+ *
+ * @type object
+ */
+export type CustomToolCall = {
+  /**
+   * @description The type of the custom tool call. Always `custom_tool_call`.
+   *
+   * @type string
+   */
+  type: 'custom_tool_call'
+  /**
+   * @description The unique ID of the custom tool call in the OpenAI platform.
+   *
+   * @type string | undefined
+   */
+  id?: string
+  /**
+   * @description An identifier used to map this custom tool call to a tool call output.
+   *
+   * @type string
+   */
+  call_id: string
+  caller?: ToolCallCaller | null
+  /**
+   * @description The namespace of the custom tool being called.
+   *
+   * @type string | undefined
+   */
+  namespace?: string
+  /**
+   * @description The name of the custom tool being called.
+   *
+   * @type string
+   */
+  name: string
+  /**
+   * @description The input for the custom tool call generated by the model.
+   *
+   * @type string
+   */
+  input: string
+  /**
+   * @description Whether the custom tool call runs asynchronously.
+   *
+   * @type boolean | undefined
+   */
+  async?: boolean
+}
 
 /**
  * @description An internal identifier for an item to reference.
@@ -6384,9 +6449,35 @@ export type ProgramOutputItemParam = {
   status: ProgramOutputItemStatusKey
 }
 
-export type InputItem =
+export type ConversationInputItem =
   | EasyInputMessage
-  | Item
+  | InputMessage
+  | OutputMessage
+  | FileSearchToolCall
+  | ComputerToolCall
+  | ComputerCallOutputItemParam
+  | WebSearchToolCall
+  | FunctionToolCall
+  | FunctionCallOutputItemParam
+  | ToolSearchCallItemParam
+  | ToolSearchOutputItemParam
+  | AdditionalToolsItemParam
+  | ReasoningItem
+  | CompactionSummaryItemParam
+  | ImageGenToolCall
+  | CodeInterpreterToolCall
+  | LocalShellToolCall
+  | LocalShellToolCallOutput
+  | FunctionShellCallItemParam
+  | FunctionShellCallOutputItemParam
+  | ApplyPatchToolCallItemParam
+  | ApplyPatchToolCallOutputItemParam
+  | MCPListTools
+  | MCPApprovalRequest
+  | MCPApprovalResponse
+  | MCPToolCall
+  | CustomToolCallOutput
+  | CustomToolCall
   | CompactionTriggerItemParam
   | (ItemReferenceParam & {
       type: 'ItemReferenceParam'
@@ -6428,7 +6519,7 @@ export type AdditionalTools = {
    * @description The additional tool definitions made available at this item.
    * @type array
    */
-  tools: Tool[]
+  tools: ReplayTool[]
 }
 
 export const applyPatchCallOutputStatus = {
@@ -6587,6 +6678,15 @@ export type ApplyPatchToolCallOutput = {
   created_by?: string
 }
 
+export type ClockToolParam = {
+  /**
+   * @description The tool type. Always `clock`.
+   * @default 'clock'
+   * @type string
+   */
+  type: 'clock'
+}
+
 /**
  * @description A compaction item generated by the [`v1/responses/compact` API](https://developers.openai.com/api/reference/resources/responses/methods/compact).
  * @type object
@@ -6726,6 +6826,199 @@ export type ComputerToolCallOutputResource = ComputerToolCallOutput & {
    */
   id: string
 }
+
+export const videoExecution = {
+  client: 'client',
+  server: 'server',
+} as const
+
+export type VideoExecutionKey =
+  (typeof videoExecution)[keyof typeof videoExecution]
+
+/**
+ * @description Reads metadata, frames, and audio from video references in user messages. Supply this tool once. Set `execution` on the tool and each new reference to the same value. With `server`, supply a Files API `file_id` on the reference. The service performs reads and includes calls and their outputs in the response. With `client`, supply a local `video_id` and fulfill the returned calls.
+ * Hosted reads require unrestricted processing and cannot be combined with tools that require a client handoff. In the beta Responses API, hosted reads also cannot be combined with `multi_agent.enabled: true`. Both modes support response creation and compaction. Neither mode supports Conversations, signed assistant history, or input token counting. Background requests require `store: false` and inline history without `previous_response_id`.
+ * For client reads with `store: true`, send the matching tool outputs with `previous_response_id` set to the response that requested them. With stateless HTTP, replay prior input and response items in order before appending the tool outputs. For hosted replay, include the original video reference and completed calls with their matching results in order. On a WebSocket connection, use `previous_response_id` on that same connection to continue an unstored response.
+ * The combined inline image and audio data in `input`, including data URL prefixes and encoded bytes, must be less than 512 MiB per request.
+ * @type object
+ */
+export type ResponseVideoReadTool = {
+  /**
+   * @description The tool type. Always `video_read`.
+   * @default 'video_read'
+   * @type string
+   */
+  type: 'video_read'
+  /**
+   * @description Where to read the video source.
+   * @type string
+   */
+  execution: VideoExecutionKey
+}
+
+/**
+ * @description A tool that can be used to generate a response.
+ *
+ */
+export type ConfigurationToolDefinition =
+  | FunctionToolParam
+  | FileSearchTool
+  | ComputerTool
+  | ComputerUsePreviewTool
+  | WebSearchTool
+  | MCPTool
+  | CodeInterpreterTool
+  | ClockToolParam
+  | ProgrammaticToolCallingParam
+  | ImageGenTool
+  | FunctionShellToolParam
+  | CustomToolParam
+  | NamespaceToolParam
+  | ToolSearchToolParam
+  | WebSearchPreviewTool
+  | ApplyPatchToolParam
+  | ResponseVideoReadTool
+
+export type ToolDefinitionEntryParam = {
+  /**
+   * @description A tool that can be used to generate a response.
+   *
+   */
+  definition: ConfigurationToolDefinition
+}
+
+export type FunctionToolRefParam = {
+  /**
+   * @default 'function'
+   * @type string
+   */
+  type: 'function'
+  /**
+   * @minLength 1
+   * @type string
+   */
+  name: string
+  /**
+   * @minLength 1
+   * @type string | undefined
+   */
+  namespace?: string
+}
+
+export type CustomToolRefParam = {
+  /**
+   * @default 'custom'
+   * @type string
+   */
+  type: 'custom'
+  /**
+   * @minLength 1
+   * @type string
+   */
+  name: string
+  /**
+   * @minLength 1
+   * @type string | undefined
+   */
+  namespace?: string
+}
+
+export type NamespaceToolRefParam = {
+  /**
+   * @default 'namespace'
+   * @type string
+   */
+  type: 'namespace'
+  /**
+   * @minLength 1
+   * @type string
+   */
+  name: string
+}
+
+export type McpToolRefParam = {
+  /**
+   * @default 'mcp'
+   * @type string
+   */
+  type: 'mcp'
+  /**
+   * @maxLength 128
+   * @pattern ^[A-Za-z][A-Za-z0-9_-]*$
+   * @type string
+   */
+  server_label: string
+  /**
+   * @description The MCP method name. Omit it to select the entire server.
+   * @minLength 1
+   * @type string | undefined
+   */
+  name?: string
+}
+
+export const hostedToolRefParamTypeEnum = {
+  code_interpreter: 'code_interpreter',
+  programmatic_tool_calling: 'programmatic_tool_calling',
+  clock: 'clock',
+  tool_search: 'tool_search',
+  file_search: 'file_search',
+  web_search: 'web_search',
+  web_search_preview: 'web_search_preview',
+  web_search_preview_2025_03_11: 'web_search_preview_2025_03_11',
+  web_search_2025_08_26: 'web_search_2025_08_26',
+  image_generation: 'image_generation',
+  computer: 'computer',
+  computer_use_preview: 'computer_use_preview',
+  shell: 'shell',
+  apply_patch: 'apply_patch',
+} as const
+
+export type HostedToolRefParamTypeEnumKey =
+  (typeof hostedToolRefParamTypeEnum)[keyof typeof hostedToolRefParamTypeEnum]
+
+export type HostedToolRefParam = {
+  type: HostedToolRefParamTypeEnumKey
+}
+
+export type ConfigurationToolRef =
+  | FunctionToolRefParam
+  | CustomToolRefParam
+  | NamespaceToolRefParam
+  | McpToolRefParam
+  | HostedToolRefParam
+
+export type ToolReferenceEntryParam = {
+  reference: ConfigurationToolRef
+}
+
+export type ConfigurationToolEntry =
+  | ToolDefinitionEntryParam
+  | ToolReferenceEntryParam
+
+export type ReplaceToolUpdateParam = {
+  /**
+   * @description Replace the active tools with these entries. An empty array clears all tools.
+   * @type array
+   */
+  replace: ConfigurationToolEntry[]
+}
+
+export type IncrementalToolUpdateParam = {
+  /**
+   * @description Add or update tool definitions, or restore tools by reference.
+   * @type array | undefined
+   */
+  add?: ConfigurationToolEntry[]
+  /**
+   * @description Disable the tools selected by these references.
+   * @type array | undefined
+   */
+  remove?: ConfigurationToolRef[]
+}
+
+export type ConfigurationToolUpdate =
+  | ReplaceToolUpdateParam
+  | IncrementalToolUpdateParam
 
 /**
  * @description Represents a container created with /v1/containers.
@@ -6913,7 +7206,10 @@ export type FunctionToolCallOutput = {
   caller?: ToolCallCallerParam | null
   /**
    * @description The output from the function call generated by your code.
-   * Can be a string or an list of output content.
+   * Can be a string or a list of text, image, file, or audio parts.
+   * Each audio part contains exactly one file ID or base64 data URL.
+   * Submit audio when creating a response over HTTP or WebSocket, counting input
+   * tokens, or compacting. Steering and direct Conversations writes do not support tool audio.
    *
    */
   output: string | FunctionAndCustomToolCallOutput[]
@@ -7014,7 +7310,7 @@ export type ToolSearchOutput = {
    * @description The loaded tool definitions returned by tool search.
    * @type array
    */
-  tools: Tool[]
+  tools: ReplayTool[]
   /**
    * @description The status of the tool search output item that was recorded.
    * @type string
@@ -7027,9 +7323,57 @@ export type ToolSearchOutput = {
   created_by?: string
 }
 
+export type PersistentReasoning = {
+  deadline: '24h'
+}
+
+export type ExperimentalReasoning = {
+  /**
+   * @description The active deadline setting is `"24h"`. The latest `reasoning_deadline` item in the conversation gives the exact UTC cutoff.
+   * @type object
+   */
+  persistent: PersistentReasoning
+}
+
+/**
+ * @description JSON Schema response format. Used to generate structured JSON responses.
+ * Learn more about [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs).
+ *
+ * @type object
+ */
+export type TextResponseFormatJsonSchema = {
+  /**
+   * @description The type of response format being defined. Always `json_schema`.
+   * @type string
+   */
+  type: 'json_schema'
+  /**
+   * @description A description of what the response format is for, used by the model to
+   * determine how to respond in the format.
+   *
+   * @type string | undefined
+   */
+  description?: string
+  /**
+   * @description The name of the response format. Must be a-z, A-Z, 0-9, or contain
+   * underscores and dashes, with a maximum length of 64.
+   *
+   * @type string
+   */
+  name: string
+  /**
+   * @description The schema for the response format, described as a JSON Schema object.
+   * Learn how to build JSON schemas [here](https://json-schema.org/).
+   *
+   * @type object
+   */
+  schema: ResponseFormatJsonSchemaSchema
+  strict?: boolean | null
+}
+
 /**
  * @description A configuration update for subsequent responses. Each setting stays in effect
- * until a later update replaces that setting.
+ * until a later update changes it.
  *
  * @type object
  */
@@ -7051,6 +7395,7 @@ export type ResponseConfigurationUpdate = {
    * @type object | undefined
    */
   reasoning?: {
+    experimental?: ExperimentalReasoning
     /**
      * @description The reasoning effort used for subsequent responses until another
      * configuration update replaces it.
@@ -7068,6 +7413,10 @@ export type ResponseConfigurationUpdate = {
      */
     format: ResponseFormatText | TextResponseFormatJsonSchema
   }
+  /**
+   * @description The tool changes made by this update.
+   */
+  tools?: ConfigurationToolUpdate
 }
 
 export type Program = {
@@ -7407,6 +7756,67 @@ export type Embedding = {
   object: 'embedding'
 }
 
+/**
+ * @description Set `store` to `true` to save this JSON edit for use with `previous_request_id`.
+ *
+ * When stored edits are enabled, the API saves eligible first edits on `gpt-image-2.6-sunburst` and edits with `previous_request_id` by default. Set `store` to `false` to skip saving this edit. Request IDs in a sequence expire 30 days after the first saved edit.
+ *
+ * If Zero Data Retention (ZDR) applies to your organization or project, the API ignores `store` and does not save the edit.
+ * @type boolean
+ */
+export type ImageEditStore = boolean
+
+export const imageModeration = {
+  auto: 'auto',
+  low: 'low',
+} as const
+
+export type ImageModerationKey =
+  (typeof imageModeration)[keyof typeof imageModeration]
+
+/**
+ * @description Reference an input image by either URL or uploaded file ID.
+ * Provide exactly one of `image_url` or `file_id`.
+ *
+ */
+export type ImageRefParam = (
+  | {
+      /**
+       * @description A fully qualified URL or base64-encoded data URL.
+       *
+       * Format: `uri`
+       * @maxLength 20971520
+       * @example https://example.com/source-image.png
+       * @type string
+       */
+      image_url: string
+    }
+  | {
+      /**
+       * @description The File API ID of an uploaded image to use as input.
+       * @example file-abc123
+       * @type string
+       */
+      file_id: string
+    }
+) & {
+  /**
+   * @description A fully qualified URL or base64-encoded data URL.
+   *
+   * Format: `uri`
+   * @maxLength 20971520
+   * @example https://example.com/source-image.png
+   * @type string | undefined
+   */
+  image_url?: string
+  /**
+   * @description The File API ID of an uploaded image to use as input.
+   * @example file-abc123
+   * @type string | undefined
+   */
+  file_id?: string
+}
+
 export const imagesApiOutputFormat = {
   png: 'png',
   webp: 'webp',
@@ -7427,6 +7837,13 @@ export const complexity = {
 } as const
 
 export type ComplexityKey = (typeof complexity)[keyof typeof complexity]
+
+/**
+ * @description To help preserve details, send the latest image and its edit state unchanged. Put that image first.
+ * @maxLength 33555456
+ * @type string
+ */
+export type EncryptedEditState = string
 
 /**
  * @description Number of frames for GIF output. Accepts integers from 2 through 16. Defaults to 9 when omitted. Only supported with output_format=gif. The requested size must satisfy the selected model's GIF size limits. GIF output does not support streaming, partial images, masks, or custom output compression. Requires access to the GIF preview for the selected model.
@@ -7452,6 +7869,21 @@ export type FrameDurationMs = number | null
 export type Markup = Blob
 
 /**
+ * @description To continue a stored edit in the same project, use the value of its `x-request-id` response header. Send a new `prompt` in a JSON request. Omit `images` to reuse the stored images.
+ * Your organization must have access to stored edits. If Zero Data Retention (ZDR) applies to your organization or project, the API ignores `previous_request_id` and requires `images`.
+ * @minLength 1
+ * @maxLength 128
+ * @type string
+ */
+export type PreviousRequestId = string
+
+/**
+ * @description Eligible generations and edits can return encrypted edit state. To continue editing, send the image and its edit state unchanged to `POST /v1/images/edits`.
+ * @type string
+ */
+export type PropertiesEncryptedEditState = string
+
+/**
  * @description Represents the content or the URL of an image generated by the OpenAI API.
  * @type object
  */
@@ -7461,6 +7893,11 @@ export type Image = {
    * @type string | undefined
    */
   b64_json?: string
+  /**
+   * @description Eligible generations and edits can return encrypted edit state. To continue editing, send the image and its edit state unchanged to `POST /v1/images/edits`.
+   * @type string | undefined
+   */
+  encrypted_edit_state?: PropertiesEncryptedEditState
   /**
    * @description The URL of the generated image when `response_format` is set to `url` for models that support that parameter. Unsupported for GPT image models.
    *
@@ -7540,6 +7977,12 @@ export type ImageGenUsage = {
    */
   input_tokens_details: ImageGenInputUsageDetails
 }
+
+/**
+ * @description The model used to generate the image. The API may return a dated snapshot in place of the requested alias or the endpoint’s default model ID.
+ * @type string
+ */
+export type Model = string
 
 /**
  * @description For the GPT image models only, the token usage information for the image generation.
@@ -7680,6 +8123,11 @@ export type ImageEditCompletedEvent = {
    * @type object
    */
   usage: ImagesUsage
+  /**
+   * @description The model used to generate the image. The API may return a dated snapshot in place of the requested alias or the endpoint’s default model ID.
+   * @type string | undefined
+   */
+  model?: Model
 }
 
 export const imageEditPartialImageEventSize = {
@@ -7900,6 +8348,11 @@ export type ImageGenCompletedEvent = {
    * @type object
    */
   usage: ImagesUsage
+  /**
+   * @description The model used to generate the image. The API may return a dated snapshot in place of the requested alias or the endpoint’s default model ID.
+   * @type string | undefined
+   */
+  model?: Model
 }
 
 export const imageGenPartialImageEventSize = {
@@ -8069,14 +8522,25 @@ export type AudioTranscriptionDelayEnumKey =
 
 export type AudioTranscription = {
   /**
-   * @description The model to use for transcription. Current options are `whisper-1`, `gpt-transcribe`, `gpt-live-transcribe`, `gpt-4o-mini-transcribe`, `gpt-4o-mini-transcribe-2025-12-15`, `gpt-4o-transcribe`, `gpt-4o-transcribe-diarize`, and `gpt-realtime-whisper`. Use `gpt-4o-transcribe-diarize` when you need diarization with speaker labels.
+   * @description Use `gpt-live-transcribe` for [live transcription](https://developers.openai.com/api/docs/guides/realtime-transcription).
+   * This model does not support voice activity detection (VAD). To update a
+   * transcription session over WebSocket, send `session.update` with `session.type`
+   * set to `transcription`. Set `session.audio.input.transcription` to the model
+   * and language configuration and `session.audio.input.turn_detection` to `null`.
+   * If you omit `turn_detection`, models that support VAD keep the current
+   * setting. Switching to `gpt-live-transcribe` disables VAD even
+   * when you omit the field.
+   * Use `gpt-transcribe` for committed audio over WebSocket.
+   * The legacy Whisper 1 and GPT-4o transcription
+   * models are scheduled to shut down on February 26, 2027.
    *
+   * @example gpt-live-transcribe
    */
   model?: (string & {}) | AudioTranscriptionModelKey
   /**
-   * @description The language of the input audio. Supplying the input language in
-   * [ISO-639-1](https://en.wikipedia.org/wiki/List_of_ISO_639-1_codes) (e.g. `en`) format
-   * will improve accuracy and latency.
+   * @description An ISO-639-1 language code for models that accept a single hint. For
+   * `gpt-transcribe` and `gpt-live-transcribe`, use `languages` instead.
+   * Do not send both fields.
    *
    * @type string | undefined
    */
@@ -8094,11 +8558,10 @@ export type AudioTranscription = {
    */
   keywords?: string[]
   /**
-   * @description An optional text to guide the model's style or continue a previous audio
-   * segment.
-   * For `whisper-1`, the [prompt is a list of keywords](https://developers.openai.com/api/docs/guides/speech-to-text#prompting).
-   * For `gpt-4o-transcribe` models (excluding `gpt-4o-transcribe-diarize`), the prompt is a free text string, for example "expect words related to technology".
-   * Prompt is not supported with `gpt-realtime-whisper` in GA Realtime sessions.
+   * @description Provide context about the recording, such as its topic or setting, for
+   * `gpt-live-transcribe` or `gpt-transcribe`.
+   * Use `keywords` for specific terms. The `gpt-realtime-whisper` model does not support prompts.
+   * For legacy `whisper-1` requests, supply a [list of keywords](https://developers.openai.com/api/docs/guides/speech-to-text#prompting).
    *
    * @type string | undefined
    */
@@ -8217,14 +8680,14 @@ export type RealtimeReasoningEffortKey =
   (typeof realtimeReasoningEffort)[keyof typeof realtimeReasoningEffort]
 
 /**
- * @description Configuration for reasoning-capable Realtime models such as `gpt-realtime-2`.
+ * @description Configuration for reasoning-capable Realtime models such as `gpt-realtime-2.1`.
  *
  * @type object
  */
 export type RealtimeReasoning = {
   /**
    * @description Constrains effort on reasoning for reasoning-capable Realtime models such as
-   * `gpt-realtime-2`.
+   * `gpt-realtime-2.1`.
    *
    * @default 'low'
    * @type string | undefined
@@ -8481,6 +8944,7 @@ export type RealtimeSessionCreateRequestGA = {
   /**
    * @description The Realtime model used for this session.
    *
+   * @example gpt-realtime-2.1
    */
   model?: (string & {}) | RealtimeSessionCreateRequestGAModelKey
   /**
@@ -8497,22 +8961,34 @@ export type RealtimeSessionCreateRequestGA = {
    * @type object | undefined
    */
   audio?: {
+    /**
+     * @description Leave turn detection at its default for automatic replies. The example uses manual
+     * turns for live transcription. Send `input_audio_buffer.commit` after each turn,
+     * then `response.create` to trigger a reply.
+     *
+     * @example {"format":{"type":"audio/pcm","rate":24000},"noise_reduction":{"type":"near_field"},"transcription":{"model":"gpt-live-transcribe","languages":["en"]},"turn_detection":null}
+     * @type object | undefined
+     */
     input?: {
       /**
        * @description The format of the input audio.
        */
       format?: RealtimeAudioFormats
       /**
-       * @description Configuration for input audio transcription, defaults to off and can be set to `null` to turn off once on. Input audio transcription is not native to the model, since the model consumes audio directly. Transcription runs asynchronously through [the /audio/transcriptions endpoint](https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create) and should be treated as guidance of input audio content rather than precisely what the model heard. The client can optionally set the language and prompt for transcription, these offer additional guidance to the transcription service.
+       * @description Optional input transcription runs separately from the voice model. The transcript
+       * may differ from what the model heard. Set this field to `null` to turn transcription off.
+       * See [Realtime transcription](https://developers.openai.com/api/docs/guides/realtime-transcription) for model and language options.
        *
        * @type object | undefined
        */
       transcription?: AudioTranscription
       /**
-       * @description Configuration for input audio noise reduction. This can be set to `null` to turn off.
+       * @description When you supply a `noise_reduction` object, you must set `type` to `near_field` or `far_field`.
+       * Set `noise_reduction` to `null` to turn off input audio noise reduction.
        * Noise reduction filters audio added to the input audio buffer before it is sent to VAD and the model.
        * Filtering the audio can improve VAD and turn detection accuracy (reducing false positives) and model performance by improving perception of the input audio.
        *
+       * @type object | undefined
        */
       noise_reduction?: {
         /**
@@ -8532,7 +9008,7 @@ export type RealtimeSessionCreateRequestGA = {
          * @type number | undefined
          */
         strength?: RealtimeNoiseReductionStrength
-      }
+      } | null
       turn_detection?: RealtimeTurnDetection
     }
     output?: {
@@ -8570,8 +9046,9 @@ export type RealtimeSessionCreateRequestGA = {
   /**
    * @description Additional fields to include in server outputs.
    *
-   * `item.input_audio_transcription.logprobs`: Include logprobs for input audio transcription.
+   * `item.input_audio_transcription.logprobs`: Include logprobs for input audio transcription on supported models. Omit this option with `gpt-live-transcribe`.
    *
+   * @example []
    * @type array | undefined
    */
   include?: 'item.input_audio_transcription.logprobs'[]
@@ -8624,13 +9101,13 @@ export type RealtimeSessionCreateRequestGA = {
   tool_choice?: ToolChoiceOptionsKey | ToolChoiceFunction | ToolChoiceMCP
   /**
    * @description Whether the model may call multiple tools in parallel. Only supported by
-   * reasoning Realtime models such as `gpt-realtime-2`.
+   * reasoning Realtime models such as `gpt-realtime-2.1`.
    *
    * @type boolean | undefined
    */
   parallel_tool_calls?: boolean
   /**
-   * @description Configuration for reasoning-capable Realtime models such as `gpt-realtime-2`.
+   * @description Configuration for reasoning-capable Realtime models such as `gpt-realtime-2.1`.
    *
    * @type object | undefined
    */
@@ -8654,6 +9131,9 @@ export type RealtimeSessionCreateRequestGA = {
    *
    */
   truncation?: RealtimeTruncation
+  /**
+   * @deprecated
+   */
   prompt?: Prompt
 }
 
@@ -8674,10 +9154,17 @@ export type RealtimeTranscriptionSessionCreateRequestGA = {
    * @type object | undefined
    */
   audio?: {
+    /**
+     * @example {"format":{"type":"audio/pcm","rate":24000},"noise_reduction":{"type":"near_field"},"transcription":{"model":"gpt-live-transcribe","languages":["en"]},"turn_detection":null}
+     * @type object | undefined
+     */
     input?: {
       format?: RealtimeAudioFormats
       /**
-       * @description Configuration for input audio transcription, defaults to off and can be set to `null` to turn off once on. Input audio transcription is not native to the model, since the model consumes audio directly. Transcription runs asynchronously through [the /audio/transcriptions endpoint](https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create) and should be treated as guidance of input audio content rather than precisely what the model heard. The client can optionally set the language and prompt for transcription, these offer additional guidance to the transcription service.
+       * @description Configure [live transcription](https://developers.openai.com/api/docs/guides/realtime-transcription) with
+       * `gpt-live-transcribe`. Use `languages` for expected languages and
+       * `prompt` or `keywords` for context. For transcription after a committed audio turn
+       * over WebSocket, use `gpt-transcribe`.
        *
        * @type object | undefined
        */
@@ -8687,6 +9174,7 @@ export type RealtimeTranscriptionSessionCreateRequestGA = {
        * Noise reduction filters audio added to the input audio buffer before it is sent to VAD and the model.
        * Filtering the audio can improve VAD and turn detection accuracy (reducing false positives) and model performance by improving perception of the input audio.
        *
+       * @type object | undefined
        */
       noise_reduction?: {
         /**
@@ -8706,15 +9194,16 @@ export type RealtimeTranscriptionSessionCreateRequestGA = {
          * @type number | undefined
          */
         strength?: RealtimeNoiseReductionStrength
-      }
+      } | null
       turn_detection?: RealtimeTurnDetection
     }
   }
   /**
    * @description Additional fields to include in server outputs.
    *
-   * `item.input_audio_transcription.logprobs`: Include logprobs for input audio transcription.
+   * `item.input_audio_transcription.logprobs`: Include logprobs for input audio transcription on supported models. Omit this option with `gpt-live-transcribe`.
    *
+   * @example []
    * @type array | undefined
    */
   include?: 'item.input_audio_transcription.logprobs'[]
@@ -8796,6 +9285,7 @@ export type RealtimeSessionCreateResponseGA = {
   /**
    * @description The Realtime model used for this session.
    *
+   * @example gpt-realtime-2.1
    */
   model?: (string & {}) | RealtimeSessionCreateResponseGAModelKey
   /**
@@ -8843,7 +9333,7 @@ export type RealtimeSessionCreateResponseGA = {
          * @type number | undefined
          */
         strength?: RealtimeNoiseReductionStrength
-      }
+      } | null
       turn_detection?: RealtimeTurnDetection
     }
     output?: {
@@ -8926,7 +9416,7 @@ export type RealtimeSessionCreateResponseGA = {
    */
   tool_choice?: ToolChoiceOptionsKey | ToolChoiceFunction | ToolChoiceMCP
   /**
-   * @description Configuration for reasoning-capable Realtime models such as `gpt-realtime-2`.
+   * @description Configuration for reasoning-capable Realtime models such as `gpt-realtime-2.1`.
    *
    * @type object | undefined
    */
@@ -8950,6 +9440,9 @@ export type RealtimeSessionCreateResponseGA = {
    *
    */
   truncation?: RealtimeTruncation
+  /**
+   * @deprecated
+   */
   prompt?: Prompt
 }
 
@@ -8985,7 +9478,7 @@ export type RealtimeTranscriptionSessionCreateResponseGA = {
   expires_at?: number
   /**
    * @description Additional fields to include in server outputs.
-   * - `item.input_audio_transcription.logprobs`: Include logprobs for input audio transcription.
+   * - `item.input_audio_transcription.logprobs`: Include logprobs for input audio transcription on supported models. Omit this option with `gpt-live-transcribe`.
    *
    * @type array | undefined
    */
@@ -9022,9 +9515,10 @@ export type RealtimeTranscriptionSessionCreateResponseGA = {
          * @type number | undefined
          */
         strength?: RealtimeNoiseReductionStrength
-      }
+      } | null
       /**
-       * @description Configuration for turn detection. For `gpt-realtime-whisper`, this must be `null`; VAD is not supported.
+       * @description Turn detection settings. This field is `null` for `gpt-live-transcribe` and
+       * `gpt-realtime-whisper` because these models do not support voice activity detection.
        *
        */
       turn_detection?: {
@@ -9219,6 +9713,132 @@ export type AccessProgramsParam = {
   cyber?: CyberAccessProgramEnumKey
 }
 
+export const backgroundCompletionWindowEnum = {
+  soonest: 'soonest',
+  '2h': '2h',
+  '8h': '8h',
+} as const
+
+export type BackgroundCompletionWindowEnumKey =
+  (typeof backgroundCompletionWindowEnum)[keyof typeof backgroundCompletionWindowEnum]
+
+/**
+ * @description Options for background execution.
+ * @type object
+ */
+export type BackgroundOptionsParam = {
+  /**
+   * @description The completion window for background execution. Defaults to `soonest`; `2h` and `8h` select discounted background execution.
+   * @type string | undefined
+   */
+  completion_window?: BackgroundCompletionWindowEnumKey
+  /**
+   * @description A customer-provided opaque identifier used to prioritize related background requests. It does not add prior history to the input.
+   * @type string | undefined
+   */
+  continuation_id?: string
+}
+
+/**
+ * @description Source video metadata for a client call. Include the source frame rate even when you omit execution.
+ * @type object
+ */
+export type ClientVideoMetadataCallOutputItemParam = {
+  /**
+   * @minLength 1
+   * @maxLength 64
+   * @type string
+   */
+  call_id: string
+  /**
+   * @default 'video_metadata_call_output'
+   * @type string
+   */
+  type: 'video_metadata_call_output'
+  id?: string | null
+  execution?: 'client'
+  /**
+   * @description Properties of the source video.
+   * @type object
+   */
+  output: {
+    /**
+     * @minimum 1
+     * @maximum 4294967295
+     * @type integer
+     */
+    width: number
+    /**
+     * @minimum 1
+     * @maximum 4294967295
+     * @type integer
+     */
+    height: number
+    duration_seconds: number
+    source_fps: number
+    has_audio: boolean
+  }
+}
+
+/**
+ * @description A video the client reads locally.
+ * @type object
+ */
+export type ClientVideoReferenceParam = {
+  /**
+   * @default 'input_video_reference'
+   * @type string
+   */
+  type: 'input_video_reference'
+  /**
+   * @default 'client'
+   * @type string
+   */
+  execution: 'client'
+  /**
+   * @description The client video ID, 1 to 64 UTF-8 bytes.
+   * @minLength 1
+   * @maxLength 64
+   * @type string
+   */
+  video_id: string
+  prompt_cache_breakpoint?: PromptCacheBreakpointParam | null
+}
+
+export type ClockCallItemParam = {
+  /**
+   * @default 'clock_call'
+   * @type string
+   */
+  type: 'clock_call'
+  /**
+   * @example cc_123
+   * @type string
+   */
+  id: string
+  call_id: string
+}
+
+export type ClockCallOutputItemParam = {
+  /**
+   * @default 'clock_call_output'
+   * @type string
+   */
+  type: 'clock_call_output'
+  /**
+   * @example cco_123
+   * @type string
+   */
+  id: string
+  call_id: string
+  /**
+   * @description RFC 3339 timestamp in UTC.
+   * @pattern (Z|[+]00:00)$
+   * @type string
+   */
+  output: string
+}
+
 export type ContextManagementParam = {
   /**
    * @description The context management entry type. Currently only 'compaction' is supported.
@@ -9248,54 +9868,6 @@ export type ConversationParam2 = {
  */
 export type ConversationParam = string | ConversationParam2
 
-export const imageContextCompression = {
-  auto: 'auto',
-  enabled: 'enabled',
-  disabled: 'disabled',
-} as const
-
-export type ImageContextCompressionKey =
-  (typeof imageContextCompression)[keyof typeof imageContextCompression]
-
-/**
- * @description Request level image options.
- * @type object
- */
-export type ImageOptionsParam = {
-  /**
-   * @description Controls image context optimization. Defaults to `auto`, which uses the model, transport, and input to select a policy. Use `enabled` to require compression support or `disabled` to turn it off.
-   * @type string | undefined
-   */
-  context_compression?: ImageContextCompressionKey
-}
-
-export const includeEnum = {
-  'file_search_call.results': 'file_search_call.results',
-  'web_search_call.results': 'web_search_call.results',
-  'web_search_call.action.sources': 'web_search_call.action.sources',
-  'message.input_image.image_url': 'message.input_image.image_url',
-  'computer_call_output.output.image_url':
-    'computer_call_output.output.image_url',
-  'code_interpreter_call.outputs': 'code_interpreter_call.outputs',
-  'reasoning.encrypted_content': 'reasoning.encrypted_content',
-  'message.output_text.logprobs': 'message.output_text.logprobs',
-} as const
-
-export type IncludeEnumKey = (typeof includeEnum)[keyof typeof includeEnum]
-
-/**
- * @description Text, image, or file inputs to the model, used to generate a response.
- *
- * Learn more:
- * - [Text inputs and outputs](https://developers.openai.com/api/docs/guides/text)
- * - [Image inputs](https://developers.openai.com/api/docs/guides/images-vision)
- * - [File inputs](https://developers.openai.com/api/docs/guides/file-inputs)
- * - [Conversation state](https://developers.openai.com/api/docs/guides/conversation-state)
- * - [Function calling](https://developers.openai.com/api/docs/guides/function-calling)
- *
- */
-export type InputParam = string | InputItem[]
-
 export const modelIdsResponses = {
   'o1-pro': 'o1-pro',
   'o1-pro-2025-03-19': 'o1-pro-2025-03-19',
@@ -9319,103 +9891,24 @@ export const modelIdsResponses = {
   'gpt-6-cyber': 'gpt-6-cyber',
   'gpt-rosalind-research': 'gpt-rosalind-research',
   'gpt-6-rosalind': 'gpt-6-rosalind',
+  'gpt-6.2-astra-law': 'gpt-6.2-astra-law',
+  'gpt-6.3-astra-law': 'gpt-6.3-astra-law',
+  'gpt-6-astra-healthcare': 'gpt-6-astra-healthcare',
+  'gpt-6.1-sol-healthcare': 'gpt-6.1-sol-healthcare',
+  'gpt-6.2-astra-healthcare': 'gpt-6.2-astra-healthcare',
+  'gpt-6.2-sol-healthcare': 'gpt-6.2-sol-healthcare',
+  'gpt-6.3-astra-healthcare': 'gpt-6.3-astra-healthcare',
+  'gpt-6.1-terra-healthcare': 'gpt-6.1-terra-healthcare',
+  'gpt-6-luna-healthcare': 'gpt-6-luna-healthcare',
 } as const
 
 export type ModelIdsResponsesKey =
   (typeof modelIdsResponses)[keyof typeof modelIdsResponses]
 
 /**
- * @example gpt-6-astra
+ * @example gpt-6.3-astra
  */
 export type ModelIdsResponses = ModelIdsShared | ModelIdsResponsesKey
-
-export const reasoningModeEnum = {
-  standard: 'standard',
-  pro: 'pro',
-} as const
-
-export type ReasoningModeEnumKey =
-  (typeof reasoningModeEnum)[keyof typeof reasoningModeEnum]
-
-export type ReasoningModeEnum = (string & {}) | ReasoningModeEnumKey
-
-export const reasoningSummary = {
-  auto: 'auto',
-  concise: 'concise',
-  detailed: 'detailed',
-} as const
-
-export type ReasoningSummaryKey =
-  (typeof reasoningSummary)[keyof typeof reasoningSummary]
-
-export const reasoningContext = {
-  auto: 'auto',
-  current_turn: 'current_turn',
-  all_turns: 'all_turns',
-} as const
-
-export type ReasoningContextKey =
-  (typeof reasoningContext)[keyof typeof reasoningContext]
-
-export const reasoningGenerateSummary = {
-  auto: 'auto',
-  concise: 'concise',
-  detailed: 'detailed',
-} as const
-
-export type ReasoningGenerateSummaryKey =
-  (typeof reasoningGenerateSummary)[keyof typeof reasoningGenerateSummary]
-
-/**
- * @description Configuration options for
- * [reasoning models](https://developers.openai.com/api/docs/guides/reasoning).
- *
- * @type object
- */
-export type Reasoning = {
-  /**
-   * @description Controls the reasoning execution mode for the request.
-   *
-   * When returned on a response, this is the effective execution mode.
-   *
-   */
-  mode?: ReasoningModeEnum
-  effort?: ReasoningEffort
-  summary?: ReasoningSummaryKey | null
-  context?: ReasoningContextKey | null
-  generate_summary?: ReasoningGenerateSummaryKey | null
-}
-
-export const responsePromptCacheOptionsParamTtlEnum = {
-  '30m': '30m',
-  '12h': '12h',
-} as const
-
-export type ResponsePromptCacheOptionsParamTtlEnumKey =
-  (typeof responsePromptCacheOptionsParamTtlEnum)[keyof typeof responsePromptCacheOptionsParamTtlEnum]
-
-/**
- * @description Options for prompt caching. Supported for `gpt-5.6` and later models. By default, OpenAI automatically chooses one implicit cache breakpoint. You can add explicit breakpoints to content blocks with `prompt_cache_breakpoint`. Each request can write up to four breakpoints. For cache matching, OpenAI considers up to the latest 80 breakpoints in the conversation, without a content-block lookback limit. Set `mode` to `explicit` to disable the implicit breakpoint. The `ttl` defaults to `30m`. Supported lifetimes depend on the API. See the [prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching) for current details.
- * @type object
- */
-export type ResponsePromptCacheOptionsParam = {
-  /**
-   * @description The minimum lifetime applied to every implicit and explicit cache breakpoint written by the request. Supported values are `30m` (the default) and `12h`. The backend may retain cache entries for longer.
-   * @type string | undefined
-   */
-  ttl?: ResponsePromptCacheOptionsParamTtlEnumKey
-  /**
-   * @description Controls whether OpenAI automatically creates an implicit cache breakpoint. Defaults to `implicit`. With `implicit`, OpenAI creates one implicit breakpoint and writes up to the latest three explicit breakpoints in the request. With `explicit`, OpenAI does not create an implicit breakpoint and writes up to the latest four explicit breakpoints. If there are no explicit breakpoints, the request does not use prompt caching.
-   * @type string | undefined
-   */
-  mode?: PromptCacheModeEnumKey
-  /**
-   * @description Prepares the prompt cache without generating output. Defaults to `false`. When set to `true`, overrides the `generate` field to `false`.
-   * @type boolean | undefined
-   */
-  prewarm?: boolean
-  comparison_response_id?: string | null
-}
 
 /**
  * @description An object specifying the format that the model must output.
@@ -9425,8 +9918,6 @@ export type ResponsePromptCacheOptionsParam = {
  * [Structured Outputs guide](https://developers.openai.com/api/docs/guides/structured-outputs).
  *
  * The default format is `{ "type": "text" }` with no additional options.
- *
- * **Not recommended for gpt-4o and newer models:**
  *
  * Setting to `{ "type": "json_object" }` enables the older JSON mode, which
  * ensures the message the model generates is valid JSON. Using `json_schema`
@@ -9456,8 +9947,6 @@ export type ResponseTextParam = {
    *
    * The default format is `{ "type": "text" }` with no additional options.
    *
-   * **Not recommended for gpt-4o and newer models:**
-   *
    * Setting to `{ "type": "json_object" }` enables the older JSON mode, which
    * ensures the message the model generates is valid JSON. Using `json_schema`
    * is preferred for models that support it.
@@ -9466,6 +9955,30 @@ export type ResponseTextParam = {
   format?: TextResponseFormatConfiguration
   verbosity?: Verbosity
 }
+
+/**
+ * @description A tool that can be used to generate a response.
+ *
+ */
+export type Tool =
+  | FunctionTool
+  | FileSearchTool
+  | ComputerTool
+  | ComputerUsePreviewTool
+  | WebSearchTool
+  | MCPTool
+  | CodeInterpreterTool
+  | ClockToolParam
+  | ProgrammaticToolCallingParam
+  | ImageGenTool
+  | LocalShellToolParam
+  | FunctionShellToolParam
+  | CustomToolParam
+  | NamespaceToolParam
+  | ToolSearchToolParam
+  | WebSearchPreviewTool
+  | ApplyPatchToolParam
+  | ResponseVideoReadTool
 
 /**
  * @description An array of tools the model may call while generating a response. You
@@ -9652,12 +10165,14 @@ export type ToolChoiceParam =
 export type ResponseProperties = {
   previous_response_id?: string | null
   /**
-   * @description Model ID used to generate the response, like `gpt-6-astra`. OpenAI
+   * @description Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
    * offers a wide range of models with different capabilities, performance
    * characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models)
    * to browse and compare available models.
    *
-   * @example gpt-6-astra
+   * For [Daybreak](https://developers.openai.com/api/docs/guides/daybreak), use an explicit model ID approved for your project. Set `access_programs.cyber` to match your approved access.
+   *
+   * @example gpt-6.3-astra
    */
   model?: ModelIdsResponses
   background?: boolean | null
@@ -9699,8 +10214,174 @@ export type ResponseProperties = {
    *
    */
   tool_choice?: ToolChoiceParam
+  /**
+   * @deprecated
+   */
   prompt?: Prompt
 }
+
+export const imageContextCompression = {
+  auto: 'auto',
+  enabled: 'enabled',
+  disabled: 'disabled',
+} as const
+
+export type ImageContextCompressionKey =
+  (typeof imageContextCompression)[keyof typeof imageContextCompression]
+
+/**
+ * @description Request level image options.
+ * @type object
+ */
+export type ImageOptionsParam = {
+  /**
+   * @description Controls image context compression. The default, `auto`, depends on the model, transport, and input. WebSocket and HTTP requests can represent the same tool images differently, reducing prompt cache reuse. When replaying history with the same model, pass the `enabled` or `disabled` value from the earlier response's `image.context_compression` field, if present. Models that don't support compression reject `enabled`.
+   * @type string | undefined
+   */
+  context_compression?: ImageContextCompressionKey
+}
+
+export const responsePromptCacheOptionsParamTtlEnum = {
+  '30m': '30m',
+  '12h': '12h',
+} as const
+
+export type ResponsePromptCacheOptionsParamTtlEnumKey =
+  (typeof responsePromptCacheOptionsParamTtlEnum)[keyof typeof responsePromptCacheOptionsParamTtlEnum]
+
+/**
+ * @description Options for prompt caching. Supported for `gpt-5.6` and later models. By default, OpenAI automatically chooses one implicit cache breakpoint. You can add explicit breakpoints to content blocks with `prompt_cache_breakpoint`. Each request can write up to four breakpoints. For cache matching, OpenAI considers up to the latest 80 breakpoints in the conversation, without a content-block lookback limit. Set `mode` to `explicit` to disable the implicit breakpoint. The `ttl` defaults to `30m`. Supported lifetimes depend on the API. See the [prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching) for current details.
+ * @type object
+ */
+export type ResponsePromptCacheOptionsParam = {
+  /**
+   * @description The minimum lifetime applied to every implicit and explicit cache breakpoint written by the request. Supported values are `30m` (the default) and `12h`. The backend may retain cache entries for longer.
+   * @type string | undefined
+   */
+  ttl?: ResponsePromptCacheOptionsParamTtlEnumKey
+  /**
+   * @description Controls whether OpenAI automatically creates an implicit cache breakpoint. Defaults to `implicit`. With `implicit`, OpenAI creates one implicit breakpoint and writes up to the latest three explicit breakpoints in the request. With `explicit`, OpenAI does not create an implicit breakpoint and writes up to the latest four explicit breakpoints. If there are no explicit breakpoints, the request does not use prompt caching.
+   * @type string | undefined
+   */
+  mode?: PromptCacheModeEnumKey
+  /**
+   * @description Prepares the prompt cache without generating output. Defaults to `false`. When set to `true`, overrides the `generate` field to `false`.
+   * @type boolean | undefined
+   */
+  prewarm?: boolean
+  comparison_response_id?: string | null
+}
+
+export const serviceTierResponses = {
+  auto: 'auto',
+  default: 'default',
+  flex: 'flex',
+  scale: 'scale',
+  priority: 'priority',
+  fast: 'fast',
+  ultrafast: 'ultrafast',
+} as const
+
+export type ServiceTierResponsesKey =
+  (typeof serviceTierResponses)[keyof typeof serviceTierResponses]
+
+export type ServiceTierResponses = ServiceTierResponsesKey | null
+
+export const reasoningModeEnum = {
+  standard: 'standard',
+  pro: 'pro',
+} as const
+
+export type ReasoningModeEnumKey =
+  (typeof reasoningModeEnum)[keyof typeof reasoningModeEnum]
+
+export type ReasoningModeEnum = (string & {}) | ReasoningModeEnumKey
+
+/**
+ * @description To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+ * @type object
+ */
+export type PersistentReasoningParam = {
+  /**
+   * @description Allow up to 24 hours for the turn, including time spent waiting for tools. The `reasoning_deadline` item records the exact UTC cutoff.
+   * @type string
+   */
+  deadline: '24h'
+}
+
+export type ExperimentalReasoningParam = {
+  /**
+   * @description To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+   * @type object | undefined
+   */
+  persistent?: PersistentReasoningParam
+}
+
+export const reasoningSummary = {
+  auto: 'auto',
+  concise: 'concise',
+  detailed: 'detailed',
+} as const
+
+export type ReasoningSummaryKey =
+  (typeof reasoningSummary)[keyof typeof reasoningSummary]
+
+export const reasoningContext = {
+  auto: 'auto',
+  current_turn: 'current_turn',
+  all_turns: 'all_turns',
+} as const
+
+export type ReasoningContextKey =
+  (typeof reasoningContext)[keyof typeof reasoningContext]
+
+export const reasoningGenerateSummary = {
+  auto: 'auto',
+  concise: 'concise',
+  detailed: 'detailed',
+} as const
+
+export type ReasoningGenerateSummaryKey =
+  (typeof reasoningGenerateSummary)[keyof typeof reasoningGenerateSummary]
+
+/**
+ * @description Configuration options for
+ * [reasoning models](https://developers.openai.com/api/docs/guides/reasoning).
+ *
+ * @type object
+ */
+export type Reasoning = {
+  /**
+   * @description Controls the reasoning execution mode for the request.
+   *
+   * When returned on a response, this is the effective execution mode.
+   *
+   */
+  mode?: ReasoningModeEnum
+  effort?: ReasoningEffort
+  /**
+   * @description Experimental reasoning capabilities.
+   * @type object | undefined
+   */
+  experimental?: ExperimentalReasoningParam
+  summary?: ReasoningSummaryKey | null
+  context?: ReasoningContextKey | null
+  generate_summary?: ReasoningGenerateSummaryKey | null
+}
+
+export const includeEnum = {
+  'file_search_call.results': 'file_search_call.results',
+  'web_search_call.results': 'web_search_call.results',
+  'web_search_call.action.sources': 'web_search_call.action.sources',
+  'message.input_image.image_url': 'message.input_image.image_url',
+  'computer_call_output.output.image_url':
+    'computer_call_output.output.image_url',
+  'code_interpreter_call.outputs': 'code_interpreter_call.outputs',
+  'reasoning.encrypted_content': 'reasoning.encrypted_content',
+  'message.output_text.logprobs': 'message.output_text.logprobs',
+} as const
+
+export type IncludeEnumKey = (typeof includeEnum)[keyof typeof includeEnum]
 
 export type ResponseStreamOptions = {
   /**
@@ -9717,20 +10398,723 @@ export type ResponseStreamOptions = {
   include_obfuscation?: boolean
 } | null
 
-export const serviceTierResponses = {
+/**
+ * @description Routing for customer-hosted PSP storage.
+ * @type object
+ */
+export type StorageRoutingParam = {
+  routing_key?: string | null
+}
+
+export type StorageRouting = StorageRoutingParam | null
+
+export const createResponsePropertiesTruncation = {
   auto: 'auto',
-  default: 'default',
-  flex: 'flex',
-  scale: 'scale',
-  priority: 'priority',
-  fast: 'fast',
-  ultrafast: 'ultrafast',
+  disabled: 'disabled',
 } as const
 
-export type ServiceTierResponsesKey =
-  (typeof serviceTierResponses)[keyof typeof serviceTierResponses]
+export type CreateResponsePropertiesTruncationKey =
+  (typeof createResponsePropertiesTruncation)[keyof typeof createResponsePropertiesTruncation]
 
-export type ServiceTierResponses = ServiceTierResponsesKey | null
+export type CreateResponseProperties = CreateModelResponseProperties &
+  ResponseProperties & {
+    /**
+     * @description Domain-specific access programs to use for this request.
+     * @type object | undefined
+     */
+    access_programs?: AccessProgramsParam
+    /**
+     * @description Request level image options.
+     * @type object | undefined
+     */
+    image?: ImageOptionsParam
+    /**
+     * @description Options for prompt caching. Supported for `gpt-5.6` and later models. By default, OpenAI automatically chooses one implicit cache breakpoint. You can add explicit breakpoints to content blocks with `prompt_cache_breakpoint`. Each request can write up to four breakpoints. For cache matching, OpenAI considers up to the latest 80 breakpoints in the conversation, without a content-block lookback limit. Set `mode` to `explicit` to disable the implicit breakpoint. The `ttl` defaults to `30m`. Supported lifetimes depend on the API. See the [prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching) for current details.
+     * @type object | undefined
+     */
+    prompt_cache_options?: ResponsePromptCacheOptionsParam
+    service_tier?: ServiceTierResponses
+    /**
+     * @deprecated
+     */
+    truncation?: CreateResponsePropertiesTruncationKey | null
+    reasoning?: Reasoning | null
+    include?: IncludeEnumKey[] | null
+    parallel_tool_calls?: boolean | null
+    store?: boolean | null
+    instructions?: string | null
+    moderation?: ModerationParam | null
+    stream?: boolean | null
+    stream_options?: ResponseStreamOptions
+    conversation?: ConversationParam | null
+    context_management?: ContextManagementParam[] | null
+    max_output_tokens?: number | null
+    /**
+     * @description Options for background execution on HTTP requests. The `2h` and `8h`
+     * completion windows require `background: true`, Standard processing,
+     * and `stream: false` or omitted.
+     *
+     * @type object | undefined
+     */
+    background_options?: BackgroundOptionsParam
+    storage_routing?: StorageRouting
+  }
+
+export type CurrentTimeReminderItemParam = {
+  /**
+   * @default 'current_time_reminder'
+   * @type string
+   */
+  type: 'current_time_reminder'
+  /**
+   * @example ctr_123
+   * @type string
+   */
+  id: string
+  /**
+   * @description RFC 3339 timestamp in UTC.
+   * @pattern (Z|[+]00:00)$
+   * @type string
+   */
+  current_time: string
+}
+
+/**
+ * @description Properties of the source video.
+ * @type object
+ */
+export type VideoMetadataParam = {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   * @type integer
+   */
+  width: number
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   * @type integer
+   */
+  height: number
+  duration_seconds: number
+  source_fps?: number | null
+  has_audio: boolean
+}
+
+/**
+ * @description Source video metadata or a diagnostic from a server metadata call.
+ * @type object
+ */
+export type HostedVideoMetadataCallOutputItemParam = {
+  /**
+   * @minLength 1
+   * @maxLength 64
+   * @type string
+   */
+  call_id: string
+  /**
+   * @default 'video_metadata_call_output'
+   * @type string
+   */
+  type: 'video_metadata_call_output'
+  id?: string | null
+  execution: 'server'
+  output: VideoMetadataParam | string
+}
+
+/**
+ * @description An uploaded video the server reads through the Files API.
+ * @type object
+ */
+export type HostedVideoReferenceParam = {
+  /**
+   * @default 'input_video_reference'
+   * @type string
+   */
+  type: 'input_video_reference'
+  /**
+   * @default 'server'
+   * @type string
+   */
+  execution: 'server'
+  /**
+   * @description The ID of the uploaded video file, 1 to 64 UTF-8 bytes.
+   * @minLength 1
+   * @maxLength 64
+   * @pattern ^file[a-zA-Z0-9_-]*$
+   * @example file-123
+   * @type string
+   */
+  file_id: string
+  prompt_cache_breakpoint?: PromptCacheBreakpointParam | null
+}
+
+export const encodedAudioFormatType = {
+  'audio/wav': 'audio/wav',
+  'audio/mpeg': 'audio/mpeg',
+  'audio/mp4': 'audio/mp4',
+  'audio/webm': 'audio/webm',
+  'audio/ogg': 'audio/ogg',
+} as const
+
+export type EncodedAudioFormatTypeKey =
+  (typeof encodedAudioFormatType)[keyof typeof encodedAudioFormatType]
+
+/**
+ * @description A WAV, MP3, M4A, WebM, or Ogg container. Omit `sample_rate`; the container carries its audio metadata.
+ * @type object
+ */
+export type EncodedAudioFormatParam = {
+  type: EncodedAudioFormatTypeKey
+}
+
+export const rawAudioFormatType = {
+  'audio/pcm': 'audio/pcm',
+} as const
+
+export type RawAudioFormatTypeKey =
+  (typeof rawAudioFormatType)[keyof typeof rawAudioFormatType]
+
+/**
+ * @description Headerless mono, signed 16-bit little-endian PCM. Declare the actual source sample rate.
+ * @type object
+ */
+export type RawAudioFormatParam = {
+  type: RawAudioFormatTypeKey
+  /**
+   * @description Source sample rate in Hz, as an integer from 8,000 through 48,000.
+   * @minimum 8000
+   * @maximum 48000
+   * @type integer
+   */
+  sample_rate: number
+}
+
+/**
+ * @description Audio format. For WAV, MP3, M4A, WebM, and Ogg, omit `sample_rate`. For raw PCM, use `audio/pcm` with an integer `sample_rate` from 8,000 to 48,000 Hz. Raw PCM must be mono, signed 16-bit little-endian.
+ */
+export type InputAudioFormat = EncodedAudioFormatParam | RawAudioFormatParam
+
+/**
+ * @description Audio in a user message or tool result, supplied through the Files API. The uploaded file must be at most 100 MiB and the complete clip at most 20 minutes. Use a .wav, .mp3, .m4a, .webm, .ogg, or .pcm filename extension. Container formats may omit `format`; raw PCM requires it.
+ * @type object
+ */
+export type InputAudioFileParam = {
+  /**
+   * @description The type of the input item. Always `input_audio`.
+   * @default 'input_audio'
+   * @type string
+   */
+  type: 'input_audio'
+  /**
+   * @description The ID of an uploaded audio file.
+   * @minLength 1
+   * @type string
+   */
+  file_id: string
+  /**
+   * @description Audio format. For WAV, MP3, M4A, WebM, and Ogg, omit `sample_rate`. For raw PCM, use `audio/pcm` with an integer `sample_rate` from 8,000 to 48,000 Hz. Raw PCM must be mono, signed 16-bit little-endian.
+   */
+  format?: InputAudioFormat
+  prompt_cache_breakpoint?: PromptCacheBreakpointParam | null
+}
+
+/**
+ * @description Audio in a user message or tool result, supplied as a base64 data URL. The complete clip must be at most 20 minutes and its data URL at most 50 MiB, including the prefix and base64 payload. Remote URLs are not supported. Container formats may omit `format`; raw PCM requires it.
+ * @type object
+ */
+export type InputAudioUrlParam = {
+  /**
+   * @description The type of the input item. Always `input_audio`.
+   * @default 'input_audio'
+   * @type string
+   */
+  type: 'input_audio'
+  /**
+   * @description A base64-encoded audio file in a data URL. Remote URLs are not supported.
+   *
+   * Format: `uri`
+   * @maxLength 52428800
+   * @type string
+   */
+  audio_url: string
+  /**
+   * @description Audio format. For WAV, MP3, M4A, WebM, and Ogg, omit `sample_rate`. For raw PCM, use `audio/pcm` with an integer `sample_rate` from 8,000 to 48,000 Hz. Raw PCM must be mono, signed 16-bit little-endian.
+   */
+  format?: InputAudioFormat
+  prompt_cache_breakpoint?: PromptCacheBreakpointParam | null
+}
+
+export type InputAudioParam = InputAudioUrlParam | InputAudioFileParam
+
+/**
+ * @description An update to the conversation's response configuration. Supply one or more of
+ * `reasoning`, `text`, and `tools`. Each setting stays in effect until a later
+ * update changes it.
+ *
+ * @type object
+ */
+export type ResponseConfigurationUpdateItemParam = {
+  id?: string | null
+  /**
+   * @description The item type. Always `configuration_update`.
+   * @default 'configuration_update'
+   * @type string
+   */
+  type: 'configuration_update'
+  /**
+   * @description Update the reasoning settings.
+   * @type object | undefined
+   */
+  reasoning?: {
+    experimental?: ExperimentalReasoningParam
+    /**
+     * @description The reasoning effort to use for subsequent responses until another
+     * configuration update replaces it.
+     *
+     */
+    effort?: ReasoningEffort
+  }
+  /**
+   * @description The text output configuration for subsequent responses.
+   * @type object | undefined
+   */
+  text?: {
+    /**
+     * @description Use a JSON schema for structured output or text to return to plain text.
+     */
+    format: ResponseFormatText | TextResponseFormatJsonSchema
+  }
+  /**
+   * @description On supported models, change which tools are available from this point in
+   * the conversation.
+   * Use `add` or `remove`, or both for different tools. Use `replace` on its own.
+   * For an existing MCP server, use references to enable or disable methods.
+   * To change the server configuration, declare a new `server_label`.
+   * Keep the top-level `tools` and earlier input items unchanged so the API
+   * can reuse the cached prompt prefix.
+   *
+   */
+  tools?: ConfigurationToolUpdate
+}
+
+export const reasoningDeadlineReason = {
+  activated: 'activated',
+  turn_start: 'turn_start',
+  updated: 'updated',
+} as const
+
+export type ReasoningDeadlineReasonKey =
+  (typeof reasoningDeadlineReason)[keyof typeof reasoningDeadlineReason]
+
+export type ReasoningDeadlineItemParam = {
+  /**
+   * @default 'reasoning_deadline'
+   * @type string
+   */
+  type: 'reasoning_deadline'
+  /**
+   * @example rd_123
+   * @type string
+   */
+  id: string
+  /**
+   * @description RFC 3339 timestamp in UTC.
+   * @pattern (Z|[+]00:00)$
+   * @type string
+   */
+  deadline: string
+  reason: ReasoningDeadlineReasonKey
+}
+
+/**
+ * @description Content item used to generate a response.
+ *
+ */
+export type Item =
+  | InputMessage
+  | OutputMessage
+  | FileSearchToolCall
+  | ComputerToolCall
+  | ComputerCallOutputItemParam
+  | WebSearchToolCall
+  | FunctionToolCall
+  | FunctionCallOutputItemParam
+  | ToolSearchCallItemParam
+  | ToolSearchOutputItemParam
+  | AdditionalToolsItemParam
+  | ResponseConfigurationUpdateItemParam
+  | ReasoningItem
+  | ReasoningDeadlineItemParam
+  | CurrentTimeReminderItemParam
+  | ClockCallItemParam
+  | ClockCallOutputItemParam
+  | CompactionSummaryItemParam
+  | ImageGenToolCall
+  | CodeInterpreterToolCall
+  | LocalShellToolCall
+  | LocalShellToolCallOutput
+  | FunctionShellCallItemParam
+  | FunctionShellCallOutputItemParam
+  | ApplyPatchToolCallItemParam
+  | ApplyPatchToolCallOutputItemParam
+  | MCPListTools
+  | MCPApprovalRequest
+  | MCPApprovalResponse
+  | MCPToolCall
+  | CustomToolCallOutput
+  | CustomToolCall
+
+/**
+ * @description A video source. Match its execution to the video_read tool when introducing it.
+ */
+export type VideoReferenceParam =
+  | ClientVideoReferenceParam
+  | HostedVideoReferenceParam
+
+/**
+ * @description A piece of user-message content, including audio and video references.
+ */
+export type ResponsesUserInputContent =
+  | InputTextContentParam
+  | InputImageContentParamAutoParam
+  | InputFileContentParam
+  | InputAudioParam
+  | VideoReferenceParam
+
+/**
+ * @description A user message containing text, images, files, audio, or video references.
+ * Each `input_audio` part requires exactly one source, either a base64 data
+ * URL in `audio_url` or an uploaded file ID in `file_id`.
+ *
+ * @example {"role":"user","type":"message","content":[{"type":"input_audio","file_id":"file-audio-example","format":{"type":"audio/wav"}},{"type":"input_text","text":"Summarize this recording."}]}
+ * @type object
+ */
+export type ResponsesAudioUserMessage = {
+  type?: 'message'
+  role: 'user'
+  content: ResponsesUserInputContent[]
+}
+
+/**
+ * @description The output of a function tool call.
+ * @type object
+ */
+export type ResponsesFunctionCallOutputItemParam = {
+  id?: string | null
+  call_id?: string | null
+  /**
+   * @description The type of the function tool call output. Always `function_call_output`.
+   * @default 'function_call_output'
+   * @type string
+   */
+  type: 'function_call_output'
+  /**
+   * @description Tool output can mix text, images, files, and audio. Each audio part requires either an uploaded file ID in `file_id` or a base64 data URL in `audio_url`, never both. Submit tool audio when creating a response over HTTP or WebSocket (`response.create`), counting input tokens, or compacting. `response.steer` and direct Conversations writes do not support tool audio.
+   * @type array
+   */
+  output: (
+    | InputTextContentParam
+    | InputImageContentParamAutoParam
+    | InputFileContentParam
+    | (InputAudioParam & {
+        type: 'input_audio'
+      })
+  )[]
+  name?: string | null
+  namespace?: string | null
+  caller?: ToolCallCallerParam | null
+  status?: FunctionCallItemStatusKey | null
+}
+
+export type ResponsesCustomToolCallOutputItemParam = {
+  /**
+   * @example ctco_123
+   * @type string | undefined
+   */
+  id?: string
+  /**
+   * @description The unique ID of the custom tool call generated by the model.
+   * @minLength 1
+   * @maxLength 64
+   * @type string
+   */
+  call_id: string
+  /**
+   * @description The item type. Always `custom_tool_call_output`.
+   * @default 'custom_tool_call_output'
+   * @type string
+   */
+  type: 'custom_tool_call_output'
+  caller?: ToolCallCallerParam | null
+  /**
+   * @description Tool output can mix text, images, files, and audio. Each audio part requires either an uploaded file ID in `file_id` or a base64 data URL in `audio_url`, never both. Submit tool audio when creating a response over HTTP or WebSocket (`response.create`), counting input tokens, or compacting. `response.steer` and direct Conversations writes do not support tool audio.
+   * @type array
+   */
+  output: (
+    | InputTextContentParam
+    | InputImageContentParamAutoParam
+    | InputFileContentParam
+    | (InputAudioParam & {
+        type: 'input_audio'
+      })
+  )[]
+  status?: FunctionCallItemStatusKey | null
+}
+
+/**
+ * @description A request to return the source video's metadata.
+ * @type object
+ */
+export type VideoMetadataCallItemParam = {
+  /**
+   * @minLength 1
+   * @maxLength 64
+   * @type string
+   */
+  call_id: string
+  /**
+   * @default 'video_metadata_call'
+   * @type string
+   */
+  type: 'video_metadata_call'
+  /**
+   * @example vmc_123
+   * @type string
+   */
+  id: string
+  execution: VideoExecutionKey
+  video_id?: string | null
+  file_id?: string | null
+}
+
+export const videoModality = {
+  frames: 'frames',
+  audio: 'audio',
+} as const
+
+export type VideoModalityKey =
+  (typeof videoModality)[keyof typeof videoModality]
+
+/**
+ * @description The output frame dimensions in pixels after cropping.
+ * @type object
+ */
+export type VideoDimensionsParam = {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   * @type integer
+   */
+  width: number
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   * @type integer
+   */
+  height: number
+}
+
+/**
+ * @description A rectangle in full-resolution display pixels measured from the top-left corner of the source. Apply the crop before resizing.
+ * @type object
+ */
+export type VideoCropParam = {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   * @type integer
+   */
+  width: number
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   * @type integer
+   */
+  height: number
+  /**
+   * @minimum 0
+   * @maximum 4294967295
+   * @type integer
+   */
+  x: number
+  /**
+   * @minimum 0
+   * @maximum 4294967295
+   * @type integer
+   */
+  y: number
+}
+
+/**
+ * @description Frame sampling, resizing, and crop options for a video read.
+ * @type object
+ */
+export type VideoFrameOptionsParam = {
+  /**
+   * @description The requested frame sampling rate in frames per second.
+   * @type number
+   */
+  fps: number
+  size?: VideoDimensionsParam | null
+  crop?: VideoCropParam | null
+}
+
+/**
+ * @description A request to read an interval of video. Only completed calls can be replayed.
+ * @type object
+ */
+export type VideoReadCallItemParam = {
+  /**
+   * @minLength 1
+   * @maxLength 64
+   * @type string
+   */
+  call_id: string
+  /**
+   * @default 'video_read_call'
+   * @type string
+   */
+  type: 'video_read_call'
+  /**
+   * @example vrc_123
+   * @type string
+   */
+  id: string
+  /**
+   * @default 'completed'
+   * @type string
+   */
+  status: 'completed'
+  execution: VideoExecutionKey
+  video_id?: string | null
+  file_id?: string | null
+  compression?: number | null
+  /**
+   * @minimum 0
+   * @type number
+   */
+  start_seconds: number
+  end_seconds: number
+  modalities: VideoModalityKey[]
+  frames?: VideoFrameOptionsParam | null
+}
+
+/**
+ * @description Source video metadata or a diagnostic from a server metadata call.
+ */
+export type VideoMetadataCallOutputItemParam =
+  | ClientVideoMetadataCallOutputItemParam
+  | HostedVideoMetadataCallOutputItemParam
+
+export type VideoFrameParam = {
+  /**
+   * @description The decoded frame's timestamp in source seconds. It must fall in the requested interval, inclusive of the start and exclusive of the end, with the end capped at the source duration.
+   * @minimum 0
+   * @type number
+   */
+  timestamp_seconds: number
+  /**
+   * @description A PNG or JPEG frame as an inline base64 data URL. Each image may be up to 50 MiB before base64 encoding.
+   * @maxLength 1073741824
+   * @pattern ^\s*data:image/(?:png|jpeg)(?:;[^;,=]+=[^;,]*)*;[Bb][Aa][Ss][Ee]64(?:;[^;,=]+=[^;,]*)*,\s*[A-Za-z0-9+/]
+   * @type string
+   */
+  image_url: string
+}
+
+export type VideoAudioParam = {
+  /**
+   * @description The recording's start time in source seconds. For a client-executed read, match the requested start. A server read may start at the first available sample.
+   * @minimum 0
+   * @type number
+   */
+  start_seconds: number
+  /**
+   * @description For a client read, supply one WAV or M4A recording at least 12.5 milliseconds long as an inline base64 data URL. When replaying a server read, pass back the original `audio/pcm` data URL unchanged. It contains mono 24 kHz PCM16 audio.
+   * @maxLength 52428800
+   * @pattern ^\s*data:audio/(?:pcm|wav|wave|x-wav|mp4|m4a|x-m4a)(?:;[^;,=]+=[^;,]*)*;[Bb][Aa][Ss][Ee]64(?:;[^;,=]+=[^;,]*)*,\s*[A-Za-z0-9+/]
+   * @type string
+   */
+  audio_url: string
+}
+
+/**
+ * @description Timestamped frames and audio for a requested video interval.
+ * @type object
+ */
+export type VideoMediaParam = {
+  frames?: VideoFrameParam[] | null
+  audio?: VideoAudioParam | null
+  prompt_cache_breakpoint?: PromptCacheBreakpointParam | null
+}
+
+/**
+ * @description Media or a diagnostic supplied in response to a video read call.
+ * @type object
+ */
+export type VideoReadCallOutputItemParam = {
+  /**
+   * @minLength 1
+   * @maxLength 64
+   * @type string
+   */
+  call_id: string
+  /**
+   * @default 'video_read_call_output'
+   * @type string
+   */
+  type: 'video_read_call_output'
+  id?: string | null
+  execution: VideoExecutionKey
+  /**
+   * @description The tool finished processing the call and returned media or a diagnostic.
+   * @default 'completed'
+   * @type string
+   */
+  status: 'completed'
+  /**
+   * @description Return a diagnostic string if the requested media could not be read.
+   */
+  output: VideoMediaParam | string
+}
+
+/**
+ * @description A client or server video call or result in the input history.
+ */
+export type VideoInputItemParam =
+  | VideoMetadataCallItemParam
+  | VideoReadCallItemParam
+  | VideoMetadataCallOutputItemParam
+  | VideoReadCallOutputItemParam
+
+export type InputItem =
+  | EasyInputMessage
+  | Item
+  | CompactionTriggerItemParam
+  | (ItemReferenceParam & {
+      type: 'ItemReferenceParam'
+    })
+  | ProgramItemParam
+  | ProgramOutputItemParam
+  | (
+      | ResponsesAudioUserMessage
+      | ResponsesFunctionCallOutputItemParam
+      | ResponsesCustomToolCallOutputItemParam
+      | VideoInputItemParam
+    )
+
+/**
+ * @description Text, image, file, audio, or video inputs used to generate a response. You can
+ * include audio in user messages and in function and custom tool outputs.
+ * For each `input_audio` part, supply exactly one of `audio_url` (a base64 data
+ * URL) or `file_id` (an uploaded audio file). Remote audio URLs are not
+ * supported. For video, set the same
+ * `execution` on `video_read` and each new `input_video_reference`. Use `file_id`
+ * for server execution or `video_id` for client execution.
+ *
+ */
+export type InputParam = string | InputItem[]
 
 export type AccessProgramsBody = {
   /**
@@ -9771,6 +11155,59 @@ export type CacheWriteTokensDetails = {
 export type CachedUsageDetails = {
   cached_text_tokens: number
   cached_image_tokens: number
+}
+
+/**
+ * @description A call to the hosted clock. The server provides the result automatically.
+ * @type object
+ */
+export type ClockCall = {
+  /**
+   * @default 'clock_call'
+   * @type string
+   */
+  type: 'clock_call'
+  id: string
+  call_id: string
+}
+
+/**
+ * @description The UTC time returned by the hosted clock for the matching `call_id`.
+ * @type object
+ */
+export type ClockCallOutput = {
+  /**
+   * @default 'clock_call_output'
+   * @type string
+   */
+  type: 'clock_call_output'
+  id: string
+  call_id: string
+  /**
+   * @description RFC 3339 timestamp in UTC.
+   * @pattern Z$
+   * @type string
+   */
+  output: string
+}
+
+/**
+ * @description A reminder of the current UTC time that the server supplied to the model.
+ * @type object
+ */
+export type CurrentTimeReminder = {
+  /**
+   * @default 'current_time_reminder'
+   * @type string
+   */
+  type: 'current_time_reminder'
+  id: string
+  /**
+   * @description RFC 3339 timestamp in UTC.
+   * @pattern Z$
+   * @type string
+   */
+  current_time: string
 }
 
 export type CustomToolCallOutputResource = CustomToolCallOutput & {
@@ -9917,6 +11354,151 @@ export type Moderation = {
   output: ModerationResultBody | ModerationErrorBody
 }
 
+/**
+ * @description The UTC deadline for the current turn of persistent reasoning.
+ * @type object
+ */
+export type ReasoningDeadline = {
+  /**
+   * @default 'reasoning_deadline'
+   * @type string
+   */
+  type: 'reasoning_deadline'
+  id: string
+  /**
+   * @description RFC 3339 timestamp in UTC.
+   * @pattern Z$
+   * @type string
+   */
+  deadline: string
+  /**
+   * @description `activated` starts persistent reasoning, `turn_start` renews it for a new user turn after a final answer, and `updated` records an explicit renewal.
+   * @type string
+   */
+  reason: ReasoningDeadlineReasonKey
+}
+
+/**
+ * @description A request to return the source video's metadata.
+ * @type object
+ */
+export type VideoMetadataCall = {
+  /**
+   * @default 'video_metadata_call'
+   * @type string
+   */
+  type: 'video_metadata_call'
+  id: string
+  call_id: string
+  execution: VideoExecutionKey
+  /**
+   * @description The uploaded video file ID for a server read.
+   * @type string | undefined
+   */
+  file_id?: string
+  video_id?: string
+}
+
+/**
+ * @description Properties of the source video.
+ * @type object
+ */
+export type VideoMetadata = {
+  width: number
+  height: number
+  duration_seconds: number
+  source_fps?: number
+  has_audio: boolean
+}
+
+/**
+ * @description Metadata returned in response to a video call.
+ * @type object
+ */
+export type VideoMetadataCallOutput = {
+  /**
+   * @default 'video_metadata_call_output'
+   * @type string
+   */
+  type: 'video_metadata_call_output'
+  id: string
+  call_id: string
+  execution: VideoExecutionKey
+  output: VideoMetadata | string
+}
+
+/**
+ * @description A request to read an interval of video.
+ * @type object
+ */
+export type VideoReadCall = {
+  /**
+   * @default 'video_read_call'
+   * @type string
+   */
+  type: 'video_read_call'
+  id: string
+  call_id: string
+  status: FunctionCallStatusKey
+  execution?: VideoExecutionKey
+  /**
+   * @description The uploaded video file ID for a server read.
+   * @type string | undefined
+   */
+  file_id?: string
+  video_id?: string
+  start_seconds?: number
+  end_seconds?: number
+  compression?: number
+  modalities?: VideoModalityKey[]
+  /**
+   * @description Frame sampling, resizing, and crop options for a video read.
+   * @type object | undefined
+   */
+  frames?: VideoFrameOptionsParam
+}
+
+export type VideoFrame = {
+  timestamp_seconds: number
+  image_url?: string
+}
+
+export type VideoAudio = {
+  start_seconds: number
+  audio_url?: string
+}
+
+/**
+ * @description Timestamped frames and audio for a requested video interval.
+ * @type object
+ */
+export type VideoMedia = {
+  frames?: VideoFrame[]
+  audio?: VideoAudio
+  /**
+   * @description Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+   * @type object | undefined
+   */
+  prompt_cache_breakpoint?: PromptCacheBreakpointConfig
+}
+
+/**
+ * @description Frames, audio, or a diagnostic returned in response to a video read call.
+ * @type object
+ */
+export type VideoReadCallOutput = {
+  /**
+   * @default 'video_read_call_output'
+   * @type string
+   */
+  type: 'video_read_call_output'
+  id: string
+  call_id: string
+  execution: VideoExecutionKey
+  status: FunctionCallStatusKey
+  output?: VideoMedia | string
+}
+
 export type OutputItem =
   | OutputMessage
   | FileSearchToolCall
@@ -9926,6 +11508,10 @@ export type OutputItem =
   | ComputerToolCall
   | ComputerToolCallOutputResource
   | ReasoningItem
+  | ReasoningDeadline
+  | CurrentTimeReminder
+  | ClockCall
+  | ClockCallOutput
   | Program
   | ProgramOutput
   | ToolSearchCall
@@ -9946,6 +11532,11 @@ export type OutputItem =
   | MCPApprovalResponseResource
   | CustomToolCall
   | CustomToolCallOutputResource
+  | VideoMetadataCall
+  | VideoMetadataCallOutput
+  | VideoReadCall
+  | VideoReadCallOutput
+  | ResponseConfigurationUpdate
 
 export type PromptCacheComparisonResponseNotFoundDiagnosticsBody = {
   /**
@@ -10240,6 +11831,7 @@ export const responseIncompleteDetailsReasonEnum = {
   max_messages: 'max_messages',
   content_filter: 'content_filter',
   steered: 'steered',
+  reasoning_deadline_exceeded: 'reasoning_deadline_exceeded',
 } as const
 
 export type ResponseIncompleteDetailsReasonEnumKey =
@@ -10356,12 +11948,14 @@ export type Response = ModelResponseProperties &
     conversation?: ResponseConversation | null
     max_output_tokens?: number | null
     /**
-     * @description Model ID used to generate the response, like `gpt-6-astra`. OpenAI
+     * @description Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
      * offers a wide range of models with different capabilities, performance
      * characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models)
      * to browse and compare available models.
      *
-     * @example gpt-6-astra
+     * For [Daybreak](https://developers.openai.com/api/docs/guides/daybreak), use an explicit model ID approved for your project. Set `access_programs.cyber` to match your approved access.
+     *
+     * @example gpt-6.3-astra
      */
     model: ModelIdsResponses
     /**
@@ -12406,7 +14000,11 @@ export type ResponseWebSearchCallSearchingEvent = {
 }
 
 /**
- * @description Model ID used to generate the response, like `gpt-6-astra`. OpenAI offers a wide range of models with different capabilities, performance characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models) to browse and compare available models.
+ * @description Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI offers a wide range of models with different capabilities, performance characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models) to browse and compare available models.
+ *
+ * For [Daybreak](https://developers.openai.com/api/docs/guides/daybreak), use an explicit model ID approved for your project.
+ *
+ * @example gpt-6.3-astra
  */
 export type ModelIdsCompaction = ModelIdsResponses | string | null
 
@@ -12688,6 +14286,29 @@ export type BetaWebSearchApproximateLocation = {
   timezone?: string | null
 } | null
 
+export const betaSearchContentType = {
+  text: 'text',
+  image: 'image',
+} as const
+
+export type BetaSearchContentTypeKey =
+  (typeof betaSearchContentType)[keyof typeof betaSearchContentType]
+
+/**
+ * @description The content types to include in web search results.
+ * @type array
+ */
+export type BetasearchContentTypes = BetaSearchContentTypeKey[]
+
+/**
+ * @description Image settings applied to web search.
+ * @type object
+ */
+export type BetaWebSearchImageSettingsParam = {
+  max_results?: number | null
+  caption?: boolean | null
+}
+
 export const betaWebSearchToolTypeEnum = {
   web_search: 'web_search',
   web_search_2025_08_26: 'web_search_2025_08_26',
@@ -12740,6 +14361,16 @@ export type BetaWebSearchTool = {
    * @type string | undefined
    */
   search_context_size?: BetaWebSearchToolSearchContextSizeEnumKey
+  /**
+   * @description The content types to include in web search results.
+   * @type array | undefined
+   */
+  search_content_types?: BetasearchContentTypes
+  /**
+   * @description Image settings applied to web search.
+   * @type object | undefined
+   */
+  image_settings?: BetaWebSearchImageSettingsParam
 }
 
 /**
@@ -13155,17 +14786,22 @@ export type BetaImageGenTool = {
    */
   complexity?: BetaImageGenToolComplexityEnumKey
   /**
-   * @description The quality of the generated image. The GPT image models support `low`,
-   * `medium`, and `high`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`,
-   * including their `2026-09-08` snapshots, also support `xhigh` and `max`.
-   * Default: `auto`.
+   * @description Output quality defaults to `auto`. Choose `low`, `medium`, or `high`.
+   * GPT Image 2.6 and 2.5 Sunburst and Flare also support `xhigh` and `max`.
    *
    * @default 'auto'
    * @type string | undefined
    */
   quality?: BetaImageGenToolQualityEnumKey
   /**
-   * @description The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
+   * @description Use `auto` (default) or a standard size such as `1024x1024`, `1536x1024` or `1024x1536`.
+   * Sunburst and Flare also support custom `WIDTHxHEIGHT` sizes such as `1536x864`.
+   * The deprecated `gpt-image-2` and `gpt-image-2-2026-04-21` models support custom sizes
+   * until their scheduled shutdown on February 10, 2027.
+   * Both edges must be multiples of 16 and at most 3840 pixels. The aspect ratio must be
+   * between 1:3 and 3:1, with 655,360 to 8,294,400 pixels in total. For GPT Image 2.5,
+   * resolutions above `2560x1440` are experimental.
+   *
    * @default auto
    */
   size?: (string & {}) | BetaImageGenToolSizeKey
@@ -13383,7 +15019,7 @@ export type BetaContainerAutoParam = {
     | BetaContainerNetworkPolicyDisabledParam
     | BetaContainerNetworkPolicyAllowlistParam
   /**
-   * @description An optional list of skills referenced by id or inline data.
+   * @description An optional list of skills referenced by id or inline data. Across all inline skills in this list, decoded ZIP data must total at most 50 MiB and Base64 text must total at most 70,254,592 characters, including line breaks. Skill references do not count toward these limits.
    * @type array | undefined
    */
   skills?: (BetaSkillReferenceParam | BetaInlineSkillParam)[]
@@ -13652,14 +15288,6 @@ export const betaSearchContextSize = {
 export type BetaSearchContextSizeKey =
   (typeof betaSearchContextSize)[keyof typeof betaSearchContextSize]
 
-export const betaSearchContentType = {
-  text: 'text',
-  image: 'image',
-} as const
-
-export type BetaSearchContentTypeKey =
-  (typeof betaSearchContentType)[keyof typeof betaSearchContentType]
-
 export const betaWebSearchPreviewToolTypeEnum = {
   web_search_preview: 'web_search_preview',
   web_search_preview_2025_03_11: 'web_search_preview_2025_03_11',
@@ -13706,7 +15334,7 @@ export type BetaApplyPatchToolParam = {
  * @description A tool that can be used to generate a response.
  *
  */
-export type BetaTool =
+export type BetaReplayTool =
   | BetaFunctionTool
   | BetaFileSearchTool
   | BetaComputerTool
@@ -13743,7 +15371,7 @@ export type BetaAdditionalToolsItemParam = {
    * @description A list of additional tools made available at this item.
    * @type array
    */
-  tools: BetaTool[]
+  tools: BetaReplayTool[]
 }
 
 export const betaPromptCacheBreakpointParamTtlEnum = {
@@ -14243,6 +15871,116 @@ export type BetaClickParam = {
 }
 
 /**
+ * @description Source video metadata for a client call. Include the source frame rate even when you omit execution.
+ * @type object
+ */
+export type BetaClientVideoMetadataCallOutputItemParam = {
+  agent?: BetaAgentTagParam | null
+  /**
+   * @minLength 1
+   * @maxLength 64
+   * @type string
+   */
+  call_id: string
+  /**
+   * @default 'video_metadata_call_output'
+   * @type string
+   */
+  type: 'video_metadata_call_output'
+  id?: string | null
+  execution?: 'client'
+  /**
+   * @description Properties of the source video.
+   * @type object
+   */
+  output: {
+    /**
+     * @minimum 1
+     * @maximum 4294967295
+     * @type integer
+     */
+    width: number
+    /**
+     * @minimum 1
+     * @maximum 4294967295
+     * @type integer
+     */
+    height: number
+    duration_seconds: number
+    source_fps: number
+    has_audio: boolean
+  }
+}
+
+/**
+ * @description A video the client reads locally.
+ * @type object
+ */
+export type BetaClientVideoReferenceParam = {
+  /**
+   * @default 'input_video_reference'
+   * @type string
+   */
+  type: 'input_video_reference'
+  /**
+   * @default 'client'
+   * @type string
+   */
+  execution: 'client'
+  /**
+   * @description The client video ID, 1 to 64 UTF-8 bytes.
+   * @minLength 1
+   * @maxLength 64
+   * @type string
+   */
+  video_id: string
+  prompt_cache_breakpoint?: BetaPromptCacheBreakpointParam | null
+}
+
+export type BetaClockCallItemParam = {
+  /**
+   * @default 'clock_call'
+   * @type string
+   */
+  type: 'clock_call'
+  /**
+   * @example cc_123
+   * @type string
+   */
+  id: string
+  call_id: string
+}
+
+export type BetaClockCallOutputItemParam = {
+  /**
+   * @default 'clock_call_output'
+   * @type string
+   */
+  type: 'clock_call_output'
+  /**
+   * @example cco_123
+   * @type string
+   */
+  id: string
+  call_id: string
+  /**
+   * @description RFC 3339 timestamp in UTC.
+   * @pattern (Z|[+]00:00)$
+   * @type string
+   */
+  output: string
+}
+
+export type BetaClockToolParam = {
+  /**
+   * @description The tool type. Always `clock`.
+   * @default 'clock'
+   * @type string
+   */
+  type: 'clock'
+}
+
+/**
  * @description The image output from the code interpreter.
  * @type object
  */
@@ -14714,6 +16452,199 @@ export type BetaComputerToolCall = {
   status: BetaComputerToolCallStatusEnumKey
 }
 
+export const betaVideoExecution = {
+  client: 'client',
+  server: 'server',
+} as const
+
+export type BetaVideoExecutionKey =
+  (typeof betaVideoExecution)[keyof typeof betaVideoExecution]
+
+/**
+ * @description Reads metadata, frames, and audio from video references in user messages. Supply this tool once. Set `execution` on the tool and each new reference to the same value. With `server`, supply a Files API `file_id` on the reference. The service performs reads and includes calls and their outputs in the response. With `client`, supply a local `video_id` and fulfill the returned calls.
+ * Hosted reads require unrestricted processing and cannot be combined with tools that require a client handoff. In the beta Responses API, hosted reads also cannot be combined with `multi_agent.enabled: true`. Both modes support response creation and compaction. Neither mode supports Conversations, signed assistant history, or input token counting. Background requests require `store: false` and inline history without `previous_response_id`.
+ * For client reads with `store: true`, send the matching tool outputs with `previous_response_id` set to the response that requested them. With stateless HTTP, replay prior input and response items in order before appending the tool outputs. For hosted replay, include the original video reference and completed calls with their matching results in order. On a WebSocket connection, use `previous_response_id` on that same connection to continue an unstored response.
+ * The combined inline image and audio data in `input`, including data URL prefixes and encoded bytes, must be less than 512 MiB per request.
+ * @type object
+ */
+export type BetaResponseVideoReadTool = {
+  /**
+   * @description The tool type. Always `video_read`.
+   * @default 'video_read'
+   * @type string
+   */
+  type: 'video_read'
+  /**
+   * @description Where to read the video source.
+   * @type string
+   */
+  execution: BetaVideoExecutionKey
+}
+
+/**
+ * @description A tool that can be used to generate a response.
+ *
+ */
+export type BetaConfigurationToolDefinition =
+  | BetaFunctionToolParam
+  | BetaFileSearchTool
+  | BetaComputerTool
+  | BetaComputerUsePreviewTool
+  | BetaWebSearchTool
+  | BetaMCPTool
+  | BetaCodeInterpreterTool
+  | BetaClockToolParam
+  | BetaProgrammaticToolCallingParam
+  | BetaImageGenTool
+  | BetaFunctionShellToolParam
+  | BetaCustomToolParam
+  | BetaNamespaceToolParam
+  | BetaToolSearchToolParam
+  | BetaWebSearchPreviewTool
+  | BetaApplyPatchToolParam
+  | BetaResponseVideoReadTool
+
+export type BetaToolDefinitionEntryParam = {
+  /**
+   * @description A tool that can be used to generate a response.
+   *
+   */
+  definition: BetaConfigurationToolDefinition
+}
+
+export type BetaFunctionToolRefParam = {
+  /**
+   * @default 'function'
+   * @type string
+   */
+  type: 'function'
+  /**
+   * @minLength 1
+   * @type string
+   */
+  name: string
+  /**
+   * @minLength 1
+   * @type string | undefined
+   */
+  namespace?: string
+}
+
+export type BetaCustomToolRefParam = {
+  /**
+   * @default 'custom'
+   * @type string
+   */
+  type: 'custom'
+  /**
+   * @minLength 1
+   * @type string
+   */
+  name: string
+  /**
+   * @minLength 1
+   * @type string | undefined
+   */
+  namespace?: string
+}
+
+export type BetaNamespaceToolRefParam = {
+  /**
+   * @default 'namespace'
+   * @type string
+   */
+  type: 'namespace'
+  /**
+   * @minLength 1
+   * @type string
+   */
+  name: string
+}
+
+export type BetaMcpToolRefParam = {
+  /**
+   * @default 'mcp'
+   * @type string
+   */
+  type: 'mcp'
+  /**
+   * @maxLength 128
+   * @pattern ^[A-Za-z][A-Za-z0-9_-]*$
+   * @type string
+   */
+  server_label: string
+  /**
+   * @description The MCP method name. Omit it to select the entire server.
+   * @minLength 1
+   * @type string | undefined
+   */
+  name?: string
+}
+
+export const betaHostedToolRefParamTypeEnum = {
+  code_interpreter: 'code_interpreter',
+  programmatic_tool_calling: 'programmatic_tool_calling',
+  clock: 'clock',
+  tool_search: 'tool_search',
+  file_search: 'file_search',
+  web_search: 'web_search',
+  web_search_preview: 'web_search_preview',
+  web_search_preview_2025_03_11: 'web_search_preview_2025_03_11',
+  web_search_2025_08_26: 'web_search_2025_08_26',
+  image_generation: 'image_generation',
+  computer: 'computer',
+  computer_use_preview: 'computer_use_preview',
+  shell: 'shell',
+  apply_patch: 'apply_patch',
+} as const
+
+export type BetaHostedToolRefParamTypeEnumKey =
+  (typeof betaHostedToolRefParamTypeEnum)[keyof typeof betaHostedToolRefParamTypeEnum]
+
+export type BetaHostedToolRefParam = {
+  type: BetaHostedToolRefParamTypeEnumKey
+}
+
+export type BetaConfigurationToolRef =
+  | BetaFunctionToolRefParam
+  | BetaCustomToolRefParam
+  | BetaNamespaceToolRefParam
+  | BetaMcpToolRefParam
+  | BetaHostedToolRefParam
+
+export type BetaToolReferenceEntryParam = {
+  reference: BetaConfigurationToolRef
+}
+
+export type BetaConfigurationToolEntry =
+  | BetaToolDefinitionEntryParam
+  | BetaToolReferenceEntryParam
+
+export type BetaReplaceToolUpdateParam = {
+  /**
+   * @description Replace the active tools with these entries. An empty array clears all tools.
+   * @type array
+   */
+  replace: BetaConfigurationToolEntry[]
+}
+
+export type BetaIncrementalToolUpdateParam = {
+  /**
+   * @description Add or update tool definitions, or restore tools by reference.
+   * @type array | undefined
+   */
+  add?: BetaConfigurationToolEntry[]
+  /**
+   * @description Disable the tools selected by these references.
+   * @type array | undefined
+   */
+  remove?: BetaConfigurationToolRef[]
+}
+
+export type BetaConfigurationToolUpdate =
+  | BetaReplaceToolUpdateParam
+  | BetaIncrementalToolUpdateParam
+
 export type BetaContainerFileCitationParam = {
   /**
    * @description The citation type. Always `container_file_citation`.
@@ -14750,6 +16681,25 @@ export type BetaContainerFileCitationParam = {
    * @type string
    */
   filename: string
+}
+
+export type BetaCurrentTimeReminderItemParam = {
+  /**
+   * @default 'current_time_reminder'
+   * @type string
+   */
+  type: 'current_time_reminder'
+  /**
+   * @example ctr_123
+   * @type string
+   */
+  id: string
+  /**
+   * @description RFC 3339 timestamp in UTC.
+   * @pattern (Z|[+]00:00)$
+   * @type string
+   */
+  current_time: string
 }
 
 export type BetaDirectToolCallCaller = {
@@ -14970,10 +16920,69 @@ export type BetaInputFileContent = {
   detail?: BetaFileInputDetailKey
 }
 
+export type BetaReturnedInputAudioFormat = {
+  /**
+   * @description The source encoding, such as audio/pcm or audio/wav.
+   * @type string
+   */
+  type: string
+  /**
+   * @description The source sample rate in Hz for raw audio.
+   * @type integer | undefined
+   */
+  sample_rate?: number
+}
+
+/**
+ * @description Each recording has exactly one uploaded file ID or base64 data URL. Submit tool audio when creating a response over HTTP or WebSocket (`response.create`), counting input tokens, or compacting. `response.steer` and direct Conversations writes do not support tool audio.
+ */
+export type BetaToolAudioContent = (
+  | {
+      /**
+       * @description The ID of the uploaded audio file.
+       * @type string
+       */
+      file_id: string
+    }
+  | {
+      /**
+       * @description The base64-encoded audio data URL.
+       *
+       * Format: `uri`
+       * @type string
+       */
+      audio_url: string
+    }
+) & {
+  /**
+   * @description The type of the input item. Always `input_audio`.
+   * @default 'input_audio'
+   * @type string
+   */
+  type: 'input_audio'
+  /**
+   * @description The base64-encoded audio data URL.
+   *
+   * Format: `uri`
+   * @type string | undefined
+   */
+  audio_url?: string
+  /**
+   * @description The ID of the uploaded audio file.
+   * @type string | undefined
+   */
+  file_id?: string
+  format?: BetaReturnedInputAudioFormat
+  prompt_cache_breakpoint?: BetaPromptCacheBreakpointParam | null
+}
+
 export type BetaFunctionAndCustomToolCallOutput =
   | BetaInputTextContent
   | BetaInputImageContent
   | BetaInputFileContent
+  | (BetaToolAudioContent & {
+      type: 'input_audio'
+    })
 
 /**
  * @description The output of a custom tool call from your code, being sent back to the model.
@@ -15006,7 +17015,10 @@ export type BetaCustomToolCallOutput = {
   caller?: BetaToolCallCallerParam | null
   /**
    * @description The output from the custom tool call generated by your code.
-   * Can be a string or an list of output content.
+   * Can be a string or a list of text, image, file, or audio parts.
+   * Each audio part contains exactly one file ID or base64 data URL.
+   * Submit audio when creating a response over HTTP or WebSocket, counting input
+   * tokens, or compacting. Steering and direct Conversations writes do not support tool audio.
    *
    */
   output: string | BetaFunctionAndCustomToolCallOutput[]
@@ -15050,7 +17062,6 @@ export type BetaEasyInputMessageRoleEnumKey =
  * `assistant` role are presumed to have been generated by the model in previous
  * interactions.
  *
- * @type object
  */
 export type BetaEasyInputMessage = {
   /**
@@ -15061,7 +17072,7 @@ export type BetaEasyInputMessage = {
    */
   role: BetaEasyInputMessageRoleEnumKey
   /**
-   * @description Text, image, or audio input to the model, used to generate a response.
+   * @description Text, image, or file input to the model, used to generate a response.
    * Can also contain previous assistant responses.
    *
    */
@@ -15073,6 +17084,26 @@ export type BetaEasyInputMessage = {
    * @type string | undefined
    */
   type?: 'message'
+}
+
+/**
+ * @description To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+ * @type object
+ */
+export type BetaPersistentReasoningParam = {
+  /**
+   * @description Allow up to 24 hours for the turn, including time spent waiting for tools. The `reasoning_deadline` item records the exact UTC cutoff.
+   * @type string
+   */
+  deadline: '24h'
+}
+
+export type BetaExperimentalReasoningParam = {
+  /**
+   * @description To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+   * @type object | undefined
+   */
+  persistent?: BetaPersistentReasoningParam
 }
 
 export type BetaFileCitationParam = {
@@ -15473,6 +17504,77 @@ export type BetaHTTPError = {
   message: string
 }
 
+/**
+ * @description Properties of the source video.
+ * @type object
+ */
+export type BetaVideoMetadataParam = {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   * @type integer
+   */
+  width: number
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   * @type integer
+   */
+  height: number
+  duration_seconds: number
+  source_fps?: number | null
+  has_audio: boolean
+}
+
+/**
+ * @description Source video metadata or a diagnostic from a server metadata call.
+ * @type object
+ */
+export type BetaHostedVideoMetadataCallOutputItemParam = {
+  agent?: BetaAgentTagParam | null
+  /**
+   * @minLength 1
+   * @maxLength 64
+   * @type string
+   */
+  call_id: string
+  /**
+   * @default 'video_metadata_call_output'
+   * @type string
+   */
+  type: 'video_metadata_call_output'
+  id?: string | null
+  execution: 'server'
+  output: BetaVideoMetadataParam | string
+}
+
+/**
+ * @description An uploaded video the server reads through the Files API.
+ * @type object
+ */
+export type BetaHostedVideoReferenceParam = {
+  /**
+   * @default 'input_video_reference'
+   * @type string
+   */
+  type: 'input_video_reference'
+  /**
+   * @default 'server'
+   * @type string
+   */
+  execution: 'server'
+  /**
+   * @description The ID of the uploaded video file, 1 to 64 UTF-8 bytes.
+   * @minLength 1
+   * @maxLength 64
+   * @pattern ^file[a-zA-Z0-9_-]*$
+   * @example file-123
+   * @type string
+   */
+  file_id: string
+  prompt_cache_breakpoint?: BetaPromptCacheBreakpointParam | null
+}
+
 export const betaImageBackground = {
   transparent: 'transparent',
   opaque: 'opaque',
@@ -15625,11 +17727,113 @@ export type BetaImageGenToolCall = {
  */
 export type BetaImageOptionsParam = {
   /**
-   * @description Controls image context optimization. Defaults to `auto`, which uses the model, transport, and input to select a policy. Use `enabled` to require compression support or `disabled` to turn it off.
+   * @description Controls image context compression. The default, `auto`, depends on the model, transport, and input. WebSocket and HTTP requests can represent the same tool images differently, reducing prompt cache reuse. When replaying history with the same model, pass the `enabled` or `disabled` value from the earlier response's `image.context_compression` field, if present. Models that don't support compression reject `enabled`.
    * @type string | undefined
    */
   context_compression?: BetaImageContextCompressionKey
 }
+
+export const betaEncodedAudioFormatType = {
+  'audio/wav': 'audio/wav',
+  'audio/mpeg': 'audio/mpeg',
+  'audio/mp4': 'audio/mp4',
+  'audio/webm': 'audio/webm',
+  'audio/ogg': 'audio/ogg',
+} as const
+
+export type BetaEncodedAudioFormatTypeKey =
+  (typeof betaEncodedAudioFormatType)[keyof typeof betaEncodedAudioFormatType]
+
+/**
+ * @description A WAV, MP3, M4A, WebM, or Ogg container. Omit `sample_rate`; the container carries its audio metadata.
+ * @type object
+ */
+export type BetaEncodedAudioFormatParam = {
+  type: BetaEncodedAudioFormatTypeKey
+}
+
+export const betaRawAudioFormatType = {
+  'audio/pcm': 'audio/pcm',
+} as const
+
+export type BetaRawAudioFormatTypeKey =
+  (typeof betaRawAudioFormatType)[keyof typeof betaRawAudioFormatType]
+
+/**
+ * @description Headerless mono, signed 16-bit little-endian PCM. Declare the actual source sample rate.
+ * @type object
+ */
+export type BetaRawAudioFormatParam = {
+  type: BetaRawAudioFormatTypeKey
+  /**
+   * @description Source sample rate in Hz, as an integer from 8,000 through 48,000.
+   * @minimum 8000
+   * @maximum 48000
+   * @type integer
+   */
+  sample_rate: number
+}
+
+/**
+ * @description Audio format. For WAV, MP3, M4A, WebM, and Ogg, omit `sample_rate`. For raw PCM, use `audio/pcm` with an integer `sample_rate` from 8,000 to 48,000 Hz. Raw PCM must be mono, signed 16-bit little-endian.
+ */
+export type BetaInputAudioFormat =
+  | BetaEncodedAudioFormatParam
+  | BetaRawAudioFormatParam
+
+/**
+ * @description Audio in a user message or tool result, supplied through the Files API. The uploaded file must be at most 100 MiB and the complete clip at most 20 minutes. Use a .wav, .mp3, .m4a, .webm, .ogg, or .pcm filename extension. Container formats may omit `format`; raw PCM requires it.
+ * @type object
+ */
+export type BetaInputAudioFileParam = {
+  /**
+   * @description The type of the input item. Always `input_audio`.
+   * @default 'input_audio'
+   * @type string
+   */
+  type: 'input_audio'
+  /**
+   * @description The ID of an uploaded audio file.
+   * @minLength 1
+   * @type string
+   */
+  file_id: string
+  /**
+   * @description Audio format. For WAV, MP3, M4A, WebM, and Ogg, omit `sample_rate`. For raw PCM, use `audio/pcm` with an integer `sample_rate` from 8,000 to 48,000 Hz. Raw PCM must be mono, signed 16-bit little-endian.
+   */
+  format?: BetaInputAudioFormat
+  prompt_cache_breakpoint?: BetaPromptCacheBreakpointParam | null
+}
+
+/**
+ * @description Audio in a user message or tool result, supplied as a base64 data URL. The complete clip must be at most 20 minutes and its data URL at most 50 MiB, including the prefix and base64 payload. Remote URLs are not supported. Container formats may omit `format`; raw PCM requires it.
+ * @type object
+ */
+export type BetaInputAudioUrlParam = {
+  /**
+   * @description The type of the input item. Always `input_audio`.
+   * @default 'input_audio'
+   * @type string
+   */
+  type: 'input_audio'
+  /**
+   * @description A base64-encoded audio file in a data URL. Remote URLs are not supported.
+   *
+   * Format: `uri`
+   * @maxLength 52428800
+   * @type string
+   */
+  audio_url: string
+  /**
+   * @description Audio format. For WAV, MP3, M4A, WebM, and Ogg, omit `sample_rate`. For raw PCM, use `audio/pcm` with an integer `sample_rate` from 8,000 to 48,000 Hz. Raw PCM must be mono, signed 16-bit little-endian.
+   */
+  format?: BetaInputAudioFormat
+  prompt_cache_breakpoint?: BetaPromptCacheBreakpointParam | null
+}
+
+export type BetaInputAudioParam =
+  | BetaInputAudioUrlParam
+  | BetaInputAudioFileParam
 
 export const betaInputMessageRoleEnum = {
   user: 'user',
@@ -15654,7 +17858,6 @@ export type BetaInputMessageStatusEnumKey =
  * hierarchy. Instructions given with the `developer` or `system` role take
  * precedence over instructions given with the `user` role.
  *
- * @type object
  */
 export type BetaInputMessage = {
   /**
@@ -15915,6 +18118,80 @@ export type BetaWebSearchActionFind = {
   pattern: string
 }
 
+export type BetaWebSearchImageResult = {
+  /**
+   * @description The result type. Always `image_result`.
+   * @default 'image_result'
+   * @type string
+   */
+  type: 'image_result'
+  /**
+   * @description The canonical image URL for the result.
+   *
+   * Format: `uri`
+   * @type string
+   */
+  image_url: string
+  thumbnail_url: string | null
+  /**
+   * @description The source website that published the image.
+   *
+   * Format: `uri`
+   * @type string
+   */
+  source_website_url: string
+  caption: string | null
+  /**
+   * @description Indexed original image width in pixels, when available. May differ from the current asset.
+   * @type integer | undefined
+   */
+  image_width?: number
+  /**
+   * @description Indexed original image height in pixels, when available. May differ from the current asset.
+   * @type integer | undefined
+   */
+  image_height?: number
+  /**
+   * @description Indexed thumbnail width in pixels, when available. May differ from the current asset.
+   * @type integer | undefined
+   */
+  thumbnail_width?: number
+  /**
+   * @description Indexed thumbnail height in pixels, when available. May differ from the current asset.
+   * @type integer | undefined
+   */
+  thumbnail_height?: number
+}
+
+export type BetaWebSearchResult =
+  | {
+      /**
+       * @default 'text_result'
+       * @type string
+       */
+      type: 'text_result'
+      /**
+       * @description The URL of the webpage result.
+       *
+       * Format: `uri`
+       * @type string | undefined
+       */
+      url?: string
+      /**
+       * @description The title of the webpage result.
+       * @type string | undefined
+       */
+      title?: string
+      /**
+       * @description The snippet of the webpage result.
+       * @type string | undefined
+       */
+      snippet?: string
+    }
+  | BetaWebSearchImageResult
+
+export type Betaresults = BetaWebSearchResult[] | null
+
 /**
  * @description The results of a web search tool call. See the
  * [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -15953,6 +18230,7 @@ export type BetaWebSearchToolCall = {
     | BetaWebSearchActionSearch
     | BetaWebSearchActionOpenPage
     | BetaWebSearchActionFind
+  results?: Betaresults
 }
 
 export const betaMultiAgentAction1 = {
@@ -16285,8 +18563,9 @@ export type BetaTextResponseFormatJsonSchema = {
 }
 
 /**
- * @description An update to the conversation's response configuration. Supply reasoning,
- * text, or both. Each setting stays in effect until a later update replaces it.
+ * @description An update to the conversation's response configuration. Supply one or more of
+ * `reasoning`, `text`, and `tools`. Each setting stays in effect until a later
+ * update changes it.
  *
  * @type object
  */
@@ -16300,10 +18579,11 @@ export type BetaResponseConfigurationUpdateItemParam = {
    */
   type: 'configuration_update'
   /**
-   * @description Updates to reasoning configuration. Only effort is supported.
+   * @description Update the reasoning settings.
    * @type object | undefined
    */
   reasoning?: {
+    experimental?: BetaExperimentalReasoningParam
     /**
      * @description The reasoning effort to use for subsequent responses until another
      * configuration update replaces it.
@@ -16321,6 +18601,17 @@ export type BetaResponseConfigurationUpdateItemParam = {
      */
     format: BetaResponseFormatText | BetaTextResponseFormatJsonSchema
   }
+  /**
+   * @description On supported models, change which tools are available from this point in
+   * the conversation.
+   * Use `add` or `remove`, or both for different tools. Use `replace` on its own.
+   * For an existing MCP server, use references to enable or disable methods.
+   * To change the server configuration, declare a new `server_label`.
+   * Keep the top-level `tools` and earlier input items unchanged so the API
+   * can reuse the cached prompt prefix.
+   *
+   */
+  tools?: BetaConfigurationToolUpdate
 }
 
 /**
@@ -16413,6 +18704,35 @@ export type BetaReasoningItem = {
    * @type string | undefined
    */
   status?: BetaReasoningItemStatusEnumKey
+}
+
+export const betaReasoningDeadlineReason = {
+  activated: 'activated',
+  turn_start: 'turn_start',
+  updated: 'updated',
+} as const
+
+export type BetaReasoningDeadlineReasonKey =
+  (typeof betaReasoningDeadlineReason)[keyof typeof betaReasoningDeadlineReason]
+
+export type BetaReasoningDeadlineItemParam = {
+  /**
+   * @default 'reasoning_deadline'
+   * @type string
+   */
+  type: 'reasoning_deadline'
+  /**
+   * @example rd_123
+   * @type string
+   */
+  id: string
+  /**
+   * @description RFC 3339 timestamp in UTC.
+   * @pattern (Z|[+]00:00)$
+   * @type string
+   */
+  deadline: string
+  reason: BetaReasoningDeadlineReasonKey
 }
 
 /**
@@ -16755,6 +19075,10 @@ export type BetaMCPToolCall = {
   approval_request_id?: string | null
 }
 
+export type BetaToolOutputWithAudio = {
+  output: []
+}
+
 /**
  * @description Content item used to generate a response.
  *
@@ -16776,6 +19100,10 @@ export type BetaItem =
   | BetaAdditionalToolsItemParam
   | BetaResponseConfigurationUpdateItemParam
   | BetaReasoningItem
+  | BetaReasoningDeadlineItemParam
+  | BetaCurrentTimeReminderItemParam
+  | BetaClockCallItemParam
+  | BetaClockCallOutputItemParam
   | BetaCompactionSummaryItemParam
   | BetaImageGenToolCall
   | BetaCodeInterpreterToolCall
@@ -16883,6 +19211,334 @@ export type BetaProgramOutputItemParam = {
   status: BetaProgramOutputItemStatusKey
 }
 
+/**
+ * @description A video source. Match its execution to the video_read tool when introducing it.
+ */
+export type BetaVideoReferenceParam =
+  | BetaClientVideoReferenceParam
+  | BetaHostedVideoReferenceParam
+
+/**
+ * @description A piece of user-message content, including audio and video references.
+ */
+export type BetaResponsesUserInputContent =
+  | BetaInputTextContentParam
+  | BetaInputImageContentParamAutoParam
+  | BetaInputFileContentParam
+  | BetaInputAudioParam
+  | BetaVideoReferenceParam
+
+/**
+ * @description A user message containing text, images, files, audio, or video references.
+ * Each `input_audio` part requires exactly one source, either a base64 data
+ * URL in `audio_url` or an uploaded file ID in `file_id`.
+ *
+ * @example {"role":"user","type":"message","content":[{"type":"input_audio","file_id":"file-audio-example","format":{"type":"audio/wav"}},{"type":"input_text","text":"Summarize this recording."}]}
+ * @type object
+ */
+export type BetaResponsesAudioUserMessage = {
+  type?: 'message'
+  role: 'user'
+  content: BetaResponsesUserInputContent[]
+}
+
+/**
+ * @description The output of a function tool call.
+ * @type object
+ */
+export type BetaResponsesFunctionCallOutputItemParam = {
+  agent?: BetaAgentTagParam | null
+  id?: string | null
+  call_id?: string | null
+  /**
+   * @description The type of the function tool call output. Always `function_call_output`.
+   * @default 'function_call_output'
+   * @type string
+   */
+  type: 'function_call_output'
+  /**
+   * @description Tool output can mix text, images, files, and audio. Each audio part requires either an uploaded file ID in `file_id` or a base64 data URL in `audio_url`, never both. Submit tool audio when creating a response over HTTP or WebSocket (`response.create`), counting input tokens, or compacting. `response.steer` and direct Conversations writes do not support tool audio.
+   * @type array
+   */
+  output: (
+    | BetaInputTextContentParam
+    | BetaInputImageContentParamAutoParam
+    | BetaInputFileContentParam
+    | (BetaInputAudioParam & {
+        type: 'input_audio'
+      })
+  )[]
+  name?: string | null
+  namespace?: string | null
+  caller?: BetaToolCallCallerParam | null
+  status?: BetaFunctionCallItemStatusKey | null
+}
+
+export type BetaResponsesCustomToolCallOutputItemParam = {
+  agent?: BetaAgentTagParam | null
+  /**
+   * @example ctco_123
+   * @type string | undefined
+   */
+  id?: string
+  /**
+   * @description The unique ID of the custom tool call generated by the model.
+   * @minLength 1
+   * @maxLength 64
+   * @type string
+   */
+  call_id: string
+  /**
+   * @description The item type. Always `custom_tool_call_output`.
+   * @default 'custom_tool_call_output'
+   * @type string
+   */
+  type: 'custom_tool_call_output'
+  caller?: BetaToolCallCallerParam | null
+  /**
+   * @description Tool output can mix text, images, files, and audio. Each audio part requires either an uploaded file ID in `file_id` or a base64 data URL in `audio_url`, never both. Submit tool audio when creating a response over HTTP or WebSocket (`response.create`), counting input tokens, or compacting. `response.steer` and direct Conversations writes do not support tool audio.
+   * @type array
+   */
+  output: (
+    | BetaInputTextContentParam
+    | BetaInputImageContentParamAutoParam
+    | BetaInputFileContentParam
+    | (BetaInputAudioParam & {
+        type: 'input_audio'
+      })
+  )[]
+  status?: BetaFunctionCallItemStatusKey | null
+}
+
+/**
+ * @description A request to return the source video's metadata.
+ * @type object
+ */
+export type BetaVideoMetadataCallItemParam = {
+  agent?: BetaAgentTagParam | null
+  /**
+   * @minLength 1
+   * @maxLength 64
+   * @type string
+   */
+  call_id: string
+  /**
+   * @default 'video_metadata_call'
+   * @type string
+   */
+  type: 'video_metadata_call'
+  /**
+   * @example vmc_123
+   * @type string
+   */
+  id: string
+  execution: BetaVideoExecutionKey
+  video_id?: string | null
+  file_id?: string | null
+}
+
+export const betaVideoModality = {
+  frames: 'frames',
+  audio: 'audio',
+} as const
+
+export type BetaVideoModalityKey =
+  (typeof betaVideoModality)[keyof typeof betaVideoModality]
+
+/**
+ * @description The output frame dimensions in pixels after cropping.
+ * @type object
+ */
+export type BetaVideoDimensionsParam = {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   * @type integer
+   */
+  width: number
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   * @type integer
+   */
+  height: number
+}
+
+/**
+ * @description A rectangle in full-resolution display pixels measured from the top-left corner of the source. Apply the crop before resizing.
+ * @type object
+ */
+export type BetaVideoCropParam = {
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   * @type integer
+   */
+  width: number
+  /**
+   * @minimum 1
+   * @maximum 4294967295
+   * @type integer
+   */
+  height: number
+  /**
+   * @minimum 0
+   * @maximum 4294967295
+   * @type integer
+   */
+  x: number
+  /**
+   * @minimum 0
+   * @maximum 4294967295
+   * @type integer
+   */
+  y: number
+}
+
+/**
+ * @description Frame sampling, resizing, and crop options for a video read.
+ * @type object
+ */
+export type BetaVideoFrameOptionsParam = {
+  /**
+   * @description The requested frame sampling rate in frames per second.
+   * @type number
+   */
+  fps: number
+  size?: BetaVideoDimensionsParam | null
+  crop?: BetaVideoCropParam | null
+}
+
+/**
+ * @description A request to read an interval of video. Only completed calls can be replayed.
+ * @type object
+ */
+export type BetaVideoReadCallItemParam = {
+  agent?: BetaAgentTagParam | null
+  /**
+   * @minLength 1
+   * @maxLength 64
+   * @type string
+   */
+  call_id: string
+  /**
+   * @default 'video_read_call'
+   * @type string
+   */
+  type: 'video_read_call'
+  /**
+   * @example vrc_123
+   * @type string
+   */
+  id: string
+  /**
+   * @default 'completed'
+   * @type string
+   */
+  status: 'completed'
+  execution: BetaVideoExecutionKey
+  video_id?: string | null
+  file_id?: string | null
+  compression?: number | null
+  /**
+   * @minimum 0
+   * @type number
+   */
+  start_seconds: number
+  end_seconds: number
+  modalities: BetaVideoModalityKey[]
+  frames?: BetaVideoFrameOptionsParam | null
+}
+
+/**
+ * @description Source video metadata or a diagnostic from a server metadata call.
+ */
+export type BetaVideoMetadataCallOutputItemParam =
+  | BetaClientVideoMetadataCallOutputItemParam
+  | BetaHostedVideoMetadataCallOutputItemParam
+
+export type BetaVideoFrameParam = {
+  /**
+   * @description The decoded frame's timestamp in source seconds. It must fall in the requested interval, inclusive of the start and exclusive of the end, with the end capped at the source duration.
+   * @minimum 0
+   * @type number
+   */
+  timestamp_seconds: number
+  /**
+   * @description A PNG or JPEG frame as an inline base64 data URL. Each image may be up to 50 MiB before base64 encoding.
+   * @maxLength 1073741824
+   * @pattern ^\s*data:image/(?:png|jpeg)(?:;[^;,=]+=[^;,]*)*;[Bb][Aa][Ss][Ee]64(?:;[^;,=]+=[^;,]*)*,\s*[A-Za-z0-9+/]
+   * @type string
+   */
+  image_url: string
+}
+
+export type BetaVideoAudioParam = {
+  /**
+   * @description The recording's start time in source seconds. For a client-executed read, match the requested start. A server read may start at the first available sample.
+   * @minimum 0
+   * @type number
+   */
+  start_seconds: number
+  /**
+   * @description For a client read, supply one WAV or M4A recording at least 12.5 milliseconds long as an inline base64 data URL. When replaying a server read, pass back the original `audio/pcm` data URL unchanged. It contains mono 24 kHz PCM16 audio.
+   * @maxLength 52428800
+   * @pattern ^\s*data:audio/(?:pcm|wav|wave|x-wav|mp4|m4a|x-m4a)(?:;[^;,=]+=[^;,]*)*;[Bb][Aa][Ss][Ee]64(?:;[^;,=]+=[^;,]*)*,\s*[A-Za-z0-9+/]
+   * @type string
+   */
+  audio_url: string
+}
+
+/**
+ * @description Timestamped frames and audio for a requested video interval.
+ * @type object
+ */
+export type BetaVideoMediaParam = {
+  frames?: BetaVideoFrameParam[] | null
+  audio?: BetaVideoAudioParam | null
+  prompt_cache_breakpoint?: BetaPromptCacheBreakpointParam | null
+}
+
+/**
+ * @description Media or a diagnostic supplied in response to a video read call.
+ * @type object
+ */
+export type BetaVideoReadCallOutputItemParam = {
+  agent?: BetaAgentTagParam | null
+  /**
+   * @minLength 1
+   * @maxLength 64
+   * @type string
+   */
+  call_id: string
+  /**
+   * @default 'video_read_call_output'
+   * @type string
+   */
+  type: 'video_read_call_output'
+  id?: string | null
+  execution: BetaVideoExecutionKey
+  /**
+   * @description The tool finished processing the call and returned media or a diagnostic.
+   * @default 'completed'
+   * @type string
+   */
+  status: 'completed'
+  /**
+   * @description Return a diagnostic string if the requested media could not be read.
+   */
+  output: BetaVideoMediaParam | string
+}
+
+/**
+ * @description A client or server video call or result in the input history.
+ */
+export type BetaVideoInputItemParam =
+  | BetaVideoMetadataCallItemParam
+  | BetaVideoReadCallItemParam
+  | BetaVideoMetadataCallOutputItemParam
+  | BetaVideoReadCallOutputItemParam
+
 export type BetaInputItem =
   | BetaEasyInputMessage
   | BetaItem
@@ -16892,9 +19548,27 @@ export type BetaInputItem =
     })
   | BetaProgramItemParam
   | BetaProgramOutputItemParam
+  | (
+      | BetaResponsesAudioUserMessage
+      | BetaResponsesFunctionCallOutputItemParam
+      | BetaResponsesCustomToolCallOutputItemParam
+      | BetaVideoInputItemParam
+    )
 
 /**
- * @example gpt-6-astra
+ * @description Text, image, file, audio, or video inputs used to generate a response. You can
+ * include audio in user messages and in function and custom tool outputs.
+ * For each `input_audio` part, supply exactly one of `audio_url` (a base64 data
+ * URL) or `file_id` (an uploaded audio file). Remote audio URLs are not
+ * supported. For video, set the same
+ * `execution` on `video_read` and each new `input_video_reference`. Use `file_id`
+ * for server execution or `video_id` for client execution.
+ *
+ */
+export type BetaInputParam = string | BetaInputItem[]
+
+/**
+ * @example gpt-6.3-astra
  */
 export type BetaModelIdsShared = string | ChatModelKey
 
@@ -16921,20 +19595,33 @@ export const betaModelIdsResponses = {
   'gpt-6-cyber': 'gpt-6-cyber',
   'gpt-rosalind-research': 'gpt-rosalind-research',
   'gpt-6-rosalind': 'gpt-6-rosalind',
+  'gpt-6.2-astra-law': 'gpt-6.2-astra-law',
+  'gpt-6.3-astra-law': 'gpt-6.3-astra-law',
+  'gpt-6-astra-healthcare': 'gpt-6-astra-healthcare',
+  'gpt-6.1-sol-healthcare': 'gpt-6.1-sol-healthcare',
+  'gpt-6.2-astra-healthcare': 'gpt-6.2-astra-healthcare',
+  'gpt-6.2-sol-healthcare': 'gpt-6.2-sol-healthcare',
+  'gpt-6.3-astra-healthcare': 'gpt-6.3-astra-healthcare',
+  'gpt-6.1-terra-healthcare': 'gpt-6.1-terra-healthcare',
+  'gpt-6-luna-healthcare': 'gpt-6-luna-healthcare',
 } as const
 
 export type BetaModelIdsResponsesKey =
   (typeof betaModelIdsResponses)[keyof typeof betaModelIdsResponses]
 
 /**
- * @example gpt-6-astra
+ * @example gpt-6.3-astra
  */
 export type BetaModelIdsResponses =
   | BetaModelIdsShared
   | BetaModelIdsResponsesKey
 
 /**
- * @description Model ID used to generate the response, like `gpt-6-astra`. OpenAI offers a wide range of models with different capabilities, performance characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models) to browse and compare available models.
+ * @description Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI offers a wide range of models with different capabilities, performance characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models) to browse and compare available models.
+ *
+ * For [Daybreak](https://developers.openai.com/api/docs/guides/daybreak), use an explicit model ID approved for your project.
+ *
+ * @example gpt-6.3-astra
  */
 export type BetaModelIdsCompaction = BetaModelIdsResponses | string | null
 
@@ -16978,6 +19665,68 @@ export const betaPromptCacheRetentionEnum = {
 export type BetaPromptCacheRetentionEnumKey =
   (typeof betaPromptCacheRetentionEnum)[keyof typeof betaPromptCacheRetentionEnum]
 
+export const betaReasoningModeEnum = {
+  standard: 'standard',
+  pro: 'pro',
+} as const
+
+export type BetaReasoningModeEnumKey =
+  (typeof betaReasoningModeEnum)[keyof typeof betaReasoningModeEnum]
+
+export type BetaReasoningModeEnum = (string & {}) | BetaReasoningModeEnumKey
+
+export const betaReasoningSummary = {
+  auto: 'auto',
+  concise: 'concise',
+  detailed: 'detailed',
+} as const
+
+export type BetaReasoningSummaryKey =
+  (typeof betaReasoningSummary)[keyof typeof betaReasoningSummary]
+
+export const betaReasoningContext = {
+  auto: 'auto',
+  current_turn: 'current_turn',
+  all_turns: 'all_turns',
+} as const
+
+export type BetaReasoningContextKey =
+  (typeof betaReasoningContext)[keyof typeof betaReasoningContext]
+
+export const betaReasoningGenerateSummary = {
+  auto: 'auto',
+  concise: 'concise',
+  detailed: 'detailed',
+} as const
+
+export type BetaReasoningGenerateSummaryKey =
+  (typeof betaReasoningGenerateSummary)[keyof typeof betaReasoningGenerateSummary]
+
+/**
+ * @description Configuration options for
+ * [reasoning models](https://developers.openai.com/api/docs/guides/reasoning).
+ *
+ * @type object
+ */
+export type BetaReasoning = {
+  /**
+   * @description Controls the reasoning execution mode for the request.
+   *
+   * When returned on a response, this is the effective execution mode.
+   *
+   */
+  mode?: BetaReasoningModeEnum
+  effort?: BetaReasoningEffort
+  /**
+   * @description Experimental reasoning capabilities.
+   * @type object | undefined
+   */
+  experimental?: BetaExperimentalReasoningParam
+  summary?: BetaReasoningSummaryKey | null
+  context?: BetaReasoningContextKey | null
+  generate_summary?: BetaReasoningGenerateSummaryKey | null
+}
+
 export const betaServiceTierEnum = {
   auto: 'auto',
   default: 'default',
@@ -16988,6 +19737,30 @@ export const betaServiceTierEnum = {
 
 export type BetaServiceTierEnumKey =
   (typeof betaServiceTierEnum)[keyof typeof betaServiceTierEnum]
+
+/**
+ * @description A tool that can be used to generate a response.
+ *
+ */
+export type BetaTool =
+  | BetaFunctionTool
+  | BetaFileSearchTool
+  | BetaComputerTool
+  | BetaComputerUsePreviewTool
+  | BetaWebSearchTool
+  | BetaMCPTool
+  | BetaCodeInterpreterTool
+  | BetaClockToolParam
+  | BetaProgrammaticToolCallingParam
+  | BetaImageGenTool
+  | BetaLocalShellToolParam
+  | BetaFunctionShellToolParam
+  | BetaCustomToolParam
+  | BetaNamespaceToolParam
+  | BetaToolSearchToolParam
+  | BetaWebSearchPreviewTool
+  | BetaApplyPatchToolParam
+  | BetaResponseVideoReadTool
 
 export const betaMessageRole = {
   unknown: 'unknown',
@@ -17029,7 +19802,7 @@ export type BetaAdditionalTools = {
    * @description The additional tool definitions made available at this item.
    * @type array
    */
-  tools: BetaTool[]
+  tools: BetaReplayTool[]
 }
 
 /**
@@ -17313,6 +20086,50 @@ export type BetaCacheWriteTokensDetails = {
 }
 
 /**
+ * @description A call to the hosted clock. The server provides the result automatically.
+ * @type object
+ */
+export type BetaClockCall = {
+  /**
+   * @description The agent that produced this item.
+   * @type object | undefined
+   */
+  agent?: BetaAgentTag
+  /**
+   * @default 'clock_call'
+   * @type string
+   */
+  type: 'clock_call'
+  id: string
+  call_id: string
+}
+
+/**
+ * @description The UTC time returned by the hosted clock for the matching `call_id`.
+ * @type object
+ */
+export type BetaClockCallOutput = {
+  /**
+   * @description The agent that produced this item.
+   * @type object | undefined
+   */
+  agent?: BetaAgentTag
+  /**
+   * @default 'clock_call_output'
+   * @type string
+   */
+  type: 'clock_call_output'
+  id: string
+  call_id: string
+  /**
+   * @description RFC 3339 timestamp in UTC.
+   * @pattern Z$
+   * @type string
+   */
+  output: string
+}
+
+/**
  * @description A compaction item generated by the [`v1/responses/compact` API](https://developers.openai.com/api/reference/resources/responses/methods/compact).
  * @type object
  */
@@ -17450,6 +20267,30 @@ export type BetaContainerReferenceResource = {
   container_id: string
 }
 
+/**
+ * @description A reminder of the current UTC time that the server supplied to the model.
+ * @type object
+ */
+export type BetaCurrentTimeReminder = {
+  /**
+   * @description The agent that produced this item.
+   * @type object | undefined
+   */
+  agent?: BetaAgentTag
+  /**
+   * @default 'current_time_reminder'
+   * @type string
+   */
+  type: 'current_time_reminder'
+  id: string
+  /**
+   * @description RFC 3339 timestamp in UTC.
+   * @pattern Z$
+   * @type string
+   */
+  current_time: string
+}
+
 export const betaFunctionCallOutputStatusEnum = {
   in_progress: 'in_progress',
   completed: 'completed',
@@ -17479,6 +20320,18 @@ export type BetaCustomToolCallOutputResource = BetaCustomToolCallOutput & {
    * @type string | undefined
    */
   created_by?: string
+}
+
+export type BetaPersistentReasoning = {
+  deadline: '24h'
+}
+
+export type BetaExperimentalReasoning = {
+  /**
+   * @description The active deadline setting is `"24h"`. The latest `reasoning_deadline` item in the conversation gives the exact UTC cutoff.
+   * @type object
+   */
+  persistent: BetaPersistentReasoning
 }
 
 export const betaFunctionCallStatus = {
@@ -17735,7 +20588,10 @@ export type BetaFunctionToolCallOutput = {
   caller?: BetaToolCallCallerParam | null
   /**
    * @description The output from the function call generated by your code.
-   * Can be a string or an list of output content.
+   * Can be a string or a list of text, image, file, or audio parts.
+   * Each audio part contains exactly one file ID or base64 data URL.
+   * Submit audio when creating a response over HTTP or WebSocket, counting input
+   * tokens, or compacting. Steering and direct Conversations writes do not support tool audio.
    *
    */
   output: string | BetaFunctionAndCustomToolCallOutput[]
@@ -17887,6 +20743,35 @@ export type BetaMultiAgentCallOutput = {
   output: BetaOutputTextContent[]
 }
 
+/**
+ * @description The UTC deadline for the current turn of persistent reasoning.
+ * @type object
+ */
+export type BetaReasoningDeadline = {
+  /**
+   * @description The agent that produced this item.
+   * @type object | undefined
+   */
+  agent?: BetaAgentTag
+  /**
+   * @default 'reasoning_deadline'
+   * @type string
+   */
+  type: 'reasoning_deadline'
+  id: string
+  /**
+   * @description RFC 3339 timestamp in UTC.
+   * @pattern Z$
+   * @type string
+   */
+  deadline: string
+  /**
+   * @description `activated` starts persistent reasoning, `turn_start` renews it for a new user turn after a final answer, and `updated` records an explicit renewal.
+   * @type string
+   */
+  reason: BetaReasoningDeadlineReasonKey
+}
+
 export type BetaProgram = {
   /**
    * @description The agent that produced this item.
@@ -18030,7 +20915,7 @@ export type BetaToolSearchOutput = {
    * @description The loaded tool definitions returned by tool search.
    * @type array
    */
-  tools: BetaTool[]
+  tools: BetaReplayTool[]
   /**
    * @description The status of the tool search output item that was recorded.
    * @type string
@@ -18041,6 +20926,200 @@ export type BetaToolSearchOutput = {
    * @type string | undefined
    */
   created_by?: string
+}
+
+/**
+ * @description A request to return the source video's metadata.
+ * @type object
+ */
+export type BetaVideoMetadataCall = {
+  /**
+   * @description The agent that produced this item.
+   * @type object | undefined
+   */
+  agent?: BetaAgentTag
+  /**
+   * @default 'video_metadata_call'
+   * @type string
+   */
+  type: 'video_metadata_call'
+  id: string
+  call_id: string
+  execution: BetaVideoExecutionKey
+  /**
+   * @description The uploaded video file ID for a server read.
+   * @type string | undefined
+   */
+  file_id?: string
+  video_id?: string
+}
+
+/**
+ * @description Properties of the source video.
+ * @type object
+ */
+export type BetaVideoMetadata = {
+  width: number
+  height: number
+  duration_seconds: number
+  source_fps?: number
+  has_audio: boolean
+}
+
+/**
+ * @description Metadata returned in response to a video call.
+ * @type object
+ */
+export type BetaVideoMetadataCallOutput = {
+  /**
+   * @description The agent that produced this item.
+   * @type object | undefined
+   */
+  agent?: BetaAgentTag
+  /**
+   * @default 'video_metadata_call_output'
+   * @type string
+   */
+  type: 'video_metadata_call_output'
+  id: string
+  call_id: string
+  execution: BetaVideoExecutionKey
+  output: BetaVideoMetadata | string
+}
+
+/**
+ * @description A request to read an interval of video.
+ * @type object
+ */
+export type BetaVideoReadCall = {
+  /**
+   * @description The agent that produced this item.
+   * @type object | undefined
+   */
+  agent?: BetaAgentTag
+  /**
+   * @default 'video_read_call'
+   * @type string
+   */
+  type: 'video_read_call'
+  id: string
+  call_id: string
+  status: BetaFunctionCallStatusKey
+  execution?: BetaVideoExecutionKey
+  /**
+   * @description The uploaded video file ID for a server read.
+   * @type string | undefined
+   */
+  file_id?: string
+  video_id?: string
+  start_seconds?: number
+  end_seconds?: number
+  compression?: number
+  modalities?: BetaVideoModalityKey[]
+  /**
+   * @description Frame sampling, resizing, and crop options for a video read.
+   * @type object | undefined
+   */
+  frames?: BetaVideoFrameOptionsParam
+}
+
+export type BetaVideoFrame = {
+  timestamp_seconds: number
+  image_url?: string
+}
+
+export type BetaVideoAudio = {
+  start_seconds: number
+  audio_url?: string
+}
+
+/**
+ * @description Timestamped frames and audio for a requested video interval.
+ * @type object
+ */
+export type BetaVideoMedia = {
+  frames?: BetaVideoFrame[]
+  audio?: BetaVideoAudio
+  /**
+   * @description Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+   * @type object | undefined
+   */
+  prompt_cache_breakpoint?: BetaPromptCacheBreakpointConfig
+}
+
+/**
+ * @description Frames, audio, or a diagnostic returned in response to a video read call.
+ * @type object
+ */
+export type BetaVideoReadCallOutput = {
+  /**
+   * @description The agent that produced this item.
+   * @type object | undefined
+   */
+  agent?: BetaAgentTag
+  /**
+   * @default 'video_read_call_output'
+   * @type string
+   */
+  type: 'video_read_call_output'
+  id: string
+  call_id: string
+  execution: BetaVideoExecutionKey
+  status: BetaFunctionCallStatusKey
+  output?: BetaVideoMedia | string
+}
+
+/**
+ * @description A configuration update for subsequent responses. Each setting stays in effect
+ * until a later update changes it.
+ *
+ * @type object
+ */
+export type BetaResponseConfigurationUpdate = {
+  /**
+   * @description The agent that produced this item.
+   * @type object | undefined
+   */
+  agent?: BetaAgentTag
+  /**
+   * @description The unique ID of the configuration update item.
+   * @example cnfu_123
+   * @type string
+   */
+  id: string
+  /**
+   * @description The item type. Always `configuration_update`.
+   * @default 'configuration_update'
+   * @type string
+   */
+  type: 'configuration_update'
+  /**
+   * @description The reasoning configuration applied by this update.
+   * @type object | undefined
+   */
+  reasoning?: {
+    experimental?: BetaExperimentalReasoning
+    /**
+     * @description The reasoning effort used for subsequent responses until another
+     * configuration update replaces it.
+     *
+     */
+    effort?: BetaReasoningEffort
+  }
+  /**
+   * @description The text output configuration for subsequent responses.
+   * @type object | undefined
+   */
+  text?: {
+    /**
+     * @description Use a JSON schema for structured output or text to return to plain text.
+     */
+    format: BetaResponseFormatText | BetaTextResponseFormatJsonSchema
+  }
+  /**
+   * @description The tool changes made by this update.
+   */
+  tools?: BetaConfigurationToolUpdate
 }
 
 export type BetaOutputItem =
@@ -18055,6 +21134,10 @@ export type BetaOutputItem =
   | BetaComputerToolCall
   | BetaComputerToolCallOutputResource
   | BetaReasoningItem
+  | BetaReasoningDeadline
+  | BetaCurrentTimeReminder
+  | BetaClockCall
+  | BetaClockCallOutput
   | BetaProgram
   | BetaProgramOutput
   | BetaToolSearchCall
@@ -18075,6 +21158,11 @@ export type BetaOutputItem =
   | BetaMCPApprovalResponseResource
   | BetaCustomToolCall
   | BetaCustomToolCallOutputResource
+  | BetaVideoMetadataCall
+  | BetaVideoMetadataCallOutput
+  | BetaVideoReadCall
+  | BetaVideoReadCallOutput
+  | BetaResponseConfigurationUpdate
 
 export const betaResolvedImageContextCompressionEnum = {
   enabled: 'enabled',
@@ -18156,6 +21244,39 @@ export type PersonalityEnumKey =
 
 export type PersonalityEnum = (string & {}) | PersonalityEnumKey
 
+export type ResponseContextInputItem =
+  | EasyInputMessage
+  | Item
+  | CompactionTriggerItemParam
+  | (ItemReferenceParam & {
+      type: 'ItemReferenceParam'
+    })
+  | ProgramItemParam
+  | ProgramOutputItemParam
+
+/**
+ * @description A tool that can be used to generate a response.
+ *
+ */
+export type ResponseContextTool =
+  | FunctionTool
+  | FileSearchTool
+  | ComputerTool
+  | ComputerUsePreviewTool
+  | WebSearchTool
+  | MCPTool
+  | CodeInterpreterTool
+  | ClockToolParam
+  | ProgrammaticToolCallingParam
+  | ImageGenTool
+  | LocalShellToolParam
+  | FunctionShellToolParam
+  | CustomToolParam
+  | NamespaceToolParam
+  | ToolSearchToolParam
+  | WebSearchPreviewTool
+  | ApplyPatchToolParam
+
 export const truncationEnum = {
   auto: 'auto',
   disabled: 'disabled',
@@ -18194,62 +21315,38 @@ export type BetaPersonalityEnumKey =
 
 export type BetaPersonalityEnum = (string & {}) | BetaPersonalityEnumKey
 
-export const betaReasoningModeEnum = {
-  standard: 'standard',
-  pro: 'pro',
-} as const
-
-export type BetaReasoningModeEnumKey =
-  (typeof betaReasoningModeEnum)[keyof typeof betaReasoningModeEnum]
-
-export type BetaReasoningModeEnum = (string & {}) | BetaReasoningModeEnumKey
-
-export const betaReasoningSummary = {
-  auto: 'auto',
-  concise: 'concise',
-  detailed: 'detailed',
-} as const
-
-export type BetaReasoningSummaryKey =
-  (typeof betaReasoningSummary)[keyof typeof betaReasoningSummary]
-
-export const betaReasoningContext = {
-  auto: 'auto',
-  current_turn: 'current_turn',
-  all_turns: 'all_turns',
-} as const
-
-export type BetaReasoningContextKey =
-  (typeof betaReasoningContext)[keyof typeof betaReasoningContext]
-
-export const betaReasoningGenerateSummary = {
-  auto: 'auto',
-  concise: 'concise',
-  detailed: 'detailed',
-} as const
-
-export type BetaReasoningGenerateSummaryKey =
-  (typeof betaReasoningGenerateSummary)[keyof typeof betaReasoningGenerateSummary]
+export type BetaResponseContextInputItem =
+  | BetaEasyInputMessage
+  | BetaItem
+  | BetaCompactionTriggerItemParam
+  | (BetaItemReferenceParam & {
+      type: 'BetaItemReferenceParam'
+    })
+  | BetaProgramItemParam
+  | BetaProgramOutputItemParam
 
 /**
- * @description Configuration options for
- * [reasoning models](https://developers.openai.com/api/docs/guides/reasoning).
+ * @description A tool that can be used to generate a response.
  *
- * @type object
  */
-export type BetaReasoning = {
-  /**
-   * @description Controls the reasoning execution mode for the request.
-   *
-   * When returned on a response, this is the effective execution mode.
-   *
-   */
-  mode?: BetaReasoningModeEnum
-  effort?: BetaReasoningEffort
-  summary?: BetaReasoningSummaryKey | null
-  context?: BetaReasoningContextKey | null
-  generate_summary?: BetaReasoningGenerateSummaryKey | null
-}
+export type BetaResponseContextTool =
+  | BetaFunctionTool
+  | BetaFileSearchTool
+  | BetaComputerTool
+  | BetaComputerUsePreviewTool
+  | BetaWebSearchTool
+  | BetaMCPTool
+  | BetaCodeInterpreterTool
+  | BetaClockToolParam
+  | BetaProgrammaticToolCallingParam
+  | BetaImageGenTool
+  | BetaLocalShellToolParam
+  | BetaFunctionShellToolParam
+  | BetaCustomToolParam
+  | BetaNamespaceToolParam
+  | BetaToolSearchToolParam
+  | BetaWebSearchPreviewTool
+  | BetaApplyPatchToolParam
 
 /**
  * @description JSON object response format. An older method of generating JSON responses.
@@ -18275,8 +21372,6 @@ export type BetaResponseFormatJsonObject = {
  * [Structured Outputs guide](https://developers.openai.com/api/docs/guides/structured-outputs).
  *
  * The default format is `{ "type": "text" }` with no additional options.
- *
- * **Not recommended for gpt-4o and newer models:**
  *
  * Setting to `{ "type": "json_object" }` enables the older JSON mode, which
  * ensures the message the model generates is valid JSON. Using `json_schema`
@@ -18316,8 +21411,6 @@ export type BetaResponseTextParam = {
    * [Structured Outputs guide](https://developers.openai.com/api/docs/guides/structured-outputs).
    *
    * The default format is `{ "type": "text" }` with no additional options.
-   *
-   * **Not recommended for gpt-4o and newer models:**
    *
    * Setting to `{ "type": "json_object" }` enables the older JSON mode, which
    * ensures the message the model generates is valid JSON. Using `json_schema`
@@ -19030,12 +22123,14 @@ export type BetaToolsArray = BetaTool[]
 export type BetaResponseProperties = {
   previous_response_id?: string | null
   /**
-   * @description Model ID used to generate the response, like `gpt-6-astra`. OpenAI
+   * @description Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
    * offers a wide range of models with different capabilities, performance
    * characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models)
    * to browse and compare available models.
    *
-   * @example gpt-6-astra
+   * For [Daybreak](https://developers.openai.com/api/docs/guides/daybreak), use an explicit model ID approved for your project. Set `access_programs.cyber` to match your approved access.
+   *
+   * @example gpt-6.3-astra
    */
   model?: BetaModelIdsResponses
   background?: boolean | null
@@ -19077,6 +22172,9 @@ export type BetaResponseProperties = {
    *
    */
   tool_choice?: BetaToolChoiceParam
+  /**
+   * @deprecated
+   */
   prompt?: BetaPrompt
 }
 
@@ -19136,6 +22234,32 @@ export type BetaAccessProgramsParam = {
   cyber?: BetaCyberAccessProgramEnumKey
 }
 
+export const betaBackgroundCompletionWindowEnum = {
+  soonest: 'soonest',
+  '2h': '2h',
+  '8h': '8h',
+} as const
+
+export type BetaBackgroundCompletionWindowEnumKey =
+  (typeof betaBackgroundCompletionWindowEnum)[keyof typeof betaBackgroundCompletionWindowEnum]
+
+/**
+ * @description Options for background execution.
+ * @type object
+ */
+export type BetaBackgroundOptionsParam = {
+  /**
+   * @description The completion window for background execution. Defaults to `soonest`; `2h` and `8h` select discounted background execution.
+   * @type string | undefined
+   */
+  completion_window?: BetaBackgroundCompletionWindowEnumKey
+  /**
+   * @description A customer-provided opaque identifier used to prioritize related background requests. It does not add prior history to the input.
+   * @type string | undefined
+   */
+  continuation_id?: string
+}
+
 export type BetaContextManagementParam = {
   /**
    * @description The context management entry type. Currently only 'compaction' is supported.
@@ -19159,6 +22283,37 @@ export type BetaCreateModelResponseProperties = BetaModelResponseProperties & {
   top_logprobs?: number
 }
 
+export const betaResponsePromptCacheOptionsParamTtlEnum = {
+  '30m': '30m',
+  '12h': '12h',
+} as const
+
+export type BetaResponsePromptCacheOptionsParamTtlEnumKey =
+  (typeof betaResponsePromptCacheOptionsParamTtlEnum)[keyof typeof betaResponsePromptCacheOptionsParamTtlEnum]
+
+/**
+ * @description Options for prompt caching. Supported for `gpt-5.6` and later models. By default, OpenAI automatically chooses one implicit cache breakpoint. You can add explicit breakpoints to content blocks with `prompt_cache_breakpoint`. Each request can write up to four breakpoints. For cache matching, OpenAI considers up to the latest 80 breakpoints in the conversation, without a content-block lookback limit. Set `mode` to `explicit` to disable the implicit breakpoint. The `ttl` defaults to `30m`. Supported lifetimes depend on the API. See the [prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching) for current details.
+ * @type object
+ */
+export type BetaResponsePromptCacheOptionsParam = {
+  /**
+   * @description The minimum lifetime applied to every implicit and explicit cache breakpoint written by the request. Supported values are `30m` (the default) and `12h`. The backend may retain cache entries for longer.
+   * @type string | undefined
+   */
+  ttl?: BetaResponsePromptCacheOptionsParamTtlEnumKey
+  /**
+   * @description Controls whether OpenAI automatically creates an implicit cache breakpoint. Defaults to `implicit`. With `implicit`, OpenAI creates one implicit breakpoint and writes up to the latest three explicit breakpoints in the request. With `explicit`, OpenAI does not create an implicit breakpoint and writes up to the latest four explicit breakpoints. If there are no explicit breakpoints, the request does not use prompt caching.
+   * @type string | undefined
+   */
+  mode?: BetaPromptCacheModeEnumKey
+  /**
+   * @description Prepares the prompt cache without generating output. Defaults to `false`. When set to `true`, overrides the `generate` field to `false`.
+   * @type boolean | undefined
+   */
+  prewarm?: boolean
+  comparison_response_id?: string | null
+}
+
 export const betaIncludeEnum = {
   'file_search_call.results': 'file_search_call.results',
   'web_search_call.results': 'web_search_call.results',
@@ -19173,19 +22328,6 @@ export const betaIncludeEnum = {
 
 export type BetaIncludeEnumKey =
   (typeof betaIncludeEnum)[keyof typeof betaIncludeEnum]
-
-/**
- * @description Text, image, or file inputs to the model, used to generate a response.
- *
- * Learn more:
- * - [Text inputs and outputs](https://developers.openai.com/api/docs/guides/text)
- * - [Image inputs](https://developers.openai.com/api/docs/guides/images-vision)
- * - [File inputs](https://developers.openai.com/api/docs/guides/file-inputs)
- * - [Conversation state](https://developers.openai.com/api/docs/guides/conversation-state)
- * - [Function calling](https://developers.openai.com/api/docs/guides/function-calling)
- *
- */
-export type BetaInputParam = string | BetaInputItem[]
 
 export const betaModerationMode = {
   score: 'score',
@@ -19225,6 +22367,21 @@ export type BetaModerationParam = {
   policy?: BetaModerationPolicyParam | null
 }
 
+export type BetaResponseStreamOptions = {
+  /**
+   * @description When true, stream obfuscation will be enabled. Stream obfuscation adds
+   * random characters to an `obfuscation` field on streaming delta events to
+   * normalize payload sizes as a mitigation to certain side-channel attacks.
+   * These obfuscation fields are included by default, but add a small amount
+   * of overhead to the data stream. You can set `include_obfuscation` to
+   * false to optimize for bandwidth if you trust the network links between
+   * your application and the OpenAI API.
+   *
+   * @type boolean | undefined
+   */
+  include_obfuscation?: boolean
+} | null
+
 /**
  * @description Configuration for server-hosted multi-agent execution.
  * @type object
@@ -19244,51 +22401,68 @@ export type BetaMultiAgentParam = {
   max_concurrent_subagents?: number
 }
 
-export const betaResponsePromptCacheOptionsParamTtlEnum = {
-  '30m': '30m',
-  '12h': '12h',
-} as const
-
-export type BetaResponsePromptCacheOptionsParamTtlEnumKey =
-  (typeof betaResponsePromptCacheOptionsParamTtlEnum)[keyof typeof betaResponsePromptCacheOptionsParamTtlEnum]
-
 /**
- * @description Options for prompt caching. Supported for `gpt-5.6` and later models. By default, OpenAI automatically chooses one implicit cache breakpoint. You can add explicit breakpoints to content blocks with `prompt_cache_breakpoint`. Each request can write up to four breakpoints. For cache matching, OpenAI considers up to the latest 80 breakpoints in the conversation, without a content-block lookback limit. Set `mode` to `explicit` to disable the implicit breakpoint. The `ttl` defaults to `30m`. Supported lifetimes depend on the API. See the [prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching) for current details.
+ * @description Routing for customer-hosted PSP storage.
  * @type object
  */
-export type BetaResponsePromptCacheOptionsParam = {
-  /**
-   * @description The minimum lifetime applied to every implicit and explicit cache breakpoint written by the request. Supported values are `30m` (the default) and `12h`. The backend may retain cache entries for longer.
-   * @type string | undefined
-   */
-  ttl?: BetaResponsePromptCacheOptionsParamTtlEnumKey
-  /**
-   * @description Controls whether OpenAI automatically creates an implicit cache breakpoint. Defaults to `implicit`. With `implicit`, OpenAI creates one implicit breakpoint and writes up to the latest three explicit breakpoints in the request. With `explicit`, OpenAI does not create an implicit breakpoint and writes up to the latest four explicit breakpoints. If there are no explicit breakpoints, the request does not use prompt caching.
-   * @type string | undefined
-   */
-  mode?: BetaPromptCacheModeEnumKey
-  /**
-   * @description Prepares the prompt cache without generating output. Defaults to `false`. When set to `true`, overrides the `generate` field to `false`.
-   * @type boolean | undefined
-   */
-  prewarm?: boolean
-  comparison_response_id?: string | null
+export type BetaStorageRoutingParam = {
+  routing_key?: string | null
 }
 
-export type BetaResponseStreamOptions = {
-  /**
-   * @description When true, stream obfuscation will be enabled. Stream obfuscation adds
-   * random characters to an `obfuscation` field on streaming delta events to
-   * normalize payload sizes as a mitigation to certain side-channel attacks.
-   * These obfuscation fields are included by default, but add a small amount
-   * of overhead to the data stream. You can set `include_obfuscation` to
-   * false to optimize for bandwidth if you trust the network links between
-   * your application and the OpenAI API.
-   *
-   * @type boolean | undefined
-   */
-  include_obfuscation?: boolean
-} | null
+export type BetastorageRouting = BetaStorageRoutingParam | null
+
+export const betaCreateResponsePropertiesTruncation = {
+  auto: 'auto',
+  disabled: 'disabled',
+} as const
+
+export type BetaCreateResponsePropertiesTruncationKey =
+  (typeof betaCreateResponsePropertiesTruncation)[keyof typeof betaCreateResponsePropertiesTruncation]
+
+export type BetaCreateResponseProperties = BetaCreateModelResponseProperties &
+  BetaResponseProperties & {
+    /**
+     * @description Domain-specific access programs to use for this request.
+     * @type object | undefined
+     */
+    access_programs?: BetaAccessProgramsParam
+    /**
+     * @description Request level image options.
+     * @type object | undefined
+     */
+    image?: BetaImageOptionsParam
+    /**
+     * @description Options for prompt caching. Supported for `gpt-5.6` and later models. By default, OpenAI automatically chooses one implicit cache breakpoint. You can add explicit breakpoints to content blocks with `prompt_cache_breakpoint`. Each request can write up to four breakpoints. For cache matching, OpenAI considers up to the latest 80 breakpoints in the conversation, without a content-block lookback limit. Set `mode` to `explicit` to disable the implicit breakpoint. The `ttl` defaults to `30m`. Supported lifetimes depend on the API. See the [prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching) for current details.
+     * @type object | undefined
+     */
+    prompt_cache_options?: BetaResponsePromptCacheOptionsParam
+    service_tier?: BetaServiceTierResponses
+    /**
+     * @deprecated
+     */
+    truncation?: BetaCreateResponsePropertiesTruncationKey | null
+    reasoning?: BetaReasoning | null
+    include?: BetaIncludeEnumKey[] | null
+    parallel_tool_calls?: boolean | null
+    store?: boolean | null
+    instructions?: string | null
+    moderation?: BetaModerationParam | null
+    stream?: boolean | null
+    stream_options?: BetaResponseStreamOptions
+    conversation?: BetaConversationParam | null
+    context_management?: BetaContextManagementParam[] | null
+    max_output_tokens?: number | null
+    multi_agent?: BetaMultiAgentParam | null
+    /**
+     * @description Options for background execution on HTTP requests. The `2h` and `8h`
+     * completion windows require `background: true`, Standard processing,
+     * and `stream: false` or omitted.
+     *
+     * @type object | undefined
+     */
+    background_options?: BetaBackgroundOptionsParam
+    storage_routing?: BetastorageRouting
+  }
 
 export type BetaOutputContent =
   | BetaOutputTextContent
@@ -19320,6 +22494,7 @@ export const betaResponseIncompleteDetailsReasonEnum = {
   max_messages: 'max_messages',
   content_filter: 'content_filter',
   steered: 'steered',
+  reasoning_deadline_exceeded: 'reasoning_deadline_exceeded',
 } as const
 
 export type BetaResponseIncompleteDetailsReasonEnumKey =
@@ -19436,12 +22611,14 @@ export type BetaResponse = BetaModelResponseProperties &
     conversation?: BetaResponseConversation | null
     max_output_tokens?: number | null
     /**
-     * @description Model ID used to generate the response, like `gpt-6-astra`. OpenAI
+     * @description Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
      * offers a wide range of models with different capabilities, performance
      * characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models)
      * to browse and compare available models.
      *
-     * @example gpt-6-astra
+     * For [Daybreak](https://developers.openai.com/api/docs/guides/daybreak), use an explicit model ID approved for your project. Set `access_programs.cyber` to match your approved access.
+     *
+     * @example gpt-6.3-astra
      */
     model: BetaModelIdsResponses
     /**
@@ -21925,8 +25102,11 @@ export type OpenaiPostAudioSpeechRequestStreamFormatEnumKey =
 
 export type OpenaiPostAudioSpeechBody = {
   /**
-   * @description One of the available [TTS models](https://developers.openai.com/api/docs/guides/text-to-speech): `tts-1`, `tts-1-hd`, `gpt-4o-mini-tts`, or `gpt-4o-mini-tts-2025-12-15`.
+   * @description All Speech API models are deprecated and scheduled to shut down on January 6, 2027.
+   * Use `gpt-4o-mini-tts` only for existing integrations. For new integrations,
+   * use `gpt-realtime-2.1-mini` on the [Realtime API](https://developers.openai.com/api/docs/guides/realtime).
    *
+   * @example gpt-4o-mini-tts
    */
   model: (string & {}) | OpenaiPostAudioSpeechRequestModelKey
   /**
@@ -22076,13 +25256,18 @@ export type OpenaiPostAudioTranscriptionsBody = {
    */
   file: Blob
   /**
-   * @description ID of the model to use. The options are `gpt-transcribe`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`, `gpt-4o-mini-transcribe-2025-12-15`, `whisper-1` (which is powered by our open source Whisper V2 model), and `gpt-4o-transcribe-diarize`.
+   * @description Use `gpt-transcribe` for [file transcription](https://developers.openai.com/api/docs/guides/transcription).
+   * For speaker labels, `gpt-4o-transcribe-diarize` requires `diarized_json`.
+   * For word or segment timestamps, `whisper-1` requires `verbose_json`.
+   * Both legacy models are scheduled to shut down on February 26, 2027.
    *
-   * @example gpt-4o-transcribe
+   * @example gpt-transcribe
    */
   model: (string & {}) | OpenaiPostAudioTranscriptionsRequestModelKey
   /**
-   * @description The language of the input audio. Supplying the input language in [ISO-639-1](https://en.wikipedia.org/wiki/List_of_ISO_639-1_codes) (e.g. `en`) format will improve accuracy and latency.
+   * @description The language of the input audio in [ISO-639-1](https://en.wikipedia.org/wiki/List_of_ISO_639-1_codes)
+   * format for models that accept a single language hint. For `gpt-transcribe`,
+   * use `languages` instead. Do not send both fields.
    *
    * @type string | undefined
    */
@@ -22106,7 +25291,11 @@ export type OpenaiPostAudioTranscriptionsBody = {
    */
   prompt?: string
   /**
-   * @description The format of the output, in one of these options: `json`, `text`, `srt`, `verbose_json`, `vtt`, or `diarized_json`. For `gpt-4o-transcribe` and `gpt-4o-mini-transcribe`, the only supported format is `json`. For `gpt-4o-transcribe-diarize`, the supported formats are `json`, `text`, and `diarized_json`, with `diarized_json` required to receive speaker annotations.
+   * @description Use `json` with `gpt-transcribe`. This model does not support
+   * `verbose_json` or `diarized_json`. Legacy `whisper-1` also supports `text`, `srt`,
+   * `verbose_json` and `vtt`. The legacy `gpt-4o-transcribe` and `gpt-4o-mini-transcribe`
+   * models support `json`. For `gpt-4o-transcribe-diarize`, use `json`, `text`, or
+   * `diarized_json`. Only `diarized_json` returns speaker annotations.
    *
    * @default 'json'
    * @type string | undefined
@@ -22120,11 +25309,10 @@ export type OpenaiPostAudioTranscriptionsBody = {
    */
   temperature?: number
   /**
-   * @description Additional information to include in the transcription response.
-   * `logprobs` will return the log probabilities of the tokens in the
-   * response to understand the model's confidence in the transcription.
-   * `logprobs` only works with response_format set to `json` and only with
-   * the models `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`, and `gpt-4o-mini-transcribe-2025-12-15`. This field is not supported when using `gpt-4o-transcribe-diarize`.
+   * @description Include `logprobs` to return token log probabilities with `response_format=json`.
+   * Supported by `gpt-transcribe` and the legacy `gpt-4o-transcribe` and
+   * `gpt-4o-mini-transcribe` models, including `gpt-4o-mini-transcribe-2025-12-15`.
+   * Diarization does not support this option.
    *
    * @type array | undefined
    */
@@ -22213,7 +25401,8 @@ export type OpenaiPostAudioTranslationsBody = {
    */
   file: Blob
   /**
-   * @description ID of the model to use. Only `whisper-1` (which is powered by our open source Whisper V2 model) is currently available.
+   * @description This legacy endpoint accepts only `whisper-1` and is scheduled to shut down on February 26, 2027.
+   * For streaming translation, use `gpt-realtime-translate` on `/v1/realtime/translations`.
    *
    * @example whisper-1
    */
@@ -22579,7 +25768,7 @@ export type OpenaiPostChatCompletionsStatus200ChoicesFinishReasonEnum2Key =
  * by the model, based on the provided input.
  * [Learn more](https://developers.openai.com/api/docs/guides/streaming-responses).
  *
- * @example {"id":"chatcmpl-123","object":"chat.completion.chunk","created":1694268190,"model":"gpt-6-astra","system_fingerprint":"fp_44709d6fcb","choices":[{"index":0,"delta":{},"logprobs":null,"finish_reason":"stop"}],"obfuscation":""}
+ * @example {"id":"chatcmpl-123","object":"chat.completion.chunk","created":1694268190,"model":"gpt-6.3-astra","system_fingerprint":"fp_44709d6fcb","choices":[{"index":0,"delta":{},"logprobs":null,"finish_reason":"stop"}],"obfuscation":""}
  * @type object
  */
 export type OpenaiPostChatCompletionsStatus200EventStream = {
@@ -22725,12 +25914,14 @@ export type OpenaiPostChatCompletionsBody = CreateModelResponseProperties & {
    */
   messages: ChatCompletionRequestMessage[]
   /**
-   * @description Model ID used to generate the response, like `gpt-6-astra` or `o3`. OpenAI
+   * @description Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
    * offers a wide range of models with different capabilities, performance
    * characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models)
    * to browse and compare available models.
    *
-   * @example gpt-6-astra
+   * For [audio input or output](https://developers.openai.com/api/docs/guides/audio), use `gpt-audio-1.5` with Chat Completions.
+   *
+   * @example gpt-6.3-astra
    */
   model: ModelIdsShared
   service_tier?: ServiceTier
@@ -22854,13 +26045,19 @@ export type OpenaiPostChatCompletionsBody = CreateModelResponseProperties & {
     format: OpenaiPostChatCompletionsRequestAudioFormatEnumKey
   } | null
   /**
-   * @description Whether or not to store the output of this chat completion request for
-   * use in our [model distillation](https://developers.openai.com/api/docs/guides/supervised-fine-tuning#distilling-from-a-larger-model) or
-   * [evals](https://developers.openai.com/api/docs/guides/evals) products.
+   * @description Whether to store this chat completion for later retrieval,
+   * [model distillation](https://developers.openai.com/api/docs/guides/supervised-fine-tuning#distilling-from-a-larger-model),
+   * or [evals](https://developers.openai.com/api/docs/guides/evals).
+   *
+   * If you omit `store`, the API uses your project's
+   * [API call logging setting](https://developers.openai.com/api/docs/guides/your-data#v1chatcompletions).
+   * New organizations start with **Enabled per call**, so omitting `store`
+   * has the same effect as setting it to `false`. If logging is enabled by
+   * default for your project, omitting `store` has the same effect as setting
+   * it to `true`. Set `store` to `false` to opt out for this request.
    *
    * Supports text and image inputs. Note: image inputs over 8MB will be dropped.
    *
-   * @default false
    * @type boolean | undefined
    */
   store?: boolean | null
@@ -22877,7 +26074,8 @@ export type OpenaiPostChatCompletionsBody = CreateModelResponseProperties & {
    */
   stream?: boolean | null
   /**
-   * @description Not supported with latest reasoning models `o3` and `o4-mini`.
+   * @description Omit `stop` for models that do not support stop sequences, including
+   * `gpt-6.3-astra` and `gpt-6-luna`.
    *
    * Up to 4 sequences where the API will stop generating further tokens. The
    * returned text will not contain the stop sequence.
@@ -22922,7 +26120,7 @@ export type OpenaiPostChatCompletionsBody = CreateModelResponseProperties & {
    */
   max_tokens?: number | null
   /**
-   * @description How many chat completion choices to generate for each input message. Note that you will be charged based on the number of generated tokens across all of the choices. Keep `n` as `1` to minimize costs.
+   * @description How many chat completion choices to generate for each input message. Omit `n` to generate one choice. Newer models reject an explicit `n`, even `n=1`. When requesting multiple choices, you are billed for generated tokens across all choices.
    * @minimum 1
    * @maximum 128
    * @default 1
@@ -22943,8 +26141,6 @@ export type OpenaiPostChatCompletionsBody = CreateModelResponseProperties & {
    * If specified, our system will make a best effort to sample deterministically, such that repeated requests with the same `seed` and parameters should return the same result.
    * Determinism is not guaranteed, and you should refer to the `system_fingerprint` response parameter to monitor changes in the backend.
    *
-   *
-   * Format: `int64`
    * @deprecated
    * @minimum -9223372036854776000
    * @maximum 9223372036854776000
@@ -23310,7 +26506,7 @@ export type OpenaiPostCompletionsRequestModelKey =
 
 export type OpenaiPostCompletionsBody = {
   /**
-   * @description ID of the model to use. You can use the [List models](https://developers.openai.com/api/reference/resources/models/methods/list) API to see all of your available models, or see our [Model overview](https://developers.openai.com/api/docs/models) for descriptions of them.
+   * @description The named base models for this legacy endpoint have shut down. Use the [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses) for new requests.
    *
    */
   model: (string & {}) | OpenaiPostCompletionsRequestModelKey
@@ -23386,7 +26582,7 @@ export type OpenaiPostCompletionsBody = {
    */
   max_tokens?: number | null
   /**
-   * @description How many completions to generate for each prompt.
+   * @description How many completions to generate for each prompt. Omit `n` to generate one completion per prompt.
    *
    * **Note:** Because this parameter generates many completions, it can quickly consume your token quota. Use carefully and ensure that you have reasonable settings for `max_tokens` and `stop`.
    *
@@ -23413,13 +26609,12 @@ export type OpenaiPostCompletionsBody = {
    *
    * Determinism is not guaranteed, and you should refer to the `system_fingerprint` response parameter to monitor changes in the backend.
    *
-   *
-   * Format: `int64`
    * @type integer | undefined
    */
   seed?: number | null
   /**
-   * @description Not supported with latest reasoning models `o3` and `o4-mini`.
+   * @description Omit `stop` for models that do not support stop sequences, including
+   * `gpt-6.3-astra` and `gpt-6-luna`.
    *
    * Up to 4 sequences where the API will stop generating further tokens. The
    * returned text will not contain the stop sequence.
@@ -23530,7 +26725,8 @@ export type OpenaiPostConversationsStatus200 = {
 
 export type OpenaiPostConversationsBody = {
   metadata?: Metadata | null
-  items?: InputItem[] | null
+  items?: ConversationInputItem[] | null
+  safety_identifier?: string | null
 }
 
 export type OpenaiPostConversationsOptions = {
@@ -23644,10 +26840,12 @@ export type OpenaiPostConversationsConversationIdItemsStatus200 = {
 export type OpenaiPostConversationsConversationIdItemsBody = {
   /**
    * @description The items to add to the conversation. You may add up to 20 items at a time.
+   * Function and custom tool outputs cannot include audio here. To save
+   * a tool result with audio, pass the conversation ID to `POST /v1/responses`.
    *
    * @type array
    */
-  items: InputItem[]
+  items: ConversationInputItem[]
 }
 
 export type OpenaiPostConversationsConversationIdItemsOptions = {
@@ -23726,7 +26924,9 @@ export type OpenaiPostEmbeddingsBody = {
    */
   input: string | string[] | number[] | number[][]
   /**
-   * @description ID of the model to use. You can use the [List models](https://developers.openai.com/api/reference/resources/models/methods/list) API to see all of your available models, or see our [Model overview](https://developers.openai.com/api/docs/models) for descriptions of them.
+   * @description Use `text-embedding-3-small` for general use or `text-embedding-3-large` for higher-quality retrieval.
+   * When changing embedding models, re-embed the corpus and queries with the same model.
+   * See the [embeddings guide](https://developers.openai.com/api/docs/guides/embeddings).
    *
    * @example text-embedding-3-small
    */
@@ -23849,6 +27049,11 @@ export type OpenaiPostImagesEditsStatus200Json = {
    * @type object | undefined
    */
   svg_usage?: SvgUsage
+  /**
+   * @description The model used to generate the image. The API may return a dated snapshot in place of the requested alias or the endpoint’s default model ID.
+   * @type string | undefined
+   */
+  model?: Model
 }
 
 export type OpenaiPostImagesEditsStatus200EventStream =
@@ -23940,23 +27145,22 @@ export type OpenaiPostImagesEditsBody = {
    */
   complexity?: ComplexityKey | null
   /**
-   * @description The image(s) to edit. Must be a supported image file or an array of images.
-   *
-   * For the GPT image models (`gpt-image-1-mini`, `gpt-image-1.5`,
-   * `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-   * `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and
-   * `gpt-image-2.5-flare-2026-09-08`), each image should be a `png`, `webp`, or `jpg`
-   * file less than 50MB. You can provide up to 16 images. `chatgpt-image-latest`
-   * follows the same input constraints as GPT image models.
+   * @description Supply up to 16 input images. Each must be a PNG, WebP, or JPEG file smaller than 50 MB.
    *
    */
-  image: Blob | Blob[]
+  image?: Blob | Blob[]
   /**
    * @description A text description of the desired image(s). The maximum length is 32000 characters for the GPT image models.
    * @example A cute baby sea otter wearing a beret
    * @type string
    */
   prompt: string
+  /**
+   * @description To help preserve details, send the latest image and its edit state unchanged. Put that image first.
+   * @maxLength 33555456
+   * @type string | undefined
+   */
+  encrypted_edit_state?: EncryptedEditState
   /**
    * @description An additional image whose fully transparent areas (e.g. where alpha is zero) indicate where `image` should be edited. If there are multiple images provided, the mask will be applied on the first image. Must be a valid PNG file, less than 4MB, and have the same dimensions as `image`.
    *
@@ -23965,7 +27169,7 @@ export type OpenaiPostImagesEditsBody = {
    */
   mask?: Blob
   /**
-   * @description A transparent PNG overlaid on the first image to guide the edit. Must match that image's dimensions after orientation and contain transparent pixels. Supports GPT Image 2.5. Cannot be combined with mask.
+   * @description A transparent PNG overlaid on the first image to guide the edit. Must match that image's dimensions after orientation and contain transparent pixels. Supported by GPT Image 2.5 and 2.6. Cannot be combined with `mask`.
    *
    * Format: `binary`
    * @type string | undefined
@@ -23988,17 +27192,10 @@ export type OpenaiPostImagesEditsBody = {
    */
   background?: OpenaiPostImagesEditsRequestBackgroundKey | null
   /**
-   * @description The GPT image model to use for image editing
-   * (`gpt-image-1-mini`, `gpt-image-1.5`, `gpt-image-2`,
-   * `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-   * `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-   * `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare`,
-   * or `chatgpt-image-latest`).
+   * @description Use `gpt-image-2.6-flare` for quick iterations or `gpt-image-2.6-sunburst` for fine detail.
+   * Specify the model explicitly.
    *
-   * `gpt-image-1` was shut down on October 23, 2026. Use
-   * `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-   *
-   * @example gpt-image-1.5
+   * @example gpt-image-2.6-flare
    */
   model?: ((string & {}) | OpenaiPostImagesEditsRequestModelKey) | null
   /**
@@ -24011,7 +27208,14 @@ export type OpenaiPostImagesEditsBody = {
    */
   n?: number | null
   /**
-   * @description The size of the generated images. Defaults to `auto`. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
+   * @description Use `auto` (default) or a standard size such as `1024x1024`, `1536x1024` or `1024x1536`.
+   * Sunburst and Flare also support custom `WIDTHxHEIGHT` sizes such as `1536x864`.
+   * The deprecated `gpt-image-2` and `gpt-image-2-2026-04-21` models support custom sizes
+   * until their scheduled shutdown on February 10, 2027.
+   * Both edges must be multiples of 16 and at most 3840 pixels. The aspect ratio must be
+   * between 1:3 and 3:1, with 655,360 to 8,294,400 pixels in total. For GPT Image 2.5,
+   * resolutions above `2560x1440` are experimental.
+   *
    * @example 1024x1024
    */
   size?: ((string & {}) | OpenaiPostImagesEditsRequestSizeKey) | null
@@ -24071,12 +27275,43 @@ export type OpenaiPostImagesEditsBody = {
   stream?: boolean | null
   partial_images?: PartialImages
   /**
-   * @description The quality of the image that will be generated for GPT image models. The GPT image models support `low`, `medium`, and `high`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`, including their `2026-09-08` snapshots, also support `xhigh` and `max`. Defaults to `auto`.
+   * @description Output quality defaults to `auto`. Choose `low`, `medium`, or `high`.
+   * GPT Image 2.6 and 2.5 Sunburst and Flare also support `xhigh` and `max`.
    *
    * @default auto
    * @example high
    */
   quality?: OpenaiPostImagesEditsRequestQualityKey | null
+  /**
+   * @description Controls content filtering for GPT Image edits. Use `auto` for standard filtering or `low` for less restrictive filtering.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  moderation?: ImageModerationKey
+  /**
+   * @description To continue a stored edit in the same project, use the value of its `x-request-id` response header. Send a new `prompt` in a JSON request. Omit `images` to reuse the stored images.
+   * Your organization must have access to stored edits. If Zero Data Retention (ZDR) applies to your organization or project, the API ignores `previous_request_id` and requires `images`.
+   * @minLength 1
+   * @maxLength 128
+   * @type string | undefined
+   */
+  previous_request_id?: PreviousRequestId
+  /**
+   * @description Set `store` to `true` to save this JSON edit for use with `previous_request_id`.
+   *
+   * When stored edits are enabled, the API saves eligible first edits on `gpt-image-2.6-sunburst` and edits with `previous_request_id` by default. Set `store` to `false` to skip saving this edit. Request IDs in a sequence expire 30 days after the first saved edit.
+   *
+   * If Zero Data Retention (ZDR) applies to your organization or project, the API ignores `store` and does not save the edit.
+   * @type boolean | undefined
+   */
+  store?: ImageEditStore
+  /**
+   * @description The images to edit. This field is required unless you continue a stored edit with `previous_request_id`.
+   * For a standard edit, you can provide up to 16 images as URLs, base64 data URLs, or file IDs.
+   *
+   * @type array | undefined
+   */
+  images?: ImageRefParam[]
 }
 
 export type OpenaiPostImagesEditsOptions = {
@@ -24182,6 +27417,11 @@ export type OpenaiPostImagesGenerationsStatus200Json = {
    * @type object | undefined
    */
   svg_usage?: SvgUsage
+  /**
+   * @description The model used to generate the image. The API may return a dated snapshot in place of the requested alias or the endpoint’s default model ID.
+   * @type string | undefined
+   */
+  model?: Model
 }
 
 export type OpenaiPostImagesGenerationsStatus200EventStream =
@@ -24304,17 +27544,10 @@ export type OpenaiPostImagesGenerationsBody = {
    */
   prompt: string
   /**
-   * @description The GPT image model to use for image generation. Specify a model explicitly.
-   * Supported models include `gpt-image-1-mini`, `gpt-image-1.5`, `gpt-image-2`,
-   * `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-   * `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-   * `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare`,
-   * and `chatgpt-image-latest`.
+   * @description Use `gpt-image-2.6-flare` for quick iterations or `gpt-image-2.6-sunburst` for fine detail.
+   * Specify the model explicitly.
    *
-   * `gpt-image-1` was shut down on October 23, 2026. Use
-   * `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-   *
-   * @example gpt-image-2.5-flare
+   * @example gpt-image-2.6-flare
    */
   model?: ((string & {}) | OpenaiPostImagesGenerationsRequestModelKey) | null
   /**
@@ -24327,13 +27560,8 @@ export type OpenaiPostImagesGenerationsBody = {
    */
   n?: number | null
   /**
-   * @description The quality of the image that will be generated.
-   *
-   * - `auto` (default value) will automatically select the best quality for the given
-   *   model.
-   * - `high`, `medium` and `low` are supported for the GPT image models.
-   * - `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`, including their `2026-09-08`
-   *   snapshots, also support `xhigh` and `max`.
+   * @description Output quality defaults to `auto`. Choose `low`, `medium`, or `high`.
+   * GPT Image 2.6 and 2.5 Sunburst and Flare also support `xhigh` and `max`.
    *
    * @default auto
    * @example medium
@@ -24370,7 +27598,14 @@ export type OpenaiPostImagesGenerationsBody = {
   stream?: boolean | null
   partial_images?: PartialImages
   /**
-   * @description The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
+   * @description Use `auto` (default) or a standard size such as `1024x1024`, `1536x1024` or `1024x1536`.
+   * Sunburst and Flare also support custom `WIDTHxHEIGHT` sizes such as `1536x864`.
+   * The deprecated `gpt-image-2` and `gpt-image-2-2026-04-21` models support custom sizes
+   * until their scheduled shutdown on February 10, 2027.
+   * Both edges must be multiples of 16 and at most 3840 pixels. The aspect ratio must be
+   * between 1:3 and 3:1, with 655,360 to 8,294,400 pixels in total. For GPT Image 2.5,
+   * resolutions above `2560x1440` are experimental.
+   *
    * @example 1024x1024
    */
   size?: ((string & {}) | OpenaiPostImagesGenerationsRequestSizeKey) | null
@@ -24523,6 +27758,11 @@ export type OpenaiPostImagesVariationsStatus200 = {
    * @type object | undefined
    */
   svg_usage?: SvgUsage
+  /**
+   * @description The model used to generate the image. The API may return a dated snapshot in place of the requested alias or the endpoint’s default model ID.
+   * @type string | undefined
+   */
+  model?: Model
 }
 
 export const openaiPostImagesVariationsRequestResponseFormatEnum = {
@@ -24913,11 +28153,9 @@ export type OpenaiPostModerationsBody = {
    */
   input: string | string[] | (ModerationImageURLInput | ModerationTextInput)[]
   /**
-   * @description The content moderation model you would like to use. Learn more in
-   * [the moderation guide](https://developers.openai.com/api/docs/guides/moderation), and learn about
-   * available models [here](https://developers.openai.com/api/docs/guides/moderation).
+   * @description Use `omni-moderation-latest` for [text and image moderation](https://developers.openai.com/api/docs/guides/moderation).
    *
-   * @example omni-moderation-2024-09-26
+   * @example omni-moderation-latest
    */
   model?: (string & {}) | OpenaiPostModerationsRequestModelKey
 }
@@ -25040,6 +28278,7 @@ export type OpenaiPostRealtimeCallsCallIdAcceptBody = {
   /**
    * @description The Realtime model used for this session.
    *
+   * @example gpt-realtime-2.1
    */
   model?: (string & {}) | OpenaiPostRealtimeCallsCallIdAcceptRequestModelKey
   /**
@@ -25056,22 +28295,34 @@ export type OpenaiPostRealtimeCallsCallIdAcceptBody = {
    * @type object | undefined
    */
   audio?: {
+    /**
+     * @description Leave turn detection at its default for automatic replies. The example uses manual
+     * turns for live transcription. Send `input_audio_buffer.commit` after each turn,
+     * then `response.create` to trigger a reply.
+     *
+     * @example {"format":{"type":"audio/pcm","rate":24000},"noise_reduction":{"type":"near_field"},"transcription":{"model":"gpt-live-transcribe","languages":["en"]},"turn_detection":null}
+     * @type object | undefined
+     */
     input?: {
       /**
        * @description The format of the input audio.
        */
       format?: RealtimeAudioFormats
       /**
-       * @description Configuration for input audio transcription, defaults to off and can be set to `null` to turn off once on. Input audio transcription is not native to the model, since the model consumes audio directly. Transcription runs asynchronously through [the /audio/transcriptions endpoint](https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create) and should be treated as guidance of input audio content rather than precisely what the model heard. The client can optionally set the language and prompt for transcription, these offer additional guidance to the transcription service.
+       * @description Optional input transcription runs separately from the voice model. The transcript
+       * may differ from what the model heard. Set this field to `null` to turn transcription off.
+       * See [Realtime transcription](https://developers.openai.com/api/docs/guides/realtime-transcription) for model and language options.
        *
        * @type object | undefined
        */
       transcription?: AudioTranscription
       /**
-       * @description Configuration for input audio noise reduction. This can be set to `null` to turn off.
+       * @description When you supply a `noise_reduction` object, you must set `type` to `near_field` or `far_field`.
+       * Set `noise_reduction` to `null` to turn off input audio noise reduction.
        * Noise reduction filters audio added to the input audio buffer before it is sent to VAD and the model.
        * Filtering the audio can improve VAD and turn detection accuracy (reducing false positives) and model performance by improving perception of the input audio.
        *
+       * @type object | undefined
        */
       noise_reduction?: {
         /**
@@ -25091,7 +28342,7 @@ export type OpenaiPostRealtimeCallsCallIdAcceptBody = {
          * @type number | undefined
          */
         strength?: RealtimeNoiseReductionStrength
-      }
+      } | null
       turn_detection?: RealtimeTurnDetection
     }
     output?: {
@@ -25129,8 +28380,9 @@ export type OpenaiPostRealtimeCallsCallIdAcceptBody = {
   /**
    * @description Additional fields to include in server outputs.
    *
-   * `item.input_audio_transcription.logprobs`: Include logprobs for input audio transcription.
+   * `item.input_audio_transcription.logprobs`: Include logprobs for input audio transcription on supported models. Omit this option with `gpt-live-transcribe`.
    *
+   * @example []
    * @type array | undefined
    */
   include?: 'item.input_audio_transcription.logprobs'[]
@@ -25183,13 +28435,13 @@ export type OpenaiPostRealtimeCallsCallIdAcceptBody = {
   tool_choice?: ToolChoiceOptionsKey | ToolChoiceFunction | ToolChoiceMCP
   /**
    * @description Whether the model may call multiple tools in parallel. Only supported by
-   * reasoning Realtime models such as `gpt-realtime-2`.
+   * reasoning Realtime models such as `gpt-realtime-2.1`.
    *
    * @type boolean | undefined
    */
   parallel_tool_calls?: boolean
   /**
-   * @description Configuration for reasoning-capable Realtime models such as `gpt-realtime-2`.
+   * @description Configuration for reasoning-capable Realtime models such as `gpt-realtime-2.1`.
    *
    * @type object | undefined
    */
@@ -25213,6 +28465,9 @@ export type OpenaiPostRealtimeCallsCallIdAcceptBody = {
    *
    */
   truncation?: RealtimeTruncation
+  /**
+   * @deprecated
+   */
   prompt?: Prompt
 }
 
@@ -25373,7 +28628,7 @@ export type OpenaiPostRealtimeClientSecretsBody = {
      * @default 600
      * @type integer | undefined
      */
-    seconds?: number
+    seconds?: bigint
   }
   /**
    * @description Session configuration to use for the client secret. Choose either a realtime
@@ -25845,6 +29100,9 @@ export type OpenaiPostRealtimeSessionsBody = {
    *
    */
   truncation?: RealtimeTruncation
+  /**
+   * @deprecated
+   */
   prompt?: Prompt
 }
 
@@ -25923,9 +29181,8 @@ export type OpenaiPostRealtimeTranscriptionSessionsStatus200 = {
   input_audio_format?: string
   input_audio_transcription?: AudioTranscription
   /**
-   * @description Configuration for turn detection. Can be set to `null` to turn off. Server
-   * VAD means that the model will detect the start and end of speech based on
-   * audio volume and respond at the end of user speech.
+   * @description This field is `null` when voice activity detection (VAD) is disabled.
+   * Server VAD detects when speech starts and stops based on audio volume.
    *
    * @type object | undefined
    */
@@ -25978,7 +29235,11 @@ export type OpenaiPostRealtimeTranscriptionSessionsRequestInputAudioFormatEnumKe
  */
 export type OpenaiPostRealtimeTranscriptionSessionsBody = {
   /**
-   * @description Configuration for turn detection. Can be set to `null` to turn off. Server VAD means that the model will detect the start and end of speech based on audio volume and respond at the end of user speech.
+   * @description Set `turn_detection` to `null` to disable voice activity detection (VAD).
+   * On a session update, omitting this field preserves the current setting
+   * for models that support VAD. Switching to `gpt-live-transcribe`
+   * disables VAD even when you omit this field.
+   * Server VAD detects when speech starts and stops based on audio volume.
    *
    * @type object | undefined
    */
@@ -26127,7 +29388,7 @@ export type OpenaiPostRealtimeTranslationsClientSecretsBody = {
      * @default 600
      * @type integer | undefined
      */
-    seconds?: number
+    seconds?: bigint
   }
   /**
    * @description Realtime translation session configuration. Translation sessions stream source
@@ -26180,6 +29441,7 @@ export const openaiPostResponsesStatus200IncompleteDetailsReasonEnum = {
   max_messages: 'max_messages',
   content_filter: 'content_filter',
   steered: 'steered',
+  reasoning_deadline_exceeded: 'reasoning_deadline_exceeded',
 } as const
 
 export type OpenaiPostResponsesStatus200IncompleteDetailsReasonEnumKey =
@@ -26296,12 +29558,14 @@ export type OpenaiPostResponsesStatus200Json = ModelResponseProperties &
     conversation?: ResponseConversation | null
     max_output_tokens?: number | null
     /**
-     * @description Model ID used to generate the response, like `gpt-6-astra`. OpenAI
+     * @description Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
      * offers a wide range of models with different capabilities, performance
      * characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models)
      * to browse and compare available models.
      *
-     * @example gpt-6-astra
+     * For [Daybreak](https://developers.openai.com/api/docs/guides/daybreak), use an explicit model ID approved for your project. Set `access_programs.cyber` to match your approved access.
+     *
+     * @example gpt-6.3-astra
      */
     model: ModelIdsResponses
     /**
@@ -26405,60 +29669,19 @@ export type OpenaiPostResponsesStatus200 =
   | OpenaiPostResponsesStatus200Json
   | OpenaiPostResponsesStatus200EventStream
 
-export const openaiPostResponsesRequestTruncation = {
-  auto: 'auto',
-  disabled: 'disabled',
-} as const
-
-export type OpenaiPostResponsesRequestTruncationKey =
-  (typeof openaiPostResponsesRequestTruncation)[keyof typeof openaiPostResponsesRequestTruncation]
-
-export type OpenaiPostResponsesBody = CreateModelResponseProperties &
-  ResponseProperties & {
-    /**
-     * @description Domain-specific access programs to use for this request.
-     * @type object | undefined
-     */
-    access_programs?: AccessProgramsParam
-    /**
-     * @description Request level image options.
-     * @type object | undefined
-     */
-    image?: ImageOptionsParam
-    /**
-     * @description Options for prompt caching. Supported for `gpt-5.6` and later models. By default, OpenAI automatically chooses one implicit cache breakpoint. You can add explicit breakpoints to content blocks with `prompt_cache_breakpoint`. Each request can write up to four breakpoints. For cache matching, OpenAI considers up to the latest 80 breakpoints in the conversation, without a content-block lookback limit. Set `mode` to `explicit` to disable the implicit breakpoint. The `ttl` defaults to `30m`. Supported lifetimes depend on the API. See the [prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching) for current details.
-     * @type object | undefined
-     */
-    prompt_cache_options?: ResponsePromptCacheOptionsParam
-    service_tier?: ServiceTierResponses
-    /**
-     * @deprecated
-     */
-    truncation?: OpenaiPostResponsesRequestTruncationKey | null
-    reasoning?: Reasoning | null
-    /**
-     * @description Text, image, or file inputs to the model, used to generate a response.
-     *
-     * Learn more:
-     * - [Text inputs and outputs](https://developers.openai.com/api/docs/guides/text)
-     * - [Image inputs](https://developers.openai.com/api/docs/guides/images-vision)
-     * - [File inputs](https://developers.openai.com/api/docs/guides/file-inputs)
-     * - [Conversation state](https://developers.openai.com/api/docs/guides/conversation-state)
-     * - [Function calling](https://developers.openai.com/api/docs/guides/function-calling)
-     *
-     */
-    input?: InputParam
-    include?: IncludeEnumKey[] | null
-    parallel_tool_calls?: boolean | null
-    store?: boolean | null
-    instructions?: string | null
-    moderation?: ModerationParam | null
-    stream?: boolean | null
-    stream_options?: ResponseStreamOptions
-    conversation?: ConversationParam | null
-    context_management?: ContextManagementParam[] | null
-    max_output_tokens?: number | null
-  }
+export type OpenaiPostResponsesBody = CreateResponseProperties & {
+  /**
+   * @description Text, image, file, audio, or video inputs used to generate a response. You can
+   * include audio in user messages and in function and custom tool outputs.
+   * For each `input_audio` part, supply exactly one of `audio_url` (a base64 data
+   * URL) or `file_id` (an uploaded audio file). Remote audio URLs are not
+   * supported. For video, set the same
+   * `execution` on `video_read` and each new `input_video_reference`. Use `file_id`
+   * for server execution or `video_id` for client execution.
+   *
+   */
+  input?: InputParam
+}
 
 export type OpenaiPostResponsesOptions = {
   body: OpenaiPostResponsesBody
@@ -26498,7 +29721,7 @@ export type OpenaiPostResponsesCompactStatus200 = {
    */
   object: 'response.compaction'
   /**
-   * @description The compacted list of output items. This is a list of all user messages, followed by a single compaction item.
+   * @description The compacted history can include retained messages, tool calls, other output items, and compaction records. To continue the conversation, pass the entire array as input in its original order.
    * @type array
    */
   output: OutputItem[]
@@ -26514,16 +29737,29 @@ export type OpenaiPostResponsesCompactStatus200 = {
    * @type object
    */
   usage: ResponseUsage
+  safety_identifier?: string | null
+  /**
+   * @description The service tier used for compaction, when reported.
+   * @type string | undefined
+   */
+  service_tier?: string
 }
 
 export type OpenaiPostResponsesCompactBody = {
   /**
-   * @description Model ID used to generate the response, like `gpt-6-astra`. OpenAI offers a wide range of models with different capabilities, performance characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models) to browse and compare available models.
+   * @description Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI offers a wide range of models with different capabilities, performance characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models) to browse and compare available models.
+   *
+   * For [Daybreak](https://developers.openai.com/api/docs/guides/daybreak), use an explicit model ID approved for your project.
+   *
+   * @example gpt-6.3-astra
    */
   model: ModelIdsCompaction
-  input?: (string | InputItem[]) | null
+  input?: InputParam | null
   previous_response_id?: string | null
   instructions?: string | null
+  safety_identifier?: string | null
+  tools?: Tool[] | null
+  reasoning?: Reasoning | null
   /**
    * @description Request level image options.
    * @type object | undefined
@@ -26566,7 +29802,7 @@ export type OpenaiPostResponsesCompactBetaTrueStatus200 = {
    */
   object: 'response.compaction'
   /**
-   * @description The compacted list of output items. This is a list of all user messages, followed by a single compaction item.
+   * @description The compacted history can include retained messages, tool calls, other output items, and compaction records. To continue the conversation, pass the entire array as input in its original order.
    * @type array
    */
   output: BetaOutputItem[]
@@ -26582,16 +29818,29 @@ export type OpenaiPostResponsesCompactBetaTrueStatus200 = {
    * @type object
    */
   usage: BetaResponseUsage
+  safety_identifier?: string | null
+  /**
+   * @description The service tier used for compaction, when reported.
+   * @type string | undefined
+   */
+  service_tier?: string
 }
 
 export type OpenaiPostResponsesCompactBetaTrueBody = {
   /**
-   * @description Model ID used to generate the response, like `gpt-6-astra`. OpenAI offers a wide range of models with different capabilities, performance characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models) to browse and compare available models.
+   * @description Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI offers a wide range of models with different capabilities, performance characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models) to browse and compare available models.
+   *
+   * For [Daybreak](https://developers.openai.com/api/docs/guides/daybreak), use an explicit model ID approved for your project.
+   *
+   * @example gpt-6.3-astra
    */
   model: BetaModelIdsCompaction
-  input?: (string | BetaInputItem[]) | null
+  input?: BetaInputParam | null
   previous_response_id?: string | null
   instructions?: string | null
+  safety_identifier?: string | null
+  tools?: BetaTool[] | null
+  reasoning?: BetaReasoning | null
   /**
    * @description Request level image options.
    * @type object | undefined
@@ -26635,9 +29884,18 @@ export type OpenaiPostResponsesInputTokensStatus200 = {
 
 export type OpenaiPostResponsesInputTokensBody = {
   model?: string | null
-  input?: (string | InputItem[]) | null
+  input?:
+    | (
+        | string
+        | (
+            | ResponseContextInputItem
+            | ResponsesFunctionCallOutputItemParam
+            | ResponsesCustomToolCallOutputItemParam
+          )[]
+      )
+    | null
   previous_response_id?: string | null
-  tools?: Tool[] | null
+  tools?: ResponseContextTool[] | null
   text?: ResponseTextParam | null
   reasoning?: Reasoning | null
   /**
@@ -26690,9 +29948,18 @@ export type OpenaiPostResponsesInputTokensBetaTrueStatus200 = {
 
 export type OpenaiPostResponsesInputTokensBetaTrueBody = {
   model?: string | null
-  input?: (string | BetaInputItem[]) | null
+  input?:
+    | (
+        | string
+        | (
+            | BetaResponseContextInputItem
+            | BetaResponsesFunctionCallOutputItemParam
+            | BetaResponsesCustomToolCallOutputItemParam
+          )[]
+      )
+    | null
   previous_response_id?: string | null
-  tools?: BetaTool[] | null
+  tools?: BetaResponseContextTool[] | null
   text?: BetaResponseTextParam | null
   reasoning?: BetaReasoning | null
   /**
@@ -26760,6 +30027,7 @@ export const openaiPostResponsesResponseIdCancelStatus200IncompleteDetailsReason
     max_messages: 'max_messages',
     content_filter: 'content_filter',
     steered: 'steered',
+    reasoning_deadline_exceeded: 'reasoning_deadline_exceeded',
   } as const
 
 export type OpenaiPostResponsesResponseIdCancelStatus200IncompleteDetailsReasonEnumKey =
@@ -26877,12 +30145,14 @@ export type OpenaiPostResponsesResponseIdCancelStatus200 =
       conversation?: ResponseConversation | null
       max_output_tokens?: number | null
       /**
-       * @description Model ID used to generate the response, like `gpt-6-astra`. OpenAI
+       * @description Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
        * offers a wide range of models with different capabilities, performance
        * characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models)
        * to browse and compare available models.
        *
-       * @example gpt-6-astra
+       * For [Daybreak](https://developers.openai.com/api/docs/guides/daybreak), use an explicit model ID approved for your project. Set `access_programs.cyber` to match your approved access.
+       *
+       * @example gpt-6.3-astra
        */
       model: ModelIdsResponses
       /**
@@ -26965,6 +30235,7 @@ export const openaiPostResponsesResponseIdCancelBetaTrueStatus200IncompleteDetai
     max_messages: 'max_messages',
     content_filter: 'content_filter',
     steered: 'steered',
+    reasoning_deadline_exceeded: 'reasoning_deadline_exceeded',
   } as const
 
 export type OpenaiPostResponsesResponseIdCancelBetaTrueStatus200IncompleteDetailsReasonEnumKey =
@@ -27082,12 +30353,14 @@ export type OpenaiPostResponsesResponseIdCancelBetaTrueStatus200 =
       conversation?: BetaResponseConversation | null
       max_output_tokens?: number | null
       /**
-       * @description Model ID used to generate the response, like `gpt-6-astra`. OpenAI
+       * @description Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
        * offers a wide range of models with different capabilities, performance
        * characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models)
        * to browse and compare available models.
        *
-       * @example gpt-6-astra
+       * For [Daybreak](https://developers.openai.com/api/docs/guides/daybreak), use an explicit model ID approved for your project. Set `access_programs.cyber` to match your approved access.
+       *
+       * @example gpt-6.3-astra
        */
       model: BetaModelIdsResponses
       /**
@@ -27165,6 +30438,7 @@ export const openaiPostResponsesBetaTrueStatus200IncompleteDetailsReasonEnum = {
   max_messages: 'max_messages',
   content_filter: 'content_filter',
   steered: 'steered',
+  reasoning_deadline_exceeded: 'reasoning_deadline_exceeded',
 } as const
 
 export type OpenaiPostResponsesBetaTrueStatus200IncompleteDetailsReasonEnumKey =
@@ -27282,12 +30556,14 @@ export type OpenaiPostResponsesBetaTrueStatus200Json =
       conversation?: BetaResponseConversation | null
       max_output_tokens?: number | null
       /**
-       * @description Model ID used to generate the response, like `gpt-6-astra`. OpenAI
+       * @description Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
        * offers a wide range of models with different capabilities, performance
        * characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models)
        * to browse and compare available models.
        *
-       * @example gpt-6-astra
+       * For [Daybreak](https://developers.openai.com/api/docs/guides/daybreak), use an explicit model ID approved for your project. Set `access_programs.cyber` to match your approved access.
+       *
+       * @example gpt-6.3-astra
        */
       model: BetaModelIdsResponses
       /**
@@ -27391,62 +30667,19 @@ export type OpenaiPostResponsesBetaTrueStatus200 =
   | OpenaiPostResponsesBetaTrueStatus200Json
   | OpenaiPostResponsesBetaTrueStatus200EventStream
 
-export const openaiPostResponsesBetaTrueRequestTruncation = {
-  auto: 'auto',
-  disabled: 'disabled',
-} as const
-
-export type OpenaiPostResponsesBetaTrueRequestTruncationKey =
-  (typeof openaiPostResponsesBetaTrueRequestTruncation)[keyof typeof openaiPostResponsesBetaTrueRequestTruncation]
-
-export type OpenaiPostResponsesBetaTrueBody =
-  BetaCreateModelResponseProperties &
-    BetaResponseProperties & {
-      /**
-       * @description Domain-specific access programs to use for this request.
-       * @type object | undefined
-       */
-      access_programs?: BetaAccessProgramsParam
-      /**
-       * @description Request level image options.
-       * @type object | undefined
-       */
-      image?: BetaImageOptionsParam
-      /**
-       * @description Options for prompt caching. Supported for `gpt-5.6` and later models. By default, OpenAI automatically chooses one implicit cache breakpoint. You can add explicit breakpoints to content blocks with `prompt_cache_breakpoint`. Each request can write up to four breakpoints. For cache matching, OpenAI considers up to the latest 80 breakpoints in the conversation, without a content-block lookback limit. Set `mode` to `explicit` to disable the implicit breakpoint. The `ttl` defaults to `30m`. Supported lifetimes depend on the API. See the [prompt caching guide](https://developers.openai.com/api/docs/guides/prompt-caching) for current details.
-       * @type object | undefined
-       */
-      prompt_cache_options?: BetaResponsePromptCacheOptionsParam
-      service_tier?: BetaServiceTierResponses
-      /**
-       * @deprecated
-       */
-      truncation?: OpenaiPostResponsesBetaTrueRequestTruncationKey | null
-      reasoning?: BetaReasoning | null
-      /**
-       * @description Text, image, or file inputs to the model, used to generate a response.
-       *
-       * Learn more:
-       * - [Text inputs and outputs](https://developers.openai.com/api/docs/guides/text)
-       * - [Image inputs](https://developers.openai.com/api/docs/guides/images-vision)
-       * - [File inputs](https://developers.openai.com/api/docs/guides/file-inputs)
-       * - [Conversation state](https://developers.openai.com/api/docs/guides/conversation-state)
-       * - [Function calling](https://developers.openai.com/api/docs/guides/function-calling)
-       *
-       */
-      input?: BetaInputParam
-      include?: BetaIncludeEnumKey[] | null
-      parallel_tool_calls?: boolean | null
-      store?: boolean | null
-      instructions?: string | null
-      moderation?: BetaModerationParam | null
-      stream?: boolean | null
-      stream_options?: BetaResponseStreamOptions
-      conversation?: BetaConversationParam | null
-      context_management?: BetaContextManagementParam[] | null
-      max_output_tokens?: number | null
-      multi_agent?: BetaMultiAgentParam | null
-    }
+export type OpenaiPostResponsesBetaTrueBody = BetaCreateResponseProperties & {
+  /**
+   * @description Text, image, file, audio, or video inputs used to generate a response. You can
+   * include audio in user messages and in function and custom tool outputs.
+   * For each `input_audio` part, supply exactly one of `audio_url` (a base64 data
+   * URL) or `file_id` (an uploaded audio file). Remote audio URLs are not
+   * supported. For video, set the same
+   * `execution` on `video_read` and each new `input_video_reference`. Use `file_id`
+   * for server execution or `video_id` for client execution.
+   *
+   */
+  input?: BetaInputParam
+}
 
 export type OpenaiPostResponsesBetaTrueOptions = {
   body: OpenaiPostResponsesBetaTrueBody

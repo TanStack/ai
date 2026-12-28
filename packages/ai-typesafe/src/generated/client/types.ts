@@ -437,9 +437,9 @@ export type TypesafePostV1SystemoneBody = {
   /**
    * @description Name or alias of the model to use. Available names are returned by GET /v1/models.
    * @example jev-latest
-   * @type string
+   * @type string | undefined
    */
-  model: string
+  model?: string
   /**
    * @description The content all questions in this request refer to.
    * @example I was charged twice. Please help.

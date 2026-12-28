@@ -727,6 +727,1752 @@ export type OutputAlibabaHappyHorseVideoEdit = {
   seed: number
 }
 
+export const inputAlibabaHappyWanEditVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+} as const
+
+export type InputAlibabaHappyWanEditVideoResolutionEnumKey =
+  (typeof inputAlibabaHappyWanEditVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanEditVideoResolutionEnum]
+
+export type InputAlibabaHappyWanEditVideo = {
+  /**
+   * @description Up to 10 reference audio URLs (wav or mp3), each 2-45 seconds and at most 15 MB, totaling at most 45 seconds. Audio 1 is the first URL.
+   * @type array | undefined
+   */
+  reference_audio_urls?: string[]
+  /**
+   * @description Output video resolution tier.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputAlibabaHappyWanEditVideoResolutionEnumKey
+  /**
+   * @description Up to 50 reference image URLs. Image 1 is the first URL.
+   * @type array | undefined
+   */
+  reference_image_urls?: string[]
+  /**
+   * @description Extra reference videos. Video 1 is video_url; these continue from Video 2. All clips together must total at most 45 seconds.
+   * @type array | undefined
+   */
+  reference_video_urls?: string[]
+  /**
+   * @description Video to edit. This is Video 1 in the prompt. Its duration is billed in addition to the output, which follows the source length.
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description What to change. For example, 'convert the scene to claymation'.
+   * @minLength 1
+   * @maxLength 25000
+   * @pattern \S
+   * @example Convert the entire scene to a clay style
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Include an audio track on the output video.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export type VideoFileBe26C5F8 = {
+  /**
+   * @description The FPS of the video
+   */
+  fps?: number | null
+  /**
+   * @description The height of the video
+   */
+  height?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The duration of the video
+   */
+  duration?: number | null
+  /**
+   * @description The number of frames in the video
+   */
+  num_frames?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The width of the video
+   */
+  width?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputAlibabaHappyWanEditVideo = {
+  /**
+   * @description Generated video duration in seconds.
+   * @type number
+   */
+  duration: number
+  /**
+   * @description The generated video file.
+   * @type object
+   */
+  video: VideoFileBe26C5F8
+}
+
+export const inputAlibabaHappyWanExtendVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+} as const
+
+export type InputAlibabaHappyWanExtendVideoResolutionEnumKey =
+  (typeof inputAlibabaHappyWanExtendVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanExtendVideoResolutionEnum]
+
+/**
+ * @description Standalone schema: the ``extend`` task accepts video media only.
+ * @type object
+ */
+export type InputAlibabaHappyWanExtendVideo = {
+  /**
+   * @description How to continue the video. The result is only the new segment, not the original clip.
+   * @minLength 1
+   * @maxLength 25000
+   * @pattern \S
+   * @example Extend Video 1: the camera follows the subject indoors.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Output video resolution tier.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputAlibabaHappyWanExtendVideoResolutionEnumKey
+  /**
+   * @description Include an audio track on the output video.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
+  /**
+   * @description Length of the new segment in seconds. Null lets the model choose. The original clip is not included in the output, but its duration is still billed.
+   * @default 5
+   */
+  duration?: number | null
+  /**
+   * @description Extra reference videos. Video 1 is video_url; these continue from Video 2. All clips together must total at most 45 seconds.
+   * @type array | undefined
+   */
+  reference_video_urls?: string[]
+  /**
+   * @description Video to extend. This is Video 1. The original clip is billed, and the output is only the newly generated segment.
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export type VideoFile056D8974 = {
+  /**
+   * @description The FPS of the video
+   */
+  fps?: number | null
+  /**
+   * @description The height of the video
+   */
+  height?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The duration of the video
+   */
+  duration?: number | null
+  /**
+   * @description The number of frames in the video
+   */
+  num_frames?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The width of the video
+   */
+  width?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputAlibabaHappyWanExtendVideo = {
+  /**
+   * @description Generated video duration in seconds.
+   * @type number
+   */
+  duration: number
+  /**
+   * @description The generated video file.
+   * @type object
+   */
+  video: VideoFile056D8974
+}
+
+export const inputAlibabaHappyWanImageToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+} as const
+
+export type InputAlibabaHappyWanImageToVideoResolutionEnumKey =
+  (typeof inputAlibabaHappyWanImageToVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanImageToVideoResolutionEnum]
+
+export const inputAlibabaHappyWanImageToVideoAspectRatioEnum = {
+  adaptive: 'adaptive',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputAlibabaHappyWanImageToVideoAspectRatioEnumKey =
+  (typeof inputAlibabaHappyWanImageToVideoAspectRatioEnum)[keyof typeof inputAlibabaHappyWanImageToVideoAspectRatioEnum]
+
+export type InputAlibabaHappyWanImageToVideo = {
+  /**
+   * @description First frame of the generated video.
+   * @example https://storage.googleapis.com/falserverless/model_tests/wan/dragon-warrior.jpg
+   */
+  start_image_url?: string | null
+  /**
+   * @description Last frame of the generated video.
+   */
+  end_image_url?: string | null
+  /**
+   * @description Output video resolution tier.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputAlibabaHappyWanImageToVideoResolutionEnumKey
+  /**
+   * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
+   * @default 5
+   */
+  duration?: number | null
+  /**
+   * @description Text prompt describing the motion to generate.
+   * @minLength 1
+   * @maxLength 25000
+   * @pattern \S
+   * @example The warrior raises their sword as embers drift past
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Include an audio track on the output video.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
+  /**
+   * @description Output aspect ratio. Adaptive follows the input media when there is any.
+   * @default 'adaptive'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputAlibabaHappyWanImageToVideoAspectRatioEnumKey
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export type VideoFileF9411785 = {
+  /**
+   * @description The FPS of the video
+   */
+  fps?: number | null
+  /**
+   * @description The height of the video
+   */
+  height?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The duration of the video
+   */
+  duration?: number | null
+  /**
+   * @description The number of frames in the video
+   */
+  num_frames?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The width of the video
+   */
+  width?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputAlibabaHappyWanImageToVideo = {
+  /**
+   * @description Generated video duration in seconds.
+   * @type number
+   */
+  duration: number
+  /**
+   * @description The generated video file.
+   * @type object
+   */
+  video: VideoFileF9411785
+}
+
+export const inputAlibabaHappyWanPrimeEditVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type InputAlibabaHappyWanPrimeEditVideoResolutionEnumKey =
+  (typeof inputAlibabaHappyWanPrimeEditVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanPrimeEditVideoResolutionEnum]
+
+export type InputAlibabaHappyWanPrimeEditVideo = {
+  /**
+   * @description Up to 10 reference audio URLs (wav or mp3), each 2-45 seconds and at most 15 MB, totaling at most 45 seconds. Audio 1 is the first URL.
+   * @type array | undefined
+   */
+  reference_audio_urls?: string[]
+  /**
+   * @description Output video resolution tier. HDR requires 4k.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputAlibabaHappyWanPrimeEditVideoResolutionEnumKey
+  /**
+   * @description Up to 50 reference image URLs. Image 1 is the first URL.
+   * @type array | undefined
+   */
+  reference_image_urls?: string[]
+  /**
+   * @description Extra reference videos. Video 1 is video_url; these continue from Video 2. All clips together must total at most 45 seconds.
+   * @type array | undefined
+   */
+  reference_video_urls?: string[]
+  /**
+   * @description Video to edit. This is Video 1 in the prompt. Its duration is billed in addition to the output, which follows the source length.
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Output HDR video. Requires 4k resolution.
+   * @default false
+   * @type boolean | undefined
+   */
+  hdr?: boolean
+  /**
+   * @description What to change. For example, 'convert the scene to claymation'.
+   * @minLength 1
+   * @maxLength 25000
+   * @pattern \S
+   * @example Convert the entire scene to a clay style
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Include an audio track on the output video.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export type VideoFile3186Ac68 = {
+  /**
+   * @description The FPS of the video
+   */
+  fps?: number | null
+  /**
+   * @description The height of the video
+   */
+  height?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The duration of the video
+   */
+  duration?: number | null
+  /**
+   * @description The number of frames in the video
+   */
+  num_frames?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The width of the video
+   */
+  width?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputAlibabaHappyWanPrimeEditVideo = {
+  /**
+   * @description Generated video duration in seconds.
+   * @type number
+   */
+  duration: number
+  /**
+   * @description The generated video file.
+   * @type object
+   */
+  video: VideoFile3186Ac68
+}
+
+export const inputAlibabaHappyWanPrimeExtendVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type InputAlibabaHappyWanPrimeExtendVideoResolutionEnumKey =
+  (typeof inputAlibabaHappyWanPrimeExtendVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanPrimeExtendVideoResolutionEnum]
+
+export type InputAlibabaHappyWanPrimeExtendVideo = {
+  /**
+   * @description Output video resolution tier. HDR requires 4k.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputAlibabaHappyWanPrimeExtendVideoResolutionEnumKey
+  /**
+   * @description Length of the new segment in seconds. Null lets the model choose. The original clip is not included in the output, but its duration is still billed.
+   * @default 5
+   */
+  duration?: number | null
+  /**
+   * @description Extra reference videos. Video 1 is video_url; these continue from Video 2. All clips together must total at most 45 seconds.
+   * @type array | undefined
+   */
+  reference_video_urls?: string[]
+  /**
+   * @description Video to extend. This is Video 1. The original clip is billed, and the output is only the newly generated segment.
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Output HDR video. Requires 4k resolution.
+   * @default false
+   * @type boolean | undefined
+   */
+  hdr?: boolean
+  /**
+   * @description How to continue the video. The result is only the new segment, not the original clip.
+   * @minLength 1
+   * @maxLength 25000
+   * @pattern \S
+   * @example Extend Video 1: the camera follows the subject indoors.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Include an audio track on the output video.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export type VideoFileB0258Cc4 = {
+  /**
+   * @description The FPS of the video
+   */
+  fps?: number | null
+  /**
+   * @description The height of the video
+   */
+  height?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The duration of the video
+   */
+  duration?: number | null
+  /**
+   * @description The number of frames in the video
+   */
+  num_frames?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The width of the video
+   */
+  width?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputAlibabaHappyWanPrimeExtendVideo = {
+  /**
+   * @description Generated video duration in seconds.
+   * @type number
+   */
+  duration: number
+  /**
+   * @description The generated video file.
+   * @type object
+   */
+  video: VideoFileB0258Cc4
+}
+
+export const inputAlibabaHappyWanPrimeImageToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type InputAlibabaHappyWanPrimeImageToVideoResolutionEnumKey =
+  (typeof inputAlibabaHappyWanPrimeImageToVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanPrimeImageToVideoResolutionEnum]
+
+export const inputAlibabaHappyWanPrimeImageToVideoAspectRatioEnum = {
+  adaptive: 'adaptive',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputAlibabaHappyWanPrimeImageToVideoAspectRatioEnumKey =
+  (typeof inputAlibabaHappyWanPrimeImageToVideoAspectRatioEnum)[keyof typeof inputAlibabaHappyWanPrimeImageToVideoAspectRatioEnum]
+
+export type InputAlibabaHappyWanPrimeImageToVideo = {
+  /**
+   * @description First frame of the generated video.
+   * @example https://storage.googleapis.com/falserverless/model_tests/wan/dragon-warrior.jpg
+   */
+  start_image_url?: string | null
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Output video resolution tier. HDR requires 4k.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputAlibabaHappyWanPrimeImageToVideoResolutionEnumKey
+  /**
+   * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
+   * @default 5
+   */
+  duration?: number | null
+  /**
+   * @description Output HDR video. Requires 4k resolution.
+   * @default false
+   * @type boolean | undefined
+   */
+  hdr?: boolean
+  /**
+   * @description Text prompt describing the motion to generate.
+   * @minLength 1
+   * @maxLength 25000
+   * @pattern \S
+   * @example The warrior raises their sword as embers drift past
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Include an audio track on the output video.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
+  /**
+   * @description Output aspect ratio. Adaptive follows the input media when there is any.
+   * @default 'adaptive'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputAlibabaHappyWanPrimeImageToVideoAspectRatioEnumKey
+  /**
+   * @description Last frame of the generated video.
+   */
+  end_image_url?: string | null
+}
+
+export type VideoFile420C63F5 = {
+  /**
+   * @description The FPS of the video
+   */
+  fps?: number | null
+  /**
+   * @description The height of the video
+   */
+  height?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The duration of the video
+   */
+  duration?: number | null
+  /**
+   * @description The number of frames in the video
+   */
+  num_frames?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The width of the video
+   */
+  width?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputAlibabaHappyWanPrimeImageToVideo = {
+  /**
+   * @description Generated video duration in seconds.
+   * @type number
+   */
+  duration: number
+  /**
+   * @description The generated video file.
+   * @type object
+   */
+  video: VideoFile420C63F5
+}
+
+export const inputAlibabaHappyWanPrimeReferenceToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type InputAlibabaHappyWanPrimeReferenceToVideoResolutionEnumKey =
+  (typeof inputAlibabaHappyWanPrimeReferenceToVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanPrimeReferenceToVideoResolutionEnum]
+
+export const inputAlibabaHappyWanPrimeReferenceToVideoAspectRatioEnum = {
+  adaptive: 'adaptive',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputAlibabaHappyWanPrimeReferenceToVideoAspectRatioEnumKey =
+  (typeof inputAlibabaHappyWanPrimeReferenceToVideoAspectRatioEnum)[keyof typeof inputAlibabaHappyWanPrimeReferenceToVideoAspectRatioEnum]
+
+export type InputAlibabaHappyWanPrimeReferenceToVideo = {
+  /**
+   * @description Up to 10 reference audio URLs (wav or mp3), each 2-45 seconds and at most 15 MB, totaling at most 45 seconds. Audio 1 is the first URL.
+   * @type array | undefined
+   */
+  reference_audio_urls?: string[]
+  /**
+   * @description Output video resolution tier. HDR requires 4k.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputAlibabaHappyWanPrimeReferenceToVideoResolutionEnumKey
+  /**
+   * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
+   * @default 5
+   */
+  duration?: number | null
+  /**
+   * @description How to use the reference media. Address items in list order, for example 'the subject in Image 1 walks past Video 1'.
+   * @minLength 1
+   * @maxLength 25000
+   * @pattern \S
+   * @example Image 1 walks through the scene in Video 1 and waves at the camera.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Output HDR video. Requires 4k resolution.
+   * @default false
+   * @type boolean | undefined
+   */
+  hdr?: boolean
+  /**
+   * @description Up to 10 reference video URLs totaling at most 45 seconds. Each clip must be 2-45 seconds, 24-60 fps, and at most 100 MB. Input video duration is billed in addition to the output.
+   * @type array | undefined
+   */
+  reference_video_urls?: string[]
+  /**
+   * @description Up to 50 reference image URLs. Image 1 is the first URL.
+   * @type array | undefined
+   */
+  reference_image_urls?: string[]
+  /**
+   * @description Include an audio track on the output video.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
+  /**
+   * @description Output aspect ratio. Adaptive follows the input media when there is any.
+   * @default 'adaptive'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputAlibabaHappyWanPrimeReferenceToVideoAspectRatioEnumKey
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export type VideoFile35032905 = {
+  /**
+   * @description The FPS of the video
+   */
+  fps?: number | null
+  /**
+   * @description The height of the video
+   */
+  height?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The duration of the video
+   */
+  duration?: number | null
+  /**
+   * @description The number of frames in the video
+   */
+  num_frames?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The width of the video
+   */
+  width?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputAlibabaHappyWanPrimeReferenceToVideo = {
+  /**
+   * @description Generated video duration in seconds.
+   * @type number
+   */
+  duration: number
+  /**
+   * @description The generated video file.
+   * @type object
+   */
+  video: VideoFile35032905
+}
+
+export const inputAlibabaHappyWanPrimeTextToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type InputAlibabaHappyWanPrimeTextToVideoResolutionEnumKey =
+  (typeof inputAlibabaHappyWanPrimeTextToVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanPrimeTextToVideoResolutionEnum]
+
+export const inputAlibabaHappyWanPrimeTextToVideoAspectRatioEnum = {
+  adaptive: 'adaptive',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputAlibabaHappyWanPrimeTextToVideoAspectRatioEnumKey =
+  (typeof inputAlibabaHappyWanPrimeTextToVideoAspectRatioEnum)[keyof typeof inputAlibabaHappyWanPrimeTextToVideoAspectRatioEnum]
+
+export type InputAlibabaHappyWanPrimeTextToVideo = {
+  /**
+   * @description Output HDR video. Requires 4k resolution.
+   * @default false
+   * @type boolean | undefined
+   */
+  hdr?: boolean
+  /**
+   * @description Output video resolution tier. HDR requires 4k.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputAlibabaHappyWanPrimeTextToVideoResolutionEnumKey
+  /**
+   * @description Include an audio track on the output video.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
+  /**
+   * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
+   * @default 5
+   */
+  duration?: number | null
+  /**
+   * @description Text prompt for the generated video.
+   * @minLength 1
+   * @maxLength 25000
+   * @pattern \S
+   * @example A small kitten runs across a rooftop under the moonlight, neon lights of the city flickering in the distance.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Output aspect ratio. Adaptive follows the input media when there is any.
+   * @default 'adaptive'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputAlibabaHappyWanPrimeTextToVideoAspectRatioEnumKey
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export type VideoFile648D6891 = {
+  /**
+   * @description The FPS of the video
+   */
+  fps?: number | null
+  /**
+   * @description The height of the video
+   */
+  height?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The duration of the video
+   */
+  duration?: number | null
+  /**
+   * @description The number of frames in the video
+   */
+  num_frames?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The width of the video
+   */
+  width?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputAlibabaHappyWanPrimeTextToVideo = {
+  /**
+   * @description Generated video duration in seconds.
+   * @type number
+   */
+  duration: number
+  /**
+   * @description The generated video file.
+   * @type object
+   */
+  video: VideoFile648D6891
+}
+
+export const inputAlibabaHappyWanReferenceToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+} as const
+
+export type InputAlibabaHappyWanReferenceToVideoResolutionEnumKey =
+  (typeof inputAlibabaHappyWanReferenceToVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanReferenceToVideoResolutionEnum]
+
+export const inputAlibabaHappyWanReferenceToVideoAspectRatioEnum = {
+  adaptive: 'adaptive',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputAlibabaHappyWanReferenceToVideoAspectRatioEnumKey =
+  (typeof inputAlibabaHappyWanReferenceToVideoAspectRatioEnum)[keyof typeof inputAlibabaHappyWanReferenceToVideoAspectRatioEnum]
+
+export type InputAlibabaHappyWanReferenceToVideo = {
+  /**
+   * @description Up to 10 reference audio URLs (wav or mp3), each 2-45 seconds and at most 15 MB, totaling at most 45 seconds. Audio 1 is the first URL.
+   * @type array | undefined
+   */
+  reference_audio_urls?: string[]
+  /**
+   * @description Output video resolution tier.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputAlibabaHappyWanReferenceToVideoResolutionEnumKey
+  /**
+   * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
+   * @default 5
+   */
+  duration?: number | null
+  /**
+   * @description How to use the reference media. Address items in list order, for example 'the subject in Image 1 walks past Video 1'.
+   * @minLength 1
+   * @maxLength 25000
+   * @pattern \S
+   * @example Image 1 walks through the scene in Video 1 and waves at the camera.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Up to 10 reference video URLs totaling at most 45 seconds. Each clip must be 2-45 seconds, 24-60 fps, and at most 100 MB. Input video duration is billed in addition to the output.
+   * @type array | undefined
+   */
+  reference_video_urls?: string[]
+  /**
+   * @description Up to 50 reference image URLs. Image 1 is the first URL.
+   * @type array | undefined
+   */
+  reference_image_urls?: string[]
+  /**
+   * @description Include an audio track on the output video.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
+  /**
+   * @description Output aspect ratio. Adaptive follows the input media when there is any.
+   * @default 'adaptive'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputAlibabaHappyWanReferenceToVideoAspectRatioEnumKey
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export type VideoFileB2F5Abd5 = {
+  /**
+   * @description The FPS of the video
+   */
+  fps?: number | null
+  /**
+   * @description The height of the video
+   */
+  height?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The duration of the video
+   */
+  duration?: number | null
+  /**
+   * @description The number of frames in the video
+   */
+  num_frames?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The width of the video
+   */
+  width?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputAlibabaHappyWanReferenceToVideo = {
+  /**
+   * @description Generated video duration in seconds.
+   * @type number
+   */
+  duration: number
+  /**
+   * @description The generated video file.
+   * @type object
+   */
+  video: VideoFileB2F5Abd5
+}
+
+export const inputAlibabaHappyWanTextToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+} as const
+
+export type InputAlibabaHappyWanTextToVideoResolutionEnumKey =
+  (typeof inputAlibabaHappyWanTextToVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanTextToVideoResolutionEnum]
+
+export const inputAlibabaHappyWanTextToVideoAspectRatioEnum = {
+  adaptive: 'adaptive',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputAlibabaHappyWanTextToVideoAspectRatioEnumKey =
+  (typeof inputAlibabaHappyWanTextToVideoAspectRatioEnum)[keyof typeof inputAlibabaHappyWanTextToVideoAspectRatioEnum]
+
+export type InputAlibabaHappyWanTextToVideo = {
+  /**
+   * @description Output video resolution tier.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputAlibabaHappyWanTextToVideoResolutionEnumKey
+  /**
+   * @description Include an audio track on the output video.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
+  /**
+   * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
+   * @default 5
+   */
+  duration?: number | null
+  /**
+   * @description Text prompt for the generated video.
+   * @minLength 1
+   * @maxLength 25000
+   * @pattern \S
+   * @example A small kitten runs across a rooftop under the moonlight, neon lights of the city flickering in the distance.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Output aspect ratio. Adaptive follows the input media when there is any.
+   * @default 'adaptive'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputAlibabaHappyWanTextToVideoAspectRatioEnumKey
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export type VideoFileAcfc73A1 = {
+  /**
+   * @description The FPS of the video
+   */
+  fps?: number | null
+  /**
+   * @description The height of the video
+   */
+  height?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The duration of the video
+   */
+  duration?: number | null
+  /**
+   * @description The number of frames in the video
+   */
+  num_frames?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The width of the video
+   */
+  width?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputAlibabaHappyWanTextToVideo = {
+  /**
+   * @description Generated video duration in seconds.
+   * @type number
+   */
+  duration: number
+  /**
+   * @description The generated video file.
+   * @type object
+   */
+  video: VideoFileAcfc73A1
+}
+
+export const inputAlibabaHappyWanUsPrimeExtendVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+} as const
+
+export type InputAlibabaHappyWanUsPrimeExtendVideoResolutionEnumKey =
+  (typeof inputAlibabaHappyWanUsPrimeExtendVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanUsPrimeExtendVideoResolutionEnum]
+
+/**
+ * @description Standalone schema: the ``extend`` task accepts video media only.
+ * @type object
+ */
+export type InputAlibabaHappyWanUsPrimeExtendVideo = {
+  /**
+   * @description How to continue the video. The result is only the new segment, not the original clip.
+   * @minLength 1
+   * @maxLength 25000
+   * @pattern \S
+   * @example Extend Video 1: the camera follows the subject indoors.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Output video resolution tier.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputAlibabaHappyWanUsPrimeExtendVideoResolutionEnumKey
+  /**
+   * @description Include an audio track on the output video.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
+  /**
+   * @description Length of the new segment in seconds. Null lets the model choose. The original clip is not included in the output, but its duration is still billed.
+   * @default 5
+   */
+  duration?: number | null
+  /**
+   * @description Extra reference videos. Video 1 is video_url; these continue from Video 2. All clips together must total at most 45 seconds.
+   * @type array | undefined
+   */
+  reference_video_urls?: string[]
+  /**
+   * @description Video to extend. This is Video 1. The original clip is billed, and the output is only the newly generated segment.
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export type VideoFileD2D77Ddd = {
+  /**
+   * @description The duration of the video
+   */
+  duration?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the video
+   */
+  width?: number | null
+  /**
+   * @description The number of frames in the video
+   */
+  num_frames?: number | null
+  /**
+   * @description The FPS of the video
+   */
+  fps?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The height of the video
+   */
+  height?: number | null
+}
+
+export type OutputAlibabaHappyWanUsPrimeExtendVideo = {
+  /**
+   * @description The generated video file.
+   * @type object
+   */
+  video: VideoFileD2D77Ddd
+  /**
+   * @description Generated video duration in seconds.
+   * @type number
+   */
+  duration: number
+}
+
+export const inputAlibabaHappyWanUsPrimeImageToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+} as const
+
+export type InputAlibabaHappyWanUsPrimeImageToVideoResolutionEnumKey =
+  (typeof inputAlibabaHappyWanUsPrimeImageToVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanUsPrimeImageToVideoResolutionEnum]
+
+export const inputAlibabaHappyWanUsPrimeImageToVideoAspectRatioEnum = {
+  adaptive: 'adaptive',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputAlibabaHappyWanUsPrimeImageToVideoAspectRatioEnumKey =
+  (typeof inputAlibabaHappyWanUsPrimeImageToVideoAspectRatioEnum)[keyof typeof inputAlibabaHappyWanUsPrimeImageToVideoAspectRatioEnum]
+
+export type InputAlibabaHappyWanUsPrimeImageToVideo = {
+  /**
+   * @description First frame of the generated video.
+   * @example https://storage.googleapis.com/falserverless/model_tests/wan/dragon-warrior.jpg
+   */
+  start_image_url?: string | null
+  /**
+   * @description Last frame of the generated video.
+   */
+  end_image_url?: string | null
+  /**
+   * @description Output video resolution tier.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputAlibabaHappyWanUsPrimeImageToVideoResolutionEnumKey
+  /**
+   * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
+   * @default 5
+   */
+  duration?: number | null
+  /**
+   * @description Text prompt describing the motion to generate.
+   * @minLength 1
+   * @maxLength 25000
+   * @pattern \S
+   * @example The warrior raises their sword as embers drift past
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Include an audio track on the output video.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
+  /**
+   * @description Output aspect ratio. Adaptive follows the input media when there is any.
+   * @default 'adaptive'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputAlibabaHappyWanUsPrimeImageToVideoAspectRatioEnumKey
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export type VideoFile1Fdc4798 = {
+  /**
+   * @description The duration of the video
+   */
+  duration?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the video
+   */
+  width?: number | null
+  /**
+   * @description The number of frames in the video
+   */
+  num_frames?: number | null
+  /**
+   * @description The FPS of the video
+   */
+  fps?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The height of the video
+   */
+  height?: number | null
+}
+
+export type OutputAlibabaHappyWanUsPrimeImageToVideo = {
+  /**
+   * @description The generated video file.
+   * @type object
+   */
+  video: VideoFile1Fdc4798
+  /**
+   * @description Generated video duration in seconds.
+   * @type number
+   */
+  duration: number
+}
+
+export const inputAlibabaHappyWanUsPrimeReferenceToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+} as const
+
+export type InputAlibabaHappyWanUsPrimeReferenceToVideoResolutionEnumKey =
+  (typeof inputAlibabaHappyWanUsPrimeReferenceToVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanUsPrimeReferenceToVideoResolutionEnum]
+
+export const inputAlibabaHappyWanUsPrimeReferenceToVideoAspectRatioEnum = {
+  adaptive: 'adaptive',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputAlibabaHappyWanUsPrimeReferenceToVideoAspectRatioEnumKey =
+  (typeof inputAlibabaHappyWanUsPrimeReferenceToVideoAspectRatioEnum)[keyof typeof inputAlibabaHappyWanUsPrimeReferenceToVideoAspectRatioEnum]
+
+export type InputAlibabaHappyWanUsPrimeReferenceToVideo = {
+  /**
+   * @description Up to 10 reference audio URLs (wav or mp3), each 2-45 seconds and at most 15 MB, totaling at most 45 seconds. Audio 1 is the first URL.
+   * @type array | undefined
+   */
+  reference_audio_urls?: string[]
+  /**
+   * @description Output video resolution tier.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputAlibabaHappyWanUsPrimeReferenceToVideoResolutionEnumKey
+  /**
+   * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
+   * @default 5
+   */
+  duration?: number | null
+  /**
+   * @description How to use the reference media. Address items in list order, for example 'the subject in Image 1 walks past Video 1'.
+   * @minLength 1
+   * @maxLength 25000
+   * @pattern \S
+   * @example Image 1 walks through the scene in Video 1 and waves at the camera.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Up to 10 reference video URLs totaling at most 45 seconds. Each clip must be 2-45 seconds, 24-60 fps, and at most 100 MB. Input video duration is billed in addition to the output.
+   * @type array | undefined
+   */
+  reference_video_urls?: string[]
+  /**
+   * @description Up to 50 reference image URLs. Image 1 is the first URL.
+   * @type array | undefined
+   */
+  reference_image_urls?: string[]
+  /**
+   * @description Include an audio track on the output video.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
+  /**
+   * @description Output aspect ratio. Adaptive follows the input media when there is any.
+   * @default 'adaptive'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputAlibabaHappyWanUsPrimeReferenceToVideoAspectRatioEnumKey
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export type VideoFile64D84240 = {
+  /**
+   * @description The duration of the video
+   */
+  duration?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the video
+   */
+  width?: number | null
+  /**
+   * @description The number of frames in the video
+   */
+  num_frames?: number | null
+  /**
+   * @description The FPS of the video
+   */
+  fps?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The height of the video
+   */
+  height?: number | null
+}
+
+export type OutputAlibabaHappyWanUsPrimeReferenceToVideo = {
+  /**
+   * @description The generated video file.
+   * @type object
+   */
+  video: VideoFile64D84240
+  /**
+   * @description Generated video duration in seconds.
+   * @type number
+   */
+  duration: number
+}
+
+export const inputAlibabaHappyWanUsPrimeTextToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+} as const
+
+export type InputAlibabaHappyWanUsPrimeTextToVideoResolutionEnumKey =
+  (typeof inputAlibabaHappyWanUsPrimeTextToVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanUsPrimeTextToVideoResolutionEnum]
+
+export const inputAlibabaHappyWanUsPrimeTextToVideoAspectRatioEnum = {
+  adaptive: 'adaptive',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputAlibabaHappyWanUsPrimeTextToVideoAspectRatioEnumKey =
+  (typeof inputAlibabaHappyWanUsPrimeTextToVideoAspectRatioEnum)[keyof typeof inputAlibabaHappyWanUsPrimeTextToVideoAspectRatioEnum]
+
+export type InputAlibabaHappyWanUsPrimeTextToVideo = {
+  /**
+   * @description Output video resolution tier.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputAlibabaHappyWanUsPrimeTextToVideoResolutionEnumKey
+  /**
+   * @description Include an audio track on the output video.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
+  /**
+   * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
+   * @default 5
+   */
+  duration?: number | null
+  /**
+   * @description Text prompt for the generated video.
+   * @minLength 1
+   * @maxLength 25000
+   * @pattern \S
+   * @example A small kitten runs across a rooftop under the moonlight, neon lights of the city flickering in the distance.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Output aspect ratio. Adaptive follows the input media when there is any.
+   * @default 'adaptive'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputAlibabaHappyWanUsPrimeTextToVideoAspectRatioEnumKey
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export type VideoFile0C2Fe7B6 = {
+  /**
+   * @description The duration of the video
+   */
+  duration?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the video
+   */
+  width?: number | null
+  /**
+   * @description The number of frames in the video
+   */
+  num_frames?: number | null
+  /**
+   * @description The FPS of the video
+   */
+  fps?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The height of the video
+   */
+  height?: number | null
+}
+
+export type OutputAlibabaHappyWanUsPrimeTextToVideo = {
+  /**
+   * @description The generated video file.
+   * @type object
+   */
+  video: VideoFile0C2Fe7B6
+  /**
+   * @description Generated video duration in seconds.
+   * @type number
+   */
+  duration: number
+}
+
 export const inputAlibabaWan30PrimeImageToVideoAspectRatioEnum = {
   adaptive: 'adaptive',
   '16:9': '16:9',
@@ -891,52 +2637,15 @@ export type InputAlibabaWan30PrimeReferenceToVideoResolutionEnumKey =
 
 export type InputAlibabaWan30PrimeReferenceToVideo = {
   /**
-   * @description Up to 5 reference video URLs totaling at most 15 seconds. Each clip must be at least 16 fps. Input video duration is billed in addition to output duration.
-   * @type array | undefined
+   * @description Document URL to base the video on. Requires enable_thinking=true.
    */
-  reference_video_urls?: string[]
+  file_url?: string | null
   /**
-   * @description Up to 10 reference image URLs.
-   * @type array | undefined
-   */
-  reference_image_urls?: string[]
-  /**
-   * @description Output duration in seconds. Set to null for smart duration, which lets the model pick a length from the prompt and reference media.
-   * @default 5
-   */
-  duration?: number | null
-  /**
-   * @description Enable enhanced reasoning before generation.
-   * @default false
-   * @type boolean | undefined
-   */
-  enable_thinking?: boolean
-  /**
-   * @description Enable intelligent prompt rewriting. Disabling it can save roughly 20-60 seconds of latency but is likely to degrade generation quality.
+   * @description Enable content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked.
    * @default true
    * @type boolean | undefined
    */
-  enable_prompt_expansion?: boolean
-  /**
-   * @description Up to 5 reference audio URLs totaling at most 15 seconds.
-   * @type array | undefined
-   */
-  reference_audio_urls?: string[]
-  /**
-   * @description Public webpage URL to base the video on. Requires enable_thinking=true. Only pages that do not require login can be read.
-   */
-  web_url?: string | null
-  /**
-   * @description Output aspect ratio, or adaptive selection.
-   * @default 'adaptive'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputAlibabaWan30PrimeReferenceToVideoAspectRatioEnumKey
-  /**
-   * @description Text prompt directing how the reference media is used. Reference media can be addressed positionally, e.g. 'the subject in Image 1 walks past Video 1'.
-   */
-  prompt?: string | null
-  seed?: number | null
+  enable_safety_checker?: boolean
   /**
    * @description Include generated audio.
    * @default true
@@ -944,9 +2653,21 @@ export type InputAlibabaWan30PrimeReferenceToVideo = {
    */
   audio?: boolean
   /**
-   * @description Document URL to base the video on. Requires enable_thinking=true.
+   * @description Enable enhanced reasoning before generation.
+   * @default false
+   * @type boolean | undefined
    */
-  file_url?: string | null
+  enable_thinking?: boolean
+  /**
+   * @description Output aspect ratio, or adaptive selection.
+   * @default 'adaptive'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputAlibabaWan30PrimeReferenceToVideoAspectRatioEnumKey
+  /**
+   * @description Public webpage URL to base the video on. Requires enable_thinking=true. Only pages that do not require login can be read.
+   */
+  web_url?: string | null
   /**
    * @description Output video resolution tier.
    * @default '1080p'
@@ -954,11 +2675,38 @@ export type InputAlibabaWan30PrimeReferenceToVideo = {
    */
   resolution?: InputAlibabaWan30PrimeReferenceToVideoResolutionEnumKey
   /**
-   * @description Enable content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked.
+   * @description Up to 5 reference video URLs totaling at most 15 seconds. Each clip must be at least 16 fps. Input video duration is billed in addition to output duration.
+   * @type array | undefined
+   */
+  reference_video_urls?: string[]
+  seed?: number | null
+  /**
+   * @description Text prompt directing how the reference media is used. Reference media can be addressed positionally, e.g. 'the subject in Image 1 walks past Video 1'.
+   * @example The cyclist in Image 1 rides down a forest trail at sunset
+   */
+  prompt?: string | null
+  /**
+   * @description Up to 5 reference audio URLs totaling at most 15 seconds.
+   * @type array | undefined
+   */
+  reference_audio_urls?: string[]
+  /**
+   * @description Up to 10 reference image URLs.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/hailuo23/pro_i2v_in.jpg"]
+   * @type array | undefined
+   */
+  reference_image_urls?: string[]
+  /**
+   * @description Enable intelligent prompt rewriting. Disabling it can save roughly 20-60 seconds of latency but is likely to degrade generation quality.
    * @default true
    * @type boolean | undefined
    */
-  enable_safety_checker?: boolean
+  enable_prompt_expansion?: boolean
+  /**
+   * @description Output duration in seconds. Set to null for smart duration, which lets the model pick a length from the prompt and reference media.
+   * @default 5
+   */
+  duration?: number | null
 }
 
 export type VideoFile072C27B2 = {
@@ -1323,53 +3071,22 @@ export type InputAlibabaWan30ReferenceToVideoResolutionEnumKey =
 
 export type InputAlibabaWan30ReferenceToVideo = {
   /**
-   * @description Public webpage URL to base the video on. Requires enable_thinking=true. Only pages that do not require login can be read.
+   * @description Text prompt directing how the reference media is used. Reference media can be addressed positionally, e.g. 'the subject in Image 1 walks past Video 1'.
+   * @example The cyclist in Image 1 rides down a forest trail at sunset
    */
-  web_url?: string | null
+  prompt?: string | null
   /**
-   * @description Enable intelligent prompt rewriting. Disabling it can save roughly 20-60 seconds of latency but is likely to degrade generation quality.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_prompt_expansion?: boolean
-  /**
-   * @description Include generated audio.
-   * @default true
-   * @type boolean | undefined
-   */
-  audio?: boolean
-  /**
-   * @description Up to 5 reference audio URLs totaling at most 15 seconds.
+   * @description Up to 10 reference image URLs.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/hailuo23/pro_i2v_in.jpg"]
    * @type array | undefined
    */
-  reference_audio_urls?: string[]
+  reference_image_urls?: string[]
   /**
    * @description Output aspect ratio, or adaptive selection.
    * @default 'adaptive'
    * @type string | undefined
    */
   aspect_ratio?: InputAlibabaWan30ReferenceToVideoAspectRatioEnumKey
-  seed?: number | null
-  /**
-   * @description Enable enhanced reasoning before generation.
-   * @default false
-   * @type boolean | undefined
-   */
-  enable_thinking?: boolean
-  /**
-   * @description Up to 10 reference image URLs.
-   * @type array | undefined
-   */
-  reference_image_urls?: string[]
-  /**
-   * @description Output duration in seconds. Set to null for smart duration, which lets the model pick a length from the prompt and reference media.
-   * @default 5
-   */
-  duration?: number | null
-  /**
-   * @description Document URL to base the video on. Requires enable_thinking=true.
-   */
-  file_url?: string | null
   /**
    * @description Enable content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked.
    * @default true
@@ -1377,20 +3094,53 @@ export type InputAlibabaWan30ReferenceToVideo = {
    */
   enable_safety_checker?: boolean
   /**
-   * @description Output video resolution tier.
-   * @default '1080p'
-   * @type string | undefined
+   * @description Enable enhanced reasoning before generation.
+   * @default false
+   * @type boolean | undefined
    */
-  resolution?: InputAlibabaWan30ReferenceToVideoResolutionEnumKey
+  enable_thinking?: boolean
   /**
-   * @description Text prompt directing how the reference media is used. Reference media can be addressed positionally, e.g. 'the subject in Image 1 walks past Video 1'.
+   * @description Public webpage URL to base the video on. Requires enable_thinking=true. Only pages that do not require login can be read.
    */
-  prompt?: string | null
+  web_url?: string | null
+  /**
+   * @description Document URL to base the video on. Requires enable_thinking=true.
+   */
+  file_url?: string | null
+  /**
+   * @description Include generated audio.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
+  /**
+   * @description Enable intelligent prompt rewriting. Disabling it can save roughly 20-60 seconds of latency but is likely to degrade generation quality.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_prompt_expansion?: boolean
   /**
    * @description Up to 5 reference video URLs totaling at most 15 seconds. Each clip must be at least 16 fps. Input video duration is billed in addition to output duration.
    * @type array | undefined
    */
   reference_video_urls?: string[]
+  /**
+   * @description Output video resolution tier.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputAlibabaWan30ReferenceToVideoResolutionEnumKey
+  seed?: number | null
+  /**
+   * @description Output duration in seconds. Set to null for smart duration, which lets the model pick a length from the prompt and reference media.
+   * @default 5
+   */
+  duration?: number | null
+  /**
+   * @description Up to 5 reference audio URLs totaling at most 15 seconds.
+   * @type array | undefined
+   */
+  reference_audio_urls?: string[]
 }
 
 export type VideoFile8Cd84326 = {
@@ -2295,6 +4045,718 @@ export type OutputBlackforestlabsFlux3MaxTextToVideo = {
   }
 }
 
+export const inputBlackforestlabsFlux31FastImageToVideoResolutionEnum = {
+  '720p': '720p',
+  '1080p': '1080p',
+  '1440p': '1440p',
+  '2160p': '2160p',
+} as const
+
+export type InputBlackforestlabsFlux31FastImageToVideoResolutionEnumKey =
+  (typeof inputBlackforestlabsFlux31FastImageToVideoResolutionEnum)[keyof typeof inputBlackforestlabsFlux31FastImageToVideoResolutionEnum]
+
+export const inputBlackforestlabsFlux31FastImageToVideoDurationEnum = {
+  auto: 'auto',
+  '5': 5,
+  '6': 6,
+  '7': 7,
+  '8': 8,
+  '9': 9,
+  '10': 10,
+  '11': 11,
+  '12': 12,
+  '13': 13,
+  '14': 14,
+  '15': 15,
+  '16': 16,
+  '17': 17,
+  '18': 18,
+  '19': 19,
+  '20': 20,
+} as const
+
+export type InputBlackforestlabsFlux31FastImageToVideoDurationEnumKey =
+  (typeof inputBlackforestlabsFlux31FastImageToVideoDurationEnum)[keyof typeof inputBlackforestlabsFlux31FastImageToVideoDurationEnum]
+
+export const inputBlackforestlabsFlux31FastImageToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '2:1': '2:1',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+  '9:21': '9:21',
+} as const
+
+export type InputBlackforestlabsFlux31FastImageToVideoAspectRatioEnumKey =
+  (typeof inputBlackforestlabsFlux31FastImageToVideoAspectRatioEnum)[keyof typeof inputBlackforestlabsFlux31FastImageToVideoAspectRatioEnum]
+
+export type InputBlackforestlabsFlux31FastImageToVideo = {
+  /**
+   * @description The safety tolerance level for the generated video. 0 is the strictest and 4 is the most permissive.
+   * @minimum 0
+   * @maximum 4
+   * @default 2
+   * @type integer | undefined
+   */
+  safety_tolerance?: number
+  /**
+   * @description The text prompt describing the video to generate (subjects, action, camera, and sound).
+   * @example A red fox trots through a snowy forest at dawn, its paws crunching in the snow.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description URL or data URI of the opening frame image (PNG, JPEG, or WebP, up to 20 MB).
+   * @example https://storage.googleapis.com/falserverless/example_inputs/veo31_i2v_input.jpg
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Resolution of the generated video. `1080p`, `1440p`, and `2160p` (4K) are generated at 720p and finished by the video upscaler.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBlackforestlabsFlux31FastImageToVideoResolutionEnumKey
+  /**
+   * @description Duration of the generated video in whole seconds (5 to 20), or `auto` to let the model pick.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBlackforestlabsFlux31FastImageToVideoDurationEnumKey
+  /**
+   * @description Aspect ratio of the generated video. `auto` chooses based on the prompt and inputs.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBlackforestlabsFlux31FastImageToVideoAspectRatioEnumKey
+}
+
+export type File = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputBlackforestlabsFlux31FastImageToVideo = {
+  /**
+   * @description The generated MP4 video with audio.
+   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/veo3-i2v-output.mp4"}
+   * @type object
+   */
+  video: File
+  /**
+   * @description The seed used for the generation, when returned by the model.
+   */
+  seed?: number | null
+}
+
+export const inputBlackforestlabsFlux31FastReferenceToVideoResolutionEnum = {
+  '720p': '720p',
+  '1080p': '1080p',
+  '1440p': '1440p',
+  '2160p': '2160p',
+} as const
+
+export type InputBlackforestlabsFlux31FastReferenceToVideoResolutionEnumKey =
+  (typeof inputBlackforestlabsFlux31FastReferenceToVideoResolutionEnum)[keyof typeof inputBlackforestlabsFlux31FastReferenceToVideoResolutionEnum]
+
+export const inputBlackforestlabsFlux31FastReferenceToVideoDurationEnum = {
+  auto: 'auto',
+  '5': 5,
+  '6': 6,
+  '7': 7,
+  '8': 8,
+  '9': 9,
+  '10': 10,
+  '11': 11,
+  '12': 12,
+  '13': 13,
+  '14': 14,
+  '15': 15,
+  '16': 16,
+  '17': 17,
+  '18': 18,
+  '19': 19,
+  '20': 20,
+} as const
+
+export type InputBlackforestlabsFlux31FastReferenceToVideoDurationEnumKey =
+  (typeof inputBlackforestlabsFlux31FastReferenceToVideoDurationEnum)[keyof typeof inputBlackforestlabsFlux31FastReferenceToVideoDurationEnum]
+
+export const inputBlackforestlabsFlux31FastReferenceToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '2:1': '2:1',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+  '9:21': '9:21',
+} as const
+
+export type InputBlackforestlabsFlux31FastReferenceToVideoAspectRatioEnumKey =
+  (typeof inputBlackforestlabsFlux31FastReferenceToVideoAspectRatioEnum)[keyof typeof inputBlackforestlabsFlux31FastReferenceToVideoAspectRatioEnum]
+
+export type InputBlackforestlabsFlux31FastReferenceToVideo = {
+  /**
+   * @description The text prompt describing the video to generate or how to edit the reference clip. Refer to references by type and 1-based order (e.g. `image 1`, `image 2`, `video 1`, `audio 1`).
+   * @example The subject from image 1 moves naturally through the setting of image 2 with smooth cinematic camera motion.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Reference images (up to 20 MB each). Refer to them as `image 1`, `image 2`, etc. Total references across images, videos, and audio must be between 1 and 8.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/veo31-flf2v-input-1.jpeg","https://storage.googleapis.com/falserverless/example_inputs/veo31-flf2v-input-2.jpeg"]
+   * @type array | undefined
+   */
+  image_urls?: string[]
+  /**
+   * @description Resolution of the generated video. `1080p`, `1440p`, and `2160p` (4K) are generated at 720p and finished by the video upscaler.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBlackforestlabsFlux31FastReferenceToVideoResolutionEnumKey
+  /**
+   * @description The safety tolerance level for the generated video. 0 is the strictest and 4 is the most permissive.
+   * @minimum 0
+   * @maximum 4
+   * @default 2
+   * @type integer | undefined
+   */
+  safety_tolerance?: number
+  /**
+   * @description Duration of the generated video in whole seconds (5 to 20), or `auto` to let the model pick.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBlackforestlabsFlux31FastReferenceToVideoDurationEnumKey
+  /**
+   * @description Aspect ratio of the generated video. `auto` chooses based on the prompt and inputs.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBlackforestlabsFlux31FastReferenceToVideoAspectRatioEnumKey
+  /**
+   * @description Reference MP4 video clips (up to 50 MB each; first 20 seconds are used). Refer to them as `video 1`, `video 2`, etc. Send a clip here for reference-based editing or driving motion. Total references across images, videos, and audio must be between 1 and 8.
+   * @type array | undefined
+   */
+  video_urls?: string[]
+  /**
+   * @description Reference audio clips (WAV, MP3, M4A, FLAC, or OGG; up to 20 MB and 60 seconds each; first 20 seconds are used). Refer to them as `audio 1`, `audio 2`, etc. Total references across images, videos, and audio must be between 1 and 8.
+   * @type array | undefined
+   */
+  audio_urls?: string[]
+}
+
+export type OutputBlackforestlabsFlux31FastReferenceToVideo = {
+  /**
+   * @description The generated MP4 video with audio.
+   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/veo3-i2v-output.mp4"}
+   * @type object
+   */
+  video: File
+  /**
+   * @description The seed used for the generation, when returned by the model.
+   */
+  seed?: number | null
+}
+
+export const inputBlackforestlabsFlux31FastTextToVideoResolutionEnum = {
+  '720p': '720p',
+  '1080p': '1080p',
+  '1440p': '1440p',
+  '2160p': '2160p',
+} as const
+
+export type InputBlackforestlabsFlux31FastTextToVideoResolutionEnumKey =
+  (typeof inputBlackforestlabsFlux31FastTextToVideoResolutionEnum)[keyof typeof inputBlackforestlabsFlux31FastTextToVideoResolutionEnum]
+
+export const inputBlackforestlabsFlux31FastTextToVideoDurationEnum = {
+  auto: 'auto',
+  '5': 5,
+  '6': 6,
+  '7': 7,
+  '8': 8,
+  '9': 9,
+  '10': 10,
+  '11': 11,
+  '12': 12,
+  '13': 13,
+  '14': 14,
+  '15': 15,
+  '16': 16,
+  '17': 17,
+  '18': 18,
+  '19': 19,
+  '20': 20,
+} as const
+
+export type InputBlackforestlabsFlux31FastTextToVideoDurationEnumKey =
+  (typeof inputBlackforestlabsFlux31FastTextToVideoDurationEnum)[keyof typeof inputBlackforestlabsFlux31FastTextToVideoDurationEnum]
+
+export const inputBlackforestlabsFlux31FastTextToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '2:1': '2:1',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+  '9:21': '9:21',
+} as const
+
+export type InputBlackforestlabsFlux31FastTextToVideoAspectRatioEnumKey =
+  (typeof inputBlackforestlabsFlux31FastTextToVideoAspectRatioEnum)[keyof typeof inputBlackforestlabsFlux31FastTextToVideoAspectRatioEnum]
+
+export type InputBlackforestlabsFlux31FastTextToVideo = {
+  /**
+   * @description The safety tolerance level for the generated video. 0 is the strictest and 4 is the most permissive.
+   * @minimum 0
+   * @maximum 4
+   * @default 2
+   * @type integer | undefined
+   */
+  safety_tolerance?: number
+  /**
+   * @description The text prompt describing the video to generate (subjects, action, camera, and sound).
+   * @example A red fox trots through a snowy forest at dawn, its paws crunching in the snow.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Resolution of the generated video. `1080p`, `1440p`, and `2160p` (4K) are generated at 720p and finished by the video upscaler.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBlackforestlabsFlux31FastTextToVideoResolutionEnumKey
+  /**
+   * @description Duration of the generated video in whole seconds (5 to 20), or `auto` to let the model pick.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBlackforestlabsFlux31FastTextToVideoDurationEnumKey
+  /**
+   * @description Aspect ratio of the generated video. `auto` chooses based on the prompt and inputs.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBlackforestlabsFlux31FastTextToVideoAspectRatioEnumKey
+}
+
+export type OutputBlackforestlabsFlux31FastTextToVideo = {
+  /**
+   * @description The generated MP4 video with audio.
+   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/veo3-i2v-output.mp4"}
+   * @type object
+   */
+  video: File
+  /**
+   * @description The seed used for the generation, when returned by the model.
+   */
+  seed?: number | null
+}
+
+export const inputBlackforestlabsFlux31ImageToVideoDurationEnum = {
+  auto: 'auto',
+  '5': 5,
+  '6': 6,
+  '7': 7,
+  '8': 8,
+  '9': 9,
+  '10': 10,
+  '11': 11,
+  '12': 12,
+  '13': 13,
+  '14': 14,
+  '15': 15,
+  '16': 16,
+  '17': 17,
+  '18': 18,
+  '19': 19,
+  '20': 20,
+} as const
+
+export type InputBlackforestlabsFlux31ImageToVideoDurationEnumKey =
+  (typeof inputBlackforestlabsFlux31ImageToVideoDurationEnum)[keyof typeof inputBlackforestlabsFlux31ImageToVideoDurationEnum]
+
+export const inputBlackforestlabsFlux31ImageToVideoResolutionEnum = {
+  '720p': '720p',
+  '1080p': '1080p',
+  '1440p': '1440p',
+  '2160p': '2160p',
+} as const
+
+export type InputBlackforestlabsFlux31ImageToVideoResolutionEnumKey =
+  (typeof inputBlackforestlabsFlux31ImageToVideoResolutionEnum)[keyof typeof inputBlackforestlabsFlux31ImageToVideoResolutionEnum]
+
+export const inputBlackforestlabsFlux31ImageToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '2:1': '2:1',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+  '9:21': '9:21',
+} as const
+
+export type InputBlackforestlabsFlux31ImageToVideoAspectRatioEnumKey =
+  (typeof inputBlackforestlabsFlux31ImageToVideoAspectRatioEnum)[keyof typeof inputBlackforestlabsFlux31ImageToVideoAspectRatioEnum]
+
+export type InputBlackforestlabsFlux31ImageToVideo = {
+  /**
+   * @description URL or data URI of the opening frame image (PNG, JPEG, or WebP, up to 20 MB).
+   * @example https://storage.googleapis.com/falserverless/example_inputs/veo31_i2v_input.jpg
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Duration of the generated video in whole seconds (5 to 20), or `auto` to let the model pick.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBlackforestlabsFlux31ImageToVideoDurationEnumKey
+  /**
+   * @description The safety tolerance level for the generated video. 0 is the strictest and 4 is the most permissive.
+   * @minimum 0
+   * @maximum 4
+   * @default 2
+   * @type integer | undefined
+   */
+  safety_tolerance?: number
+  /**
+   * @description Resolution of the generated video. `1080p`, `1440p`, and `2160p` (4K) are generated at 720p and finished by the video upscaler.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBlackforestlabsFlux31ImageToVideoResolutionEnumKey
+  /**
+   * @description The text prompt describing the video to generate (subjects, action, camera, and sound).
+   * @example A red fox trots through a snowy forest at dawn, its paws crunching in the snow.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Aspect ratio of the generated video. `auto` chooses based on the prompt and inputs.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBlackforestlabsFlux31ImageToVideoAspectRatioEnumKey
+}
+
+export type FileBcc1777E = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputBlackforestlabsFlux31ImageToVideo = {
+  /**
+   * @description The seed used for the generation, when returned by the model.
+   */
+  seed?: number | null
+  /**
+   * @description The generated MP4 video with audio.
+   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/veo3-i2v-output.mp4"}
+   * @type object
+   */
+  video: FileBcc1777E
+}
+
+export const inputBlackforestlabsFlux31ReferenceToVideoDurationEnum = {
+  auto: 'auto',
+  '5': 5,
+  '6': 6,
+  '7': 7,
+  '8': 8,
+  '9': 9,
+  '10': 10,
+  '11': 11,
+  '12': 12,
+  '13': 13,
+  '14': 14,
+  '15': 15,
+  '16': 16,
+  '17': 17,
+  '18': 18,
+  '19': 19,
+  '20': 20,
+} as const
+
+export type InputBlackforestlabsFlux31ReferenceToVideoDurationEnumKey =
+  (typeof inputBlackforestlabsFlux31ReferenceToVideoDurationEnum)[keyof typeof inputBlackforestlabsFlux31ReferenceToVideoDurationEnum]
+
+export const inputBlackforestlabsFlux31ReferenceToVideoResolutionEnum = {
+  '720p': '720p',
+  '1080p': '1080p',
+  '1440p': '1440p',
+  '2160p': '2160p',
+} as const
+
+export type InputBlackforestlabsFlux31ReferenceToVideoResolutionEnumKey =
+  (typeof inputBlackforestlabsFlux31ReferenceToVideoResolutionEnum)[keyof typeof inputBlackforestlabsFlux31ReferenceToVideoResolutionEnum]
+
+export const inputBlackforestlabsFlux31ReferenceToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '2:1': '2:1',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+  '9:21': '9:21',
+} as const
+
+export type InputBlackforestlabsFlux31ReferenceToVideoAspectRatioEnumKey =
+  (typeof inputBlackforestlabsFlux31ReferenceToVideoAspectRatioEnum)[keyof typeof inputBlackforestlabsFlux31ReferenceToVideoAspectRatioEnum]
+
+export type InputBlackforestlabsFlux31ReferenceToVideo = {
+  /**
+   * @description Reference MP4 video clips (up to 50 MB each; first 20 seconds are used). Refer to them as `video 1`, `video 2`, etc. Send a clip here for reference-based editing or driving motion. Total references across images, videos, and audio must be between 1 and 8.
+   * @type array | undefined
+   */
+  video_urls?: string[]
+  /**
+   * @description Reference audio clips (WAV, MP3, M4A, FLAC, or OGG; up to 20 MB and 60 seconds each; first 20 seconds are used). Refer to them as `audio 1`, `audio 2`, etc. Total references across images, videos, and audio must be between 1 and 8.
+   * @type array | undefined
+   */
+  audio_urls?: string[]
+  /**
+   * @description Duration of the generated video in whole seconds (5 to 20), or `auto` to let the model pick.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBlackforestlabsFlux31ReferenceToVideoDurationEnumKey
+  /**
+   * @description Reference images (up to 20 MB each). Refer to them as `image 1`, `image 2`, etc. Total references across images, videos, and audio must be between 1 and 8.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/veo31-flf2v-input-1.jpeg","https://storage.googleapis.com/falserverless/example_inputs/veo31-flf2v-input-2.jpeg"]
+   * @type array | undefined
+   */
+  image_urls?: string[]
+  /**
+   * @description Resolution of the generated video. `1080p`, `1440p`, and `2160p` (4K) are generated at 720p and finished by the video upscaler.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBlackforestlabsFlux31ReferenceToVideoResolutionEnumKey
+  /**
+   * @description The text prompt describing the video to generate or how to edit the reference clip. Refer to references by type and 1-based order (e.g. `image 1`, `image 2`, `video 1`, `audio 1`).
+   * @example The subject from image 1 moves naturally through the setting of image 2 with smooth cinematic camera motion.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Aspect ratio of the generated video. `auto` chooses based on the prompt and inputs.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBlackforestlabsFlux31ReferenceToVideoAspectRatioEnumKey
+  /**
+   * @description The safety tolerance level for the generated video. 0 is the strictest and 4 is the most permissive.
+   * @minimum 0
+   * @maximum 4
+   * @default 2
+   * @type integer | undefined
+   */
+  safety_tolerance?: number
+}
+
+export type File9Bf1A0Ee = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputBlackforestlabsFlux31ReferenceToVideo = {
+  /**
+   * @description The seed used for the generation, when returned by the model.
+   */
+  seed?: number | null
+  /**
+   * @description The generated MP4 video with audio.
+   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/veo3-i2v-output.mp4"}
+   * @type object
+   */
+  video: File9Bf1A0Ee
+}
+
+export const inputBlackforestlabsFlux31TextToVideoDurationEnum = {
+  auto: 'auto',
+  '5': 5,
+  '6': 6,
+  '7': 7,
+  '8': 8,
+  '9': 9,
+  '10': 10,
+  '11': 11,
+  '12': 12,
+  '13': 13,
+  '14': 14,
+  '15': 15,
+  '16': 16,
+  '17': 17,
+  '18': 18,
+  '19': 19,
+  '20': 20,
+} as const
+
+export type InputBlackforestlabsFlux31TextToVideoDurationEnumKey =
+  (typeof inputBlackforestlabsFlux31TextToVideoDurationEnum)[keyof typeof inputBlackforestlabsFlux31TextToVideoDurationEnum]
+
+export const inputBlackforestlabsFlux31TextToVideoResolutionEnum = {
+  '720p': '720p',
+  '1080p': '1080p',
+  '1440p': '1440p',
+  '2160p': '2160p',
+} as const
+
+export type InputBlackforestlabsFlux31TextToVideoResolutionEnumKey =
+  (typeof inputBlackforestlabsFlux31TextToVideoResolutionEnum)[keyof typeof inputBlackforestlabsFlux31TextToVideoResolutionEnum]
+
+export const inputBlackforestlabsFlux31TextToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '2:1': '2:1',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+  '9:21': '9:21',
+} as const
+
+export type InputBlackforestlabsFlux31TextToVideoAspectRatioEnumKey =
+  (typeof inputBlackforestlabsFlux31TextToVideoAspectRatioEnum)[keyof typeof inputBlackforestlabsFlux31TextToVideoAspectRatioEnum]
+
+export type InputBlackforestlabsFlux31TextToVideo = {
+  /**
+   * @description Duration of the generated video in whole seconds (5 to 20), or `auto` to let the model pick.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBlackforestlabsFlux31TextToVideoDurationEnumKey
+  /**
+   * @description The safety tolerance level for the generated video. 0 is the strictest and 4 is the most permissive.
+   * @minimum 0
+   * @maximum 4
+   * @default 2
+   * @type integer | undefined
+   */
+  safety_tolerance?: number
+  /**
+   * @description Resolution of the generated video. `1080p`, `1440p`, and `2160p` (4K) are generated at 720p and finished by the video upscaler.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBlackforestlabsFlux31TextToVideoResolutionEnumKey
+  /**
+   * @description The text prompt describing the video to generate (subjects, action, camera, and sound).
+   * @example A red fox trots through a snowy forest at dawn, its paws crunching in the snow.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Aspect ratio of the generated video. `auto` chooses based on the prompt and inputs.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBlackforestlabsFlux31TextToVideoAspectRatioEnumKey
+}
+
+export type FileB9Bae474 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputBlackforestlabsFlux31TextToVideo = {
+  /**
+   * @description The seed used for the generation, when returned by the model.
+   */
+  seed?: number | null
+  /**
+   * @description The generated MP4 video with audio.
+   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/veo3-i2v-output.mp4"}
+   * @type object
+   */
+  video: FileB9Bae474
+}
+
 export type InputBlackforestlabsFlux3DraftEnhance = {
   /**
    * @description The safety tolerance level for the generated video. 0 is the strictest and 4 is the most permissive.
@@ -2311,7 +4773,7 @@ export type InputBlackforestlabsFlux3DraftEnhance = {
   draft_cache_url: string
 }
 
-export type File = {
+export type FileD4C88A48 = {
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -2339,7 +4801,7 @@ export type OutputBlackforestlabsFlux3DraftEnhance = {
    * @description The enhanced video.
    * @type object
    */
-  video: File
+  video: FileD4C88A48
 }
 
 export type InputBlackforestlabsFlux3EditVideo = {
@@ -2497,13 +4959,36 @@ export type InputBlackforestlabsFlux3ExtendVideo = {
   resolution?: InputBlackforestlabsFlux3ExtendVideoResolutionEnumKey
 }
 
+export type FileAd5E6874 = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
 export type OutputBlackforestlabsFlux3ExtendVideo = {
   /**
    * @description The generated video.
    * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/veo3-i2v-output.mp4"}
    * @type object
    */
-  video: File
+  video: FileAd5E6874
   /**
    * @description The seed used for the generation.
    * @type integer
@@ -2723,13 +5208,36 @@ export type InputBlackforestlabsFlux3FirstLastFrameToVideo = {
   safety_tolerance?: number
 }
 
+export type FileC3B06Aa7 = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
 export type OutputBlackforestlabsFlux3FirstLastFrameToVideo = {
   /**
    * @description The generated video.
    * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/veo3-i2v-output.mp4"}
    * @type object
    */
-  video: File
+  video: FileC3B06Aa7
   /**
    * @description The seed used for the generation.
    * @type integer
@@ -2950,13 +5458,36 @@ export type InputBlackforestlabsFlux3ImageToVideo = {
   resolution?: InputBlackforestlabsFlux3ImageToVideoResolutionEnumKey
 }
 
+export type File63528E85 = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
 export type OutputBlackforestlabsFlux3ImageToVideo = {
   /**
    * @description The generated video.
    * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/veo3-i2v-output.mp4"}
    * @type object
    */
-  video: File
+  video: File63528E85
   /**
    * @description The seed used for the generation.
    * @type integer
@@ -3184,13 +5715,36 @@ export type InputBlackforestlabsFlux3KeyframesToVideo = {
   resolution?: InputBlackforestlabsFlux3KeyframesToVideoResolutionEnumKey
 }
 
+export type File0E291475 = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
 export type OutputBlackforestlabsFlux3KeyframesToVideo = {
   /**
    * @description The generated video.
    * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/veo3-i2v-output.mp4"}
    * @type object
    */
-  video: File
+  video: File0E291475
   /**
    * @description The seed used for the generation.
    * @type integer
@@ -3412,13 +5966,36 @@ export type InputBlackforestlabsFlux3TextToVideo = {
   resolution?: InputBlackforestlabsFlux3TextToVideoResolutionEnumKey
 }
 
+export type File0D2B80A1 = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
 export type OutputBlackforestlabsFlux3TextToVideo = {
   /**
    * @description The generated video.
    * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/veo3-i2v-output.mp4"}
    * @type object
    */
-  video: File
+  video: File0D2B80A1
   /**
    * @description The seed used for the generation.
    * @type integer
@@ -3543,29 +6120,11 @@ export type InputBlackforestlabsFluxVideoUpscaleCreativityEnumKey =
 
 export type InputBlackforestlabsFluxVideoUpscale = {
   /**
-   * @description URL of the MP4 video to upscale. The video must be at most 20 seconds and 50 MB.
-   * @example https://v3b.fal.media/files/b/0a93a27d/-iFpecUCsSdwXVMevsZa3_output_5s_448x256.mp4
-   * @type string
-   */
-  video_url: string
-  /**
-   * @description Use 0 for a source-faithful upscale or 1 for creative detail enhancement.
+   * @description Use 1 (Creative, recommended) for detail enhancement and repair, or 0 (Precise) for a source-faithful upscale.
    * @default 1
    * @type number | undefined
    */
   creativity?: InputBlackforestlabsFluxVideoUpscaleCreativityEnumKey
-  /**
-   * @description Optional description used to guide creative detail enhancement.
-   */
-  prompt?: string | null
-  /**
-   * @description Output scaling factor. The source aspect ratio is preserved.
-   * @minimum 1.5
-   * @maximum 3
-   * @default 2
-   * @type number | undefined
-   */
-  upscale_factor?: number
   /**
    * @description Moderation strictness. Lower values are stricter.
    * @minimum 0
@@ -3574,6 +6133,24 @@ export type InputBlackforestlabsFluxVideoUpscale = {
    * @type integer | undefined
    */
   safety_tolerance?: number
+  /**
+   * @description Optional description used to guide the upscale. Only Precise (`creativity` 0) uses it; Creative ignores it.
+   */
+  prompt?: string | null
+  /**
+   * @description URL of the MP4 video to upscale. The video must be at most 60 seconds and 50 MB.
+   * @example https://v3b.fal.media/files/b/0a93a27d/-iFpecUCsSdwXVMevsZa3_output_5s_448x256.mp4
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Output scaling factor. Creative (`creativity` 1) allows up to 5x, Precise (`creativity` 0) up to 3x. Output frames are capped at 13.75 megapixels, so a 720p source tops out at about 3.9x. The source aspect ratio is preserved.
+   * @minimum 1.5
+   * @maximum 5
+   * @default 2
+   * @type number | undefined
+   */
+  upscale_factor?: number
 }
 
 export type FileFa6Bed67 = {
@@ -4926,21 +7503,21 @@ export type OutputBytedanceLynx = {
 
 export type InputBytedanceOmnihumanV2 = {
   /**
-   * @description The URL of the image used to generate the video. Format: jpeg, png, webp, bmp, tiff, gif, heic or heif. Max size: 30 MB. Aspect ratio (width/height) between 0.4 and 2.5; width and height between 300 and 6000 pixels.
-   * @example https://storage.googleapis.com/falserverless/example_inputs/omnihuman_v15_input_image.png
-   * @type string
-   */
-  image_url: string
-  /**
-   * @description Optional text prompt for precise control of the scene, movements and camera. Supported languages: Chinese, English, Japanese, Korean, Spanish (Mexican) and Indonesian.
-   */
-  prompt?: string | null
-  /**
    * @description The URL of the audio file to generate the video. Format: wav or mp3. Max size: 15 MB. Duration between 4 and 300 seconds.
    * @example https://storage.googleapis.com/falserverless/example_inputs/omnihuman_v15_input_audio.mp3
    * @type string
    */
   audio_url: string
+  /**
+   * @description Optional text prompt for precise control of the scene, movements and camera. Supported languages: Chinese, English, Japanese, Korean, Spanish (Mexican) and Indonesian.
+   */
+  prompt?: string | null
+  /**
+   * @description The URL of the image used to generate the video. Format: jpeg, png, webp, bmp, tiff or gif. Max size: 30 MB. Aspect ratio (width/height) between 0.4 and 2.5; width and height between 300 and 6000 pixels.
+   * @example https://storage.googleapis.com/falserverless/example_inputs/omnihuman_v15_input_image.png
+   * @type string
+   */
+  image_url: string
 }
 
 export type FileFef0Ac6E = {
@@ -4980,32 +7557,302 @@ export type OutputBytedanceOmnihumanV2 = {
   duration: number
 }
 
-export const inputBytedanceSeedance20FastImageToVideoBitrateModeEnum = {
+export type SeedAudio15Glossary = {
+  /**
+   * @description Translation to use for the term.
+   * @minLength 1
+   * @maxLength 256
+   * @type string
+   */
+  target: string
+  /**
+   * @description Term in the source language.
+   * @minLength 1
+   * @maxLength 256
+   * @type string
+   */
+  source: string
+}
+
+export const inputBytedanceSeedAudio15VideoTranslationTargetLanguageEnum = {
+  zh: 'zh',
+  en: 'en',
+  ja: 'ja',
+  ko: 'ko',
+  de: 'de',
+  fr: 'fr',
+  'pt-BR': 'pt-BR',
+  th: 'th',
+  id: 'id',
+  vi: 'vi',
+  ms: 'ms',
+  fil: 'fil',
+  it: 'it',
+  ru: 'ru',
+  nl: 'nl',
+  pl: 'pl',
+  tr: 'tr',
+  sv: 'sv',
+  'es-ES': 'es-ES',
+  'es-MX': 'es-MX',
+  ar: 'ar',
+  'pt-PT': 'pt-PT',
+  fi: 'fi',
+  da: 'da',
+  no: 'no',
+  cs: 'cs',
+  hu: 'hu',
+  el: 'el',
+  ro: 'ro',
+  hi: 'hi',
+} as const
+
+export type InputBytedanceSeedAudio15VideoTranslationTargetLanguageEnumKey =
+  (typeof inputBytedanceSeedAudio15VideoTranslationTargetLanguageEnum)[keyof typeof inputBytedanceSeedAudio15VideoTranslationTargetLanguageEnum]
+
+export const inputBytedanceSeedAudio15VideoTranslationSampleRate = {
+  '8000': 8000,
+  '16000': 16000,
+  '24000': 24000,
+  '32000': 32000,
+  '44100': 44100,
+  '48000': 48000,
+} as const
+
+export type InputBytedanceSeedAudio15VideoTranslationSampleRateKey =
+  (typeof inputBytedanceSeedAudio15VideoTranslationSampleRate)[keyof typeof inputBytedanceSeedAudio15VideoTranslationSampleRate]
+
+export const inputBytedanceSeedAudio15VideoTranslationDialogueEnhancementEnum =
+  {
+    off: 'off',
+    low: 'low',
+    medium: 'medium',
+    high: 'high',
+  } as const
+
+export type InputBytedanceSeedAudio15VideoTranslationDialogueEnhancementEnumKey =
+  (typeof inputBytedanceSeedAudio15VideoTranslationDialogueEnhancementEnum)[keyof typeof inputBytedanceSeedAudio15VideoTranslationDialogueEnhancementEnum]
+
+export const inputBytedanceSeedAudio15VideoTranslationOutputFormatEnum = {
+  wav: 'wav',
+  mp3: 'mp3',
+  pcm: 'pcm',
+  ogg_opus: 'ogg_opus',
+} as const
+
+export type InputBytedanceSeedAudio15VideoTranslationOutputFormatEnumKey =
+  (typeof inputBytedanceSeedAudio15VideoTranslationOutputFormatEnum)[keyof typeof inputBytedanceSeedAudio15VideoTranslationOutputFormatEnum]
+
+export type InputBytedanceSeedAudio15VideoTranslation = {
+  /**
+   * @description Source video to dub, with Chinese or English speech (mp4 or mov, 4-360s, 12-60fps, aspect ratio 0.4-2.5, 172800-2086876 total pixels, up to 200MB).
+   * @example https://storage.googleapis.com/falserverless/example_outputs/omnihuman_output.mp4
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Language to dub the video into.
+   * @example es-ES
+   * @type string
+   */
+  target_language: InputBytedanceSeedAudio15VideoTranslationTargetLanguageEnumKey
+  /**
+   * @description Optional UTF-8 SRT subtitle file in the target language. When provided, machine translation is skipped and the video is dubbed from these subtitles. Each segment must be at most 15 seconds. Cannot be combined with glossaries.
+   */
+  subtitle_url?: string | null
+  /**
+   * @description Fixed translations for specific terms. Cannot be combined with subtitle_url.
+   * @type array | undefined
+   */
+  glossaries?: SeedAudio15Glossary[]
+  /**
+   * @description Sample rate of the output audio in Hz. Defaults to 44100, or 48000 for ogg_opus (the only rate ogg_opus supports).
+   */
+  sample_rate?: InputBytedanceSeedAudio15VideoTranslationSampleRateKey | null
+  /**
+   * @description Dialogue enhancement level applied to the dubbed audio.
+   * @default 'off'
+   * @type string | undefined
+   */
+  dialogue_enhancement?: InputBytedanceSeedAudio15VideoTranslationDialogueEnhancementEnumKey
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Output audio format.
+   * @default 'mp3'
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedAudio15VideoTranslationOutputFormatEnumKey
+}
+
+export type AudioFile = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The number of channels in the audio
+   */
+  channels?: number | null
+  /**
+   * @description The bitrate of the audio (e.g., '192k' or 192000)
+   */
+  bitrate?: string | number | null
+  /**
+   * @description The duration of the audio
+   */
+  duration?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The sample rate of the audio
+   */
+  sample_rate?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type VideoFileF487D965 = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The FPS of the video
+   */
+  fps?: number | null
+  /**
+   * @description The duration of the video
+   */
+  duration?: number | null
+  /**
+   * @description The width of the video
+   */
+  width?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The number of frames in the video
+   */
+  num_frames?: number | null
+  /**
+   * @description The height of the video
+   */
+  height?: number | null
+}
+
+export type File9Bb8C048 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputBytedanceSeedAudio15VideoTranslation = {
+  /**
+   * @description The dubbed audio track.
+   * @type object
+   */
+  audio: AudioFile
+  /**
+   * @description The dubbed video.
+   * @type object
+   */
+  video: VideoFileF487D965
+  /**
+   * @description Target-language subtitles (SRT).
+   */
+  subtitles?: File9Bb8C048 | null
+  /**
+   * @description Source-language subtitles (SRT).
+   */
+  source_subtitles?: File9Bb8C048 | null
+}
+
+export const inputBytedanceSeedance20EnterpriseV2ImageToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type InputBytedanceSeedance20EnterpriseV2ImageToVideoResolutionEnumKey =
+  (typeof inputBytedanceSeedance20EnterpriseV2ImageToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance20EnterpriseV2ImageToVideoResolutionEnum]
+
+export const inputBytedanceSeedance20EnterpriseV2ImageToVideoBitrateModeEnum = {
   standard: 'standard',
   high: 'high',
 } as const
 
-export type InputBytedanceSeedance20FastImageToVideoBitrateModeEnumKey =
-  (typeof inputBytedanceSeedance20FastImageToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance20FastImageToVideoBitrateModeEnum]
+export type InputBytedanceSeedance20EnterpriseV2ImageToVideoBitrateModeEnumKey =
+  (typeof inputBytedanceSeedance20EnterpriseV2ImageToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance20EnterpriseV2ImageToVideoBitrateModeEnum]
 
-export const inputBytedanceSeedance20FastImageToVideoResolutionEnum = {
-  '480p': '480p',
-  '720p': '720p',
-} as const
-
-export type InputBytedanceSeedance20FastImageToVideoResolutionEnumKey =
-  (typeof inputBytedanceSeedance20FastImageToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance20FastImageToVideoResolutionEnum]
-
-export const inputBytedanceSeedance20FastImageToVideoCodecEnum = {
+export const inputBytedanceSeedance20EnterpriseV2ImageToVideoDurationEnum = {
   auto: 'auto',
-  H264: 'H264',
-  H265: 'H265',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+  '7': '7',
+  '8': '8',
+  '9': '9',
+  '10': '10',
+  '11': '11',
+  '12': '12',
+  '13': '13',
+  '14': '14',
+  '15': '15',
 } as const
 
-export type InputBytedanceSeedance20FastImageToVideoCodecEnumKey =
-  (typeof inputBytedanceSeedance20FastImageToVideoCodecEnum)[keyof typeof inputBytedanceSeedance20FastImageToVideoCodecEnum]
+export type InputBytedanceSeedance20EnterpriseV2ImageToVideoDurationEnumKey =
+  (typeof inputBytedanceSeedance20EnterpriseV2ImageToVideoDurationEnum)[keyof typeof inputBytedanceSeedance20EnterpriseV2ImageToVideoDurationEnum]
 
-export const inputBytedanceSeedance20FastImageToVideoAspectRatioEnum = {
+export const inputBytedanceSeedance20EnterpriseV2ImageToVideoAspectRatioEnum = {
   auto: 'auto',
   '21:9': '21:9',
   '16:9': '16:9',
@@ -5015,8 +7862,484 @@ export const inputBytedanceSeedance20FastImageToVideoAspectRatioEnum = {
   '9:16': '9:16',
 } as const
 
-export type InputBytedanceSeedance20FastImageToVideoAspectRatioEnumKey =
-  (typeof inputBytedanceSeedance20FastImageToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance20FastImageToVideoAspectRatioEnum]
+export type InputBytedanceSeedance20EnterpriseV2ImageToVideoAspectRatioEnumKey =
+  (typeof inputBytedanceSeedance20EnterpriseV2ImageToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance20EnterpriseV2ImageToVideoAspectRatioEnum]
+
+export const inputBytedanceSeedance20EnterpriseV2ImageToVideoCodecEnum = {
+  auto: 'auto',
+  H264: 'H264',
+  H265: 'H265',
+} as const
+
+export type InputBytedanceSeedance20EnterpriseV2ImageToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance20EnterpriseV2ImageToVideoCodecEnum)[keyof typeof inputBytedanceSeedance20EnterpriseV2ImageToVideoCodecEnum]
+
+export type InputBytedanceSeedance20EnterpriseV2ImageToVideo = {
+  /**
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
+  /**
+   * @description Video resolution - 480p for faster generation, 720p for balance, 1080p for high quality, 4k for highest quality.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBytedanceSeedance20EnterpriseV2ImageToVideoResolutionEnumKey
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description The text prompt describing the desired motion and action for the video.
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The URL of the image to use as the last frame of the video. When provided, the generated video will transition from the starting image to this ending image. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB.
+   */
+  end_image_url?: string | null
+  /**
+   * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
+   * @default 'standard'
+   * @example standard
+   * @type string | undefined
+   */
+  bitrate_mode?: InputBytedanceSeedance20EnterpriseV2ImageToVideoBitrateModeEnumKey
+  /**
+   * @description Duration of the video in seconds. Supports 4 to 15 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBytedanceSeedance20EnterpriseV2ImageToVideoDurationEnumKey
+  /**
+   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to infer from the input image.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBytedanceSeedance20EnterpriseV2ImageToVideoAspectRatioEnumKey
+  /**
+   * @description The URL of the starting frame image to animate. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB.
+   * @example https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
+   * @default 'auto'
+   * @example auto
+   * @example H264
+   * @example H265
+   * @type string | undefined
+   */
+  codec?: InputBytedanceSeedance20EnterpriseV2ImageToVideoCodecEnumKey
+  /**
+   * @description The unique user ID of the end user.
+   */
+  end_user_id?: string | null
+}
+
+export type FileB4F01Ea7 = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+}
+
+export type OutputBytedanceSeedance20EnterpriseV2ImageToVideo = {
+  /**
+   * @description The seed used for generation.
+   * @example 42
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The generated video file.
+   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
+   * @type object
+   */
+  video: FileB4F01Ea7
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: FileB4F01Ea7 | null
+}
+
+export const inputBytedanceSeedance20EnterpriseV2ReferenceToVideoResolutionEnum =
+  {
+    '480p': '480p',
+    '720p': '720p',
+    '1080p': '1080p',
+    '4k': '4k',
+  } as const
+
+export type InputBytedanceSeedance20EnterpriseV2ReferenceToVideoResolutionEnumKey =
+  (typeof inputBytedanceSeedance20EnterpriseV2ReferenceToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance20EnterpriseV2ReferenceToVideoResolutionEnum]
+
+export const inputBytedanceSeedance20EnterpriseV2ReferenceToVideoDurationEnum =
+  {
+    auto: 'auto',
+    '4': '4',
+    '5': '5',
+    '6': '6',
+    '7': '7',
+    '8': '8',
+    '9': '9',
+    '10': '10',
+    '11': '11',
+    '12': '12',
+    '13': '13',
+    '14': '14',
+    '15': '15',
+  } as const
+
+export type InputBytedanceSeedance20EnterpriseV2ReferenceToVideoDurationEnumKey =
+  (typeof inputBytedanceSeedance20EnterpriseV2ReferenceToVideoDurationEnum)[keyof typeof inputBytedanceSeedance20EnterpriseV2ReferenceToVideoDurationEnum]
+
+export const inputBytedanceSeedance20EnterpriseV2ReferenceToVideoBitrateModeEnum =
+  {
+    standard: 'standard',
+    high: 'high',
+  } as const
+
+export type InputBytedanceSeedance20EnterpriseV2ReferenceToVideoBitrateModeEnumKey =
+  (typeof inputBytedanceSeedance20EnterpriseV2ReferenceToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance20EnterpriseV2ReferenceToVideoBitrateModeEnum]
+
+export const inputBytedanceSeedance20EnterpriseV2ReferenceToVideoAspectRatioEnum =
+  {
+    auto: 'auto',
+    '21:9': '21:9',
+    '16:9': '16:9',
+    '4:3': '4:3',
+    '1:1': '1:1',
+    '3:4': '3:4',
+    '9:16': '9:16',
+  } as const
+
+export type InputBytedanceSeedance20EnterpriseV2ReferenceToVideoAspectRatioEnumKey =
+  (typeof inputBytedanceSeedance20EnterpriseV2ReferenceToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance20EnterpriseV2ReferenceToVideoAspectRatioEnum]
+
+export const inputBytedanceSeedance20EnterpriseV2ReferenceToVideoCodecEnum = {
+  auto: 'auto',
+  H264: 'H264',
+  H265: 'H265',
+} as const
+
+export type InputBytedanceSeedance20EnterpriseV2ReferenceToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance20EnterpriseV2ReferenceToVideoCodecEnum)[keyof typeof inputBytedanceSeedance20EnterpriseV2ReferenceToVideoCodecEnum]
+
+export type InputBytedanceSeedance20EnterpriseV2ReferenceToVideo = {
+  /**
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
+  /**
+   * @description Video resolution - 480p for faster generation, 720p for balance, 1080p for high quality, 4k for highest quality.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBytedanceSeedance20EnterpriseV2ReferenceToVideoResolutionEnumKey
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description The text prompt used to generate the video.
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Duration of the video in seconds. Supports 4 to 15 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBytedanceSeedance20EnterpriseV2ReferenceToVideoDurationEnumKey
+  /**
+   * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
+   * @default 'standard'
+   * @example standard
+   * @type string | undefined
+   */
+  bitrate_mode?: InputBytedanceSeedance20EnterpriseV2ReferenceToVideoBitrateModeEnumKey
+  /**
+   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBytedanceSeedance20EnterpriseV2ReferenceToVideoAspectRatioEnumKey
+  /**
+   * @description Reference images to guide video generation. Refer to them in the prompt as @Image1, @Image2, etc. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB per image. Up to 9 images. Total files across all modalities must not exceed 12.
+   * @example ["https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg"]
+   * @type array | undefined
+   */
+  image_urls?: string[]
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
+   * @default 'auto'
+   * @example auto
+   * @example H264
+   * @example H265
+   * @type string | undefined
+   */
+  codec?: InputBytedanceSeedance20EnterpriseV2ReferenceToVideoCodecEnumKey
+  /**
+   * @description Reference audio to guide video generation. Refer to them in the prompt as @Audio1, @Audio2, etc. Supported formats: MP3, WAV. Up to 3 files, combined duration must not exceed 15 seconds. Max 15 MB per file. At least one reference image or video is required.
+   * @type array | undefined
+   */
+  audio_urls?: string[]
+  /**
+   * @description Reference videos to guide video generation. Refer to them in the prompt as @Video1, @Video2, etc. Supported formats: MP4, MOV. Up to 3 videos, combined duration must be between 2 and 15 seconds, total size under 50 MB. Each video must be between ~480p (640x640) and ~720p (834x1112) in resolution.
+   * @type array | undefined
+   */
+  video_urls?: string[]
+  /**
+   * @description The unique user ID of the end user.
+   */
+  end_user_id?: string | null
+}
+
+export type FileBc6D202F = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+}
+
+export type OutputBytedanceSeedance20EnterpriseV2ReferenceToVideo = {
+  /**
+   * @description The seed used for generation.
+   * @example 42
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The generated video file.
+   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
+   * @type object
+   */
+  video: FileBc6D202F
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: FileBc6D202F | null
+}
+
+export const inputBytedanceSeedance20EnterpriseV2TextToVideoBitrateModeEnum = {
+  standard: 'standard',
+  high: 'high',
+} as const
+
+export type InputBytedanceSeedance20EnterpriseV2TextToVideoBitrateModeEnumKey =
+  (typeof inputBytedanceSeedance20EnterpriseV2TextToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance20EnterpriseV2TextToVideoBitrateModeEnum]
+
+export const inputBytedanceSeedance20EnterpriseV2TextToVideoDurationEnum = {
+  auto: 'auto',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+  '7': '7',
+  '8': '8',
+  '9': '9',
+  '10': '10',
+  '11': '11',
+  '12': '12',
+  '13': '13',
+  '14': '14',
+  '15': '15',
+} as const
+
+export type InputBytedanceSeedance20EnterpriseV2TextToVideoDurationEnumKey =
+  (typeof inputBytedanceSeedance20EnterpriseV2TextToVideoDurationEnum)[keyof typeof inputBytedanceSeedance20EnterpriseV2TextToVideoDurationEnum]
+
+export const inputBytedanceSeedance20EnterpriseV2TextToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputBytedanceSeedance20EnterpriseV2TextToVideoAspectRatioEnumKey =
+  (typeof inputBytedanceSeedance20EnterpriseV2TextToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance20EnterpriseV2TextToVideoAspectRatioEnum]
+
+export const inputBytedanceSeedance20EnterpriseV2TextToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type InputBytedanceSeedance20EnterpriseV2TextToVideoResolutionEnumKey =
+  (typeof inputBytedanceSeedance20EnterpriseV2TextToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance20EnterpriseV2TextToVideoResolutionEnum]
+
+export const inputBytedanceSeedance20EnterpriseV2TextToVideoCodecEnum = {
+  auto: 'auto',
+  H264: 'H264',
+  H265: 'H265',
+} as const
+
+export type InputBytedanceSeedance20EnterpriseV2TextToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance20EnterpriseV2TextToVideoCodecEnum)[keyof typeof inputBytedanceSeedance20EnterpriseV2TextToVideoCodecEnum]
+
+export type InputBytedanceSeedance20EnterpriseV2TextToVideo = {
+  /**
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
+  /**
+   * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
+   * @default 'standard'
+   * @example standard
+   * @type string | undefined
+   */
+  bitrate_mode?: InputBytedanceSeedance20EnterpriseV2TextToVideoBitrateModeEnumKey
+  /**
+   * @description Duration of the video in seconds. Supports 4 to 15 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBytedanceSeedance20EnterpriseV2TextToVideoDurationEnumKey
+  /**
+   * @description The unique user ID of the end user.
+   */
+  end_user_id?: string | null
+  /**
+   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBytedanceSeedance20EnterpriseV2TextToVideoAspectRatioEnumKey
+  /**
+   * @description Video resolution - 480p for faster generation, 720p for balance, 1080p for high quality, 4k for highest quality.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBytedanceSeedance20EnterpriseV2TextToVideoResolutionEnumKey
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description The text prompt used to generate the video
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
+   * @default 'auto'
+   * @example auto
+   * @example H264
+   * @example H265
+   * @type string | undefined
+   */
+  codec?: InputBytedanceSeedance20EnterpriseV2TextToVideoCodecEnumKey
+}
+
+export type File439D7C13 = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+}
+
+export type OutputBytedanceSeedance20EnterpriseV2TextToVideo = {
+  /**
+   * @description The seed used for generation.
+   * @example 42
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The generated video file.
+   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
+   * @type object
+   */
+  video: File439D7C13
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: File439D7C13 | null
+}
+
+export const inputBytedanceSeedance20FastImageToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+} as const
+
+export type InputBytedanceSeedance20FastImageToVideoResolutionEnumKey =
+  (typeof inputBytedanceSeedance20FastImageToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance20FastImageToVideoResolutionEnum]
+
+export const inputBytedanceSeedance20FastImageToVideoBitrateModeEnum = {
+  standard: 'standard',
+  high: 'high',
+} as const
+
+export type InputBytedanceSeedance20FastImageToVideoBitrateModeEnumKey =
+  (typeof inputBytedanceSeedance20FastImageToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance20FastImageToVideoBitrateModeEnum]
 
 export const inputBytedanceSeedance20FastImageToVideoDurationEnum = {
   auto: 'auto',
@@ -5037,9 +8360,55 @@ export const inputBytedanceSeedance20FastImageToVideoDurationEnum = {
 export type InputBytedanceSeedance20FastImageToVideoDurationEnumKey =
   (typeof inputBytedanceSeedance20FastImageToVideoDurationEnum)[keyof typeof inputBytedanceSeedance20FastImageToVideoDurationEnum]
 
+export const inputBytedanceSeedance20FastImageToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputBytedanceSeedance20FastImageToVideoAspectRatioEnumKey =
+  (typeof inputBytedanceSeedance20FastImageToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance20FastImageToVideoAspectRatioEnum]
+
+export const inputBytedanceSeedance20FastImageToVideoCodecEnum = {
+  auto: 'auto',
+  H264: 'H264',
+  H265: 'H265',
+} as const
+
+export type InputBytedanceSeedance20FastImageToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance20FastImageToVideoCodecEnum)[keyof typeof inputBytedanceSeedance20FastImageToVideoCodecEnum]
+
 export type InputBytedanceSeedance20FastImageToVideo = {
   /**
-   * @description The URL of the image to use as the last frame of the video. When provided, the generated video will transition from the starting image to this ending image. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF, HEIC, HEIF. Max 30 MB.
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
+  /**
+   * @description Video resolution - 480p for faster generation, 720p for balance.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBytedanceSeedance20FastImageToVideoResolutionEnumKey
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description The text prompt describing the desired motion and action for the video.
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The URL of the image to use as the last frame of the video. When provided, the generated video will transition from the starting image to this ending image. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB.
    */
   end_image_url?: string | null
   /**
@@ -5050,13 +8419,25 @@ export type InputBytedanceSeedance20FastImageToVideo = {
    */
   bitrate_mode?: InputBytedanceSeedance20FastImageToVideoBitrateModeEnumKey
   /**
-   * @description Video resolution - 480p for faster generation, 720p for balance.
-   * @default '720p'
+   * @description Duration of the video in seconds. Supports 4 to 15 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
    * @type string | undefined
    */
-  resolution?: InputBytedanceSeedance20FastImageToVideoResolutionEnumKey
+  duration?: InputBytedanceSeedance20FastImageToVideoDurationEnumKey
   /**
-   * @description 'auto' retains default video codec behaviour; 'H264' uses H.264; 'H265' uses H.265.
+   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to infer from the input image.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBytedanceSeedance20FastImageToVideoAspectRatioEnumKey
+  /**
+   * @description The URL of the starting frame image to animate. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB.
+   * @example https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
    * @default 'auto'
    * @example auto
    * @example H264
@@ -5065,47 +8446,12 @@ export type InputBytedanceSeedance20FastImageToVideo = {
    */
   codec?: InputBytedanceSeedance20FastImageToVideoCodecEnumKey
   /**
-   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to infer from the input image.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputBytedanceSeedance20FastImageToVideoAspectRatioEnumKey
-  /**
-   * @description The text prompt describing the desired motion and action for the video.
-   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
-   * @default true
-   * @type boolean | undefined
-   */
-  generate_audio?: boolean
-  /**
    * @description The unique user ID of the end user.
    */
   end_user_id?: string | null
-  /**
-   * @description The URL of the starting frame image to animate. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF, HEIC, HEIF. Max 30 MB.
-   * @example https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg
-   * @type string
-   */
-  image_url: string
-  /**
-   * @description Duration of the video in seconds. Supports 4 to 15 seconds, or auto to let the model decide based on the prompt.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  duration?: InputBytedanceSeedance20FastImageToVideoDurationEnumKey
 }
 
-export type FileDec1F2A5 = {
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
+export type FileAc49C62F = {
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -5116,6 +8462,11 @@ export type FileDec1F2A5 = {
    * @type string
    */
   url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
   /**
    * @description The mime type of the file.
    * @example image/png
@@ -5129,7 +8480,11 @@ export type OutputBytedanceSeedance20FastImageToVideo = {
    * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
    * @type object
    */
-  video: FileDec1F2A5
+  video: FileAc49C62F
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: FileAc49C62F | null
   /**
    * @description The seed used for generation.
    * @example 42
@@ -5145,6 +8500,25 @@ export const inputBytedanceSeedance20FastReferenceToVideoResolutionEnum = {
 
 export type InputBytedanceSeedance20FastReferenceToVideoResolutionEnumKey =
   (typeof inputBytedanceSeedance20FastReferenceToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance20FastReferenceToVideoResolutionEnum]
+
+export const inputBytedanceSeedance20FastReferenceToVideoDurationEnum = {
+  auto: 'auto',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+  '7': '7',
+  '8': '8',
+  '9': '9',
+  '10': '10',
+  '11': '11',
+  '12': '12',
+  '13': '13',
+  '14': '14',
+  '15': '15',
+} as const
+
+export type InputBytedanceSeedance20FastReferenceToVideoDurationEnumKey =
+  (typeof inputBytedanceSeedance20FastReferenceToVideoDurationEnum)[keyof typeof inputBytedanceSeedance20FastReferenceToVideoDurationEnum]
 
 export const inputBytedanceSeedance20FastReferenceToVideoBitrateModeEnum = {
   standard: 'standard',
@@ -5176,32 +8550,37 @@ export const inputBytedanceSeedance20FastReferenceToVideoCodecEnum = {
 export type InputBytedanceSeedance20FastReferenceToVideoCodecEnumKey =
   (typeof inputBytedanceSeedance20FastReferenceToVideoCodecEnum)[keyof typeof inputBytedanceSeedance20FastReferenceToVideoCodecEnum]
 
-export const inputBytedanceSeedance20FastReferenceToVideoDurationEnum = {
-  auto: 'auto',
-  '4': '4',
-  '5': '5',
-  '6': '6',
-  '7': '7',
-  '8': '8',
-  '9': '9',
-  '10': '10',
-  '11': '11',
-  '12': '12',
-  '13': '13',
-  '14': '14',
-  '15': '15',
-} as const
-
-export type InputBytedanceSeedance20FastReferenceToVideoDurationEnumKey =
-  (typeof inputBytedanceSeedance20FastReferenceToVideoDurationEnum)[keyof typeof inputBytedanceSeedance20FastReferenceToVideoDurationEnum]
-
 export type InputBytedanceSeedance20FastReferenceToVideo = {
+  /**
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
   /**
    * @description Video resolution - 480p for faster generation, 720p for balance.
    * @default '720p'
    * @type string | undefined
    */
   resolution?: InputBytedanceSeedance20FastReferenceToVideoResolutionEnumKey
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description The text prompt used to generate the video.
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Duration of the video in seconds. Supports 4 to 15 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBytedanceSeedance20FastReferenceToVideoDurationEnumKey
   /**
    * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
    * @default 'standard'
@@ -5216,7 +8595,13 @@ export type InputBytedanceSeedance20FastReferenceToVideo = {
    */
   aspect_ratio?: InputBytedanceSeedance20FastReferenceToVideoAspectRatioEnumKey
   /**
-   * @description 'auto' retains default video codec behaviour; 'H264' uses H.264; 'H265' uses H.265.
+   * @description Reference images to guide video generation. Refer to them in the prompt as @Image1, @Image2, etc. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB per image. Up to 9 images. Total files across all modalities must not exceed 12.
+   * @example ["https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg"]
+   * @type array | undefined
+   */
+  image_urls?: string[]
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
    * @default 'auto'
    * @example auto
    * @example H264
@@ -5225,51 +8610,22 @@ export type InputBytedanceSeedance20FastReferenceToVideo = {
    */
   codec?: InputBytedanceSeedance20FastReferenceToVideoCodecEnumKey
   /**
-   * @description The text prompt used to generate the video.
-   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description Reference images to guide video generation. Refer to them in the prompt as @Image1, @Image2, etc. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF, HEIC, HEIF. Max 30 MB per image. Up to 9 images. Total files across all modalities must not exceed 12.
-   * @example ["https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg"]
+   * @description Reference audio to guide video generation. Refer to them in the prompt as @Audio1, @Audio2, etc. Supported formats: MP3, WAV. Up to 3 files, combined duration must not exceed 15 seconds. Max 15 MB per file. At least one reference image or video is required.
    * @type array | undefined
    */
-  image_urls?: string[]
+  audio_urls?: string[]
   /**
    * @description Reference videos to guide video generation. Refer to them in the prompt as @Video1, @Video2, etc. Supported formats: MP4, MOV. Up to 3 videos, combined duration must be between 2 and 15 seconds, total size under 50 MB. Each video must be between ~480p (640x640) and ~720p (834x1112) in resolution.
    * @type array | undefined
    */
   video_urls?: string[]
   /**
-   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
-   * @default true
-   * @type boolean | undefined
-   */
-  generate_audio?: boolean
-  /**
    * @description The unique user ID of the end user.
    */
   end_user_id?: string | null
-  /**
-   * @description Reference audio to guide video generation. Refer to them in the prompt as @Audio1, @Audio2, etc. Supported formats: MP3, WAV. Up to 3 files, combined duration must not exceed 15 seconds. Max 15 MB per file. At least one reference image or video is required.
-   * @type array | undefined
-   */
-  audio_urls?: string[]
-  /**
-   * @description Duration of the video in seconds. Supports 4 to 15 seconds, or auto to let the model decide based on the prompt.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  duration?: InputBytedanceSeedance20FastReferenceToVideoDurationEnumKey
 }
 
-export type File3D74A0F5 = {
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
+export type File0D07C4E7 = {
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -5280,6 +8636,11 @@ export type File3D74A0F5 = {
    * @type string
    */
   url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
   /**
    * @description The mime type of the file.
    * @example image/png
@@ -5293,7 +8654,11 @@ export type OutputBytedanceSeedance20FastReferenceToVideo = {
    * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
    * @type object
    */
-  video: File3D74A0F5
+  video: File0D07C4E7
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: File0D07C4E7 | null
   /**
    * @description The seed used for generation.
    * @example 42
@@ -5302,18 +8667,14 @@ export type OutputBytedanceSeedance20FastReferenceToVideo = {
   seed: number
 }
 
-export const inputBytedanceSeedance20FastTextToVideoAspectRatioEnum = {
+export const inputBytedanceSeedance20FastTextToVideoCodecEnum = {
   auto: 'auto',
-  '21:9': '21:9',
-  '16:9': '16:9',
-  '4:3': '4:3',
-  '1:1': '1:1',
-  '3:4': '3:4',
-  '9:16': '9:16',
+  H264: 'H264',
+  H265: 'H265',
 } as const
 
-export type InputBytedanceSeedance20FastTextToVideoAspectRatioEnumKey =
-  (typeof inputBytedanceSeedance20FastTextToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance20FastTextToVideoAspectRatioEnum]
+export type InputBytedanceSeedance20FastTextToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance20FastTextToVideoCodecEnum)[keyof typeof inputBytedanceSeedance20FastTextToVideoCodecEnum]
 
 export const inputBytedanceSeedance20FastTextToVideoBitrateModeEnum = {
   standard: 'standard',
@@ -5330,15 +8691,6 @@ export const inputBytedanceSeedance20FastTextToVideoResolutionEnum = {
 
 export type InputBytedanceSeedance20FastTextToVideoResolutionEnumKey =
   (typeof inputBytedanceSeedance20FastTextToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance20FastTextToVideoResolutionEnum]
-
-export const inputBytedanceSeedance20FastTextToVideoCodecEnum = {
-  auto: 'auto',
-  H264: 'H264',
-  H265: 'H265',
-} as const
-
-export type InputBytedanceSeedance20FastTextToVideoCodecEnumKey =
-  (typeof inputBytedanceSeedance20FastTextToVideoCodecEnum)[keyof typeof inputBytedanceSeedance20FastTextToVideoCodecEnum]
 
 export const inputBytedanceSeedance20FastTextToVideoDurationEnum = {
   auto: 'auto',
@@ -5359,7 +8711,29 @@ export const inputBytedanceSeedance20FastTextToVideoDurationEnum = {
 export type InputBytedanceSeedance20FastTextToVideoDurationEnumKey =
   (typeof inputBytedanceSeedance20FastTextToVideoDurationEnum)[keyof typeof inputBytedanceSeedance20FastTextToVideoDurationEnum]
 
+export const inputBytedanceSeedance20FastTextToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputBytedanceSeedance20FastTextToVideoAspectRatioEnumKey =
+  (typeof inputBytedanceSeedance20FastTextToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance20FastTextToVideoAspectRatioEnum]
+
 export type InputBytedanceSeedance20FastTextToVideo = {
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
+   * @default 'auto'
+   * @example auto
+   * @example H264
+   * @example H265
+   * @type string | undefined
+   */
+  codec?: InputBytedanceSeedance20FastTextToVideoCodecEnumKey
   /**
    * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
    * @default true
@@ -5367,17 +8741,11 @@ export type InputBytedanceSeedance20FastTextToVideo = {
    */
   generate_audio?: boolean
   /**
-   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
-   * @default 'auto'
-   * @type string | undefined
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
    */
-  aspect_ratio?: InputBytedanceSeedance20FastTextToVideoAspectRatioEnumKey
-  /**
-   * @description The text prompt used to generate the video
-   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
-   * @type string
-   */
-  prompt: string
+  return_last_frame?: boolean
   /**
    * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
    * @default 'standard'
@@ -5386,20 +8754,17 @@ export type InputBytedanceSeedance20FastTextToVideo = {
    */
   bitrate_mode?: InputBytedanceSeedance20FastTextToVideoBitrateModeEnumKey
   /**
+   * @description The text prompt used to generate the video
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   * @type string
+   */
+  prompt: string
+  /**
    * @description Video resolution - 480p for faster generation, 720p for balance.
    * @default '720p'
    * @type string | undefined
    */
   resolution?: InputBytedanceSeedance20FastTextToVideoResolutionEnumKey
-  /**
-   * @description 'auto' retains default video codec behaviour; 'H264' uses H.264; 'H265' uses H.265.
-   * @default 'auto'
-   * @example auto
-   * @example H264
-   * @example H265
-   * @type string | undefined
-   */
-  codec?: InputBytedanceSeedance20FastTextToVideoCodecEnumKey
   /**
    * @description The unique user ID of the end user.
    */
@@ -5410,14 +8775,15 @@ export type InputBytedanceSeedance20FastTextToVideo = {
    * @type string | undefined
    */
   duration?: InputBytedanceSeedance20FastTextToVideoDurationEnumKey
+  /**
+   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBytedanceSeedance20FastTextToVideoAspectRatioEnumKey
 }
 
-export type FileD92F10C1 = {
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
+export type File9F013Fbb = {
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -5428,6 +8794,11 @@ export type FileD92F10C1 = {
    * @type string
    */
   url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
   /**
    * @description The mime type of the file.
    * @example image/png
@@ -5441,7 +8812,11 @@ export type OutputBytedanceSeedance20FastTextToVideo = {
    * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
    * @type object
    */
-  video: FileD92F10C1
+  video: File9F013Fbb
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: File9F013Fbb | null
   /**
    * @description The seed used for generation.
    * @example 42
@@ -5610,28 +8985,6 @@ export type OutputBytedanceSeedance20ImageToVideo = {
   seed: number
 }
 
-export const inputBytedanceSeedance20MiniImageToVideoAspectRatioEnum = {
-  auto: 'auto',
-  '21:9': '21:9',
-  '16:9': '16:9',
-  '4:3': '4:3',
-  '1:1': '1:1',
-  '3:4': '3:4',
-  '9:16': '9:16',
-} as const
-
-export type InputBytedanceSeedance20MiniImageToVideoAspectRatioEnumKey =
-  (typeof inputBytedanceSeedance20MiniImageToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance20MiniImageToVideoAspectRatioEnum]
-
-export const inputBytedanceSeedance20MiniImageToVideoCodecEnum = {
-  auto: 'auto',
-  H264: 'H264',
-  H265: 'H265',
-} as const
-
-export type InputBytedanceSeedance20MiniImageToVideoCodecEnumKey =
-  (typeof inputBytedanceSeedance20MiniImageToVideoCodecEnum)[keyof typeof inputBytedanceSeedance20MiniImageToVideoCodecEnum]
-
 export const inputBytedanceSeedance20MiniImageToVideoResolutionEnum = {
   '480p': '480p',
   '720p': '720p',
@@ -5659,32 +9012,35 @@ export const inputBytedanceSeedance20MiniImageToVideoDurationEnum = {
 export type InputBytedanceSeedance20MiniImageToVideoDurationEnumKey =
   (typeof inputBytedanceSeedance20MiniImageToVideoDurationEnum)[keyof typeof inputBytedanceSeedance20MiniImageToVideoDurationEnum]
 
+export const inputBytedanceSeedance20MiniImageToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputBytedanceSeedance20MiniImageToVideoAspectRatioEnumKey =
+  (typeof inputBytedanceSeedance20MiniImageToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance20MiniImageToVideoAspectRatioEnum]
+
+export const inputBytedanceSeedance20MiniImageToVideoCodecEnum = {
+  auto: 'auto',
+  H264: 'H264',
+  H265: 'H265',
+} as const
+
+export type InputBytedanceSeedance20MiniImageToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance20MiniImageToVideoCodecEnum)[keyof typeof inputBytedanceSeedance20MiniImageToVideoCodecEnum]
+
 export type InputBytedanceSeedance20MiniImageToVideo = {
   /**
-   * @description The URL of the image to use as the last frame of the video. When provided, the generated video will transition from the starting image to this ending image. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF, HEIC, HEIF. Max 30 MB.
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
    */
-  end_image_url?: string | null
-  /**
-   * @description The text prompt describing the desired motion and action for the video.
-   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to infer from the input image.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputBytedanceSeedance20MiniImageToVideoAspectRatioEnumKey
-  /**
-   * @description 'auto' retains default video codec behaviour; 'H264' uses H.264; 'H265' uses H.265.
-   * @default 'auto'
-   * @example auto
-   * @example H264
-   * @example H265
-   * @type string | undefined
-   */
-  codec?: InputBytedanceSeedance20MiniImageToVideoCodecEnumKey
+  return_last_frame?: boolean
   /**
    * @description Video resolution - 480p for faster generation, 720p for balance.
    * @default '720p'
@@ -5698,11 +9054,17 @@ export type InputBytedanceSeedance20MiniImageToVideo = {
    */
   generate_audio?: boolean
   /**
-   * @description The unique user ID of the end user.
+   * @description The text prompt describing the desired motion and action for the video.
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   * @type string
    */
-  end_user_id?: string | null
+  prompt: string
   /**
-   * @description The URL of the starting frame image to animate. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF, HEIC, HEIF. Max 30 MB.
+   * @description The URL of the image to use as the last frame of the video. When provided, the generated video will transition from the starting image to this ending image. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB.
+   */
+  end_image_url?: string | null
+  /**
+   * @description The URL of the starting frame image to animate. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB.
    * @example https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg
    * @type string
    */
@@ -5713,14 +9075,28 @@ export type InputBytedanceSeedance20MiniImageToVideo = {
    * @type string | undefined
    */
   duration?: InputBytedanceSeedance20MiniImageToVideoDurationEnumKey
+  /**
+   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to infer from the input image.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBytedanceSeedance20MiniImageToVideoAspectRatioEnumKey
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
+   * @default 'auto'
+   * @example auto
+   * @example H264
+   * @example H265
+   * @type string | undefined
+   */
+  codec?: InputBytedanceSeedance20MiniImageToVideoCodecEnumKey
+  /**
+   * @description The unique user ID of the end user.
+   */
+  end_user_id?: string | null
 }
 
-export type FileE31Cd206 = {
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
+export type File3675459C = {
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -5731,6 +9107,11 @@ export type FileE31Cd206 = {
    * @type string
    */
   url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
   /**
    * @description The mime type of the file.
    * @example image/png
@@ -5744,7 +9125,11 @@ export type OutputBytedanceSeedance20MiniImageToVideo = {
    * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
    * @type object
    */
-  video: FileE31Cd206
+  video: File3675459C
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: File3675459C | null
   /**
    * @description The seed used for generation.
    * @example 42
@@ -5760,6 +9145,25 @@ export const inputBytedanceSeedance20MiniReferenceToVideoResolutionEnum = {
 
 export type InputBytedanceSeedance20MiniReferenceToVideoResolutionEnumKey =
   (typeof inputBytedanceSeedance20MiniReferenceToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance20MiniReferenceToVideoResolutionEnum]
+
+export const inputBytedanceSeedance20MiniReferenceToVideoDurationEnum = {
+  auto: 'auto',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+  '7': '7',
+  '8': '8',
+  '9': '9',
+  '10': '10',
+  '11': '11',
+  '12': '12',
+  '13': '13',
+  '14': '14',
+  '15': '15',
+} as const
+
+export type InputBytedanceSeedance20MiniReferenceToVideoDurationEnumKey =
+  (typeof inputBytedanceSeedance20MiniReferenceToVideoDurationEnum)[keyof typeof inputBytedanceSeedance20MiniReferenceToVideoDurationEnum]
 
 export const inputBytedanceSeedance20MiniReferenceToVideoAspectRatioEnum = {
   auto: 'auto',
@@ -5783,26 +9187,13 @@ export const inputBytedanceSeedance20MiniReferenceToVideoCodecEnum = {
 export type InputBytedanceSeedance20MiniReferenceToVideoCodecEnumKey =
   (typeof inputBytedanceSeedance20MiniReferenceToVideoCodecEnum)[keyof typeof inputBytedanceSeedance20MiniReferenceToVideoCodecEnum]
 
-export const inputBytedanceSeedance20MiniReferenceToVideoDurationEnum = {
-  auto: 'auto',
-  '4': '4',
-  '5': '5',
-  '6': '6',
-  '7': '7',
-  '8': '8',
-  '9': '9',
-  '10': '10',
-  '11': '11',
-  '12': '12',
-  '13': '13',
-  '14': '14',
-  '15': '15',
-} as const
-
-export type InputBytedanceSeedance20MiniReferenceToVideoDurationEnumKey =
-  (typeof inputBytedanceSeedance20MiniReferenceToVideoDurationEnum)[keyof typeof inputBytedanceSeedance20MiniReferenceToVideoDurationEnum]
-
 export type InputBytedanceSeedance20MiniReferenceToVideo = {
+  /**
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
   /**
    * @description Video resolution - 480p for faster generation, 720p for balance.
    * @default '720p'
@@ -5810,11 +9201,23 @@ export type InputBytedanceSeedance20MiniReferenceToVideo = {
    */
   resolution?: InputBytedanceSeedance20MiniReferenceToVideoResolutionEnumKey
   /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
    * @description The text prompt used to generate the video.
    * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
    * @type string
    */
   prompt: string
+  /**
+   * @description Duration of the video in seconds. Supports 4 to 15 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBytedanceSeedance20MiniReferenceToVideoDurationEnumKey
   /**
    * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
    * @default 'auto'
@@ -5822,7 +9225,13 @@ export type InputBytedanceSeedance20MiniReferenceToVideo = {
    */
   aspect_ratio?: InputBytedanceSeedance20MiniReferenceToVideoAspectRatioEnumKey
   /**
-   * @description 'auto' retains default video codec behaviour; 'H264' uses H.264; 'H265' uses H.265.
+   * @description Reference images to guide video generation. Refer to them in the prompt as @Image1, @Image2, etc. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB per image. Up to 9 images. Total files across all modalities must not exceed 12.
+   * @example ["https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg"]
+   * @type array | undefined
+   */
+  image_urls?: string[]
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
    * @default 'auto'
    * @example auto
    * @example H264
@@ -5831,45 +9240,22 @@ export type InputBytedanceSeedance20MiniReferenceToVideo = {
    */
   codec?: InputBytedanceSeedance20MiniReferenceToVideoCodecEnumKey
   /**
-   * @description Reference images to guide video generation. Refer to them in the prompt as @Image1, @Image2, etc. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF, HEIC, HEIF. Max 30 MB per image. Up to 9 images. Total files across all modalities must not exceed 12.
-   * @example ["https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg"]
+   * @description Reference audio to guide video generation. Refer to them in the prompt as @Audio1, @Audio2, etc. Supported formats: MP3, WAV. Up to 3 files, combined duration must not exceed 15 seconds. Max 15 MB per file. At least one reference image or video is required.
    * @type array | undefined
    */
-  image_urls?: string[]
+  audio_urls?: string[]
   /**
    * @description Reference videos to guide video generation. Refer to them in the prompt as @Video1, @Video2, etc. Supported formats: MP4, MOV. Up to 3 videos, combined duration must be between 2 and 15 seconds, total size under 50 MB. Each video must be between ~480p (640x640) and ~720p (834x1112) in resolution.
    * @type array | undefined
    */
   video_urls?: string[]
   /**
-   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
-   * @default true
-   * @type boolean | undefined
-   */
-  generate_audio?: boolean
-  /**
    * @description The unique user ID of the end user.
    */
   end_user_id?: string | null
-  /**
-   * @description Reference audio to guide video generation. Refer to them in the prompt as @Audio1, @Audio2, etc. Supported formats: MP3, WAV. Up to 3 files, combined duration must not exceed 15 seconds. Max 15 MB per file. At least one reference image or video is required.
-   * @type array | undefined
-   */
-  audio_urls?: string[]
-  /**
-   * @description Duration of the video in seconds. Supports 4 to 15 seconds, or auto to let the model decide based on the prompt.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  duration?: InputBytedanceSeedance20MiniReferenceToVideoDurationEnumKey
 }
 
-export type File95Ad7E26 = {
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
+export type File43A6E84C = {
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -5880,6 +9266,11 @@ export type File95Ad7E26 = {
    * @type string
    */
   url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
   /**
    * @description The mime type of the file.
    * @example image/png
@@ -5893,7 +9284,11 @@ export type OutputBytedanceSeedance20MiniReferenceToVideo = {
    * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
    * @type object
    */
-  video: File95Ad7E26
+  video: File43A6E84C
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: File43A6E84C | null
   /**
    * @description The seed used for generation.
    * @example 42
@@ -5901,6 +9296,23 @@ export type OutputBytedanceSeedance20MiniReferenceToVideo = {
    */
   seed: number
 }
+
+export const inputBytedanceSeedance20MiniTextToVideoCodecEnum = {
+  auto: 'auto',
+  H264: 'H264',
+  H265: 'H265',
+} as const
+
+export type InputBytedanceSeedance20MiniTextToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance20MiniTextToVideoCodecEnum)[keyof typeof inputBytedanceSeedance20MiniTextToVideoCodecEnum]
+
+export const inputBytedanceSeedance20MiniTextToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+} as const
+
+export type InputBytedanceSeedance20MiniTextToVideoResolutionEnumKey =
+  (typeof inputBytedanceSeedance20MiniTextToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance20MiniTextToVideoResolutionEnum]
 
 export const inputBytedanceSeedance20MiniTextToVideoDurationEnum = {
   auto: 'auto',
@@ -5934,24 +9346,16 @@ export const inputBytedanceSeedance20MiniTextToVideoAspectRatioEnum = {
 export type InputBytedanceSeedance20MiniTextToVideoAspectRatioEnumKey =
   (typeof inputBytedanceSeedance20MiniTextToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance20MiniTextToVideoAspectRatioEnum]
 
-export const inputBytedanceSeedance20MiniTextToVideoResolutionEnum = {
-  '480p': '480p',
-  '720p': '720p',
-} as const
-
-export type InputBytedanceSeedance20MiniTextToVideoResolutionEnumKey =
-  (typeof inputBytedanceSeedance20MiniTextToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance20MiniTextToVideoResolutionEnum]
-
-export const inputBytedanceSeedance20MiniTextToVideoCodecEnum = {
-  auto: 'auto',
-  H264: 'H264',
-  H265: 'H265',
-} as const
-
-export type InputBytedanceSeedance20MiniTextToVideoCodecEnumKey =
-  (typeof inputBytedanceSeedance20MiniTextToVideoCodecEnum)[keyof typeof inputBytedanceSeedance20MiniTextToVideoCodecEnum]
-
 export type InputBytedanceSeedance20MiniTextToVideo = {
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
+   * @default 'auto'
+   * @example auto
+   * @example H264
+   * @example H265
+   * @type string | undefined
+   */
+  codec?: InputBytedanceSeedance20MiniTextToVideoCodecEnumKey
   /**
    * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
    * @default true
@@ -5959,23 +9363,17 @@ export type InputBytedanceSeedance20MiniTextToVideo = {
    */
   generate_audio?: boolean
   /**
-   * @description Duration of the video in seconds. Supports 4 to 15 seconds, or auto to let the model decide based on the prompt.
-   * @default 'auto'
-   * @type string | undefined
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
    */
-  duration?: InputBytedanceSeedance20MiniTextToVideoDurationEnumKey
+  return_last_frame?: boolean
   /**
    * @description The text prompt used to generate the video
    * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
    * @type string
    */
   prompt: string
-  /**
-   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputBytedanceSeedance20MiniTextToVideoAspectRatioEnumKey
   /**
    * @description Video resolution - 480p for faster generation, 720p for balance.
    * @default '720p'
@@ -5987,22 +9385,20 @@ export type InputBytedanceSeedance20MiniTextToVideo = {
    */
   end_user_id?: string | null
   /**
-   * @description 'auto' retains default video codec behaviour; 'H264' uses H.264; 'H265' uses H.265.
+   * @description Duration of the video in seconds. Supports 4 to 15 seconds, or auto to let the model decide based on the prompt.
    * @default 'auto'
-   * @example auto
-   * @example H264
-   * @example H265
    * @type string | undefined
    */
-  codec?: InputBytedanceSeedance20MiniTextToVideoCodecEnumKey
+  duration?: InputBytedanceSeedance20MiniTextToVideoDurationEnumKey
+  /**
+   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBytedanceSeedance20MiniTextToVideoAspectRatioEnumKey
 }
 
-export type File129Ea35C = {
-  /**
-   * @description The size of the file in bytes.
-   * @example 4404019
-   */
-  file_size?: number | null
+export type FileCa4Bb292 = {
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
@@ -6013,6 +9409,11 @@ export type File129Ea35C = {
    * @type string
    */
   url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
   /**
    * @description The mime type of the file.
    * @example image/png
@@ -6026,7 +9427,11 @@ export type OutputBytedanceSeedance20MiniTextToVideo = {
    * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
    * @type object
    */
-  video: File129Ea35C
+  video: FileCa4Bb292
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: FileCa4Bb292 | null
   /**
    * @description The seed used for generation.
    * @example 42
@@ -6351,14 +9756,6 @@ export type OutputBytedanceSeedance20TextToVideo = {
   seed: number
 }
 
-export const inputBytedanceSeedance20UsImageToVideoBitrateModeEnum = {
-  standard: 'standard',
-  high: 'high',
-} as const
-
-export type InputBytedanceSeedance20UsImageToVideoBitrateModeEnumKey =
-  (typeof inputBytedanceSeedance20UsImageToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance20UsImageToVideoBitrateModeEnum]
-
 export const inputBytedanceSeedance20UsImageToVideoResolutionEnum = {
   '480p': '480p',
   '720p': '720p',
@@ -6369,27 +9766,13 @@ export const inputBytedanceSeedance20UsImageToVideoResolutionEnum = {
 export type InputBytedanceSeedance20UsImageToVideoResolutionEnumKey =
   (typeof inputBytedanceSeedance20UsImageToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance20UsImageToVideoResolutionEnum]
 
-export const inputBytedanceSeedance20UsImageToVideoCodecEnum = {
-  auto: 'auto',
-  H264: 'H264',
-  H265: 'H265',
+export const inputBytedanceSeedance20UsImageToVideoBitrateModeEnum = {
+  standard: 'standard',
+  high: 'high',
 } as const
 
-export type InputBytedanceSeedance20UsImageToVideoCodecEnumKey =
-  (typeof inputBytedanceSeedance20UsImageToVideoCodecEnum)[keyof typeof inputBytedanceSeedance20UsImageToVideoCodecEnum]
-
-export const inputBytedanceSeedance20UsImageToVideoAspectRatioEnum = {
-  auto: 'auto',
-  '21:9': '21:9',
-  '16:9': '16:9',
-  '4:3': '4:3',
-  '1:1': '1:1',
-  '3:4': '3:4',
-  '9:16': '9:16',
-} as const
-
-export type InputBytedanceSeedance20UsImageToVideoAspectRatioEnumKey =
-  (typeof inputBytedanceSeedance20UsImageToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance20UsImageToVideoAspectRatioEnum]
+export type InputBytedanceSeedance20UsImageToVideoBitrateModeEnumKey =
+  (typeof inputBytedanceSeedance20UsImageToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance20UsImageToVideoBitrateModeEnum]
 
 export const inputBytedanceSeedance20UsImageToVideoDurationEnum = {
   auto: 'auto',
@@ -6410,9 +9793,55 @@ export const inputBytedanceSeedance20UsImageToVideoDurationEnum = {
 export type InputBytedanceSeedance20UsImageToVideoDurationEnumKey =
   (typeof inputBytedanceSeedance20UsImageToVideoDurationEnum)[keyof typeof inputBytedanceSeedance20UsImageToVideoDurationEnum]
 
+export const inputBytedanceSeedance20UsImageToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputBytedanceSeedance20UsImageToVideoAspectRatioEnumKey =
+  (typeof inputBytedanceSeedance20UsImageToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance20UsImageToVideoAspectRatioEnum]
+
+export const inputBytedanceSeedance20UsImageToVideoCodecEnum = {
+  auto: 'auto',
+  H264: 'H264',
+  H265: 'H265',
+} as const
+
+export type InputBytedanceSeedance20UsImageToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance20UsImageToVideoCodecEnum)[keyof typeof inputBytedanceSeedance20UsImageToVideoCodecEnum]
+
 export type InputBytedanceSeedance20UsImageToVideo = {
   /**
-   * @description The URL of the image to use as the last frame of the video. When provided, the generated video will transition from the starting image to this ending image. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF, HEIC, HEIF. Max 30 MB.
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
+  /**
+   * @description Video resolution - 480p for faster generation, 720p for balance, 1080p for high quality, 4k for highest quality.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBytedanceSeedance20UsImageToVideoResolutionEnumKey
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description The text prompt describing the desired motion and action for the video.
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The URL of the image to use as the last frame of the video. When provided, the generated video will transition from the starting image to this ending image. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB.
    */
   end_image_url?: string | null
   /**
@@ -6423,13 +9852,25 @@ export type InputBytedanceSeedance20UsImageToVideo = {
    */
   bitrate_mode?: InputBytedanceSeedance20UsImageToVideoBitrateModeEnumKey
   /**
-   * @description Video resolution - 480p for faster generation, 720p for balance, 1080p for high quality, 4k for highest quality.
-   * @default '720p'
+   * @description Duration of the video in seconds. Supports 4 to 15 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
    * @type string | undefined
    */
-  resolution?: InputBytedanceSeedance20UsImageToVideoResolutionEnumKey
+  duration?: InputBytedanceSeedance20UsImageToVideoDurationEnumKey
   /**
-   * @description 'auto' retains default video codec behaviour; 'H264' uses H.264; 'H265' uses H.265.
+   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to infer from the input image.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBytedanceSeedance20UsImageToVideoAspectRatioEnumKey
+  /**
+   * @description The URL of the starting frame image to animate. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB.
+   * @example https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
    * @default 'auto'
    * @example auto
    * @example H264
@@ -6438,62 +9879,32 @@ export type InputBytedanceSeedance20UsImageToVideo = {
    */
   codec?: InputBytedanceSeedance20UsImageToVideoCodecEnumKey
   /**
-   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to infer from the input image.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputBytedanceSeedance20UsImageToVideoAspectRatioEnumKey
-  /**
-   * @description The text prompt describing the desired motion and action for the video.
-   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
-   * @default true
-   * @type boolean | undefined
-   */
-  generate_audio?: boolean
-  /**
    * @description The unique user ID of the end user.
    */
   end_user_id?: string | null
-  /**
-   * @description The URL of the starting frame image to animate. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF, HEIC, HEIF. Max 30 MB.
-   * @example https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg
-   * @type string
-   */
-  image_url: string
-  /**
-   * @description Duration of the video in seconds. Supports 4 to 15 seconds, or auto to let the model decide based on the prompt.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  duration?: InputBytedanceSeedance20UsImageToVideoDurationEnumKey
 }
 
-export type FileCca827C1 = {
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+export type File4A7C968D = {
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
   /**
-   * @description The mime type of the file.
-   * @example image/png
+   * @description The URL where the file can be downloaded from.
+   * @type string
    */
-  content_type?: string | null
+  url: string
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
 }
 
 export type OutputBytedanceSeedance20UsImageToVideo = {
@@ -6502,7 +9913,11 @@ export type OutputBytedanceSeedance20UsImageToVideo = {
    * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
    * @type object
    */
-  video: FileCca827C1
+  video: File4A7C968D
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: File4A7C968D | null
   /**
    * @description The seed used for generation.
    * @example 42
@@ -6520,6 +9935,25 @@ export const inputBytedanceSeedance20UsReferenceToVideoResolutionEnum = {
 
 export type InputBytedanceSeedance20UsReferenceToVideoResolutionEnumKey =
   (typeof inputBytedanceSeedance20UsReferenceToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance20UsReferenceToVideoResolutionEnum]
+
+export const inputBytedanceSeedance20UsReferenceToVideoDurationEnum = {
+  auto: 'auto',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+  '7': '7',
+  '8': '8',
+  '9': '9',
+  '10': '10',
+  '11': '11',
+  '12': '12',
+  '13': '13',
+  '14': '14',
+  '15': '15',
+} as const
+
+export type InputBytedanceSeedance20UsReferenceToVideoDurationEnumKey =
+  (typeof inputBytedanceSeedance20UsReferenceToVideoDurationEnum)[keyof typeof inputBytedanceSeedance20UsReferenceToVideoDurationEnum]
 
 export const inputBytedanceSeedance20UsReferenceToVideoBitrateModeEnum = {
   standard: 'standard',
@@ -6551,32 +9985,37 @@ export const inputBytedanceSeedance20UsReferenceToVideoCodecEnum = {
 export type InputBytedanceSeedance20UsReferenceToVideoCodecEnumKey =
   (typeof inputBytedanceSeedance20UsReferenceToVideoCodecEnum)[keyof typeof inputBytedanceSeedance20UsReferenceToVideoCodecEnum]
 
-export const inputBytedanceSeedance20UsReferenceToVideoDurationEnum = {
-  auto: 'auto',
-  '4': '4',
-  '5': '5',
-  '6': '6',
-  '7': '7',
-  '8': '8',
-  '9': '9',
-  '10': '10',
-  '11': '11',
-  '12': '12',
-  '13': '13',
-  '14': '14',
-  '15': '15',
-} as const
-
-export type InputBytedanceSeedance20UsReferenceToVideoDurationEnumKey =
-  (typeof inputBytedanceSeedance20UsReferenceToVideoDurationEnum)[keyof typeof inputBytedanceSeedance20UsReferenceToVideoDurationEnum]
-
 export type InputBytedanceSeedance20UsReferenceToVideo = {
+  /**
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
   /**
    * @description Video resolution - 480p for faster generation, 720p for balance, 1080p for high quality, 4k for highest quality.
    * @default '720p'
    * @type string | undefined
    */
   resolution?: InputBytedanceSeedance20UsReferenceToVideoResolutionEnumKey
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description The text prompt used to generate the video.
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Duration of the video in seconds. Supports 4 to 15 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBytedanceSeedance20UsReferenceToVideoDurationEnumKey
   /**
    * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
    * @default 'standard'
@@ -6591,7 +10030,13 @@ export type InputBytedanceSeedance20UsReferenceToVideo = {
    */
   aspect_ratio?: InputBytedanceSeedance20UsReferenceToVideoAspectRatioEnumKey
   /**
-   * @description 'auto' retains default video codec behaviour; 'H264' uses H.264; 'H265' uses H.265.
+   * @description Reference images to guide video generation. Refer to them in the prompt as @Image1, @Image2, etc. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB per image. Up to 9 images. Total files across all modalities must not exceed 12.
+   * @example ["https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg"]
+   * @type array | undefined
+   */
+  image_urls?: string[]
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
    * @default 'auto'
    * @example auto
    * @example H264
@@ -6600,66 +10045,42 @@ export type InputBytedanceSeedance20UsReferenceToVideo = {
    */
   codec?: InputBytedanceSeedance20UsReferenceToVideoCodecEnumKey
   /**
-   * @description The text prompt used to generate the video.
-   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description Reference images to guide video generation. Refer to them in the prompt as @Image1, @Image2, etc. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF, HEIC, HEIF. Max 30 MB per image. Up to 9 images. Total files across all modalities must not exceed 12.
-   * @example ["https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg"]
+   * @description Reference audio to guide video generation. Refer to them in the prompt as @Audio1, @Audio2, etc. Supported formats: MP3, WAV. Up to 3 files, combined duration must not exceed 15 seconds. Max 15 MB per file. At least one reference image or video is required.
    * @type array | undefined
    */
-  image_urls?: string[]
+  audio_urls?: string[]
   /**
    * @description Reference videos to guide video generation. Refer to them in the prompt as @Video1, @Video2, etc. Supported formats: MP4, MOV. Up to 3 videos, combined duration must be between 2 and 15 seconds, total size under 50 MB. Each video must be between ~480p (640x640) and ~720p (834x1112) in resolution.
    * @type array | undefined
    */
   video_urls?: string[]
   /**
-   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
-   * @default true
-   * @type boolean | undefined
-   */
-  generate_audio?: boolean
-  /**
    * @description The unique user ID of the end user.
    */
   end_user_id?: string | null
-  /**
-   * @description Reference audio to guide video generation. Refer to them in the prompt as @Audio1, @Audio2, etc. Supported formats: MP3, WAV. Up to 3 files, combined duration must not exceed 15 seconds. Max 15 MB per file. At least one reference image or video is required.
-   * @type array | undefined
-   */
-  audio_urls?: string[]
-  /**
-   * @description Duration of the video in seconds. Supports 4 to 15 seconds, or auto to let the model decide based on the prompt.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  duration?: InputBytedanceSeedance20UsReferenceToVideoDurationEnumKey
 }
 
-export type File68D00F39 = {
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+export type FileF2E9Cfcd = {
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
   /**
-   * @description The mime type of the file.
-   * @example image/png
+   * @description The URL where the file can be downloaded from.
+   * @type string
    */
-  content_type?: string | null
+  url: string
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
 }
 
 export type OutputBytedanceSeedance20UsReferenceToVideo = {
@@ -6668,7 +10089,11 @@ export type OutputBytedanceSeedance20UsReferenceToVideo = {
    * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
    * @type object
    */
-  video: File68D00F39
+  video: FileF2E9Cfcd
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: FileF2E9Cfcd | null
   /**
    * @description The seed used for generation.
    * @example 42
@@ -6676,29 +10101,6 @@ export type OutputBytedanceSeedance20UsReferenceToVideo = {
    */
   seed: number
 }
-
-export const inputBytedanceSeedance20UsTextToVideoResolutionEnum = {
-  '480p': '480p',
-  '720p': '720p',
-  '1080p': '1080p',
-  '4k': '4k',
-} as const
-
-export type InputBytedanceSeedance20UsTextToVideoResolutionEnumKey =
-  (typeof inputBytedanceSeedance20UsTextToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance20UsTextToVideoResolutionEnum]
-
-export const inputBytedanceSeedance20UsTextToVideoAspectRatioEnum = {
-  auto: 'auto',
-  '21:9': '21:9',
-  '16:9': '16:9',
-  '4:3': '4:3',
-  '1:1': '1:1',
-  '3:4': '3:4',
-  '9:16': '9:16',
-} as const
-
-export type InputBytedanceSeedance20UsTextToVideoAspectRatioEnumKey =
-  (typeof inputBytedanceSeedance20UsTextToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance20UsTextToVideoAspectRatioEnum]
 
 export const inputBytedanceSeedance20UsTextToVideoCodecEnum = {
   auto: 'auto',
@@ -6716,6 +10118,16 @@ export const inputBytedanceSeedance20UsTextToVideoBitrateModeEnum = {
 
 export type InputBytedanceSeedance20UsTextToVideoBitrateModeEnumKey =
   (typeof inputBytedanceSeedance20UsTextToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance20UsTextToVideoBitrateModeEnum]
+
+export const inputBytedanceSeedance20UsTextToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type InputBytedanceSeedance20UsTextToVideoResolutionEnumKey =
+  (typeof inputBytedanceSeedance20UsTextToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance20UsTextToVideoResolutionEnum]
 
 export const inputBytedanceSeedance20UsTextToVideoDurationEnum = {
   auto: 'auto',
@@ -6736,31 +10148,22 @@ export const inputBytedanceSeedance20UsTextToVideoDurationEnum = {
 export type InputBytedanceSeedance20UsTextToVideoDurationEnumKey =
   (typeof inputBytedanceSeedance20UsTextToVideoDurationEnum)[keyof typeof inputBytedanceSeedance20UsTextToVideoDurationEnum]
 
+export const inputBytedanceSeedance20UsTextToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputBytedanceSeedance20UsTextToVideoAspectRatioEnumKey =
+  (typeof inputBytedanceSeedance20UsTextToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance20UsTextToVideoAspectRatioEnum]
+
 export type InputBytedanceSeedance20UsTextToVideo = {
   /**
-   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
-   * @default true
-   * @type boolean | undefined
-   */
-  generate_audio?: boolean
-  /**
-   * @description Video resolution - 480p for faster generation, 720p for balance, 1080p for high quality, 4k for highest quality.
-   * @default '720p'
-   * @type string | undefined
-   */
-  resolution?: InputBytedanceSeedance20UsTextToVideoResolutionEnumKey
-  /**
-   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputBytedanceSeedance20UsTextToVideoAspectRatioEnumKey
-  /**
-   * @description The unique user ID of the end user.
-   */
-  end_user_id?: string | null
-  /**
-   * @description 'auto' retains default video codec behaviour; 'H264' uses H.264; 'H265' uses H.265.
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
    * @default 'auto'
    * @example auto
    * @example H264
@@ -6768,6 +10171,18 @@ export type InputBytedanceSeedance20UsTextToVideo = {
    * @type string | undefined
    */
   codec?: InputBytedanceSeedance20UsTextToVideoCodecEnumKey
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
   /**
    * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
    * @default 'standard'
@@ -6782,34 +10197,50 @@ export type InputBytedanceSeedance20UsTextToVideo = {
    */
   prompt: string
   /**
+   * @description Video resolution - 480p for faster generation, 720p for balance, 1080p for high quality, 4k for highest quality.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBytedanceSeedance20UsTextToVideoResolutionEnumKey
+  /**
+   * @description The unique user ID of the end user.
+   */
+  end_user_id?: string | null
+  /**
    * @description Duration of the video in seconds. Supports 4 to 15 seconds, or auto to let the model decide based on the prompt.
    * @default 'auto'
    * @type string | undefined
    */
   duration?: InputBytedanceSeedance20UsTextToVideoDurationEnumKey
+  /**
+   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBytedanceSeedance20UsTextToVideoAspectRatioEnumKey
 }
 
-export type FileB36Fc1F5 = {
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+export type File5C609609 = {
   /**
    * @description The name of the file. It will be auto-generated if not provided.
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
   /**
-   * @description The mime type of the file.
-   * @example image/png
+   * @description The URL where the file can be downloaded from.
+   * @type string
    */
-  content_type?: string | null
+  url: string
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
 }
 
 export type OutputBytedanceSeedance20UsTextToVideo = {
@@ -6818,7 +10249,11 @@ export type OutputBytedanceSeedance20UsTextToVideo = {
    * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
    * @type object
    */
-  video: FileB36Fc1F5
+  video: File5C609609
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: File5C609609 | null
   /**
    * @description The seed used for generation.
    * @example 42
@@ -6903,22 +10338,614 @@ export type OutputBytedanceSeedance25DraftComplete = {
   seed: number
 }
 
-export const inputBytedanceSeedance25ImageToVideoCodecEnum = {
+export const inputBytedanceSeedance25FlashImageToVideoDurationEnum = {
+  auto: 'auto',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+  '7': '7',
+  '8': '8',
+  '9': '9',
+  '10': '10',
+  '11': '11',
+  '12': '12',
+  '13': '13',
+  '14': '14',
+  '15': '15',
+  '16': '16',
+  '17': '17',
+  '18': '18',
+  '19': '19',
+  '20': '20',
+  '21': '21',
+  '22': '22',
+  '23': '23',
+  '24': '24',
+  '25': '25',
+  '26': '26',
+  '27': '27',
+  '28': '28',
+  '29': '29',
+  '30': '30',
+} as const
+
+export type InputBytedanceSeedance25FlashImageToVideoDurationEnumKey =
+  (typeof inputBytedanceSeedance25FlashImageToVideoDurationEnum)[keyof typeof inputBytedanceSeedance25FlashImageToVideoDurationEnum]
+
+export const inputBytedanceSeedance25FlashImageToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+} as const
+
+export type InputBytedanceSeedance25FlashImageToVideoResolutionEnumKey =
+  (typeof inputBytedanceSeedance25FlashImageToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance25FlashImageToVideoResolutionEnum]
+
+export const inputBytedanceSeedance25FlashImageToVideoOutputFormatEnum = {
+  mp4: 'mp4',
+  mov: 'mov',
+} as const
+
+export type InputBytedanceSeedance25FlashImageToVideoOutputFormatEnumKey =
+  (typeof inputBytedanceSeedance25FlashImageToVideoOutputFormatEnum)[keyof typeof inputBytedanceSeedance25FlashImageToVideoOutputFormatEnum]
+
+export const inputBytedanceSeedance25FlashImageToVideoBitrateModeEnum = {
+  standard: 'standard',
+  high: 'high',
+} as const
+
+export type InputBytedanceSeedance25FlashImageToVideoBitrateModeEnumKey =
+  (typeof inputBytedanceSeedance25FlashImageToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance25FlashImageToVideoBitrateModeEnum]
+
+export const inputBytedanceSeedance25FlashImageToVideoCodecEnum = {
   auto: 'auto',
   H264: 'H264',
   H265: 'H265',
 } as const
 
-export type InputBytedanceSeedance25ImageToVideoCodecEnumKey =
-  (typeof inputBytedanceSeedance25ImageToVideoCodecEnum)[keyof typeof inputBytedanceSeedance25ImageToVideoCodecEnum]
+export type InputBytedanceSeedance25FlashImageToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance25FlashImageToVideoCodecEnum)[keyof typeof inputBytedanceSeedance25FlashImageToVideoCodecEnum]
 
-export const inputBytedanceSeedance25ImageToVideoBitrateModeEnum = {
+export type InputBytedanceSeedance25FlashImageToVideo = {
+  /**
+   * @description Duration of the video in seconds. Supports 4 to 30 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBytedanceSeedance25FlashImageToVideoDurationEnumKey
+  /**
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
+  /**
+   * @description Video resolution - 480p for faster generation, 720p for quality.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBytedanceSeedance25FlashImageToVideoResolutionEnumKey
+  /**
+   * @description Output video format. 'mp4' is broadly compatible with browsers, mobile devices and media players. 'mov' targets professional post-production such as color grading, keying and compositing, but may not be supported by all players.
+   * @default 'mp4'
+   * @example mp4
+   * @example mov
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedance25FlashImageToVideoOutputFormatEnumKey
+  /**
+   * @description The URL of the image to use as the last frame of the video. When provided, the generated video will transition from the starting image to this ending image. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB.
+   */
+  end_image_url?: string | null
+  /**
+   * @description The URL of the starting frame image to animate. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB.
+   * @example https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description The unique user ID of the end user.
+   */
+  end_user_id?: string | null
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description The aspect ratio of the generated video. Always "auto" for image-to-video
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: 'auto'
+  /**
+   * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
+   * @default 'standard'
+   * @example standard
+   * @type string | undefined
+   */
+  bitrate_mode?: InputBytedanceSeedance25FlashImageToVideoBitrateModeEnumKey
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
+   * @default 'auto'
+   * @example auto
+   * @example H264
+   * @example H265
+   * @type string | undefined
+   */
+  codec?: InputBytedanceSeedance25FlashImageToVideoCodecEnumKey
+  /**
+   * @description The text prompt describing the desired motion and action for the video.
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   */
+  prompt?: string | null
+}
+
+export type File03272Bfa = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type OutputBytedanceSeedance25FlashImageToVideo = {
+  /**
+   * @description The seed used for generation.
+   * @example 42
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: File03272Bfa | null
+  /**
+   * @description The draft ID, or null when draft mode is disabled. Complete this draft within 14 days using the same account.
+   */
+  draft_id?: string | null
+  /**
+   * @description The generated video file.
+   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
+   * @type object
+   */
+  video: File03272Bfa
+}
+
+export const inputBytedanceSeedance25FlashReferenceToVideoTaskEnum = {
+  auto: 'auto',
+  reference: 'reference',
+  editing: 'editing',
+  extension: 'extension',
+} as const
+
+export type InputBytedanceSeedance25FlashReferenceToVideoTaskEnumKey =
+  (typeof inputBytedanceSeedance25FlashReferenceToVideoTaskEnum)[keyof typeof inputBytedanceSeedance25FlashReferenceToVideoTaskEnum]
+
+export const inputBytedanceSeedance25FlashReferenceToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+} as const
+
+export type InputBytedanceSeedance25FlashReferenceToVideoResolutionEnumKey =
+  (typeof inputBytedanceSeedance25FlashReferenceToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance25FlashReferenceToVideoResolutionEnum]
+
+export const inputBytedanceSeedance25FlashReferenceToVideoOutputFormatEnum = {
+  mp4: 'mp4',
+  mov: 'mov',
+} as const
+
+export type InputBytedanceSeedance25FlashReferenceToVideoOutputFormatEnumKey =
+  (typeof inputBytedanceSeedance25FlashReferenceToVideoOutputFormatEnum)[keyof typeof inputBytedanceSeedance25FlashReferenceToVideoOutputFormatEnum]
+
+export const inputBytedanceSeedance25FlashReferenceToVideoDurationEnum = {
+  auto: 'auto',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+  '7': '7',
+  '8': '8',
+  '9': '9',
+  '10': '10',
+  '11': '11',
+  '12': '12',
+  '13': '13',
+  '14': '14',
+  '15': '15',
+  '16': '16',
+  '17': '17',
+  '18': '18',
+  '19': '19',
+  '20': '20',
+  '21': '21',
+  '22': '22',
+  '23': '23',
+  '24': '24',
+  '25': '25',
+  '26': '26',
+  '27': '27',
+  '28': '28',
+  '29': '29',
+  '30': '30',
+} as const
+
+export type InputBytedanceSeedance25FlashReferenceToVideoDurationEnumKey =
+  (typeof inputBytedanceSeedance25FlashReferenceToVideoDurationEnum)[keyof typeof inputBytedanceSeedance25FlashReferenceToVideoDurationEnum]
+
+export const inputBytedanceSeedance25FlashReferenceToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputBytedanceSeedance25FlashReferenceToVideoAspectRatioEnumKey =
+  (typeof inputBytedanceSeedance25FlashReferenceToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance25FlashReferenceToVideoAspectRatioEnum]
+
+export const inputBytedanceSeedance25FlashReferenceToVideoCodecEnum = {
+  auto: 'auto',
+  H264: 'H264',
+  H265: 'H265',
+} as const
+
+export type InputBytedanceSeedance25FlashReferenceToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance25FlashReferenceToVideoCodecEnum)[keyof typeof inputBytedanceSeedance25FlashReferenceToVideoCodecEnum]
+
+export const inputBytedanceSeedance25FlashReferenceToVideoBitrateModeEnum = {
   standard: 'standard',
   high: 'high',
 } as const
 
-export type InputBytedanceSeedance25ImageToVideoBitrateModeEnumKey =
-  (typeof inputBytedanceSeedance25ImageToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance25ImageToVideoBitrateModeEnum]
+export type InputBytedanceSeedance25FlashReferenceToVideoBitrateModeEnumKey =
+  (typeof inputBytedanceSeedance25FlashReferenceToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance25FlashReferenceToVideoBitrateModeEnum]
+
+export type InputBytedanceSeedance25FlashReferenceToVideo = {
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description The type of video generation task. Reference uses the supplied media as guidance. Editing modifies a reference video and automatically coerces aspect_ratio and duration to auto. Extension continues a reference video and automatically coerces aspect_ratio to auto. Auto leaves the task type unset so the model decides it from the prompt and references.
+   * @default 'reference'
+   * @type string | undefined
+   */
+  task?: InputBytedanceSeedance25FlashReferenceToVideoTaskEnumKey
+  /**
+   * @description Video resolution - 480p for faster generation, 720p for quality.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBytedanceSeedance25FlashReferenceToVideoResolutionEnumKey
+  /**
+   * @description Output video format. 'mp4' is broadly compatible with browsers, mobile devices and media players. 'mov' targets professional post-production such as color grading, keying and compositing, but may not be supported by all players.
+   * @default 'mp4'
+   * @example mp4
+   * @example mov
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedance25FlashReferenceToVideoOutputFormatEnumKey
+  /**
+   * @description Reference audio to guide video generation. Refer to them in the prompt as @Audio1, @Audio2, etc. Supported formats: MP3, WAV. Up to 5 files. Each file must be 1.8 to 30.2 seconds and no larger than 15 MB; combined duration must not exceed 30.2 seconds.
+   * @type array | undefined
+   */
+  audio_urls?: string[]
+  /**
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
+  /**
+   * @description Duration of the video in seconds. Supports 4 to 30 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBytedanceSeedance25FlashReferenceToVideoDurationEnumKey
+  /**
+   * @description Reference videos to guide video generation. Refer to them in the prompt as @Video1, @Video2, etc. Supported formats: MP4, MOV. Up to 5 videos. Each video must be 1.8 to 30.2 seconds and no larger than 200 MB; combined duration must not exceed 30.2 seconds. An extension with a single video accepts up to 120 seconds; only its last 30.2 seconds are sent to the model. Dimensions must be 300 to 6,000 pixels per side, aspect ratio 0.4 to 2.5, and frame rate 24 to 60 FPS.
+   * @type array | undefined
+   */
+  video_urls?: string[]
+  /**
+   * @description Reference images to guide video generation. Refer to them in the prompt as @Image1, @Image2, etc. Supported formats: JPG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB per image. Up to 10 images.
+   * @type array | undefined
+   */
+  image_urls?: string[]
+  /**
+   * @description The unique user ID of the end user.
+   */
+  end_user_id?: string | null
+  /**
+   * @description Random seed for reproducibility. Note that results may still vary slightly even with the same seed.
+   */
+  seed?: number | null
+  /**
+   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBytedanceSeedance25FlashReferenceToVideoAspectRatioEnumKey
+  /**
+   * @description The text prompt used to generate the video.
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   */
+  prompt?: string | null
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
+   * @default 'auto'
+   * @example auto
+   * @example H264
+   * @example H265
+   * @type string | undefined
+   */
+  codec?: InputBytedanceSeedance25FlashReferenceToVideoCodecEnumKey
+  /**
+   * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
+   * @default 'standard'
+   * @example standard
+   * @type string | undefined
+   */
+  bitrate_mode?: InputBytedanceSeedance25FlashReferenceToVideoBitrateModeEnumKey
+}
+
+export type FileE6Ac0412 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type OutputBytedanceSeedance25FlashReferenceToVideo = {
+  /**
+   * @description The seed used for generation.
+   * @example 42
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: FileE6Ac0412 | null
+  /**
+   * @description The draft ID, or null when draft mode is disabled. Complete this draft within 14 days using the same account.
+   */
+  draft_id?: string | null
+  /**
+   * @description The generated video file.
+   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
+   * @type object
+   */
+  video: FileE6Ac0412
+}
+
+export const inputBytedanceSeedance25FlashTextToVideoOutputFormatEnum = {
+  mp4: 'mp4',
+  mov: 'mov',
+} as const
+
+export type InputBytedanceSeedance25FlashTextToVideoOutputFormatEnumKey =
+  (typeof inputBytedanceSeedance25FlashTextToVideoOutputFormatEnum)[keyof typeof inputBytedanceSeedance25FlashTextToVideoOutputFormatEnum]
+
+export const inputBytedanceSeedance25FlashTextToVideoDurationEnum = {
+  auto: 'auto',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+  '7': '7',
+  '8': '8',
+  '9': '9',
+  '10': '10',
+  '11': '11',
+  '12': '12',
+  '13': '13',
+  '14': '14',
+  '15': '15',
+  '16': '16',
+  '17': '17',
+  '18': '18',
+  '19': '19',
+  '20': '20',
+  '21': '21',
+  '22': '22',
+  '23': '23',
+  '24': '24',
+  '25': '25',
+  '26': '26',
+  '27': '27',
+  '28': '28',
+  '29': '29',
+  '30': '30',
+} as const
+
+export type InputBytedanceSeedance25FlashTextToVideoDurationEnumKey =
+  (typeof inputBytedanceSeedance25FlashTextToVideoDurationEnum)[keyof typeof inputBytedanceSeedance25FlashTextToVideoDurationEnum]
+
+export const inputBytedanceSeedance25FlashTextToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputBytedanceSeedance25FlashTextToVideoAspectRatioEnumKey =
+  (typeof inputBytedanceSeedance25FlashTextToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance25FlashTextToVideoAspectRatioEnum]
+
+export const inputBytedanceSeedance25FlashTextToVideoCodecEnum = {
+  auto: 'auto',
+  H264: 'H264',
+  H265: 'H265',
+} as const
+
+export type InputBytedanceSeedance25FlashTextToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance25FlashTextToVideoCodecEnum)[keyof typeof inputBytedanceSeedance25FlashTextToVideoCodecEnum]
+
+export const inputBytedanceSeedance25FlashTextToVideoBitrateModeEnum = {
+  standard: 'standard',
+  high: 'high',
+} as const
+
+export type InputBytedanceSeedance25FlashTextToVideoBitrateModeEnumKey =
+  (typeof inputBytedanceSeedance25FlashTextToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance25FlashTextToVideoBitrateModeEnum]
+
+export const inputBytedanceSeedance25FlashTextToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+} as const
+
+export type InputBytedanceSeedance25FlashTextToVideoResolutionEnumKey =
+  (typeof inputBytedanceSeedance25FlashTextToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance25FlashTextToVideoResolutionEnum]
+
+export type InputBytedanceSeedance25FlashTextToVideo = {
+  /**
+   * @description Output video format. 'mp4' is broadly compatible with browsers, mobile devices and media players. 'mov' targets professional post-production such as color grading, keying and compositing, but may not be supported by all players.
+   * @default 'mp4'
+   * @example mp4
+   * @example mov
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedance25FlashTextToVideoOutputFormatEnumKey
+  /**
+   * @description Duration of the video in seconds. Supports 4 to 30 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBytedanceSeedance25FlashTextToVideoDurationEnumKey
+  /**
+   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBytedanceSeedance25FlashTextToVideoAspectRatioEnumKey
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description The text prompt used to generate the video
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
+   * @default 'auto'
+   * @example auto
+   * @example H264
+   * @example H265
+   * @type string | undefined
+   */
+  codec?: InputBytedanceSeedance25FlashTextToVideoCodecEnumKey
+  /**
+   * @description The unique user ID of the end user.
+   */
+  end_user_id?: string | null
+  /**
+   * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
+   * @default 'standard'
+   * @example standard
+   * @type string | undefined
+   */
+  bitrate_mode?: InputBytedanceSeedance25FlashTextToVideoBitrateModeEnumKey
+  /**
+   * @description Video resolution - 480p for faster generation, 720p for quality.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBytedanceSeedance25FlashTextToVideoResolutionEnumKey
+  /**
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
+}
+
+export type File44749F28 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type OutputBytedanceSeedance25FlashTextToVideo = {
+  /**
+   * @description The seed used for generation.
+   * @example 42
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: File44749F28 | null
+  /**
+   * @description The draft ID, or null when draft mode is disabled. Complete this draft within 14 days using the same account.
+   */
+  draft_id?: string | null
+  /**
+   * @description The generated video file.
+   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
+   * @type object
+   */
+  video: File44749F28
+}
 
 export const inputBytedanceSeedance25ImageToVideoDurationEnum = {
   auto: 'auto',
@@ -6958,42 +10985,96 @@ export const inputBytedanceSeedance25ImageToVideoResolutionEnum = {
   '480p': '480p',
   '720p': '720p',
   '1080p': '1080p',
+  '4k': '4k',
 } as const
 
 export type InputBytedanceSeedance25ImageToVideoResolutionEnumKey =
   (typeof inputBytedanceSeedance25ImageToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance25ImageToVideoResolutionEnum]
 
+export const inputBytedanceSeedance25ImageToVideoOutputFormatEnum = {
+  mp4: 'mp4',
+  mov: 'mov',
+} as const
+
+export type InputBytedanceSeedance25ImageToVideoOutputFormatEnumKey =
+  (typeof inputBytedanceSeedance25ImageToVideoOutputFormatEnum)[keyof typeof inputBytedanceSeedance25ImageToVideoOutputFormatEnum]
+
+export const inputBytedanceSeedance25ImageToVideoBitrateModeEnum = {
+  standard: 'standard',
+  high: 'high',
+} as const
+
+export type InputBytedanceSeedance25ImageToVideoBitrateModeEnumKey =
+  (typeof inputBytedanceSeedance25ImageToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance25ImageToVideoBitrateModeEnum]
+
+export const inputBytedanceSeedance25ImageToVideoCodecEnum = {
+  auto: 'auto',
+  H264: 'H264',
+  H265: 'H265',
+} as const
+
+export type InputBytedanceSeedance25ImageToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance25ImageToVideoCodecEnum)[keyof typeof inputBytedanceSeedance25ImageToVideoCodecEnum]
+
 export type InputBytedanceSeedance25ImageToVideo = {
   /**
-   * @description The text prompt describing the desired motion and action for the video.
-   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   * @description Duration of the video in seconds. Supports 4 to 30 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
+   * @type string | undefined
    */
-  prompt?: string | null
+  duration?: InputBytedanceSeedance25ImageToVideoDurationEnumKey
   /**
-   * @description Generate a draft preview at 480p, overriding resolution. Returns a draft_id for completing the draft at 1080p within seven days.
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
+  /**
+   * @description Generate a draft preview at 480p, overriding resolution. Returns a draft_id for completing the draft at 1080p or 4k within 14 days.
    * @default false
    * @type boolean | undefined
    */
   draft?: boolean
   /**
-   * @description 'auto' retains default video codec behaviour; 'H264' uses H.264; 'H265' uses H.265.
-   * @default 'auto'
-   * @example auto
-   * @example H264
-   * @example H265
+   * @description Video resolution - 480p for faster generation, 720p for balance, 1080p for high quality, 4k for highest quality.
+   * @default '720p'
    * @type string | undefined
    */
-  codec?: InputBytedanceSeedance25ImageToVideoCodecEnumKey
+  resolution?: InputBytedanceSeedance25ImageToVideoResolutionEnumKey
+  /**
+   * @description Output video format. 'mp4' is broadly compatible with browsers, mobile devices and media players. 'mov' targets professional post-production such as color grading, keying and compositing, but may not be supported by all players.
+   * @default 'mp4'
+   * @example mp4
+   * @example mov
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedance25ImageToVideoOutputFormatEnumKey
+  /**
+   * @description The URL of the image to use as the last frame of the video. When provided, the generated video will transition from the starting image to this ending image. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB.
+   */
+  end_image_url?: string | null
+  /**
+   * @description The URL of the starting frame image to animate. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB.
+   * @example https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description The unique user ID of the end user.
+   */
+  end_user_id?: string | null
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
   /**
    * @description The aspect ratio of the generated video. Always "auto" for image-to-video
    * @default 'auto'
    * @type string | undefined
    */
   aspect_ratio?: 'auto'
-  /**
-   * @description The unique user ID of the end user.
-   */
-  end_user_id?: string | null
   /**
    * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
    * @default 'standard'
@@ -7002,59 +11083,53 @@ export type InputBytedanceSeedance25ImageToVideo = {
    */
   bitrate_mode?: InputBytedanceSeedance25ImageToVideoBitrateModeEnumKey
   /**
-   * @description Duration of the video in seconds. Supports 4 to 30 seconds, or auto to let the model decide based on the prompt.
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
    * @default 'auto'
+   * @example auto
+   * @example H264
+   * @example H265
    * @type string | undefined
    */
-  duration?: InputBytedanceSeedance25ImageToVideoDurationEnumKey
+  codec?: InputBytedanceSeedance25ImageToVideoCodecEnumKey
   /**
-   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
-   * @default true
-   * @type boolean | undefined
+   * @description The text prompt describing the desired motion and action for the video.
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
    */
-  generate_audio?: boolean
-  /**
-   * @description Video resolution - 480p for faster generation, 720p for balance, 1080p for high quality.
-   * @default '720p'
-   * @type string | undefined
-   */
-  resolution?: InputBytedanceSeedance25ImageToVideoResolutionEnumKey
-  /**
-   * @description The URL of the starting frame image to animate. Supported formats: JPEG, PNG, WebP. Max 30 MB.
-   * @example https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg
-   * @type string
-   */
-  image_url: string
-  /**
-   * @description The URL of the image to use as the last frame of the video. When provided, the generated video will transition from the starting image to this ending image. Supported formats: JPEG, PNG, WebP. Max 30 MB.
-   */
-  end_image_url?: string | null
+  prompt?: string | null
 }
 
-export type File6896Dc29 = {
+export type File1E1F1153 = {
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
+   * @description The URL where the file can be downloaded from.
+   * @type string
    */
-  file_name?: string | null
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
+  url: string
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
+   * @description The mime type of the file.
+   * @example image/png
    */
-  url: string
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
 }
 
 export type OutputBytedanceSeedance25ImageToVideo = {
+  /**
+   * @description The draft ID, or null when draft mode is disabled. Complete this draft within 14 days using the same account.
+   */
+  draft_id?: string | null
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: File1E1F1153 | null
   /**
    * @description The seed used for generation.
    * @example 42
@@ -7066,42 +11141,36 @@ export type OutputBytedanceSeedance25ImageToVideo = {
    * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
    * @type object
    */
-  video: File6896Dc29
-  /**
-   * @description The draft ID, or null when draft mode is disabled. Complete this draft within seven days using the same account.
-   */
-  draft_id?: string | null
+  video: File1E1F1153
 }
 
-export const inputBytedanceSeedance25ReferenceToVideoCodecEnum = {
+export const inputBytedanceSeedance25ReferenceToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type InputBytedanceSeedance25ReferenceToVideoResolutionEnumKey =
+  (typeof inputBytedanceSeedance25ReferenceToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance25ReferenceToVideoResolutionEnum]
+
+export const inputBytedanceSeedance25ReferenceToVideoTaskEnum = {
   auto: 'auto',
-  H264: 'H264',
-  H265: 'H265',
+  reference: 'reference',
+  editing: 'editing',
+  extension: 'extension',
 } as const
 
-export type InputBytedanceSeedance25ReferenceToVideoCodecEnumKey =
-  (typeof inputBytedanceSeedance25ReferenceToVideoCodecEnum)[keyof typeof inputBytedanceSeedance25ReferenceToVideoCodecEnum]
+export type InputBytedanceSeedance25ReferenceToVideoTaskEnumKey =
+  (typeof inputBytedanceSeedance25ReferenceToVideoTaskEnum)[keyof typeof inputBytedanceSeedance25ReferenceToVideoTaskEnum]
 
-export const inputBytedanceSeedance25ReferenceToVideoAspectRatioEnum = {
-  auto: 'auto',
-  '21:9': '21:9',
-  '16:9': '16:9',
-  '4:3': '4:3',
-  '1:1': '1:1',
-  '3:4': '3:4',
-  '9:16': '9:16',
+export const inputBytedanceSeedance25ReferenceToVideoOutputFormatEnum = {
+  mp4: 'mp4',
+  mov: 'mov',
 } as const
 
-export type InputBytedanceSeedance25ReferenceToVideoAspectRatioEnumKey =
-  (typeof inputBytedanceSeedance25ReferenceToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance25ReferenceToVideoAspectRatioEnum]
-
-export const inputBytedanceSeedance25ReferenceToVideoBitrateModeEnum = {
-  standard: 'standard',
-  high: 'high',
-} as const
-
-export type InputBytedanceSeedance25ReferenceToVideoBitrateModeEnumKey =
-  (typeof inputBytedanceSeedance25ReferenceToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance25ReferenceToVideoBitrateModeEnum]
+export type InputBytedanceSeedance25ReferenceToVideoOutputFormatEnumKey =
+  (typeof inputBytedanceSeedance25ReferenceToVideoOutputFormatEnum)[keyof typeof inputBytedanceSeedance25ReferenceToVideoOutputFormatEnum]
 
 export const inputBytedanceSeedance25ReferenceToVideoDurationEnum = {
   auto: 'auto',
@@ -7137,38 +11206,118 @@ export const inputBytedanceSeedance25ReferenceToVideoDurationEnum = {
 export type InputBytedanceSeedance25ReferenceToVideoDurationEnumKey =
   (typeof inputBytedanceSeedance25ReferenceToVideoDurationEnum)[keyof typeof inputBytedanceSeedance25ReferenceToVideoDurationEnum]
 
-export const inputBytedanceSeedance25ReferenceToVideoTaskEnum = {
-  reference: 'reference',
-  editing: 'editing',
-  extension: 'extension',
+export const inputBytedanceSeedance25ReferenceToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
 } as const
 
-export type InputBytedanceSeedance25ReferenceToVideoTaskEnumKey =
-  (typeof inputBytedanceSeedance25ReferenceToVideoTaskEnum)[keyof typeof inputBytedanceSeedance25ReferenceToVideoTaskEnum]
+export type InputBytedanceSeedance25ReferenceToVideoAspectRatioEnumKey =
+  (typeof inputBytedanceSeedance25ReferenceToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance25ReferenceToVideoAspectRatioEnum]
 
-export const inputBytedanceSeedance25ReferenceToVideoResolutionEnum = {
-  '480p': '480p',
-  '720p': '720p',
-  '1080p': '1080p',
+export const inputBytedanceSeedance25ReferenceToVideoCodecEnum = {
+  auto: 'auto',
+  H264: 'H264',
+  H265: 'H265',
 } as const
 
-export type InputBytedanceSeedance25ReferenceToVideoResolutionEnumKey =
-  (typeof inputBytedanceSeedance25ReferenceToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance25ReferenceToVideoResolutionEnum]
+export type InputBytedanceSeedance25ReferenceToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance25ReferenceToVideoCodecEnum)[keyof typeof inputBytedanceSeedance25ReferenceToVideoCodecEnum]
+
+export const inputBytedanceSeedance25ReferenceToVideoBitrateModeEnum = {
+  standard: 'standard',
+  high: 'high',
+} as const
+
+export type InputBytedanceSeedance25ReferenceToVideoBitrateModeEnumKey =
+  (typeof inputBytedanceSeedance25ReferenceToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance25ReferenceToVideoBitrateModeEnum]
 
 export type InputBytedanceSeedance25ReferenceToVideo = {
+  /**
+   * @description Video resolution - 480p for faster generation, 720p for balance, 1080p for high quality, 4k for highest quality.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBytedanceSeedance25ReferenceToVideoResolutionEnumKey
+  /**
+   * @description The type of video generation task. Reference uses the supplied media as guidance. Editing modifies a reference video and automatically coerces aspect_ratio and duration to auto. Extension continues a reference video and automatically coerces aspect_ratio to auto. Auto leaves the task type unset so the model decides it from the prompt and references.
+   * @default 'reference'
+   * @type string | undefined
+   */
+  task?: InputBytedanceSeedance25ReferenceToVideoTaskEnumKey
   /**
    * @description The text prompt used to generate the video.
    * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
    */
   prompt?: string | null
   /**
-   * @description Generate a draft preview at 480p, overriding resolution. Returns a draft_id for completing the draft at 1080p within seven days.
+   * @description Output video format. 'mp4' is broadly compatible with browsers, mobile devices and media players. 'mov' targets professional post-production such as color grading, keying and compositing, but may not be supported by all players.
+   * @default 'mp4'
+   * @example mp4
+   * @example mov
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedance25ReferenceToVideoOutputFormatEnumKey
+  /**
+   * @description Reference audio to guide video generation. Refer to them in the prompt as @Audio1, @Audio2, etc. Supported formats: MP3, WAV. Up to 10 files. Each file must be 1.8 to 30.2 seconds and no larger than 15 MB; combined duration must not exceed 30.2 seconds.
+   * @type array | undefined
+   */
+  audio_urls?: string[]
+  /**
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
+  /**
+   * @description Duration of the video in seconds. Supports 4 to 30 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBytedanceSeedance25ReferenceToVideoDurationEnumKey
+  /**
+   * @description Generate a draft preview at 480p, overriding resolution. Returns a draft_id for completing the draft at 1080p or 4k within 14 days.
    * @default false
    * @type boolean | undefined
    */
   draft?: boolean
   /**
-   * @description 'auto' retains default video codec behaviour; 'H264' uses H.264; 'H265' uses H.265.
+   * @description Reference videos to guide video generation. Refer to them in the prompt as @Video1, @Video2, etc. Supported formats: MP4, MOV. Up to 10 videos. Each video must be 1.8 to 30.2 seconds and no larger than 200 MB; combined duration must not exceed 30.2 seconds. An extension with a single video accepts up to 120 seconds; only its last 30.2 seconds are sent to the model. Dimensions must be 300 to 6,000 pixels per side, aspect ratio 0.4 to 2.5, and frame rate 24 to 60 FPS.
+   * @type array | undefined
+   */
+  video_urls?: string[]
+  /**
+   * @description Reference images to guide video generation. Refer to them in the prompt as @Image1, @Image2, etc. Supported formats: JPG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB per image. Up to 30 images. Total files across all modalities must not exceed 50.
+   * @example ["https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg"]
+   * @type array | undefined
+   */
+  image_urls?: string[]
+  /**
+   * @description The unique user ID of the end user.
+   */
+  end_user_id?: string | null
+  /**
+   * @description Random seed for reproducibility. Note that results may still vary slightly even with the same seed.
+   */
+  seed?: number | null
+  /**
+   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBytedanceSeedance25ReferenceToVideoAspectRatioEnumKey
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
    * @default 'auto'
    * @example auto
    * @example H264
@@ -7177,92 +11326,46 @@ export type InputBytedanceSeedance25ReferenceToVideo = {
    */
   codec?: InputBytedanceSeedance25ReferenceToVideoCodecEnumKey
   /**
-   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputBytedanceSeedance25ReferenceToVideoAspectRatioEnumKey
-  /**
-   * @description The unique user ID of the end user.
-   */
-  end_user_id?: string | null
-  /**
    * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
    * @default 'standard'
    * @example standard
    * @type string | undefined
    */
   bitrate_mode?: InputBytedanceSeedance25ReferenceToVideoBitrateModeEnumKey
-  /**
-   * @description Duration of the video in seconds. Supports 4 to 30 seconds, or auto to let the model decide based on the prompt.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  duration?: InputBytedanceSeedance25ReferenceToVideoDurationEnumKey
-  /**
-   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
-   * @default true
-   * @type boolean | undefined
-   */
-  generate_audio?: boolean
-  /**
-   * @description The type of video generation task. Reference uses the supplied media as guidance. Editing modifies a reference video and automatically coerces aspect_ratio and duration to auto. Extension continues a reference video and automatically coerces aspect_ratio to auto.
-   * @default 'reference'
-   * @type string | undefined
-   */
-  task?: InputBytedanceSeedance25ReferenceToVideoTaskEnumKey
-  /**
-   * @description Reference images to guide video generation. Refer to them in the prompt as @Image1, @Image2, etc. Supported formats: JPG, PNG, WebP, BMP, TIFF, GIF, HEIC, HEIF. Max 30 MB per image. Up to 30 images. Total files across all modalities must not exceed 50.
-   * @example ["https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg"]
-   * @type array | undefined
-   */
-  image_urls?: string[]
-  /**
-   * @description Reference audio to guide video generation. Refer to them in the prompt as @Audio1, @Audio2, etc. Supported formats: MP3, WAV. Up to 10 files. Each file must be 1.8 to 30.2 seconds and no larger than 15 MB; combined duration must not exceed 30.2 seconds.
-   * @type array | undefined
-   */
-  audio_urls?: string[]
-  /**
-   * @description Reference videos to guide video generation. Refer to them in the prompt as @Video1, @Video2, etc. Supported formats: MP4, MOV. Up to 10 videos. Each video must be 1.8 to 30.2 seconds and no larger than 200 MB; combined duration must not exceed 30.2 seconds. Dimensions must be 300 to 6,000 pixels per side, aspect ratio 0.4 to 2.5, and frame rate 24 to 60 FPS.
-   * @type array | undefined
-   */
-  video_urls?: string[]
-  /**
-   * @description Video resolution - 480p for faster generation, 720p for balance, 1080p for high quality.
-   * @default '720p'
-   * @type string | undefined
-   */
-  resolution?: InputBytedanceSeedance25ReferenceToVideoResolutionEnumKey
-  /**
-   * @description Random seed for reproducibility. Note that results may still vary slightly even with the same seed.
-   */
-  seed?: number | null
 }
 
-export type FileF772B1F1 = {
+export type File5Beed473 = {
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
+   * @description The URL where the file can be downloaded from.
+   * @type string
    */
-  file_name?: string | null
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
+  url: string
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
+   * @description The mime type of the file.
+   * @example image/png
    */
-  url: string
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
 }
 
 export type OutputBytedanceSeedance25ReferenceToVideo = {
+  /**
+   * @description The draft ID, or null when draft mode is disabled. Complete this draft within 14 days using the same account.
+   */
+  draft_id?: string | null
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: File5Beed473 | null
   /**
    * @description The seed used for generation.
    * @example 42
@@ -7274,11 +11377,7 @@ export type OutputBytedanceSeedance25ReferenceToVideo = {
    * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
    * @type object
    */
-  video: FileF772B1F1
-  /**
-   * @description The draft ID, or null when draft mode is disabled. Complete this draft within seven days using the same account.
-   */
-  draft_id?: string | null
+  video: File5Beed473
 }
 
 export const inputBytedanceSeedance25TextToVideoBitrateModeEnum = {
@@ -7455,6 +11554,22 @@ export type OutputBytedanceSeedance25TextToVideo = {
   draft_id?: string | null
 }
 
+export const inputBytedanceSeedance25UsDraftCompleteOutputFormatEnum = {
+  mp4: 'mp4',
+  mov: 'mov',
+} as const
+
+export type InputBytedanceSeedance25UsDraftCompleteOutputFormatEnumKey =
+  (typeof inputBytedanceSeedance25UsDraftCompleteOutputFormatEnum)[keyof typeof inputBytedanceSeedance25UsDraftCompleteOutputFormatEnum]
+
+export const inputBytedanceSeedance25UsDraftCompleteResolutionEnum = {
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type InputBytedanceSeedance25UsDraftCompleteResolutionEnumKey =
+  (typeof inputBytedanceSeedance25UsDraftCompleteResolutionEnum)[keyof typeof inputBytedanceSeedance25UsDraftCompleteResolutionEnum]
+
 export const inputBytedanceSeedance25UsDraftCompleteCodecEnum = {
   auto: 'auto',
   H264: 'H264',
@@ -7466,14 +11581,21 @@ export type InputBytedanceSeedance25UsDraftCompleteCodecEnumKey =
 
 export type InputBytedanceSeedance25UsDraftComplete = {
   /**
-   * @description The draft_id returned with draft enabled. Valid for 14 days (7 days for US drafts) and only for the original caller.
-   * @minLength 1
-   * @maxLength 8192
-   * @type string
+   * @description Output video format. 'mp4' is broadly compatible with browsers, mobile devices and media players. 'mov' targets professional post-production such as color grading, keying and compositing, but may not be supported by all players.
+   * @default 'mp4'
+   * @example mp4
+   * @example mov
+   * @type string | undefined
    */
-  draft_id: string
+  output_format?: InputBytedanceSeedance25UsDraftCompleteOutputFormatEnumKey
   /**
-   * @description 'auto' retains default video codec behaviour; 'H264' uses H.264; 'H265' uses H.265.
+   * @description Resolution of the completed video: 1080p or 4k.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputBytedanceSeedance25UsDraftCompleteResolutionEnumKey
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
    * @default 'auto'
    * @example auto
    * @example H264
@@ -7482,19 +11604,15 @@ export type InputBytedanceSeedance25UsDraftComplete = {
    */
   codec?: InputBytedanceSeedance25UsDraftCompleteCodecEnumKey
   /**
-   * @description Completed drafts only support 1080p output.
-   * @default '1080p'
-   * @type string | undefined
-   */
-  resolution?: '1080p'
-}
-
-export type FileAa91Fc14 = {
-  /**
-   * @description The URL where the file can be downloaded from.
+   * @description The draft_id returned with draft enabled. Valid for 14 days and only for the original caller.
+   * @minLength 1
+   * @maxLength 8192
    * @type string
    */
-  url: string
+  draft_id: string
+}
+
+export type File2398A7C6 = {
   /**
    * @description The mime type of the file.
    * @example image/png
@@ -7510,11 +11628,26 @@ export type FileAa91Fc14 = {
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
 }
 
 export type OutputBytedanceSeedance25UsDraftComplete = {
   /**
-   * @description The draft ID, or null when draft mode is disabled. Complete this draft within 14 days (7 days for US drafts) using the same account.
+   * @description The seed used for generation.
+   * @example 42
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: File2398A7C6 | null
+  /**
+   * @description The draft ID, or null when draft mode is disabled. Complete this draft within 14 days using the same account.
    */
   draft_id?: string | null
   /**
@@ -7522,23 +11655,8 @@ export type OutputBytedanceSeedance25UsDraftComplete = {
    * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
    * @type object
    */
-  video: FileAa91Fc14
-  /**
-   * @description The seed used for generation.
-   * @example 42
-   * @type integer
-   */
-  seed: number
+  video: File2398A7C6
 }
-
-export const inputBytedanceSeedance25UsImageToVideoCodecEnum = {
-  auto: 'auto',
-  H264: 'H264',
-  H265: 'H265',
-} as const
-
-export type InputBytedanceSeedance25UsImageToVideoCodecEnumKey =
-  (typeof inputBytedanceSeedance25UsImageToVideoCodecEnum)[keyof typeof inputBytedanceSeedance25UsImageToVideoCodecEnum]
 
 export const inputBytedanceSeedance25UsImageToVideoDurationEnum = {
   auto: 'auto',
@@ -7578,10 +11696,19 @@ export const inputBytedanceSeedance25UsImageToVideoResolutionEnum = {
   '480p': '480p',
   '720p': '720p',
   '1080p': '1080p',
+  '4k': '4k',
 } as const
 
 export type InputBytedanceSeedance25UsImageToVideoResolutionEnumKey =
   (typeof inputBytedanceSeedance25UsImageToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance25UsImageToVideoResolutionEnum]
+
+export const inputBytedanceSeedance25UsImageToVideoOutputFormatEnum = {
+  mp4: 'mp4',
+  mov: 'mov',
+} as const
+
+export type InputBytedanceSeedance25UsImageToVideoOutputFormatEnumKey =
+  (typeof inputBytedanceSeedance25UsImageToVideoOutputFormatEnum)[keyof typeof inputBytedanceSeedance25UsImageToVideoOutputFormatEnum]
 
 export const inputBytedanceSeedance25UsImageToVideoBitrateModeEnum = {
   standard: 'standard',
@@ -7591,9 +11718,83 @@ export const inputBytedanceSeedance25UsImageToVideoBitrateModeEnum = {
 export type InputBytedanceSeedance25UsImageToVideoBitrateModeEnumKey =
   (typeof inputBytedanceSeedance25UsImageToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance25UsImageToVideoBitrateModeEnum]
 
+export const inputBytedanceSeedance25UsImageToVideoCodecEnum = {
+  auto: 'auto',
+  H264: 'H264',
+  H265: 'H265',
+} as const
+
+export type InputBytedanceSeedance25UsImageToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance25UsImageToVideoCodecEnum)[keyof typeof inputBytedanceSeedance25UsImageToVideoCodecEnum]
+
 export type InputBytedanceSeedance25UsImageToVideo = {
   /**
-   * @description 'auto' retains default video codec behaviour; 'H264' uses H.264; 'H265' uses H.265.
+   * @description Duration of the video in seconds. Supports 4 to 30 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBytedanceSeedance25UsImageToVideoDurationEnumKey
+  /**
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
+  /**
+   * @description Generate a draft preview at 480p, overriding resolution. Returns a draft_id for completing the draft at 1080p or 4k within 14 days.
+   * @default false
+   * @type boolean | undefined
+   */
+  draft?: boolean
+  /**
+   * @description Video resolution - 480p for faster generation, 720p for balance, 1080p for high quality, 4k for highest quality.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBytedanceSeedance25UsImageToVideoResolutionEnumKey
+  /**
+   * @description Output video format. 'mp4' is broadly compatible with browsers, mobile devices and media players. 'mov' targets professional post-production such as color grading, keying and compositing, but may not be supported by all players.
+   * @default 'mp4'
+   * @example mp4
+   * @example mov
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedance25UsImageToVideoOutputFormatEnumKey
+  /**
+   * @description The URL of the image to use as the last frame of the video. When provided, the generated video will transition from the starting image to this ending image. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB.
+   */
+  end_image_url?: string | null
+  /**
+   * @description The URL of the starting frame image to animate. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB.
+   * @example https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description The unique user ID of the end user.
+   */
+  end_user_id?: string | null
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description The aspect ratio of the generated video. Always "auto" for image-to-video
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: 'auto'
+  /**
+   * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
+   * @default 'standard'
+   * @example standard
+   * @type string | undefined
+   */
+  bitrate_mode?: InputBytedanceSeedance25UsImageToVideoBitrateModeEnumKey
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
    * @default 'auto'
    * @example auto
    * @example H264
@@ -7602,69 +11803,13 @@ export type InputBytedanceSeedance25UsImageToVideo = {
    */
   codec?: InputBytedanceSeedance25UsImageToVideoCodecEnumKey
   /**
-   * @description The URL of the starting frame image to animate. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF, HEIC, HEIF. Max 30 MB.
-   * @example https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg
-   * @type string
-   */
-  image_url: string
-  /**
-   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
-   * @default true
-   * @type boolean | undefined
-   */
-  generate_audio?: boolean
-  /**
-   * @description The URL of the image to use as the last frame of the video. When provided, the generated video will transition from the starting image to this ending image. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF, HEIC, HEIF. Max 30 MB.
-   */
-  end_image_url?: string | null
-  /**
-   * @description The aspect ratio of the generated video. Always "auto" for image-to-video
-   * @default 'auto'
-   * @type string | undefined
-   */
-  aspect_ratio?: 'auto'
-  /**
-   * @description Generate a draft preview at 480p, overriding resolution. Returns a draft_id for completing the draft at 1080p within 7 days.
-   * @default false
-   * @type boolean | undefined
-   */
-  draft?: boolean
-  /**
    * @description The text prompt describing the desired motion and action for the video.
    * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
    */
   prompt?: string | null
-  /**
-   * @description Duration of the video in seconds. Supports 4 to 30 seconds, or auto to let the model decide based on the prompt.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  duration?: InputBytedanceSeedance25UsImageToVideoDurationEnumKey
-  /**
-   * @description The unique user ID of the end user.
-   */
-  end_user_id?: string | null
-  /**
-   * @description Video resolution - 480p for faster generation, 720p for balance, 1080p for high quality.
-   * @default '720p'
-   * @type string | undefined
-   */
-  resolution?: InputBytedanceSeedance25UsImageToVideoResolutionEnumKey
-  /**
-   * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
-   * @default 'standard'
-   * @example standard
-   * @type string | undefined
-   */
-  bitrate_mode?: InputBytedanceSeedance25UsImageToVideoBitrateModeEnumKey
 }
 
-export type File46A47Fb4 = {
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+export type FileC1A182D2 = {
   /**
    * @description The mime type of the file.
    * @example image/png
@@ -7680,11 +11825,26 @@ export type File46A47Fb4 = {
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
 }
 
 export type OutputBytedanceSeedance25UsImageToVideo = {
   /**
-   * @description The draft ID, or null when draft mode is disabled. Complete this draft within 14 days (7 days for US drafts) using the same account.
+   * @description The seed used for generation.
+   * @example 42
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: FileC1A182D2 | null
+  /**
+   * @description The draft ID, or null when draft mode is disabled. Complete this draft within 14 days using the same account.
    */
   draft_id?: string | null
   /**
@@ -7692,31 +11852,18 @@ export type OutputBytedanceSeedance25UsImageToVideo = {
    * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
    * @type object
    */
-  video: File46A47Fb4
-  /**
-   * @description The seed used for generation.
-   * @example 42
-   * @type integer
-   */
-  seed: number
+  video: FileC1A182D2
 }
 
-export const inputBytedanceSeedance25UsReferenceToVideoCodecEnum = {
-  auto: 'auto',
-  H264: 'H264',
-  H265: 'H265',
+export const inputBytedanceSeedance25UsReferenceToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
 } as const
 
-export type InputBytedanceSeedance25UsReferenceToVideoCodecEnumKey =
-  (typeof inputBytedanceSeedance25UsReferenceToVideoCodecEnum)[keyof typeof inputBytedanceSeedance25UsReferenceToVideoCodecEnum]
-
-export const inputBytedanceSeedance25UsReferenceToVideoBitrateModeEnum = {
-  standard: 'standard',
-  high: 'high',
-} as const
-
-export type InputBytedanceSeedance25UsReferenceToVideoBitrateModeEnumKey =
-  (typeof inputBytedanceSeedance25UsReferenceToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance25UsReferenceToVideoBitrateModeEnum]
+export type InputBytedanceSeedance25UsReferenceToVideoResolutionEnumKey =
+  (typeof inputBytedanceSeedance25UsReferenceToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance25UsReferenceToVideoResolutionEnum]
 
 export const inputBytedanceSeedance25UsReferenceToVideoTaskEnum = {
   auto: 'auto',
@@ -7728,18 +11875,13 @@ export const inputBytedanceSeedance25UsReferenceToVideoTaskEnum = {
 export type InputBytedanceSeedance25UsReferenceToVideoTaskEnumKey =
   (typeof inputBytedanceSeedance25UsReferenceToVideoTaskEnum)[keyof typeof inputBytedanceSeedance25UsReferenceToVideoTaskEnum]
 
-export const inputBytedanceSeedance25UsReferenceToVideoAspectRatioEnum = {
-  auto: 'auto',
-  '21:9': '21:9',
-  '16:9': '16:9',
-  '4:3': '4:3',
-  '1:1': '1:1',
-  '3:4': '3:4',
-  '9:16': '9:16',
+export const inputBytedanceSeedance25UsReferenceToVideoOutputFormatEnum = {
+  mp4: 'mp4',
+  mov: 'mov',
 } as const
 
-export type InputBytedanceSeedance25UsReferenceToVideoAspectRatioEnumKey =
-  (typeof inputBytedanceSeedance25UsReferenceToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance25UsReferenceToVideoAspectRatioEnum]
+export type InputBytedanceSeedance25UsReferenceToVideoOutputFormatEnumKey =
+  (typeof inputBytedanceSeedance25UsReferenceToVideoOutputFormatEnum)[keyof typeof inputBytedanceSeedance25UsReferenceToVideoOutputFormatEnum]
 
 export const inputBytedanceSeedance25UsReferenceToVideoDurationEnum = {
   auto: 'auto',
@@ -7775,18 +11917,118 @@ export const inputBytedanceSeedance25UsReferenceToVideoDurationEnum = {
 export type InputBytedanceSeedance25UsReferenceToVideoDurationEnumKey =
   (typeof inputBytedanceSeedance25UsReferenceToVideoDurationEnum)[keyof typeof inputBytedanceSeedance25UsReferenceToVideoDurationEnum]
 
-export const inputBytedanceSeedance25UsReferenceToVideoResolutionEnum = {
-  '480p': '480p',
-  '720p': '720p',
-  '1080p': '1080p',
+export const inputBytedanceSeedance25UsReferenceToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
 } as const
 
-export type InputBytedanceSeedance25UsReferenceToVideoResolutionEnumKey =
-  (typeof inputBytedanceSeedance25UsReferenceToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance25UsReferenceToVideoResolutionEnum]
+export type InputBytedanceSeedance25UsReferenceToVideoAspectRatioEnumKey =
+  (typeof inputBytedanceSeedance25UsReferenceToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance25UsReferenceToVideoAspectRatioEnum]
+
+export const inputBytedanceSeedance25UsReferenceToVideoCodecEnum = {
+  auto: 'auto',
+  H264: 'H264',
+  H265: 'H265',
+} as const
+
+export type InputBytedanceSeedance25UsReferenceToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance25UsReferenceToVideoCodecEnum)[keyof typeof inputBytedanceSeedance25UsReferenceToVideoCodecEnum]
+
+export const inputBytedanceSeedance25UsReferenceToVideoBitrateModeEnum = {
+  standard: 'standard',
+  high: 'high',
+} as const
+
+export type InputBytedanceSeedance25UsReferenceToVideoBitrateModeEnumKey =
+  (typeof inputBytedanceSeedance25UsReferenceToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance25UsReferenceToVideoBitrateModeEnum]
 
 export type InputBytedanceSeedance25UsReferenceToVideo = {
   /**
-   * @description 'auto' retains default video codec behaviour; 'H264' uses H.264; 'H265' uses H.265.
+   * @description Video resolution - 480p for faster generation, 720p for balance, 1080p for high quality, 4k for highest quality.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBytedanceSeedance25UsReferenceToVideoResolutionEnumKey
+  /**
+   * @description The type of video generation task. Reference uses the supplied media as guidance. Editing modifies a reference video and automatically coerces aspect_ratio and duration to auto. Extension continues a reference video and automatically coerces aspect_ratio to auto. Auto leaves the task type unset so the model decides it from the prompt and references.
+   * @default 'reference'
+   * @type string | undefined
+   */
+  task?: InputBytedanceSeedance25UsReferenceToVideoTaskEnumKey
+  /**
+   * @description The text prompt used to generate the video.
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   */
+  prompt?: string | null
+  /**
+   * @description Output video format. 'mp4' is broadly compatible with browsers, mobile devices and media players. 'mov' targets professional post-production such as color grading, keying and compositing, but may not be supported by all players.
+   * @default 'mp4'
+   * @example mp4
+   * @example mov
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedance25UsReferenceToVideoOutputFormatEnumKey
+  /**
+   * @description Reference audio to guide video generation. Refer to them in the prompt as @Audio1, @Audio2, etc. Supported formats: MP3, WAV. Up to 10 files. Each file must be 1.8 to 30.2 seconds and no larger than 15 MB; combined duration must not exceed 30.2 seconds.
+   * @type array | undefined
+   */
+  audio_urls?: string[]
+  /**
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
+  /**
+   * @description Duration of the video in seconds. Supports 4 to 30 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBytedanceSeedance25UsReferenceToVideoDurationEnumKey
+  /**
+   * @description Generate a draft preview at 480p, overriding resolution. Returns a draft_id for completing the draft at 1080p or 4k within 14 days.
+   * @default false
+   * @type boolean | undefined
+   */
+  draft?: boolean
+  /**
+   * @description Reference videos to guide video generation. Refer to them in the prompt as @Video1, @Video2, etc. Supported formats: MP4, MOV. Up to 10 videos. Each video must be 1.8 to 30.2 seconds and no larger than 200 MB; combined duration must not exceed 30.2 seconds. An extension with a single video accepts up to 120 seconds; only its last 30.2 seconds are sent to the model. Dimensions must be 300 to 6,000 pixels per side, aspect ratio 0.4 to 2.5, and frame rate 24 to 60 FPS.
+   * @type array | undefined
+   */
+  video_urls?: string[]
+  /**
+   * @description Reference images to guide video generation. Refer to them in the prompt as @Image1, @Image2, etc. Supported formats: JPG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB per image. Up to 30 images. Total files across all modalities must not exceed 50.
+   * @example ["https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg"]
+   * @type array | undefined
+   */
+  image_urls?: string[]
+  /**
+   * @description The unique user ID of the end user.
+   */
+  end_user_id?: string | null
+  /**
+   * @description Random seed for reproducibility. Note that results may still vary slightly even with the same seed.
+   */
+  seed?: number | null
+  /**
+   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBytedanceSeedance25UsReferenceToVideoAspectRatioEnumKey
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
    * @default 'auto'
    * @example auto
    * @example H264
@@ -7801,79 +12043,9 @@ export type InputBytedanceSeedance25UsReferenceToVideo = {
    * @type string | undefined
    */
   bitrate_mode?: InputBytedanceSeedance25UsReferenceToVideoBitrateModeEnumKey
-  /**
-   * @description The type of video generation task. Reference uses the supplied media as guidance. Editing modifies a reference video and automatically coerces aspect_ratio and duration to auto. Extension continues a reference video and automatically coerces aspect_ratio to auto. Auto leaves the task type unset so the model decides it from the prompt and references.
-   * @default 'reference'
-   * @type string | undefined
-   */
-  task?: InputBytedanceSeedance25UsReferenceToVideoTaskEnumKey
-  /**
-   * @description Reference videos to guide video generation. Refer to them in the prompt as @Video1, @Video2, etc. Supported formats: MP4, MOV. Up to 10 videos. Each video must be 1.8 to 30.2 seconds and no larger than 200 MB; combined duration must not exceed 30.2 seconds. Dimensions must be 300 to 6,000 pixels per side, aspect ratio 0.4 to 2.5, and frame rate 24 to 60 FPS.
-   * @type array | undefined
-   */
-  video_urls?: string[]
-  /**
-   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
-   * @default true
-   * @type boolean | undefined
-   */
-  generate_audio?: boolean
-  /**
-   * @description Generate a draft preview at 480p, overriding resolution. Returns a draft_id for completing the draft at 1080p within 7 days.
-   * @default false
-   * @type boolean | undefined
-   */
-  draft?: boolean
-  /**
-   * @description Random seed for reproducibility. Note that results may still vary slightly even with the same seed.
-   */
-  seed?: number | null
-  /**
-   * @description The text prompt used to generate the video.
-   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
-   */
-  prompt?: string | null
-  /**
-   * @description Reference audio to guide video generation. Refer to them in the prompt as @Audio1, @Audio2, etc. Supported formats: MP3, WAV. Up to 10 files. Each file must be 1.8 to 30.2 seconds and no larger than 15 MB; combined duration must not exceed 30.2 seconds.
-   * @type array | undefined
-   */
-  audio_urls?: string[]
-  /**
-   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputBytedanceSeedance25UsReferenceToVideoAspectRatioEnumKey
-  /**
-   * @description Duration of the video in seconds. Supports 4 to 30 seconds, or auto to let the model decide based on the prompt.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  duration?: InputBytedanceSeedance25UsReferenceToVideoDurationEnumKey
-  /**
-   * @description The unique user ID of the end user.
-   */
-  end_user_id?: string | null
-  /**
-   * @description Video resolution - 480p for faster generation, 720p for balance, 1080p for high quality.
-   * @default '720p'
-   * @type string | undefined
-   */
-  resolution?: InputBytedanceSeedance25UsReferenceToVideoResolutionEnumKey
-  /**
-   * @description Reference images to guide video generation. Refer to them in the prompt as @Image1, @Image2, etc. Supported formats: JPG, PNG, WebP, BMP, TIFF, GIF, HEIC, HEIF. Max 30 MB per image. Up to 30 images. Total files across all modalities must not exceed 50.
-   * @example ["https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg"]
-   * @type array | undefined
-   */
-  image_urls?: string[]
 }
 
-export type FileFb019614 = {
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+export type File4C5Db49A = {
   /**
    * @description The mime type of the file.
    * @example image/png
@@ -7889,11 +12061,26 @@ export type FileFb019614 = {
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
 }
 
 export type OutputBytedanceSeedance25UsReferenceToVideo = {
   /**
-   * @description The draft ID, or null when draft mode is disabled. Complete this draft within 14 days (7 days for US drafts) using the same account.
+   * @description The seed used for generation.
+   * @example 42
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: File4C5Db49A | null
+  /**
+   * @description The draft ID, or null when draft mode is disabled. Complete this draft within 14 days using the same account.
    */
   draft_id?: string | null
   /**
@@ -7901,36 +12088,16 @@ export type OutputBytedanceSeedance25UsReferenceToVideo = {
    * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
    * @type object
    */
-  video: FileFb019614
-  /**
-   * @description The seed used for generation.
-   * @example 42
-   * @type integer
-   */
-  seed: number
+  video: File4C5Db49A
 }
 
-export const inputBytedanceSeedance25UsTextToVideoCodecEnum = {
-  auto: 'auto',
-  H264: 'H264',
-  H265: 'H265',
+export const inputBytedanceSeedance25UsTextToVideoOutputFormatEnum = {
+  mp4: 'mp4',
+  mov: 'mov',
 } as const
 
-export type InputBytedanceSeedance25UsTextToVideoCodecEnumKey =
-  (typeof inputBytedanceSeedance25UsTextToVideoCodecEnum)[keyof typeof inputBytedanceSeedance25UsTextToVideoCodecEnum]
-
-export const inputBytedanceSeedance25UsTextToVideoAspectRatioEnum = {
-  auto: 'auto',
-  '21:9': '21:9',
-  '16:9': '16:9',
-  '4:3': '4:3',
-  '1:1': '1:1',
-  '3:4': '3:4',
-  '9:16': '9:16',
-} as const
-
-export type InputBytedanceSeedance25UsTextToVideoAspectRatioEnumKey =
-  (typeof inputBytedanceSeedance25UsTextToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance25UsTextToVideoAspectRatioEnum]
+export type InputBytedanceSeedance25UsTextToVideoOutputFormatEnumKey =
+  (typeof inputBytedanceSeedance25UsTextToVideoOutputFormatEnum)[keyof typeof inputBytedanceSeedance25UsTextToVideoOutputFormatEnum]
 
 export const inputBytedanceSeedance25UsTextToVideoDurationEnum = {
   auto: 'auto',
@@ -7966,14 +12133,27 @@ export const inputBytedanceSeedance25UsTextToVideoDurationEnum = {
 export type InputBytedanceSeedance25UsTextToVideoDurationEnumKey =
   (typeof inputBytedanceSeedance25UsTextToVideoDurationEnum)[keyof typeof inputBytedanceSeedance25UsTextToVideoDurationEnum]
 
-export const inputBytedanceSeedance25UsTextToVideoResolutionEnum = {
-  '480p': '480p',
-  '720p': '720p',
-  '1080p': '1080p',
+export const inputBytedanceSeedance25UsTextToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
 } as const
 
-export type InputBytedanceSeedance25UsTextToVideoResolutionEnumKey =
-  (typeof inputBytedanceSeedance25UsTextToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance25UsTextToVideoResolutionEnum]
+export type InputBytedanceSeedance25UsTextToVideoAspectRatioEnumKey =
+  (typeof inputBytedanceSeedance25UsTextToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance25UsTextToVideoAspectRatioEnum]
+
+export const inputBytedanceSeedance25UsTextToVideoCodecEnum = {
+  auto: 'auto',
+  H264: 'H264',
+  H265: 'H265',
+} as const
+
+export type InputBytedanceSeedance25UsTextToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance25UsTextToVideoCodecEnum)[keyof typeof inputBytedanceSeedance25UsTextToVideoCodecEnum]
 
 export const inputBytedanceSeedance25UsTextToVideoBitrateModeEnum = {
   standard: 'standard',
@@ -7983,9 +12163,51 @@ export const inputBytedanceSeedance25UsTextToVideoBitrateModeEnum = {
 export type InputBytedanceSeedance25UsTextToVideoBitrateModeEnumKey =
   (typeof inputBytedanceSeedance25UsTextToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance25UsTextToVideoBitrateModeEnum]
 
+export const inputBytedanceSeedance25UsTextToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type InputBytedanceSeedance25UsTextToVideoResolutionEnumKey =
+  (typeof inputBytedanceSeedance25UsTextToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance25UsTextToVideoResolutionEnum]
+
 export type InputBytedanceSeedance25UsTextToVideo = {
   /**
-   * @description 'auto' retains default video codec behaviour; 'H264' uses H.264; 'H265' uses H.265.
+   * @description Output video format. 'mp4' is broadly compatible with browsers, mobile devices and media players. 'mov' targets professional post-production such as color grading, keying and compositing, but may not be supported by all players.
+   * @default 'mp4'
+   * @example mp4
+   * @example mov
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedance25UsTextToVideoOutputFormatEnumKey
+  /**
+   * @description Duration of the video in seconds. Supports 4 to 30 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBytedanceSeedance25UsTextToVideoDurationEnumKey
+  /**
+   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBytedanceSeedance25UsTextToVideoAspectRatioEnumKey
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description The text prompt used to generate the video
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
    * @default 'auto'
    * @example auto
    * @example H264
@@ -7994,45 +12216,15 @@ export type InputBytedanceSeedance25UsTextToVideo = {
    */
   codec?: InputBytedanceSeedance25UsTextToVideoCodecEnumKey
   /**
-   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
-   * @default true
-   * @type boolean | undefined
-   */
-  generate_audio?: boolean
-  /**
-   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputBytedanceSeedance25UsTextToVideoAspectRatioEnumKey
-  /**
-   * @description Generate a draft preview at 480p, overriding resolution. Returns a draft_id for completing the draft at 1080p within 7 days.
-   * @default false
-   * @type boolean | undefined
-   */
-  draft?: boolean
-  /**
-   * @description The text prompt used to generate the video
-   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description Duration of the video in seconds. Supports 4 to 30 seconds, or auto to let the model decide based on the prompt.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  duration?: InputBytedanceSeedance25UsTextToVideoDurationEnumKey
-  /**
    * @description The unique user ID of the end user.
    */
   end_user_id?: string | null
   /**
-   * @description Video resolution - 480p for faster generation, 720p for balance, 1080p for high quality.
-   * @default '720p'
-   * @type string | undefined
+   * @description Generate a draft preview at 480p, overriding resolution. Returns a draft_id for completing the draft at 1080p or 4k within 14 days.
+   * @default false
+   * @type boolean | undefined
    */
-  resolution?: InputBytedanceSeedance25UsTextToVideoResolutionEnumKey
+  draft?: boolean
   /**
    * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
    * @default 'standard'
@@ -8040,14 +12232,21 @@ export type InputBytedanceSeedance25UsTextToVideo = {
    * @type string | undefined
    */
   bitrate_mode?: InputBytedanceSeedance25UsTextToVideoBitrateModeEnumKey
+  /**
+   * @description Video resolution - 480p for faster generation, 720p for balance, 1080p for high quality, 4k for highest quality.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBytedanceSeedance25UsTextToVideoResolutionEnumKey
+  /**
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
 }
 
-export type File72362B8A = {
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
+export type FileAafc1660 = {
   /**
    * @description The mime type of the file.
    * @example image/png
@@ -8063,11 +12262,26 @@ export type File72362B8A = {
    * @example z9RV14K95DvU.png
    */
   file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
 }
 
 export type OutputBytedanceSeedance25UsTextToVideo = {
   /**
-   * @description The draft ID, or null when draft mode is disabled. Complete this draft within 14 days (7 days for US drafts) using the same account.
+   * @description The seed used for generation.
+   * @example 42
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: FileAafc1660 | null
+  /**
+   * @description The draft ID, or null when draft mode is disabled. Complete this draft within 14 days using the same account.
    */
   draft_id?: string | null
   /**
@@ -8075,13 +12289,1205 @@ export type OutputBytedanceSeedance25UsTextToVideo = {
    * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
    * @type object
    */
-  video: File72362B8A
+  video: FileAafc1660
+}
+
+export const inputBytedanceSeedance26FlashImageToVideoCodecEnum = {
+  auto: 'auto',
+  H264: 'H264',
+  H265: 'H265',
+} as const
+
+export type InputBytedanceSeedance26FlashImageToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance26FlashImageToVideoCodecEnum)[keyof typeof inputBytedanceSeedance26FlashImageToVideoCodecEnum]
+
+export const inputBytedanceSeedance26FlashImageToVideoResolutionEnum = {
+  '720p': '720p',
+  '1080p': '1080p',
+} as const
+
+export type InputBytedanceSeedance26FlashImageToVideoResolutionEnumKey =
+  (typeof inputBytedanceSeedance26FlashImageToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance26FlashImageToVideoResolutionEnum]
+
+export const inputBytedanceSeedance26FlashImageToVideoOutputFormatEnum = {
+  mp4: 'mp4',
+  mov: 'mov',
+} as const
+
+export type InputBytedanceSeedance26FlashImageToVideoOutputFormatEnumKey =
+  (typeof inputBytedanceSeedance26FlashImageToVideoOutputFormatEnum)[keyof typeof inputBytedanceSeedance26FlashImageToVideoOutputFormatEnum]
+
+export const inputBytedanceSeedance26FlashImageToVideoDurationEnum = {
+  auto: 'auto',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+  '7': '7',
+  '8': '8',
+  '9': '9',
+  '10': '10',
+  '11': '11',
+  '12': '12',
+  '13': '13',
+  '14': '14',
+  '15': '15',
+  '16': '16',
+  '17': '17',
+  '18': '18',
+  '19': '19',
+  '20': '20',
+  '21': '21',
+  '22': '22',
+  '23': '23',
+  '24': '24',
+  '25': '25',
+  '26': '26',
+  '27': '27',
+  '28': '28',
+  '29': '29',
+  '30': '30',
+} as const
+
+export type InputBytedanceSeedance26FlashImageToVideoDurationEnumKey =
+  (typeof inputBytedanceSeedance26FlashImageToVideoDurationEnum)[keyof typeof inputBytedanceSeedance26FlashImageToVideoDurationEnum]
+
+export const inputBytedanceSeedance26FlashImageToVideoBitrateModeEnum = {
+  standard: 'standard',
+  high: 'high',
+} as const
+
+export type InputBytedanceSeedance26FlashImageToVideoBitrateModeEnumKey =
+  (typeof inputBytedanceSeedance26FlashImageToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance26FlashImageToVideoBitrateModeEnum]
+
+export type InputBytedanceSeedance26FlashImageToVideo = {
+  /**
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description The unique user ID of the end user.
+   */
+  end_user_id?: string | null
+  /**
+   * @description The text prompt describing the desired motion and action for the video.
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   */
+  prompt?: string | null
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
+   * @default 'auto'
+   * @example auto
+   * @example H264
+   * @example H265
+   * @type string | undefined
+   */
+  codec?: InputBytedanceSeedance26FlashImageToVideoCodecEnumKey
+  /**
+   * @description The aspect ratio of the generated video. Always "auto" for image-to-video
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: 'auto'
+  /**
+   * @description The URL of the starting frame image to animate. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB.
+   * @example https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description The URL of the image to use as the last frame of the video. When provided, the generated video will transition from the starting image to this ending image. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB.
+   */
+  end_image_url?: string | null
+  /**
+   * @description Video resolution: 720p or 1080p.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBytedanceSeedance26FlashImageToVideoResolutionEnumKey
+  /**
+   * @description Output video format. 'mp4' is broadly compatible with browsers, mobile devices and media players. 'mov' targets professional post-production such as color grading, keying and compositing, but may not be supported by all players.
+   * @default 'mp4'
+   * @example mp4
+   * @example mov
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedance26FlashImageToVideoOutputFormatEnumKey
+  /**
+   * @description Duration of the video in seconds. Supports 4 to 30 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBytedanceSeedance26FlashImageToVideoDurationEnumKey
+  /**
+   * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
+   * @default 'standard'
+   * @example standard
+   * @type string | undefined
+   */
+  bitrate_mode?: InputBytedanceSeedance26FlashImageToVideoBitrateModeEnumKey
+}
+
+export type FileC1018Fef = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type OutputBytedanceSeedance26FlashImageToVideo = {
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: FileC1018Fef | null
+  /**
+   * @description The generated video file.
+   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
+   * @type object
+   */
+  video: FileC1018Fef
   /**
    * @description The seed used for generation.
    * @example 42
    * @type integer
    */
   seed: number
+}
+
+export const inputBytedanceSeedance26FlashReferenceToVideoResolutionEnum = {
+  '720p': '720p',
+  '1080p': '1080p',
+} as const
+
+export type InputBytedanceSeedance26FlashReferenceToVideoResolutionEnumKey =
+  (typeof inputBytedanceSeedance26FlashReferenceToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance26FlashReferenceToVideoResolutionEnum]
+
+export const inputBytedanceSeedance26FlashReferenceToVideoTaskEnum = {
+  auto: 'auto',
+  reference: 'reference',
+  editing: 'editing',
+  extension: 'extension',
+} as const
+
+export type InputBytedanceSeedance26FlashReferenceToVideoTaskEnumKey =
+  (typeof inputBytedanceSeedance26FlashReferenceToVideoTaskEnum)[keyof typeof inputBytedanceSeedance26FlashReferenceToVideoTaskEnum]
+
+export const inputBytedanceSeedance26FlashReferenceToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputBytedanceSeedance26FlashReferenceToVideoAspectRatioEnumKey =
+  (typeof inputBytedanceSeedance26FlashReferenceToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance26FlashReferenceToVideoAspectRatioEnum]
+
+export const inputBytedanceSeedance26FlashReferenceToVideoDurationEnum = {
+  auto: 'auto',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+  '7': '7',
+  '8': '8',
+  '9': '9',
+  '10': '10',
+  '11': '11',
+  '12': '12',
+  '13': '13',
+  '14': '14',
+  '15': '15',
+  '16': '16',
+  '17': '17',
+  '18': '18',
+  '19': '19',
+  '20': '20',
+  '21': '21',
+  '22': '22',
+  '23': '23',
+  '24': '24',
+  '25': '25',
+  '26': '26',
+  '27': '27',
+  '28': '28',
+  '29': '29',
+  '30': '30',
+} as const
+
+export type InputBytedanceSeedance26FlashReferenceToVideoDurationEnumKey =
+  (typeof inputBytedanceSeedance26FlashReferenceToVideoDurationEnum)[keyof typeof inputBytedanceSeedance26FlashReferenceToVideoDurationEnum]
+
+export const inputBytedanceSeedance26FlashReferenceToVideoBitrateModeEnum = {
+  standard: 'standard',
+  high: 'high',
+} as const
+
+export type InputBytedanceSeedance26FlashReferenceToVideoBitrateModeEnumKey =
+  (typeof inputBytedanceSeedance26FlashReferenceToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance26FlashReferenceToVideoBitrateModeEnum]
+
+export const inputBytedanceSeedance26FlashReferenceToVideoCodecEnum = {
+  auto: 'auto',
+  H264: 'H264',
+  H265: 'H265',
+} as const
+
+export type InputBytedanceSeedance26FlashReferenceToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance26FlashReferenceToVideoCodecEnum)[keyof typeof inputBytedanceSeedance26FlashReferenceToVideoCodecEnum]
+
+export const inputBytedanceSeedance26FlashReferenceToVideoOutputFormatEnum = {
+  mp4: 'mp4',
+  mov: 'mov',
+} as const
+
+export type InputBytedanceSeedance26FlashReferenceToVideoOutputFormatEnumKey =
+  (typeof inputBytedanceSeedance26FlashReferenceToVideoOutputFormatEnum)[keyof typeof inputBytedanceSeedance26FlashReferenceToVideoOutputFormatEnum]
+
+export type InputBytedanceSeedance26FlashReferenceToVideo = {
+  /**
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description The text prompt used to generate the video.
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   */
+  prompt?: string | null
+  /**
+   * @description Reference audio to guide video generation. Refer to them in the prompt as @Audio1, @Audio2, etc. Supported formats: MP3, WAV. Up to 5 files. Each file must be 1.8 to 30.2 seconds and no larger than 15 MB; combined duration must not exceed 30.2 seconds.
+   * @type array | undefined
+   */
+  audio_urls?: string[]
+  /**
+   * @description Video resolution: 720p or 1080p.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBytedanceSeedance26FlashReferenceToVideoResolutionEnumKey
+  /**
+   * @description The type of video generation task. Reference uses the supplied media as guidance. Editing modifies a reference video and automatically coerces aspect_ratio and duration to auto. Extension continues a reference video and automatically coerces aspect_ratio to auto. Auto leaves the task type unset so the model decides it from the prompt and references.
+   * @default 'reference'
+   * @type string | undefined
+   */
+  task?: InputBytedanceSeedance26FlashReferenceToVideoTaskEnumKey
+  /**
+   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBytedanceSeedance26FlashReferenceToVideoAspectRatioEnumKey
+  /**
+   * @description Duration of the video in seconds. Supports 4 to 30 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBytedanceSeedance26FlashReferenceToVideoDurationEnumKey
+  /**
+   * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
+   * @default 'standard'
+   * @example standard
+   * @type string | undefined
+   */
+  bitrate_mode?: InputBytedanceSeedance26FlashReferenceToVideoBitrateModeEnumKey
+  /**
+   * @description The unique user ID of the end user.
+   */
+  end_user_id?: string | null
+  /**
+   * @description Random seed for reproducibility. Note that results may still vary slightly even with the same seed.
+   */
+  seed?: number | null
+  /**
+   * @description Reference videos to guide video generation. Refer to them in the prompt as @Video1, @Video2, etc. Supported formats: MP4, MOV. Up to 5 videos. Each video must be 1.8 to 30.2 seconds and no larger than 200 MB; combined duration must not exceed 30.2 seconds. An extension with a single video accepts up to 120 seconds; only its last 30.2 seconds are sent to the model. Dimensions must be 300 to 6,000 pixels per side, aspect ratio 0.4 to 2.5, and frame rate 24 to 60 FPS.
+   * @type array | undefined
+   */
+  video_urls?: string[]
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
+   * @default 'auto'
+   * @example auto
+   * @example H264
+   * @example H265
+   * @type string | undefined
+   */
+  codec?: InputBytedanceSeedance26FlashReferenceToVideoCodecEnumKey
+  /**
+   * @description Output video format. 'mp4' is broadly compatible with browsers, mobile devices and media players. 'mov' targets professional post-production such as color grading, keying and compositing, but may not be supported by all players.
+   * @default 'mp4'
+   * @example mp4
+   * @example mov
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedance26FlashReferenceToVideoOutputFormatEnumKey
+  /**
+   * @description Reference images to guide video generation. Refer to them in the prompt as @Image1, @Image2, etc. Supported formats: JPG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB per image. Up to 10 images.
+   * @type array | undefined
+   */
+  image_urls?: string[]
+}
+
+export type FileC330D9A7 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type OutputBytedanceSeedance26FlashReferenceToVideo = {
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: FileC330D9A7 | null
+  /**
+   * @description The generated video file.
+   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
+   * @type object
+   */
+  video: FileC330D9A7
+  /**
+   * @description The seed used for generation.
+   * @example 42
+   * @type integer
+   */
+  seed: number
+}
+
+export const inputBytedanceSeedance26FlashTextToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputBytedanceSeedance26FlashTextToVideoAspectRatioEnumKey =
+  (typeof inputBytedanceSeedance26FlashTextToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance26FlashTextToVideoAspectRatioEnum]
+
+export const inputBytedanceSeedance26FlashTextToVideoResolutionEnum = {
+  '720p': '720p',
+  '1080p': '1080p',
+} as const
+
+export type InputBytedanceSeedance26FlashTextToVideoResolutionEnumKey =
+  (typeof inputBytedanceSeedance26FlashTextToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance26FlashTextToVideoResolutionEnum]
+
+export const inputBytedanceSeedance26FlashTextToVideoOutputFormatEnum = {
+  mp4: 'mp4',
+  mov: 'mov',
+} as const
+
+export type InputBytedanceSeedance26FlashTextToVideoOutputFormatEnumKey =
+  (typeof inputBytedanceSeedance26FlashTextToVideoOutputFormatEnum)[keyof typeof inputBytedanceSeedance26FlashTextToVideoOutputFormatEnum]
+
+export const inputBytedanceSeedance26FlashTextToVideoBitrateModeEnum = {
+  standard: 'standard',
+  high: 'high',
+} as const
+
+export type InputBytedanceSeedance26FlashTextToVideoBitrateModeEnumKey =
+  (typeof inputBytedanceSeedance26FlashTextToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance26FlashTextToVideoBitrateModeEnum]
+
+export const inputBytedanceSeedance26FlashTextToVideoDurationEnum = {
+  auto: 'auto',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+  '7': '7',
+  '8': '8',
+  '9': '9',
+  '10': '10',
+  '11': '11',
+  '12': '12',
+  '13': '13',
+  '14': '14',
+  '15': '15',
+  '16': '16',
+  '17': '17',
+  '18': '18',
+  '19': '19',
+  '20': '20',
+  '21': '21',
+  '22': '22',
+  '23': '23',
+  '24': '24',
+  '25': '25',
+  '26': '26',
+  '27': '27',
+  '28': '28',
+  '29': '29',
+  '30': '30',
+} as const
+
+export type InputBytedanceSeedance26FlashTextToVideoDurationEnumKey =
+  (typeof inputBytedanceSeedance26FlashTextToVideoDurationEnum)[keyof typeof inputBytedanceSeedance26FlashTextToVideoDurationEnum]
+
+export const inputBytedanceSeedance26FlashTextToVideoCodecEnum = {
+  auto: 'auto',
+  H264: 'H264',
+  H265: 'H265',
+} as const
+
+export type InputBytedanceSeedance26FlashTextToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance26FlashTextToVideoCodecEnum)[keyof typeof inputBytedanceSeedance26FlashTextToVideoCodecEnum]
+
+export type InputBytedanceSeedance26FlashTextToVideo = {
+  /**
+   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBytedanceSeedance26FlashTextToVideoAspectRatioEnumKey
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description Video resolution: 720p or 1080p.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBytedanceSeedance26FlashTextToVideoResolutionEnumKey
+  /**
+   * @description Output video format. 'mp4' is broadly compatible with browsers, mobile devices and media players. 'mov' targets professional post-production such as color grading, keying and compositing, but may not be supported by all players.
+   * @default 'mp4'
+   * @example mp4
+   * @example mov
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedance26FlashTextToVideoOutputFormatEnumKey
+  /**
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
+  /**
+   * @description The unique user ID of the end user.
+   */
+  end_user_id?: string | null
+  /**
+   * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
+   * @default 'standard'
+   * @example standard
+   * @type string | undefined
+   */
+  bitrate_mode?: InputBytedanceSeedance26FlashTextToVideoBitrateModeEnumKey
+  /**
+   * @description Duration of the video in seconds. Supports 4 to 30 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBytedanceSeedance26FlashTextToVideoDurationEnumKey
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
+   * @default 'auto'
+   * @example auto
+   * @example H264
+   * @example H265
+   * @type string | undefined
+   */
+  codec?: InputBytedanceSeedance26FlashTextToVideoCodecEnumKey
+  /**
+   * @description The text prompt used to generate the video
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   * @type string
+   */
+  prompt: string
+}
+
+export type File5D03F87B = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type OutputBytedanceSeedance26FlashTextToVideo = {
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: File5D03F87B | null
+  /**
+   * @description The generated video file.
+   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
+   * @type object
+   */
+  video: File5D03F87B
+  /**
+   * @description The seed used for generation.
+   * @example 42
+   * @type integer
+   */
+  seed: number
+}
+
+export const inputBytedanceSeedance26ImageToVideoCodecEnum = {
+  auto: 'auto',
+  H264: 'H264',
+  H265: 'H265',
+} as const
+
+export type InputBytedanceSeedance26ImageToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance26ImageToVideoCodecEnum)[keyof typeof inputBytedanceSeedance26ImageToVideoCodecEnum]
+
+export const inputBytedanceSeedance26ImageToVideoResolutionEnum = {
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type InputBytedanceSeedance26ImageToVideoResolutionEnumKey =
+  (typeof inputBytedanceSeedance26ImageToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance26ImageToVideoResolutionEnum]
+
+export const inputBytedanceSeedance26ImageToVideoOutputFormatEnum = {
+  mp4: 'mp4',
+  mov: 'mov',
+} as const
+
+export type InputBytedanceSeedance26ImageToVideoOutputFormatEnumKey =
+  (typeof inputBytedanceSeedance26ImageToVideoOutputFormatEnum)[keyof typeof inputBytedanceSeedance26ImageToVideoOutputFormatEnum]
+
+export const inputBytedanceSeedance26ImageToVideoDurationEnum = {
+  auto: 'auto',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+  '7': '7',
+  '8': '8',
+  '9': '9',
+  '10': '10',
+  '11': '11',
+  '12': '12',
+  '13': '13',
+  '14': '14',
+  '15': '15',
+  '16': '16',
+  '17': '17',
+  '18': '18',
+  '19': '19',
+  '20': '20',
+  '21': '21',
+  '22': '22',
+  '23': '23',
+  '24': '24',
+  '25': '25',
+  '26': '26',
+  '27': '27',
+  '28': '28',
+  '29': '29',
+  '30': '30',
+} as const
+
+export type InputBytedanceSeedance26ImageToVideoDurationEnumKey =
+  (typeof inputBytedanceSeedance26ImageToVideoDurationEnum)[keyof typeof inputBytedanceSeedance26ImageToVideoDurationEnum]
+
+export const inputBytedanceSeedance26ImageToVideoBitrateModeEnum = {
+  standard: 'standard',
+  high: 'high',
+} as const
+
+export type InputBytedanceSeedance26ImageToVideoBitrateModeEnumKey =
+  (typeof inputBytedanceSeedance26ImageToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance26ImageToVideoBitrateModeEnum]
+
+export type InputBytedanceSeedance26ImageToVideo = {
+  /**
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description The unique user ID of the end user.
+   */
+  end_user_id?: string | null
+  /**
+   * @description The text prompt describing the desired motion and action for the video.
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   */
+  prompt?: string | null
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
+   * @default 'auto'
+   * @example auto
+   * @example H264
+   * @example H265
+   * @type string | undefined
+   */
+  codec?: InputBytedanceSeedance26ImageToVideoCodecEnumKey
+  /**
+   * @description The aspect ratio of the generated video. Always "auto" for image-to-video
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: 'auto'
+  /**
+   * @description The URL of the starting frame image to animate. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB.
+   * @example https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description The URL of the image to use as the last frame of the video. When provided, the generated video will transition from the starting image to this ending image. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB.
+   */
+  end_image_url?: string | null
+  /**
+   * @description Video resolution: 720p, 1080p, or 4k.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBytedanceSeedance26ImageToVideoResolutionEnumKey
+  /**
+   * @description Output video format. 'mp4' is broadly compatible with browsers, mobile devices and media players. 'mov' targets professional post-production such as color grading, keying and compositing, but may not be supported by all players.
+   * @default 'mp4'
+   * @example mp4
+   * @example mov
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedance26ImageToVideoOutputFormatEnumKey
+  /**
+   * @description Duration of the video in seconds. Supports 4 to 30 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBytedanceSeedance26ImageToVideoDurationEnumKey
+  /**
+   * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
+   * @default 'standard'
+   * @example standard
+   * @type string | undefined
+   */
+  bitrate_mode?: InputBytedanceSeedance26ImageToVideoBitrateModeEnumKey
+}
+
+export type File0F1Ee9Bc = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+}
+
+export type OutputBytedanceSeedance26ImageToVideo = {
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: File0F1Ee9Bc | null
+  /**
+   * @description The seed used for generation.
+   * @example 42
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The generated video file.
+   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
+   * @type object
+   */
+  video: File0F1Ee9Bc
+}
+
+export const inputBytedanceSeedance26ReferenceToVideoResolutionEnum = {
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type InputBytedanceSeedance26ReferenceToVideoResolutionEnumKey =
+  (typeof inputBytedanceSeedance26ReferenceToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance26ReferenceToVideoResolutionEnum]
+
+export const inputBytedanceSeedance26ReferenceToVideoTaskEnum = {
+  auto: 'auto',
+  reference: 'reference',
+  editing: 'editing',
+  extension: 'extension',
+} as const
+
+export type InputBytedanceSeedance26ReferenceToVideoTaskEnumKey =
+  (typeof inputBytedanceSeedance26ReferenceToVideoTaskEnum)[keyof typeof inputBytedanceSeedance26ReferenceToVideoTaskEnum]
+
+export const inputBytedanceSeedance26ReferenceToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputBytedanceSeedance26ReferenceToVideoAspectRatioEnumKey =
+  (typeof inputBytedanceSeedance26ReferenceToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance26ReferenceToVideoAspectRatioEnum]
+
+export const inputBytedanceSeedance26ReferenceToVideoDurationEnum = {
+  auto: 'auto',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+  '7': '7',
+  '8': '8',
+  '9': '9',
+  '10': '10',
+  '11': '11',
+  '12': '12',
+  '13': '13',
+  '14': '14',
+  '15': '15',
+  '16': '16',
+  '17': '17',
+  '18': '18',
+  '19': '19',
+  '20': '20',
+  '21': '21',
+  '22': '22',
+  '23': '23',
+  '24': '24',
+  '25': '25',
+  '26': '26',
+  '27': '27',
+  '28': '28',
+  '29': '29',
+  '30': '30',
+} as const
+
+export type InputBytedanceSeedance26ReferenceToVideoDurationEnumKey =
+  (typeof inputBytedanceSeedance26ReferenceToVideoDurationEnum)[keyof typeof inputBytedanceSeedance26ReferenceToVideoDurationEnum]
+
+export const inputBytedanceSeedance26ReferenceToVideoBitrateModeEnum = {
+  standard: 'standard',
+  high: 'high',
+} as const
+
+export type InputBytedanceSeedance26ReferenceToVideoBitrateModeEnumKey =
+  (typeof inputBytedanceSeedance26ReferenceToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance26ReferenceToVideoBitrateModeEnum]
+
+export const inputBytedanceSeedance26ReferenceToVideoCodecEnum = {
+  auto: 'auto',
+  H264: 'H264',
+  H265: 'H265',
+} as const
+
+export type InputBytedanceSeedance26ReferenceToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance26ReferenceToVideoCodecEnum)[keyof typeof inputBytedanceSeedance26ReferenceToVideoCodecEnum]
+
+export const inputBytedanceSeedance26ReferenceToVideoOutputFormatEnum = {
+  mp4: 'mp4',
+  mov: 'mov',
+} as const
+
+export type InputBytedanceSeedance26ReferenceToVideoOutputFormatEnumKey =
+  (typeof inputBytedanceSeedance26ReferenceToVideoOutputFormatEnum)[keyof typeof inputBytedanceSeedance26ReferenceToVideoOutputFormatEnum]
+
+export type InputBytedanceSeedance26ReferenceToVideo = {
+  /**
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description The text prompt used to generate the video.
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   */
+  prompt?: string | null
+  /**
+   * @description Reference audio to guide video generation. Refer to them in the prompt as @Audio1, @Audio2, etc. Supported formats: MP3, WAV. Up to 10 files. Each file must be 1.8 to 30.2 seconds and no larger than 15 MB; combined duration must not exceed 30.2 seconds.
+   * @type array | undefined
+   */
+  audio_urls?: string[]
+  /**
+   * @description Video resolution: 720p, 1080p, or 4k.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBytedanceSeedance26ReferenceToVideoResolutionEnumKey
+  /**
+   * @description The type of video generation task. Reference uses the supplied media as guidance. Editing modifies a reference video and automatically coerces aspect_ratio and duration to auto. Extension continues a reference video and automatically coerces aspect_ratio to auto. Auto leaves the task type unset so the model decides it from the prompt and references.
+   * @default 'reference'
+   * @type string | undefined
+   */
+  task?: InputBytedanceSeedance26ReferenceToVideoTaskEnumKey
+  /**
+   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBytedanceSeedance26ReferenceToVideoAspectRatioEnumKey
+  /**
+   * @description Duration of the video in seconds. Supports 4 to 30 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBytedanceSeedance26ReferenceToVideoDurationEnumKey
+  /**
+   * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
+   * @default 'standard'
+   * @example standard
+   * @type string | undefined
+   */
+  bitrate_mode?: InputBytedanceSeedance26ReferenceToVideoBitrateModeEnumKey
+  /**
+   * @description The unique user ID of the end user.
+   */
+  end_user_id?: string | null
+  /**
+   * @description Random seed for reproducibility. Note that results may still vary slightly even with the same seed.
+   */
+  seed?: number | null
+  /**
+   * @description Reference videos to guide video generation. Refer to them in the prompt as @Video1, @Video2, etc. Supported formats: MP4, MOV. Up to 10 videos. Each video must be 1.8 to 30.2 seconds and no larger than 200 MB; combined duration must not exceed 30.2 seconds. An extension with a single video accepts up to 120 seconds; only its last 30.2 seconds are sent to the model. Dimensions must be 300 to 6,000 pixels per side, aspect ratio 0.4 to 2.5, and frame rate 24 to 60 FPS.
+   * @type array | undefined
+   */
+  video_urls?: string[]
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
+   * @default 'auto'
+   * @example auto
+   * @example H264
+   * @example H265
+   * @type string | undefined
+   */
+  codec?: InputBytedanceSeedance26ReferenceToVideoCodecEnumKey
+  /**
+   * @description Output video format. 'mp4' is broadly compatible with browsers, mobile devices and media players. 'mov' targets professional post-production such as color grading, keying and compositing, but may not be supported by all players.
+   * @default 'mp4'
+   * @example mp4
+   * @example mov
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedance26ReferenceToVideoOutputFormatEnumKey
+  /**
+   * @description Reference images to guide video generation. Refer to them in the prompt as @Image1, @Image2, etc. Supported formats: JPG, PNG, WebP, BMP, TIFF, GIF. Max 30 MB per image. Up to 30 images. Total files across all modalities must not exceed 50.
+   * @example ["https://v3b.fal.media/files/b/0a8eba37/Cqg-4Uwzyz4DELfceT1CF_a17e588773ec45b1a9e6f100a787b80b.jpg"]
+   * @type array | undefined
+   */
+  image_urls?: string[]
+}
+
+export type File237Fa86C = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+}
+
+export type OutputBytedanceSeedance26ReferenceToVideo = {
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: File237Fa86C | null
+  /**
+   * @description The seed used for generation.
+   * @example 42
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The generated video file.
+   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
+   * @type object
+   */
+  video: File237Fa86C
+}
+
+export const inputBytedanceSeedance26TextToVideoResolutionEnum = {
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type InputBytedanceSeedance26TextToVideoResolutionEnumKey =
+  (typeof inputBytedanceSeedance26TextToVideoResolutionEnum)[keyof typeof inputBytedanceSeedance26TextToVideoResolutionEnum]
+
+export const inputBytedanceSeedance26TextToVideoBitrateModeEnum = {
+  standard: 'standard',
+  high: 'high',
+} as const
+
+export type InputBytedanceSeedance26TextToVideoBitrateModeEnumKey =
+  (typeof inputBytedanceSeedance26TextToVideoBitrateModeEnum)[keyof typeof inputBytedanceSeedance26TextToVideoBitrateModeEnum]
+
+export const inputBytedanceSeedance26TextToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputBytedanceSeedance26TextToVideoAspectRatioEnumKey =
+  (typeof inputBytedanceSeedance26TextToVideoAspectRatioEnum)[keyof typeof inputBytedanceSeedance26TextToVideoAspectRatioEnum]
+
+export const inputBytedanceSeedance26TextToVideoCodecEnum = {
+  auto: 'auto',
+  H264: 'H264',
+  H265: 'H265',
+} as const
+
+export type InputBytedanceSeedance26TextToVideoCodecEnumKey =
+  (typeof inputBytedanceSeedance26TextToVideoCodecEnum)[keyof typeof inputBytedanceSeedance26TextToVideoCodecEnum]
+
+export const inputBytedanceSeedance26TextToVideoOutputFormatEnum = {
+  mp4: 'mp4',
+  mov: 'mov',
+} as const
+
+export type InputBytedanceSeedance26TextToVideoOutputFormatEnumKey =
+  (typeof inputBytedanceSeedance26TextToVideoOutputFormatEnum)[keyof typeof inputBytedanceSeedance26TextToVideoOutputFormatEnum]
+
+export const inputBytedanceSeedance26TextToVideoDurationEnum = {
+  auto: 'auto',
+  '4': '4',
+  '5': '5',
+  '6': '6',
+  '7': '7',
+  '8': '8',
+  '9': '9',
+  '10': '10',
+  '11': '11',
+  '12': '12',
+  '13': '13',
+  '14': '14',
+  '15': '15',
+  '16': '16',
+  '17': '17',
+  '18': '18',
+  '19': '19',
+  '20': '20',
+  '21': '21',
+  '22': '22',
+  '23': '23',
+  '24': '24',
+  '25': '25',
+  '26': '26',
+  '27': '27',
+  '28': '28',
+  '29': '29',
+  '30': '30',
+} as const
+
+export type InputBytedanceSeedance26TextToVideoDurationEnumKey =
+  (typeof inputBytedanceSeedance26TextToVideoDurationEnum)[keyof typeof inputBytedanceSeedance26TextToVideoDurationEnum]
+
+export type InputBytedanceSeedance26TextToVideo = {
+  /**
+   * @description Whether to generate synchronized audio for the video, including sound effects, ambient sounds, and lip-synced speech. The cost of video generation is the same regardless of whether audio is generated or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description Video resolution: 720p, 1080p, or 4k.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputBytedanceSeedance26TextToVideoResolutionEnumKey
+  /**
+   * @description If true, also return the last frame of the generated video as an image.
+   * @default false
+   * @type boolean | undefined
+   */
+  return_last_frame?: boolean
+  /**
+   * @description Output bitrate mode. 'high' requests a higher-quality, larger-file encode from the model; 'standard' uses the default bitrate.
+   * @default 'standard'
+   * @example standard
+   * @type string | undefined
+   */
+  bitrate_mode?: InputBytedanceSeedance26TextToVideoBitrateModeEnumKey
+  /**
+   * @description The aspect ratio of the generated video. Use 16:9 for landscape, 9:16 for portrait/vertical, 1:1 for square, 21:9 for ultrawide cinematic, or auto to let the model decide.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputBytedanceSeedance26TextToVideoAspectRatioEnumKey
+  /**
+   * @description The text prompt used to generate the video
+   * @example An octopus finds a football in the ocean and excitedly calls its octopus friends to come and play. Cut scene to an octopus football game under the sea.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description 'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.
+   * @default 'auto'
+   * @example auto
+   * @example H264
+   * @example H265
+   * @type string | undefined
+   */
+  codec?: InputBytedanceSeedance26TextToVideoCodecEnumKey
+  /**
+   * @description The unique user ID of the end user.
+   */
+  end_user_id?: string | null
+  /**
+   * @description Output video format. 'mp4' is broadly compatible with browsers, mobile devices and media players. 'mov' targets professional post-production such as color grading, keying and compositing, but may not be supported by all players.
+   * @default 'mp4'
+   * @example mp4
+   * @example mov
+   * @type string | undefined
+   */
+  output_format?: InputBytedanceSeedance26TextToVideoOutputFormatEnumKey
+  /**
+   * @description Duration of the video in seconds. Supports 4 to 30 seconds, or auto to let the model decide based on the prompt.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  duration?: InputBytedanceSeedance26TextToVideoDurationEnumKey
+}
+
+export type FileD19649B2 = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+}
+
+export type OutputBytedanceSeedance26TextToVideo = {
+  /**
+   * @description The last frame of the generated video, when return_last_frame is true.
+   */
+  last_frame?: FileD19649B2 | null
+  /**
+   * @description The seed used for generation.
+   * @example 42
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The generated video file.
+   * @example {"url":"https://storage.googleapis.com/falserverless/example_outputs/bytedance/seedance_2/output.mp4"}
+   * @type object
+   */
+  video: FileD19649B2
 }
 
 /**
@@ -8571,6 +13977,77 @@ export type InputDecartLucy2VtonRealtime = {
 
 export type OutputDecartLucy2VtonRealtime = {
   [key: string]: unknown
+}
+
+export const inputDescriptLipsyncV25SyncModeEnum = {
+  cut_off: 'cut_off',
+  loop: 'loop',
+  bounce: 'bounce',
+  silence: 'silence',
+  remap: 'remap',
+} as const
+
+export type InputDescriptLipsyncV25SyncModeEnumKey =
+  (typeof inputDescriptLipsyncV25SyncModeEnum)[keyof typeof inputDescriptLipsyncV25SyncModeEnum]
+
+export type InputDescriptLipsyncV25 = {
+  /**
+   * @description What to do when the video and the audio differ in length. `cut_off`: the output is the shorter of the two. `loop`: the output is the audio's length; a shorter video restarts from its first frame until the audio ends, a longer video is cut. `bounce`: as `loop`, but a shorter video plays forward, then backward, and repeats, so it has no jump where it restarts. `silence`: the output is the longer of the two; a shorter video bounces as in `bounce`, shorter audio is padded with silence and the mouth rests. `remap`: the output is the audio's length; the video is slowed down or sped up to fit it by repeating or dropping frames, from 0.5x to 2x speed, and a request outside that range is rejected; the whole video is read, so it must also run no longer than 600 s. The audio is never looped or changed in speed. The output, which is what is billed, must run from 0.54 s to 600 s in every mode.
+   * @default 'silence'
+   * @example loop
+   * @type string | undefined
+   */
+  sync_mode?: InputDescriptLipsyncV25SyncModeEnumKey
+  /**
+   * @description URL of the video to lip-sync, up to 2 GiB. It needs one visible face that the tracker can follow, with a face crop of at least 64 px. `sync_mode` sets the output length, which must run from 0.54 s to 600 s; a longer request is rejected, not cut. Inputs that fail these checks return 422 and are not billed.
+   * @example https://v3.fal.media/files/<sample>/face.mp4
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description URL of the speech the lips should follow: an audio file, or a video file whose first audio track is used, up to 2 GiB. It replaces the video's audio; `sync_mode` says how a length mismatch is handled.
+   * @example https://v3.fal.media/files/<sample>/speech.wav
+   * @type string
+   */
+  audio_url: string
+}
+
+export type File897Ff1Cc = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputDescriptLipsyncV25 = {
+  /**
+   * @description Length of the output in seconds, which is the billed quantity.
+   * @example 32
+   * @type number
+   */
+  duration_seconds: number
+  /**
+   * @description The lip-synced video: MP4 (H.264, AAC audio) at 24 fps, at the source frame size (an odd side comes back 1 px larger), with the source's color tags.
+   * @example {"url":"https://v3.fal.media/files/<sample>/out.mp4","content_type":"video/mp4","file_name":"out.mp4","file_size":9876543}
+   * @type object
+   */
+  video: File897Ff1Cc
 }
 
 export const inputFalAiAiAvatarMultiAccelerationEnum = {
@@ -9963,6 +15440,36 @@ export type OutputFalAiBirefnetV2Video = {
   video: VideoFile2Ddcb6Aa
 }
 
+export const inputFalAiBytedanceUpscalerUpscaleVideoTargetResolutionEnum = {
+  '1080p': '1080p',
+  '2k': '2k',
+  '4k': '4k',
+  '6k': '6k',
+  '8k': '8k',
+} as const
+
+export type InputFalAiBytedanceUpscalerUpscaleVideoTargetResolutionEnumKey =
+  (typeof inputFalAiBytedanceUpscalerUpscaleVideoTargetResolutionEnum)[keyof typeof inputFalAiBytedanceUpscalerUpscaleVideoTargetResolutionEnum]
+
+export const inputFalAiBytedanceUpscalerUpscaleVideoVideoOutputType = {
+  h264_mp4: 'h264_mp4',
+  h265_mp4: 'h265_mp4',
+  h265_mov: 'h265_mov',
+  prores_mov: 'prores_mov',
+} as const
+
+export type InputFalAiBytedanceUpscalerUpscaleVideoVideoOutputTypeKey =
+  (typeof inputFalAiBytedanceUpscalerUpscaleVideoVideoOutputType)[keyof typeof inputFalAiBytedanceUpscalerUpscaleVideoVideoOutputType]
+
+export const inputFalAiBytedanceUpscalerUpscaleVideoBitDepthEnum = {
+  '8': 8,
+  '10': 10,
+  '12': 12,
+} as const
+
+export type InputFalAiBytedanceUpscalerUpscaleVideoBitDepthEnumKey =
+  (typeof inputFalAiBytedanceUpscalerUpscaleVideoBitDepthEnum)[keyof typeof inputFalAiBytedanceUpscalerUpscaleVideoBitDepthEnum]
+
 export const inputFalAiBytedanceUpscalerUpscaleVideoFidelityEnum = {
   high: 'high',
   medium: 'medium',
@@ -9970,6 +15477,15 @@ export const inputFalAiBytedanceUpscalerUpscaleVideoFidelityEnum = {
 
 export type InputFalAiBytedanceUpscalerUpscaleVideoFidelityEnumKey =
   (typeof inputFalAiBytedanceUpscalerUpscaleVideoFidelityEnum)[keyof typeof inputFalAiBytedanceUpscalerUpscaleVideoFidelityEnum]
+
+export const inputFalAiBytedanceUpscalerUpscaleVideoEnhancementTierEnum = {
+  fast: 'fast',
+  standard: 'standard',
+  pro: 'pro',
+} as const
+
+export type InputFalAiBytedanceUpscalerUpscaleVideoEnhancementTierEnumKey =
+  (typeof inputFalAiBytedanceUpscalerUpscaleVideoEnhancementTierEnum)[keyof typeof inputFalAiBytedanceUpscalerUpscaleVideoEnhancementTierEnum]
 
 export const inputFalAiBytedanceUpscalerUpscaleVideoEnhancementPresetEnum = {
   general: 'general',
@@ -9982,52 +15498,33 @@ export const inputFalAiBytedanceUpscalerUpscaleVideoEnhancementPresetEnum = {
 export type InputFalAiBytedanceUpscalerUpscaleVideoEnhancementPresetEnumKey =
   (typeof inputFalAiBytedanceUpscalerUpscaleVideoEnhancementPresetEnum)[keyof typeof inputFalAiBytedanceUpscalerUpscaleVideoEnhancementPresetEnum]
 
-export const inputFalAiBytedanceUpscalerUpscaleVideoTargetResolutionEnum = {
-  '1080p': '1080p',
-  '2k': '2k',
-  '4k': '4k',
-  '6k': '6k',
-  '8k': '8k',
-} as const
-
-export type InputFalAiBytedanceUpscalerUpscaleVideoTargetResolutionEnumKey =
-  (typeof inputFalAiBytedanceUpscalerUpscaleVideoTargetResolutionEnum)[keyof typeof inputFalAiBytedanceUpscalerUpscaleVideoTargetResolutionEnum]
-
-export const inputFalAiBytedanceUpscalerUpscaleVideoBitDepthEnum = {
-  '8': 8,
-  '10': 10,
-  '12': 12,
-} as const
-
-export type InputFalAiBytedanceUpscalerUpscaleVideoBitDepthEnumKey =
-  (typeof inputFalAiBytedanceUpscalerUpscaleVideoBitDepthEnum)[keyof typeof inputFalAiBytedanceUpscalerUpscaleVideoBitDepthEnum]
-
-export const inputFalAiBytedanceUpscalerUpscaleVideoEnhancementTierEnum = {
-  fast: 'fast',
-  standard: 'standard',
-  pro: 'pro',
-} as const
-
-export type InputFalAiBytedanceUpscalerUpscaleVideoEnhancementTierEnumKey =
-  (typeof inputFalAiBytedanceUpscalerUpscaleVideoEnhancementTierEnum)[keyof typeof inputFalAiBytedanceUpscalerUpscaleVideoEnhancementTierEnum]
-
 export type InputFalAiBytedanceUpscalerUpscaleVideo = {
+  /**
+   * @description The target resolution of the video to upscale.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  target_resolution?: InputFalAiBytedanceUpscalerUpscaleVideoTargetResolutionEnumKey
+  /**
+   * @description The scaling ratio for the output video resolution. When set, overrides target_resolution and scales the input resolution by this factor (e.g., 2.0 doubles the resolution). Range: 1.1 to 10.0. Please note that this is valid only up to 4k resolution, and trying to scale beyond 4k will result in an error. (4k is defined as having atotal pixel count of 3840x2160).
+   */
+  scale_ratio?: number | null
+  /**
+   * @description The codec and container of the output video, as `<codec>_<container>`. Requires the Pro enhancement tier. Supported per `bit_depth`: 8-bit: h264_mp4, h265_mp4 or h265_mov; 10-bit: h265_mp4, h265_mov or prores_mov; 12-bit: h265_mp4 or h265_mov. When unset, 8-bit outputs h264_mp4 and 10/12-bit output h265_mp4.
+   */
+  video_output_type?: InputFalAiBytedanceUpscalerUpscaleVideoVideoOutputTypeKey | null
+  /**
+   * @description The color bit depth of the output video. 10-bit and 12-bit output require the Pro enhancement tier.
+   * @default 8
+   * @type number | undefined
+   */
+  bit_depth?: InputFalAiBytedanceUpscalerUpscaleVideoBitDepthEnumKey
   /**
    * @description The enhancement intensity. 'high' applies mild enhancement while keeping visual texture close to the source video. 'medium' provides a balanced image quality enhancement.
    * @default 'high'
    * @type string | undefined
    */
   fidelity?: InputFalAiBytedanceUpscalerUpscaleVideoFidelityEnumKey
-  /**
-   * @description The enhancement preset optimized for specific video scenarios. 'general' is a general-purpose template, 'ugc' targets user-generated short videos, 'short_series' is for short dramas, 'aigc' is for AI-generated content, and 'old_film' is for classic film restoration.
-   * @default 'general'
-   * @type string | undefined
-   */
-  enhancement_preset?: InputFalAiBytedanceUpscalerUpscaleVideoEnhancementPresetEnumKey
-  /**
-   * @description The scaling ratio for the output video resolution. When set, overrides target_resolution and scales the input resolution by this factor (e.g., 2.0 doubles the resolution). Range: 1.1 to 10.0. Please note that this is valid only up to 4k resolution, and trying to scale beyond 4k will result in an error. (4k is defined as having atotal pixel count of 3840x2160).
-   */
-  scale_ratio?: number | null
   /**
    * @description The target frame rate of the enhanced video in frames per second.
    * @minimum 24
@@ -10037,17 +15534,15 @@ export type InputFalAiBytedanceUpscalerUpscaleVideo = {
    */
   target_fps?: number
   /**
-   * @description The target resolution of the video to upscale.
-   * @default '1080p'
-   * @type string | undefined
+   * @description The target bitrate of the output video in Kbps. The actual bitrate lands between 0.8x and 1.5x of the target. Not supported with PRORES output. When unset, the bitrate is chosen automatically.
    */
-  target_resolution?: InputFalAiBytedanceUpscalerUpscaleVideoTargetResolutionEnumKey
+  video_bitrate_kbps?: number | null
   /**
-   * @description The color bit depth of the output video. 10-bit and 12-bit output require the Pro enhancement tier.
-   * @default 8
-   * @type number | undefined
+   * @description The URL of the video to upscale.
+   * @example https://storage.googleapis.com/falserverless/example_inputs/bytedance_video_upscaler_input.mp4
+   * @type string
    */
-  bit_depth?: InputFalAiBytedanceUpscalerUpscaleVideoBitDepthEnumKey
+  video_url: string
   /**
    * @description The enhancement quality tier. 'fast' provides essential upscaling with good speed, 'standard' uses adaptive algorithms for better visual texture, 'pro' uses large-model restoration for cinematic quality (longer processing time), and 10 times the cost of `standard` and `fast`.
    * @default 'standard'
@@ -10055,11 +15550,11 @@ export type InputFalAiBytedanceUpscalerUpscaleVideo = {
    */
   enhancement_tier?: InputFalAiBytedanceUpscalerUpscaleVideoEnhancementTierEnumKey
   /**
-   * @description The URL of the video to upscale.
-   * @example https://storage.googleapis.com/falserverless/example_inputs/bytedance_video_upscaler_input.mp4
-   * @type string
+   * @description The enhancement preset optimized for specific video scenarios. 'general' is a general-purpose template, 'ugc' targets user-generated short videos, 'short_series' is for short dramas, 'aigc' is for AI-generated content, and 'old_film' is for classic film restoration.
+   * @default 'general'
+   * @type string | undefined
    */
-  video_url: string
+  enhancement_preset?: InputFalAiBytedanceUpscalerUpscaleVideoEnhancementPresetEnumKey
 }
 
 export type FileBcd886E5 = {
@@ -14201,6 +19696,15 @@ export type OutputFalAiFfmpegApiImagesToVideo = {
   video: File463D1Fc5
 }
 
+export const inputFalAiFfmpegApiMergeAudioVideoVideoFillEnum = {
+  none: 'none',
+  freeze: 'freeze',
+  loop: 'loop',
+} as const
+
+export type InputFalAiFfmpegApiMergeAudioVideoVideoFillEnumKey =
+  (typeof inputFalAiFfmpegApiMergeAudioVideoVideoFillEnum)[keyof typeof inputFalAiFfmpegApiMergeAudioVideoVideoFillEnum]
+
 export type InputFalAiFfmpegApiMergeAudioVideo = {
   /**
    * @description Offset in seconds for when the audio should start relative to the video
@@ -14209,6 +19713,12 @@ export type InputFalAiFfmpegApiMergeAudioVideo = {
    * @type number | undefined
    */
   start_offset?: number
+  /**
+   * @description How to extend the video when the audio (plus start_offset) is longer. 'none' ends the output with the shorter of the two; 'freeze' holds the last frame and 'loop' repeats the video until the audio ends. A video longer than the audio is always cut to the audio length.
+   * @default 'none'
+   * @type string | undefined
+   */
+  video_fill?: InputFalAiFfmpegApiMergeAudioVideoVideoFillEnumKey
   /**
    * @description URL of the audio file to use as the audio track
    * @example https://storage.googleapis.com/falserverless/example_inputs/ffmpeg-audio.wav
@@ -14363,31 +19873,31 @@ export type InputFalAiFilmVideoVideoQualityEnumKey =
 
 export type InputFalAiFilmVideo = {
   /**
-   * @description If True, the function will use the calculated FPS of the input video multiplied by the number of frames to determine the output FPS. If False, the passed FPS will be used.
-   * @default true
-   * @type boolean | undefined
-   */
-  use_calculated_fps?: boolean
-  /**
    * @description If True, the final frame will be looped back to the first frame to create a seamless loop. If False, the final frame will not loop back.
    * @default false
    * @type boolean | undefined
    */
   loop?: boolean
   /**
-   * @description The URL of the video to use for interpolation.
+   * @description The number of frames to generate between the input video frames.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
+   */
+  num_frames?: number
+  /**
+   * @description If True, the function will use the calculated FPS of the input video multiplied by the number of frames to determine the output FPS. If False, the passed FPS will be used.
+   * @default true
+   * @type boolean | undefined
+   */
+  use_calculated_fps?: boolean
+  /**
+   * @description The URL of the video to use for interpolation. Each frame may be up to 5120x2160 (5K2K ultrawide) in either orientation.
    * @example https://storage.googleapis.com/falserverless/example_inputs/interpolation-video-input.mp4
    * @type string
    */
   video_url: string
-  /**
-   * @description Frames per second for the output video. Only applicable if use_calculated_fps is False.
-   * @minimum 1
-   * @maximum 60
-   * @default 8
-   * @type integer | undefined
-   */
-  fps?: number
   /**
    * @description The write mode of the output video. Only applicable if output_type is 'video'.
    * @default 'balanced'
@@ -14402,11 +19912,13 @@ export type InputFalAiFilmVideo = {
    */
   use_scene_detection?: boolean
   /**
-   * @description Authorized callers may set false to request relaxed screening.
-   * @default true
-   * @type boolean | undefined
+   * @description Frames per second for the output video. Only applicable if use_calculated_fps is False.
+   * @minimum 1
+   * @maximum 60
+   * @default 8
+   * @type integer | undefined
    */
-  enable_safety_checker?: boolean
+  fps?: number
   /**
    * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
    * @default false
@@ -14421,13 +19933,11 @@ export type InputFalAiFilmVideo = {
    */
   video_quality?: InputFalAiFilmVideoVideoQualityEnumKey
   /**
-   * @description The number of frames to generate between the input video frames.
-   * @minimum 1
-   * @maximum 4
-   * @default 1
-   * @type integer | undefined
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
    */
-  num_frames?: number
+  enable_safety_checker?: boolean
 }
 
 export type VideoFile19342Ad8 = {
@@ -17790,6 +23300,14 @@ export type OutputFalAiHeygenAvatar5DigitalTwin = {
   caption_file?: File0C0Cd283 | null
 }
 
+export const inputFalAiHeygenV2TranslatePrecisionSrtRole = {
+  input: 'input',
+  output: 'output',
+} as const
+
+export type InputFalAiHeygenV2TranslatePrecisionSrtRoleKey =
+  (typeof inputFalAiHeygenV2TranslatePrecisionSrtRole)[keyof typeof inputFalAiHeygenV2TranslatePrecisionSrtRole]
+
 export const inputFalAiHeygenV2TranslatePrecisionOutputLanguageEnum = {
   English: 'English',
   Spanish: 'Spanish',
@@ -17979,29 +23497,16 @@ export const inputFalAiHeygenV2TranslatePrecisionOutputLanguageEnum = {
 export type InputFalAiHeygenV2TranslatePrecisionOutputLanguageEnumKey =
   (typeof inputFalAiHeygenV2TranslatePrecisionOutputLanguageEnum)[keyof typeof inputFalAiHeygenV2TranslatePrecisionOutputLanguageEnum]
 
-export const inputFalAiHeygenV2TranslatePrecisionSrtRole = {
-  input: 'input',
-  output: 'output',
-} as const
-
-export type InputFalAiHeygenV2TranslatePrecisionSrtRoleKey =
-  (typeof inputFalAiHeygenV2TranslatePrecisionSrtRole)[keyof typeof inputFalAiHeygenV2TranslatePrecisionSrtRole]
-
 /**
  * @description Base request for video translation without a mode field (mode is determined by the endpoint).
  * @type object
  */
 export type InputFalAiHeygenV2TranslatePrecision = {
   /**
-   * @description URL of the video to translate. Maximum length is 8 minutes.
-   * @example https://v3b.fal.media/files/b/0a9004c7/FM7Q5tK2b59x66Bl8HC0Z_vt-lang-en.mp4
-   * @type string
+   * @description Translate only the audio, ignore the faces and only translate the voice track
+   * @default false
    */
-  video_url: string
-  /**
-   * @description Number of speakers in the video
-   */
-  speaker_num?: number | null
+  translate_audio_only?: boolean | null
   /**
    * @description Generate an SRT caption file alongside the translated video.
    * @default false
@@ -18009,33 +23514,38 @@ export type InputFalAiHeygenV2TranslatePrecision = {
    */
   enable_caption?: boolean
   /**
+   * @description HeyGen brand glossary ID for custom term translations.
+   */
+  brand_glossary_id?: string | null
+  /**
+   * @description Whether the custom SRT applies to the source or translated video.
+   */
+  srt_role?: InputFalAiHeygenV2TranslatePrecisionSrtRoleKey | null
+  /**
+   * @description Enable dynamic duration to enhance conversational fluidity between languages with different speaking rates
+   * @default true
+   */
+  enable_dynamic_duration?: boolean | null
+  /**
+   * @description URL of the video to translate. Maximum length is 8 minutes, measured from the video stream; the frame rate must be 120 fps or lower.
+   * @example https://v3b.fal.media/files/b/0a9004c7/FM7Q5tK2b59x66Bl8HC0Z_vt-lang-en.mp4
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Optional URL of a custom SRT subtitle file.
+   */
+  srt_url?: string | null
+  /**
    * @description The target language to translate the video into
    * @example Spanish
    * @type string
    */
   output_language: InputFalAiHeygenV2TranslatePrecisionOutputLanguageEnumKey
   /**
-   * @description Translate only the audio, ignore the faces and only translate the voice track
-   * @default false
+   * @description Number of speakers in the video
    */
-  translate_audio_only?: boolean | null
-  /**
-   * @description Optional URL of a custom SRT subtitle file.
-   */
-  srt_url?: string | null
-  /**
-   * @description Whether the custom SRT applies to the source or translated video.
-   */
-  srt_role?: InputFalAiHeygenV2TranslatePrecisionSrtRoleKey | null
-  /**
-   * @description HeyGen brand glossary ID for custom term translations.
-   */
-  brand_glossary_id?: string | null
-  /**
-   * @description Enable dynamic duration to enhance conversational fluidity between languages with different speaking rates
-   * @default true
-   */
-  enable_dynamic_duration?: boolean | null
+  speaker_num?: number | null
 }
 
 export type File3Cf4B451 = {
@@ -18073,6 +23583,14 @@ export type OutputFalAiHeygenV2TranslatePrecision = {
    */
   caption_file?: File3Cf4B451 | null
 }
+
+export const inputFalAiHeygenV2TranslateSpeedSrtRole = {
+  input: 'input',
+  output: 'output',
+} as const
+
+export type InputFalAiHeygenV2TranslateSpeedSrtRoleKey =
+  (typeof inputFalAiHeygenV2TranslateSpeedSrtRole)[keyof typeof inputFalAiHeygenV2TranslateSpeedSrtRole]
 
 export const inputFalAiHeygenV2TranslateSpeedOutputLanguageEnum = {
   English: 'English',
@@ -18263,29 +23781,16 @@ export const inputFalAiHeygenV2TranslateSpeedOutputLanguageEnum = {
 export type InputFalAiHeygenV2TranslateSpeedOutputLanguageEnumKey =
   (typeof inputFalAiHeygenV2TranslateSpeedOutputLanguageEnum)[keyof typeof inputFalAiHeygenV2TranslateSpeedOutputLanguageEnum]
 
-export const inputFalAiHeygenV2TranslateSpeedSrtRole = {
-  input: 'input',
-  output: 'output',
-} as const
-
-export type InputFalAiHeygenV2TranslateSpeedSrtRoleKey =
-  (typeof inputFalAiHeygenV2TranslateSpeedSrtRole)[keyof typeof inputFalAiHeygenV2TranslateSpeedSrtRole]
-
 /**
  * @description Base request for video translation without a mode field (mode is determined by the endpoint).
  * @type object
  */
 export type InputFalAiHeygenV2TranslateSpeed = {
   /**
-   * @description URL of the video to translate. Maximum length is 8 minutes.
-   * @example https://v3b.fal.media/files/b/0a9004c7/FM7Q5tK2b59x66Bl8HC0Z_vt-lang-en.mp4
-   * @type string
+   * @description Translate only the audio, ignore the faces and only translate the voice track
+   * @default false
    */
-  video_url: string
-  /**
-   * @description Number of speakers in the video
-   */
-  speaker_num?: number | null
+  translate_audio_only?: boolean | null
   /**
    * @description Generate an SRT caption file alongside the translated video.
    * @default false
@@ -18293,33 +23798,38 @@ export type InputFalAiHeygenV2TranslateSpeed = {
    */
   enable_caption?: boolean
   /**
+   * @description HeyGen brand glossary ID for custom term translations.
+   */
+  brand_glossary_id?: string | null
+  /**
+   * @description Whether the custom SRT applies to the source or translated video.
+   */
+  srt_role?: InputFalAiHeygenV2TranslateSpeedSrtRoleKey | null
+  /**
+   * @description Enable dynamic duration to enhance conversational fluidity between languages with different speaking rates
+   * @default true
+   */
+  enable_dynamic_duration?: boolean | null
+  /**
+   * @description URL of the video to translate. Maximum length is 8 minutes, measured from the video stream; the frame rate must be 120 fps or lower.
+   * @example https://v3b.fal.media/files/b/0a9004c7/FM7Q5tK2b59x66Bl8HC0Z_vt-lang-en.mp4
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Optional URL of a custom SRT subtitle file.
+   */
+  srt_url?: string | null
+  /**
    * @description The target language to translate the video into
    * @example Spanish
    * @type string
    */
   output_language: InputFalAiHeygenV2TranslateSpeedOutputLanguageEnumKey
   /**
-   * @description Translate only the audio, ignore the faces and only translate the voice track
-   * @default false
+   * @description Number of speakers in the video
    */
-  translate_audio_only?: boolean | null
-  /**
-   * @description Optional URL of a custom SRT subtitle file.
-   */
-  srt_url?: string | null
-  /**
-   * @description Whether the custom SRT applies to the source or translated video.
-   */
-  srt_role?: InputFalAiHeygenV2TranslateSpeedSrtRoleKey | null
-  /**
-   * @description HeyGen brand glossary ID for custom term translations.
-   */
-  brand_glossary_id?: string | null
-  /**
-   * @description Enable dynamic duration to enhance conversational fluidity between languages with different speaking rates
-   * @default true
-   */
-  enable_dynamic_duration?: boolean | null
+  speaker_num?: number | null
 }
 
 export type File239Fbb9E = {
@@ -19822,27 +25332,11 @@ export type OutputFalAiHeygenV3FillerWordRemoval = {
  */
 export type InputFalAiHeygenV3LipsyncPrecision = {
   /**
-   * @description Enhance the replacement audio quality.
-   * @default false
-   * @type boolean | undefined
-   */
-  enable_speech_enhancement?: boolean
-  /**
-   * @description End time in seconds for partial lipsync.
-   */
-  end_time?: number | null
-  /**
    * @description Remove background music from the source video.
    * @default false
    * @type boolean | undefined
    */
   disable_music_track?: boolean
-  /**
-   * @description Generate captions in the output video.
-   * @default false
-   * @type boolean | undefined
-   */
-  enable_caption?: boolean
   /**
    * @description URL of the replacement audio file.
    * @example https://v3b.fal.media/files/b/example/new_audio.mp3
@@ -19850,25 +25344,41 @@ export type InputFalAiHeygenV3LipsyncPrecision = {
    */
   audio_url: string
   /**
-   * @description Start time in seconds for partial lipsync.
-   */
-  start_time?: number | null
-  /**
    * @description Optional title for the lipsync job.
    */
   title?: string | null
   /**
-   * @description URL of the source video to lip-sync.
-   * @example https://v3b.fal.media/files/b/0a9004c7/FM7Q5tK2b59x66Bl8HC0Z_vt-lang-en.mp4
-   * @type string
+   * @description Generate captions in the output video.
+   * @default false
+   * @type boolean | undefined
    */
-  video_url: string
+  enable_caption?: boolean
+  /**
+   * @description Start time in seconds for partial lipsync.
+   */
+  start_time?: number | null
   /**
    * @description Allow duration adjustment to match the new audio.
    * @default true
    * @type boolean | undefined
    */
   enable_dynamic_duration?: boolean
+  /**
+   * @description Enhance the replacement audio quality.
+   * @default false
+   * @type boolean | undefined
+   */
+  enable_speech_enhancement?: boolean
+  /**
+   * @description URL of the source video to lip-sync. The frame rate must be 120 fps or lower.
+   * @example https://v3b.fal.media/files/b/0a9004c7/FM7Q5tK2b59x66Bl8HC0Z_vt-lang-en.mp4
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description End time in seconds for partial lipsync.
+   */
+  end_time?: number | null
 }
 
 export type FileF5Ea6A32 = {
@@ -19917,27 +25427,11 @@ export type OutputFalAiHeygenV3LipsyncPrecision = {
  */
 export type InputFalAiHeygenV3LipsyncSpeed = {
   /**
-   * @description Enhance the replacement audio quality.
-   * @default false
-   * @type boolean | undefined
-   */
-  enable_speech_enhancement?: boolean
-  /**
-   * @description End time in seconds for partial lipsync.
-   */
-  end_time?: number | null
-  /**
    * @description Remove background music from the source video.
    * @default false
    * @type boolean | undefined
    */
   disable_music_track?: boolean
-  /**
-   * @description Generate captions in the output video.
-   * @default false
-   * @type boolean | undefined
-   */
-  enable_caption?: boolean
   /**
    * @description URL of the replacement audio file.
    * @example https://v3b.fal.media/files/b/example/new_audio.mp3
@@ -19945,25 +25439,41 @@ export type InputFalAiHeygenV3LipsyncSpeed = {
    */
   audio_url: string
   /**
-   * @description Start time in seconds for partial lipsync.
-   */
-  start_time?: number | null
-  /**
    * @description Optional title for the lipsync job.
    */
   title?: string | null
   /**
-   * @description URL of the source video to lip-sync.
-   * @example https://v3b.fal.media/files/b/0a9004c7/FM7Q5tK2b59x66Bl8HC0Z_vt-lang-en.mp4
-   * @type string
+   * @description Generate captions in the output video.
+   * @default false
+   * @type boolean | undefined
    */
-  video_url: string
+  enable_caption?: boolean
+  /**
+   * @description Start time in seconds for partial lipsync.
+   */
+  start_time?: number | null
   /**
    * @description Allow duration adjustment to match the new audio.
    * @default true
    * @type boolean | undefined
    */
   enable_dynamic_duration?: boolean
+  /**
+   * @description Enhance the replacement audio quality.
+   * @default false
+   * @type boolean | undefined
+   */
+  enable_speech_enhancement?: boolean
+  /**
+   * @description URL of the source video to lip-sync. The frame rate must be 120 fps or lower.
+   * @example https://v3b.fal.media/files/b/0a9004c7/FM7Q5tK2b59x66Bl8HC0Z_vt-lang-en.mp4
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description End time in seconds for partial lipsync.
+   */
+  end_time?: number | null
 }
 
 export type FileC94300Fd = {
@@ -25014,16 +30524,17 @@ export type KlingV3MultiPromptElementDurationEnumKey =
 
 export type KlingV3MultiPromptElement = {
   /**
+   * @description The prompt for this shot.
+   * @maxLength 512
+   * @type string
+   */
+  prompt: string
+  /**
    * @description The duration of this shot in seconds
    * @default '5'
    * @type string | undefined
    */
   duration?: KlingV3MultiPromptElementDurationEnumKey
-  /**
-   * @description The prompt for this shot.
-   * @type string
-   */
-  prompt: string
 }
 
 export const inputFalAiKlingVideoO34KImageToVideoDurationEnum = {
@@ -25055,12 +30566,6 @@ export type InputFalAiKlingVideoO34KImageToVideoShotTypeEnumKey =
 
 export type InputFalAiKlingVideoO34KImageToVideo = {
   /**
-   * @description URL of the start frame image.
-   * @example https://v3b.fal.media/files/b/0a8cfd5a/8ABMp4n9rh3kfD2Rq8fHd_start_frame.png
-   * @type string
-   */
-  image_url: string
-  /**
    * @description Video duration in seconds (3-15s).
    * @default '5'
    * @example 10
@@ -25068,15 +30573,10 @@ export type InputFalAiKlingVideoO34KImageToVideo = {
    */
   duration?: InputFalAiKlingVideoO34KImageToVideoDurationEnumKey
   /**
-   * @description URL of the end frame image (optional).
+   * @description Multi-shot storyboard. Each shot has its own prompt (at most 512 characters) and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`. Requires `shot_type` 'customize'. Not supported with `end_image_url`.
+   * @example null
    */
-  end_image_url?: string | null
-  /**
-   * @description The type of multi-shot video generation. 'intelligent' lets the model automatically determine shot structure.
-   * @default 'customize'
-   * @type string | undefined
-   */
-  shot_type?: InputFalAiKlingVideoO34KImageToVideoShotTypeEnumKey
+  multi_prompt?: KlingV3MultiPromptElement[] | null
   /**
    * @description Text prompt for video generation. Either prompt or multi_prompt must be provided, but not both.
    * @example The character walks forward slowly, with the camera following from behind.
@@ -25089,16 +30589,27 @@ export type InputFalAiKlingVideoO34KImageToVideo = {
    */
   generate_audio?: boolean
   /**
-   * @description List of prompts for multi-shot video generation.
-   * @example null
+   * @description URL of the start frame image.
+   * @example https://v3b.fal.media/files/b/0a8cfd5a/8ABMp4n9rh3kfD2Rq8fHd_start_frame.png
+   * @type string
    */
-  multi_prompt?: KlingV3MultiPromptElement[] | null
+  image_url: string
+  /**
+   * @description URL of the end frame image (optional). Not supported with `multi_prompt`.
+   */
+  end_image_url?: string | null
   /**
    * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description The type of multi-shot video generation. 'customize' uses the shots in `multi_prompt` and is required with it; 'intelligent' lets the model determine the shot structure from a single `prompt`.
+   * @default 'customize'
+   * @type string | undefined
+   */
+  shot_type?: InputFalAiKlingVideoO34KImageToVideoShotTypeEnumKey
 }
 
 export type File29A80370 = {
@@ -25135,21 +30646,21 @@ export type OutputFalAiKlingVideoO34KImageToVideo = {
 
 export type KlingV3ComboElementInput = {
   /**
-   * @description Additional reference images from different angles. 1-3 images supported. At least one image is required.
+   * @description The voice ID for this element. The voice will be binded to the element and references to this element will use the binded voice. Get voice IDs from the following endpoint: https://fal.ai/models/fal-ai/kling-video/create-voice
    */
-  reference_image_urls?: string[] | null
+  voice_id?: string | null
   /**
    * @description The frontal image of the element (main view).
    */
   frontal_image_url?: string | null
   /**
-   * @description The voice ID for this element. The voice will be binded to the element and references to this element will use the binded voice. Get voice IDs from the following endpoint: https://fal.ai/models/fal-ai/kling-video/create-voice
-   */
-  voice_id?: string | null
-  /**
    * @description The video URL of the element. A request can only have one element with a video.
    */
   video_url?: string | null
+  /**
+   * @description Additional reference images from different angles. 1-3 images supported. At least one image is required.
+   */
+  reference_image_urls?: string[] | null
 }
 
 export const inputFalAiKlingVideoO34KReferenceToVideoDurationEnum = {
@@ -25197,32 +30708,31 @@ export type InputFalAiKlingVideoO34KReferenceToVideo = {
    */
   duration?: InputFalAiKlingVideoO34KReferenceToVideoDurationEnumKey
   /**
-   * @description Image to use as the last frame of the video.
-   * @example https://v3b.fal.media/files/b/tiger/BwHi22qoQnqaTNMMhe533.png
-   */
-  end_image_url?: string | null
-  /**
    * @description The aspect ratio of the generated video frame.
    * @default '16:9'
    * @type string | undefined
    */
   aspect_ratio?: InputFalAiKlingVideoO34KReferenceToVideoAspectRatioEnumKey
   /**
-   * @description Elements (characters/objects) to include. Reference in prompt as @Element1, @Element2.
+   * @description Multi-shot storyboard. Each shot has its own prompt (at most 512 characters) and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`. Requires `shot_type` 'customize'. Not supported with `end_image_url`.
    * @example null
    */
-  elements?: KlingV3ComboElementInput[] | null
+  multi_prompt?: KlingV3MultiPromptElement[] | null
   /**
-   * @description The type of multi-shot video generation. 'intelligent' lets the model automatically determine shot structure.
-   * @default 'customize'
-   * @type string | undefined
+   * @description Reference images for style/appearance. Reference in prompt as @Image1, @Image2, etc. Maximum 7 total (elements + reference images) is allowed.
+   * @example null
    */
-  shot_type?: InputFalAiKlingVideoO34KReferenceToVideoShotTypeEnumKey
+  image_urls?: string[] | null
   /**
    * @description Text prompt for video generation. Either prompt or multi_prompt must be provided, but not both.
-   * @example @Element1 and @Element2 enters the scene from two sides. Elephant starts to play with the ball
+   * @example @Element1 and @Element2 enter the scene from two sides. Elephant starts to play with the ball
    */
   prompt?: string | null
+  /**
+   * @description Image to use as the last frame of the video. Not supported with `multi_prompt`.
+   * @example https://v3b.fal.media/files/b/tiger/BwHi22qoQnqaTNMMhe533.png
+   */
+  end_image_url?: string | null
   /**
    * @description Whether to generate native audio for the video.
    * @default false
@@ -25230,26 +30740,27 @@ export type InputFalAiKlingVideoO34KReferenceToVideo = {
    */
   generate_audio?: boolean
   /**
-   * @description Image to use as the first frame of the video.
-   * @example https://v3b.fal.media/files/b/rabbit/NaslJIC7F2WodS6DFZRRJ.png
-   */
-  start_image_url?: string | null
-  /**
-   * @description Reference images for style/appearance. Reference in prompt as @Image1, @Image2, etc. Maximum 7 total (elements + reference images) is allowed.
-   * @example null
-   */
-  image_urls?: string[] | null
-  /**
-   * @description List of prompts for multi-shot video generation.
-   * @example null
-   */
-  multi_prompt?: KlingV3MultiPromptElement[] | null
-  /**
    * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description The type of multi-shot video generation. 'customize' uses the shots in `multi_prompt` and is required with it; 'intelligent' lets the model determine the shot structure from a single `prompt`.
+   * @default 'customize'
+   * @type string | undefined
+   */
+  shot_type?: InputFalAiKlingVideoO34KReferenceToVideoShotTypeEnumKey
+  /**
+   * @description Image to use as the first frame of the video.
+   * @example https://v3b.fal.media/files/b/rabbit/NaslJIC7F2WodS6DFZRRJ.png
+   */
+  start_image_url?: string | null
+  /**
+   * @description Elements (characters/objects) to include. Reference in prompt as @Element1, @Element2.
+   * @example null
+   */
+  elements?: KlingV3ComboElementInput[] | null
 }
 
 export type FileF6C26068 = {
@@ -25322,16 +30833,16 @@ export type InputFalAiKlingVideoO34KTextToVideoShotTypeEnumKey =
 
 export type InputFalAiKlingVideoO34KTextToVideo = {
   /**
+   * @description Text prompt for video generation. Required unless multi_prompt is provided.
+   * @example A mecha lands on the ground to save the city, and says "I'm here", in anime style
+   */
+  prompt?: string | null
+  /**
    * @description Whether to generate native audio for the video.
    * @default false
    * @type boolean | undefined
    */
   generate_audio?: boolean
-  /**
-   * @description Text prompt for video generation. Required unless multi_prompt is provided.
-   * @example A mecha lands on the ground to save the city, and says "I'm here", in anime style
-   */
-  prompt?: string | null
   /**
    * @description Video duration in seconds (3-15s).
    * @default '5'
@@ -25345,22 +30856,22 @@ export type InputFalAiKlingVideoO34KTextToVideo = {
    */
   aspect_ratio?: InputFalAiKlingVideoO34KTextToVideoAspectRatioEnumKey
   /**
-   * @description List of prompts for multi-shot video generation.
-   * @example null
-   */
-  multi_prompt?: KlingV3MultiPromptElement[] | null
-  /**
-   * @description The type of multi-shot video generation. 'intelligent' lets the model automatically determine shot structure.
-   * @default 'customize'
-   * @type string | undefined
-   */
-  shot_type?: InputFalAiKlingVideoO34KTextToVideoShotTypeEnumKey
-  /**
    * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description Multi-shot storyboard. Each shot has its own prompt (at most 512 characters) and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`. Requires `shot_type` 'customize'.
+   * @example null
+   */
+  multi_prompt?: KlingV3MultiPromptElement[] | null
+  /**
+   * @description The type of multi-shot video generation. 'customize' uses the shots in `multi_prompt` and is required with it; 'intelligent' lets the model determine the shot structure from a single `prompt`.
+   * @default 'customize'
+   * @type string | undefined
+   */
+  shot_type?: InputFalAiKlingVideoO34KTextToVideoShotTypeEnumKey
 }
 
 export type File25C397Ee = {
@@ -25649,12 +31160,6 @@ export type InputFalAiKlingVideoO3ProImageToVideoShotTypeEnumKey =
 
 export type InputFalAiKlingVideoO3ProImageToVideo = {
   /**
-   * @description URL of the start frame image.
-   * @example https://v3b.fal.media/files/b/0a8cfd5a/8ABMp4n9rh3kfD2Rq8fHd_start_frame.png
-   * @type string
-   */
-  image_url: string
-  /**
    * @description Video duration in seconds (3-15s).
    * @default '5'
    * @example 10
@@ -25662,15 +31167,10 @@ export type InputFalAiKlingVideoO3ProImageToVideo = {
    */
   duration?: InputFalAiKlingVideoO3ProImageToVideoDurationEnumKey
   /**
-   * @description URL of the end frame image (optional).
+   * @description Multi-shot storyboard. Each shot has its own prompt (at most 512 characters) and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`. Requires `shot_type` 'customize'. Not supported with `end_image_url`.
+   * @example null
    */
-  end_image_url?: string | null
-  /**
-   * @description The type of multi-shot video generation. 'intelligent' lets the model automatically determine shot structure.
-   * @default 'customize'
-   * @type string | undefined
-   */
-  shot_type?: InputFalAiKlingVideoO3ProImageToVideoShotTypeEnumKey
+  multi_prompt?: KlingV3MultiPromptElement[] | null
   /**
    * @description Text prompt for video generation. Either prompt or multi_prompt must be provided, but not both.
    * @example The character walks forward slowly, with the camera following from behind.
@@ -25683,16 +31183,27 @@ export type InputFalAiKlingVideoO3ProImageToVideo = {
    */
   generate_audio?: boolean
   /**
-   * @description List of prompts for multi-shot video generation.
-   * @example null
+   * @description URL of the start frame image.
+   * @example https://v3b.fal.media/files/b/0a8cfd5a/8ABMp4n9rh3kfD2Rq8fHd_start_frame.png
+   * @type string
    */
-  multi_prompt?: KlingV3MultiPromptElement[] | null
+  image_url: string
+  /**
+   * @description URL of the end frame image (optional). Not supported with `multi_prompt`.
+   */
+  end_image_url?: string | null
   /**
    * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description The type of multi-shot video generation. 'customize' uses the shots in `multi_prompt` and is required with it; 'intelligent' lets the model determine the shot structure from a single `prompt`.
+   * @default 'customize'
+   * @type string | undefined
+   */
+  shot_type?: InputFalAiKlingVideoO3ProImageToVideoShotTypeEnumKey
 }
 
 export type File75A22F6A = {
@@ -25772,31 +31283,29 @@ export type InputFalAiKlingVideoO3ProReferenceToVideo = {
    */
   duration?: InputFalAiKlingVideoO3ProReferenceToVideoDurationEnumKey
   /**
-   * @description Image to use as the last frame of the video.
-   */
-  end_image_url?: string | null
-  /**
    * @description The aspect ratio of the generated video frame.
    * @default '16:9'
    * @type string | undefined
    */
   aspect_ratio?: InputFalAiKlingVideoO3ProReferenceToVideoAspectRatioEnumKey
   /**
-   * @description Elements (characters/objects) to include. Reference in prompt as @Element1, @Element2.
-   * @example [{"reference_image_urls":["https://v3b.fal.media/files/b/0a8d1b1a/eZfSbcQ58EzD_l2SEbevg_F3U9GMLK.png"],"frontal_image_url":"https://v3b.fal.media/files/b/0a8d1b2e/yiHiZP1Now0V5JC5_OClE_PaKOtOGJ.png"},{"reference_image_urls":["https://v3b.fal.media/files/b/0a8d1b3c/_ZE2iIjkb-Eun3WXXGP4x_TSG1ELBo.png"],"frontal_image_url":"https://v3b.fal.media/files/b/0a8d1b19/_eIj7GjmI5zgQkMN936YJ_2f3hZ7Xb.png"}]
+   * @description Multi-shot storyboard. Each shot has its own prompt (at most 512 characters) and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`. Requires `shot_type` 'customize'. Not supported with `end_image_url`.
+   * @example null
    */
-  elements?: KlingV3ComboElementInput[] | null
+  multi_prompt?: KlingV3MultiPromptElement[] | null
   /**
-   * @description The type of multi-shot video generation. 'intelligent' lets the model automatically determine shot structure.
-   * @default 'customize'
-   * @type string | undefined
+   * @description Reference images for style/appearance. Reference in prompt as @Image1, @Image2, etc. Maximum 4 total (elements + reference images) when using video.
    */
-  shot_type?: InputFalAiKlingVideoO3ProReferenceToVideoShotTypeEnumKey
+  image_urls?: string[] | null
   /**
    * @description Text prompt for video generation. Either prompt or multi_prompt must be provided, but not both.
-   * @example @Element1 and @Element2 enters the scene from two sides. Elephant starts to play with the ball
+   * @example @Element1 and @Element2 enter the scene from two sides. Elephant starts to play with the ball
    */
   prompt?: string | null
+  /**
+   * @description Image to use as the last frame of the video. Not supported with `multi_prompt`.
+   */
+  end_image_url?: string | null
   /**
    * @description Whether to generate native audio for the video.
    * @default false
@@ -25804,25 +31313,27 @@ export type InputFalAiKlingVideoO3ProReferenceToVideo = {
    */
   generate_audio?: boolean
   /**
-   * @description Image to use as the first frame of the video.
-   * @example https://v3b.fal.media/files/b/0a8d1b38/myilPNN_WYdJCmpTy4Sjr_6XNBi9Mm.png
-   */
-  start_image_url?: string | null
-  /**
-   * @description Reference images for style/appearance. Reference in prompt as @Image1, @Image2, etc. Maximum 4 total (elements + reference images) when using video.
-   */
-  image_urls?: string[] | null
-  /**
-   * @description List of prompts for multi-shot video generation.
-   * @example null
-   */
-  multi_prompt?: KlingV3MultiPromptElement[] | null
-  /**
    * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description The type of multi-shot video generation. 'customize' uses the shots in `multi_prompt` and is required with it; 'intelligent' lets the model determine the shot structure from a single `prompt`.
+   * @default 'customize'
+   * @type string | undefined
+   */
+  shot_type?: InputFalAiKlingVideoO3ProReferenceToVideoShotTypeEnumKey
+  /**
+   * @description Image to use as the first frame of the video.
+   * @example https://v3b.fal.media/files/b/0a8d1b38/myilPNN_WYdJCmpTy4Sjr_6XNBi9Mm.png
+   */
+  start_image_url?: string | null
+  /**
+   * @description Elements (characters/objects) to include. Reference in prompt as @Element1, @Element2.
+   * @example [{"frontal_image_url":"https://v3b.fal.media/files/b/0a8d1b2e/yiHiZP1Now0V5JC5_OClE_PaKOtOGJ.png","reference_image_urls":["https://v3b.fal.media/files/b/0a8d1b1a/eZfSbcQ58EzD_l2SEbevg_F3U9GMLK.png"]},{"frontal_image_url":"https://v3b.fal.media/files/b/0a8d1b19/_eIj7GjmI5zgQkMN936YJ_2f3hZ7Xb.png","reference_image_urls":["https://v3b.fal.media/files/b/0a8d1b3c/_ZE2iIjkb-Eun3WXXGP4x_TSG1ELBo.png"]}]
+   */
+  elements?: KlingV3ComboElementInput[] | null
 }
 
 export type File9410Ba42 = {
@@ -25895,16 +31406,16 @@ export type InputFalAiKlingVideoO3ProTextToVideoShotTypeEnumKey =
 
 export type InputFalAiKlingVideoO3ProTextToVideo = {
   /**
+   * @description Text prompt for video generation. Required unless multi_prompt is provided.
+   * @example A mecha lands on the ground to save the city, and says "I'm here", in anime style
+   */
+  prompt?: string | null
+  /**
    * @description Whether to generate native audio for the video.
    * @default false
    * @type boolean | undefined
    */
   generate_audio?: boolean
-  /**
-   * @description Text prompt for video generation. Required unless multi_prompt is provided.
-   * @example A mecha lands on the ground to save the city, and says "I'm here", in anime style
-   */
-  prompt?: string | null
   /**
    * @description Video duration in seconds (3-15s).
    * @default '5'
@@ -25918,22 +31429,22 @@ export type InputFalAiKlingVideoO3ProTextToVideo = {
    */
   aspect_ratio?: InputFalAiKlingVideoO3ProTextToVideoAspectRatioEnumKey
   /**
-   * @description List of prompts for multi-shot video generation.
-   * @example null
-   */
-  multi_prompt?: KlingV3MultiPromptElement[] | null
-  /**
-   * @description The type of multi-shot video generation. 'intelligent' lets the model automatically determine shot structure.
-   * @default 'customize'
-   * @type string | undefined
-   */
-  shot_type?: InputFalAiKlingVideoO3ProTextToVideoShotTypeEnumKey
-  /**
    * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description Multi-shot storyboard. Each shot has its own prompt (at most 512 characters) and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`. Requires `shot_type` 'customize'.
+   * @example null
+   */
+  multi_prompt?: KlingV3MultiPromptElement[] | null
+  /**
+   * @description The type of multi-shot video generation. 'customize' uses the shots in `multi_prompt` and is required with it; 'intelligent' lets the model determine the shot structure from a single `prompt`.
+   * @default 'customize'
+   * @type string | undefined
+   */
+  shot_type?: InputFalAiKlingVideoO3ProTextToVideoShotTypeEnumKey
 }
 
 export type FileE84A7B18 = {
@@ -26195,12 +31706,6 @@ export type InputFalAiKlingVideoO3StandardImageToVideoShotTypeEnumKey =
 
 export type InputFalAiKlingVideoO3StandardImageToVideo = {
   /**
-   * @description URL of the start frame image.
-   * @example https://v3b.fal.media/files/b/0a8cfd5a/8ABMp4n9rh3kfD2Rq8fHd_start_frame.png
-   * @type string
-   */
-  image_url: string
-  /**
    * @description Video duration in seconds (3-15s).
    * @default '5'
    * @example 10
@@ -26208,15 +31713,10 @@ export type InputFalAiKlingVideoO3StandardImageToVideo = {
    */
   duration?: InputFalAiKlingVideoO3StandardImageToVideoDurationEnumKey
   /**
-   * @description URL of the end frame image (optional).
+   * @description Multi-shot storyboard. Each shot has its own prompt (at most 512 characters) and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`. Requires `shot_type` 'customize'. Not supported with `end_image_url`.
+   * @example null
    */
-  end_image_url?: string | null
-  /**
-   * @description The type of multi-shot video generation. 'intelligent' lets the model automatically determine shot structure.
-   * @default 'customize'
-   * @type string | undefined
-   */
-  shot_type?: InputFalAiKlingVideoO3StandardImageToVideoShotTypeEnumKey
+  multi_prompt?: KlingV3MultiPromptElement[] | null
   /**
    * @description Text prompt for video generation. Either prompt or multi_prompt must be provided, but not both.
    * @example The character walks forward slowly, with the camera following from behind.
@@ -26229,16 +31729,27 @@ export type InputFalAiKlingVideoO3StandardImageToVideo = {
    */
   generate_audio?: boolean
   /**
-   * @description List of prompts for multi-shot video generation.
-   * @example null
+   * @description URL of the start frame image.
+   * @example https://v3b.fal.media/files/b/0a8cfd5a/8ABMp4n9rh3kfD2Rq8fHd_start_frame.png
+   * @type string
    */
-  multi_prompt?: KlingV3MultiPromptElement[] | null
+  image_url: string
+  /**
+   * @description URL of the end frame image (optional). Not supported with `multi_prompt`.
+   */
+  end_image_url?: string | null
   /**
    * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description The type of multi-shot video generation. 'customize' uses the shots in `multi_prompt` and is required with it; 'intelligent' lets the model determine the shot structure from a single `prompt`.
+   * @default 'customize'
+   * @type string | undefined
+   */
+  shot_type?: InputFalAiKlingVideoO3StandardImageToVideoShotTypeEnumKey
 }
 
 export type File701489C0 = {
@@ -26318,30 +31829,29 @@ export type InputFalAiKlingVideoO3StandardReferenceToVideo = {
    */
   duration?: InputFalAiKlingVideoO3StandardReferenceToVideoDurationEnumKey
   /**
-   * @description Image to use as the last frame of the video.
-   */
-  end_image_url?: string | null
-  /**
    * @description The aspect ratio of the generated video frame.
    * @default '16:9'
    * @type string | undefined
    */
   aspect_ratio?: InputFalAiKlingVideoO3StandardReferenceToVideoAspectRatioEnumKey
   /**
-   * @description Elements (characters/objects) to include. Reference in prompt as @Element1, @Element2.
+   * @description Multi-shot storyboard. Each shot has its own prompt (at most 512 characters) and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`. Requires `shot_type` 'customize'. Not supported with `end_image_url`.
+   * @example null
    */
-  elements?: KlingV3ComboElementInput[] | null
+  multi_prompt?: KlingV3MultiPromptElement[] | null
   /**
-   * @description The type of multi-shot video generation. 'intelligent' lets the model automatically determine shot structure.
-   * @default 'customize'
-   * @type string | undefined
+   * @description Reference images for style/appearance. Reference in prompt as @Image1, @Image2, etc. Maximum 4 total (elements + reference images) when using video.
    */
-  shot_type?: InputFalAiKlingVideoO3StandardReferenceToVideoShotTypeEnumKey
+  image_urls?: string[] | null
   /**
    * @description Text prompt for video generation. Either prompt or multi_prompt must be provided, but not both.
-   * @example @Element1 and @Element2 is having dinner at this table on @Image1
+   * @example @Element1 and @Element2 enter the scene from two sides. Elephant starts to play with the ball
    */
   prompt?: string | null
+  /**
+   * @description Image to use as the last frame of the video. Not supported with `multi_prompt`.
+   */
+  end_image_url?: string | null
   /**
    * @description Whether to generate native audio for the video.
    * @default false
@@ -26349,24 +31859,27 @@ export type InputFalAiKlingVideoO3StandardReferenceToVideo = {
    */
   generate_audio?: boolean
   /**
-   * @description Image to use as the first frame of the video.
-   */
-  start_image_url?: string | null
-  /**
-   * @description Reference images for style/appearance. Reference in prompt as @Image1, @Image2, etc. Maximum 4 total (elements + reference images) when using video.
-   */
-  image_urls?: string[] | null
-  /**
-   * @description List of prompts for multi-shot video generation.
-   * @example null
-   */
-  multi_prompt?: KlingV3MultiPromptElement[] | null
-  /**
    * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description The type of multi-shot video generation. 'customize' uses the shots in `multi_prompt` and is required with it; 'intelligent' lets the model determine the shot structure from a single `prompt`.
+   * @default 'customize'
+   * @type string | undefined
+   */
+  shot_type?: InputFalAiKlingVideoO3StandardReferenceToVideoShotTypeEnumKey
+  /**
+   * @description Image to use as the first frame of the video.
+   * @example https://v3b.fal.media/files/b/0a8d1b38/myilPNN_WYdJCmpTy4Sjr_6XNBi9Mm.png
+   */
+  start_image_url?: string | null
+  /**
+   * @description Elements (characters/objects) to include. Reference in prompt as @Element1, @Element2.
+   * @example [{"frontal_image_url":"https://v3b.fal.media/files/b/0a8d1b2e/yiHiZP1Now0V5JC5_OClE_PaKOtOGJ.png","reference_image_urls":["https://v3b.fal.media/files/b/0a8d1b1a/eZfSbcQ58EzD_l2SEbevg_F3U9GMLK.png"]},{"frontal_image_url":"https://v3b.fal.media/files/b/0a8d1b19/_eIj7GjmI5zgQkMN936YJ_2f3hZ7Xb.png","reference_image_urls":["https://v3b.fal.media/files/b/0a8d1b3c/_ZE2iIjkb-Eun3WXXGP4x_TSG1ELBo.png"]}]
+   */
+  elements?: KlingV3ComboElementInput[] | null
 }
 
 export type File19167478 = {
@@ -26439,16 +31952,16 @@ export type InputFalAiKlingVideoO3StandardTextToVideoShotTypeEnumKey =
 
 export type InputFalAiKlingVideoO3StandardTextToVideo = {
   /**
+   * @description Text prompt for video generation. Required unless multi_prompt is provided.
+   * @example A mecha lands on the ground to save the city, and says "I'm here", in anime style
+   */
+  prompt?: string | null
+  /**
    * @description Whether to generate native audio for the video.
    * @default false
    * @type boolean | undefined
    */
   generate_audio?: boolean
-  /**
-   * @description Text prompt for video generation. Required unless multi_prompt is provided.
-   * @example A mecha lands on the ground to save the city, and says "I'm here", in anime style
-   */
-  prompt?: string | null
   /**
    * @description Video duration in seconds (3-15s).
    * @default '5'
@@ -26462,22 +31975,22 @@ export type InputFalAiKlingVideoO3StandardTextToVideo = {
    */
   aspect_ratio?: InputFalAiKlingVideoO3StandardTextToVideoAspectRatioEnumKey
   /**
-   * @description List of prompts for multi-shot video generation.
-   * @example null
-   */
-  multi_prompt?: KlingV3MultiPromptElement[] | null
-  /**
-   * @description The type of multi-shot video generation. 'intelligent' lets the model automatically determine shot structure.
-   * @default 'customize'
-   * @type string | undefined
-   */
-  shot_type?: InputFalAiKlingVideoO3StandardTextToVideoShotTypeEnumKey
-  /**
    * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description Multi-shot storyboard. Each shot has its own prompt (at most 512 characters) and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`. Requires `shot_type` 'customize'.
+   * @example null
+   */
+  multi_prompt?: KlingV3MultiPromptElement[] | null
+  /**
+   * @description The type of multi-shot video generation. 'customize' uses the shots in `multi_prompt` and is required with it; 'intelligent' lets the model determine the shot structure from a single `prompt`.
+   * @default 'customize'
+   * @type string | undefined
+   */
+  shot_type?: InputFalAiKlingVideoO3StandardTextToVideoShotTypeEnumKey
 }
 
 export type File31Bc4Ffe = {
@@ -26809,13 +32322,18 @@ export const inputFalAiKlingVideoV15ProEffectsEffectSceneEnum = {
   korean_baseball: 'korean_baseball',
   girlfriend: 'girlfriend',
   boyfriend: 'boyfriend',
-  splashsplash: 'splashsplash',
 } as const
 
 export type InputFalAiKlingVideoV15ProEffectsEffectSceneEnumKey =
   (typeof inputFalAiKlingVideoV15ProEffectsEffectSceneEnum)[keyof typeof inputFalAiKlingVideoV15ProEffectsEffectSceneEnum]
 
 export type InputFalAiKlingVideoV15ProEffects = {
+  /**
+   * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
   /**
    * @description The duration of the generated video in seconds
    * @default '5'
@@ -26834,12 +32352,6 @@ export type InputFalAiKlingVideoV15ProEffects = {
    * @type string
    */
   effect_scene: InputFalAiKlingVideoV15ProEffectsEffectSceneEnumKey
-  /**
-   * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
 }
 
 export type FileE98730E1 = {
@@ -27194,13 +32706,18 @@ export const inputFalAiKlingVideoV16ProEffectsEffectSceneEnum = {
   korean_baseball: 'korean_baseball',
   girlfriend: 'girlfriend',
   boyfriend: 'boyfriend',
-  splashsplash: 'splashsplash',
 } as const
 
 export type InputFalAiKlingVideoV16ProEffectsEffectSceneEnumKey =
   (typeof inputFalAiKlingVideoV16ProEffectsEffectSceneEnum)[keyof typeof inputFalAiKlingVideoV16ProEffectsEffectSceneEnum]
 
 export type InputFalAiKlingVideoV16ProEffects = {
+  /**
+   * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
   /**
    * @description The duration of the generated video in seconds
    * @default '5'
@@ -27219,12 +32736,6 @@ export type InputFalAiKlingVideoV16ProEffects = {
    * @type string
    */
   effect_scene: InputFalAiKlingVideoV16ProEffectsEffectSceneEnumKey
-  /**
-   * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
 }
 
 export type File7Bb8F3A4 = {
@@ -27622,13 +33133,18 @@ export const inputFalAiKlingVideoV16StandardEffectsEffectSceneEnum = {
   korean_baseball: 'korean_baseball',
   girlfriend: 'girlfriend',
   boyfriend: 'boyfriend',
-  splashsplash: 'splashsplash',
 } as const
 
 export type InputFalAiKlingVideoV16StandardEffectsEffectSceneEnumKey =
   (typeof inputFalAiKlingVideoV16StandardEffectsEffectSceneEnum)[keyof typeof inputFalAiKlingVideoV16StandardEffectsEffectSceneEnum]
 
 export type InputFalAiKlingVideoV16StandardEffects = {
+  /**
+   * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
   /**
    * @description The duration of the generated video in seconds
    * @default '5'
@@ -27647,12 +33163,6 @@ export type InputFalAiKlingVideoV16StandardEffects = {
    * @type string
    */
   effect_scene: InputFalAiKlingVideoV16StandardEffectsEffectSceneEnumKey
-  /**
-   * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
 }
 
 export type FileCdb8C914 = {
@@ -28159,13 +33669,18 @@ export const inputFalAiKlingVideoV1StandardEffectsEffectSceneEnum = {
   korean_baseball: 'korean_baseball',
   girlfriend: 'girlfriend',
   boyfriend: 'boyfriend',
-  splashsplash: 'splashsplash',
 } as const
 
 export type InputFalAiKlingVideoV1StandardEffectsEffectSceneEnumKey =
   (typeof inputFalAiKlingVideoV1StandardEffectsEffectSceneEnum)[keyof typeof inputFalAiKlingVideoV1StandardEffectsEffectSceneEnum]
 
 export type InputFalAiKlingVideoV1StandardEffects = {
+  /**
+   * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
   /**
    * @description The duration of the generated video in seconds
    * @default '5'
@@ -28184,12 +33699,6 @@ export type InputFalAiKlingVideoV1StandardEffects = {
    * @type string
    */
   effect_scene: InputFalAiKlingVideoV1StandardEffectsEffectSceneEnumKey
-  /**
-   * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
 }
 
 export type FileA4E4Bb48 = {
@@ -29589,6 +35098,19 @@ export type InputFalAiKlingVideoV34KImageToVideoShotTypeEnumKey =
 
 export type InputFalAiKlingVideoV34KImageToVideo = {
   /**
+   * @maxLength 2500
+   * @default 'blur, distort, and low quality'
+   * @type string | undefined
+   */
+  negative_prompt?: string
+  /**
+   * @description The duration of the generated video in seconds
+   * @default '5'
+   * @example 12
+   * @type string | undefined
+   */
+  duration?: InputFalAiKlingVideoV34KImageToVideoDurationEnumKey
+  /**
    * @description
    *             The CFG (Classifier Free Guidance) scale is a measure of how close you want
    *             the model to stick to your prompt.
@@ -29600,27 +35122,10 @@ export type InputFalAiKlingVideoV34KImageToVideo = {
    */
   cfg_scale?: number
   /**
-   * @description The duration of the generated video in seconds
-   * @default '5'
-   * @example 12
-   * @type string | undefined
+   * @description Multi-shot storyboard. Each shot has its own prompt (at most 512 characters) and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`. Requires `shot_type` 'customize'. Not supported with `end_image_url`.
+   * @example null
    */
-  duration?: InputFalAiKlingVideoV34KImageToVideoDurationEnumKey
-  /**
-   * @description URL of the image to be used for the end of the video
-   */
-  end_image_url?: string | null
-  /**
-   * @description Elements (characters/objects) to include in the video. Each example can either be an image set (frontal + reference images) or a video. Reference in prompt as @Element1, @Element2, etc.
-   * @example [{"reference_image_urls":["https://v3b.fal.media/files/b/0a8cfd62/psPCmzrD1y9vDgdyNfKAL_glasses_back.png"],"frontal_image_url":"https://v3b.fal.media/files/b/0a8cfd5f/-kZL-ha3Iuelku5IHXC-A_glasses.png"},{"video_url":"https://v3b.fal.media/files/b/0a8cfd66/b03SOiQvKLlFx_jqdNZ9z_child_video.mp4"}]
-   */
-  elements?: KlingV3ComboElementInput[] | null
-  /**
-   * @description The type of multi-shot video generation. 'intelligent' lets the model automatically determine shot structure.
-   * @default 'customize'
-   * @type string | undefined
-   */
-  shot_type?: InputFalAiKlingVideoV34KImageToVideoShotTypeEnumKey
+  multi_prompt?: KlingV3MultiPromptElement[] | null
   /**
    * @description Text prompt for video generation. Either prompt or multi_prompt must be provided, but not both.
    * @example The craftsman slowly examines the bowl, turning it gently in his weathered hands. His eyes reflect years of wisdom. Subtle smile forms on his face. Dust particles drift in warm light. Breathing motion, blinking eyes.
@@ -29633,11 +35138,21 @@ export type InputFalAiKlingVideoV34KImageToVideo = {
    */
   generate_audio?: boolean
   /**
-   * @maxLength 2500
-   * @default 'blur, distort, and low quality'
+   * @description URL of the image to be used for the end of the video. Not supported with `multi_prompt`.
+   */
+  end_image_url?: string | null
+  /**
+   * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description The type of multi-shot video generation. 'customize' uses the shots in `multi_prompt` and is required with it; 'intelligent' lets the model determine the shot structure from a single `prompt`.
+   * @default 'customize'
    * @type string | undefined
    */
-  negative_prompt?: string
+  shot_type?: InputFalAiKlingVideoV34KImageToVideoShotTypeEnumKey
   /**
    * @description URL of the image to be used for the video
    * @example https://storage.googleapis.com/falserverless/example_inputs/kling-v3/pro-i2v/start_image.png
@@ -29645,16 +35160,10 @@ export type InputFalAiKlingVideoV34KImageToVideo = {
    */
   start_image_url: string
   /**
-   * @description List of prompts for multi-shot video generation. If provided, divides the video into multiple shots.
-   * @example null
+   * @description Elements (characters/objects) to include in the video. Each example can either be an image set (frontal + reference images) or a video. Reference in prompt as @Element1, @Element2, etc.
+   * @example [{"frontal_image_url":"https://v3b.fal.media/files/b/0a8cfd5f/-kZL-ha3Iuelku5IHXC-A_glasses.png","reference_image_urls":["https://v3b.fal.media/files/b/0a8cfd62/psPCmzrD1y9vDgdyNfKAL_glasses_back.png"]},{"video_url":"https://v3b.fal.media/files/b/0a8cfd66/b03SOiQvKLlFx_jqdNZ9z_child_video.mp4"}]
    */
-  multi_prompt?: KlingV3MultiPromptElement[] | null
-  /**
-   * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
+  elements?: KlingV3ComboElementInput[] | null
 }
 
 export type File21927571 = {
@@ -29727,6 +35236,18 @@ export type InputFalAiKlingVideoV34KTextToVideoShotTypeEnumKey =
 
 export type InputFalAiKlingVideoV34KTextToVideo = {
   /**
+   * @maxLength 2500
+   * @default 'blur, distort, and low quality'
+   * @type string | undefined
+   */
+  negative_prompt?: string
+  /**
+   * @description The duration of the generated video in seconds
+   * @default '5'
+   * @type string | undefined
+   */
+  duration?: InputFalAiKlingVideoV34KTextToVideoDurationEnumKey
+  /**
    * @description
    *             The CFG (Classifier Free Guidance) scale is a measure of how close you want
    *             the model to stick to your prompt.
@@ -29738,23 +35259,16 @@ export type InputFalAiKlingVideoV34KTextToVideo = {
    */
   cfg_scale?: number
   /**
-   * @description The duration of the generated video in seconds
-   * @default '5'
-   * @type string | undefined
-   */
-  duration?: InputFalAiKlingVideoV34KTextToVideoDurationEnumKey
-  /**
    * @description The aspect ratio of the generated video frame
    * @default '16:9'
    * @type string | undefined
    */
   aspect_ratio?: InputFalAiKlingVideoV34KTextToVideoAspectRatioEnumKey
   /**
-   * @description The type of multi-shot video generation. 'intelligent' lets the model automatically determine shot structure.
-   * @default 'customize'
-   * @type string | undefined
+   * @description Multi-shot storyboard. Each shot has its own prompt (at most 512 characters) and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`. Requires `shot_type` 'customize'.
+   * @example null
    */
-  shot_type?: InputFalAiKlingVideoV34KTextToVideoShotTypeEnumKey
+  multi_prompt?: KlingV3MultiPromptElement[] | null
   /**
    * @description Text prompt for video generation. Either prompt or multi_prompt must be provided, but not both.
    * @example Close-up of glowing fireflies dancing in a dark forest at twilight. Soft bioluminescent particles float through the air. Shallow depth of field, bokeh lights in background. Magical atmosphere, gentle movement.
@@ -29767,22 +35281,17 @@ export type InputFalAiKlingVideoV34KTextToVideo = {
    */
   generate_audio?: boolean
   /**
-   * @maxLength 2500
-   * @default 'blur, distort, and low quality'
-   * @type string | undefined
-   */
-  negative_prompt?: string
-  /**
-   * @description List of prompts for multi-shot video generation. If provided, overrides the single prompt and divides the video into multiple shots with specified prompts and durations.
-   * @example null
-   */
-  multi_prompt?: KlingV3MultiPromptElement[] | null
-  /**
    * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description The type of multi-shot video generation. 'customize' uses the shots in `multi_prompt` and is required with it; 'intelligent' lets the model determine the shot structure from a single `prompt`.
+   * @default 'customize'
+   * @type string | undefined
+   */
+  shot_type?: InputFalAiKlingVideoV34KTextToVideoShotTypeEnumKey
 }
 
 export type File8Cd3C225 = {
@@ -29846,6 +35355,19 @@ export type InputFalAiKlingVideoV3ProImageToVideoShotTypeEnumKey =
 
 export type InputFalAiKlingVideoV3ProImageToVideo = {
   /**
+   * @maxLength 2500
+   * @default 'blur, distort, and low quality'
+   * @type string | undefined
+   */
+  negative_prompt?: string
+  /**
+   * @description The duration of the generated video in seconds
+   * @default '5'
+   * @example 12
+   * @type string | undefined
+   */
+  duration?: InputFalAiKlingVideoV3ProImageToVideoDurationEnumKey
+  /**
    * @description
    *             The CFG (Classifier Free Guidance) scale is a measure of how close you want
    *             the model to stick to your prompt.
@@ -29857,27 +35379,10 @@ export type InputFalAiKlingVideoV3ProImageToVideo = {
    */
   cfg_scale?: number
   /**
-   * @description The duration of the generated video in seconds
-   * @default '5'
-   * @example 12
-   * @type string | undefined
+   * @description Multi-shot storyboard. Each shot has its own prompt (at most 512 characters) and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`. Requires `shot_type` 'customize'. Not supported with `end_image_url`.
+   * @example null
    */
-  duration?: InputFalAiKlingVideoV3ProImageToVideoDurationEnumKey
-  /**
-   * @description URL of the image to be used for the end of the video
-   */
-  end_image_url?: string | null
-  /**
-   * @description Elements (characters/objects) to include in the video. Each example can either be an image set (frontal + reference images) or a video. Reference in prompt as @Element1, @Element2, etc.
-   * @example [{"reference_image_urls":["https://v3b.fal.media/files/b/0a8cfd62/psPCmzrD1y9vDgdyNfKAL_glasses_back.png"],"frontal_image_url":"https://v3b.fal.media/files/b/0a8cfd5f/-kZL-ha3Iuelku5IHXC-A_glasses.png"},{"video_url":"https://v3b.fal.media/files/b/0a8cfd66/b03SOiQvKLlFx_jqdNZ9z_child_video.mp4"}]
-   */
-  elements?: KlingV3ComboElementInput[] | null
-  /**
-   * @description The type of multi-shot video generation. 'intelligent' lets the model automatically determine shot structure.
-   * @default 'customize'
-   * @type string | undefined
-   */
-  shot_type?: InputFalAiKlingVideoV3ProImageToVideoShotTypeEnumKey
+  multi_prompt?: KlingV3MultiPromptElement[] | null
   /**
    * @description Text prompt for video generation. Either prompt or multi_prompt must be provided, but not both.
    * @example The craftsman slowly examines the bowl, turning it gently in his weathered hands. His eyes reflect years of wisdom. Subtle smile forms on his face. Dust particles drift in warm light. Breathing motion, blinking eyes.
@@ -29890,11 +35395,21 @@ export type InputFalAiKlingVideoV3ProImageToVideo = {
    */
   generate_audio?: boolean
   /**
-   * @maxLength 2500
-   * @default 'blur, distort, and low quality'
+   * @description URL of the image to be used for the end of the video. Not supported with `multi_prompt`.
+   */
+  end_image_url?: string | null
+  /**
+   * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description The type of multi-shot video generation. 'customize' uses the shots in `multi_prompt` and is required with it; 'intelligent' lets the model determine the shot structure from a single `prompt`.
+   * @default 'customize'
    * @type string | undefined
    */
-  negative_prompt?: string
+  shot_type?: InputFalAiKlingVideoV3ProImageToVideoShotTypeEnumKey
   /**
    * @description URL of the image to be used for the video
    * @example https://storage.googleapis.com/falserverless/example_inputs/kling-v3/pro-i2v/start_image.png
@@ -29902,16 +35417,10 @@ export type InputFalAiKlingVideoV3ProImageToVideo = {
    */
   start_image_url: string
   /**
-   * @description List of prompts for multi-shot video generation. If provided, divides the video into multiple shots.
-   * @example null
+   * @description Elements (characters/objects) to include in the video. Each example can either be an image set (frontal + reference images) or a video. Reference in prompt as @Element1, @Element2, etc.
+   * @example [{"frontal_image_url":"https://v3b.fal.media/files/b/0a8cfd5f/-kZL-ha3Iuelku5IHXC-A_glasses.png","reference_image_urls":["https://v3b.fal.media/files/b/0a8cfd62/psPCmzrD1y9vDgdyNfKAL_glasses_back.png"]},{"video_url":"https://v3b.fal.media/files/b/0a8cfd66/b03SOiQvKLlFx_jqdNZ9z_child_video.mp4"}]
    */
-  multi_prompt?: KlingV3MultiPromptElement[] | null
-  /**
-   * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
+  elements?: KlingV3ComboElementInput[] | null
 }
 
 export type FileB8C06A81 = {
@@ -30066,6 +35575,18 @@ export type InputFalAiKlingVideoV3ProTextToVideoShotTypeEnumKey =
 
 export type InputFalAiKlingVideoV3ProTextToVideo = {
   /**
+   * @maxLength 2500
+   * @default 'blur, distort, and low quality'
+   * @type string | undefined
+   */
+  negative_prompt?: string
+  /**
+   * @description The duration of the generated video in seconds
+   * @default '5'
+   * @type string | undefined
+   */
+  duration?: InputFalAiKlingVideoV3ProTextToVideoDurationEnumKey
+  /**
    * @description
    *             The CFG (Classifier Free Guidance) scale is a measure of how close you want
    *             the model to stick to your prompt.
@@ -30077,23 +35598,16 @@ export type InputFalAiKlingVideoV3ProTextToVideo = {
    */
   cfg_scale?: number
   /**
-   * @description The duration of the generated video in seconds
-   * @default '5'
-   * @type string | undefined
-   */
-  duration?: InputFalAiKlingVideoV3ProTextToVideoDurationEnumKey
-  /**
    * @description The aspect ratio of the generated video frame
    * @default '16:9'
    * @type string | undefined
    */
   aspect_ratio?: InputFalAiKlingVideoV3ProTextToVideoAspectRatioEnumKey
   /**
-   * @description The type of multi-shot video generation. 'intelligent' lets the model automatically determine shot structure.
-   * @default 'customize'
-   * @type string | undefined
+   * @description Multi-shot storyboard. Each shot has its own prompt (at most 512 characters) and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`. Requires `shot_type` 'customize'.
+   * @example null
    */
-  shot_type?: InputFalAiKlingVideoV3ProTextToVideoShotTypeEnumKey
+  multi_prompt?: KlingV3MultiPromptElement[] | null
   /**
    * @description Text prompt for video generation. Either prompt or multi_prompt must be provided, but not both.
    * @example Close-up of glowing fireflies dancing in a dark forest at twilight. Soft bioluminescent particles float through the air. Shallow depth of field, bokeh lights in background. Magical atmosphere, gentle movement.
@@ -30106,22 +35620,17 @@ export type InputFalAiKlingVideoV3ProTextToVideo = {
    */
   generate_audio?: boolean
   /**
-   * @maxLength 2500
-   * @default 'blur, distort, and low quality'
-   * @type string | undefined
-   */
-  negative_prompt?: string
-  /**
-   * @description List of prompts for multi-shot video generation. If provided, overrides the single prompt and divides the video into multiple shots with specified prompts and durations.
-   * @example null
-   */
-  multi_prompt?: KlingV3MultiPromptElement[] | null
-  /**
    * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description The type of multi-shot video generation. 'customize' uses the shots in `multi_prompt` and is required with it; 'intelligent' lets the model determine the shot structure from a single `prompt`.
+   * @default 'customize'
+   * @type string | undefined
+   */
+  shot_type?: InputFalAiKlingVideoV3ProTextToVideoShotTypeEnumKey
 }
 
 export type File61306Bb5 = {
@@ -30185,6 +35694,19 @@ export type InputFalAiKlingVideoV3StandardImageToVideoShotTypeEnumKey =
 
 export type InputFalAiKlingVideoV3StandardImageToVideo = {
   /**
+   * @maxLength 2500
+   * @default 'blur, distort, and low quality'
+   * @type string | undefined
+   */
+  negative_prompt?: string
+  /**
+   * @description The duration of the generated video in seconds
+   * @default '5'
+   * @example 12
+   * @type string | undefined
+   */
+  duration?: InputFalAiKlingVideoV3StandardImageToVideoDurationEnumKey
+  /**
    * @description
    *             The CFG (Classifier Free Guidance) scale is a measure of how close you want
    *             the model to stick to your prompt.
@@ -30196,27 +35718,10 @@ export type InputFalAiKlingVideoV3StandardImageToVideo = {
    */
   cfg_scale?: number
   /**
-   * @description The duration of the generated video in seconds
-   * @default '5'
-   * @example 12
-   * @type string | undefined
+   * @description Multi-shot storyboard. Each shot has its own prompt (at most 512 characters) and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`. Requires `shot_type` 'customize'. Not supported with `end_image_url`.
+   * @example null
    */
-  duration?: InputFalAiKlingVideoV3StandardImageToVideoDurationEnumKey
-  /**
-   * @description URL of the image to be used for the end of the video
-   */
-  end_image_url?: string | null
-  /**
-   * @description Elements (characters/objects) to include in the video. Each example can either be an image set (frontal + reference images) or a video. Reference in prompt as @Element1, @Element2, etc.
-   * @example [{"reference_image_urls":["https://v3b.fal.media/files/b/0a8cfd62/psPCmzrD1y9vDgdyNfKAL_glasses_back.png"],"frontal_image_url":"https://v3b.fal.media/files/b/0a8cfd5f/-kZL-ha3Iuelku5IHXC-A_glasses.png"},{"video_url":"https://v3b.fal.media/files/b/0a8cfd66/b03SOiQvKLlFx_jqdNZ9z_child_video.mp4"}]
-   */
-  elements?: KlingV3ComboElementInput[] | null
-  /**
-   * @description The type of multi-shot video generation. 'intelligent' lets the model automatically determine shot structure.
-   * @default 'customize'
-   * @type string | undefined
-   */
-  shot_type?: InputFalAiKlingVideoV3StandardImageToVideoShotTypeEnumKey
+  multi_prompt?: KlingV3MultiPromptElement[] | null
   /**
    * @description Text prompt for video generation. Either prompt or multi_prompt must be provided, but not both.
    * @example Camera slowly orbits around the vase. Soft light shifts across the ceramic surface. The pampas grass sways gently. Shadows move elegantly. Smooth continuous motion, premium feel.
@@ -30229,11 +35734,21 @@ export type InputFalAiKlingVideoV3StandardImageToVideo = {
    */
   generate_audio?: boolean
   /**
-   * @maxLength 2500
-   * @default 'blur, distort, and low quality'
+   * @description URL of the image to be used for the end of the video. Not supported with `multi_prompt`.
+   */
+  end_image_url?: string | null
+  /**
+   * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description The type of multi-shot video generation. 'customize' uses the shots in `multi_prompt` and is required with it; 'intelligent' lets the model determine the shot structure from a single `prompt`.
+   * @default 'customize'
    * @type string | undefined
    */
-  negative_prompt?: string
+  shot_type?: InputFalAiKlingVideoV3StandardImageToVideoShotTypeEnumKey
   /**
    * @description URL of the image to be used for the video
    * @example https://storage.googleapis.com/falserverless/example_inputs/kling-v3/standard-i2v/start_image.png
@@ -30241,16 +35756,10 @@ export type InputFalAiKlingVideoV3StandardImageToVideo = {
    */
   start_image_url: string
   /**
-   * @description List of prompts for multi-shot video generation. If provided, divides the video into multiple shots.
-   * @example null
+   * @description Elements (characters/objects) to include in the video. Each example can either be an image set (frontal + reference images) or a video. Reference in prompt as @Element1, @Element2, etc.
+   * @example [{"frontal_image_url":"https://v3b.fal.media/files/b/0a8cfd5f/-kZL-ha3Iuelku5IHXC-A_glasses.png","reference_image_urls":["https://v3b.fal.media/files/b/0a8cfd62/psPCmzrD1y9vDgdyNfKAL_glasses_back.png"]},{"video_url":"https://v3b.fal.media/files/b/0a8cfd66/b03SOiQvKLlFx_jqdNZ9z_child_video.mp4"}]
    */
-  multi_prompt?: KlingV3MultiPromptElement[] | null
-  /**
-   * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
+  elements?: KlingV3ComboElementInput[] | null
 }
 
 export type FileF96A2F89 = {
@@ -30406,6 +35915,18 @@ export type InputFalAiKlingVideoV3StandardTextToVideoShotTypeEnumKey =
 
 export type InputFalAiKlingVideoV3StandardTextToVideo = {
   /**
+   * @maxLength 2500
+   * @default 'blur, distort, and low quality'
+   * @type string | undefined
+   */
+  negative_prompt?: string
+  /**
+   * @description The duration of the generated video in seconds
+   * @default '5'
+   * @type string | undefined
+   */
+  duration?: InputFalAiKlingVideoV3StandardTextToVideoDurationEnumKey
+  /**
    * @description
    *             The CFG (Classifier Free Guidance) scale is a measure of how close you want
    *             the model to stick to your prompt.
@@ -30417,23 +35938,16 @@ export type InputFalAiKlingVideoV3StandardTextToVideo = {
    */
   cfg_scale?: number
   /**
-   * @description The duration of the generated video in seconds
-   * @default '5'
-   * @type string | undefined
-   */
-  duration?: InputFalAiKlingVideoV3StandardTextToVideoDurationEnumKey
-  /**
    * @description The aspect ratio of the generated video frame
    * @default '16:9'
    * @type string | undefined
    */
   aspect_ratio?: InputFalAiKlingVideoV3StandardTextToVideoAspectRatioEnumKey
   /**
-   * @description The type of multi-shot video generation. 'intelligent' lets the model automatically determine shot structure.
-   * @default 'customize'
-   * @type string | undefined
+   * @description Multi-shot storyboard. Each shot has its own prompt (at most 512 characters) and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`. Requires `shot_type` 'customize'.
+   * @example null
    */
-  shot_type?: InputFalAiKlingVideoV3StandardTextToVideoShotTypeEnumKey
+  multi_prompt?: KlingV3MultiPromptElement[] | null
   /**
    * @description Text prompt for video generation. Either prompt or multi_prompt must be provided, but not both.
    * @example Cinematic drone shot flying through ancient stone ruins covered in moss and vines at golden hour. Camera starts low, rises through crumbling archways, revealing a vast misty valley beyond. Volumetric light rays pierce through gaps in the stone. Epic scale, photorealistic, 8K quality.
@@ -30446,22 +35960,17 @@ export type InputFalAiKlingVideoV3StandardTextToVideo = {
    */
   generate_audio?: boolean
   /**
-   * @maxLength 2500
-   * @default 'blur, distort, and low quality'
-   * @type string | undefined
-   */
-  negative_prompt?: string
-  /**
-   * @description List of prompts for multi-shot video generation. If provided, overrides the single prompt and divides the video into multiple shots with specified prompts and durations.
-   * @example null
-   */
-  multi_prompt?: KlingV3MultiPromptElement[] | null
-  /**
    * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description The type of multi-shot video generation. 'customize' uses the shots in `multi_prompt` and is required with it; 'intelligent' lets the model determine the shot structure from a single `prompt`.
+   * @default 'customize'
+   * @type string | undefined
+   */
+  shot_type?: InputFalAiKlingVideoV3StandardTextToVideoShotTypeEnumKey
 }
 
 export type FileD53B177D = {
@@ -30526,28 +36035,28 @@ export type InputFalAiKlingVideoV3TurboProImageToVideo = {
    */
   prompt?: string | null
   /**
-   * @description First-frame reference image. Formats: .jpg/.jpeg/.png; max 50MB; min 300px per side; aspect ratio within 1:2.5 to 2.5:1.
-   * @example https://v3b.fal.media/files/b/0a9ea0aa/R_9HxGaCuonczhLfscQnM_579d59f2510345ad956fd95dba2c43b6.png
-   * @type string
-   */
-  image_url: string
-  /**
    * @description Video length in seconds.
    * @default '5'
    * @type string | undefined
    */
   duration?: InputFalAiKlingVideoV3TurboProImageToVideoDurationEnumKey
   /**
-   * @description Multi-shot storyboard (1-6 shots). Each shot has its own prompt and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`.
-   * @example null
+   * @description First-frame reference image. Formats: .jpg/.jpeg/.png; max 50MB; min 300px per side; aspect ratio within 1:2.5 to 2.5:1.
+   * @example https://v3b.fal.media/files/b/0a9ea0aa/R_9HxGaCuonczhLfscQnM_579d59f2510345ad956fd95dba2c43b6.png
+   * @type string
    */
-  multi_prompt?: KlingV3MultiPromptElement[] | null
+  image_url: string
   /**
    * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description Multi-shot storyboard (1-6 shots). Each shot has its own prompt (at most 512 characters) and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`.
+   * @example null
+   */
+  multi_prompt?: KlingV3MultiPromptElement[] | null
 }
 
 export type File829580Fc = {
@@ -30633,16 +36142,16 @@ export type InputFalAiKlingVideoV3TurboProTextToVideo = {
    */
   aspect_ratio?: InputFalAiKlingVideoV3TurboProTextToVideoAspectRatioEnumKey
   /**
-   * @description Multi-shot storyboard (1-6 shots). Each shot has its own prompt and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`.
-   * @example null
-   */
-  multi_prompt?: KlingV3MultiPromptElement[] | null
-  /**
    * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description Multi-shot storyboard (1-6 shots). Each shot has its own prompt (at most 512 characters) and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`.
+   * @example null
+   */
+  multi_prompt?: KlingV3MultiPromptElement[] | null
 }
 
 export type FileFac8F3F2 = {
@@ -30707,28 +36216,28 @@ export type InputFalAiKlingVideoV3TurboStandardImageToVideo = {
    */
   prompt?: string | null
   /**
-   * @description First-frame reference image. Formats: .jpg/.jpeg/.png; max 50MB; min 300px per side; aspect ratio within 1:2.5 to 2.5:1.
-   * @example https://v3b.fal.media/files/b/0a9ea079/Y8Pn9lNLLpGQtECV5LgX3_d6533d99ec5f45d88923f8e2bc41ad8d.png
-   * @type string
-   */
-  image_url: string
-  /**
    * @description Video length in seconds.
    * @default '5'
    * @type string | undefined
    */
   duration?: InputFalAiKlingVideoV3TurboStandardImageToVideoDurationEnumKey
   /**
-   * @description Multi-shot storyboard (1-6 shots). Each shot has its own prompt and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`.
-   * @example null
+   * @description First-frame reference image. Formats: .jpg/.jpeg/.png; max 50MB; min 300px per side; aspect ratio within 1:2.5 to 2.5:1.
+   * @example https://v3b.fal.media/files/b/0a9ea079/Y8Pn9lNLLpGQtECV5LgX3_d6533d99ec5f45d88923f8e2bc41ad8d.png
+   * @type string
    */
-  multi_prompt?: KlingV3MultiPromptElement[] | null
+  image_url: string
   /**
    * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description Multi-shot storyboard (1-6 shots). Each shot has its own prompt (at most 512 characters) and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`.
+   * @example null
+   */
+  multi_prompt?: KlingV3MultiPromptElement[] | null
 }
 
 export type FileD3Bbd21A = {
@@ -30814,16 +36323,16 @@ export type InputFalAiKlingVideoV3TurboStandardTextToVideo = {
    */
   aspect_ratio?: InputFalAiKlingVideoV3TurboStandardTextToVideoAspectRatioEnumKey
   /**
-   * @description Multi-shot storyboard (1-6 shots). Each shot has its own prompt and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`.
-   * @example null
-   */
-  multi_prompt?: KlingV3MultiPromptElement[] | null
-  /**
    * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description Multi-shot storyboard (1-6 shots). Each shot has its own prompt (at most 512 characters) and duration; the total duration must not exceed 15s. Mutually exclusive with `prompt`.
+   * @example null
+   */
+  multi_prompt?: KlingV3MultiPromptElement[] | null
 }
 
 export type File394D6A48 = {
@@ -54334,6 +59843,15 @@ export type OutputFalAiLtx23ImageToVideo = {
   video: VideoFile14526122
 }
 
+export const inputFalAiLtx23ImageToVideoFastResolutionEnum = {
+  '1080p': '1080p',
+  '1440p': '1440p',
+  '2160p': '2160p',
+} as const
+
+export type InputFalAiLtx23ImageToVideoFastResolutionEnumKey =
+  (typeof inputFalAiLtx23ImageToVideoFastResolutionEnum)[keyof typeof inputFalAiLtx23ImageToVideoFastResolutionEnum]
+
 export const inputFalAiLtx23ImageToVideoFastFpsEnum = {
   '24': 24,
   '25': 25,
@@ -54343,15 +59861,6 @@ export const inputFalAiLtx23ImageToVideoFastFpsEnum = {
 
 export type InputFalAiLtx23ImageToVideoFastFpsEnumKey =
   (typeof inputFalAiLtx23ImageToVideoFastFpsEnum)[keyof typeof inputFalAiLtx23ImageToVideoFastFpsEnum]
-
-export const inputFalAiLtx23ImageToVideoFastResolutionEnum = {
-  '1080p': '1080p',
-  '1440p': '1440p',
-  '2160p': '2160p',
-} as const
-
-export type InputFalAiLtx23ImageToVideoFastResolutionEnumKey =
-  (typeof inputFalAiLtx23ImageToVideoFastResolutionEnum)[keyof typeof inputFalAiLtx23ImageToVideoFastResolutionEnum]
 
 export const inputFalAiLtx23ImageToVideoFastAspectRatioEnum = {
   auto: 'auto',
@@ -54378,17 +59887,15 @@ export type InputFalAiLtx23ImageToVideoFastDurationEnumKey =
 
 export type InputFalAiLtx23ImageToVideoFast = {
   /**
-   * @description URL of the image to generate the video from. Must be publicly accessible or base64 data URI. Supports PNG, JPEG, WebP, AVIF, and HEIF formats.
-   * @example https://v3b.fal.media/files/b/0a90dd09/SnnnNct-o_zpGVEHDNVQ0_image_049.png
-   * @type string
+   * @description The resolution of the generated video
+   * @default '1080p'
+   * @type string | undefined
    */
-  image_url: string
+  resolution?: InputFalAiLtx23ImageToVideoFastResolutionEnumKey
   /**
-   * @description Authorized callers may set false to request relaxed screening.
-   * @default true
-   * @type boolean | undefined
+   * @description The URL of the end image to use for the generated video. When provided, generates a transition video between start and end frames.
    */
-  enable_safety_checker?: boolean
+  end_image_url?: string | null
   /**
    * @description The frames per second of the generated video
    * @default 25
@@ -54396,17 +59903,17 @@ export type InputFalAiLtx23ImageToVideoFast = {
    */
   fps?: InputFalAiLtx23ImageToVideoFastFpsEnumKey
   /**
-   * @description The resolution of the generated video
-   * @default '1080p'
-   * @type string | undefined
-   */
-  resolution?: InputFalAiLtx23ImageToVideoFastResolutionEnumKey
-  /**
    * @description The aspect ratio of the generated video
    * @default 'auto'
    * @type string | undefined
    */
   aspect_ratio?: InputFalAiLtx23ImageToVideoFastAspectRatioEnumKey
+  /**
+   * @description URL of the image to generate the video from. Must be publicly accessible or base64 data URI. Supports PNG, JPEG, WebP, and AVIF formats.
+   * @example https://v3b.fal.media/files/b/0a90dd09/SnnnNct-o_zpGVEHDNVQ0_image_049.png
+   * @type string
+   */
+  image_url: string
   /**
    * @description The prompt to generate the video from
    * @minLength 1
@@ -54415,10 +59922,6 @@ export type InputFalAiLtx23ImageToVideoFast = {
    * @type string
    */
   prompt: string
-  /**
-   * @description The URL of the end image to use for the generated video. When provided, generates a transition video between start and end frames.
-   */
-  end_image_url?: string | null
   /**
    * @description The duration of the generated video in seconds. The fast model supports 6-20 seconds. Note: Durations longer than 10 seconds (12, 14, 16, 18, 20) are only supported with 25 FPS and 1080p resolution.
    * @default 6
@@ -54431,6 +59934,12 @@ export type InputFalAiLtx23ImageToVideoFast = {
    * @type boolean | undefined
    */
   generate_audio?: boolean
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
 }
 
 export type VideoFile6Edeea4F = {
@@ -55997,42 +61506,10 @@ export type OutputFalAiLtxVideo13BDistilled = {
 
 export type ExtendVideoConditioningInput = {
   /**
-   * @description Whether to resample the video to a specific FPS. If True, the `target_fps` parameter will be used to resample the video.
-   * @default false
-   * @type boolean | undefined
+   * @description URL of video to use as conditioning
+   * @type string
    */
-  resample_fps?: boolean
-  /**
-   * @description Strength of the conditioning. 0.0 means no conditioning, 1.0 means full conditioning.
-   * @minimum 0
-   * @maximum 1
-   * @default 1
-   * @type number | undefined
-   */
-  strength?: number
-  /**
-   * @description Whether to reverse the video. This is useful for tasks where the video conditioning should be applied in reverse order.
-   * @default false
-   * @type boolean | undefined
-   */
-  reverse_video?: boolean
-  /**
-   * @description Maximum number of frames to use from the video. If None, all frames will be used.
-   * @minimum 1
-   * @maximum 1441
-   * @default 1441
-   * @example 1441
-   * @type integer | undefined
-   */
-  max_num_frames?: number
-  /**
-   * @description Frame number of the video from which the conditioning starts. Must be a multiple of 8.
-   * @minimum 0
-   * @maximum 1440
-   * @default 0
-   * @type integer | undefined
-   */
-  start_frame_num?: number
+  video_url: string
   /**
    * @description Whether to limit the number of frames used from the video. If True, the `max_num_frames` parameter will be used to limit the number of frames.
    * @default false
@@ -56049,10 +61526,62 @@ export type ExtendVideoConditioningInput = {
    */
   target_fps?: number
   /**
-   * @description URL of video to use as conditioning
+   * @description Whether to reverse the video. This is useful for tasks where the video conditioning should be applied in reverse order.
+   * @default false
+   * @type boolean | undefined
+   */
+  reverse_video?: boolean
+  /**
+   * @description Strength of the conditioning. 0.0 means no conditioning, 1.0 means full conditioning.
+   * @minimum 0
+   * @maximum 1
+   * @default 1
+   * @type number | undefined
+   */
+  strength?: number
+  /**
+   * @description Whether to resample the video to a specific FPS. If True, the `target_fps` parameter will be used to resample the video.
+   * @default false
+   * @type boolean | undefined
+   */
+  resample_fps?: boolean
+  /**
+   * @description Frame cap. Set `limit_num_frames` to false to use all frames.
+   * @minimum 1
+   * @maximum 1441
+   * @default 1441
+   * @example 1441
+   * @type integer | undefined
+   */
+  max_num_frames?: number
+  /**
+   * @description Frame number of the video from which the conditioning starts. Must be a multiple of 8.
+   * @minimum 0
+   * @maximum 1440
+   * @default 0
+   * @type integer | undefined
+   */
+  start_frame_num?: number
+}
+
+export type LoRAWeightB1D16971 = {
+  /**
+   * @description Scale of the LoRA weight. This is a multiplier applied to the LoRA weight when loading it.
+   * @minimum 0
+   * @maximum 4
+   * @default 1
+   * @type number | undefined
+   */
+  scale?: number
+  /**
+   * @description URL or path to the LoRA weights.
    * @type string
    */
-  video_url: string
+  path: string
+  /**
+   * @description Name of the LoRA weight. Only used if `path` is a HuggingFace repository, and is only required when the repository contains multiple LoRA weights.
+   */
+  weight_name?: string | null
 }
 
 export const inputFalAiLtxVideo13BDistilledExtendResolutionEnum = {
@@ -56075,83 +61604,6 @@ export type InputFalAiLtxVideo13BDistilledExtendAspectRatioEnumKey =
 
 export type InputFalAiLtxVideo13BDistilledExtend = {
   /**
-   * @description The frame rate of the video.
-   * @minimum 1
-   * @maximum 60
-   * @default 24
-   * @example 24
-   * @type integer | undefined
-   */
-  frame_rate?: number
-  /**
-   * @description Random seed for generation
-   */
-  seed?: number | null
-  /**
-   * @description Resolution of the generated video.
-   * @default '720p'
-   * @example 720p
-   * @type string | undefined
-   */
-  resolution?: InputFalAiLtxVideo13BDistilledExtendResolutionEnumKey
-  /**
-   * @description Number of inference steps during the second pass.
-   * @minimum 2
-   * @maximum 12
-   * @default 8
-   * @example 8
-   * @type integer | undefined
-   */
-  second_pass_num_inference_steps?: number
-  /**
-   * @description Whether to use a detail pass. If True, the model will perform a second pass to refine the video and enhance details. This incurs a 2.0x cost multiplier on the base price.
-   * @default false
-   * @example false
-   * @type boolean | undefined
-   */
-  enable_detail_pass?: boolean
-  /**
-   * @description Whether to enable the safety checker. Disabling it requires account authorization; unauthorized requests are always checked.
-   * @default true
-   * @example true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
-  /**
-   * @description Video to be extended.
-   * @example {"resample_fps":false,"strength":1,"reverse_video":false,"preprocess":false,"start_frame_num":0,"limit_num_frames":false,"conditioning_type":"rgb","max_num_frames":1441,"target_fps":24,"video_url":"https://storage.googleapis.com/falserverless/web-examples/wan/t2v.mp4"}
-   * @type object
-   */
-  video: ExtendVideoConditioningInput
-  /**
-   * @description Whether to expand the prompt using a language model.
-   * @default false
-   * @example false
-   * @type boolean | undefined
-   */
-  enable_prompt_expansion?: boolean
-  /**
-   * @description LoRA weights to use for generation
-   * @default []
-   * @type array | undefined
-   */
-  loras?: LoRAWeight[]
-  /**
-   * @description The constant rate factor (CRF) to compress input media with. Compressed input media more closely matches the model's training data, which can improve motion quality.
-   * @minimum 0
-   * @maximum 51
-   * @default 29
-   * @example 29
-   * @type integer | undefined
-   */
-  constant_rate_factor?: number
-  /**
-   * @description Negative prompt for generation
-   * @default 'worst quality, inconsistent motion, blurry, jittery, distorted'
-   * @type string | undefined
-   */
-  negative_prompt?: string
-  /**
    * @description The number of inference steps to skip in the initial steps of the second pass. By skipping some steps at the beginning, the second pass can focus on smaller details instead of larger changes.
    * @minimum 1
    * @maximum 11
@@ -56160,35 +61612,6 @@ export type InputFalAiLtxVideo13BDistilledExtend = {
    * @type integer | undefined
    */
   second_pass_skip_initial_steps?: number
-  /**
-   * @description The factor for adaptive instance normalization (AdaIN) applied to generated video chunks after the first. This can help deal with a gradual increase in saturation/contrast in the generated video by normalizing the color distribution across the video. A high value will ensure the color distribution is more consistent across the video, while a low value will allow for more variation in color distribution.
-   * @minimum 0
-   * @maximum 1
-   * @default 0.5
-   * @example 0.5
-   * @type number | undefined
-   */
-  temporal_adain_factor?: number
-  /**
-   * @description Whether to reverse the video.
-   * @default false
-   * @example false
-   * @type boolean | undefined
-   */
-  reverse_video?: boolean
-  /**
-   * @description The aspect ratio of the video.
-   * @default 'auto'
-   * @example auto
-   * @type string | undefined
-   */
-  aspect_ratio?: InputFalAiLtxVideo13BDistilledExtendAspectRatioEnumKey
-  /**
-   * @description Text prompt to guide generation
-   * @example Woman walking on a street in Tokyo
-   * @type string
-   */
-  prompt: string
   /**
    * @description The compression ratio for tone mapping. This is used to compress the dynamic range of the video to improve visual quality. A value of 0.0 means no compression, while a value of 1.0 means maximum compression.
    * @minimum 0
@@ -56208,6 +61631,25 @@ export type InputFalAiLtxVideo13BDistilledExtend = {
    */
   num_frames?: number
   /**
+   * @description Video to be extended.
+   * @example {"strength":1,"video_url":"https://storage.googleapis.com/falserverless/web-examples/wan/t2v.mp4","limit_num_frames":false,"target_fps":24,"reverse_video":false,"resample_fps":false,"max_num_frames":1441,"preprocess":false,"start_frame_num":0,"conditioning_type":"rgb"}
+   * @type object
+   */
+  video: ExtendVideoConditioningInput
+  /**
+   * @description Random seed for generation
+   */
+  seed?: number | null
+  /**
+   * @description The factor for adaptive instance normalization (AdaIN) applied to generated video chunks after the first. This can help deal with a gradual increase in saturation/contrast in the generated video by normalizing the color distribution across the video. A high value will ensure the color distribution is more consistent across the video, while a low value will allow for more variation in color distribution.
+   * @minimum 0
+   * @maximum 1
+   * @default 0.5
+   * @example 0.5
+   * @type number | undefined
+   */
+  temporal_adain_factor?: number
+  /**
    * @description Number of inference steps during the first pass.
    * @minimum 2
    * @maximum 12
@@ -56216,6 +61658,93 @@ export type InputFalAiLtxVideo13BDistilledExtend = {
    * @type integer | undefined
    */
   first_pass_num_inference_steps?: number
+  /**
+   * @description Text prompt to guide generation
+   * @example Woman walking on a street in Tokyo
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Resolution of the generated video.
+   * @default '720p'
+   * @example 720p
+   * @type string | undefined
+   */
+  resolution?: InputFalAiLtxVideo13BDistilledExtendResolutionEnumKey
+  /**
+   * @description Whether to reverse the video.
+   * @default false
+   * @example false
+   * @type boolean | undefined
+   */
+  reverse_video?: boolean
+  /**
+   * @description The aspect ratio of the video.
+   * @default 'auto'
+   * @example auto
+   * @type string | undefined
+   */
+  aspect_ratio?: InputFalAiLtxVideo13BDistilledExtendAspectRatioEnumKey
+  /**
+   * @description LoRA weights to use for generation
+   * @default []
+   * @type array | undefined
+   */
+  loras?: LoRAWeightB1D16971[]
+  /**
+   * @description Number of inference steps during the second pass.
+   * @minimum 2
+   * @maximum 12
+   * @default 8
+   * @example 8
+   * @type integer | undefined
+   */
+  second_pass_num_inference_steps?: number
+  /**
+   * @description The frame rate of the video.
+   * @minimum 1
+   * @maximum 60
+   * @default 24
+   * @example 24
+   * @type integer | undefined
+   */
+  frame_rate?: number
+  /**
+   * @description The constant rate factor (CRF) to compress input media with. Compressed input media more closely matches the model's training data, which can improve motion quality.
+   * @minimum 0
+   * @maximum 51
+   * @default 29
+   * @example 29
+   * @type integer | undefined
+   */
+  constant_rate_factor?: number
+  /**
+   * @description Whether to expand the prompt using a language model.
+   * @default false
+   * @example false
+   * @type boolean | undefined
+   */
+  enable_prompt_expansion?: boolean
+  /**
+   * @description Whether to use a detail pass. If True, the model will perform a second pass to refine the video and enhance details. This incurs a 2.0x cost multiplier on the base price.
+   * @default false
+   * @example false
+   * @type boolean | undefined
+   */
+  enable_detail_pass?: boolean
+  /**
+   * @description Whether to enable the safety checker. Disabling it requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @example true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Negative prompt for generation
+   * @default 'worst quality, inconsistent motion, blurry, jittery, distorted'
+   * @type string | undefined
+   */
+  negative_prompt?: string
 }
 
 export type FileA4186E55 = {
@@ -56467,88 +61996,6 @@ export type OutputFalAiLtxVideo13BDistilledImageToVideo = {
   prompt: string
 }
 
-export const videoConditioningInputConditioningType = {
-  rgb: 'rgb',
-  depth: 'depth',
-  pose: 'pose',
-  canny: 'canny',
-} as const
-
-export type VideoConditioningInputConditioningTypeKey =
-  (typeof videoConditioningInputConditioningType)[keyof typeof videoConditioningInputConditioningType]
-
-export type VideoConditioningInput = {
-  /**
-   * @description Whether to resample the video to a specific FPS. If True, the `target_fps` parameter will be used to resample the video.
-   * @default false
-   * @type boolean | undefined
-   */
-  resample_fps?: boolean
-  /**
-   * @description Strength of the conditioning. 0.0 means no conditioning, 1.0 means full conditioning.
-   * @minimum 0
-   * @maximum 1
-   * @default 1
-   * @type number | undefined
-   */
-  strength?: number
-  /**
-   * @description Whether to reverse the video. This is useful for tasks where the video conditioning should be applied in reverse order.
-   * @default false
-   * @type boolean | undefined
-   */
-  reverse_video?: boolean
-  /**
-   * @description Whether to preprocess the video. If True, the video will be preprocessed to match the conditioning type. This is a no-op for RGB conditioning.
-   * @default false
-   * @type boolean | undefined
-   */
-  preprocess?: boolean
-  /**
-   * @description Frame number of the video from which the conditioning starts. Must be a multiple of 8.
-   * @minimum 0
-   * @maximum 1440
-   * @default 0
-   * @type integer | undefined
-   */
-  start_frame_num?: number
-  /**
-   * @description Whether to limit the number of frames used from the video. If True, the `max_num_frames` parameter will be used to limit the number of frames.
-   * @default false
-   * @type boolean | undefined
-   */
-  limit_num_frames?: boolean
-  /**
-   * @description Type of conditioning this video provides. This is relevant to ensure in-context LoRA weights are applied correctly, as well as selecting the correct preprocessing pipeline, when enabled.
-   * @default rgb
-   * @example rgb
-   */
-  conditioning_type?: VideoConditioningInputConditioningTypeKey | null
-  /**
-   * @description Maximum number of frames to use from the video. If None, all frames will be used.
-   * @minimum 1
-   * @maximum 1441
-   * @default 1441
-   * @example 1441
-   * @type integer | undefined
-   */
-  max_num_frames?: number
-  /**
-   * @description Target FPS to resample the video to. Only relevant if `resample_fps` is True.
-   * @minimum 1
-   * @maximum 60
-   * @default 24
-   * @example 24
-   * @type integer | undefined
-   */
-  target_fps?: number
-  /**
-   * @description URL of video to use as conditioning
-   * @type string
-   */
-  video_url: string
-}
-
 export type ImageConditioningInput = {
   /**
    * @description URL of image to use as conditioning
@@ -56573,6 +62020,108 @@ export type ImageConditioningInput = {
   start_frame_num?: number
 }
 
+export const videoConditioningInputConditioningType = {
+  rgb: 'rgb',
+  depth: 'depth',
+  pose: 'pose',
+  canny: 'canny',
+} as const
+
+export type VideoConditioningInputConditioningTypeKey =
+  (typeof videoConditioningInputConditioningType)[keyof typeof videoConditioningInputConditioningType]
+
+export type VideoConditioningInput = {
+  /**
+   * @description Strength of the conditioning. 0.0 means no conditioning, 1.0 means full conditioning.
+   * @minimum 0
+   * @maximum 1
+   * @default 1
+   * @type number | undefined
+   */
+  strength?: number
+  /**
+   * @description URL of video to use as conditioning
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Whether to limit the number of frames used from the video. If True, the `max_num_frames` parameter will be used to limit the number of frames.
+   * @default false
+   * @type boolean | undefined
+   */
+  limit_num_frames?: boolean
+  /**
+   * @description Target FPS to resample the video to. Only relevant if `resample_fps` is True.
+   * @minimum 1
+   * @maximum 60
+   * @default 24
+   * @example 24
+   * @type integer | undefined
+   */
+  target_fps?: number
+  /**
+   * @description Whether to reverse the video. This is useful for tasks where the video conditioning should be applied in reverse order.
+   * @default false
+   * @type boolean | undefined
+   */
+  reverse_video?: boolean
+  /**
+   * @description Whether to resample the video to a specific FPS. If True, the `target_fps` parameter will be used to resample the video.
+   * @default false
+   * @type boolean | undefined
+   */
+  resample_fps?: boolean
+  /**
+   * @description Type of conditioning this video provides. This is relevant to ensure in-context LoRA weights are applied correctly, as well as selecting the correct preprocessing pipeline, when enabled.
+   * @default rgb
+   * @example rgb
+   */
+  conditioning_type?: VideoConditioningInputConditioningTypeKey | null
+  /**
+   * @description Whether to preprocess the video. If True, the video will be preprocessed to match the conditioning type. This is a no-op for RGB conditioning.
+   * @default false
+   * @type boolean | undefined
+   */
+  preprocess?: boolean
+  /**
+   * @description Frame number of the video from which the conditioning starts. Must be a multiple of 8.
+   * @minimum 0
+   * @maximum 1440
+   * @default 0
+   * @type integer | undefined
+   */
+  start_frame_num?: number
+  /**
+   * @description Frame cap. Set `limit_num_frames` to false to use all frames.
+   * @minimum 1
+   * @maximum 1441
+   * @default 1441
+   * @example 1441
+   * @type integer | undefined
+   */
+  max_num_frames?: number
+}
+
+export type LoRAWeightBbddb137 = {
+  /**
+   * @description Scale of the LoRA weight. This is a multiplier applied to the LoRA weight when loading it.
+   * @minimum 0
+   * @maximum 4
+   * @default 1
+   * @type number | undefined
+   */
+  scale?: number
+  /**
+   * @description URL or path to the LoRA weights.
+   * @type string
+   */
+  path: string
+  /**
+   * @description Name of the LoRA weight. Only used if `path` is a HuggingFace repository, and is only required when the repository contains multiple LoRA weights.
+   */
+  weight_name?: string | null
+}
+
 export const inputFalAiLtxVideo13BDistilledMulticonditioningResolutionEnum = {
   '480p': '480p',
   '720p': '720p',
@@ -56593,6 +62142,101 @@ export type InputFalAiLtxVideo13BDistilledMulticonditioningAspectRatioEnumKey =
 
 export type InputFalAiLtxVideo13BDistilledMulticonditioning = {
   /**
+   * @description The number of inference steps to skip in the initial steps of the second pass. By skipping some steps at the beginning, the second pass can focus on smaller details instead of larger changes.
+   * @minimum 1
+   * @maximum 11
+   * @default 5
+   * @example 5
+   * @type integer | undefined
+   */
+  second_pass_skip_initial_steps?: number
+  /**
+   * @description URL of images to use as conditioning
+   * @default []
+   * @example [{"image_url":"https://storage.googleapis.com/falserverless/model_tests/ltx/NswO1P8sCLzrh1WefqQFK_9a6bdbfa54b944c9a770338159a113fd.jpg","strength":1,"start_frame_num":0},{"image_url":"https://storage.googleapis.com/falserverless/model_tests/ltx/YAPOGvmS2tM_Krdp7q6-d_267c97e017c34f679844a4477dfcec38.jpg","strength":1,"start_frame_num":120}]
+   * @type array | undefined
+   */
+  images?: ImageConditioningInput[]
+  /**
+   * @description The number of frames in the video.
+   * @minimum 9
+   * @maximum 1441
+   * @default 121
+   * @example 121
+   * @type integer | undefined
+   */
+  num_frames?: number
+  /**
+   * @description The compression ratio for tone mapping. This is used to compress the dynamic range of the video to improve visual quality. A value of 0.0 means no compression, while a value of 1.0 means maximum compression.
+   * @minimum 0
+   * @maximum 1
+   * @default 0
+   * @example 0
+   * @type number | undefined
+   */
+  tone_map_compression_ratio?: number
+  /**
+   * @description Random seed for generation
+   */
+  seed?: number | null
+  /**
+   * @description The factor for adaptive instance normalization (AdaIN) applied to generated video chunks after the first. This can help deal with a gradual increase in saturation/contrast in the generated video by normalizing the color distribution across the video. A high value will ensure the color distribution is more consistent across the video, while a low value will allow for more variation in color distribution.
+   * @minimum 0
+   * @maximum 1
+   * @default 0.5
+   * @example 0.5
+   * @type number | undefined
+   */
+  temporal_adain_factor?: number
+  /**
+   * @description Number of inference steps during the first pass.
+   * @minimum 2
+   * @maximum 12
+   * @default 8
+   * @example 8
+   * @type integer | undefined
+   */
+  first_pass_num_inference_steps?: number
+  /**
+   * @description Videos to use as conditioning
+   * @default []
+   * @type array | undefined
+   */
+  videos?: VideoConditioningInput[]
+  /**
+   * @description Text prompt to guide generation
+   * @example A vibrant, abstract composition featuring a person with outstretched arms, rendered in a kaleidoscope of colors against a deep, dark background. The figure is composed of intricate, swirling patterns reminiscent of a mosaic, with hues of orange, yellow, blue, and green that evoke the style of artists such as Wassily Kandinsky or Bridget Riley. The camera zooms into the face striking portrait of a man, reimagined through the lens of old-school video-game graphics. The subject's face is rendered in a kaleidoscope of colors, with bold blues and reds set against a vibrant yellow backdrop. His dark hair is pulled back, framing his profile in a dramatic pose.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Resolution of the generated video.
+   * @default '720p'
+   * @example 720p
+   * @type string | undefined
+   */
+  resolution?: InputFalAiLtxVideo13BDistilledMulticonditioningResolutionEnumKey
+  /**
+   * @description Whether to reverse the video.
+   * @default false
+   * @example false
+   * @type boolean | undefined
+   */
+  reverse_video?: boolean
+  /**
+   * @description LoRA weights to use for generation
+   * @default []
+   * @type array | undefined
+   */
+  loras?: LoRAWeightBbddb137[]
+  /**
+   * @description The aspect ratio of the video.
+   * @default 'auto'
+   * @example auto
+   * @type string | undefined
+   */
+  aspect_ratio?: InputFalAiLtxVideo13BDistilledMulticonditioningAspectRatioEnumKey
+  /**
    * @description The frame rate of the video.
    * @minimum 1
    * @maximum 60
@@ -56602,17 +62246,6 @@ export type InputFalAiLtxVideo13BDistilledMulticonditioning = {
    */
   frame_rate?: number
   /**
-   * @description Random seed for generation
-   */
-  seed?: number | null
-  /**
-   * @description Resolution of the generated video.
-   * @default '720p'
-   * @example 720p
-   * @type string | undefined
-   */
-  resolution?: InputFalAiLtxVideo13BDistilledMulticonditioningResolutionEnumKey
-  /**
    * @description Number of inference steps during the second pass.
    * @minimum 2
    * @maximum 12
@@ -56621,6 +62254,22 @@ export type InputFalAiLtxVideo13BDistilledMulticonditioning = {
    * @type integer | undefined
    */
   second_pass_num_inference_steps?: number
+  /**
+   * @description The constant rate factor (CRF) to compress input media with. Compressed input media more closely matches the model's training data, which can improve motion quality.
+   * @minimum 0
+   * @maximum 51
+   * @default 29
+   * @example 29
+   * @type integer | undefined
+   */
+  constant_rate_factor?: number
+  /**
+   * @description Whether to expand the prompt using a language model.
+   * @default false
+   * @example false
+   * @type boolean | undefined
+   */
+  enable_prompt_expansion?: boolean
   /**
    * @description Whether to use a detail pass. If True, the model will perform a second pass to refine the video and enhance details. This incurs a 2.0x cost multiplier on the base price.
    * @default false
@@ -56636,111 +62285,11 @@ export type InputFalAiLtxVideo13BDistilledMulticonditioning = {
    */
   enable_safety_checker?: boolean
   /**
-   * @description Videos to use as conditioning
-   * @default []
-   * @type array | undefined
-   */
-  videos?: VideoConditioningInput[]
-  /**
-   * @description Whether to expand the prompt using a language model.
-   * @default false
-   * @example false
-   * @type boolean | undefined
-   */
-  enable_prompt_expansion?: boolean
-  /**
-   * @description LoRA weights to use for generation
-   * @default []
-   * @type array | undefined
-   */
-  loras?: LoRAWeight[]
-  /**
-   * @description The constant rate factor (CRF) to compress input media with. Compressed input media more closely matches the model's training data, which can improve motion quality.
-   * @minimum 0
-   * @maximum 51
-   * @default 29
-   * @example 29
-   * @type integer | undefined
-   */
-  constant_rate_factor?: number
-  /**
    * @description Negative prompt for generation
    * @default 'worst quality, inconsistent motion, blurry, jittery, distorted'
    * @type string | undefined
    */
   negative_prompt?: string
-  /**
-   * @description The number of inference steps to skip in the initial steps of the second pass. By skipping some steps at the beginning, the second pass can focus on smaller details instead of larger changes.
-   * @minimum 1
-   * @maximum 11
-   * @default 5
-   * @example 5
-   * @type integer | undefined
-   */
-  second_pass_skip_initial_steps?: number
-  /**
-   * @description The factor for adaptive instance normalization (AdaIN) applied to generated video chunks after the first. This can help deal with a gradual increase in saturation/contrast in the generated video by normalizing the color distribution across the video. A high value will ensure the color distribution is more consistent across the video, while a low value will allow for more variation in color distribution.
-   * @minimum 0
-   * @maximum 1
-   * @default 0.5
-   * @example 0.5
-   * @type number | undefined
-   */
-  temporal_adain_factor?: number
-  /**
-   * @description Whether to reverse the video.
-   * @default false
-   * @example false
-   * @type boolean | undefined
-   */
-  reverse_video?: boolean
-  /**
-   * @description The aspect ratio of the video.
-   * @default 'auto'
-   * @example auto
-   * @type string | undefined
-   */
-  aspect_ratio?: InputFalAiLtxVideo13BDistilledMulticonditioningAspectRatioEnumKey
-  /**
-   * @description URL of images to use as conditioning
-   * @default []
-   * @example [{"image_url":"https://storage.googleapis.com/falserverless/model_tests/ltx/NswO1P8sCLzrh1WefqQFK_9a6bdbfa54b944c9a770338159a113fd.jpg","strength":1,"start_frame_num":0},{"image_url":"https://storage.googleapis.com/falserverless/model_tests/ltx/YAPOGvmS2tM_Krdp7q6-d_267c97e017c34f679844a4477dfcec38.jpg","strength":1,"start_frame_num":120}]
-   * @type array | undefined
-   */
-  images?: ImageConditioningInput[]
-  /**
-   * @description Text prompt to guide generation
-   * @example A vibrant, abstract composition featuring a person with outstretched arms, rendered in a kaleidoscope of colors against a deep, dark background. The figure is composed of intricate, swirling patterns reminiscent of a mosaic, with hues of orange, yellow, blue, and green that evoke the style of artists such as Wassily Kandinsky or Bridget Riley. The camera zooms into the face striking portrait of a man, reimagined through the lens of old-school video-game graphics. The subject's face is rendered in a kaleidoscope of colors, with bold blues and reds set against a vibrant yellow backdrop. His dark hair is pulled back, framing his profile in a dramatic pose.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description The compression ratio for tone mapping. This is used to compress the dynamic range of the video to improve visual quality. A value of 0.0 means no compression, while a value of 1.0 means maximum compression.
-   * @minimum 0
-   * @maximum 1
-   * @default 0
-   * @example 0
-   * @type number | undefined
-   */
-  tone_map_compression_ratio?: number
-  /**
-   * @description The number of frames in the video.
-   * @minimum 9
-   * @maximum 1441
-   * @default 121
-   * @example 121
-   * @type integer | undefined
-   */
-  num_frames?: number
-  /**
-   * @description Number of inference steps during the first pass.
-   * @minimum 2
-   * @maximum 12
-   * @default 8
-   * @example 8
-   * @type integer | undefined
-   */
-  first_pass_num_inference_steps?: number
 }
 
 export type File7Fc0C86B = {
@@ -57462,12 +63011,36 @@ export type OutputFalAiLtxv13B098Distilled = {
   prompt: string
 }
 
-export type ExtendVideoConditioningInput5C7E9032 = {
+export type LoRAWeight7A7A6Aab = {
   /**
-   * @description URL of video to use as conditioning
+   * @description Name of the LoRA weight. Only used if `path` is a HuggingFace repository, and is only required when the repository contains multiple LoRA weights.
+   */
+  weight_name?: string | null
+  /**
+   * @description URL or path to the LoRA weights.
    * @type string
    */
-  video_url: string
+  path: string
+  /**
+   * @description Scale of the LoRA weight. This is a multiplier applied to the LoRA weight when loading it.
+   * @minimum 0
+   * @maximum 4
+   * @default 1
+   * @type number | undefined
+   */
+  scale?: number
+}
+
+export type ExtendVideoConditioningInput7E481Ab7 = {
+  /**
+   * @description Frame cap. Set `limit_num_frames` to false to use all frames.
+   * @minimum 1
+   * @maximum 1441
+   * @default 1441
+   * @example 1441
+   * @type integer | undefined
+   */
+  max_num_frames?: number
   /**
    * @description Whether to resample the video to a specific FPS. If True, the `target_fps` parameter will be used to resample the video.
    * @default false
@@ -57504,6 +63077,11 @@ export type ExtendVideoConditioningInput5C7E9032 = {
    */
   reverse_video?: boolean
   /**
+   * @description URL of video to use as conditioning
+   * @type string
+   */
+  video_url: string
+  /**
    * @description Strength of the conditioning. 0.0 means no conditioning, 1.0 means full conditioning.
    * @minimum 0
    * @maximum 1
@@ -57511,35 +63089,6 @@ export type ExtendVideoConditioningInput5C7E9032 = {
    * @type number | undefined
    */
   strength?: number
-  /**
-   * @description Maximum number of frames to use from the video. If None, all frames will be used.
-   * @minimum 1
-   * @maximum 1441
-   * @default 1441
-   * @example 1441
-   * @type integer | undefined
-   */
-  max_num_frames?: number
-}
-
-export type LoRAWeight71A8A8E6 = {
-  /**
-   * @description URL or path to the LoRA weights.
-   * @type string
-   */
-  path: string
-  /**
-   * @description Name of the LoRA weight. Only used if `path` is a HuggingFace repository, and is only required when the repository contains multiple LoRA weights.
-   */
-  weight_name?: string | null
-  /**
-   * @description Scale of the LoRA weight. This is a multiplier applied to the LoRA weight when loading it.
-   * @minimum 0
-   * @maximum 4
-   * @default 1
-   * @type number | undefined
-   */
-  scale?: number
 }
 
 export const inputFalAiLtxv13B098DistilledExtendResolutionEnum = {
@@ -57562,25 +63111,18 @@ export type InputFalAiLtxv13B098DistilledExtendAspectRatioEnumKey =
 
 export type InputFalAiLtxv13B098DistilledExtend = {
   /**
-   * @description The compression ratio for tone mapping. This is used to compress the dynamic range of the video to improve visual quality. A value of 0.0 means no compression, while a value of 1.0 means maximum compression.
-   * @minimum 0
-   * @maximum 1
-   * @default 0
-   * @example 0
-   * @type number | undefined
+   * @description Whether to expand the prompt using a language model.
+   * @default false
+   * @example false
+   * @type boolean | undefined
    */
-  tone_map_compression_ratio?: number
+  enable_prompt_expansion?: boolean
   /**
-   * @description Random seed for generation
+   * @description LoRA weights to use for generation
+   * @default []
+   * @type array | undefined
    */
-  seed?: number | null
-  /**
-   * @description Resolution of the generated video.
-   * @default '720p'
-   * @example 720p
-   * @type string | undefined
-   */
-  resolution?: InputFalAiLtxv13B098DistilledExtendResolutionEnumKey
+  loras?: LoRAWeight7A7A6Aab[]
   /**
    * @description Whether to use a detail pass. If True, the model will perform a second pass to refine the video and enhance details. This incurs a 2.0x cost multiplier on the base price.
    * @default false
@@ -57589,30 +63131,25 @@ export type InputFalAiLtxv13B098DistilledExtend = {
    */
   enable_detail_pass?: boolean
   /**
-   * @description The number of frames in the video.
-   * @minimum 9
-   * @maximum 1441
-   * @default 121
-   * @example 121
-   * @type integer | undefined
-   */
-  num_frames?: number
-  /**
-   * @description Number of inference steps during the second pass.
-   * @minimum 2
-   * @maximum 12
-   * @default 8
-   * @example 8
-   * @type integer | undefined
-   */
-  second_pass_num_inference_steps?: number
-  /**
    * @description Whether to reverse the video.
    * @default false
    * @example false
    * @type boolean | undefined
    */
   reverse_video?: boolean
+  /**
+   * @description Text prompt to guide generation
+   * @example Woman walking on a street in Tokyo
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Whether to enable the safety checker. Disabling it requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @example true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
   /**
    * @description The number of inference steps to skip in the initial steps of the second pass. By skipping some steps at the beginning, the second pass can focus on smaller details instead of larger changes.
    * @minimum 1
@@ -57623,6 +63160,13 @@ export type InputFalAiLtxv13B098DistilledExtend = {
    */
   second_pass_skip_initial_steps?: number
   /**
+   * @description Resolution of the generated video.
+   * @default '720p'
+   * @example 720p
+   * @type string | undefined
+   */
+  resolution?: InputFalAiLtxv13B098DistilledExtendResolutionEnumKey
+  /**
    * @description The aspect ratio of the video.
    * @default 'auto'
    * @example auto
@@ -57630,11 +63174,23 @@ export type InputFalAiLtxv13B098DistilledExtend = {
    */
   aspect_ratio?: InputFalAiLtxv13B098DistilledExtendAspectRatioEnumKey
   /**
-   * @description Video to be extended.
-   * @example {"max_num_frames":1441,"video_url":"https://storage.googleapis.com/falserverless/web-examples/wan/t2v.mp4","resample_fps":false,"preprocess":false,"limit_num_frames":false,"target_fps":24,"start_frame_num":0,"reverse_video":false,"strength":1,"conditioning_type":"rgb"}
-   * @type object
+   * @description Number of inference steps during the second pass.
+   * @minimum 2
+   * @maximum 12
+   * @default 8
+   * @example 8
+   * @type integer | undefined
    */
-  video: ExtendVideoConditioningInput5C7E9032
+  second_pass_num_inference_steps?: number
+  /**
+   * @description The constant rate factor (CRF) to compress input media with. Compressed input media more closely matches the model's training data, which can improve motion quality.
+   * @minimum 0
+   * @maximum 51
+   * @default 29
+   * @example 29
+   * @type integer | undefined
+   */
+  constant_rate_factor?: number
   /**
    * @description The frame rate of the video.
    * @minimum 1
@@ -57651,35 +63207,6 @@ export type InputFalAiLtxv13B098DistilledExtend = {
    */
   negative_prompt?: string
   /**
-   * @description The constant rate factor (CRF) to compress input media with. Compressed input media more closely matches the model's training data, which can improve motion quality.
-   * @minimum 0
-   * @maximum 51
-   * @default 29
-   * @example 29
-   * @type integer | undefined
-   */
-  constant_rate_factor?: number
-  /**
-   * @description Whether to expand the prompt using a language model.
-   * @default false
-   * @example false
-   * @type boolean | undefined
-   */
-  enable_prompt_expansion?: boolean
-  /**
-   * @description Whether to enable the safety checker. Disabling it requires account authorization; unauthorized requests are always checked.
-   * @default true
-   * @example true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
-  /**
-   * @description LoRA weights to use for generation
-   * @default []
-   * @type array | undefined
-   */
-  loras?: LoRAWeight71A8A8E6[]
-  /**
    * @description The factor for adaptive instance normalization (AdaIN) applied to generated video chunks after the first. This can help deal with a gradual increase in saturation/contrast in the generated video by normalizing the color distribution across the video. A high value will ensure the color distribution is more consistent across the video, while a low value will allow for more variation in color distribution.
    * @minimum 0
    * @maximum 1
@@ -57688,6 +63215,10 @@ export type InputFalAiLtxv13B098DistilledExtend = {
    * @type number | undefined
    */
   temporal_adain_factor?: number
+  /**
+   * @description Random seed for generation
+   */
+  seed?: number | null
   /**
    * @description Number of inference steps during the first pass.
    * @minimum 2
@@ -57698,11 +63229,29 @@ export type InputFalAiLtxv13B098DistilledExtend = {
    */
   first_pass_num_inference_steps?: number
   /**
-   * @description Text prompt to guide generation
-   * @example Woman walking on a street in Tokyo
-   * @type string
+   * @description The compression ratio for tone mapping. This is used to compress the dynamic range of the video to improve visual quality. A value of 0.0 means no compression, while a value of 1.0 means maximum compression.
+   * @minimum 0
+   * @maximum 1
+   * @default 0
+   * @example 0
+   * @type number | undefined
    */
-  prompt: string
+  tone_map_compression_ratio?: number
+  /**
+   * @description The number of frames in the video.
+   * @minimum 9
+   * @maximum 1441
+   * @default 121
+   * @example 121
+   * @type integer | undefined
+   */
+  num_frames?: number
+  /**
+   * @description Video to be extended.
+   * @example {"max_num_frames":1441,"resample_fps":false,"limit_num_frames":false,"target_fps":24,"start_frame_num":0,"reverse_video":false,"conditioning_type":"rgb","video_url":"https://storage.googleapis.com/falserverless/web-examples/wan/t2v.mp4","preprocess":false,"strength":1}
+   * @type object
+   */
+  video: ExtendVideoConditioningInput7E481Ab7
 }
 
 export type File1798585D = {
@@ -57974,19 +63523,39 @@ export type OutputFalAiLtxv13B098DistilledImageToVideo = {
   prompt: string
 }
 
-export const videoConditioningInput47E8531EConditioningType = {
+export type LoRAWeight5Afeebfb = {
+  /**
+   * @description Name of the LoRA weight. Only used if `path` is a HuggingFace repository, and is only required when the repository contains multiple LoRA weights.
+   */
+  weight_name?: string | null
+  /**
+   * @description URL or path to the LoRA weights.
+   * @type string
+   */
+  path: string
+  /**
+   * @description Scale of the LoRA weight. This is a multiplier applied to the LoRA weight when loading it.
+   * @minimum 0
+   * @maximum 4
+   * @default 1
+   * @type number | undefined
+   */
+  scale?: number
+}
+
+export const videoConditioningInputCa58Be8BConditioningType = {
   rgb: 'rgb',
   depth: 'depth',
   pose: 'pose',
   canny: 'canny',
 } as const
 
-export type VideoConditioningInput47E8531EConditioningTypeKey =
-  (typeof videoConditioningInput47E8531EConditioningType)[keyof typeof videoConditioningInput47E8531EConditioningType]
+export type VideoConditioningInputCa58Be8BConditioningTypeKey =
+  (typeof videoConditioningInputCa58Be8BConditioningType)[keyof typeof videoConditioningInputCa58Be8BConditioningType]
 
-export type VideoConditioningInput47E8531E = {
+export type VideoConditioningInputCa58Be8B = {
   /**
-   * @description Maximum number of frames to use from the video. If None, all frames will be used.
+   * @description Frame cap. Set `limit_num_frames` to false to use all frames.
    * @minimum 1
    * @maximum 1441
    * @default 1441
@@ -57995,22 +63564,11 @@ export type VideoConditioningInput47E8531E = {
    */
   max_num_frames?: number
   /**
-   * @description URL of video to use as conditioning
-   * @type string
-   */
-  video_url: string
-  /**
    * @description Whether to resample the video to a specific FPS. If True, the `target_fps` parameter will be used to resample the video.
    * @default false
    * @type boolean | undefined
    */
   resample_fps?: boolean
-  /**
-   * @description Whether to preprocess the video. If True, the video will be preprocessed to match the conditioning type. This is a no-op for RGB conditioning.
-   * @default false
-   * @type boolean | undefined
-   */
-  preprocess?: boolean
   /**
    * @description Whether to limit the number of frames used from the video. If True, the `max_num_frames` parameter will be used to limit the number of frames.
    * @default false
@@ -58041,6 +63599,23 @@ export type VideoConditioningInput47E8531E = {
    */
   reverse_video?: boolean
   /**
+   * @description Type of conditioning this video provides. This is relevant to ensure in-context LoRA weights are applied correctly, as well as selecting the correct preprocessing pipeline, when enabled.
+   * @default rgb
+   * @example rgb
+   */
+  conditioning_type?: VideoConditioningInputCa58Be8BConditioningTypeKey | null
+  /**
+   * @description URL of video to use as conditioning
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Whether to preprocess the video. If True, the video will be preprocessed to match the conditioning type. This is a no-op for RGB conditioning.
+   * @default false
+   * @type boolean | undefined
+   */
+  preprocess?: boolean
+  /**
    * @description Strength of the conditioning. 0.0 means no conditioning, 1.0 means full conditioning.
    * @minimum 0
    * @maximum 1
@@ -58048,15 +63623,9 @@ export type VideoConditioningInput47E8531E = {
    * @type number | undefined
    */
   strength?: number
-  /**
-   * @description Type of conditioning this video provides. This is relevant to ensure in-context LoRA weights are applied correctly, as well as selecting the correct preprocessing pipeline, when enabled.
-   * @default rgb
-   * @example rgb
-   */
-  conditioning_type?: VideoConditioningInput47E8531EConditioningTypeKey | null
 }
 
-export type ImageConditioningInput49D75208 = {
+export type ImageConditioningInput22C89C19 = {
   /**
    * @description URL of image to use as conditioning
    * @type string
@@ -58080,26 +63649,6 @@ export type ImageConditioningInput49D75208 = {
   strength?: number
 }
 
-export type LoRAWeight04B3254E = {
-  /**
-   * @description URL or path to the LoRA weights.
-   * @type string
-   */
-  path: string
-  /**
-   * @description Name of the LoRA weight. Only used if `path` is a HuggingFace repository, and is only required when the repository contains multiple LoRA weights.
-   */
-  weight_name?: string | null
-  /**
-   * @description Scale of the LoRA weight. This is a multiplier applied to the LoRA weight when loading it.
-   * @minimum 0
-   * @maximum 4
-   * @default 1
-   * @type number | undefined
-   */
-  scale?: number
-}
-
 export const inputFalAiLtxv13B098DistilledMulticonditioningResolutionEnum = {
   '480p': '480p',
   '720p': '720p',
@@ -58120,31 +63669,18 @@ export type InputFalAiLtxv13B098DistilledMulticonditioningAspectRatioEnumKey =
 
 export type InputFalAiLtxv13B098DistilledMulticonditioning = {
   /**
-   * @description Videos to use as conditioning
+   * @description Whether to expand the prompt using a language model.
+   * @default false
+   * @example false
+   * @type boolean | undefined
+   */
+  enable_prompt_expansion?: boolean
+  /**
+   * @description LoRA weights to use for generation
    * @default []
    * @type array | undefined
    */
-  videos?: VideoConditioningInput47E8531E[]
-  /**
-   * @description The compression ratio for tone mapping. This is used to compress the dynamic range of the video to improve visual quality. A value of 0.0 means no compression, while a value of 1.0 means maximum compression.
-   * @minimum 0
-   * @maximum 1
-   * @default 0
-   * @example 0
-   * @type number | undefined
-   */
-  tone_map_compression_ratio?: number
-  /**
-   * @description Random seed for generation
-   */
-  seed?: number | null
-  /**
-   * @description Resolution of the generated video.
-   * @default '720p'
-   * @example 720p
-   * @type string | undefined
-   */
-  resolution?: InputFalAiLtxv13B098DistilledMulticonditioningResolutionEnumKey
+  loras?: LoRAWeight5Afeebfb[]
   /**
    * @description Whether to use a detail pass. If True, the model will perform a second pass to refine the video and enhance details. This incurs a 2.0x cost multiplier on the base price.
    * @default false
@@ -58153,23 +63689,11 @@ export type InputFalAiLtxv13B098DistilledMulticonditioning = {
    */
   enable_detail_pass?: boolean
   /**
-   * @description The number of frames in the video.
-   * @minimum 9
-   * @maximum 1441
-   * @default 121
-   * @example 121
-   * @type integer | undefined
+   * @description Videos to use as conditioning
+   * @default []
+   * @type array | undefined
    */
-  num_frames?: number
-  /**
-   * @description Number of inference steps during the second pass.
-   * @minimum 2
-   * @maximum 12
-   * @default 8
-   * @example 8
-   * @type integer | undefined
-   */
-  second_pass_num_inference_steps?: number
+  videos?: VideoConditioningInputCa58Be8B[]
   /**
    * @description Whether to reverse the video.
    * @default false
@@ -58177,6 +63701,19 @@ export type InputFalAiLtxv13B098DistilledMulticonditioning = {
    * @type boolean | undefined
    */
   reverse_video?: boolean
+  /**
+   * @description Text prompt to guide generation
+   * @example A vibrant, abstract composition featuring a person with outstretched arms, rendered in a kaleidoscope of colors against a deep, dark background. The figure is composed of intricate, swirling patterns reminiscent of a mosaic, with hues of orange, yellow, blue, and green that evoke the style of artists such as Wassily Kandinsky or Bridget Riley. The camera zooms into the face striking portrait of a man, reimagined through the lens of old-school video-game graphics. The subject's face is rendered in a kaleidoscope of colors, with bold blues and reds set against a vibrant yellow backdrop. His dark hair is pulled back, framing his profile in a dramatic pose.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Whether to enable the safety checker. Disabling it requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @example true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
   /**
    * @description The number of inference steps to skip in the initial steps of the second pass. By skipping some steps at the beginning, the second pass can focus on smaller details instead of larger changes.
    * @minimum 1
@@ -58187,12 +63724,12 @@ export type InputFalAiLtxv13B098DistilledMulticonditioning = {
    */
   second_pass_skip_initial_steps?: number
   /**
-   * @description URL of images to use as conditioning
-   * @default []
-   * @example [{"image_url":"https://storage.googleapis.com/falserverless/model_tests/ltx/NswO1P8sCLzrh1WefqQFK_9a6bdbfa54b944c9a770338159a113fd.jpg","start_frame_num":0,"strength":1},{"image_url":"https://storage.googleapis.com/falserverless/model_tests/ltx/YAPOGvmS2tM_Krdp7q6-d_267c97e017c34f679844a4477dfcec38.jpg","start_frame_num":120,"strength":1}]
-   * @type array | undefined
+   * @description Resolution of the generated video.
+   * @default '720p'
+   * @example 720p
+   * @type string | undefined
    */
-  images?: ImageConditioningInput49D75208[]
+  resolution?: InputFalAiLtxv13B098DistilledMulticonditioningResolutionEnumKey
   /**
    * @description The aspect ratio of the video.
    * @default 'auto'
@@ -58201,20 +63738,14 @@ export type InputFalAiLtxv13B098DistilledMulticonditioning = {
    */
   aspect_ratio?: InputFalAiLtxv13B098DistilledMulticonditioningAspectRatioEnumKey
   /**
-   * @description The frame rate of the video.
-   * @minimum 1
-   * @maximum 60
-   * @default 24
-   * @example 24
+   * @description Number of inference steps during the second pass.
+   * @minimum 2
+   * @maximum 12
+   * @default 8
+   * @example 8
    * @type integer | undefined
    */
-  frame_rate?: number
-  /**
-   * @description Negative prompt for generation
-   * @default 'worst quality, inconsistent motion, blurry, jittery, distorted'
-   * @type string | undefined
-   */
-  negative_prompt?: string
+  second_pass_num_inference_steps?: number
   /**
    * @description The constant rate factor (CRF) to compress input media with. Compressed input media more closely matches the model's training data, which can improve motion quality.
    * @minimum 0
@@ -58225,34 +63756,31 @@ export type InputFalAiLtxv13B098DistilledMulticonditioning = {
    */
   constant_rate_factor?: number
   /**
-   * @description Whether to expand the prompt using a language model.
-   * @default false
-   * @example false
-   * @type boolean | undefined
+   * @description The frame rate of the video.
+   * @minimum 1
+   * @maximum 60
+   * @default 24
+   * @example 24
+   * @type integer | undefined
    */
-  enable_prompt_expansion?: boolean
+  frame_rate?: number
   /**
-   * @description Whether to enable the safety checker. Disabling it requires account authorization; unauthorized requests are always checked.
-   * @default true
-   * @example true
-   * @type boolean | undefined
+   * @description Random seed for generation
    */
-  enable_safety_checker?: boolean
+  seed?: number | null
   /**
-   * @description LoRA weights to use for generation
+   * @description URL of images to use as conditioning
    * @default []
+   * @example [{"image_url":"https://storage.googleapis.com/falserverless/model_tests/ltx/NswO1P8sCLzrh1WefqQFK_9a6bdbfa54b944c9a770338159a113fd.jpg","start_frame_num":0,"strength":1},{"image_url":"https://storage.googleapis.com/falserverless/model_tests/ltx/YAPOGvmS2tM_Krdp7q6-d_267c97e017c34f679844a4477dfcec38.jpg","start_frame_num":120,"strength":1}]
    * @type array | undefined
    */
-  loras?: LoRAWeight04B3254E[]
+  images?: ImageConditioningInput22C89C19[]
   /**
-   * @description The factor for adaptive instance normalization (AdaIN) applied to generated video chunks after the first. This can help deal with a gradual increase in saturation/contrast in the generated video by normalizing the color distribution across the video. A high value will ensure the color distribution is more consistent across the video, while a low value will allow for more variation in color distribution.
-   * @minimum 0
-   * @maximum 1
-   * @default 0.5
-   * @example 0.5
-   * @type number | undefined
+   * @description Negative prompt for generation
+   * @default 'worst quality, inconsistent motion, blurry, jittery, distorted'
+   * @type string | undefined
    */
-  temporal_adain_factor?: number
+  negative_prompt?: string
   /**
    * @description Number of inference steps during the first pass.
    * @minimum 2
@@ -58263,11 +63791,32 @@ export type InputFalAiLtxv13B098DistilledMulticonditioning = {
    */
   first_pass_num_inference_steps?: number
   /**
-   * @description Text prompt to guide generation
-   * @example A vibrant, abstract composition featuring a person with outstretched arms, rendered in a kaleidoscope of colors against a deep, dark background. The figure is composed of intricate, swirling patterns reminiscent of a mosaic, with hues of orange, yellow, blue, and green that evoke the style of artists such as Wassily Kandinsky or Bridget Riley. The camera zooms into the face striking portrait of a man, reimagined through the lens of old-school video-game graphics. The subject's face is rendered in a kaleidoscope of colors, with bold blues and reds set against a vibrant yellow backdrop. His dark hair is pulled back, framing his profile in a dramatic pose.
-   * @type string
+   * @description The compression ratio for tone mapping. This is used to compress the dynamic range of the video to improve visual quality. A value of 0.0 means no compression, while a value of 1.0 means maximum compression.
+   * @minimum 0
+   * @maximum 1
+   * @default 0
+   * @example 0
+   * @type number | undefined
    */
-  prompt: string
+  tone_map_compression_ratio?: number
+  /**
+   * @description The number of frames in the video.
+   * @minimum 9
+   * @maximum 1441
+   * @default 121
+   * @example 121
+   * @type integer | undefined
+   */
+  num_frames?: number
+  /**
+   * @description The factor for adaptive instance normalization (AdaIN) applied to generated video chunks after the first. This can help deal with a gradual increase in saturation/contrast in the generated video by normalizing the color distribution across the video. A high value will ensure the color distribution is more consistent across the video, while a low value will allow for more variation in color distribution.
+   * @minimum 0
+   * @maximum 1
+   * @default 0.5
+   * @example 0.5
+   * @type number | undefined
+   */
+  temporal_adain_factor?: number
 }
 
 export type File56403Ab3 = {
@@ -60661,7 +66210,7 @@ export type InputFalAiMotionToCodeGlsl = {
   aspect_ratio?: InputFalAiMotionToCodeGlslAspectRatioEnumKey
 }
 
-export type AudioFile = {
+export type AudioFile15B8Ee97 = {
   /**
    * @description The number of channels in the audio
    */
@@ -60731,7 +66280,7 @@ export type ImageFile = {
   file_size?: number | null
 }
 
-export type VideoFile580E9660 = {
+export type VideoFile169C10Bc = {
   /**
    * @description The number of frames in the video
    */
@@ -60778,7 +66327,7 @@ export type OutputFalAiMotionToCodeGlsl = {
   /**
    * @description The loop's soundtrack, cut to its length: audio_url, or the reference's sound. It is also in the preview, and the page plays it after a click.
    */
-  audio?: AudioFile | null
+  audio?: AudioFile15B8Ee97 | null
   /**
    * @description Seconds spent in each step.
    * @type object
@@ -60809,7 +66358,7 @@ export type OutputFalAiMotionToCodeGlsl = {
   /**
    * @description The clip MiniMax H3 Max made from the prompt or image, which the code rebuilds.
    */
-  reference_video?: VideoFile580E9660 | null
+  reference_video?: VideoFile169C10Bc | null
   /**
    * @description The generated code: the HTML page, or the GLSL shader.
    * @type string
@@ -60819,7 +66368,7 @@ export type OutputFalAiMotionToCodeGlsl = {
    * @description Preview rendered from the code, frame by frame.
    * @type object
    */
-  video: VideoFile580E9660
+  video: VideoFile169C10Bc
 }
 
 export const inputFalAiMotionToCodeGsapAspectRatioEnum = {
@@ -60881,7 +66430,46 @@ export type InputFalAiMotionToCodeGsap = {
   aspect_ratio?: InputFalAiMotionToCodeGsapAspectRatioEnumKey
 }
 
-export type VideoFile11A6740F = {
+export type AudioFile0E6Fb884 = {
+  /**
+   * @description The number of channels in the audio
+   */
+  channels?: number | null
+  /**
+   * @description The sample rate of the audio
+   */
+  sample_rate?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The duration of the audio
+   */
+  duration?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The bitrate of the audio (e.g., '192k' or 192000)
+   */
+  bitrate?: string | number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type VideoFileF4Cafc0B = {
   /**
    * @description The number of frames in the video
    */
@@ -60928,7 +66516,7 @@ export type OutputFalAiMotionToCodeGsap = {
   /**
    * @description The loop's soundtrack, cut to its length: audio_url, or the reference's sound. It is also in the preview, and the page plays it after a click.
    */
-  audio?: AudioFile | null
+  audio?: AudioFile0E6Fb884 | null
   /**
    * @description Seconds spent in each step.
    * @type object
@@ -60959,7 +66547,7 @@ export type OutputFalAiMotionToCodeGsap = {
   /**
    * @description The clip MiniMax H3 Max made from the prompt or image, which the code rebuilds.
    */
-  reference_video?: VideoFile11A6740F | null
+  reference_video?: VideoFileF4Cafc0B | null
   /**
    * @description The generated code: the HTML page, or the GLSL shader.
    * @type string
@@ -60969,7 +66557,7 @@ export type OutputFalAiMotionToCodeGsap = {
    * @description Preview rendered from the code, frame by frame.
    * @type object
    */
-  video: VideoFile11A6740F
+  video: VideoFileF4Cafc0B
 }
 
 export type InputFalAiMusetalk = {
@@ -68009,6 +73597,170 @@ export type OutputFalAiPixverseV6Transition = {
    * @type object
    */
   video: FileA5E198Cd
+}
+
+export const inputFalAiRecastProResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+} as const
+
+export type InputFalAiRecastProResolutionEnumKey =
+  (typeof inputFalAiRecastProResolutionEnum)[keyof typeof inputFalAiRecastProResolutionEnum]
+
+export type InputFalAiRecastPro = {
+  /**
+   * @description Output resolution.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputFalAiRecastProResolutionEnumKey
+  /**
+   * @description Optional: who becomes whom, and what they wear. The photos are @Image1, @Image2, ... in the order of the reference images. One person: 'Replace the man on the left with @Image1 and @Image2.' Two people: 'Replace the man on the left with @Image1 and @Image2, and the woman in the red dress with @Image3.' An animal: 'Replace the dog with @Image1.' A new person keeps the clothes of the video unless the prompt asks otherwise: 'Replace the man with @Image1, in the outfit of the photo.' A prompt that names one photo must name them all. Without a prompt, every photo shows the same new person or animal, who replaces the main one of the video.
+   */
+  prompt?: string | null
+  /**
+   * @description On: the new people always wear the clothes, shoes and accessories of the people they replace in the video, whatever the prompt says, and only their face and hair come from the photos. Off: the prompt decides, and a prompt that says nothing about clothes keeps the clothes of the video.
+   * @default false
+   * @type boolean | undefined
+   */
+  keep_original_outfit?: boolean
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description The source video, 5 to 45 seconds long.
+   * @example https://v3b.fal.media/files/b/0ab56969/KjvvJYcKnsH3IqSiMBVZy_recast-pro-source.mp4
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description One to 10 photos of the new person or animal, or of the two new ones. A new person keeps the clothes and the build of the person they replace, and only the face and the hair come from the photos, so a clear photo of the face is enough. When the prompt asks for the outfit of the photos, a close-up of the face together with a full-body photo gives the best likeness, and more photos of the same person help it further. An animal is taken from all of its photos. The prompt names the photos as @Image1, @Image2, ... in this order.
+   * @example ["https://v3b.fal.media/files/b/0ab51668/Rh_FMdYGa_KNTsjU8vzZI_YaljyKoO.png","https://v3b.fal.media/files/b/0ab51663/AFsXfi-78bc5DY4HkUU7h_8IjYpcxV.png"]
+   * @type array
+   */
+  reference_image_urls: string[]
+}
+
+export type FileF18942Dc = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+}
+
+export type OutputFalAiRecastPro = {
+  /**
+   * @description The recast video, with the source sound.
+   * @type object
+   */
+  video: FileF18942Dc
+}
+
+export const inputFalAiRifeExrColorSpaceEnum = {
+  auto: 'auto',
+  'aces2065-1': 'aces2065-1',
+  acescg: 'acescg',
+} as const
+
+export type InputFalAiRifeExrColorSpaceEnumKey =
+  (typeof inputFalAiRifeExrColorSpaceEnum)[keyof typeof inputFalAiRifeExrColorSpaceEnum]
+
+export type InputFalAiRifeExr = {
+  /**
+   * @description Scene-linear colour space of the frames: ACES2065-1 (AP0) or ACEScg (AP1). Generated frames are written in the same space. 'auto' follows each file's `chromaticities` attribute and treats untagged files as ACES2065-1. A frame whose chromaticities name the other ACES space is rejected.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  color_space?: InputFalAiRifeExrColorSpaceEnumKey
+  /**
+   * @description URLs of the source frames as OpenEXR files, in playback order. Pixels are read as scene-linear ACES (see color_space); values above 1.0 and negative values are preserved. Every frame must share one data window. The R, G, B and optional A channels are interpolated; other channels and layers are ignored. Only http(s) URLs are accepted, and source frames are returned exactly as sent.
+   * @example ["https://v3b.fal.media/files/b/0ab4fdee/5oaP0hdjontVU6deiWsyK_frame_0000.exr","https://v3b.fal.media/files/b/0ab4fdee/jKjlDI_OMwJgx06N6k0X6_frame_0001.exr","https://v3b.fal.media/files/b/0ab4fdee/FMh2Hzs1mof8c9Mk88Nll_frame_0002.exr"]
+   * @type array
+   */
+  frame_urls: string[]
+  /**
+   * @description If True, frames are also generated between the last and the first source frame, for a seamless loop. The first frame is not repeated at the end.
+   * @default false
+   * @type boolean | undefined
+   */
+  loop?: boolean
+  /**
+   * @description The number of frames to generate between each pair of source frames.
+   * @minimum 1
+   * @maximum 4
+   * @default 1
+   * @type integer | undefined
+   */
+  num_frames?: number
+}
+
+export type File506059F2 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export const outputFalAiRifeExrColorSpaceEnum = {
+  'aces2065-1': 'aces2065-1',
+  acescg: 'acescg',
+} as const
+
+export type OutputFalAiRifeExrColorSpaceEnumKey =
+  (typeof outputFalAiRifeExrColorSpaceEnum)[keyof typeof outputFalAiRifeExrColorSpaceEnum]
+
+export type OutputFalAiRifeExr = {
+  /**
+   * @description The colour space the frames were read and written in.
+   * @type string
+   */
+  color_space: OutputFalAiRifeExrColorSpaceEnumKey
+  /**
+   * @description One boolean per entry in `frames`: True if fal generated the frame.
+   * @type array
+   */
+  is_interpolated: boolean[]
+  /**
+   * @description The full frame sequence in playback order. Source frames are returned as their original URLs, untouched. Interpolated frames are half-float OpenEXR files in `color_space` that keep the first source frame's header attributes and carry AIGC metadata (`AIGC`, `digitalSourceType`, `software`, `comments`).
+   * @type array
+   */
+  frames: File506059F2[]
 }
 
 export type InputFalAiRifeVideo = {
@@ -85647,6 +91399,25 @@ export type OutputFalAiWanV27TextToVideo = {
   seed: number
 }
 
+export const inputFalAiWorkflowUtilitiesAutoSubtitleHighlightColorEnum = {
+  white: 'white',
+  black: 'black',
+  red: 'red',
+  green: 'green',
+  blue: 'blue',
+  yellow: 'yellow',
+  orange: 'orange',
+  purple: 'purple',
+  pink: 'pink',
+  brown: 'brown',
+  gray: 'gray',
+  cyan: 'cyan',
+  magenta: 'magenta',
+} as const
+
+export type InputFalAiWorkflowUtilitiesAutoSubtitleHighlightColorEnumKey =
+  (typeof inputFalAiWorkflowUtilitiesAutoSubtitleHighlightColorEnum)[keyof typeof inputFalAiWorkflowUtilitiesAutoSubtitleHighlightColorEnum]
+
 export const inputFalAiWorkflowUtilitiesAutoSubtitleBackgroundColorEnum = {
   black: 'black',
   white: 'white',
@@ -85668,24 +91439,14 @@ export const inputFalAiWorkflowUtilitiesAutoSubtitleBackgroundColorEnum = {
 export type InputFalAiWorkflowUtilitiesAutoSubtitleBackgroundColorEnumKey =
   (typeof inputFalAiWorkflowUtilitiesAutoSubtitleBackgroundColorEnum)[keyof typeof inputFalAiWorkflowUtilitiesAutoSubtitleBackgroundColorEnum]
 
-export const inputFalAiWorkflowUtilitiesAutoSubtitleStrokeColorEnum = {
-  black: 'black',
-  white: 'white',
-  red: 'red',
-  green: 'green',
-  blue: 'blue',
-  yellow: 'yellow',
-  orange: 'orange',
-  purple: 'purple',
-  pink: 'pink',
-  brown: 'brown',
-  gray: 'gray',
-  cyan: 'cyan',
-  magenta: 'magenta',
+export const inputFalAiWorkflowUtilitiesAutoSubtitlePositionEnum = {
+  top: 'top',
+  center: 'center',
+  bottom: 'bottom',
 } as const
 
-export type InputFalAiWorkflowUtilitiesAutoSubtitleStrokeColorEnumKey =
-  (typeof inputFalAiWorkflowUtilitiesAutoSubtitleStrokeColorEnum)[keyof typeof inputFalAiWorkflowUtilitiesAutoSubtitleStrokeColorEnum]
+export type InputFalAiWorkflowUtilitiesAutoSubtitlePositionEnumKey =
+  (typeof inputFalAiWorkflowUtilitiesAutoSubtitlePositionEnum)[keyof typeof inputFalAiWorkflowUtilitiesAutoSubtitlePositionEnum]
 
 export const inputFalAiWorkflowUtilitiesAutoSubtitleFontWeightEnum = {
   normal: 'normal',
@@ -85715,18 +91476,9 @@ export const inputFalAiWorkflowUtilitiesAutoSubtitleFontColorEnum = {
 export type InputFalAiWorkflowUtilitiesAutoSubtitleFontColorEnumKey =
   (typeof inputFalAiWorkflowUtilitiesAutoSubtitleFontColorEnum)[keyof typeof inputFalAiWorkflowUtilitiesAutoSubtitleFontColorEnum]
 
-export const inputFalAiWorkflowUtilitiesAutoSubtitlePositionEnum = {
-  top: 'top',
-  center: 'center',
-  bottom: 'bottom',
-} as const
-
-export type InputFalAiWorkflowUtilitiesAutoSubtitlePositionEnumKey =
-  (typeof inputFalAiWorkflowUtilitiesAutoSubtitlePositionEnum)[keyof typeof inputFalAiWorkflowUtilitiesAutoSubtitlePositionEnum]
-
-export const inputFalAiWorkflowUtilitiesAutoSubtitleHighlightColorEnum = {
-  white: 'white',
+export const inputFalAiWorkflowUtilitiesAutoSubtitleStrokeColorEnum = {
   black: 'black',
+  white: 'white',
   red: 'red',
   green: 'green',
   blue: 'blue',
@@ -85740,101 +91492,14 @@ export const inputFalAiWorkflowUtilitiesAutoSubtitleHighlightColorEnum = {
   magenta: 'magenta',
 } as const
 
-export type InputFalAiWorkflowUtilitiesAutoSubtitleHighlightColorEnumKey =
-  (typeof inputFalAiWorkflowUtilitiesAutoSubtitleHighlightColorEnum)[keyof typeof inputFalAiWorkflowUtilitiesAutoSubtitleHighlightColorEnum]
+export type InputFalAiWorkflowUtilitiesAutoSubtitleStrokeColorEnumKey =
+  (typeof inputFalAiWorkflowUtilitiesAutoSubtitleStrokeColorEnum)[keyof typeof inputFalAiWorkflowUtilitiesAutoSubtitleStrokeColorEnum]
 
 /**
  * @description Input model for automatic subtitle generation and styling
  * @type object
  */
 export type InputFalAiWorkflowUtilitiesAutoSubtitle = {
-  /**
-   * @description Font size for subtitles (TikTok style uses larger text)
-   * @minimum 20
-   * @maximum 150
-   * @default 100
-   * @type integer | undefined
-   */
-  font_size?: number
-  /**
-   * @description Background color behind text ('none' or 'transparent' for no background)
-   * @default 'none'
-   * @type string | undefined
-   */
-  background_color?: InputFalAiWorkflowUtilitiesAutoSubtitleBackgroundColorEnumKey
-  /**
-   * @description Text stroke/outline width in pixels (0 for no stroke)
-   * @minimum 0
-   * @maximum 10
-   * @default 3
-   * @type integer | undefined
-   */
-  stroke_width?: number
-  /**
-   * @description Text stroke/outline color
-   * @default 'black'
-   * @type string | undefined
-   */
-  stroke_color?: InputFalAiWorkflowUtilitiesAutoSubtitleStrokeColorEnumKey
-  /**
-   * @description Font weight (TikTok style typically uses bold or black)
-   * @default 'bold'
-   * @type string | undefined
-   */
-  font_weight?: InputFalAiWorkflowUtilitiesAutoSubtitleFontWeightEnumKey
-  /**
-   * @description Subtitle text color for non-active words
-   * @default 'white'
-   * @type string | undefined
-   */
-  font_color?: InputFalAiWorkflowUtilitiesAutoSubtitleFontColorEnumKey
-  /**
-   * @description Enable animation effects for subtitles (bounce style entrance)
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_animation?: boolean
-  /**
-   * @description Background opacity (0.0 = fully transparent, 1.0 = fully opaque)
-   * @minimum 0
-   * @maximum 1
-   * @default 0
-   * @type number | undefined
-   */
-  background_opacity?: number
-  /**
-   * @description URL of the video file to add automatic subtitles to
-   * @example https://v3b.fal.media/files/b/kangaroo/oUCiZjQwEy6bIQdPUSLDF_output.mp4
-   * @type string
-   */
-  video_url: string
-  /**
-   * @description Any Google Font name from fonts.google.com (e.g., 'Montserrat', 'Poppins', 'BBH Sans Hegarty')
-   * @default 'Montserrat'
-   * @example Montserrat
-   * @example Poppins
-   * @example Bebas Neue
-   * @example Oswald
-   * @example Inter
-   * @example Roboto
-   * @example BBH Sans Hegarty
-   * @type string | undefined
-   */
-  font_name?: string
-  /**
-   * @description Vertical position of subtitles
-   * @default 'bottom'
-   * @type string | undefined
-   */
-  position?: InputFalAiWorkflowUtilitiesAutoSubtitlePositionEnumKey
-  /**
-   * @description Vertical offset in pixels (positive = move down, negative = move up)
-   * @minimum -200
-   * @maximum 200
-   * @default 75
-   * @type integer | undefined
-   */
-  y_offset?: number
   /**
    * @description Color for the currently speaking word (karaoke-style highlight)
    * @default 'purple'
@@ -85856,6 +91521,34 @@ export type InputFalAiWorkflowUtilitiesAutoSubtitle = {
    */
   language?: string
   /**
+   * @description Background opacity (0.0 = fully transparent, 1.0 = fully opaque)
+   * @minimum 0
+   * @maximum 1
+   * @default 0
+   * @type number | undefined
+   */
+  background_opacity?: number
+  /**
+   * @description URL of the video file to add automatic subtitles to
+   * @example https://v3b.fal.media/files/b/kangaroo/oUCiZjQwEy6bIQdPUSLDF_output.mp4
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Background color behind text ('none' or 'transparent' for no background)
+   * @default 'none'
+   * @type string | undefined
+   */
+  background_color?: InputFalAiWorkflowUtilitiesAutoSubtitleBackgroundColorEnumKey
+  /**
+   * @description Vertical offset in pixels (positive = move down, negative = move up)
+   * @minimum -200
+   * @maximum 200
+   * @default 75
+   * @type integer | undefined
+   */
+  y_offset?: number
+  /**
    * @description Maximum number of words per subtitle segment. Use 1 for single-word display, 2-3 for short phrases, or 8-12 for full sentences.
    * @minimum 1
    * @maximum 12
@@ -85867,6 +91560,66 @@ export type InputFalAiWorkflowUtilitiesAutoSubtitle = {
    * @type integer | undefined
    */
   words_per_subtitle?: number
+  /**
+   * @description Vertical position of subtitles
+   * @default 'bottom'
+   * @type string | undefined
+   */
+  position?: InputFalAiWorkflowUtilitiesAutoSubtitlePositionEnumKey
+  /**
+   * @description Enable animation effects for subtitles (bounce style entrance)
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_animation?: boolean
+  /**
+   * @description Text stroke/outline width in pixels (0 for no stroke)
+   * @minimum 0
+   * @maximum 10
+   * @default 3
+   * @type integer | undefined
+   */
+  stroke_width?: number
+  /**
+   * @description Font size for subtitles (TikTok style uses larger text)
+   * @minimum 20
+   * @maximum 150
+   * @default 100
+   * @type integer | undefined
+   */
+  font_size?: number
+  /**
+   * @description Font weight (TikTok style typically uses bold or black)
+   * @default 'bold'
+   * @type string | undefined
+   */
+  font_weight?: InputFalAiWorkflowUtilitiesAutoSubtitleFontWeightEnumKey
+  /**
+   * @description Subtitle text color for non-active words
+   * @default 'white'
+   * @type string | undefined
+   */
+  font_color?: InputFalAiWorkflowUtilitiesAutoSubtitleFontColorEnumKey
+  /**
+   * @description Text stroke/outline color
+   * @default 'black'
+   * @type string | undefined
+   */
+  stroke_color?: InputFalAiWorkflowUtilitiesAutoSubtitleStrokeColorEnumKey
+  /**
+   * @description Any Google Font name from fonts.google.com (e.g., 'Montserrat', 'Poppins', 'BBH Sans Hegarty')
+   * @pattern ^[A-Za-z0-9][A-Za-z0-9 .'-]*$
+   * @default 'Montserrat'
+   * @example Montserrat
+   * @example Poppins
+   * @example Bebas Neue
+   * @example Oswald
+   * @example Inter
+   * @example Roboto
+   * @example BBH Sans Hegarty
+   * @type string | undefined
+   */
+  font_name?: string
 }
 
 export type File0D62A5Db = {
@@ -86252,16 +92005,20 @@ export type InputFalAiWorkflowUtilitiesTrimVideo = {
    */
   end_time?: number | null
   /**
+   * @description Seconds to cut off the end of the video: the output ends at (video duration - trim_end_seconds). Cannot be combined with end_time; duration is ignored when set. When start_time is omitted, the output starts at 0 instead of the start_time default.
+   */
+  trim_end_seconds?: number | null
+  /**
+   * @description Duration in seconds from start_time. Ignored if end_time or trim_end_seconds is provided.
+   * @default 2
+   */
+  duration?: number | null
+  /**
    * @description URL of the video file to trim
    * @example https://storage.googleapis.com/falserverless/example_outputs/wan-25-i2v-output.mp4
    * @type string
    */
   video_url: string
-  /**
-   * @description Duration in seconds from start_time. Ignored if end_time is provided.
-   * @default 2
-   */
-  duration?: number | null
 }
 
 export type File503Fc73F = {
@@ -87332,15 +93089,3077 @@ export type OutputGoogleGeminiOmniFlashV12Upscale = {
   video: FileF9Cd25A9
 }
 
-export const inputHeygenHeygenVideoImageToVideoResolutionEnum = {
-  '480p': '480p',
-  '768p': '768p',
+export const inputHeygenAvatar6IdentityToVideoAspectRatioEnum = {
+  '16:9': '16:9',
+  '9:16': '9:16',
+  '1:1': '1:1',
+  '4:5': '4:5',
+  '5:4': '5:4',
+} as const
+
+export type InputHeygenAvatar6IdentityToVideoAspectRatioEnumKey =
+  (typeof inputHeygenAvatar6IdentityToVideoAspectRatioEnum)[keyof typeof inputHeygenAvatar6IdentityToVideoAspectRatioEnum]
+
+export const inputHeygenAvatar6IdentityToVideoAvatarEnum = {
+  'Abigail (Upper Body)': 'Abigail (Upper Body)',
+  'Abigail Office Front': 'Abigail Office Front',
+  'Abigail Office Side': 'Abigail Office Side',
+  'Abigail Sofa Front': 'Abigail Sofa Front',
+  'Abigail Sofa Side': 'Abigail Sofa Side',
+  'Aditya in Brown blazer': 'Aditya in Brown blazer',
+  'Aditya in Blue blazer': 'Aditya in Blue blazer',
+  'Aditya in Blue shirt': 'Aditya in Blue shirt',
+  'Aditya in Blue t-shirt': 'Aditya in Blue t-shirt',
+  'Aditya in Beige blazer': 'Aditya in Beige blazer',
+  'Adrian in Blue Shirt': 'Adrian in Blue Shirt',
+  'Adrian in Blue Suit': 'Adrian in Blue Suit',
+  'Adrian in Blue Sweater': 'Adrian in Blue Sweater',
+  'Adriana BizTalk Front': 'Adriana BizTalk Front',
+  'Adriana BizTalk Side': 'Adriana BizTalk Side',
+  'Adriana Business Front 2': 'Adriana Business Front 2',
+  'Adriana Business Front ': 'Adriana Business Front ',
+  'Adriana Business Side': 'Adriana Business Side',
+  'Adriana Nurse Front 2': 'Adriana Nurse Front 2',
+  'Adriana Nurse Front': 'Adriana Nurse Front',
+  'Adriana Nurse Side 2': 'Adriana Nurse Side 2',
+  'Adriana Nurse Side': 'Adriana Nurse Side',
+  'Adriana Nurse Sitting Side': 'Adriana Nurse Sitting Side',
+  'Adriana SuitSofa Front': 'Adriana SuitSofa Front',
+  Aiko: 'Aiko',
+  'Albert in Blue Polo shirt': 'Albert in Blue Polo shirt',
+  'Albert in Blue blazer': 'Albert in Blue blazer',
+  'Albert in Blue shirt': 'Albert in Blue shirt',
+  'Albert in Blue suit': 'Albert in Blue suit',
+  'Albert in Khaki blazer': 'Albert in Khaki blazer',
+  'Albert in White shirt': 'Albert in White shirt',
+  'Amanda in Blue Shirt (Front)': 'Amanda in Blue Shirt (Front)',
+  'Amanda in Blue Shirt (Left)': 'Amanda in Blue Shirt (Left)',
+  'Amanda in Blue Shirt (Right)': 'Amanda in Blue Shirt (Right)',
+  'Amanda in Grey Shirt (Front)': 'Amanda in Grey Shirt (Front)',
+  'Amanda in Grey Shirt (Left)': 'Amanda in Grey Shirt (Left)',
+  'Amanda in Grey Shirt (Right)': 'Amanda in Grey Shirt (Right)',
+  'Amanda in Maintenance (Front)': 'Amanda in Maintenance (Front)',
+  'Amanda in Maintenance (Left)': 'Amanda in Maintenance (Left)',
+  'Amanda in Maintenance (Right)': 'Amanda in Maintenance (Right)',
+  'Amelia Business Training Front 2': 'Amelia Business Training Front 2',
+  'Amelia Business Training Front': 'Amelia Business Training Front',
+  'Amelia Business Training Side 2': 'Amelia Business Training Side 2',
+  'Amelia Business Training Side': 'Amelia Business Training Side',
+  'Amelia Lounge Front 2': 'Amelia Lounge Front 2',
+  'Amelia Lounge Front': 'Amelia Lounge Front',
+  'Amelia Lounge Side 2': 'Amelia Lounge Side 2',
+  'Amelia Lounge Side': 'Amelia Lounge Side',
+  'Amelia Yoga Front 2': 'Amelia Yoga Front 2',
+  'Amelia Yoga Front': 'Amelia Yoga Front',
+  'Amelia Yoga Side 2': 'Amelia Yoga Side 2',
+  'Amelia Yoga Side': 'Amelia Yoga Side',
+  'Anja Office Front': 'Anja Office Front',
+  'Anja Office Side ': 'Anja Office Side ',
+  'Anja Sofa Front': 'Anja Sofa Front',
+  'Anja Sofa Side ': 'Anja Sofa Side ',
+  'Ann Business Front': 'Ann Business Front',
+  'Ann Business Sitting': 'Ann Business Sitting',
+  'Ann Casual Front': 'Ann Casual Front',
+  'Ann Casual Lying': 'Ann Casual Lying',
+  'Ann Casual Sitting 2': 'Ann Casual Sitting 2',
+  'Ann Casual Sitting': 'Ann Casual Sitting',
+  'Ann Doctor Sitting': 'Ann Doctor Sitting',
+  'Ann Doctor Standing': 'Ann Doctor Standing',
+  'Ann Sweater Front': 'Ann Sweater Front',
+  'Ann Sweater Side': 'Ann Sweater Side',
+  'Ann Therapist': 'Ann Therapist',
+  'Anna in White T-shirt': 'Anna in White T-shirt',
+  'Anna in Turtleneck T-shirt': 'Anna in Turtleneck T-shirt',
+  'Anna in Brown T-shirt': 'Anna in Brown T-shirt',
+  'Annelise in Dark blue dress': 'Annelise in Dark blue dress',
+  'Annelise in Off white dress': 'Annelise in Off white dress',
+  'Annelise in Sky blue dress': 'Annelise in Sky blue dress',
+  'Annelise in White dress': 'Annelise in White dress',
+  'Annelore in Blue dress': 'Annelore in Blue dress',
+  'Annelore in Red blazer': 'Annelore in Red blazer',
+  'Annelore in Red sweater': 'Annelore in Red sweater',
+  'Annelore in White shirt': 'Annelore in White shirt',
+  'Annie in Grey Jacket': 'Annie in Grey Jacket',
+  'Annie in White Shirt': 'Annie in White Shirt',
+  'Annie in Tan Jacket': 'Annie in Tan Jacket',
+  'Annie in Blue Casual': 'Annie in Blue Casual',
+  'Annie in Light Blue': 'Annie in Light Blue',
+  'Annie in Brown Shirt': 'Annie in Brown Shirt',
+  'Annie in Black Shirt': 'Annie in Black Shirt',
+  'Annie in Pink Suit': 'Annie in Pink Suit',
+  'Annie in Grey Dress': 'Annie in Grey Dress',
+  'Annie in Blue Vest': 'Annie in Blue Vest',
+  'Annie in Black V-neck Shirt': 'Annie in Black V-neck Shirt',
+  'Annie in Blue Suit': 'Annie in Blue Suit',
+  'Annie Bar Sitting Front': 'Annie Bar Sitting Front',
+  'Annie Bar Sitting Side': 'Annie Bar Sitting Side',
+  'Annie Bar Standing Front 2': 'Annie Bar Standing Front 2',
+  'Annie Bar Standing Front 3': 'Annie Bar Standing Front 3',
+  'Annie Bar Standing Front': 'Annie Bar Standing Front',
+  'Annie Bar Standing Side 2': 'Annie Bar Standing Side 2',
+  'Annie Bar Standing Side 3': 'Annie Bar Standing Side 3',
+  'Annie Bar Standing Side': 'Annie Bar Standing Side',
+  'Annie Business Casual Standing Front 2':
+    'Annie Business Casual Standing Front 2',
+  'Annie Business Casual Standing Front':
+    'Annie Business Casual Standing Front',
+  'Annie Business Casual Standing Side 2':
+    'Annie Business Casual Standing Side 2',
+  'Annie Business Casual Standing Side': 'Annie Business Casual Standing Side',
+  'Annie Casual Sitting Front 2': 'Annie Casual Sitting Front 2',
+  'Annie Casual Sitting Front': 'Annie Casual Sitting Front',
+  'Annie Casual Sitting Side 2': 'Annie Casual Sitting Side 2',
+  'Annie Casual Sitting Side': 'Annie Casual Sitting Side',
+  'Annie Casual Standing Front 2': 'Annie Casual Standing Front 2',
+  'Annie Casual Standing Front': 'Annie Casual Standing Front',
+  'Annie Casual Standing Side 2': 'Annie Casual Standing Side 2',
+  'Annie Casual Standing Side': 'Annie Casual Standing Side',
+  'Annie Desk Sitting Front 2': 'Annie Desk Sitting Front 2',
+  'Annie Desk Sitting Front': 'Annie Desk Sitting Front',
+  'Annie Desk Sitting Side 2': 'Annie Desk Sitting Side 2',
+  'Annie Desk Sitting Side': 'Annie Desk Sitting Side',
+  'Annie Lounge Standing Front': 'Annie Lounge Standing Front',
+  'Annie Lounge Standing Side': 'Annie Lounge Standing Side',
+  'Annie Office Sitting Front 2': 'Annie Office Sitting Front 2',
+  'Annie Office Sitting Front': 'Annie Office Sitting Front',
+  'Annie Office Sitting Side 2': 'Annie Office Sitting Side 2',
+  'Annie Office Sitting Side': 'Annie Office Sitting Side',
+  'Annie Office Standing Front': 'Annie Office Standing Front',
+  'Annie Office Standing Side': 'Annie Office Standing Side',
+  'Annie Sofa Sitting Front 3': 'Annie Sofa Sitting Front 3',
+  'Annie Sofa Sitting Front': 'Annie Sofa Sitting Front',
+  'Annie Sofa Sitting Side 2': 'Annie Sofa Sitting Side 2',
+  'Annie Sofa Sitting Side 3': 'Annie Sofa Sitting Side 3',
+  'Annie Sofa Sitting Side': 'Annie Sofa Sitting Side',
+  'Annie Sofa Sitting Front 2': 'Annie Sofa Sitting Front 2',
+  'Annie Studio Pink Sitting Front': 'Annie Studio Pink Sitting Front',
+  'Annie Studio Pink Sitting Side': 'Annie Studio Pink Sitting Side',
+  'Annie Studio Pink Standing Front': 'Annie Studio Pink Standing Front',
+  'Annie Studio Pink Standing Side': 'Annie Studio Pink Standing Side',
+  'Armando Casual Front': 'Armando Casual Front',
+  'Armando Casual Side': 'Armando Casual Side',
+  'Armando Suit Front': 'Armando Suit Front',
+  'Armando Suit Side': 'Armando Suit Side',
+  'Armando Sweater Front 2': 'Armando Sweater Front 2',
+  'Armando Sweater Front': 'Armando Sweater Front',
+  'Armando Sweater Side 2': 'Armando Sweater Side 2',
+  'Armando Sweater Side': 'Armando Sweater Side',
+  'Artur Office Front 2': 'Artur Office Front 2',
+  'Artur Office Front': 'Artur Office Front',
+  'Artur Office Side 2': 'Artur Office Side 2',
+  'Artur Office Side': 'Artur Office Side',
+  'Artur Sofa Casual Front 2': 'Artur Sofa Casual Front 2',
+  'Artur Sofa Casual Front': 'Artur Sofa Casual Front',
+  'Artur Sofa Casual Side 2': 'Artur Sofa Casual Side 2',
+  'Artur Sofa Causal Side': 'Artur Sofa Causal Side',
+  'Aubrey Sofa Side': 'Aubrey Sofa Side',
+  'Aubrey (Upper Body)': 'Aubrey (Upper Body)',
+  'Aubrey Night Scene Front': 'Aubrey Night Scene Front',
+  'Aubrey Outdoor Sport Front': 'Aubrey Outdoor Sport Front',
+  'Aubrey Outdoor Sport Side': 'Aubrey Outdoor Sport Side',
+  'Aubrey Sofa Front': 'Aubrey Sofa Front',
+  'August Casual Front 2': 'August Casual Front 2',
+  'August Casual Front': 'August Casual Front',
+  'August Cool Sitting': 'August Cool Sitting',
+  'August Cool Style': 'August Cool Style',
+  'August Employee Front': 'August Employee Front',
+  'August Hoodies Front 2': 'August Hoodies Front 2',
+  'August Hoodies Front': 'August Hoodies Front',
+  'Bahar (Upper Body)': 'Bahar (Upper Body)',
+  'Bahar Business Front': 'Bahar Business Front',
+  'Bahar Business Side': 'Bahar Business Side',
+  'Bahar Business Sitting Front': 'Bahar Business Sitting Front',
+  'Bahar Business Sitting Side': 'Bahar Business Sitting Side',
+  'Bahar Casual Sitting Front 2': 'Bahar Casual Sitting Front 2',
+  'Bahar Casual Sitting Front': 'Bahar Casual Sitting Front',
+  'Bahar Casual Sitting Side 2': 'Bahar Casual Sitting Side 2',
+  'Bahar Casual Sitting Side': 'Bahar Casual Sitting Side',
+  'Bahar Denim Casual Front': 'Bahar Denim Casual Front',
+  'Bahar Denim Casual Side': 'Bahar Denim Casual Side',
+  'Bahar Denim Front': 'Bahar Denim Front',
+  'Bahar Denim Side': 'Bahar Denim Side',
+  'Bahar Jacket Casual Front': 'Bahar Jacket Casual Front',
+  'Bahar Jacket Casual Side': 'Bahar Jacket Casual Side',
+  'Bahar Jacket Front': 'Bahar Jacket Front',
+  'Bahar Jacket Side': 'Bahar Jacket Side',
+  'Bahar Suit Front': 'Bahar Suit Front',
+  'Bahar Suit Side': 'Bahar Suit Side',
+  'Bastien in Blue T-shirt': 'Bastien in Blue T-shirt',
+  'Bastien in Blue blazer': 'Bastien in Blue blazer',
+  'Bastien in Blue shirt': 'Bastien in Blue shirt',
+  'Bastien in White shirt': 'Bastien in White shirt',
+  'Blanka Lounge Front': 'Blanka Lounge Front',
+  'Blanka Lounge Side': 'Blanka Lounge Side',
+  'Blanka Outdoor Business Front': 'Blanka Outdoor Business Front',
+  'Blanka Outdoor Business Side': 'Blanka Outdoor Business Side',
+  'Blanka Outdoor Reading Front': 'Blanka Outdoor Reading Front',
+  'Blanka Outdoor Reading Side': 'Blanka Outdoor Reading Side',
+  'Blanka Picnic Front': 'Blanka Picnic Front',
+  'Blanka Picnic Side': 'Blanka Picnic Side',
+  'Bojan Business Training Front 2': 'Bojan Business Training Front 2',
+  'Bojan Business Training Front': 'Bojan Business Training Front',
+  'Bojan Business Training Side 2': 'Bojan Business Training Side 2',
+  'Bojan Business Training Side': 'Bojan Business Training Side',
+  'Bojan Lounge Front 2': 'Bojan Lounge Front 2',
+  'Bojan Lounge Front': 'Bojan Lounge Front',
+  'Bojan Lounge Side 2': 'Bojan Lounge Side 2',
+  'Bojan Lounge Side': 'Bojan Lounge Side',
+  'Bojan Sport Front 2': 'Bojan Sport Front 2',
+  'Bojan Sport Front': 'Bojan Sport Front',
+  'Bojan Sport Side 2': 'Bojan Sport Side 2',
+  'Bojan Sport Side': 'Bojan Sport Side',
+  'Bradley in Blue Polo (Front)': 'Bradley in Blue Polo (Front)',
+  'Bradley in Blue Polo (Left)': 'Bradley in Blue Polo (Left)',
+  'Bradley in Blue Polo (Right)': 'Bradley in Blue Polo (Right)',
+  'Bradley in Blue Shirt (Front)': 'Bradley in Blue Shirt (Front)',
+  'Bradley in Blue Shirt (Left)': 'Bradley in Blue Shirt (Left)',
+  'Bradley in Blue Shirt (Right)': 'Bradley in Blue Shirt (Right)',
+  'Bradley in Doctor (Front)': 'Bradley in Doctor (Front)',
+  'Bradley in Doctor (Left)': 'Bradley in Doctor (Left)',
+  'Bradley in Doctor (Right)': 'Bradley in Doctor (Right)',
+  'Brandon in Grey Suit': 'Brandon in Grey Suit',
+  'Brandon in Blue Sweater': 'Brandon in Blue Sweater',
+  'Brandon in White Shirt': 'Brandon in White Shirt',
+  'Brandon Business Sitting Front': 'Brandon Business Sitting Front',
+  'Brandon Business Sitting Side': 'Brandon Business Sitting Side',
+  'Brandon Business Standing Front': 'Brandon Business Standing Front',
+  'Brandon Business Standing Side': 'Brandon Business Standing Side',
+  'Brandon Casual Sitting Front': 'Brandon Casual Sitting Front',
+  'Brandon Casual Sitting Side': 'Brandon Casual Sitting Side',
+  'Brandon Kitchen Standing Front': 'Brandon Kitchen Standing Front',
+  'Brandon Kitchen Standing Side': 'Brandon Kitchen Standing Side',
+  'Brandon Lobby Sitting Front': 'Brandon Lobby Sitting Front',
+  'Brandon Lobby Sitting Side': 'Brandon Lobby Sitting Side',
+  'Brandon Lobby Standing Front': 'Brandon Lobby Standing Front',
+  'Brandon Lobby Standing Side': 'Brandon Lobby Standing Side',
+  'Brandon Office Sitting Front': 'Brandon Office Sitting Front',
+  'Brandon Office Sitting Side': 'Brandon Office Sitting Side',
+  'Brandon Office Standing Front': 'Brandon Office Standing Front',
+  'Brandon Office Standing Side': 'Brandon Office Standing Side',
+  'Brandon Sofa Sitting Front': 'Brandon Sofa Sitting Front',
+  'Brandon Sofa Sitting Side': 'Brandon Sofa Sitting Side',
+  'Brent Office Front 2': 'Brent Office Front 2',
+  'Brent Office Front': 'Brent Office Front',
+  'Brent Office Side 2': 'Brent Office Side 2',
+  'Brent Office Side': 'Brent Office Side',
+  'Brent Sofa Front 2': 'Brent Sofa Front 2',
+  'Brent Sofa Front': 'Brent Sofa Front',
+  'Brent Sofa Side 2': 'Brent Sofa Side 2',
+  'Brent Sofa Side': 'Brent Sofa Side',
+  'Briana in White shirt': 'Briana in White shirt',
+  'Briana in Striped T-shirt': 'Briana in Striped T-shirt',
+  'Briana in Brown suit': 'Briana in Brown suit',
+  Bruce: 'Bruce',
+  'Bryan Casual Front': 'Bryan Casual Front',
+  'Bryan Casual Side': 'Bryan Casual Side',
+  'Bryan Fitness Coach': 'Bryan Fitness Coach',
+  'Bryan Tech Expert': 'Bryan Tech Expert',
+  'Bryan Plaid Shirt Front': 'Bryan Plaid Shirt Front',
+  'Bryan Plaid Shirt Side': 'Bryan Plaid Shirt Side',
+  'Bryan Suit Front': 'Bryan Suit Front',
+  'Bryan Suit Side': 'Bryan Suit Side',
+  'Bryce in Black t-shirt': 'Bryce in Black t-shirt',
+  'Bryce in Blue blazer': 'Bryce in Blue blazer',
+  'Bryce in Blue shirt': 'Bryce in Blue shirt',
+  'Bryce in Grey blazer': 'Bryce in Grey blazer',
+  'Bryce in White shirt': 'Bryce in White shirt',
+  'Byron Business Front 2': 'Byron Business Front 2',
+  'Byron Business Front': 'Byron Business Front',
+  'Byron Business Side 2': 'Byron Business Side 2',
+  'Byron Business Side': 'Byron Business Side',
+  'Byron Business Sitting Front': 'Byron Business Sitting Front',
+  'Byron Business Sitting Size': 'Byron Business Sitting Size',
+  'Byron Casual Front 2': 'Byron Casual Front 2',
+  'Byron Casual Front': 'Byron Casual Front',
+  'Byron Casual Side 2': 'Byron Casual Side 2',
+  'Byron Casual Side': 'Byron Casual Side',
+  'Byron Casual Sitting Front': 'Byron Casual Sitting Front',
+  'Byron Casual Sitting Side': 'Byron Casual Sitting Side',
+  'Byron Jacket Front': 'Byron Jacket Front',
+  'Byron Jacket Side': 'Byron Jacket Side',
+  'Byron Sitting Front': 'Byron Sitting Front',
+  'Byron Sitting Side': 'Byron Sitting Side',
+  'Byron Suit Front': 'Byron Suit Front',
+  'Byron Suit Side': 'Byron Suit Side',
+  'Candace in Beige Dress (Front)': 'Candace in Beige Dress (Front)',
+  'Candace in Beige Dress (Left)': 'Candace in Beige Dress (Left)',
+  'Candace in Beige Dress (Right)': 'Candace in Beige Dress (Right)',
+  'Candace in Doctor (Front)': 'Candace in Doctor (Front)',
+  'Candace in Doctor (Left)': 'Candace in Doctor (Left)',
+  'Candace in Doctor (Right)': 'Candace in Doctor (Right)',
+  'Candace in Pink Blazer (Front)': 'Candace in Pink Blazer (Front)',
+  'Candace in Pink Blazer (Right)': 'Candace in Pink Blazer (Right)',
+  'Candace in Pink Blazer  (Left)': 'Candace in Pink Blazer  (Left)',
+  'Carla in Doctor (Front)': 'Carla in Doctor (Front)',
+  'Carla in Doctor (Left)': 'Carla in Doctor (Left)',
+  'Carla in Doctor (Right)': 'Carla in Doctor (Right)',
+  'Carla in Dress  (Left)': 'Carla in Dress  (Left)',
+  'Carla in Shirt (Front)': 'Carla in Shirt (Front)',
+  'Carla in Shirt (Left)': 'Carla in Shirt (Left)',
+  'Carla in Shirt (Right)': 'Carla in Shirt (Right)',
+  'Carlotta BizTalk Front': 'Carlotta BizTalk Front',
+  'Carlotta BizTalk Side': 'Carlotta BizTalk Side',
+  'Carlotta Business Front': 'Carlotta Business Front',
+  'Carlotta Business Side': 'Carlotta Business Side',
+  'Carlotta Casual Front': 'Carlotta Casual Front',
+  'Carlotta Casual Side': 'Carlotta Casual Side',
+  'Carlotta Casual Sitting Front': 'Carlotta Casual Sitting Front',
+  'Carlotta Casual Sitting Side': 'Carlotta Casual Sitting Side',
+  'Carlotta Half Front': 'Carlotta Half Front',
+  'Carlotta Pink Jumpsuit Front 2': 'Carlotta Pink Jumpsuit Front 2',
+  'Carlotta Pink Jumpsuit Front': 'Carlotta Pink Jumpsuit Front',
+  'Carlotta Pink Jumpsuit Side 2': 'Carlotta Pink Jumpsuit Side 2',
+  'Carlotta Pink Jumpsuit Side': 'Carlotta Pink Jumpsuit Side',
+  'Carlotta Pink Jumpsuit Sitting Front':
+    'Carlotta Pink Jumpsuit Sitting Front',
+  'Carlotta Pink Jumpsuit Sitting Side': 'Carlotta Pink Jumpsuit Sitting Side',
+  'Caroline Business Sitting Front': 'Caroline Business Sitting Front',
+  'Caroline Business Sitting Side': 'Caroline Business Sitting Side',
+  'Caroline Business Standing Front': 'Caroline Business Standing Front',
+  'Caroline Business Standing Side': 'Caroline Business Standing Side',
+  'Caroline in Blue Suit': 'Caroline in Blue Suit',
+  'Caroline in White Shirt': 'Caroline in White Shirt',
+  'Caroline in Yellow Casual': 'Caroline in Yellow Casual',
+  'Caroline in Yellow Skirt': 'Caroline in Yellow Skirt',
+  'Caroline Casual Sitting Front': 'Caroline Casual Sitting Front',
+  'Caroline Casual Sitting Side': 'Caroline Casual Sitting Side',
+  'Caroline Kitchen Standing Front': 'Caroline Kitchen Standing Front',
+  'Caroline Kitchen Standing Side': 'Caroline Kitchen Standing Side',
+  'Caroline Lobby Sitting Front': 'Caroline Lobby Sitting Front',
+  'Caroline Lobby Sitting Side': 'Caroline Lobby Sitting Side',
+  'Caroline Lobby Standing Front': 'Caroline Lobby Standing Front',
+  'Caroline Lobby Standing Side': 'Caroline Lobby Standing Side',
+  'Caroline Office Sitting Front': 'Caroline Office Sitting Front',
+  'Caroline Office Sitting Side': 'Caroline Office Sitting Side',
+  'Caroline Office Standing Front': 'Caroline Office Standing Front',
+  'Caroline Office Standing Side': 'Caroline Office Standing Side',
+  'Caroline Sofa Sitting Front': 'Caroline Sofa Sitting Front',
+  'Caroline Sofa Sitting Side': 'Caroline Sofa Sitting Side',
+  'Chad in Blue Shirt (Front)': 'Chad in Blue Shirt (Front)',
+  'Chad in Blue Shirt (Left)': 'Chad in Blue Shirt (Left)',
+  'Chad in Blue Shirt (Right)': 'Chad in Blue Shirt (Right)',
+  'Chad in Grey Shirt (Front)': 'Chad in Grey Shirt (Front)',
+  'Chad in Grey Shirt (Left)': 'Chad in Grey Shirt (Left)',
+  'Chad in Grey Shirt (Right)': 'Chad in Grey Shirt (Right)',
+  'Chad in Maintenance (Front)': 'Chad in Maintenance (Front)',
+  'Chad in Maintenance (Left)': 'Chad in Maintenance (Left)',
+  'Chad in Maintenance (Right)': 'Chad in Maintenance (Right)',
+  'Chakir in Headscarf (Front)': 'Chakir in Headscarf (Front)',
+  'Chakir in Headscarf (Left)': 'Chakir in Headscarf (Left)',
+  'Chakir in Headscarf (Right)': 'Chakir in Headscarf (Right)',
+  'Chakir in White Shirt (Front)': 'Chakir in White Shirt (Front)',
+  'Chakir in White Shirt (Right)': 'Chakir in White Shirt (Right)',
+  'Chakir in white Shirt (Left)': 'Chakir in white Shirt (Left)',
+  'Chloe (Upper Body)': 'Chloe (Upper Body)',
+  'Chloe Lounge Front': 'Chloe Lounge Front',
+  'Chloe Lounge Side': 'Chloe Lounge Side',
+  'Chloe Outdoor Side': 'Chloe Outdoor Side',
+  'Colin Business Front 2': 'Colin Business Front 2',
+  'Colin Business Front': 'Colin Business Front',
+  'Colin Jacket Front': 'Colin Jacket Front',
+  'Colin Sitting Cool Style 2': 'Colin Sitting Cool Style 2',
+  'Colin Sitting Cool Style': 'Colin Sitting Cool Style',
+  'Colin Suit Front': 'Colin Suit Front',
+  'Colin Sweater Front': 'Colin Sweater Front',
+  'Colin Sweater Sitting Front': 'Colin Sweater Sitting Front',
+  'Connie Business Front': 'Connie Business Front',
+  'Connie Business Sitting Front': 'Connie Business Sitting Front',
+  'Connie Casual Sitting Front': 'Connie Casual Sitting Front',
+  'Connie Casual Sitting Side': 'Connie Casual Sitting Side',
+  'Connie Education Front': 'Connie Education Front',
+  'Connie Education Side 2': 'Connie Education Side 2',
+  'Connie Education Side': 'Connie Education Side',
+  'Connie Skirt Front': 'Connie Skirt Front',
+  'Connie Skirt Side': 'Connie Skirt Side',
+  'Connie Skirt Sitting Front': 'Connie Skirt Sitting Front',
+  'Connie Skirt Sitting Side': 'Connie Skirt Sitting Side',
+  'Connie Suit Front': 'Connie Suit Front',
+  'Conrad House Front': 'Conrad House Front',
+  'Conrad House Side': 'Conrad House Side',
+  'Conrad Sofa Front': 'Conrad Sofa Front',
+  'Conrad Sofa Side': 'Conrad Sofa Side',
+  'Crisanto Business Front': 'Crisanto Business Front',
+  'Crisanto Business Side': 'Crisanto Business Side',
+  'Crisanto Chef Front 2': 'Crisanto Chef Front 2',
+  'Crisanto Chef Front': 'Crisanto Chef Front',
+  'Crisanto Chef Side 2': 'Crisanto Chef Side 2',
+  'Crisanto Chef Side': 'Crisanto Chef Side',
+  'Crisanto Chef Sitting ': 'Crisanto Chef Sitting ',
+  'Crisanto Education Front': 'Crisanto Education Front',
+  'Crisanto Education Side': 'Crisanto Education Side',
+  'Crisanto Nurse Front 2': 'Crisanto Nurse Front 2',
+  'Crisanto Nurse Front': 'Crisanto Nurse Front',
+  'Crisanto Nurse Side 2': 'Crisanto Nurse Side 2',
+  'Crisanto Nurse Side': 'Crisanto Nurse Side',
+  'Crisanto Nurse Sitting Front': 'Crisanto Nurse Sitting Front',
+  'Crisanto Nurse Sitting Side': 'Crisanto Nurse Sitting Side',
+  'Crisanto Suit Front': 'Crisanto Suit Front',
+  'Crisanto Suit Side': 'Crisanto Suit Side',
+  'Daphne in Blue blazer': 'Daphne in Blue blazer',
+  'Daphne in Blue shirt': 'Daphne in Blue shirt',
+  'Daphne in Grey blazer': 'Daphne in Grey blazer',
+  'Daphne in Grey suit': 'Daphne in Grey suit',
+  'Daphne in White t-shirt': 'Daphne in White t-shirt',
+  'Darnell in Blue Shirt (Front)': 'Darnell in Blue Shirt (Front)',
+  'Darnell in Blue Shirt (Left)': 'Darnell in Blue Shirt (Left)',
+  'Darnell in Blue Shirt (Right)': 'Darnell in Blue Shirt (Right)',
+  'Darnell in Bordeaux Polo (Front)': 'Darnell in Bordeaux Polo (Front)',
+  'Darnell in Bordeaux Polo (Left)': 'Darnell in Bordeaux Polo (Left)',
+  'Darnell in Bordeaux Polo (Right)': 'Darnell in Bordeaux Polo (Right)',
+  'Darnell in Doctor (Front)': 'Darnell in Doctor (Front)',
+  'Darnell in Doctor (Left)': 'Darnell in Doctor (Left)',
+  'Darnell in Doctor (Right)': 'Darnell in Doctor (Right)',
+  'Derya Indoor Front 2': 'Derya Indoor Front 2',
+  'Derya Indoor Front': 'Derya Indoor Front',
+  'Derya Indoor Side 2': 'Derya Indoor Side 2',
+  'Derya Indoor Side': 'Derya Indoor Side',
+  'Derya Office Front 2': 'Derya Office Front 2',
+  'Derya Office Front': 'Derya Office Front',
+  'Derya Office Side 2': 'Derya Office Side 2',
+  'Derya Office Side': 'Derya Office Side',
+  'Dexter Casual Front': 'Dexter Casual Front',
+  'Dexter Casuat Side': 'Dexter Casuat Side',
+  'Dexter Doctor Sitting': 'Dexter Doctor Sitting',
+  'Dexter Doctor Standing': 'Dexter Doctor Standing',
+  'Dexter Lawyer': 'Dexter Lawyer',
+  'Dexter Suit Front': 'Dexter Suit Front',
+  'Dexter Suit Side': 'Dexter Suit Side',
+  'Dexter Winter Coat Front': 'Dexter Winter Coat Front',
+  'Dexter Winter Coat Side': 'Dexter Winter Coat Side',
+  'Diana in Black Camisole Top': 'Diana in Black Camisole Top',
+  'Diana in Striped Shirt': 'Diana in Striped Shirt',
+  'Diana in White Shirt': 'Diana in White Shirt',
+  'Diora in Blue blazer': 'Diora in Blue blazer',
+  'Diora in Green blazer': 'Diora in Green blazer',
+  'Diora in White shirt': 'Diora in White shirt',
+  'Diora in White t-shirt': 'Diora in White t-shirt',
+  'Diran Casual Front': 'Diran Casual Front',
+  'Diran Casual Side': 'Diran Casual Side',
+  'Diran Jacket Front': 'Diran Jacket Front',
+  'Diran Jacket Side': 'Diran Jacket Side',
+  'Diran Macbook Business Front': 'Diran Macbook Business Front',
+  'Diran Macbook Business Side': 'Diran Macbook Business Side',
+  'Diran Macbook Casual Front': 'Diran Macbook Casual Front',
+  'Diran Macbook Casual Side': 'Diran Macbook Casual Side',
+  'Diran Macbook Sitting Front 2': 'Diran Macbook Sitting Front 2',
+  'Diran Macbook Sitting Front': 'Diran Macbook Sitting Front',
+  'Diran Macbook Sitting Side 2': 'Diran Macbook Sitting Side 2',
+  'Diran Macbook Sitting Side': 'Diran Macbook Sitting Side',
+  'Diran Suit Front': 'Diran Suit Front',
+  'Diran Suit Side': 'Diran Suit Side',
+  'Diran iPad Front': 'Diran iPad Front',
+  'Diran iPad Side': 'Diran iPad Side',
+  'Diran iPad Sitting Front': 'Diran iPad Sitting Front',
+  'Diran iPad Sitting Side': 'Diran iPad Sitting Side',
+  'Elenora Casual Front': 'Elenora Casual Front',
+  'Elenora Casual Side': 'Elenora Casual Side',
+  'Elenora Fitness Coach': 'Elenora Fitness Coach',
+  'Elenora Fitness Coach 2': 'Elenora Fitness Coach 2',
+  'Elenora Tech Expert': 'Elenora Tech Expert',
+  'Elenora Suit Front': 'Elenora Suit Front',
+  'Elenora Suit Side': 'Elenora Suit Side',
+  'Elenora YellowDress Front': 'Elenora YellowDress Front',
+  'Elenora YellowDress Side': 'Elenora YellowDress Side',
+  'Emanuel Office Front': 'Emanuel Office Front',
+  'Emanuel Office Side': 'Emanuel Office Side',
+  'Emanuel Sofa Front': 'Emanuel Sofa Front',
+  'Emanuel Sofa Side': 'Emanuel Sofa Side',
+  'Emery in Blue suit': 'Emery in Blue suit',
+  'Emery in Green shirt': 'Emery in Green shirt',
+  'Emery in Khaki blazer': 'Emery in Khaki blazer',
+  'Emery in Red blazer': 'Emery in Red blazer',
+  'Emery in White t-shirt': 'Emery in White t-shirt',
+  'Emilia Outdoor Business Front': 'Emilia Outdoor Business Front',
+  'Emilia Outdoor Business Side': 'Emilia Outdoor Business Side',
+  'Emilia Outdoor Yoga Front 2': 'Emilia Outdoor Yoga Front 2',
+  'Emilia Outdoor Yoga Front': 'Emilia Outdoor Yoga Front',
+  'Emilia Outdoor Yoga Side': 'Emilia Outdoor Yoga Side',
+  'Emilia Picnic Front': 'Emilia Picnic Front',
+  'Emilia Picnic Side': 'Emilia Picnic Side',
+  'Esmond in Black shirt': 'Esmond in Black shirt',
+  'Esmond in Blue blazer': 'Esmond in Blue blazer',
+  'Esmond in Blue suit': 'Esmond in Blue suit',
+  'Esmond in Grey sweater': 'Esmond in Grey sweater',
+  'Fernando Business Indoor Front': 'Fernando Business Indoor Front',
+  'Fernando Business Indoor Side': 'Fernando Business Indoor Side',
+  'Fernando OutdoorChair Front 2': 'Fernando OutdoorChair Front 2',
+  'Fernando Outdoor Chair Front': 'Fernando Outdoor Chair Front',
+  'Fernando Outdoor Chair Side': 'Fernando Outdoor Chair Side',
+  'Fernando Outdoor Front': 'Fernando Outdoor Front',
+  'Fernando Outdoor Side': 'Fernando Outdoor Side',
+  'Fernando Outdoor Table Front': 'Fernando Outdoor Table Front',
+  'Fernando Outdoor Table Side': 'Fernando Outdoor Table Side',
+  'Fina Business Sitting Front': 'Fina Business Sitting Front',
+  'Fina Business Sitting Side': 'Fina Business Sitting Side',
+  'Fina Casual Front 2': 'Fina Casual Front 2',
+  'Fina Casual Front': 'Fina Casual Front',
+  'Fina Casual Side 2': 'Fina Casual Side 2',
+  'Fina Casual Side': 'Fina Casual Side',
+  'Fina Casual Sitting Front': 'Fina Casual Sitting Front',
+  'Fina Casual Sitting Side': 'Fina Casual Sitting Side',
+  'Fina Denim Front': 'Fina Denim Front',
+  'Fina Denim Side': 'Fina Denim Side',
+  'Fina Denim Sitting Front': 'Fina Denim Sitting Front',
+  'Fina Employee Front': 'Fina Employee Front',
+  'Fina Employee Side': 'Fina Employee Side',
+  'Fina Suit Front': 'Fina Suit Front',
+  'Fina Suit Side': 'Fina Suit Side',
+  'Fina Support Front': 'Fina Support Front',
+  'Fina Support Side': 'Fina Support Side',
+  'Florin Business Sitting Front': 'Florin Business Sitting Front',
+  'Florin Business Sitting Side': 'Florin Business Sitting Side',
+  'Florin Maintain Front 2': 'Florin Maintain Front 2',
+  'Florin Maintain Front': 'Florin Maintain Front',
+  'Florin Maintain Side 2': 'Florin Maintain Side 2',
+  'Florin Maintain Side': 'Florin Maintain Side',
+  'Florin Maintain Siiting Front': 'Florin Maintain Siiting Front',
+  'Florin Maintain Siiting Side': 'Florin Maintain Siiting Side',
+  'Florin Suit Front 2': 'Florin Suit Front 2',
+  'Florin Suit Front': 'Florin Suit Front',
+  'Florin Suit Side 2': 'Florin Suit Side 2',
+  'Florin Suit Side': 'Florin Suit Side',
+  'Francis in Blazer (Front)': 'Francis in Blazer (Front)',
+  'Francis in Blazer (Left)': 'Francis in Blazer (Left)',
+  'Francis in Blazer (Right)': 'Francis in Blazer (Right)',
+  'Francis in Doctor (Front)': 'Francis in Doctor (Front)',
+  'Francis in Doctor (Left)': 'Francis in Doctor (Left)',
+  'Francis in Doctor (Right)': 'Francis in Doctor (Right)',
+  'Francis in Shirt (Front)': 'Francis in Shirt (Front)',
+  'Francis in Shirt (Left)': 'Francis in Shirt (Left)',
+  'Francis in Shirt (Right)': 'Francis in Shirt (Right)',
+  'Fred in Blue Long Shirt (Front)': 'Fred in Blue Long Shirt (Front)',
+  'Fred in Blue Long Shirt (Left)': 'Fred in Blue Long Shirt (Left)',
+  'Fred in Blue Long Shirt (Right)': 'Fred in Blue Long Shirt (Right)',
+  'Fred in Blue Short Shirt (Front)': 'Fred in Blue Short Shirt (Front)',
+  'Fred in Blue Short Shirt (Left)': 'Fred in Blue Short Shirt (Left)',
+  'Fred in Blue Short Shirt (Right)': 'Fred in Blue Short Shirt (Right)',
+  'Freja in Blue blazer': 'Freja in Blue blazer',
+  'Freja in Grey blazer': 'Freja in Grey blazer',
+  'Freja in White blazer': 'Freja in White blazer',
+  'Freja in White polo shirt': 'Freja in White polo shirt',
+  'Freja in White shirt': 'Freja in White shirt',
+  'Gabriel in Black Sweatshirt': 'Gabriel in Black Sweatshirt',
+  'Gabriel in Blue Suit': 'Gabriel in Blue Suit',
+  'Gabriel in Gray Shirt': 'Gabriel in Gray Shirt',
+  'Gala Bedroom Front': 'Gala Bedroom Front',
+  'Gala Business Sofa Front 2': 'Gala Business Sofa Front 2',
+  'Gala Business Sofa Front 3': 'Gala Business Sofa Front 3',
+  'Gala Business Sofa Front': 'Gala Business Sofa Front',
+  'Gala Business Sofa Side 2': 'Gala Business Sofa Side 2',
+  'Gala Business Sofa Side 3': 'Gala Business Sofa Side 3',
+  'Gala Business Sofa Side': 'Gala Business Sofa Side',
+  'Gala Casual Sofa with iPad Front': 'Gala Casual Sofa with iPad Front',
+  'Gala Casual Sofa with iPad Side 2': 'Gala Casual Sofa with iPad Side 2',
+  'Gala Casual Sofa with iPad Side': 'Gala Casual Sofa with iPad Side',
+  'Gala Office Front': 'Gala Office Front',
+  'Gala Office Side': 'Gala Office Side',
+  'Gala Sofa Front 2': 'Gala Sofa Front 2',
+  'Gala Sofa Front 3': 'Gala Sofa Front 3',
+  'Gala Sofa Front': 'Gala Sofa Front',
+  'Gala Sofa Side 2': 'Gala Sofa Side 2',
+  'Gala Sofa Side 3': 'Gala Sofa Side 3',
+  'Gala Sofa Side': 'Gala Sofa Side',
+  'Georgia (Upper Body)': 'Georgia (Upper Body)',
+  'Georgia Casual Front': 'Georgia Casual Front',
+  'Georgia Casual Side': 'Georgia Casual Side',
+  'Georgia Office Front': 'Georgia Office Front',
+  'Georgia Office Side': 'Georgia Office Side',
+  'Gerardo Sofa Side': 'Gerardo Sofa Side',
+  'Gerardo Indoor Front': 'Gerardo Indoor Front',
+  'Gerardo Indoor Side': 'Gerardo Indoor Side',
+  'Gerardo Night Scene Front 2': 'Gerardo Night Scene Front 2',
+  'Gerardo Night Scene Front': 'Gerardo Night Scene Front',
+  'Gerardo Outdoor Sport Front': 'Gerardo Outdoor Sport Front',
+  'Gerardo Outdoor Sport Side': 'Gerardo Outdoor Sport Side',
+  'Gerardo Sofa Front': 'Gerardo Sofa Front',
+  'Giulia Office Front 2': 'Giulia Office Front 2',
+  'Giulia Office Front': 'Giulia Office Front',
+  'Giulia Office Side 2': 'Giulia Office Side 2',
+  'Giulia Office Side': 'Giulia Office Side',
+  'Giulia Sofa Front': 'Giulia Sofa Front',
+  'Giulia Sofa Side': 'Giulia Sofa Side',
+  'Giulia Sofa  Front 2': 'Giulia Sofa  Front 2',
+  'Giulia Sofa  Side 3': 'Giulia Sofa  Side 3',
+  'Hada Casual Cup Front': 'Hada Casual Cup Front',
+  'Hada Casual Cup Side': 'Hada Casual Cup Side',
+  'Hada Casual Front': 'Hada Casual Front',
+  'Hada Casual Side': 'Hada Casual Side',
+  'Hada Casual Sitting Front 2': 'Hada Casual Sitting Front 2',
+  'Hada Casual Sitting Front': 'Hada Casual Sitting Front',
+  'Hada Casual Sitting Side 2': 'Hada Casual Sitting Side 2',
+  'Hada Casual Sitting Side': 'Hada Casual Sitting Side',
+  'Hada LivelyGestures Front': 'Hada LivelyGestures Front',
+  'Hada LivelyGestures Side': 'Hada LivelyGestures Side',
+  'Hada LivelyGestures Sitting Front': 'Hada LivelyGestures Sitting Front',
+  'Hada LivelyGestures Sitting Side': 'Hada LivelyGestures Sitting Side',
+  'Hada Suit Front 2': 'Hada Suit Front 2',
+  'Hada Suit Front': 'Hada Suit Front',
+  'Hada Suit Side 2': 'Hada Suit Side 2',
+  'Hada Suit Side': 'Hada Suit Side',
+  'Hada Suit Sitting Front 2': 'Hada Suit Sitting Front 2',
+  'Hada Suit Sitting Front': 'Hada Suit Sitting Front',
+  'Hada Suit Sitting Side': 'Hada Suit Sitting Side',
+  'Harrison in Black Suit': 'Harrison in Black Suit',
+  'Harrison in Gray Suit': 'Harrison in Gray Suit',
+  'Harrison in White Shirt': 'Harrison in White Shirt',
+  'Ian in Beige Shirt': 'Ian in Beige Shirt',
+  'Ian in Black Jacket': 'Ian in Black Jacket',
+  'Ian in Gray Suit': 'Ian in Gray Suit',
+  'Ida Lounge Front 2': 'Ida Lounge Front 2',
+  'Ida Lounge Front': 'Ida Lounge Front',
+  'Ida Lounge Side 2': 'Ida Lounge Side 2',
+  'Ida Lounge Side': 'Ida Lounge Side',
+  'Ida Sofa Front 2': 'Ida Sofa Front 2',
+  'Ida Sofa Front': 'Ida Sofa Front',
+  'Ida Sofa Side 2': 'Ida Sofa Side 2',
+  'Ida Sofa Side': 'Ida Sofa Side',
+  'Iker in Almond sweater': 'Iker in Almond sweater',
+  'Iker in Black blazer': 'Iker in Black blazer',
+  'Iker in Blue shirt': 'Iker in Blue shirt',
+  'Iker in Grey blazer': 'Iker in Grey blazer',
+  'Iker in White shirt': 'Iker in White shirt',
+  'Imelda BizTalk Front': 'Imelda BizTalk Front',
+  'Imelda BizTalk Side': 'Imelda BizTalk Side',
+  'Imelda Business Front': 'Imelda Business Front',
+  'Imelda Business Side': 'Imelda Business Side',
+  'Imelda Business Sitting Front 2': 'Imelda Business Sitting Front 2',
+  'Imelda Business Sitting Front': 'Imelda Business Sitting Front',
+  'Imelda Business Sitting Side 2': 'Imelda Business Sitting Side 2',
+  'Imelda Business Sitting Side': 'Imelda Business Sitting Side',
+  'Imelda Casual Front': 'Imelda Casual Front',
+  'Imelda Casual Side': 'Imelda Casual Side',
+  'Imelda Coat Front 2': 'Imelda Coat Front 2',
+  'Imelda Coat Front': 'Imelda Coat Front',
+  'Imelda Coat Side': 'Imelda Coat Side',
+  'Imelda Customer Support Front': 'Imelda Customer Support Front',
+  'Imelda Customer Support Side': 'Imelda Customer Support Side',
+  'Imelda Full Side ': 'Imelda Full Side ',
+  'Imelda Suit Front': 'Imelda Suit Front',
+  'Imelda Suit Side': 'Imelda Suit Side',
+  'Ivan in Black Suit': 'Ivan in Black Suit',
+  'Ivan in Gary Suit': 'Ivan in Gary Suit',
+  'Ivan in Suit': 'Ivan in Suit',
+  'Ivan in Sweater': 'Ivan in Sweater',
+  'Jason in Black Jacket': 'Jason in Black Jacket',
+  'Jason in Blue Suit': 'Jason in Blue Suit',
+  'Jason in Gray Shirt': 'Jason in Gray Shirt',
+  'Javi Intense Sitting Speaking Front': 'Javi Intense Sitting Speaking Front',
+  'Javi Intense Sitting Speaking Side': 'Javi Intense Sitting Speaking Side',
+  'Javi Intense Sitting Speaking ': 'Javi Intense Sitting Speaking ',
+  'Javi Intense Speaking Front 2': 'Javi Intense Speaking Front 2',
+  'Javi Intense Speaking Front 3': 'Javi Intense Speaking Front 3',
+  'Javi Intense Speaking Front': 'Javi Intense Speaking Front',
+  'Javi Intense Speaking Side 3': 'Javi Intense Speaking Side 3',
+  'Javi Intense Speaking Side': 'Javi Intense Speaking Side',
+  'Javi in Passionate Gestures 2': 'Javi in Passionate Gestures 2',
+  'Javi in Passionate Gestures 3': 'Javi in Passionate Gestures 3',
+  'Javi in Passionate Gestures': 'Javi in Passionate Gestures',
+  'Jin (Upper Body)': 'Jin (Upper Body)',
+  'Jin Blue Casual Front': 'Jin Blue Casual Front',
+  'Jin Blue Casual Side': 'Jin Blue Casual Side',
+  'Jin Business Café Mode Front': 'Jin Business Café Mode Front',
+  'Jin Business Café Mode Side': 'Jin Business Café Mode Side',
+  'Jin Business Sitting Front': 'Jin Business Sitting Front',
+  'Jin Business Sitting Side': 'Jin Business Sitting Side',
+  'Jin Casual Café Mode Front': 'Jin Casual Café Mode Front',
+  'Jin Casual Café Mode Side': 'Jin Casual Café Mode Side',
+  'Jin Casual Sitting Front': 'Jin Casual Sitting Front',
+  'Jin Casual Sitting Side': 'Jin Casual Sitting Side',
+  'Jin Suit Front': 'Jin Suit Front',
+  'Jin Suit Side': 'Jin Suit Side',
+  'Jin Vest Front': 'Jin Vest Front',
+  'Jin Vest Side': 'Jin Vest Side',
+  'Jin Vest Sitting Front': 'Jin Vest Sitting Front',
+  'Jin Vest Sitting Side': 'Jin Vest Sitting Side',
+  'Jin in Education Front': 'Jin in Education Front',
+  'Jin in Education Side': 'Jin in Education Side',
+  'Jinwoo in Black vest': 'Jinwoo in Black vest',
+  'Jinwoo in Blue suit': 'Jinwoo in Blue suit',
+  'Jinwoo in White T-shirt': 'Jinwoo in White T-shirt',
+  'Jinwoo in White shirt': 'Jinwoo in White shirt',
+  'Jinwoo in White suit': 'Jinwoo in White suit',
+  'Jocelyn Office Front 2': 'Jocelyn Office Front 2',
+  'Jocelyn Office Front': 'Jocelyn Office Front',
+  'Jocelyn Office Side 2': 'Jocelyn Office Side 2',
+  'Jocelyn Office Side': 'Jocelyn Office Side',
+  'Jocelyn Sofa Front 2': 'Jocelyn Sofa Front 2',
+  'Jocelyn Sofa Side 2': 'Jocelyn Sofa Side 2',
+  'Jocelyn Sofa Side': 'Jocelyn Sofa Side',
+  'Joel Couch Front': 'Joel Couch Front',
+  'Joel Couch Side': 'Joel Couch Side',
+  'Joel Gym Front': 'Joel Gym Front',
+  'Joel Gym Side': 'Joel Gym Side',
+  'Joel Mountain Front': 'Joel Mountain Front',
+  'Joel Mountain Side': 'Joel Mountain Side',
+  'Jonas (Upper Body)': 'Jonas (Upper Body)',
+  'Jonas Gym Front 2': 'Jonas Gym Front 2',
+  'Jonas Gym Front': 'Jonas Gym Front',
+  'Jonas Gym Side 2': 'Jonas Gym Side 2',
+  'Jonas Gym Side ': 'Jonas Gym Side ',
+  'June Office Front 2': 'June Office Front 2',
+  'Juan Office Front': 'Juan Office Front',
+  'Juan Office Side 2': 'Juan Office Side 2',
+  'Juan Office Side': 'Juan Office Side',
+  'Juan Sofa Front 2': 'Juan Sofa Front 2',
+  'Juan Sofa Front': 'Juan Sofa Front',
+  'Juan Sofa Side 2': 'Juan Sofa Side 2',
+  'Juan Sofa Side': 'Juan Sofa Side',
+  'Judita (Upper Body)': 'Judita (Upper Body)',
+  'Judita Yoga Front 2': 'Judita Yoga Front 2',
+  'Judita Yoga Front': 'Judita Yoga Front',
+  'Judita Yoga Side 2': 'Judita Yoga Side 2',
+  'Judita Yoga Side': 'Judita Yoga Side',
+  'Judith (Upper Body)': 'Judith (Upper Body)',
+  'Judith Business Front 2': 'Judith Business Front 2',
+  'Judith Business Front': 'Judith Business Front',
+  'Judith Business Sitting Front': 'Judith Business Sitting Front',
+  'Judith Casual Front': 'Judith Casual Front',
+  'Judith Casual Sitting Front': 'Judith Casual Sitting Front',
+  'Judith Suit Front': 'Judith Suit Front',
+  'Judy Business Front': 'Judy Business Front',
+  'Judy Business Side': 'Judy Business Side',
+  'Judy Business Sitting Front': 'Judy Business Sitting Front',
+  'Judy Casual Front': 'Judy Casual Front',
+  'Judy Casual Side': 'Judy Casual Side',
+  'Judy Casual Sitting': 'Judy Casual Sitting',
+  'Judy ConfidentSpeaking Front': 'Judy ConfidentSpeaking Front',
+  'Judy ConfidentSpeaking Side': 'Judy ConfidentSpeaking Side',
+  'Judy Doctor Sitting': 'Judy Doctor Sitting',
+  'Judy Doctor Standing': 'Judy Doctor Standing',
+  'Judy Lawyer': 'Judy Lawyer',
+  'Judy NurseSitting Front 2': 'Judy NurseSitting Front 2',
+  'Judy NurseSitting Front': 'Judy NurseSitting Front',
+  'Judy NurseSitting Side 2': 'Judy NurseSitting Side 2',
+  'Judy NurseSitting Side': 'Judy NurseSitting Side',
+  'Judy Nurse Front 2': 'Judy Nurse Front 2',
+  'Judy Nurse Front': 'Judy Nurse Front',
+  'Judy Nurse OnDuty Front': 'Judy Nurse OnDuty Front',
+  'Judy Nurse OnDuty Side': 'Judy Nurse OnDuty Side',
+  'Judy Nurse Side 2': 'Judy Nurse Side 2',
+  'Judy Nurse Side': 'Judy Nurse Side',
+  'Judy Suit Front': 'Judy Suit Front',
+  'Judy Suit Side': 'Judy Suit Side',
+  'Judy Teacher Sitting': 'Judy Teacher Sitting',
+  'Judy HR': 'Judy HR',
+  'Judy Teacher Standing': 'Judy Teacher Standing',
+  'June (Upper Body)': 'June (Upper Body)',
+  'June HR': 'June HR',
+  'June Office Front': 'June Office Front',
+  'June Office Side 2': 'June Office Side 2',
+  'June Office Side': 'June Office Side',
+  'June Sofa Casual Front 2': 'June Sofa Casual Front 2',
+  'June Sofa Casual Front': 'June Sofa Casual Front',
+  'June Sofa Casual Side 2': 'June Sofa Casual Side 2',
+  'June Sofa Casual Side': 'June Sofa Casual Side',
+  'Justin in Black Shirt': 'Justin in Black Shirt',
+  'Justin in Black Suit': 'Justin in Black Suit',
+  'Justin in White Shirt': 'Justin in White Shirt',
+  'Justo Business Front 2': 'Justo Business Front 2',
+  'Justo Business Front': 'Justo Business Front',
+  'Justo Business Side 2': 'Justo Business Side 2',
+  'Justo Business Side': 'Justo Business Side',
+  'Justo Casual Sitting': 'Justo Casual Sitting',
+  'Justo CustomerService Front 2': 'Justo CustomerService Front 2',
+  'Justo CustomerService Front': 'Justo CustomerService Front',
+  'Justo CustomerService Side': 'Justo CustomerService Side',
+  'Justo CustomerService Sitting Front': 'Justo CustomerService Sitting Front',
+  'Justo CustomerService Sitting Side': 'Justo CustomerService Sitting Side',
+  'Justo EmployeeTraining Front': 'Justo EmployeeTraining Front',
+  'Justo Suit Casual Front ': 'Justo Suit Casual Front ',
+  'Justo Suit Casual Side ': 'Justo Suit Casual Side ',
+  'Karolin in Gray Suit': 'Karolin in Gray Suit',
+  'Karolin in Sweatshirt': 'Karolin in Sweatshirt',
+  'Karolin in Black Suit': 'Karolin in Black Suit',
+  'Kavya Indoor Front': 'Kavya Indoor Front',
+  'Kavya Indoor Side': 'Kavya Indoor Side',
+  'Kavya Outdoor Side': 'Kavya Outdoor Side',
+  'Kavya Outdoor Sport Front': 'Kavya Outdoor Sport Front',
+  'Kavya Outdoor Sport Side': 'Kavya Outdoor Sport Side',
+  'Kavya Sofa Front': 'Kavya Sofa Front',
+  'Kavya Sofa Side': 'Kavya Sofa Side',
+  'Kelly in Blue Shirt  (Front)': 'Kelly in Blue Shirt  (Front)',
+  'Kelly in Blue Shirt (Left)': 'Kelly in Blue Shirt (Left)',
+  'Kelly in Blue Shirt (Right)': 'Kelly in Blue Shirt (Right)',
+  'Kelly in Doctor (Front)': 'Kelly in Doctor (Front)',
+  'Kelly in Doctor (Left)': 'Kelly in Doctor (Left)',
+  'Kelly in Doctor (Right)': 'Kelly in Doctor (Right)',
+  'Kelly in Pink Shirt (Front)': 'Kelly in Pink Shirt (Front)',
+  'Kelly in Pink Shirt (Left)': 'Kelly in Pink Shirt (Left)',
+  'Kelly in Pink Shirt (Right)': 'Kelly in Pink Shirt (Right)',
+  'Klara in Black blazer': 'Klara in Black blazer',
+  'Klara in Blue blazer': 'Klara in Blue blazer',
+  'Klara in Blue dress': 'Klara in Blue dress',
+  'Klara in Pink shirt': 'Klara in Pink shirt',
+  'Klara in White blazer': 'Klara in White blazer',
+  'Klara in White shirt': 'Klara in White shirt',
+  'Kristin in Lace Dress': 'Kristin in Lace Dress',
+  'Kristin in V-neck Shirt': 'Kristin in V-neck Shirt',
+  'Kristin in Black Suit': 'Kristin in Black Suit',
+  'Leos Office Front 2': 'Leos Office Front 2',
+  'Leos Office Front': 'Leos Office Front',
+  'Leos Office Side 2': 'Leos Office Side 2',
+  'Leos Office Side': 'Leos Office Side',
+  'Leos Sofa Front 2': 'Leos Sofa Front 2',
+  'Leos Sofa Front': 'Leos Sofa Front',
+  'Leos Sofa Side 2': 'Leos Sofa Side 2',
+  'Leos Sofa Side': 'Leos Sofa Side',
+  'Leszek Lounge Front': 'Leszek Lounge Front',
+  'Leszek Lounge Side': 'Leszek Lounge Side',
+  'Leszek Outdoor Business Front': 'Leszek Outdoor Business Front',
+  'Leszek Outdoor Business Side': 'Leszek Outdoor Business Side',
+  'Leszek Outdoor Casual Front': 'Leszek Outdoor Casual Front',
+  'Leszek Outdoor Casual Side': 'Leszek Outdoor Casual Side',
+  'Leszek Sofa Front': 'Leszek Sofa Front',
+  'Leszek Sofa Side': 'Leszek Sofa Side',
+  'Lina Casual Front 2': 'Lina Casual Front 2',
+  'Lina Casual Front': 'Lina Casual Front',
+  'Lina Casual Side 2': 'Lina Casual Side 2',
+  'Lina Casual Side': 'Lina Casual Side',
+  'Lina Casual Sitting Front': 'Lina Casual Sitting Front',
+  'Lina Casual Sitting Side': 'Lina Casual Sitting Side',
+  'Lina Dress Front': 'Lina Dress Front',
+  'Lina Dress Side 2': 'Lina Dress Side 2',
+  'Lina Dress Side': 'Lina Dress Side',
+  'Lina Dress Sitting Front': 'Lina Dress Sitting Front',
+  'Lina Dress Sitting Side': 'Lina Dress Sitting Side',
+  'Lina Sweater Front 2': 'Lina Sweater Front 2',
+  'Lina Sweater Side 2': 'Lina Sweater Side 2',
+  'Lina Sweater Side': 'Lina Sweater Side',
+  'Lina Sweater Sitting Front 2': 'Lina Sweater Sitting Front 2',
+  'Lina Sweater Sitting Front': 'Lina Sweater Sitting Front',
+  'Lina Sweater Sitting Side 2': 'Lina Sweater Sitting Side 2',
+  'Lina Sweater Sitting Side': 'Lina Sweater Sitting Side',
+  Lisa: 'Lisa',
+  Luca: 'Luca',
+  'Lucien in Black coat': 'Lucien in Black coat',
+  'Lucien in Black polo-shirt': 'Lucien in Black polo-shirt',
+  'Lucien in Blue blazer': 'Lucien in Blue blazer',
+  'Lucien in Blue shirt': 'Lucien in Blue shirt',
+  'Lucien in Grey blazer': 'Lucien in Grey blazer',
+  'Lucien in White shirt': 'Lucien in White shirt',
+  'Luke in Brown Suit': 'Luke in Brown Suit',
+  'Luke in Yellow Jacket': 'Luke in Yellow Jacket',
+  'Luke in Blue Suit': 'Luke in Blue Suit',
+  'Marcus (Upper Body)': 'Marcus (Upper Body)',
+  'Marcus Café Front 2': 'Marcus Café Front 2',
+  'Marcus Café Front': 'Marcus Café Front',
+  'Marcus Café Side 2': 'Marcus Café Side 2',
+  'Marcus Café Side': 'Marcus Café Side',
+  'Marcus Casual Front': 'Marcus Casual Front',
+  'Marcus Casual Side': 'Marcus Casual Side',
+  'Marcus Casual Sitting Front 2': 'Marcus Casual Sitting Front 2',
+  'Marcus Casual Sitting Front': 'Marcus Casual Sitting Front',
+  'Marcus Casual Sitting Side 2': 'Marcus Casual Sitting Side 2',
+  'Marcus Casual Sitting Side': 'Marcus Casual Sitting Side',
+  'Marcus Denim Jacket Front': 'Marcus Denim Jacket Front',
+  'Marcus Denim Jacket Side': 'Marcus Denim Jacket Side',
+  'Marcus Education Front': 'Marcus Education Front',
+  'Marcus Education Side': 'Marcus Education Side',
+  'Marcus Sitting Front': 'Marcus Sitting Front',
+  'Marcus Sitting Side': 'Marcus Sitting Side',
+  'Marcus Suit Front': 'Marcus Suit Front',
+  'Marcus Suit Side': 'Marcus Suit Side',
+  'Maria in Suit': 'Maria in Suit',
+  'Maria in Sweater': 'Maria in Sweater',
+  'Maria in Black Suit': 'Maria in Black Suit',
+  'Martina Office Front 2': 'Martina Office Front 2',
+  'Martina Office Front': 'Martina Office Front',
+  'Martina Office Side 2': 'Martina Office Side 2',
+  'Martina Office Side': 'Martina Office Side',
+  'Martina Sofa Front 2': 'Martina Sofa Front 2',
+  'Martina Sofa Front': 'Martina Sofa Front',
+  'Martina Sofa Side 2': 'Martina Sofa Side 2',
+  'Martina Sofa Side': 'Martina Sofa Side',
+  'Masha Office Front 2': 'Masha Office Front 2',
+  'Masha Office Front': 'Masha Office Front',
+  'Masha Office Side 2': 'Masha Office Side 2',
+  'Masha Office Side': 'Masha Office Side',
+  'Masha Sofa Casual Front 2': 'Masha Sofa Casual Front 2',
+  'Masha Sofa Casual Front': 'Masha Sofa Casual Front',
+  'Masha Sofa Casual Side 2': 'Masha Sofa Casual Side 2',
+  'Masha Sofa Casual Side': 'Masha Sofa Casual Side',
+  'Mason in Blue Suit': 'Mason in Blue Suit',
+  'Mason in White Shirt': 'Mason in White Shirt',
+  'Mason in Blue Sweater': 'Mason in Blue Sweater',
+  'Matteo Office Front 2': 'Matteo Office Front 2',
+  'Matteo Office Front': 'Matteo Office Front',
+  'Matteo Office Side 2': 'Matteo Office Side 2',
+  'Matteo Office Side': 'Matteo Office Side',
+  'Matteo Sofa Front 2': 'Matteo Sofa Front 2',
+  'Matteo Sofa Front': 'Matteo Sofa Front',
+  'Matteo Sofa Side 2': 'Matteo Sofa Side 2',
+  'Matteo Sofa Side': 'Matteo Sofa Side',
+  'Max (Upper Body)': 'Max (Upper Body)',
+  'Max Indoor Front': 'Max Indoor Front',
+  'Max Indoor Side': 'Max Indoor Side',
+  'Max Outdoor Sport Front': 'Max Outdoor Sport Front',
+  'Max Outdoor Sport Side': 'Max Outdoor Sport Side',
+  'Milena Office Front 2': 'Milena Office Front 2',
+  'Milena Office Front': 'Milena Office Front',
+  'Milena Office Side 2': 'Milena Office Side 2',
+  'Milena Office Side': 'Milena Office Side',
+  'Milena Sofa Front 2': 'Milena Sofa Front 2',
+  'Milena Sofa Front': 'Milena Sofa Front',
+  'Milena Sofa Side 2': 'Milena Sofa Side 2',
+  'Milena Sofa Side': 'Milena Sofa Side',
+  'Miles (Upper Body)': 'Miles (Upper Body)',
+  'Miles Outdoor Front': 'Miles Outdoor Front',
+  'Miles Outdoor Side': 'Miles Outdoor Side',
+  'Miles Sofa Front 2': 'Miles Sofa Front 2',
+  'Miles Sofa Front': 'Miles Sofa Front',
+  'Miles Sofa Side 2': 'Miles Sofa Side 2',
+  'Miles Sofa Side': 'Miles Sofa Side',
+  'Minho in Blue blazer': 'Minho in Blue blazer',
+  'Minho in Blue shirt': 'Minho in Blue shirt',
+  'Minho in Khaki jacket': 'Minho in Khaki jacket',
+  'Minho in White shirt': 'Minho in White shirt',
+  'Minho in White t-shirt': 'Minho in White t-shirt',
+  'Mireia Business Indoor Front': 'Mireia Business Indoor Front',
+  'Mireia Business Indoor Side': 'Mireia Business Indoor Side',
+  'Mireia Outdoor Chair Front': 'Mireia Outdoor Chair Front',
+  'Mireia Outdoor Front': 'Mireia Outdoor Front',
+  'Mireia Outdoor Side': 'Mireia Outdoor Side',
+  'Mireia Outdoor Table Front': 'Mireia Outdoor Table Front',
+  'Mireia Outdoor Table Side': 'Mireia Outdoor Table Side',
+  'Miyu Office Front 2': 'Miyu Office Front 2',
+  'Miyu Office Front': 'Miyu Office Front',
+  'Miyu Office Side 2': 'Miyu Office Side 2',
+  'Miyu Office Side': 'Miyu Office Side',
+  'Miyu Sofa Business Front': 'Miyu Sofa Business Front',
+  'Miyu Sofa Business Side': 'Miyu Sofa Business Side',
+  'Miyu Sofa Casual Front 2': 'Miyu Sofa Casual Front 2',
+  'Miyu Sofa Casual Front': 'Miyu Sofa Casual Front',
+  'Miyu Sofa Casual Side 2 ': 'Miyu Sofa Casual Side 2 ',
+  'Miyu Sofa Casual Side': 'Miyu Sofa Casual Side',
+  'Nadim in Black blazer': 'Nadim in Black blazer',
+  'Nadim in Blue blazer': 'Nadim in Blue blazer',
+  'Nadim in Blue jacket': 'Nadim in Blue jacket',
+  'Nadim in Puffer vest': 'Nadim in Puffer vest',
+  'Nadim in White shirt': 'Nadim in White shirt',
+  'Neil in Black Shirt': 'Neil in Black Shirt',
+  'Neil in Black Suit ': 'Neil in Black Suit ',
+  'Neil in Yellow Jacket': 'Neil in Yellow Jacket',
+  Nico: 'Nico',
+  'Noah Lobby Front 2': 'Noah Lobby Front 2',
+  'Noah Lobby Front': 'Noah Lobby Front',
+  'Noah Lobby Side 2': 'Noah Lobby Side 2',
+  'Noah Lobby Side': 'Noah Lobby Side',
+  'Noah Office Front 2': 'Noah Office Front 2',
+  'Noah Office Front': 'Noah Office Front',
+  'Noah Office Side 2': 'Noah Office Side 2',
+  'Noah Office Side': 'Noah Office Side',
+  'Noah Sofa Front 2': 'Noah Sofa Front 2',
+  'Noah Sofa Front ': 'Noah Sofa Front ',
+  'Noah Sofa Side 2': 'Noah Sofa Side 2',
+  'Noah Sofa Side': 'Noah Sofa Side',
+  'Nour in Black blazer': 'Nour in Black blazer',
+  'Nour in Brown dress': 'Nour in Brown dress',
+  'Nour in Grey hoodie': 'Nour in Grey hoodie',
+  'Nour in Sporty vest': 'Nour in Sporty vest',
+  'Nour in White shirt': 'Nour in White shirt',
+  'Odelia in Blue Suit': 'Odelia in Blue Suit',
+  'Odelia in Red Dress ': 'Odelia in Red Dress ',
+  'Odelia in Yellow Suit': 'Odelia in Yellow Suit',
+  'Onat (Upper Body)': 'Onat (Upper Body)',
+  'Onat Casual Front': 'Onat Casual Front',
+  'Onat Casual Side': 'Onat Casual Side',
+  'Onat Casual Sitting Front': 'Onat Casual Sitting Front',
+  'Onat Casual Sitting Side': 'Onat Casual Sitting Side',
+  'Onat Macbook Front 2': 'Onat Macbook Front 2',
+  'Onat Macbook Front': 'Onat Macbook Front',
+  'Onat Macbook Side 2': 'Onat Macbook Side 2',
+  'Onat Macbook Side': 'Onat Macbook Side',
+  'Onat Suit Front': 'Onat Suit Front',
+  'Onat Suit Side': 'Onat Suit Side',
+  'Onat Suit Sitting Front': 'Onat Suit Sitting Front',
+  'Onat Suit Sitting Side': 'Onat Suit Sitting Side',
+  'Onat iPad Front': 'Onat iPad Front',
+  'Onat iPad Side': 'Onat iPad Side',
+  'Onat iPad Sitting Front': 'Onat iPad Sitting Front',
+  'Onat iPad Sitting Side': 'Onat iPad Sitting Side',
+  'Oxana (Upper Body)': 'Oxana (Upper Body)',
+  'Oxana Gym Front 2': 'Oxana Gym Front 2',
+  'Oxana Gym Front': 'Oxana Gym Front',
+  'Oxana Gym Side 2': 'Oxana Gym Side 2',
+  'Oxana Gym Side': 'Oxana Gym Side',
+  'Oxana Office Front 2': 'Oxana Office Front 2',
+  'Oxana Office Front': 'Oxana Office Front',
+  'Oxana Office Side 2': 'Oxana Office Side 2',
+  'Oxana Office Side': 'Oxana Office Side',
+  'Oxana Sofa Front 2': 'Oxana Sofa Front 2',
+  'Oxana Sofa Front': 'Oxana Sofa Front',
+  'Oxana Sofa Side 2': 'Oxana Sofa Side 2',
+  'Oxana Sofa Side': 'Oxana Sofa Side',
+  'Oxana Yoga Front 2': 'Oxana Yoga Front 2',
+  'Oxana Yoga Front': 'Oxana Yoga Front',
+  'Oxana Yoga Side 2': 'Oxana Yoga Side 2',
+  'Oxana Yoga Side': 'Oxana Yoga Side',
+  'Patrizio Business Training Front': 'Patrizio Business Training Front',
+  'Patrizio Business Training Side': 'Patrizio Business Training Side',
+  'Patrizio Office Front': 'Patrizio Office Front',
+  'Patrizio Office Side 2': 'Patrizio Office Side 2',
+  'Patrizio Office Side': 'Patrizio Office Side',
+  'Patrizio Sofa Front': 'Patrizio Sofa Front',
+  'Patrizio Sofa Side': 'Patrizio Sofa Side',
+  'Piper Business Sofa Front': 'Piper Business Sofa Front',
+  'Piper Business Sofa Side': 'Piper Business Sofa Side',
+  'Piper Education Front': 'Piper Education Front',
+  'Piper Education Side': 'Piper Education Side',
+  'Rasmus Lounge Front 2': 'Rasmus Lounge Front 2',
+  'Rasmus Lounge Front': 'Rasmus Lounge Front',
+  'Rasmus Lounge Side 2': 'Rasmus Lounge Side 2',
+  'Rasmus Lounge Side': 'Rasmus Lounge Side',
+  'Rasmus Sofa Front 2': 'Rasmus Sofa Front 2',
+  'Rasmus Sofa Front': 'Rasmus Sofa Front',
+  'Rasmus Sofa Side 2': 'Rasmus Sofa Side 2',
+  'Rasmus Sofa Side': 'Rasmus Sofa Side',
+  'Raul (Upper Body)': 'Raul (Upper Body)',
+  'Raul Business Sofa Front 2': 'Raul Business Sofa Front 2',
+  'Raul Business Sofa Front': 'Raul Business Sofa Front',
+  'Raul Business Sofa Side 2': 'Raul Business Sofa Side 2',
+  'Raul Business Sofa Side': 'Raul Business Sofa Side',
+  'Raul Casual Sofa Front 2': 'Raul Casual Sofa Front 2',
+  'Raul Casual Sofa Front': 'Raul Casual Sofa Front',
+  'Raul Casual Sofa Side 2': 'Raul Casual Sofa Side 2',
+  'Raul Casual Sofa Side': 'Raul Casual Sofa Side',
+  'Raul Casual Sofa no iPad Front': 'Raul Casual Sofa no iPad Front',
+  'Raul Casual Sofa no iPad Side': 'Raul Casual Sofa no iPad Side',
+  'Raul Casual Sofa with iPad Front': 'Raul Casual Sofa with iPad Front',
+  'Raul Casual Sofa with iPad Side': 'Raul Casual Sofa with iPad Side',
+  'Raul Office Front 2': 'Raul Office Front 2',
+  'Raul Office Front': 'Raul Office Front',
+  'Raul Office Side': 'Raul Office Side',
+  'Raul Sofa Front 2': 'Raul Sofa Front 2',
+  'Raul Sofa Front': 'Raul Sofa Front',
+  'Raul Sofa Side 2': 'Raul Sofa Side 2',
+  'Raul Sofa Side': 'Raul Sofa Side',
+  Rebecca: 'Rebecca',
+  'Ren (Upper Body)': 'Ren (Upper Body)',
+  'Ren Office Front 2': 'Ren Office Front 2',
+  'Ren Office Front': 'Ren Office Front',
+  'Ren Office Side 2': 'Ren Office Side 2',
+  'Ren Office Side': 'Ren Office Side',
+  'Ren Sofa Business Front': 'Ren Sofa Business Front',
+  'Ren Sofa Business Side': 'Ren Sofa Business Side',
+  'Ren Sofa Casual Front 2': 'Ren Sofa Casual Front 2',
+  'Ren Sofa Casual Front': 'Ren Sofa Casual Front',
+  'Ren Sofa Casual Side 2 ': 'Ren Sofa Casual Side 2 ',
+  'Ren Sofa Casual Side': 'Ren Sofa Casual Side',
+  'Riley (Upper Body)': 'Riley (Upper Body)',
+  'Riley Casual Front': 'Riley Casual Front',
+  'Riley Casual Side': 'Riley Casual Side',
+  'Riley Office Front': 'Riley Office Front',
+  'Riley Office Side': 'Riley Office Side',
+  'Roman Outdoor Sport Front': 'Roman Outdoor Sport Front',
+  'Roman Outdoor Sport Side': 'Roman Outdoor Sport Side',
+  'Sabine Office Front 2': 'Sabine Office Front 2',
+  'Sabine Office Front': 'Sabine Office Front',
+  'Sabine Office Side': 'Sabine Office Side',
+  'Sabine Sofa Side': 'Sabine Sofa Side',
+  'Salma in headscarf (Front)': 'Salma in headscarf (Front)',
+  'Salma in headscarf (Left)': 'Salma in headscarf (Left)',
+  'Salma in headscarf (Right)': 'Salma in headscarf (Right)',
+  'Santa Avatar Present Standing ': 'Santa Avatar Present Standing ',
+  'Santa Avatar Sitting 2': 'Santa Avatar Sitting 2',
+  'Santa Avatar Sitting': 'Santa Avatar Sitting',
+  'Santa Avatar Sitting Side': 'Santa Avatar Sitting Side',
+  'Santa Avatar Standing': 'Santa Avatar Standing',
+  'Santa Fireplace Front': 'Santa Fireplace Front',
+  'Santa Fireplace Side': 'Santa Fireplace Side',
+  'Saskia in Blue blazer': 'Saskia in Blue blazer',
+  'Saskia in Blue shirt': 'Saskia in Blue shirt',
+  'Saskia in Green blazer': 'Saskia in Green blazer',
+  'Saskia in Grey vest': 'Saskia in Grey vest',
+  'Saskia in White blazer': 'Saskia in White blazer',
+  'Scarlett Couch Front 2': 'Scarlett Couch Front 2',
+  'Scarlett Couch Front': 'Scarlett Couch Front',
+  'Scarlett Couch Side 2': 'Scarlett Couch Side 2',
+  'Scarlett Couch Side': 'Scarlett Couch Side',
+  'Scarlett Fireplace Front': 'Scarlett Fireplace Front',
+  'Scarlett Fireplace Side': 'Scarlett Fireplace Side',
+  'Scarlett Hall Front': 'Scarlett Hall Front',
+  'Scarlett Hall Side': 'Scarlett Hall Side',
+  'Scarlett Yoga Front': 'Scarlett Yoga Front',
+  'Scarlett Yoga Side': 'Scarlett Yoga Side',
+  'Seema Business Front': 'Seema Business Front',
+  'Seema Business Side': 'Seema Business Side',
+  'Seema Business Sitting Side': 'Seema Business Sitting Side',
+  'Seema Casual Front': 'Seema Casual Front',
+  'Seema Casual Side': 'Seema Casual Side',
+  'Seema Casual Sitting Front': 'Seema Casual Sitting Front',
+  'Seema Casual Sitting Side': 'Seema Casual Sitting Side',
+  'Seema Nurse Front 2': 'Seema Nurse Front 2',
+  'Seema Nurse Front': 'Seema Nurse Front',
+  'Seema Nurse Side 2': 'Seema Nurse Side 2',
+  'Seema Nurse Side': 'Seema Nurse Side',
+  'Shawn Business Front': 'Shawn Business Front',
+  'Shawn Business Side': 'Shawn Business Side',
+  'Shawn Casual Sitting Front': 'Shawn Casual Sitting Front',
+  'Shawn Casual Sitting Side': 'Shawn Casual Sitting Side',
+  'Shawn Sitting Front': 'Shawn Sitting Front',
+  'Shawn Sitting Side': 'Shawn Sitting Side',
+  'Shawn Suit Front': 'Shawn Suit Front',
+  'Shawn Suit Side': 'Shawn Suit Side',
+  'Shawn Therapist': 'Shawn Therapist',
+  'Shirley Business Front': 'Shirley Business Front',
+  'Shirley Business Side': 'Shirley Business Side',
+  'Shirley Casual Front 2': 'Shirley Casual Front 2',
+  'Shirley Casual Front': 'Shirley Casual Front',
+  'Shirley Casual Side': 'Shirley Casual Side',
+  'Shirley Casual Sitting Front 2': 'Shirley Casual Sitting Front 2',
+  'Shirley Casual Sitting Front': 'Shirley Casual Sitting Front',
+  'Shirley Casual Sitting Side 2': 'Shirley Casual Sitting Side 2',
+  'Shirley Casual Sitting Side': 'Shirley Casual Sitting Side',
+  'Shirley Education Front': 'Shirley Education Front',
+  'Shirley Education Side 2': 'Shirley Education Side 2',
+  'Shirley Education Side': 'Shirley Education Side',
+  'Shirley Sitting Front': 'Shirley Sitting Front',
+  'Shirley Sitting Side': 'Shirley Sitting Side',
+  'Shirley Skirt Front': 'Shirley Skirt Front',
+  'Shirley Skirt Side': 'Shirley Skirt Side',
+  'Shirley Suit Front': 'Shirley Suit Front',
+  'Shirley Suit Side': 'Shirley Suit Side',
+  'Silas (Upper Body)': 'Silas (Upper Body)',
+  'Silas Customer Support': 'Silas Customer Support',
+  'Silas HR': 'Silas HR',
+  'Silas Lounge Front': 'Silas Lounge Front',
+  'Silas Lounge Side': 'Silas Lounge Side',
+  'Silas Sofa Side 2': 'Silas Sofa Side 2',
+  'Silas Sofa Side': 'Silas Sofa Side',
+  'Sloane in Blue dress': 'Sloane in Blue dress',
+  'Sloane in Grey suit': 'Sloane in Grey suit',
+  'Sloane in Pink sweater': 'Sloane in Pink sweater',
+  'Sophia in Black Shirt': 'Sophia in Black Shirt',
+  'Sophia in Suit ': 'Sophia in Suit ',
+  'Sophia in White Suit': 'Sophia in White Suit',
+  Sophie: 'Sophie',
+  'Stacy in Doctor (Front)': 'Stacy in Doctor (Front)',
+  'Stacy in Doctor (Left)': 'Stacy in Doctor (Left)',
+  'Stacy in Doctor (Right)': 'Stacy in Doctor (Right)',
+  'Stacy in Dress (Front)': 'Stacy in Dress (Front)',
+  'Stacy in Dress (Left)': 'Stacy in Dress (Left)',
+  'Stacy in Dress (Right)': 'Stacy in Dress (Right)',
+  'Stacy in Shirt (Front)': 'Stacy in Shirt (Front)',
+  'Stacy in Shirt (Left)': 'Stacy in Shirt (Left)',
+  'Stacy in Shirt (Right)': 'Stacy in Shirt (Right)',
+  'Susan in Black Shirt': 'Susan in Black Shirt',
+  'Susan in Black Suit': 'Susan in Black Suit',
+  'Susan in Suit': 'Susan in Suit',
+  'Tahlia in Blue dress': 'Tahlia in Blue dress',
+  'Tahlia in Blue suit': 'Tahlia in Blue suit',
+  'Tahlia in Dark blue suit': 'Tahlia in Dark blue suit',
+  'Tahlia in Red suit': 'Tahlia in Red suit',
+  'Tahlia in White shirt': 'Tahlia in White shirt',
+  'Teodor (Upper Body)': 'Teodor (Upper Body)',
+  'Teodor Office Front 2': 'Teodor Office Front 2',
+  'Teodor Office Front': 'Teodor Office Front',
+  'Teodor Office Side 2': 'Teodor Office Side 2',
+  'Teodor Office Side': 'Teodor Office Side',
+  'Teodor Sofa Front 2': 'Teodor Sofa Front 2',
+  'Teodor Sofa Front': 'Teodor Sofa Front',
+  'Teodor Sofa Side 2': 'Teodor Sofa Side 2',
+  'Teodor Sofa Side': 'Teodor Sofa Side',
+  'Timothy (Upper Body)': 'Timothy (Upper Body)',
+  'Timothy Casual Front': 'Timothy Casual Front',
+  'Timothy Casual Side': 'Timothy Casual Side',
+  'Timothy Office Front': 'Timothy Office Front',
+  'Timothy Office Side': 'Timothy Office Side',
+  'Tito Casual Front 2': 'Tito Casual Front 2',
+  'Tito Casual Front': 'Tito Casual Front',
+  'Tito Casual Side 2': 'Tito Casual Side 2',
+  'Tito Casual Side': 'Tito Casual Side',
+  'Tito Casual Sitting Front': 'Tito Casual Sitting Front',
+  'Tito Casual Sitting Side': 'Tito Casual Sitting Side',
+  'Tito Coat Front 2': 'Tito Coat Front 2',
+  'Tito Coat Front': 'Tito Coat Front',
+  'Tito Coat Full Side': 'Tito Coat Full Side',
+  'Tito Coat Side 2': 'Tito Coat Side 2',
+  'Tito Coat Side': 'Tito Coat Side',
+  'Tito Painter Front': 'Tito Painter Front',
+  'Tito Painter Full Side': 'Tito Painter Full Side',
+  'Tito Painter Side': 'Tito Painter Side',
+  'Tito Painter Sitting Front': 'Tito Painter Sitting Front',
+  'Tito Painter Sitting Side': 'Tito Painter Sitting Side',
+  'Travis in Polo Shirt': 'Travis in Polo Shirt',
+  'Travis in Gray Suit': 'Travis in Gray Suit',
+  'Travis in Black Suit': 'Travis in Black Suit',
+  'Trevor  in Plaid Shirt': 'Trevor  in Plaid Shirt',
+  'Trevor in Blue Shirt': 'Trevor in Blue Shirt',
+  'Trevor in Blue Suit': 'Trevor in Blue Suit',
+  'Trevor in Suit': 'Trevor in Suit',
+  'Tuba Business Chair Front': 'Tuba Business Chair Front',
+  'Tuba Business Chair Side': 'Tuba Business Chair Side',
+  'Tuba Business Front': 'Tuba Business Front',
+  'Tuba Business Side': 'Tuba Business Side',
+  'Tuba Business Sofa Front': 'Tuba Business Sofa Front',
+  'Tuba Business Sofa Side': 'Tuba Business Sofa Side',
+  'Tuba Casual Front': 'Tuba Casual Front',
+  'Tuba Casual Side': 'Tuba Casual Side',
+  'Tuba Casual Sitting Front': 'Tuba Casual Sitting Front',
+  'Tuba Casual Sitting Side': 'Tuba Casual Sitting Side',
+  'Tuba Macbook Front': 'Tuba Macbook Front',
+  'Tuba Macbook Side': 'Tuba Macbook Side',
+  'Veit Office Front': 'Veit Office Front',
+  'Veit Office Side': 'Veit Office Side',
+  'Veit Sofa Front': 'Veit Sofa Front',
+  'Veit Sofa Side': 'Veit Sofa Side',
+  'Vernon Office Front 2': 'Vernon Office Front 2',
+  'Vernon Office Front': 'Vernon Office Front',
+  'Vernon Office Side 2': 'Vernon Office Side 2',
+  'Vernon Office Side': 'Vernon Office Side',
+  'Verena Office Front': 'Verena Office Front',
+  'Verena Office Side': 'Verena Office Side',
+  'Verena Sofa Front': 'Verena Sofa Front',
+  'Verena Sofa Side': 'Verena Sofa Side',
+  'Vernon (Upper Body)': 'Vernon (Upper Body)',
+  'Vernon Lounge Front 2': 'Vernon Lounge Front 2',
+  'Vernon Lounge Side 2': 'Vernon Lounge Side 2',
+  'Vernon Lounge Side': 'Vernon Lounge Side',
+  'Vince (Upper Body)': 'Vince (Upper Body)',
+  'Vince Business Sofa Front': 'Vince Business Sofa Front',
+  'Vince Business Training Front': 'Vince Business Training Front',
+  'Vince Business Training Side 2': 'Vince Business Training Side 2',
+  'Vince Business Training Side': 'Vince Business Training Side',
+  'Vince Sofa Casual Front 2': 'Vince Sofa Casual Front 2',
+  'Vince Sofa Casual Front': 'Vince Sofa Casual Front',
+  'Vince Sofa Casual Side 2': 'Vince Sofa Casual Side 2',
+  'Vince Sofa Casual Side': 'Vince Sofa Casual Side',
+  'Violante Brown Suit Front 2': 'Violante Brown Suit Front 2',
+  'Violante Brown Suit Front ': 'Violante Brown Suit Front ',
+  'Violante Business Sitting Front': 'Violante Business Sitting Front',
+  'Violante Business Sitting Side': 'Violante Business Sitting Side',
+  'Violante Casual Sitting Front ': 'Violante Casual Sitting Front ',
+  'Violante Casual Sitting Side': 'Violante Casual Sitting Side',
+  'Violante Sport Front 2': 'Violante Sport Front 2',
+  'Violante Sport Front': 'Violante Sport Front',
+  'Violante Sport Side': 'Violante Sport Side',
+  'Violante Sport Sitting Side': 'Violante Sport Sitting Side',
+  'Violante Suit Front': 'Violante Suit Front',
+  'Vivianna in Black shirt': 'Vivianna in Black shirt',
+  'Wade in Black Suit': 'Wade in Black Suit',
+  'Wade in Black Jacket': 'Wade in Black Jacket',
+  'Wade in Gray Jacket': 'Wade in Gray Jacket',
+  'Zosia in Blue blazer': 'Zosia in Blue blazer',
+  'Zosia in Green dress': 'Zosia in Green dress',
+  'Zosia in Khaki blazer': 'Zosia in Khaki blazer',
+  'Zosia in White dress': 'Zosia in White dress',
+  'Zosia in Yellow shirt': 'Zosia in Yellow shirt',
+  'Candace in Pink Blazer (Upper Body)': 'Candace in Pink Blazer (Upper Body)',
+  'Chad in Blue Shirt (Upper Body)': 'Chad in Blue Shirt (Upper Body)',
+  'Francis in Blazer (Upper Body)': 'Francis in Blazer (Upper Body)',
+  Matthew: 'Matthew',
+  'Matthew in Suit': 'Matthew in Suit',
+  'Matthew in Flowery Shirt': 'Matthew in Flowery Shirt',
+  'Matthew in Grey Sweater': 'Matthew in Grey Sweater',
+  'Nik in Black Shirt': 'Nik in Black Shirt',
+  'Nik in Blue Sweater': 'Nik in Blue Sweater',
+} as const
+
+export type InputHeygenAvatar6IdentityToVideoAvatarEnumKey =
+  (typeof inputHeygenAvatar6IdentityToVideoAvatarEnum)[keyof typeof inputHeygenAvatar6IdentityToVideoAvatarEnum]
+
+export const inputHeygenAvatar6IdentityToVideoResolutionEnum = {
   '1080p': '1080p',
   '2k': '2k',
 } as const
 
-export type InputHeygenHeygenVideoImageToVideoResolutionEnumKey =
-  (typeof inputHeygenHeygenVideoImageToVideoResolutionEnum)[keyof typeof inputHeygenHeygenVideoImageToVideoResolutionEnum]
+export type InputHeygenAvatar6IdentityToVideoResolutionEnumKey =
+  (typeof inputHeygenAvatar6IdentityToVideoResolutionEnum)[keyof typeof inputHeygenAvatar6IdentityToVideoResolutionEnum]
+
+export const inputHeygenAvatar6IdentityToVideoMotionExpressiveness = {
+  default: 'default',
+  less: 'less',
+} as const
+
+export type InputHeygenAvatar6IdentityToVideoMotionExpressivenessKey =
+  (typeof inputHeygenAvatar6IdentityToVideoMotionExpressiveness)[keyof typeof inputHeygenAvatar6IdentityToVideoMotionExpressiveness]
+
+export type InputHeygenAvatar6IdentityToVideo = {
+  /**
+   * @description URL of an audio file for the avatar to lip-sync to. When provided, ``prompt`` and ``voice`` are ignored.
+   */
+  audio_url?: string | null
+  /**
+   * @description Name of the text-to-speech voice to use when ``audio_url`` is not provided.
+   * @default Warm Pro Narrator
+   */
+  voice?: string | null
+  /**
+   * @description Aspect ratio of the output video.
+   * @default '16:9'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputHeygenAvatar6IdentityToVideoAspectRatioEnumKey
+  /**
+   * @description Name of the Avatar 6-compatible public HeyGen avatar to use.
+   * @default 'Abigail Sofa Front'
+   * @type string | undefined
+   */
+  avatar?: InputHeygenAvatar6IdentityToVideoAvatarEnumKey
+  /**
+   * @description Output resolution.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputHeygenAvatar6IdentityToVideoResolutionEnumKey
+  /**
+   * @description Optional direction for the avatar's motion and expression.
+   */
+  motion_prompt?: string | null
+  /**
+   * @description Text the avatar will speak. Required when ``audio_url`` is not provided.
+   * @example Hello and welcome to this demonstration of HeyGen Avatar 6.
+   */
+  prompt?: string | null
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Amount of motion. Use 'less' for fewer, smaller gestures and calmer expressions. 'motion_prompt' takes precedence where they overlap.
+   */
+  motion_expressiveness?: InputHeygenAvatar6IdentityToVideoMotionExpressivenessKey | null
+}
+
+export type FileC17A51Cb = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type OutputHeygenAvatar6IdentityToVideo = {
+  /**
+   * @description The generated Avatar 6 video file.
+   * @example {"url":"https://v3b.fal.media/files/b/0ab2ba5c/nP-wtsDEYn-wctDuopWoi_l0mDG6ys.mp4"}
+   * @type object
+   */
+  video: FileC17A51Cb
+}
+
+export const inputHeygenAvatar6ImageToVideoResolutionEnum = {
+  '1080p': '1080p',
+  '2k': '2k',
+} as const
+
+export type InputHeygenAvatar6ImageToVideoResolutionEnumKey =
+  (typeof inputHeygenAvatar6ImageToVideoResolutionEnum)[keyof typeof inputHeygenAvatar6ImageToVideoResolutionEnum]
+
+export const inputHeygenAvatar6ImageToVideoMotionExpressiveness = {
+  default: 'default',
+  less: 'less',
+} as const
+
+export type InputHeygenAvatar6ImageToVideoMotionExpressivenessKey =
+  (typeof inputHeygenAvatar6ImageToVideoMotionExpressiveness)[keyof typeof inputHeygenAvatar6ImageToVideoMotionExpressiveness]
+
+export type InputHeygenAvatar6ImageToVideo = {
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description URL of the speech audio. It sets the video length.
+   * @example https://v3b.fal.media/files/b/0ab0e602/eeEMX2kTC9XI8yzGCEi1w_a.mp3
+   * @type string
+   */
+  audio_url: string
+  /**
+   * @description Output resolution.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputHeygenAvatar6ImageToVideoResolutionEnumKey
+  /**
+   * @description Amount of motion. Use 'less' for fewer, smaller gestures and calmer expressions. 'motion_prompt' takes precedence where they overlap.
+   */
+  motion_expressiveness?: InputHeygenAvatar6ImageToVideoMotionExpressivenessKey | null
+  /**
+   * @description Optional direction for the avatar's motion and expression.
+   */
+  motion_prompt?: string | null
+  /**
+   * @description URL of a photo of the person to animate.
+   * @example https://storage.googleapis.com/falserverless/example_inputs/omnihuman.png
+   * @type string
+   */
+  image_url: string
+}
+
+export type FileCf44E3F6 = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type OutputHeygenAvatar6ImageToVideo = {
+  /**
+   * @description The generated Avatar 6 video file.
+   * @example {"url":"https://v3b.fal.media/files/b/0ab2ba5c/nP-wtsDEYn-wctDuopWoi_l0mDG6ys.mp4"}
+   * @type object
+   */
+  video: FileCf44E3F6
+}
+
+export const inputHeygenAvatar6RefVideoToVideoResolutionEnum = {
+  '1080p': '1080p',
+  '2k': '2k',
+} as const
+
+export type InputHeygenAvatar6RefVideoToVideoResolutionEnumKey =
+  (typeof inputHeygenAvatar6RefVideoToVideoResolutionEnum)[keyof typeof inputHeygenAvatar6RefVideoToVideoResolutionEnum]
+
+export const inputHeygenAvatar6RefVideoToVideoMotionExpressiveness = {
+  default: 'default',
+  less: 'less',
+} as const
+
+export type InputHeygenAvatar6RefVideoToVideoMotionExpressivenessKey =
+  (typeof inputHeygenAvatar6RefVideoToVideoMotionExpressiveness)[keyof typeof inputHeygenAvatar6RefVideoToVideoMotionExpressiveness]
+
+export type InputHeygenAvatar6RefVideoToVideo = {
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description URL of the speech audio. It sets the video length.
+   * @example https://v3b.fal.media/files/b/0ab0e602/eeEMX2kTC9XI8yzGCEi1w_a.mp3
+   * @type string
+   */
+  audio_url: string
+  /**
+   * @description Output resolution.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputHeygenAvatar6RefVideoToVideoResolutionEnumKey
+  /**
+   * @description URL of a reference video of an animated or illustrated character. Videos of real people are not supported.
+   * @example https://v3b.fal.media/files/b/0ab2b575/0eH80do4MnO_TpIw8EtOa_Pd3QnkN8.mp4
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Amount of motion. Use 'less' for fewer, smaller gestures and calmer expressions. 'motion_prompt' takes precedence where they overlap.
+   */
+  motion_expressiveness?: InputHeygenAvatar6RefVideoToVideoMotionExpressivenessKey | null
+  /**
+   * @description Optional direction for the avatar's motion and expression.
+   */
+  motion_prompt?: string | null
+  /**
+   * @description Optional URL of a reference photo of the same character.
+   */
+  image_url?: string | null
+}
+
+export type File3C7E4458 = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type OutputHeygenAvatar6RefVideoToVideo = {
+  /**
+   * @description The generated Avatar 6 video file.
+   * @example {"url":"https://v3b.fal.media/files/b/0ab2ba5c/nP-wtsDEYn-wctDuopWoi_l0mDG6ys.mp4"}
+   * @type object
+   */
+  video: File3C7E4458
+}
+
+export const inputHeygenAvatar6TurboIdentityToVideoAspectRatioEnum = {
+  '16:9': '16:9',
+  '9:16': '9:16',
+  '1:1': '1:1',
+  '4:5': '4:5',
+  '5:4': '5:4',
+} as const
+
+export type InputHeygenAvatar6TurboIdentityToVideoAspectRatioEnumKey =
+  (typeof inputHeygenAvatar6TurboIdentityToVideoAspectRatioEnum)[keyof typeof inputHeygenAvatar6TurboIdentityToVideoAspectRatioEnum]
+
+export const inputHeygenAvatar6TurboIdentityToVideoAvatarEnum = {
+  'Abigail (Upper Body)': 'Abigail (Upper Body)',
+  'Abigail Office Front': 'Abigail Office Front',
+  'Abigail Office Side': 'Abigail Office Side',
+  'Abigail Sofa Front': 'Abigail Sofa Front',
+  'Abigail Sofa Side': 'Abigail Sofa Side',
+  'Aditya in Brown blazer': 'Aditya in Brown blazer',
+  'Aditya in Blue blazer': 'Aditya in Blue blazer',
+  'Aditya in Blue shirt': 'Aditya in Blue shirt',
+  'Aditya in Blue t-shirt': 'Aditya in Blue t-shirt',
+  'Aditya in Beige blazer': 'Aditya in Beige blazer',
+  'Adrian in Blue Shirt': 'Adrian in Blue Shirt',
+  'Adrian in Blue Suit': 'Adrian in Blue Suit',
+  'Adrian in Blue Sweater': 'Adrian in Blue Sweater',
+  'Adriana BizTalk Front': 'Adriana BizTalk Front',
+  'Adriana BizTalk Side': 'Adriana BizTalk Side',
+  'Adriana Business Front 2': 'Adriana Business Front 2',
+  'Adriana Business Front ': 'Adriana Business Front ',
+  'Adriana Business Side': 'Adriana Business Side',
+  'Adriana Nurse Front 2': 'Adriana Nurse Front 2',
+  'Adriana Nurse Front': 'Adriana Nurse Front',
+  'Adriana Nurse Side 2': 'Adriana Nurse Side 2',
+  'Adriana Nurse Side': 'Adriana Nurse Side',
+  'Adriana Nurse Sitting Side': 'Adriana Nurse Sitting Side',
+  'Adriana SuitSofa Front': 'Adriana SuitSofa Front',
+  Aiko: 'Aiko',
+  'Albert in Blue Polo shirt': 'Albert in Blue Polo shirt',
+  'Albert in Blue blazer': 'Albert in Blue blazer',
+  'Albert in Blue shirt': 'Albert in Blue shirt',
+  'Albert in Blue suit': 'Albert in Blue suit',
+  'Albert in Khaki blazer': 'Albert in Khaki blazer',
+  'Albert in White shirt': 'Albert in White shirt',
+  'Amanda in Blue Shirt (Front)': 'Amanda in Blue Shirt (Front)',
+  'Amanda in Blue Shirt (Left)': 'Amanda in Blue Shirt (Left)',
+  'Amanda in Blue Shirt (Right)': 'Amanda in Blue Shirt (Right)',
+  'Amanda in Grey Shirt (Front)': 'Amanda in Grey Shirt (Front)',
+  'Amanda in Grey Shirt (Left)': 'Amanda in Grey Shirt (Left)',
+  'Amanda in Grey Shirt (Right)': 'Amanda in Grey Shirt (Right)',
+  'Amanda in Maintenance (Front)': 'Amanda in Maintenance (Front)',
+  'Amanda in Maintenance (Left)': 'Amanda in Maintenance (Left)',
+  'Amanda in Maintenance (Right)': 'Amanda in Maintenance (Right)',
+  'Amelia Business Training Front 2': 'Amelia Business Training Front 2',
+  'Amelia Business Training Front': 'Amelia Business Training Front',
+  'Amelia Business Training Side 2': 'Amelia Business Training Side 2',
+  'Amelia Business Training Side': 'Amelia Business Training Side',
+  'Amelia Lounge Front 2': 'Amelia Lounge Front 2',
+  'Amelia Lounge Front': 'Amelia Lounge Front',
+  'Amelia Lounge Side 2': 'Amelia Lounge Side 2',
+  'Amelia Lounge Side': 'Amelia Lounge Side',
+  'Amelia Yoga Front 2': 'Amelia Yoga Front 2',
+  'Amelia Yoga Front': 'Amelia Yoga Front',
+  'Amelia Yoga Side 2': 'Amelia Yoga Side 2',
+  'Amelia Yoga Side': 'Amelia Yoga Side',
+  'Anja Office Front': 'Anja Office Front',
+  'Anja Office Side ': 'Anja Office Side ',
+  'Anja Sofa Front': 'Anja Sofa Front',
+  'Anja Sofa Side ': 'Anja Sofa Side ',
+  'Ann Business Front': 'Ann Business Front',
+  'Ann Business Sitting': 'Ann Business Sitting',
+  'Ann Casual Front': 'Ann Casual Front',
+  'Ann Casual Lying': 'Ann Casual Lying',
+  'Ann Casual Sitting 2': 'Ann Casual Sitting 2',
+  'Ann Casual Sitting': 'Ann Casual Sitting',
+  'Ann Doctor Sitting': 'Ann Doctor Sitting',
+  'Ann Doctor Standing': 'Ann Doctor Standing',
+  'Ann Sweater Front': 'Ann Sweater Front',
+  'Ann Sweater Side': 'Ann Sweater Side',
+  'Ann Therapist': 'Ann Therapist',
+  'Anna in White T-shirt': 'Anna in White T-shirt',
+  'Anna in Turtleneck T-shirt': 'Anna in Turtleneck T-shirt',
+  'Anna in Brown T-shirt': 'Anna in Brown T-shirt',
+  'Annelise in Dark blue dress': 'Annelise in Dark blue dress',
+  'Annelise in Off white dress': 'Annelise in Off white dress',
+  'Annelise in Sky blue dress': 'Annelise in Sky blue dress',
+  'Annelise in White dress': 'Annelise in White dress',
+  'Annelore in Blue dress': 'Annelore in Blue dress',
+  'Annelore in Red blazer': 'Annelore in Red blazer',
+  'Annelore in Red sweater': 'Annelore in Red sweater',
+  'Annelore in White shirt': 'Annelore in White shirt',
+  'Annie in Grey Jacket': 'Annie in Grey Jacket',
+  'Annie in White Shirt': 'Annie in White Shirt',
+  'Annie in Tan Jacket': 'Annie in Tan Jacket',
+  'Annie in Blue Casual': 'Annie in Blue Casual',
+  'Annie in Light Blue': 'Annie in Light Blue',
+  'Annie in Brown Shirt': 'Annie in Brown Shirt',
+  'Annie in Black Shirt': 'Annie in Black Shirt',
+  'Annie in Pink Suit': 'Annie in Pink Suit',
+  'Annie in Grey Dress': 'Annie in Grey Dress',
+  'Annie in Blue Vest': 'Annie in Blue Vest',
+  'Annie in Black V-neck Shirt': 'Annie in Black V-neck Shirt',
+  'Annie in Blue Suit': 'Annie in Blue Suit',
+  'Annie Bar Sitting Front': 'Annie Bar Sitting Front',
+  'Annie Bar Sitting Side': 'Annie Bar Sitting Side',
+  'Annie Bar Standing Front 2': 'Annie Bar Standing Front 2',
+  'Annie Bar Standing Front 3': 'Annie Bar Standing Front 3',
+  'Annie Bar Standing Front': 'Annie Bar Standing Front',
+  'Annie Bar Standing Side 2': 'Annie Bar Standing Side 2',
+  'Annie Bar Standing Side 3': 'Annie Bar Standing Side 3',
+  'Annie Bar Standing Side': 'Annie Bar Standing Side',
+  'Annie Business Casual Standing Front 2':
+    'Annie Business Casual Standing Front 2',
+  'Annie Business Casual Standing Front':
+    'Annie Business Casual Standing Front',
+  'Annie Business Casual Standing Side 2':
+    'Annie Business Casual Standing Side 2',
+  'Annie Business Casual Standing Side': 'Annie Business Casual Standing Side',
+  'Annie Casual Sitting Front 2': 'Annie Casual Sitting Front 2',
+  'Annie Casual Sitting Front': 'Annie Casual Sitting Front',
+  'Annie Casual Sitting Side 2': 'Annie Casual Sitting Side 2',
+  'Annie Casual Sitting Side': 'Annie Casual Sitting Side',
+  'Annie Casual Standing Front 2': 'Annie Casual Standing Front 2',
+  'Annie Casual Standing Front': 'Annie Casual Standing Front',
+  'Annie Casual Standing Side 2': 'Annie Casual Standing Side 2',
+  'Annie Casual Standing Side': 'Annie Casual Standing Side',
+  'Annie Desk Sitting Front 2': 'Annie Desk Sitting Front 2',
+  'Annie Desk Sitting Front': 'Annie Desk Sitting Front',
+  'Annie Desk Sitting Side 2': 'Annie Desk Sitting Side 2',
+  'Annie Desk Sitting Side': 'Annie Desk Sitting Side',
+  'Annie Lounge Standing Front': 'Annie Lounge Standing Front',
+  'Annie Lounge Standing Side': 'Annie Lounge Standing Side',
+  'Annie Office Sitting Front 2': 'Annie Office Sitting Front 2',
+  'Annie Office Sitting Front': 'Annie Office Sitting Front',
+  'Annie Office Sitting Side 2': 'Annie Office Sitting Side 2',
+  'Annie Office Sitting Side': 'Annie Office Sitting Side',
+  'Annie Office Standing Front': 'Annie Office Standing Front',
+  'Annie Office Standing Side': 'Annie Office Standing Side',
+  'Annie Sofa Sitting Front 3': 'Annie Sofa Sitting Front 3',
+  'Annie Sofa Sitting Front': 'Annie Sofa Sitting Front',
+  'Annie Sofa Sitting Side 2': 'Annie Sofa Sitting Side 2',
+  'Annie Sofa Sitting Side 3': 'Annie Sofa Sitting Side 3',
+  'Annie Sofa Sitting Side': 'Annie Sofa Sitting Side',
+  'Annie Sofa Sitting Front 2': 'Annie Sofa Sitting Front 2',
+  'Annie Studio Pink Sitting Front': 'Annie Studio Pink Sitting Front',
+  'Annie Studio Pink Sitting Side': 'Annie Studio Pink Sitting Side',
+  'Annie Studio Pink Standing Front': 'Annie Studio Pink Standing Front',
+  'Annie Studio Pink Standing Side': 'Annie Studio Pink Standing Side',
+  'Armando Casual Front': 'Armando Casual Front',
+  'Armando Casual Side': 'Armando Casual Side',
+  'Armando Suit Front': 'Armando Suit Front',
+  'Armando Suit Side': 'Armando Suit Side',
+  'Armando Sweater Front 2': 'Armando Sweater Front 2',
+  'Armando Sweater Front': 'Armando Sweater Front',
+  'Armando Sweater Side 2': 'Armando Sweater Side 2',
+  'Armando Sweater Side': 'Armando Sweater Side',
+  'Artur Office Front 2': 'Artur Office Front 2',
+  'Artur Office Front': 'Artur Office Front',
+  'Artur Office Side 2': 'Artur Office Side 2',
+  'Artur Office Side': 'Artur Office Side',
+  'Artur Sofa Casual Front 2': 'Artur Sofa Casual Front 2',
+  'Artur Sofa Casual Front': 'Artur Sofa Casual Front',
+  'Artur Sofa Casual Side 2': 'Artur Sofa Casual Side 2',
+  'Artur Sofa Causal Side': 'Artur Sofa Causal Side',
+  'Aubrey Sofa Side': 'Aubrey Sofa Side',
+  'Aubrey (Upper Body)': 'Aubrey (Upper Body)',
+  'Aubrey Night Scene Front': 'Aubrey Night Scene Front',
+  'Aubrey Outdoor Sport Front': 'Aubrey Outdoor Sport Front',
+  'Aubrey Outdoor Sport Side': 'Aubrey Outdoor Sport Side',
+  'Aubrey Sofa Front': 'Aubrey Sofa Front',
+  'August Casual Front 2': 'August Casual Front 2',
+  'August Casual Front': 'August Casual Front',
+  'August Cool Sitting': 'August Cool Sitting',
+  'August Cool Style': 'August Cool Style',
+  'August Employee Front': 'August Employee Front',
+  'August Hoodies Front 2': 'August Hoodies Front 2',
+  'August Hoodies Front': 'August Hoodies Front',
+  'Bahar (Upper Body)': 'Bahar (Upper Body)',
+  'Bahar Business Front': 'Bahar Business Front',
+  'Bahar Business Side': 'Bahar Business Side',
+  'Bahar Business Sitting Front': 'Bahar Business Sitting Front',
+  'Bahar Business Sitting Side': 'Bahar Business Sitting Side',
+  'Bahar Casual Sitting Front 2': 'Bahar Casual Sitting Front 2',
+  'Bahar Casual Sitting Front': 'Bahar Casual Sitting Front',
+  'Bahar Casual Sitting Side 2': 'Bahar Casual Sitting Side 2',
+  'Bahar Casual Sitting Side': 'Bahar Casual Sitting Side',
+  'Bahar Denim Casual Front': 'Bahar Denim Casual Front',
+  'Bahar Denim Casual Side': 'Bahar Denim Casual Side',
+  'Bahar Denim Front': 'Bahar Denim Front',
+  'Bahar Denim Side': 'Bahar Denim Side',
+  'Bahar Jacket Casual Front': 'Bahar Jacket Casual Front',
+  'Bahar Jacket Casual Side': 'Bahar Jacket Casual Side',
+  'Bahar Jacket Front': 'Bahar Jacket Front',
+  'Bahar Jacket Side': 'Bahar Jacket Side',
+  'Bahar Suit Front': 'Bahar Suit Front',
+  'Bahar Suit Side': 'Bahar Suit Side',
+  'Bastien in Blue T-shirt': 'Bastien in Blue T-shirt',
+  'Bastien in Blue blazer': 'Bastien in Blue blazer',
+  'Bastien in Blue shirt': 'Bastien in Blue shirt',
+  'Bastien in White shirt': 'Bastien in White shirt',
+  'Blanka Lounge Front': 'Blanka Lounge Front',
+  'Blanka Lounge Side': 'Blanka Lounge Side',
+  'Blanka Outdoor Business Front': 'Blanka Outdoor Business Front',
+  'Blanka Outdoor Business Side': 'Blanka Outdoor Business Side',
+  'Blanka Outdoor Reading Front': 'Blanka Outdoor Reading Front',
+  'Blanka Outdoor Reading Side': 'Blanka Outdoor Reading Side',
+  'Blanka Picnic Front': 'Blanka Picnic Front',
+  'Blanka Picnic Side': 'Blanka Picnic Side',
+  'Bojan Business Training Front 2': 'Bojan Business Training Front 2',
+  'Bojan Business Training Front': 'Bojan Business Training Front',
+  'Bojan Business Training Side 2': 'Bojan Business Training Side 2',
+  'Bojan Business Training Side': 'Bojan Business Training Side',
+  'Bojan Lounge Front 2': 'Bojan Lounge Front 2',
+  'Bojan Lounge Front': 'Bojan Lounge Front',
+  'Bojan Lounge Side 2': 'Bojan Lounge Side 2',
+  'Bojan Lounge Side': 'Bojan Lounge Side',
+  'Bojan Sport Front 2': 'Bojan Sport Front 2',
+  'Bojan Sport Front': 'Bojan Sport Front',
+  'Bojan Sport Side 2': 'Bojan Sport Side 2',
+  'Bojan Sport Side': 'Bojan Sport Side',
+  'Bradley in Blue Polo (Front)': 'Bradley in Blue Polo (Front)',
+  'Bradley in Blue Polo (Left)': 'Bradley in Blue Polo (Left)',
+  'Bradley in Blue Polo (Right)': 'Bradley in Blue Polo (Right)',
+  'Bradley in Blue Shirt (Front)': 'Bradley in Blue Shirt (Front)',
+  'Bradley in Blue Shirt (Left)': 'Bradley in Blue Shirt (Left)',
+  'Bradley in Blue Shirt (Right)': 'Bradley in Blue Shirt (Right)',
+  'Bradley in Doctor (Front)': 'Bradley in Doctor (Front)',
+  'Bradley in Doctor (Left)': 'Bradley in Doctor (Left)',
+  'Bradley in Doctor (Right)': 'Bradley in Doctor (Right)',
+  'Brandon in Grey Suit': 'Brandon in Grey Suit',
+  'Brandon in Blue Sweater': 'Brandon in Blue Sweater',
+  'Brandon in White Shirt': 'Brandon in White Shirt',
+  'Brandon Business Sitting Front': 'Brandon Business Sitting Front',
+  'Brandon Business Sitting Side': 'Brandon Business Sitting Side',
+  'Brandon Business Standing Front': 'Brandon Business Standing Front',
+  'Brandon Business Standing Side': 'Brandon Business Standing Side',
+  'Brandon Casual Sitting Front': 'Brandon Casual Sitting Front',
+  'Brandon Casual Sitting Side': 'Brandon Casual Sitting Side',
+  'Brandon Kitchen Standing Front': 'Brandon Kitchen Standing Front',
+  'Brandon Kitchen Standing Side': 'Brandon Kitchen Standing Side',
+  'Brandon Lobby Sitting Front': 'Brandon Lobby Sitting Front',
+  'Brandon Lobby Sitting Side': 'Brandon Lobby Sitting Side',
+  'Brandon Lobby Standing Front': 'Brandon Lobby Standing Front',
+  'Brandon Lobby Standing Side': 'Brandon Lobby Standing Side',
+  'Brandon Office Sitting Front': 'Brandon Office Sitting Front',
+  'Brandon Office Sitting Side': 'Brandon Office Sitting Side',
+  'Brandon Office Standing Front': 'Brandon Office Standing Front',
+  'Brandon Office Standing Side': 'Brandon Office Standing Side',
+  'Brandon Sofa Sitting Front': 'Brandon Sofa Sitting Front',
+  'Brandon Sofa Sitting Side': 'Brandon Sofa Sitting Side',
+  'Brent Office Front 2': 'Brent Office Front 2',
+  'Brent Office Front': 'Brent Office Front',
+  'Brent Office Side 2': 'Brent Office Side 2',
+  'Brent Office Side': 'Brent Office Side',
+  'Brent Sofa Front 2': 'Brent Sofa Front 2',
+  'Brent Sofa Front': 'Brent Sofa Front',
+  'Brent Sofa Side 2': 'Brent Sofa Side 2',
+  'Brent Sofa Side': 'Brent Sofa Side',
+  'Briana in White shirt': 'Briana in White shirt',
+  'Briana in Striped T-shirt': 'Briana in Striped T-shirt',
+  'Briana in Brown suit': 'Briana in Brown suit',
+  Bruce: 'Bruce',
+  'Bryan Casual Front': 'Bryan Casual Front',
+  'Bryan Casual Side': 'Bryan Casual Side',
+  'Bryan Fitness Coach': 'Bryan Fitness Coach',
+  'Bryan Tech Expert': 'Bryan Tech Expert',
+  'Bryan Plaid Shirt Front': 'Bryan Plaid Shirt Front',
+  'Bryan Plaid Shirt Side': 'Bryan Plaid Shirt Side',
+  'Bryan Suit Front': 'Bryan Suit Front',
+  'Bryan Suit Side': 'Bryan Suit Side',
+  'Bryce in Black t-shirt': 'Bryce in Black t-shirt',
+  'Bryce in Blue blazer': 'Bryce in Blue blazer',
+  'Bryce in Blue shirt': 'Bryce in Blue shirt',
+  'Bryce in Grey blazer': 'Bryce in Grey blazer',
+  'Bryce in White shirt': 'Bryce in White shirt',
+  'Byron Business Front 2': 'Byron Business Front 2',
+  'Byron Business Front': 'Byron Business Front',
+  'Byron Business Side 2': 'Byron Business Side 2',
+  'Byron Business Side': 'Byron Business Side',
+  'Byron Business Sitting Front': 'Byron Business Sitting Front',
+  'Byron Business Sitting Size': 'Byron Business Sitting Size',
+  'Byron Casual Front 2': 'Byron Casual Front 2',
+  'Byron Casual Front': 'Byron Casual Front',
+  'Byron Casual Side 2': 'Byron Casual Side 2',
+  'Byron Casual Side': 'Byron Casual Side',
+  'Byron Casual Sitting Front': 'Byron Casual Sitting Front',
+  'Byron Casual Sitting Side': 'Byron Casual Sitting Side',
+  'Byron Jacket Front': 'Byron Jacket Front',
+  'Byron Jacket Side': 'Byron Jacket Side',
+  'Byron Sitting Front': 'Byron Sitting Front',
+  'Byron Sitting Side': 'Byron Sitting Side',
+  'Byron Suit Front': 'Byron Suit Front',
+  'Byron Suit Side': 'Byron Suit Side',
+  'Candace in Beige Dress (Front)': 'Candace in Beige Dress (Front)',
+  'Candace in Beige Dress (Left)': 'Candace in Beige Dress (Left)',
+  'Candace in Beige Dress (Right)': 'Candace in Beige Dress (Right)',
+  'Candace in Doctor (Front)': 'Candace in Doctor (Front)',
+  'Candace in Doctor (Left)': 'Candace in Doctor (Left)',
+  'Candace in Doctor (Right)': 'Candace in Doctor (Right)',
+  'Candace in Pink Blazer (Front)': 'Candace in Pink Blazer (Front)',
+  'Candace in Pink Blazer (Right)': 'Candace in Pink Blazer (Right)',
+  'Candace in Pink Blazer  (Left)': 'Candace in Pink Blazer  (Left)',
+  'Carla in Doctor (Front)': 'Carla in Doctor (Front)',
+  'Carla in Doctor (Left)': 'Carla in Doctor (Left)',
+  'Carla in Doctor (Right)': 'Carla in Doctor (Right)',
+  'Carla in Dress  (Left)': 'Carla in Dress  (Left)',
+  'Carla in Shirt (Front)': 'Carla in Shirt (Front)',
+  'Carla in Shirt (Left)': 'Carla in Shirt (Left)',
+  'Carla in Shirt (Right)': 'Carla in Shirt (Right)',
+  'Carlotta BizTalk Front': 'Carlotta BizTalk Front',
+  'Carlotta BizTalk Side': 'Carlotta BizTalk Side',
+  'Carlotta Business Front': 'Carlotta Business Front',
+  'Carlotta Business Side': 'Carlotta Business Side',
+  'Carlotta Casual Front': 'Carlotta Casual Front',
+  'Carlotta Casual Side': 'Carlotta Casual Side',
+  'Carlotta Casual Sitting Front': 'Carlotta Casual Sitting Front',
+  'Carlotta Casual Sitting Side': 'Carlotta Casual Sitting Side',
+  'Carlotta Half Front': 'Carlotta Half Front',
+  'Carlotta Pink Jumpsuit Front 2': 'Carlotta Pink Jumpsuit Front 2',
+  'Carlotta Pink Jumpsuit Front': 'Carlotta Pink Jumpsuit Front',
+  'Carlotta Pink Jumpsuit Side 2': 'Carlotta Pink Jumpsuit Side 2',
+  'Carlotta Pink Jumpsuit Side': 'Carlotta Pink Jumpsuit Side',
+  'Carlotta Pink Jumpsuit Sitting Front':
+    'Carlotta Pink Jumpsuit Sitting Front',
+  'Carlotta Pink Jumpsuit Sitting Side': 'Carlotta Pink Jumpsuit Sitting Side',
+  'Caroline Business Sitting Front': 'Caroline Business Sitting Front',
+  'Caroline Business Sitting Side': 'Caroline Business Sitting Side',
+  'Caroline Business Standing Front': 'Caroline Business Standing Front',
+  'Caroline Business Standing Side': 'Caroline Business Standing Side',
+  'Caroline in Blue Suit': 'Caroline in Blue Suit',
+  'Caroline in White Shirt': 'Caroline in White Shirt',
+  'Caroline in Yellow Casual': 'Caroline in Yellow Casual',
+  'Caroline in Yellow Skirt': 'Caroline in Yellow Skirt',
+  'Caroline Casual Sitting Front': 'Caroline Casual Sitting Front',
+  'Caroline Casual Sitting Side': 'Caroline Casual Sitting Side',
+  'Caroline Kitchen Standing Front': 'Caroline Kitchen Standing Front',
+  'Caroline Kitchen Standing Side': 'Caroline Kitchen Standing Side',
+  'Caroline Lobby Sitting Front': 'Caroline Lobby Sitting Front',
+  'Caroline Lobby Sitting Side': 'Caroline Lobby Sitting Side',
+  'Caroline Lobby Standing Front': 'Caroline Lobby Standing Front',
+  'Caroline Lobby Standing Side': 'Caroline Lobby Standing Side',
+  'Caroline Office Sitting Front': 'Caroline Office Sitting Front',
+  'Caroline Office Sitting Side': 'Caroline Office Sitting Side',
+  'Caroline Office Standing Front': 'Caroline Office Standing Front',
+  'Caroline Office Standing Side': 'Caroline Office Standing Side',
+  'Caroline Sofa Sitting Front': 'Caroline Sofa Sitting Front',
+  'Caroline Sofa Sitting Side': 'Caroline Sofa Sitting Side',
+  'Chad in Blue Shirt (Front)': 'Chad in Blue Shirt (Front)',
+  'Chad in Blue Shirt (Left)': 'Chad in Blue Shirt (Left)',
+  'Chad in Blue Shirt (Right)': 'Chad in Blue Shirt (Right)',
+  'Chad in Grey Shirt (Front)': 'Chad in Grey Shirt (Front)',
+  'Chad in Grey Shirt (Left)': 'Chad in Grey Shirt (Left)',
+  'Chad in Grey Shirt (Right)': 'Chad in Grey Shirt (Right)',
+  'Chad in Maintenance (Front)': 'Chad in Maintenance (Front)',
+  'Chad in Maintenance (Left)': 'Chad in Maintenance (Left)',
+  'Chad in Maintenance (Right)': 'Chad in Maintenance (Right)',
+  'Chakir in Headscarf (Front)': 'Chakir in Headscarf (Front)',
+  'Chakir in Headscarf (Left)': 'Chakir in Headscarf (Left)',
+  'Chakir in Headscarf (Right)': 'Chakir in Headscarf (Right)',
+  'Chakir in White Shirt (Front)': 'Chakir in White Shirt (Front)',
+  'Chakir in White Shirt (Right)': 'Chakir in White Shirt (Right)',
+  'Chakir in white Shirt (Left)': 'Chakir in white Shirt (Left)',
+  'Chloe (Upper Body)': 'Chloe (Upper Body)',
+  'Chloe Lounge Front': 'Chloe Lounge Front',
+  'Chloe Lounge Side': 'Chloe Lounge Side',
+  'Chloe Outdoor Side': 'Chloe Outdoor Side',
+  'Colin Business Front 2': 'Colin Business Front 2',
+  'Colin Business Front': 'Colin Business Front',
+  'Colin Jacket Front': 'Colin Jacket Front',
+  'Colin Sitting Cool Style 2': 'Colin Sitting Cool Style 2',
+  'Colin Sitting Cool Style': 'Colin Sitting Cool Style',
+  'Colin Suit Front': 'Colin Suit Front',
+  'Colin Sweater Front': 'Colin Sweater Front',
+  'Colin Sweater Sitting Front': 'Colin Sweater Sitting Front',
+  'Connie Business Front': 'Connie Business Front',
+  'Connie Business Sitting Front': 'Connie Business Sitting Front',
+  'Connie Casual Sitting Front': 'Connie Casual Sitting Front',
+  'Connie Casual Sitting Side': 'Connie Casual Sitting Side',
+  'Connie Education Front': 'Connie Education Front',
+  'Connie Education Side 2': 'Connie Education Side 2',
+  'Connie Education Side': 'Connie Education Side',
+  'Connie Skirt Front': 'Connie Skirt Front',
+  'Connie Skirt Side': 'Connie Skirt Side',
+  'Connie Skirt Sitting Front': 'Connie Skirt Sitting Front',
+  'Connie Skirt Sitting Side': 'Connie Skirt Sitting Side',
+  'Connie Suit Front': 'Connie Suit Front',
+  'Conrad House Front': 'Conrad House Front',
+  'Conrad House Side': 'Conrad House Side',
+  'Conrad Sofa Front': 'Conrad Sofa Front',
+  'Conrad Sofa Side': 'Conrad Sofa Side',
+  'Crisanto Business Front': 'Crisanto Business Front',
+  'Crisanto Business Side': 'Crisanto Business Side',
+  'Crisanto Chef Front 2': 'Crisanto Chef Front 2',
+  'Crisanto Chef Front': 'Crisanto Chef Front',
+  'Crisanto Chef Side 2': 'Crisanto Chef Side 2',
+  'Crisanto Chef Side': 'Crisanto Chef Side',
+  'Crisanto Chef Sitting ': 'Crisanto Chef Sitting ',
+  'Crisanto Education Front': 'Crisanto Education Front',
+  'Crisanto Education Side': 'Crisanto Education Side',
+  'Crisanto Nurse Front 2': 'Crisanto Nurse Front 2',
+  'Crisanto Nurse Front': 'Crisanto Nurse Front',
+  'Crisanto Nurse Side 2': 'Crisanto Nurse Side 2',
+  'Crisanto Nurse Side': 'Crisanto Nurse Side',
+  'Crisanto Nurse Sitting Front': 'Crisanto Nurse Sitting Front',
+  'Crisanto Nurse Sitting Side': 'Crisanto Nurse Sitting Side',
+  'Crisanto Suit Front': 'Crisanto Suit Front',
+  'Crisanto Suit Side': 'Crisanto Suit Side',
+  'Daphne in Blue blazer': 'Daphne in Blue blazer',
+  'Daphne in Blue shirt': 'Daphne in Blue shirt',
+  'Daphne in Grey blazer': 'Daphne in Grey blazer',
+  'Daphne in Grey suit': 'Daphne in Grey suit',
+  'Daphne in White t-shirt': 'Daphne in White t-shirt',
+  'Darnell in Blue Shirt (Front)': 'Darnell in Blue Shirt (Front)',
+  'Darnell in Blue Shirt (Left)': 'Darnell in Blue Shirt (Left)',
+  'Darnell in Blue Shirt (Right)': 'Darnell in Blue Shirt (Right)',
+  'Darnell in Bordeaux Polo (Front)': 'Darnell in Bordeaux Polo (Front)',
+  'Darnell in Bordeaux Polo (Left)': 'Darnell in Bordeaux Polo (Left)',
+  'Darnell in Bordeaux Polo (Right)': 'Darnell in Bordeaux Polo (Right)',
+  'Darnell in Doctor (Front)': 'Darnell in Doctor (Front)',
+  'Darnell in Doctor (Left)': 'Darnell in Doctor (Left)',
+  'Darnell in Doctor (Right)': 'Darnell in Doctor (Right)',
+  'Derya Indoor Front 2': 'Derya Indoor Front 2',
+  'Derya Indoor Front': 'Derya Indoor Front',
+  'Derya Indoor Side 2': 'Derya Indoor Side 2',
+  'Derya Indoor Side': 'Derya Indoor Side',
+  'Derya Office Front 2': 'Derya Office Front 2',
+  'Derya Office Front': 'Derya Office Front',
+  'Derya Office Side 2': 'Derya Office Side 2',
+  'Derya Office Side': 'Derya Office Side',
+  'Dexter Casual Front': 'Dexter Casual Front',
+  'Dexter Casuat Side': 'Dexter Casuat Side',
+  'Dexter Doctor Sitting': 'Dexter Doctor Sitting',
+  'Dexter Doctor Standing': 'Dexter Doctor Standing',
+  'Dexter Lawyer': 'Dexter Lawyer',
+  'Dexter Suit Front': 'Dexter Suit Front',
+  'Dexter Suit Side': 'Dexter Suit Side',
+  'Dexter Winter Coat Front': 'Dexter Winter Coat Front',
+  'Dexter Winter Coat Side': 'Dexter Winter Coat Side',
+  'Diana in Black Camisole Top': 'Diana in Black Camisole Top',
+  'Diana in Striped Shirt': 'Diana in Striped Shirt',
+  'Diana in White Shirt': 'Diana in White Shirt',
+  'Diora in Blue blazer': 'Diora in Blue blazer',
+  'Diora in Green blazer': 'Diora in Green blazer',
+  'Diora in White shirt': 'Diora in White shirt',
+  'Diora in White t-shirt': 'Diora in White t-shirt',
+  'Diran Casual Front': 'Diran Casual Front',
+  'Diran Casual Side': 'Diran Casual Side',
+  'Diran Jacket Front': 'Diran Jacket Front',
+  'Diran Jacket Side': 'Diran Jacket Side',
+  'Diran Macbook Business Front': 'Diran Macbook Business Front',
+  'Diran Macbook Business Side': 'Diran Macbook Business Side',
+  'Diran Macbook Casual Front': 'Diran Macbook Casual Front',
+  'Diran Macbook Casual Side': 'Diran Macbook Casual Side',
+  'Diran Macbook Sitting Front 2': 'Diran Macbook Sitting Front 2',
+  'Diran Macbook Sitting Front': 'Diran Macbook Sitting Front',
+  'Diran Macbook Sitting Side 2': 'Diran Macbook Sitting Side 2',
+  'Diran Macbook Sitting Side': 'Diran Macbook Sitting Side',
+  'Diran Suit Front': 'Diran Suit Front',
+  'Diran Suit Side': 'Diran Suit Side',
+  'Diran iPad Front': 'Diran iPad Front',
+  'Diran iPad Side': 'Diran iPad Side',
+  'Diran iPad Sitting Front': 'Diran iPad Sitting Front',
+  'Diran iPad Sitting Side': 'Diran iPad Sitting Side',
+  'Elenora Casual Front': 'Elenora Casual Front',
+  'Elenora Casual Side': 'Elenora Casual Side',
+  'Elenora Fitness Coach': 'Elenora Fitness Coach',
+  'Elenora Fitness Coach 2': 'Elenora Fitness Coach 2',
+  'Elenora Tech Expert': 'Elenora Tech Expert',
+  'Elenora Suit Front': 'Elenora Suit Front',
+  'Elenora Suit Side': 'Elenora Suit Side',
+  'Elenora YellowDress Front': 'Elenora YellowDress Front',
+  'Elenora YellowDress Side': 'Elenora YellowDress Side',
+  'Emanuel Office Front': 'Emanuel Office Front',
+  'Emanuel Office Side': 'Emanuel Office Side',
+  'Emanuel Sofa Front': 'Emanuel Sofa Front',
+  'Emanuel Sofa Side': 'Emanuel Sofa Side',
+  'Emery in Blue suit': 'Emery in Blue suit',
+  'Emery in Green shirt': 'Emery in Green shirt',
+  'Emery in Khaki blazer': 'Emery in Khaki blazer',
+  'Emery in Red blazer': 'Emery in Red blazer',
+  'Emery in White t-shirt': 'Emery in White t-shirt',
+  'Emilia Outdoor Business Front': 'Emilia Outdoor Business Front',
+  'Emilia Outdoor Business Side': 'Emilia Outdoor Business Side',
+  'Emilia Outdoor Yoga Front 2': 'Emilia Outdoor Yoga Front 2',
+  'Emilia Outdoor Yoga Front': 'Emilia Outdoor Yoga Front',
+  'Emilia Outdoor Yoga Side': 'Emilia Outdoor Yoga Side',
+  'Emilia Picnic Front': 'Emilia Picnic Front',
+  'Emilia Picnic Side': 'Emilia Picnic Side',
+  'Esmond in Black shirt': 'Esmond in Black shirt',
+  'Esmond in Blue blazer': 'Esmond in Blue blazer',
+  'Esmond in Blue suit': 'Esmond in Blue suit',
+  'Esmond in Grey sweater': 'Esmond in Grey sweater',
+  'Fernando Business Indoor Front': 'Fernando Business Indoor Front',
+  'Fernando Business Indoor Side': 'Fernando Business Indoor Side',
+  'Fernando OutdoorChair Front 2': 'Fernando OutdoorChair Front 2',
+  'Fernando Outdoor Chair Front': 'Fernando Outdoor Chair Front',
+  'Fernando Outdoor Chair Side': 'Fernando Outdoor Chair Side',
+  'Fernando Outdoor Front': 'Fernando Outdoor Front',
+  'Fernando Outdoor Side': 'Fernando Outdoor Side',
+  'Fernando Outdoor Table Front': 'Fernando Outdoor Table Front',
+  'Fernando Outdoor Table Side': 'Fernando Outdoor Table Side',
+  'Fina Business Sitting Front': 'Fina Business Sitting Front',
+  'Fina Business Sitting Side': 'Fina Business Sitting Side',
+  'Fina Casual Front 2': 'Fina Casual Front 2',
+  'Fina Casual Front': 'Fina Casual Front',
+  'Fina Casual Side 2': 'Fina Casual Side 2',
+  'Fina Casual Side': 'Fina Casual Side',
+  'Fina Casual Sitting Front': 'Fina Casual Sitting Front',
+  'Fina Casual Sitting Side': 'Fina Casual Sitting Side',
+  'Fina Denim Front': 'Fina Denim Front',
+  'Fina Denim Side': 'Fina Denim Side',
+  'Fina Denim Sitting Front': 'Fina Denim Sitting Front',
+  'Fina Employee Front': 'Fina Employee Front',
+  'Fina Employee Side': 'Fina Employee Side',
+  'Fina Suit Front': 'Fina Suit Front',
+  'Fina Suit Side': 'Fina Suit Side',
+  'Fina Support Front': 'Fina Support Front',
+  'Fina Support Side': 'Fina Support Side',
+  'Florin Business Sitting Front': 'Florin Business Sitting Front',
+  'Florin Business Sitting Side': 'Florin Business Sitting Side',
+  'Florin Maintain Front 2': 'Florin Maintain Front 2',
+  'Florin Maintain Front': 'Florin Maintain Front',
+  'Florin Maintain Side 2': 'Florin Maintain Side 2',
+  'Florin Maintain Side': 'Florin Maintain Side',
+  'Florin Maintain Siiting Front': 'Florin Maintain Siiting Front',
+  'Florin Maintain Siiting Side': 'Florin Maintain Siiting Side',
+  'Florin Suit Front 2': 'Florin Suit Front 2',
+  'Florin Suit Front': 'Florin Suit Front',
+  'Florin Suit Side 2': 'Florin Suit Side 2',
+  'Florin Suit Side': 'Florin Suit Side',
+  'Francis in Blazer (Front)': 'Francis in Blazer (Front)',
+  'Francis in Blazer (Left)': 'Francis in Blazer (Left)',
+  'Francis in Blazer (Right)': 'Francis in Blazer (Right)',
+  'Francis in Doctor (Front)': 'Francis in Doctor (Front)',
+  'Francis in Doctor (Left)': 'Francis in Doctor (Left)',
+  'Francis in Doctor (Right)': 'Francis in Doctor (Right)',
+  'Francis in Shirt (Front)': 'Francis in Shirt (Front)',
+  'Francis in Shirt (Left)': 'Francis in Shirt (Left)',
+  'Francis in Shirt (Right)': 'Francis in Shirt (Right)',
+  'Fred in Blue Long Shirt (Front)': 'Fred in Blue Long Shirt (Front)',
+  'Fred in Blue Long Shirt (Left)': 'Fred in Blue Long Shirt (Left)',
+  'Fred in Blue Long Shirt (Right)': 'Fred in Blue Long Shirt (Right)',
+  'Fred in Blue Short Shirt (Front)': 'Fred in Blue Short Shirt (Front)',
+  'Fred in Blue Short Shirt (Left)': 'Fred in Blue Short Shirt (Left)',
+  'Fred in Blue Short Shirt (Right)': 'Fred in Blue Short Shirt (Right)',
+  'Freja in Blue blazer': 'Freja in Blue blazer',
+  'Freja in Grey blazer': 'Freja in Grey blazer',
+  'Freja in White blazer': 'Freja in White blazer',
+  'Freja in White polo shirt': 'Freja in White polo shirt',
+  'Freja in White shirt': 'Freja in White shirt',
+  'Gabriel in Black Sweatshirt': 'Gabriel in Black Sweatshirt',
+  'Gabriel in Blue Suit': 'Gabriel in Blue Suit',
+  'Gabriel in Gray Shirt': 'Gabriel in Gray Shirt',
+  'Gala Bedroom Front': 'Gala Bedroom Front',
+  'Gala Business Sofa Front 2': 'Gala Business Sofa Front 2',
+  'Gala Business Sofa Front 3': 'Gala Business Sofa Front 3',
+  'Gala Business Sofa Front': 'Gala Business Sofa Front',
+  'Gala Business Sofa Side 2': 'Gala Business Sofa Side 2',
+  'Gala Business Sofa Side 3': 'Gala Business Sofa Side 3',
+  'Gala Business Sofa Side': 'Gala Business Sofa Side',
+  'Gala Casual Sofa with iPad Front': 'Gala Casual Sofa with iPad Front',
+  'Gala Casual Sofa with iPad Side 2': 'Gala Casual Sofa with iPad Side 2',
+  'Gala Casual Sofa with iPad Side': 'Gala Casual Sofa with iPad Side',
+  'Gala Office Front': 'Gala Office Front',
+  'Gala Office Side': 'Gala Office Side',
+  'Gala Sofa Front 2': 'Gala Sofa Front 2',
+  'Gala Sofa Front 3': 'Gala Sofa Front 3',
+  'Gala Sofa Front': 'Gala Sofa Front',
+  'Gala Sofa Side 2': 'Gala Sofa Side 2',
+  'Gala Sofa Side 3': 'Gala Sofa Side 3',
+  'Gala Sofa Side': 'Gala Sofa Side',
+  'Georgia (Upper Body)': 'Georgia (Upper Body)',
+  'Georgia Casual Front': 'Georgia Casual Front',
+  'Georgia Casual Side': 'Georgia Casual Side',
+  'Georgia Office Front': 'Georgia Office Front',
+  'Georgia Office Side': 'Georgia Office Side',
+  'Gerardo Sofa Side': 'Gerardo Sofa Side',
+  'Gerardo Indoor Front': 'Gerardo Indoor Front',
+  'Gerardo Indoor Side': 'Gerardo Indoor Side',
+  'Gerardo Night Scene Front 2': 'Gerardo Night Scene Front 2',
+  'Gerardo Night Scene Front': 'Gerardo Night Scene Front',
+  'Gerardo Outdoor Sport Front': 'Gerardo Outdoor Sport Front',
+  'Gerardo Outdoor Sport Side': 'Gerardo Outdoor Sport Side',
+  'Gerardo Sofa Front': 'Gerardo Sofa Front',
+  'Giulia Office Front 2': 'Giulia Office Front 2',
+  'Giulia Office Front': 'Giulia Office Front',
+  'Giulia Office Side 2': 'Giulia Office Side 2',
+  'Giulia Office Side': 'Giulia Office Side',
+  'Giulia Sofa Front': 'Giulia Sofa Front',
+  'Giulia Sofa Side': 'Giulia Sofa Side',
+  'Giulia Sofa  Front 2': 'Giulia Sofa  Front 2',
+  'Giulia Sofa  Side 3': 'Giulia Sofa  Side 3',
+  'Hada Casual Cup Front': 'Hada Casual Cup Front',
+  'Hada Casual Cup Side': 'Hada Casual Cup Side',
+  'Hada Casual Front': 'Hada Casual Front',
+  'Hada Casual Side': 'Hada Casual Side',
+  'Hada Casual Sitting Front 2': 'Hada Casual Sitting Front 2',
+  'Hada Casual Sitting Front': 'Hada Casual Sitting Front',
+  'Hada Casual Sitting Side 2': 'Hada Casual Sitting Side 2',
+  'Hada Casual Sitting Side': 'Hada Casual Sitting Side',
+  'Hada LivelyGestures Front': 'Hada LivelyGestures Front',
+  'Hada LivelyGestures Side': 'Hada LivelyGestures Side',
+  'Hada LivelyGestures Sitting Front': 'Hada LivelyGestures Sitting Front',
+  'Hada LivelyGestures Sitting Side': 'Hada LivelyGestures Sitting Side',
+  'Hada Suit Front 2': 'Hada Suit Front 2',
+  'Hada Suit Front': 'Hada Suit Front',
+  'Hada Suit Side 2': 'Hada Suit Side 2',
+  'Hada Suit Side': 'Hada Suit Side',
+  'Hada Suit Sitting Front 2': 'Hada Suit Sitting Front 2',
+  'Hada Suit Sitting Front': 'Hada Suit Sitting Front',
+  'Hada Suit Sitting Side': 'Hada Suit Sitting Side',
+  'Harrison in Black Suit': 'Harrison in Black Suit',
+  'Harrison in Gray Suit': 'Harrison in Gray Suit',
+  'Harrison in White Shirt': 'Harrison in White Shirt',
+  'Ian in Beige Shirt': 'Ian in Beige Shirt',
+  'Ian in Black Jacket': 'Ian in Black Jacket',
+  'Ian in Gray Suit': 'Ian in Gray Suit',
+  'Ida Lounge Front 2': 'Ida Lounge Front 2',
+  'Ida Lounge Front': 'Ida Lounge Front',
+  'Ida Lounge Side 2': 'Ida Lounge Side 2',
+  'Ida Lounge Side': 'Ida Lounge Side',
+  'Ida Sofa Front 2': 'Ida Sofa Front 2',
+  'Ida Sofa Front': 'Ida Sofa Front',
+  'Ida Sofa Side 2': 'Ida Sofa Side 2',
+  'Ida Sofa Side': 'Ida Sofa Side',
+  'Iker in Almond sweater': 'Iker in Almond sweater',
+  'Iker in Black blazer': 'Iker in Black blazer',
+  'Iker in Blue shirt': 'Iker in Blue shirt',
+  'Iker in Grey blazer': 'Iker in Grey blazer',
+  'Iker in White shirt': 'Iker in White shirt',
+  'Imelda BizTalk Front': 'Imelda BizTalk Front',
+  'Imelda BizTalk Side': 'Imelda BizTalk Side',
+  'Imelda Business Front': 'Imelda Business Front',
+  'Imelda Business Side': 'Imelda Business Side',
+  'Imelda Business Sitting Front 2': 'Imelda Business Sitting Front 2',
+  'Imelda Business Sitting Front': 'Imelda Business Sitting Front',
+  'Imelda Business Sitting Side 2': 'Imelda Business Sitting Side 2',
+  'Imelda Business Sitting Side': 'Imelda Business Sitting Side',
+  'Imelda Casual Front': 'Imelda Casual Front',
+  'Imelda Casual Side': 'Imelda Casual Side',
+  'Imelda Coat Front 2': 'Imelda Coat Front 2',
+  'Imelda Coat Front': 'Imelda Coat Front',
+  'Imelda Coat Side': 'Imelda Coat Side',
+  'Imelda Customer Support Front': 'Imelda Customer Support Front',
+  'Imelda Customer Support Side': 'Imelda Customer Support Side',
+  'Imelda Full Side ': 'Imelda Full Side ',
+  'Imelda Suit Front': 'Imelda Suit Front',
+  'Imelda Suit Side': 'Imelda Suit Side',
+  'Ivan in Black Suit': 'Ivan in Black Suit',
+  'Ivan in Gary Suit': 'Ivan in Gary Suit',
+  'Ivan in Suit': 'Ivan in Suit',
+  'Ivan in Sweater': 'Ivan in Sweater',
+  'Jason in Black Jacket': 'Jason in Black Jacket',
+  'Jason in Blue Suit': 'Jason in Blue Suit',
+  'Jason in Gray Shirt': 'Jason in Gray Shirt',
+  'Javi Intense Sitting Speaking Front': 'Javi Intense Sitting Speaking Front',
+  'Javi Intense Sitting Speaking Side': 'Javi Intense Sitting Speaking Side',
+  'Javi Intense Sitting Speaking ': 'Javi Intense Sitting Speaking ',
+  'Javi Intense Speaking Front 2': 'Javi Intense Speaking Front 2',
+  'Javi Intense Speaking Front 3': 'Javi Intense Speaking Front 3',
+  'Javi Intense Speaking Front': 'Javi Intense Speaking Front',
+  'Javi Intense Speaking Side 3': 'Javi Intense Speaking Side 3',
+  'Javi Intense Speaking Side': 'Javi Intense Speaking Side',
+  'Javi in Passionate Gestures 2': 'Javi in Passionate Gestures 2',
+  'Javi in Passionate Gestures 3': 'Javi in Passionate Gestures 3',
+  'Javi in Passionate Gestures': 'Javi in Passionate Gestures',
+  'Jin (Upper Body)': 'Jin (Upper Body)',
+  'Jin Blue Casual Front': 'Jin Blue Casual Front',
+  'Jin Blue Casual Side': 'Jin Blue Casual Side',
+  'Jin Business Café Mode Front': 'Jin Business Café Mode Front',
+  'Jin Business Café Mode Side': 'Jin Business Café Mode Side',
+  'Jin Business Sitting Front': 'Jin Business Sitting Front',
+  'Jin Business Sitting Side': 'Jin Business Sitting Side',
+  'Jin Casual Café Mode Front': 'Jin Casual Café Mode Front',
+  'Jin Casual Café Mode Side': 'Jin Casual Café Mode Side',
+  'Jin Casual Sitting Front': 'Jin Casual Sitting Front',
+  'Jin Casual Sitting Side': 'Jin Casual Sitting Side',
+  'Jin Suit Front': 'Jin Suit Front',
+  'Jin Suit Side': 'Jin Suit Side',
+  'Jin Vest Front': 'Jin Vest Front',
+  'Jin Vest Side': 'Jin Vest Side',
+  'Jin Vest Sitting Front': 'Jin Vest Sitting Front',
+  'Jin Vest Sitting Side': 'Jin Vest Sitting Side',
+  'Jin in Education Front': 'Jin in Education Front',
+  'Jin in Education Side': 'Jin in Education Side',
+  'Jinwoo in Black vest': 'Jinwoo in Black vest',
+  'Jinwoo in Blue suit': 'Jinwoo in Blue suit',
+  'Jinwoo in White T-shirt': 'Jinwoo in White T-shirt',
+  'Jinwoo in White shirt': 'Jinwoo in White shirt',
+  'Jinwoo in White suit': 'Jinwoo in White suit',
+  'Jocelyn Office Front 2': 'Jocelyn Office Front 2',
+  'Jocelyn Office Front': 'Jocelyn Office Front',
+  'Jocelyn Office Side 2': 'Jocelyn Office Side 2',
+  'Jocelyn Office Side': 'Jocelyn Office Side',
+  'Jocelyn Sofa Front 2': 'Jocelyn Sofa Front 2',
+  'Jocelyn Sofa Side 2': 'Jocelyn Sofa Side 2',
+  'Jocelyn Sofa Side': 'Jocelyn Sofa Side',
+  'Joel Couch Front': 'Joel Couch Front',
+  'Joel Couch Side': 'Joel Couch Side',
+  'Joel Gym Front': 'Joel Gym Front',
+  'Joel Gym Side': 'Joel Gym Side',
+  'Joel Mountain Front': 'Joel Mountain Front',
+  'Joel Mountain Side': 'Joel Mountain Side',
+  'Jonas (Upper Body)': 'Jonas (Upper Body)',
+  'Jonas Gym Front 2': 'Jonas Gym Front 2',
+  'Jonas Gym Front': 'Jonas Gym Front',
+  'Jonas Gym Side 2': 'Jonas Gym Side 2',
+  'Jonas Gym Side ': 'Jonas Gym Side ',
+  'June Office Front 2': 'June Office Front 2',
+  'Juan Office Front': 'Juan Office Front',
+  'Juan Office Side 2': 'Juan Office Side 2',
+  'Juan Office Side': 'Juan Office Side',
+  'Juan Sofa Front 2': 'Juan Sofa Front 2',
+  'Juan Sofa Front': 'Juan Sofa Front',
+  'Juan Sofa Side 2': 'Juan Sofa Side 2',
+  'Juan Sofa Side': 'Juan Sofa Side',
+  'Judita (Upper Body)': 'Judita (Upper Body)',
+  'Judita Yoga Front 2': 'Judita Yoga Front 2',
+  'Judita Yoga Front': 'Judita Yoga Front',
+  'Judita Yoga Side 2': 'Judita Yoga Side 2',
+  'Judita Yoga Side': 'Judita Yoga Side',
+  'Judith (Upper Body)': 'Judith (Upper Body)',
+  'Judith Business Front 2': 'Judith Business Front 2',
+  'Judith Business Front': 'Judith Business Front',
+  'Judith Business Sitting Front': 'Judith Business Sitting Front',
+  'Judith Casual Front': 'Judith Casual Front',
+  'Judith Casual Sitting Front': 'Judith Casual Sitting Front',
+  'Judith Suit Front': 'Judith Suit Front',
+  'Judy Business Front': 'Judy Business Front',
+  'Judy Business Side': 'Judy Business Side',
+  'Judy Business Sitting Front': 'Judy Business Sitting Front',
+  'Judy Casual Front': 'Judy Casual Front',
+  'Judy Casual Side': 'Judy Casual Side',
+  'Judy Casual Sitting': 'Judy Casual Sitting',
+  'Judy ConfidentSpeaking Front': 'Judy ConfidentSpeaking Front',
+  'Judy ConfidentSpeaking Side': 'Judy ConfidentSpeaking Side',
+  'Judy Doctor Sitting': 'Judy Doctor Sitting',
+  'Judy Doctor Standing': 'Judy Doctor Standing',
+  'Judy Lawyer': 'Judy Lawyer',
+  'Judy NurseSitting Front 2': 'Judy NurseSitting Front 2',
+  'Judy NurseSitting Front': 'Judy NurseSitting Front',
+  'Judy NurseSitting Side 2': 'Judy NurseSitting Side 2',
+  'Judy NurseSitting Side': 'Judy NurseSitting Side',
+  'Judy Nurse Front 2': 'Judy Nurse Front 2',
+  'Judy Nurse Front': 'Judy Nurse Front',
+  'Judy Nurse OnDuty Front': 'Judy Nurse OnDuty Front',
+  'Judy Nurse OnDuty Side': 'Judy Nurse OnDuty Side',
+  'Judy Nurse Side 2': 'Judy Nurse Side 2',
+  'Judy Nurse Side': 'Judy Nurse Side',
+  'Judy Suit Front': 'Judy Suit Front',
+  'Judy Suit Side': 'Judy Suit Side',
+  'Judy Teacher Sitting': 'Judy Teacher Sitting',
+  'Judy HR': 'Judy HR',
+  'Judy Teacher Standing': 'Judy Teacher Standing',
+  'June (Upper Body)': 'June (Upper Body)',
+  'June HR': 'June HR',
+  'June Office Front': 'June Office Front',
+  'June Office Side 2': 'June Office Side 2',
+  'June Office Side': 'June Office Side',
+  'June Sofa Casual Front 2': 'June Sofa Casual Front 2',
+  'June Sofa Casual Front': 'June Sofa Casual Front',
+  'June Sofa Casual Side 2': 'June Sofa Casual Side 2',
+  'June Sofa Casual Side': 'June Sofa Casual Side',
+  'Justin in Black Shirt': 'Justin in Black Shirt',
+  'Justin in Black Suit': 'Justin in Black Suit',
+  'Justin in White Shirt': 'Justin in White Shirt',
+  'Justo Business Front 2': 'Justo Business Front 2',
+  'Justo Business Front': 'Justo Business Front',
+  'Justo Business Side 2': 'Justo Business Side 2',
+  'Justo Business Side': 'Justo Business Side',
+  'Justo Casual Sitting': 'Justo Casual Sitting',
+  'Justo CustomerService Front 2': 'Justo CustomerService Front 2',
+  'Justo CustomerService Front': 'Justo CustomerService Front',
+  'Justo CustomerService Side': 'Justo CustomerService Side',
+  'Justo CustomerService Sitting Front': 'Justo CustomerService Sitting Front',
+  'Justo CustomerService Sitting Side': 'Justo CustomerService Sitting Side',
+  'Justo EmployeeTraining Front': 'Justo EmployeeTraining Front',
+  'Justo Suit Casual Front ': 'Justo Suit Casual Front ',
+  'Justo Suit Casual Side ': 'Justo Suit Casual Side ',
+  'Karolin in Gray Suit': 'Karolin in Gray Suit',
+  'Karolin in Sweatshirt': 'Karolin in Sweatshirt',
+  'Karolin in Black Suit': 'Karolin in Black Suit',
+  'Kavya Indoor Front': 'Kavya Indoor Front',
+  'Kavya Indoor Side': 'Kavya Indoor Side',
+  'Kavya Outdoor Side': 'Kavya Outdoor Side',
+  'Kavya Outdoor Sport Front': 'Kavya Outdoor Sport Front',
+  'Kavya Outdoor Sport Side': 'Kavya Outdoor Sport Side',
+  'Kavya Sofa Front': 'Kavya Sofa Front',
+  'Kavya Sofa Side': 'Kavya Sofa Side',
+  'Kelly in Blue Shirt  (Front)': 'Kelly in Blue Shirt  (Front)',
+  'Kelly in Blue Shirt (Left)': 'Kelly in Blue Shirt (Left)',
+  'Kelly in Blue Shirt (Right)': 'Kelly in Blue Shirt (Right)',
+  'Kelly in Doctor (Front)': 'Kelly in Doctor (Front)',
+  'Kelly in Doctor (Left)': 'Kelly in Doctor (Left)',
+  'Kelly in Doctor (Right)': 'Kelly in Doctor (Right)',
+  'Kelly in Pink Shirt (Front)': 'Kelly in Pink Shirt (Front)',
+  'Kelly in Pink Shirt (Left)': 'Kelly in Pink Shirt (Left)',
+  'Kelly in Pink Shirt (Right)': 'Kelly in Pink Shirt (Right)',
+  'Klara in Black blazer': 'Klara in Black blazer',
+  'Klara in Blue blazer': 'Klara in Blue blazer',
+  'Klara in Blue dress': 'Klara in Blue dress',
+  'Klara in Pink shirt': 'Klara in Pink shirt',
+  'Klara in White blazer': 'Klara in White blazer',
+  'Klara in White shirt': 'Klara in White shirt',
+  'Kristin in Lace Dress': 'Kristin in Lace Dress',
+  'Kristin in V-neck Shirt': 'Kristin in V-neck Shirt',
+  'Kristin in Black Suit': 'Kristin in Black Suit',
+  'Leos Office Front 2': 'Leos Office Front 2',
+  'Leos Office Front': 'Leos Office Front',
+  'Leos Office Side 2': 'Leos Office Side 2',
+  'Leos Office Side': 'Leos Office Side',
+  'Leos Sofa Front 2': 'Leos Sofa Front 2',
+  'Leos Sofa Front': 'Leos Sofa Front',
+  'Leos Sofa Side 2': 'Leos Sofa Side 2',
+  'Leos Sofa Side': 'Leos Sofa Side',
+  'Leszek Lounge Front': 'Leszek Lounge Front',
+  'Leszek Lounge Side': 'Leszek Lounge Side',
+  'Leszek Outdoor Business Front': 'Leszek Outdoor Business Front',
+  'Leszek Outdoor Business Side': 'Leszek Outdoor Business Side',
+  'Leszek Outdoor Casual Front': 'Leszek Outdoor Casual Front',
+  'Leszek Outdoor Casual Side': 'Leszek Outdoor Casual Side',
+  'Leszek Sofa Front': 'Leszek Sofa Front',
+  'Leszek Sofa Side': 'Leszek Sofa Side',
+  'Lina Casual Front 2': 'Lina Casual Front 2',
+  'Lina Casual Front': 'Lina Casual Front',
+  'Lina Casual Side 2': 'Lina Casual Side 2',
+  'Lina Casual Side': 'Lina Casual Side',
+  'Lina Casual Sitting Front': 'Lina Casual Sitting Front',
+  'Lina Casual Sitting Side': 'Lina Casual Sitting Side',
+  'Lina Dress Front': 'Lina Dress Front',
+  'Lina Dress Side 2': 'Lina Dress Side 2',
+  'Lina Dress Side': 'Lina Dress Side',
+  'Lina Dress Sitting Front': 'Lina Dress Sitting Front',
+  'Lina Dress Sitting Side': 'Lina Dress Sitting Side',
+  'Lina Sweater Front 2': 'Lina Sweater Front 2',
+  'Lina Sweater Side 2': 'Lina Sweater Side 2',
+  'Lina Sweater Side': 'Lina Sweater Side',
+  'Lina Sweater Sitting Front 2': 'Lina Sweater Sitting Front 2',
+  'Lina Sweater Sitting Front': 'Lina Sweater Sitting Front',
+  'Lina Sweater Sitting Side 2': 'Lina Sweater Sitting Side 2',
+  'Lina Sweater Sitting Side': 'Lina Sweater Sitting Side',
+  Lisa: 'Lisa',
+  Luca: 'Luca',
+  'Lucien in Black coat': 'Lucien in Black coat',
+  'Lucien in Black polo-shirt': 'Lucien in Black polo-shirt',
+  'Lucien in Blue blazer': 'Lucien in Blue blazer',
+  'Lucien in Blue shirt': 'Lucien in Blue shirt',
+  'Lucien in Grey blazer': 'Lucien in Grey blazer',
+  'Lucien in White shirt': 'Lucien in White shirt',
+  'Luke in Brown Suit': 'Luke in Brown Suit',
+  'Luke in Yellow Jacket': 'Luke in Yellow Jacket',
+  'Luke in Blue Suit': 'Luke in Blue Suit',
+  'Marcus (Upper Body)': 'Marcus (Upper Body)',
+  'Marcus Café Front 2': 'Marcus Café Front 2',
+  'Marcus Café Front': 'Marcus Café Front',
+  'Marcus Café Side 2': 'Marcus Café Side 2',
+  'Marcus Café Side': 'Marcus Café Side',
+  'Marcus Casual Front': 'Marcus Casual Front',
+  'Marcus Casual Side': 'Marcus Casual Side',
+  'Marcus Casual Sitting Front 2': 'Marcus Casual Sitting Front 2',
+  'Marcus Casual Sitting Front': 'Marcus Casual Sitting Front',
+  'Marcus Casual Sitting Side 2': 'Marcus Casual Sitting Side 2',
+  'Marcus Casual Sitting Side': 'Marcus Casual Sitting Side',
+  'Marcus Denim Jacket Front': 'Marcus Denim Jacket Front',
+  'Marcus Denim Jacket Side': 'Marcus Denim Jacket Side',
+  'Marcus Education Front': 'Marcus Education Front',
+  'Marcus Education Side': 'Marcus Education Side',
+  'Marcus Sitting Front': 'Marcus Sitting Front',
+  'Marcus Sitting Side': 'Marcus Sitting Side',
+  'Marcus Suit Front': 'Marcus Suit Front',
+  'Marcus Suit Side': 'Marcus Suit Side',
+  'Maria in Suit': 'Maria in Suit',
+  'Maria in Sweater': 'Maria in Sweater',
+  'Maria in Black Suit': 'Maria in Black Suit',
+  'Martina Office Front 2': 'Martina Office Front 2',
+  'Martina Office Front': 'Martina Office Front',
+  'Martina Office Side 2': 'Martina Office Side 2',
+  'Martina Office Side': 'Martina Office Side',
+  'Martina Sofa Front 2': 'Martina Sofa Front 2',
+  'Martina Sofa Front': 'Martina Sofa Front',
+  'Martina Sofa Side 2': 'Martina Sofa Side 2',
+  'Martina Sofa Side': 'Martina Sofa Side',
+  'Masha Office Front 2': 'Masha Office Front 2',
+  'Masha Office Front': 'Masha Office Front',
+  'Masha Office Side 2': 'Masha Office Side 2',
+  'Masha Office Side': 'Masha Office Side',
+  'Masha Sofa Casual Front 2': 'Masha Sofa Casual Front 2',
+  'Masha Sofa Casual Front': 'Masha Sofa Casual Front',
+  'Masha Sofa Casual Side 2': 'Masha Sofa Casual Side 2',
+  'Masha Sofa Casual Side': 'Masha Sofa Casual Side',
+  'Mason in Blue Suit': 'Mason in Blue Suit',
+  'Mason in White Shirt': 'Mason in White Shirt',
+  'Mason in Blue Sweater': 'Mason in Blue Sweater',
+  'Matteo Office Front 2': 'Matteo Office Front 2',
+  'Matteo Office Front': 'Matteo Office Front',
+  'Matteo Office Side 2': 'Matteo Office Side 2',
+  'Matteo Office Side': 'Matteo Office Side',
+  'Matteo Sofa Front 2': 'Matteo Sofa Front 2',
+  'Matteo Sofa Front': 'Matteo Sofa Front',
+  'Matteo Sofa Side 2': 'Matteo Sofa Side 2',
+  'Matteo Sofa Side': 'Matteo Sofa Side',
+  'Max (Upper Body)': 'Max (Upper Body)',
+  'Max Indoor Front': 'Max Indoor Front',
+  'Max Indoor Side': 'Max Indoor Side',
+  'Max Outdoor Sport Front': 'Max Outdoor Sport Front',
+  'Max Outdoor Sport Side': 'Max Outdoor Sport Side',
+  'Milena Office Front 2': 'Milena Office Front 2',
+  'Milena Office Front': 'Milena Office Front',
+  'Milena Office Side 2': 'Milena Office Side 2',
+  'Milena Office Side': 'Milena Office Side',
+  'Milena Sofa Front 2': 'Milena Sofa Front 2',
+  'Milena Sofa Front': 'Milena Sofa Front',
+  'Milena Sofa Side 2': 'Milena Sofa Side 2',
+  'Milena Sofa Side': 'Milena Sofa Side',
+  'Miles (Upper Body)': 'Miles (Upper Body)',
+  'Miles Outdoor Front': 'Miles Outdoor Front',
+  'Miles Outdoor Side': 'Miles Outdoor Side',
+  'Miles Sofa Front 2': 'Miles Sofa Front 2',
+  'Miles Sofa Front': 'Miles Sofa Front',
+  'Miles Sofa Side 2': 'Miles Sofa Side 2',
+  'Miles Sofa Side': 'Miles Sofa Side',
+  'Minho in Blue blazer': 'Minho in Blue blazer',
+  'Minho in Blue shirt': 'Minho in Blue shirt',
+  'Minho in Khaki jacket': 'Minho in Khaki jacket',
+  'Minho in White shirt': 'Minho in White shirt',
+  'Minho in White t-shirt': 'Minho in White t-shirt',
+  'Mireia Business Indoor Front': 'Mireia Business Indoor Front',
+  'Mireia Business Indoor Side': 'Mireia Business Indoor Side',
+  'Mireia Outdoor Chair Front': 'Mireia Outdoor Chair Front',
+  'Mireia Outdoor Front': 'Mireia Outdoor Front',
+  'Mireia Outdoor Side': 'Mireia Outdoor Side',
+  'Mireia Outdoor Table Front': 'Mireia Outdoor Table Front',
+  'Mireia Outdoor Table Side': 'Mireia Outdoor Table Side',
+  'Miyu Office Front 2': 'Miyu Office Front 2',
+  'Miyu Office Front': 'Miyu Office Front',
+  'Miyu Office Side 2': 'Miyu Office Side 2',
+  'Miyu Office Side': 'Miyu Office Side',
+  'Miyu Sofa Business Front': 'Miyu Sofa Business Front',
+  'Miyu Sofa Business Side': 'Miyu Sofa Business Side',
+  'Miyu Sofa Casual Front 2': 'Miyu Sofa Casual Front 2',
+  'Miyu Sofa Casual Front': 'Miyu Sofa Casual Front',
+  'Miyu Sofa Casual Side 2 ': 'Miyu Sofa Casual Side 2 ',
+  'Miyu Sofa Casual Side': 'Miyu Sofa Casual Side',
+  'Nadim in Black blazer': 'Nadim in Black blazer',
+  'Nadim in Blue blazer': 'Nadim in Blue blazer',
+  'Nadim in Blue jacket': 'Nadim in Blue jacket',
+  'Nadim in Puffer vest': 'Nadim in Puffer vest',
+  'Nadim in White shirt': 'Nadim in White shirt',
+  'Neil in Black Shirt': 'Neil in Black Shirt',
+  'Neil in Black Suit ': 'Neil in Black Suit ',
+  'Neil in Yellow Jacket': 'Neil in Yellow Jacket',
+  Nico: 'Nico',
+  'Noah Lobby Front 2': 'Noah Lobby Front 2',
+  'Noah Lobby Front': 'Noah Lobby Front',
+  'Noah Lobby Side 2': 'Noah Lobby Side 2',
+  'Noah Lobby Side': 'Noah Lobby Side',
+  'Noah Office Front 2': 'Noah Office Front 2',
+  'Noah Office Front': 'Noah Office Front',
+  'Noah Office Side 2': 'Noah Office Side 2',
+  'Noah Office Side': 'Noah Office Side',
+  'Noah Sofa Front 2': 'Noah Sofa Front 2',
+  'Noah Sofa Front ': 'Noah Sofa Front ',
+  'Noah Sofa Side 2': 'Noah Sofa Side 2',
+  'Noah Sofa Side': 'Noah Sofa Side',
+  'Nour in Black blazer': 'Nour in Black blazer',
+  'Nour in Brown dress': 'Nour in Brown dress',
+  'Nour in Grey hoodie': 'Nour in Grey hoodie',
+  'Nour in Sporty vest': 'Nour in Sporty vest',
+  'Nour in White shirt': 'Nour in White shirt',
+  'Odelia in Blue Suit': 'Odelia in Blue Suit',
+  'Odelia in Red Dress ': 'Odelia in Red Dress ',
+  'Odelia in Yellow Suit': 'Odelia in Yellow Suit',
+  'Onat (Upper Body)': 'Onat (Upper Body)',
+  'Onat Casual Front': 'Onat Casual Front',
+  'Onat Casual Side': 'Onat Casual Side',
+  'Onat Casual Sitting Front': 'Onat Casual Sitting Front',
+  'Onat Casual Sitting Side': 'Onat Casual Sitting Side',
+  'Onat Macbook Front 2': 'Onat Macbook Front 2',
+  'Onat Macbook Front': 'Onat Macbook Front',
+  'Onat Macbook Side 2': 'Onat Macbook Side 2',
+  'Onat Macbook Side': 'Onat Macbook Side',
+  'Onat Suit Front': 'Onat Suit Front',
+  'Onat Suit Side': 'Onat Suit Side',
+  'Onat Suit Sitting Front': 'Onat Suit Sitting Front',
+  'Onat Suit Sitting Side': 'Onat Suit Sitting Side',
+  'Onat iPad Front': 'Onat iPad Front',
+  'Onat iPad Side': 'Onat iPad Side',
+  'Onat iPad Sitting Front': 'Onat iPad Sitting Front',
+  'Onat iPad Sitting Side': 'Onat iPad Sitting Side',
+  'Oxana (Upper Body)': 'Oxana (Upper Body)',
+  'Oxana Gym Front 2': 'Oxana Gym Front 2',
+  'Oxana Gym Front': 'Oxana Gym Front',
+  'Oxana Gym Side 2': 'Oxana Gym Side 2',
+  'Oxana Gym Side': 'Oxana Gym Side',
+  'Oxana Office Front 2': 'Oxana Office Front 2',
+  'Oxana Office Front': 'Oxana Office Front',
+  'Oxana Office Side 2': 'Oxana Office Side 2',
+  'Oxana Office Side': 'Oxana Office Side',
+  'Oxana Sofa Front 2': 'Oxana Sofa Front 2',
+  'Oxana Sofa Front': 'Oxana Sofa Front',
+  'Oxana Sofa Side 2': 'Oxana Sofa Side 2',
+  'Oxana Sofa Side': 'Oxana Sofa Side',
+  'Oxana Yoga Front 2': 'Oxana Yoga Front 2',
+  'Oxana Yoga Front': 'Oxana Yoga Front',
+  'Oxana Yoga Side 2': 'Oxana Yoga Side 2',
+  'Oxana Yoga Side': 'Oxana Yoga Side',
+  'Patrizio Business Training Front': 'Patrizio Business Training Front',
+  'Patrizio Business Training Side': 'Patrizio Business Training Side',
+  'Patrizio Office Front': 'Patrizio Office Front',
+  'Patrizio Office Side 2': 'Patrizio Office Side 2',
+  'Patrizio Office Side': 'Patrizio Office Side',
+  'Patrizio Sofa Front': 'Patrizio Sofa Front',
+  'Patrizio Sofa Side': 'Patrizio Sofa Side',
+  'Piper Business Sofa Front': 'Piper Business Sofa Front',
+  'Piper Business Sofa Side': 'Piper Business Sofa Side',
+  'Piper Education Front': 'Piper Education Front',
+  'Piper Education Side': 'Piper Education Side',
+  'Rasmus Lounge Front 2': 'Rasmus Lounge Front 2',
+  'Rasmus Lounge Front': 'Rasmus Lounge Front',
+  'Rasmus Lounge Side 2': 'Rasmus Lounge Side 2',
+  'Rasmus Lounge Side': 'Rasmus Lounge Side',
+  'Rasmus Sofa Front 2': 'Rasmus Sofa Front 2',
+  'Rasmus Sofa Front': 'Rasmus Sofa Front',
+  'Rasmus Sofa Side 2': 'Rasmus Sofa Side 2',
+  'Rasmus Sofa Side': 'Rasmus Sofa Side',
+  'Raul (Upper Body)': 'Raul (Upper Body)',
+  'Raul Business Sofa Front 2': 'Raul Business Sofa Front 2',
+  'Raul Business Sofa Front': 'Raul Business Sofa Front',
+  'Raul Business Sofa Side 2': 'Raul Business Sofa Side 2',
+  'Raul Business Sofa Side': 'Raul Business Sofa Side',
+  'Raul Casual Sofa Front 2': 'Raul Casual Sofa Front 2',
+  'Raul Casual Sofa Front': 'Raul Casual Sofa Front',
+  'Raul Casual Sofa Side 2': 'Raul Casual Sofa Side 2',
+  'Raul Casual Sofa Side': 'Raul Casual Sofa Side',
+  'Raul Casual Sofa no iPad Front': 'Raul Casual Sofa no iPad Front',
+  'Raul Casual Sofa no iPad Side': 'Raul Casual Sofa no iPad Side',
+  'Raul Casual Sofa with iPad Front': 'Raul Casual Sofa with iPad Front',
+  'Raul Casual Sofa with iPad Side': 'Raul Casual Sofa with iPad Side',
+  'Raul Office Front 2': 'Raul Office Front 2',
+  'Raul Office Front': 'Raul Office Front',
+  'Raul Office Side': 'Raul Office Side',
+  'Raul Sofa Front 2': 'Raul Sofa Front 2',
+  'Raul Sofa Front': 'Raul Sofa Front',
+  'Raul Sofa Side 2': 'Raul Sofa Side 2',
+  'Raul Sofa Side': 'Raul Sofa Side',
+  Rebecca: 'Rebecca',
+  'Ren (Upper Body)': 'Ren (Upper Body)',
+  'Ren Office Front 2': 'Ren Office Front 2',
+  'Ren Office Front': 'Ren Office Front',
+  'Ren Office Side 2': 'Ren Office Side 2',
+  'Ren Office Side': 'Ren Office Side',
+  'Ren Sofa Business Front': 'Ren Sofa Business Front',
+  'Ren Sofa Business Side': 'Ren Sofa Business Side',
+  'Ren Sofa Casual Front 2': 'Ren Sofa Casual Front 2',
+  'Ren Sofa Casual Front': 'Ren Sofa Casual Front',
+  'Ren Sofa Casual Side 2 ': 'Ren Sofa Casual Side 2 ',
+  'Ren Sofa Casual Side': 'Ren Sofa Casual Side',
+  'Riley (Upper Body)': 'Riley (Upper Body)',
+  'Riley Casual Front': 'Riley Casual Front',
+  'Riley Casual Side': 'Riley Casual Side',
+  'Riley Office Front': 'Riley Office Front',
+  'Riley Office Side': 'Riley Office Side',
+  'Roman Outdoor Sport Front': 'Roman Outdoor Sport Front',
+  'Roman Outdoor Sport Side': 'Roman Outdoor Sport Side',
+  'Sabine Office Front 2': 'Sabine Office Front 2',
+  'Sabine Office Front': 'Sabine Office Front',
+  'Sabine Office Side': 'Sabine Office Side',
+  'Sabine Sofa Side': 'Sabine Sofa Side',
+  'Salma in headscarf (Front)': 'Salma in headscarf (Front)',
+  'Salma in headscarf (Left)': 'Salma in headscarf (Left)',
+  'Salma in headscarf (Right)': 'Salma in headscarf (Right)',
+  'Santa Avatar Present Standing ': 'Santa Avatar Present Standing ',
+  'Santa Avatar Sitting 2': 'Santa Avatar Sitting 2',
+  'Santa Avatar Sitting': 'Santa Avatar Sitting',
+  'Santa Avatar Sitting Side': 'Santa Avatar Sitting Side',
+  'Santa Avatar Standing': 'Santa Avatar Standing',
+  'Santa Fireplace Front': 'Santa Fireplace Front',
+  'Santa Fireplace Side': 'Santa Fireplace Side',
+  'Saskia in Blue blazer': 'Saskia in Blue blazer',
+  'Saskia in Blue shirt': 'Saskia in Blue shirt',
+  'Saskia in Green blazer': 'Saskia in Green blazer',
+  'Saskia in Grey vest': 'Saskia in Grey vest',
+  'Saskia in White blazer': 'Saskia in White blazer',
+  'Scarlett Couch Front 2': 'Scarlett Couch Front 2',
+  'Scarlett Couch Front': 'Scarlett Couch Front',
+  'Scarlett Couch Side 2': 'Scarlett Couch Side 2',
+  'Scarlett Couch Side': 'Scarlett Couch Side',
+  'Scarlett Fireplace Front': 'Scarlett Fireplace Front',
+  'Scarlett Fireplace Side': 'Scarlett Fireplace Side',
+  'Scarlett Hall Front': 'Scarlett Hall Front',
+  'Scarlett Hall Side': 'Scarlett Hall Side',
+  'Scarlett Yoga Front': 'Scarlett Yoga Front',
+  'Scarlett Yoga Side': 'Scarlett Yoga Side',
+  'Seema Business Front': 'Seema Business Front',
+  'Seema Business Side': 'Seema Business Side',
+  'Seema Business Sitting Side': 'Seema Business Sitting Side',
+  'Seema Casual Front': 'Seema Casual Front',
+  'Seema Casual Side': 'Seema Casual Side',
+  'Seema Casual Sitting Front': 'Seema Casual Sitting Front',
+  'Seema Casual Sitting Side': 'Seema Casual Sitting Side',
+  'Seema Nurse Front 2': 'Seema Nurse Front 2',
+  'Seema Nurse Front': 'Seema Nurse Front',
+  'Seema Nurse Side 2': 'Seema Nurse Side 2',
+  'Seema Nurse Side': 'Seema Nurse Side',
+  'Shawn Business Front': 'Shawn Business Front',
+  'Shawn Business Side': 'Shawn Business Side',
+  'Shawn Casual Sitting Front': 'Shawn Casual Sitting Front',
+  'Shawn Casual Sitting Side': 'Shawn Casual Sitting Side',
+  'Shawn Sitting Front': 'Shawn Sitting Front',
+  'Shawn Sitting Side': 'Shawn Sitting Side',
+  'Shawn Suit Front': 'Shawn Suit Front',
+  'Shawn Suit Side': 'Shawn Suit Side',
+  'Shawn Therapist': 'Shawn Therapist',
+  'Shirley Business Front': 'Shirley Business Front',
+  'Shirley Business Side': 'Shirley Business Side',
+  'Shirley Casual Front 2': 'Shirley Casual Front 2',
+  'Shirley Casual Front': 'Shirley Casual Front',
+  'Shirley Casual Side': 'Shirley Casual Side',
+  'Shirley Casual Sitting Front 2': 'Shirley Casual Sitting Front 2',
+  'Shirley Casual Sitting Front': 'Shirley Casual Sitting Front',
+  'Shirley Casual Sitting Side 2': 'Shirley Casual Sitting Side 2',
+  'Shirley Casual Sitting Side': 'Shirley Casual Sitting Side',
+  'Shirley Education Front': 'Shirley Education Front',
+  'Shirley Education Side 2': 'Shirley Education Side 2',
+  'Shirley Education Side': 'Shirley Education Side',
+  'Shirley Sitting Front': 'Shirley Sitting Front',
+  'Shirley Sitting Side': 'Shirley Sitting Side',
+  'Shirley Skirt Front': 'Shirley Skirt Front',
+  'Shirley Skirt Side': 'Shirley Skirt Side',
+  'Shirley Suit Front': 'Shirley Suit Front',
+  'Shirley Suit Side': 'Shirley Suit Side',
+  'Silas (Upper Body)': 'Silas (Upper Body)',
+  'Silas Customer Support': 'Silas Customer Support',
+  'Silas HR': 'Silas HR',
+  'Silas Lounge Front': 'Silas Lounge Front',
+  'Silas Lounge Side': 'Silas Lounge Side',
+  'Silas Sofa Side 2': 'Silas Sofa Side 2',
+  'Silas Sofa Side': 'Silas Sofa Side',
+  'Sloane in Blue dress': 'Sloane in Blue dress',
+  'Sloane in Grey suit': 'Sloane in Grey suit',
+  'Sloane in Pink sweater': 'Sloane in Pink sweater',
+  'Sophia in Black Shirt': 'Sophia in Black Shirt',
+  'Sophia in Suit ': 'Sophia in Suit ',
+  'Sophia in White Suit': 'Sophia in White Suit',
+  Sophie: 'Sophie',
+  'Stacy in Doctor (Front)': 'Stacy in Doctor (Front)',
+  'Stacy in Doctor (Left)': 'Stacy in Doctor (Left)',
+  'Stacy in Doctor (Right)': 'Stacy in Doctor (Right)',
+  'Stacy in Dress (Front)': 'Stacy in Dress (Front)',
+  'Stacy in Dress (Left)': 'Stacy in Dress (Left)',
+  'Stacy in Dress (Right)': 'Stacy in Dress (Right)',
+  'Stacy in Shirt (Front)': 'Stacy in Shirt (Front)',
+  'Stacy in Shirt (Left)': 'Stacy in Shirt (Left)',
+  'Stacy in Shirt (Right)': 'Stacy in Shirt (Right)',
+  'Susan in Black Shirt': 'Susan in Black Shirt',
+  'Susan in Black Suit': 'Susan in Black Suit',
+  'Susan in Suit': 'Susan in Suit',
+  'Tahlia in Blue dress': 'Tahlia in Blue dress',
+  'Tahlia in Blue suit': 'Tahlia in Blue suit',
+  'Tahlia in Dark blue suit': 'Tahlia in Dark blue suit',
+  'Tahlia in Red suit': 'Tahlia in Red suit',
+  'Tahlia in White shirt': 'Tahlia in White shirt',
+  'Teodor (Upper Body)': 'Teodor (Upper Body)',
+  'Teodor Office Front 2': 'Teodor Office Front 2',
+  'Teodor Office Front': 'Teodor Office Front',
+  'Teodor Office Side 2': 'Teodor Office Side 2',
+  'Teodor Office Side': 'Teodor Office Side',
+  'Teodor Sofa Front 2': 'Teodor Sofa Front 2',
+  'Teodor Sofa Front': 'Teodor Sofa Front',
+  'Teodor Sofa Side 2': 'Teodor Sofa Side 2',
+  'Teodor Sofa Side': 'Teodor Sofa Side',
+  'Timothy (Upper Body)': 'Timothy (Upper Body)',
+  'Timothy Casual Front': 'Timothy Casual Front',
+  'Timothy Casual Side': 'Timothy Casual Side',
+  'Timothy Office Front': 'Timothy Office Front',
+  'Timothy Office Side': 'Timothy Office Side',
+  'Tito Casual Front 2': 'Tito Casual Front 2',
+  'Tito Casual Front': 'Tito Casual Front',
+  'Tito Casual Side 2': 'Tito Casual Side 2',
+  'Tito Casual Side': 'Tito Casual Side',
+  'Tito Casual Sitting Front': 'Tito Casual Sitting Front',
+  'Tito Casual Sitting Side': 'Tito Casual Sitting Side',
+  'Tito Coat Front 2': 'Tito Coat Front 2',
+  'Tito Coat Front': 'Tito Coat Front',
+  'Tito Coat Full Side': 'Tito Coat Full Side',
+  'Tito Coat Side 2': 'Tito Coat Side 2',
+  'Tito Coat Side': 'Tito Coat Side',
+  'Tito Painter Front': 'Tito Painter Front',
+  'Tito Painter Full Side': 'Tito Painter Full Side',
+  'Tito Painter Side': 'Tito Painter Side',
+  'Tito Painter Sitting Front': 'Tito Painter Sitting Front',
+  'Tito Painter Sitting Side': 'Tito Painter Sitting Side',
+  'Travis in Polo Shirt': 'Travis in Polo Shirt',
+  'Travis in Gray Suit': 'Travis in Gray Suit',
+  'Travis in Black Suit': 'Travis in Black Suit',
+  'Trevor  in Plaid Shirt': 'Trevor  in Plaid Shirt',
+  'Trevor in Blue Shirt': 'Trevor in Blue Shirt',
+  'Trevor in Blue Suit': 'Trevor in Blue Suit',
+  'Trevor in Suit': 'Trevor in Suit',
+  'Tuba Business Chair Front': 'Tuba Business Chair Front',
+  'Tuba Business Chair Side': 'Tuba Business Chair Side',
+  'Tuba Business Front': 'Tuba Business Front',
+  'Tuba Business Side': 'Tuba Business Side',
+  'Tuba Business Sofa Front': 'Tuba Business Sofa Front',
+  'Tuba Business Sofa Side': 'Tuba Business Sofa Side',
+  'Tuba Casual Front': 'Tuba Casual Front',
+  'Tuba Casual Side': 'Tuba Casual Side',
+  'Tuba Casual Sitting Front': 'Tuba Casual Sitting Front',
+  'Tuba Casual Sitting Side': 'Tuba Casual Sitting Side',
+  'Tuba Macbook Front': 'Tuba Macbook Front',
+  'Tuba Macbook Side': 'Tuba Macbook Side',
+  'Veit Office Front': 'Veit Office Front',
+  'Veit Office Side': 'Veit Office Side',
+  'Veit Sofa Front': 'Veit Sofa Front',
+  'Veit Sofa Side': 'Veit Sofa Side',
+  'Vernon Office Front 2': 'Vernon Office Front 2',
+  'Vernon Office Front': 'Vernon Office Front',
+  'Vernon Office Side 2': 'Vernon Office Side 2',
+  'Vernon Office Side': 'Vernon Office Side',
+  'Verena Office Front': 'Verena Office Front',
+  'Verena Office Side': 'Verena Office Side',
+  'Verena Sofa Front': 'Verena Sofa Front',
+  'Verena Sofa Side': 'Verena Sofa Side',
+  'Vernon (Upper Body)': 'Vernon (Upper Body)',
+  'Vernon Lounge Front 2': 'Vernon Lounge Front 2',
+  'Vernon Lounge Side 2': 'Vernon Lounge Side 2',
+  'Vernon Lounge Side': 'Vernon Lounge Side',
+  'Vince (Upper Body)': 'Vince (Upper Body)',
+  'Vince Business Sofa Front': 'Vince Business Sofa Front',
+  'Vince Business Training Front': 'Vince Business Training Front',
+  'Vince Business Training Side 2': 'Vince Business Training Side 2',
+  'Vince Business Training Side': 'Vince Business Training Side',
+  'Vince Sofa Casual Front 2': 'Vince Sofa Casual Front 2',
+  'Vince Sofa Casual Front': 'Vince Sofa Casual Front',
+  'Vince Sofa Casual Side 2': 'Vince Sofa Casual Side 2',
+  'Vince Sofa Casual Side': 'Vince Sofa Casual Side',
+  'Violante Brown Suit Front 2': 'Violante Brown Suit Front 2',
+  'Violante Brown Suit Front ': 'Violante Brown Suit Front ',
+  'Violante Business Sitting Front': 'Violante Business Sitting Front',
+  'Violante Business Sitting Side': 'Violante Business Sitting Side',
+  'Violante Casual Sitting Front ': 'Violante Casual Sitting Front ',
+  'Violante Casual Sitting Side': 'Violante Casual Sitting Side',
+  'Violante Sport Front 2': 'Violante Sport Front 2',
+  'Violante Sport Front': 'Violante Sport Front',
+  'Violante Sport Side': 'Violante Sport Side',
+  'Violante Sport Sitting Side': 'Violante Sport Sitting Side',
+  'Violante Suit Front': 'Violante Suit Front',
+  'Vivianna in Black shirt': 'Vivianna in Black shirt',
+  'Wade in Black Suit': 'Wade in Black Suit',
+  'Wade in Black Jacket': 'Wade in Black Jacket',
+  'Wade in Gray Jacket': 'Wade in Gray Jacket',
+  'Zosia in Blue blazer': 'Zosia in Blue blazer',
+  'Zosia in Green dress': 'Zosia in Green dress',
+  'Zosia in Khaki blazer': 'Zosia in Khaki blazer',
+  'Zosia in White dress': 'Zosia in White dress',
+  'Zosia in Yellow shirt': 'Zosia in Yellow shirt',
+  'Candace in Pink Blazer (Upper Body)': 'Candace in Pink Blazer (Upper Body)',
+  'Chad in Blue Shirt (Upper Body)': 'Chad in Blue Shirt (Upper Body)',
+  'Francis in Blazer (Upper Body)': 'Francis in Blazer (Upper Body)',
+  Matthew: 'Matthew',
+  'Matthew in Suit': 'Matthew in Suit',
+  'Matthew in Flowery Shirt': 'Matthew in Flowery Shirt',
+  'Matthew in Grey Sweater': 'Matthew in Grey Sweater',
+  'Nik in Black Shirt': 'Nik in Black Shirt',
+  'Nik in Blue Sweater': 'Nik in Blue Sweater',
+} as const
+
+export type InputHeygenAvatar6TurboIdentityToVideoAvatarEnumKey =
+  (typeof inputHeygenAvatar6TurboIdentityToVideoAvatarEnum)[keyof typeof inputHeygenAvatar6TurboIdentityToVideoAvatarEnum]
+
+export const inputHeygenAvatar6TurboIdentityToVideoResolutionEnum = {
+  '1080p': '1080p',
+  '2k': '2k',
+} as const
+
+export type InputHeygenAvatar6TurboIdentityToVideoResolutionEnumKey =
+  (typeof inputHeygenAvatar6TurboIdentityToVideoResolutionEnum)[keyof typeof inputHeygenAvatar6TurboIdentityToVideoResolutionEnum]
+
+export const inputHeygenAvatar6TurboIdentityToVideoMotionExpressiveness = {
+  default: 'default',
+  less: 'less',
+} as const
+
+export type InputHeygenAvatar6TurboIdentityToVideoMotionExpressivenessKey =
+  (typeof inputHeygenAvatar6TurboIdentityToVideoMotionExpressiveness)[keyof typeof inputHeygenAvatar6TurboIdentityToVideoMotionExpressiveness]
+
+export type InputHeygenAvatar6TurboIdentityToVideo = {
+  /**
+   * @description URL of an audio file for the avatar to lip-sync to. When provided, ``prompt`` and ``voice`` are ignored.
+   */
+  audio_url?: string | null
+  /**
+   * @description Name of the text-to-speech voice to use when ``audio_url`` is not provided.
+   * @default Warm Pro Narrator
+   */
+  voice?: string | null
+  /**
+   * @description Aspect ratio of the output video.
+   * @default '16:9'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputHeygenAvatar6TurboIdentityToVideoAspectRatioEnumKey
+  /**
+   * @description Name of the Avatar 6-compatible public HeyGen avatar to use.
+   * @default 'Abigail Sofa Front'
+   * @type string | undefined
+   */
+  avatar?: InputHeygenAvatar6TurboIdentityToVideoAvatarEnumKey
+  /**
+   * @description Output resolution.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputHeygenAvatar6TurboIdentityToVideoResolutionEnumKey
+  /**
+   * @description Optional direction for the avatar's motion and expression.
+   */
+  motion_prompt?: string | null
+  /**
+   * @description Text the avatar will speak. Required when ``audio_url`` is not provided.
+   * @example Hello and welcome to this demonstration of HeyGen Avatar 6.
+   */
+  prompt?: string | null
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Amount of motion. Use 'less' for fewer, smaller gestures and calmer expressions. 'motion_prompt' takes precedence where they overlap.
+   */
+  motion_expressiveness?: InputHeygenAvatar6TurboIdentityToVideoMotionExpressivenessKey | null
+}
+
+export type File07B310Fc = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type OutputHeygenAvatar6TurboIdentityToVideo = {
+  /**
+   * @description The generated Avatar 6 video file.
+   * @example {"url":"https://v3b.fal.media/files/b/0ab2ba5c/nP-wtsDEYn-wctDuopWoi_l0mDG6ys.mp4"}
+   * @type object
+   */
+  video: File07B310Fc
+}
+
+export const inputHeygenAvatar6TurboImageToVideoResolutionEnum = {
+  '1080p': '1080p',
+  '2k': '2k',
+} as const
+
+export type InputHeygenAvatar6TurboImageToVideoResolutionEnumKey =
+  (typeof inputHeygenAvatar6TurboImageToVideoResolutionEnum)[keyof typeof inputHeygenAvatar6TurboImageToVideoResolutionEnum]
+
+export const inputHeygenAvatar6TurboImageToVideoMotionExpressiveness = {
+  default: 'default',
+  less: 'less',
+} as const
+
+export type InputHeygenAvatar6TurboImageToVideoMotionExpressivenessKey =
+  (typeof inputHeygenAvatar6TurboImageToVideoMotionExpressiveness)[keyof typeof inputHeygenAvatar6TurboImageToVideoMotionExpressiveness]
+
+export type InputHeygenAvatar6TurboImageToVideo = {
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description URL of the speech audio. It sets the video length.
+   * @example https://v3b.fal.media/files/b/0ab0e602/eeEMX2kTC9XI8yzGCEi1w_a.mp3
+   * @type string
+   */
+  audio_url: string
+  /**
+   * @description Output resolution.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputHeygenAvatar6TurboImageToVideoResolutionEnumKey
+  /**
+   * @description Amount of motion. Use 'less' for fewer, smaller gestures and calmer expressions. 'motion_prompt' takes precedence where they overlap.
+   */
+  motion_expressiveness?: InputHeygenAvatar6TurboImageToVideoMotionExpressivenessKey | null
+  /**
+   * @description Optional direction for the avatar's motion and expression.
+   */
+  motion_prompt?: string | null
+  /**
+   * @description URL of a photo of the person to animate.
+   * @example https://storage.googleapis.com/falserverless/example_inputs/omnihuman.png
+   * @type string
+   */
+  image_url: string
+}
+
+export type File1A9219C7 = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type OutputHeygenAvatar6TurboImageToVideo = {
+  /**
+   * @description The generated Avatar 6 video file.
+   * @example {"url":"https://v3b.fal.media/files/b/0ab2ba5c/nP-wtsDEYn-wctDuopWoi_l0mDG6ys.mp4"}
+   * @type object
+   */
+  video: File1A9219C7
+}
+
+export const inputHeygenAvatar6TurboRefVideoToVideoResolutionEnum = {
+  '1080p': '1080p',
+  '2k': '2k',
+} as const
+
+export type InputHeygenAvatar6TurboRefVideoToVideoResolutionEnumKey =
+  (typeof inputHeygenAvatar6TurboRefVideoToVideoResolutionEnum)[keyof typeof inputHeygenAvatar6TurboRefVideoToVideoResolutionEnum]
+
+export const inputHeygenAvatar6TurboRefVideoToVideoMotionExpressiveness = {
+  default: 'default',
+  less: 'less',
+} as const
+
+export type InputHeygenAvatar6TurboRefVideoToVideoMotionExpressivenessKey =
+  (typeof inputHeygenAvatar6TurboRefVideoToVideoMotionExpressiveness)[keyof typeof inputHeygenAvatar6TurboRefVideoToVideoMotionExpressiveness]
+
+export type InputHeygenAvatar6TurboRefVideoToVideo = {
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description URL of the speech audio. It sets the video length.
+   * @example https://v3b.fal.media/files/b/0ab0e602/eeEMX2kTC9XI8yzGCEi1w_a.mp3
+   * @type string
+   */
+  audio_url: string
+  /**
+   * @description Output resolution.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputHeygenAvatar6TurboRefVideoToVideoResolutionEnumKey
+  /**
+   * @description URL of a reference video of an animated or illustrated character. Videos of real people are not supported.
+   * @example https://v3b.fal.media/files/b/0ab2b575/0eH80do4MnO_TpIw8EtOa_Pd3QnkN8.mp4
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Amount of motion. Use 'less' for fewer, smaller gestures and calmer expressions. 'motion_prompt' takes precedence where they overlap.
+   */
+  motion_expressiveness?: InputHeygenAvatar6TurboRefVideoToVideoMotionExpressivenessKey | null
+  /**
+   * @description Optional direction for the avatar's motion and expression.
+   */
+  motion_prompt?: string | null
+  /**
+   * @description Optional URL of a reference photo of the same character.
+   */
+  image_url?: string | null
+}
+
+export type File722Ec3F5 = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type OutputHeygenAvatar6TurboRefVideoToVideo = {
+  /**
+   * @description The generated Avatar 6 video file.
+   * @example {"url":"https://v3b.fal.media/files/b/0ab2ba5c/nP-wtsDEYn-wctDuopWoi_l0mDG6ys.mp4"}
+   * @type object
+   */
+  video: File722Ec3F5
+}
 
 export const inputHeygenHeygenVideoImageToVideoPromptEnhancementEnum = {
   turbo: 'turbo',
@@ -87352,19 +96171,17 @@ export const inputHeygenHeygenVideoImageToVideoPromptEnhancementEnum = {
 export type InputHeygenHeygenVideoImageToVideoPromptEnhancementEnumKey =
   (typeof inputHeygenHeygenVideoImageToVideoPromptEnhancementEnum)[keyof typeof inputHeygenHeygenVideoImageToVideoPromptEnhancementEnum]
 
+export const inputHeygenHeygenVideoImageToVideoResolutionEnum = {
+  '480p': '480p',
+  '768p': '768p',
+  '1080p': '1080p',
+  '2k': '2k',
+} as const
+
+export type InputHeygenHeygenVideoImageToVideoResolutionEnumKey =
+  (typeof inputHeygenHeygenVideoImageToVideoResolutionEnum)[keyof typeof inputHeygenHeygenVideoImageToVideoResolutionEnum]
+
 export type InputHeygenHeygenVideoImageToVideo = {
-  /**
-   * @default '768p'
-   * @type string | undefined
-   */
-  resolution?: InputHeygenHeygenVideoImageToVideoResolutionEnumKey
-  seed?: number | null
-  /**
-   * @description Authorized callers may set false to request relaxed screening.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
   /**
    * @minLength 1
    * @maxLength 32000
@@ -87372,22 +96189,34 @@ export type InputHeygenHeygenVideoImageToVideo = {
    */
   prompt: string
   /**
-   * @minimum 5
-   * @maximum 15
-   * @default 5
-   * @type integer | undefined
-   */
-  duration?: number
-  /**
    * @default 'turbo'
    * @type string | undefined
    */
   prompt_enhancement?: InputHeygenHeygenVideoImageToVideoPromptEnhancementEnumKey
   /**
+   * @default '768p'
+   * @type string | undefined
+   */
+  resolution?: InputHeygenHeygenVideoImageToVideoResolutionEnumKey
+  /**
    * @description Image to use as the first frame
    * @type string
    */
   image_url: string
+  /**
+   * @minimum 5
+   * @maximum 30
+   * @default 5
+   * @type integer | undefined
+   */
+  duration?: number
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  seed?: number | null
 }
 
 export type File679F1D80 = {
@@ -87418,6 +96247,16 @@ export type OutputHeygenHeygenVideoImageToVideo = {
   video: File679F1D80
 }
 
+export const inputHeygenHeygenVideoReferenceToVideoPromptEnhancementEnum = {
+  turbo: 'turbo',
+  quality: 'quality',
+  ultraquality: 'ultraquality',
+  disabled: 'disabled',
+} as const
+
+export type InputHeygenHeygenVideoReferenceToVideoPromptEnhancementEnumKey =
+  (typeof inputHeygenHeygenVideoReferenceToVideoPromptEnhancementEnum)[keyof typeof inputHeygenHeygenVideoReferenceToVideoPromptEnhancementEnum]
+
 export const inputHeygenHeygenVideoReferenceToVideoResolutionEnum = {
   '480p': '480p',
   '768p': '768p',
@@ -87441,17 +96280,12 @@ export const inputHeygenHeygenVideoReferenceToVideoAspectRatioEnum = {
 export type InputHeygenHeygenVideoReferenceToVideoAspectRatioEnumKey =
   (typeof inputHeygenHeygenVideoReferenceToVideoAspectRatioEnum)[keyof typeof inputHeygenHeygenVideoReferenceToVideoAspectRatioEnum]
 
-export const inputHeygenHeygenVideoReferenceToVideoPromptEnhancementEnum = {
-  turbo: 'turbo',
-  quality: 'quality',
-  ultraquality: 'ultraquality',
-  disabled: 'disabled',
-} as const
-
-export type InputHeygenHeygenVideoReferenceToVideoPromptEnhancementEnumKey =
-  (typeof inputHeygenHeygenVideoReferenceToVideoPromptEnhancementEnum)[keyof typeof inputHeygenHeygenVideoReferenceToVideoPromptEnhancementEnum]
-
 export type InputHeygenHeygenVideoReferenceToVideo = {
+  /**
+   * @default 'turbo'
+   * @type string | undefined
+   */
+  prompt_enhancement?: InputHeygenHeygenVideoReferenceToVideoPromptEnhancementEnumKey
   /**
    * @default '768p'
    * @type string | undefined
@@ -87464,32 +96298,27 @@ export type InputHeygenHeygenVideoReferenceToVideo = {
   aspect_ratio?: InputHeygenHeygenVideoReferenceToVideoAspectRatioEnumKey
   /**
    * @minimum 5
-   * @maximum 15
+   * @maximum 30
    * @default 5
    * @type integer | undefined
    */
   duration?: number
-  reference_video_urls?: string[]
-  reference_image_urls?: string[]
-  seed?: number | null
-  /**
-   * @default 'turbo'
-   * @type string | undefined
-   */
-  prompt_enhancement?: InputHeygenHeygenVideoReferenceToVideoPromptEnhancementEnumKey
-  /**
-   * @minLength 1
-   * @maxLength 32000
-   * @type string
-   */
-  prompt: string
-  reference_audio_urls?: string[]
   /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @minLength 1
+   * @maxLength 32000
+   * @type string
+   */
+  prompt: string
+  seed?: number | null
+  reference_image_urls?: string[]
+  reference_audio_urls?: string[]
+  reference_video_urls?: string[]
 }
 
 export type FileB9486A38 = {
@@ -87520,6 +96349,16 @@ export type OutputHeygenHeygenVideoReferenceToVideo = {
   video: FileB9486A38
 }
 
+export const inputHeygenHeygenVideoTextToVideoPromptEnhancementEnum = {
+  turbo: 'turbo',
+  quality: 'quality',
+  ultraquality: 'ultraquality',
+  disabled: 'disabled',
+} as const
+
+export type InputHeygenHeygenVideoTextToVideoPromptEnhancementEnumKey =
+  (typeof inputHeygenHeygenVideoTextToVideoPromptEnhancementEnum)[keyof typeof inputHeygenHeygenVideoTextToVideoPromptEnhancementEnum]
+
 export const inputHeygenHeygenVideoTextToVideoResolutionEnum = {
   '480p': '480p',
   '768p': '768p',
@@ -87542,28 +96381,7 @@ export const inputHeygenHeygenVideoTextToVideoAspectRatioEnum = {
 export type InputHeygenHeygenVideoTextToVideoAspectRatioEnumKey =
   (typeof inputHeygenHeygenVideoTextToVideoAspectRatioEnum)[keyof typeof inputHeygenHeygenVideoTextToVideoAspectRatioEnum]
 
-export const inputHeygenHeygenVideoTextToVideoPromptEnhancementEnum = {
-  turbo: 'turbo',
-  quality: 'quality',
-  ultraquality: 'ultraquality',
-  disabled: 'disabled',
-} as const
-
-export type InputHeygenHeygenVideoTextToVideoPromptEnhancementEnumKey =
-  (typeof inputHeygenHeygenVideoTextToVideoPromptEnhancementEnum)[keyof typeof inputHeygenHeygenVideoTextToVideoPromptEnhancementEnum]
-
 export type InputHeygenHeygenVideoTextToVideo = {
-  /**
-   * @default '768p'
-   * @type string | undefined
-   */
-  resolution?: InputHeygenHeygenVideoTextToVideoResolutionEnumKey
-  seed?: number | null
-  /**
-   * @default '16:9'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputHeygenHeygenVideoTextToVideoAspectRatioEnumKey
   /**
    * @minLength 1
    * @maxLength 32000
@@ -87571,23 +96389,34 @@ export type InputHeygenHeygenVideoTextToVideo = {
    */
   prompt: string
   /**
-   * @minimum 5
-   * @maximum 15
-   * @default 5
-   * @type integer | undefined
-   */
-  duration?: number
-  /**
    * @default 'turbo'
    * @type string | undefined
    */
   prompt_enhancement?: InputHeygenHeygenVideoTextToVideoPromptEnhancementEnumKey
+  /**
+   * @default '768p'
+   * @type string | undefined
+   */
+  resolution?: InputHeygenHeygenVideoTextToVideoResolutionEnumKey
+  /**
+   * @default '16:9'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputHeygenHeygenVideoTextToVideoAspectRatioEnumKey
+  /**
+   * @minimum 5
+   * @maximum 30
+   * @default 5
+   * @type integer | undefined
+   */
+  duration?: number
   /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  seed?: number | null
 }
 
 export type File9B0C49Be = {
@@ -87616,6 +96445,409 @@ export type File9B0C49Be = {
 export type OutputHeygenHeygenVideoTextToVideo = {
   seed?: number | null
   video: File9B0C49Be
+}
+
+export const inputKandinskyVideoSrV2UpscaleFactorEnum = {
+  '2': 2,
+  '2.25': 2.25,
+  '4': 4,
+} as const
+
+export type InputKandinskyVideoSrV2UpscaleFactorEnumKey =
+  (typeof inputKandinskyVideoSrV2UpscaleFactorEnum)[keyof typeof inputKandinskyVideoSrV2UpscaleFactorEnum]
+
+export type InputKandinskyVideoSrV2 = {
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The random seed used for the generation process.
+   */
+  seed?: number | null
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Total upscale factor applied to the input resolution. One of 2, 2.25 or 4.
+   * @default 2
+   * @type number | undefined
+   */
+  upscale_factor?: InputKandinskyVideoSrV2UpscaleFactorEnumKey
+  /**
+   * @description The video to upscale. It is resampled to 24 fps and may have up to 361 frames (15 s at 24 fps) after resampling; clips are trimmed to 1 + 8k frames. Audio is preserved.
+   * @example https://storage.googleapis.com/falserverless/example_inputs/seedvr-input.mp4
+   * @type string
+   */
+  video_url: string
+}
+
+export type FileB2Ad7Dd2 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+}
+
+export type OutputKandinskyVideoSrV2 = {
+  /**
+   * @description The upscaled video.
+   * @type object
+   */
+  video: FileB2Ad7Dd2
+  /**
+   * @description The random seed used for the generation process.
+   * @type integer
+   */
+  seed: number
+}
+
+export type InputKlingV45PreviewDraftToVideo = {
+  /**
+   * @description draft_id returned by a 480p text-to-video, image-to-video, or reference-to-video request of the same account. Convert before draft_expires_at.
+   * @type string
+   */
+  draft_id: string
+}
+
+export type File600898A5 = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type OutputKlingV45PreviewDraftToVideo = {
+  /**
+   * @description The generated video.
+   * @type object
+   */
+  video: File600898A5
+}
+
+export const inputKlingV45PreviewImageToVideoResolutionEnum = {
+  '480p': '480p',
+  '1080p': '1080p',
+} as const
+
+export type InputKlingV45PreviewImageToVideoResolutionEnumKey =
+  (typeof inputKlingV45PreviewImageToVideoResolutionEnum)[keyof typeof inputKlingV45PreviewImageToVideoResolutionEnum]
+
+/**
+ * @description The output aspect ratio follows the start image, else the end image.
+ * @type object
+ */
+export type InputKlingV45PreviewImageToVideo = {
+  /**
+   * @description Output resolution. 480p is Draft Mode: a cheaper preview whose draft_id converts to 1080p with /v4.5-preview/draft-to-video before draft_expires_at.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputKlingV45PreviewImageToVideoResolutionEnumKey
+  /**
+   * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Image to use as the first frame of the video. At least 300 px per side, up to 30 MB, aspect ratio between 2:5 and 5:2.
+   * @example https://storage.googleapis.com/falserverless/kling/kling_input.jpeg
+   */
+  start_image_url?: string | null
+  /**
+   * @description Video duration in seconds (3-45). Set to null to recognize duration from the prompt (defaults to 30 seconds if none is recognized).
+   * @default 10
+   */
+  duration?: number | null
+  /**
+   * @description Required when end_image_url is set, otherwise optional. Refer to the start image as @image_1 and the end image as @image_2.
+   * @example The camera slowly pushes in on @image_1 as a gentle breeze moves through the scene and warm evening light spreads across it.
+   */
+  prompt?: string | null
+  /**
+   * @description Image to use as the last frame of the video. Same limits as the start image. Requires a prompt.
+   * @example null
+   */
+  end_image_url?: string | null
+}
+
+export type FileF368245F = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type OutputKlingV45PreviewImageToVideo = {
+  /**
+   * @description The generated video.
+   * @type object
+   */
+  video: FileF368245F
+  /**
+   * @description Unix time in milliseconds after which the draft can no longer be converted.
+   */
+  draft_expires_at?: number | null
+  /**
+   * @description Set for 480p drafts: pass it to /v4.5-preview/draft-to-video for the 1080p version.
+   */
+  draft_id?: string | null
+}
+
+export const inputKlingV45PreviewReferenceToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '16:9': '16:9',
+  '9:16': '9:16',
+  '1:1': '1:1',
+  '4:3': '4:3',
+  '3:4': '3:4',
+  '21:9': '21:9',
+} as const
+
+export type InputKlingV45PreviewReferenceToVideoAspectRatioEnumKey =
+  (typeof inputKlingV45PreviewReferenceToVideoAspectRatioEnum)[keyof typeof inputKlingV45PreviewReferenceToVideoAspectRatioEnum]
+
+export const inputKlingV45PreviewReferenceToVideoResolutionEnum = {
+  '480p': '480p',
+  '1080p': '1080p',
+} as const
+
+export type InputKlingV45PreviewReferenceToVideoResolutionEnumKey =
+  (typeof inputKlingV45PreviewReferenceToVideoResolutionEnum)[keyof typeof inputKlingV45PreviewReferenceToVideoResolutionEnum]
+
+/**
+ * @description Multi-image reference-to-video via Kling 4.5 Preview ``refer_image`` inputs.
+ *
+ * Accepts 1 to 9 reference images forwarded as ``type="refer_image"`` with IDs
+ * ``image_1``..``image_N`` on ``POST /image-to-video/kling-4.5-preview``.
+ * Both Playground-style ``@Image1`` and Kling-native ``@image_1`` prompt
+ * references are accepted and normalized to ``@image_1``..``@image_N``.
+ * @type object
+ */
+export type InputKlingV45PreviewReferenceToVideo = {
+  /**
+   * @description Text prompt describing the scene, action, camera movement, and the role of each reference image. Refer to entries in image_urls as @Image1, @Image2, etc. (or @image_1, @image_2; 1-indexed). English characters / 52000 + other characters / 22000 must not exceed 1.
+   * @minLength 1
+   * @maxLength 52000
+   * @example The skater from @Image1 carves on @Image2 through the subway tunnel in @Image3 beside a rushing train, pops an ollie over a rail, pulls @Image4 from his jacket, cracks the tab open, and takes a quick sip mid-ride. Dynamic low-angle tracking camera weaves beside the glowing wheels in gritty hand-drawn anime style, with rolling wheels, clattering train rumble, and an energetic electronic beat.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description 1 to 9 reference images (characters, props, settings, products). At least 300 px per side, up to 30 MB each, aspect ratio between 2:5 and 5:2. Refer to them in the prompt as @Image1, @Image2, etc.
+   * @example ["https://v3b.fal.media/files/b/0ab78d57/IvEB8ihoUmLDy7wyBUAhw_kling_v45_preview_ref_character.png","https://v3b.fal.media/files/b/0ab78d57/TO6h69ongJfP-V5v31zG9_kling_v45_preview_ref_skateboard.png","https://v3b.fal.media/files/b/0ab78d57/TLjztF94uTOaqhkpSgLzQ_kling_v45_preview_ref_subway.png","https://v3b.fal.media/files/b/0ab78d57/3j9Fc6Vuw-ttY8OeG5_sN_kling_v45_preview_ref_can.png"]
+   * @type array
+   */
+  image_urls: string[]
+  /**
+   * @description Aspect ratio of the generated video. Use 'auto' to recognize the aspect ratio from the prompt (defaults to 16:9 if none is recognized).
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputKlingV45PreviewReferenceToVideoAspectRatioEnumKey
+  /**
+   * @description Video duration in seconds (3-45). Set to null to recognize duration from the prompt (defaults to 30 seconds if none is recognized).
+   * @default 10
+   */
+  duration?: number | null
+  /**
+   * @description Output resolution. 480p is Draft Mode: a cheaper preview whose draft_id converts to 1080p with /v4.5-preview/draft-to-video before draft_expires_at.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputKlingV45PreviewReferenceToVideoResolutionEnumKey
+}
+
+export type File2Acbafe5 = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type OutputKlingV45PreviewReferenceToVideo = {
+  /**
+   * @description The generated video.
+   * @type object
+   */
+  video: File2Acbafe5
+  /**
+   * @description Set for 480p drafts: pass it to /v4.5-preview/draft-to-video for the 1080p version.
+   */
+  draft_id?: string | null
+  /**
+   * @description Unix time in milliseconds after which the draft can no longer be converted.
+   */
+  draft_expires_at?: number | null
+}
+
+export const inputKlingV45PreviewTextToVideoResolutionEnum = {
+  '480p': '480p',
+  '1080p': '1080p',
+} as const
+
+export type InputKlingV45PreviewTextToVideoResolutionEnumKey =
+  (typeof inputKlingV45PreviewTextToVideoResolutionEnum)[keyof typeof inputKlingV45PreviewTextToVideoResolutionEnum]
+
+export const inputKlingV45PreviewTextToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '16:9': '16:9',
+  '9:16': '9:16',
+  '1:1': '1:1',
+  '4:3': '4:3',
+  '3:4': '3:4',
+  '21:9': '21:9',
+} as const
+
+export type InputKlingV45PreviewTextToVideoAspectRatioEnumKey =
+  (typeof inputKlingV45PreviewTextToVideoAspectRatioEnum)[keyof typeof inputKlingV45PreviewTextToVideoAspectRatioEnum]
+
+export type InputKlingV45PreviewTextToVideo = {
+  /**
+   * @description Output resolution. 480p is Draft Mode: a cheaper preview whose draft_id converts to 1080p with /v4.5-preview/draft-to-video before draft_expires_at.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputKlingV45PreviewTextToVideoResolutionEnumKey
+  /**
+   * @description Aspect ratio of the generated video. Use 'auto' to recognize the aspect ratio from the prompt (defaults to 16:9 if none is recognized).
+   * @default '16:9'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputKlingV45PreviewTextToVideoAspectRatioEnumKey
+  /**
+   * @description Text prompt. English characters / 52000 + other characters / 22000 must not exceed 1.
+   * @maxLength 52000
+   * @example A lighthouse keeper climbs a spiral staircase at dusk, lantern in hand, as waves crash against the rocks below and the beam begins to turn.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Video duration in seconds (3-45). Set to null to recognize duration from the prompt (defaults to 30 seconds if none is recognized).
+   * @default 10
+   */
+  duration?: number | null
+  /**
+   * @description Disabling safety checks requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export type File9F862Cab = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type OutputKlingV45PreviewTextToVideo = {
+  /**
+   * @description The generated video.
+   * @type object
+   */
+  video: File9F862Cab
+  /**
+   * @description Unix time in milliseconds after which the draft can no longer be converted.
+   */
+  draft_expires_at?: number | null
+  /**
+   * @description Set for 480p drafts: pass it to /v4.5-preview/draft-to-video for the 1080p version.
+   */
+  draft_id?: string | null
 }
 
 /**
@@ -87712,6 +96944,8 @@ export const inputKlingV4FlashReferenceToVideoAspectRatioEnum = {
   '16:9': '16:9',
   '9:16': '9:16',
   '1:1': '1:1',
+  '4:3': '4:3',
+  '3:4': '3:4',
   '21:9': '21:9',
 } as const
 
@@ -87720,32 +96954,17 @@ export type InputKlingV4FlashReferenceToVideoAspectRatioEnumKey =
 
 export type InputKlingV4FlashReferenceToVideo = {
   /**
-   * @description Reference images, referenced as @Image1, @Image2, ... (max 10).
-   * @example ["https://v3b.fal.media/files/b/0aad8e7f/Rqg-pv2QnjyCj_qyhkb1L_image_1.png","https://v3b.fal.media/files/b/0aad8e7f/tZbpEZhQSFIdaP-4bA7mZ_image_2.png","https://v3b.fal.media/files/b/0aad90a6/fUtkQcN-M0lfbW0d64cgI_image_3.png","https://v3b.fal.media/files/b/0aad8e7f/-qNeGnjPP6Xv0L811MyJg_image_4.png"]
-   */
-  image_urls?: string[] | null
-  /**
    * @description Output resolution. Flash is 720p only.
    * @default '720p'
    * @type string | undefined
    */
   resolution?: '720p'
   /**
-   * @description Reference videos (3-20s each, 20s combined with element videos), referenced as @Video1, @Video2, ... (max 5).
-   * @example null
-   */
-  video_urls?: string[] | null
-  /**
    * @description Aspect ratio of the generated video. 'auto' adapts it to the references.
    * @default '16:9'
    * @type string | undefined
    */
   aspect_ratio?: InputKlingV4FlashReferenceToVideoAspectRatioEnumKey
-  /**
-   * @description Characters/objects, referenced as @Element1, @Element2, ... (max 7). Up to 3 may be video elements. Flash does not accept voices.
-   * @example null
-   */
-  elements?: KlingV4FlashElement[] | null
   /**
    * @description Video duration in seconds (3-20).
    * @minimum 3
@@ -87771,9 +96990,30 @@ export type InputKlingV4FlashReferenceToVideo = {
    */
   prompt: string
   /**
+   * @description Reference images, referenced as @Image1, @Image2, ... (max 10).
+   * @example ["https://v3b.fal.media/files/b/0aad8e7f/Rqg-pv2QnjyCj_qyhkb1L_image_1.png","https://v3b.fal.media/files/b/0aad8e7f/tZbpEZhQSFIdaP-4bA7mZ_image_2.png","https://v3b.fal.media/files/b/0aad90a6/fUtkQcN-M0lfbW0d64cgI_image_3.png","https://v3b.fal.media/files/b/0aad8e7f/-qNeGnjPP6Xv0L811MyJg_image_4.png"]
+   */
+  image_urls?: string[] | null
+  /**
+   * @description Keep the original audio of the first reference video (@Video1) instead of generating new audio. Cannot be combined with voices.
+   * @default false
+   * @type boolean | undefined
+   */
+  keep_audio?: boolean
+  /**
+   * @description Reference videos (3-20s each, 20s combined with element videos), referenced as @Video1, @Video2, ... (max 5).
+   * @example null
+   */
+  video_urls?: string[] | null
+  /**
    * @description Optional image to use as the first frame. Counts toward the image reference limit.
    */
   start_image_url?: string | null
+  /**
+   * @description Characters/objects, referenced as @Element1, @Element2, ... (max 7). Up to 3 may be video elements. Flash does not accept voices.
+   * @example null
+   */
+  elements?: KlingV4FlashElement[] | null
 }
 
 export type FileEce00F94 = {
@@ -87812,6 +97052,8 @@ export const inputKlingV4FlashTextToVideoAspectRatioEnum = {
   '16:9': '16:9',
   '9:16': '9:16',
   '1:1': '1:1',
+  '4:3': '4:3',
+  '3:4': '3:4',
   '21:9': '21:9',
 } as const
 
@@ -87825,6 +97067,22 @@ export type InputKlingV4FlashTextToVideo = {
    * @type string | undefined
    */
   resolution?: '720p'
+  /**
+   * @description Aspect ratio of the generated video.
+   * @default '16:9'
+   * @example 21:9
+   * @type string | undefined
+   */
+  aspect_ratio?: InputKlingV4FlashTextToVideoAspectRatioEnumKey
+  /**
+   * @description Video duration in seconds (3-20).
+   * @minimum 3
+   * @maximum 20
+   * @default 5
+   * @example 10
+   * @type integer | undefined
+   */
+  duration?: number
   /**
    * @description Text prompt for video generation.
    * @maxLength 26000
@@ -87846,22 +97104,6 @@ export type InputKlingV4FlashTextToVideo = {
    * @type string
    */
   prompt: string
-  /**
-   * @description Video duration in seconds (3-20).
-   * @minimum 3
-   * @maximum 20
-   * @default 5
-   * @example 10
-   * @type integer | undefined
-   */
-  duration?: number
-  /**
-   * @description Aspect ratio of the generated video.
-   * @default '16:9'
-   * @example 21:9
-   * @type string | undefined
-   */
-  aspect_ratio?: InputKlingV4FlashTextToVideoAspectRatioEnumKey
 }
 
 export type FileEaffb40A = {
@@ -87896,34 +97138,48 @@ export type OutputKlingV4FlashTextToVideo = {
   video: FileEaffb40A
 }
 
+/**
+ * @description A Kling 4.0 element without a bound voice; Flash takes no voices.
+ * @type object
+ */
+export type KlingV4FlashElement17C18657 = {
+  /**
+   * @description Additional views of the element from different angles (1-3).
+   */
+  reference_image_urls?: string[] | null
+  /**
+   * @description A video of the element, used instead of images (3-8s).
+   */
+  video_url?: string | null
+  /**
+   * @description The frontal image of the element (main view).
+   */
+  frontal_image_url?: string | null
+}
+
 export type InputKlingV4FlashVideoToVideo = {
   /**
-   * @description Reference videos, referenced as @Video2, @Video3, ... (max 4). The source, reference and element videos must total at most 20s.
-   * @example null
+   * @description Output resolution. Flash is 720p only.
+   * @default '720p'
+   * @type string | undefined
    */
-  video_urls?: string[] | null
+  resolution?: '720p'
   /**
-   * @description Characters/objects, referenced as @Element1, @Element2, ... (max 7). Up to 3 may be video elements. Flash does not accept voices.
-   * @example null
+   * @description Keep the original audio of the source video instead of generating new audio. Cannot be combined with voices.
+   * @default false
+   * @type boolean | undefined
    */
-  elements?: KlingV4FlashElement[] | null
-  /**
-   * @description Output duration in seconds (3-20). Defaults to the source video's length.
-   * @example 8
-   */
-  duration?: number | null
-  /**
-   * @description Edit instruction. Reference the source video as @Video1.
-   * @maxLength 26000
-   * @example The blocky car proxy is the KESSEL R4 rally car from @Image1 - chalk-white body with the diagonal signal-orange and charcoal band, black 27 on a white roundel on the doors, slim LED headlamps joined by a light bar, roof scoop, rear wing, red mudflaps, white six-spoke gravel wheels. The grey road ribbon is the loose ochre-grey gravel stage and the cones and cylinders are the pine and birch forest of @Image2, on a crisp autumn morning with low sun raking through the trees and hanging dust. The mannequin proxies behind the rope are rally spectators in muted outdoor jackets and beanies behind red-and-white tape. Keep the exact blocking, timing, camera position and pan of the playblast. Physically real gravel rally: the car slides through the hairpin with opposite lock, rear wheels throwing a thick fan of gravel and a rolling dust cloud that drifts across the spectators; stones rattle off the bank; the suspension works over the ruts; spectators flinch, cheer and raise phones. Sound: a turbocharged four-cylinder rally engine on anti-lag with pops and bangs, gravel spray, crowd cheering. No text other than the number 27, no sponsor logos.
-   * @type string
-   */
-  prompt: string
+  keep_audio?: boolean
   /**
    * @description Reference images, referenced as @Image1, @Image2, ... (max 10).
    * @example ["https://v3b.fal.media/files/b/0aad8e8d/cWf3NfeTaRd6UzjMUpBDV_image_1.png","https://v3b.fal.media/files/b/0aad8e8d/Lf2iDZzwyoaqzTBkzg7OB_image_2.png"]
    */
   image_urls?: string[] | null
+  /**
+   * @description Output duration in seconds (3-20). Defaults to the source video's length.
+   * @example 8
+   */
+  duration?: number | null
   /**
    * @description The video to edit (3-20s), referenced as @Video1.
    *
@@ -87933,11 +97189,22 @@ export type InputKlingV4FlashVideoToVideo = {
    */
   video_url: string
   /**
-   * @description Output resolution. Flash is 720p only.
-   * @default '720p'
-   * @type string | undefined
+   * @description Characters/objects, referenced as @Element1, @Element2, ... (max 7). Up to 3 may be video elements. Flash does not accept voices.
+   * @example null
    */
-  resolution?: '720p'
+  elements?: KlingV4FlashElement17C18657[] | null
+  /**
+   * @description Reference videos, referenced as @Video2, @Video3, ... (max 4). The source, reference and element videos must total at most 20s.
+   * @example null
+   */
+  video_urls?: string[] | null
+  /**
+   * @description Edit instruction. Reference the source video as @Video1.
+   * @maxLength 26000
+   * @example The blocky car proxy is the KESSEL R4 rally car from @Image1 - chalk-white body with the diagonal signal-orange and charcoal band, black 27 on a white roundel on the doors, slim LED headlamps joined by a light bar, roof scoop, rear wing, red mudflaps, white six-spoke gravel wheels. The grey road ribbon is the loose ochre-grey gravel stage and the cones and cylinders are the pine and birch forest of @Image2, on a crisp autumn morning with low sun raking through the trees and hanging dust. The mannequin proxies behind the rope are rally spectators in muted outdoor jackets and beanies behind red-and-white tape. Keep the exact blocking, timing, camera position and pan of the playblast. Physically real gravel rally: the car slides through the hairpin with opposite lock, rear wheels throwing a thick fan of gravel and a rolling dust cloud that drifts across the spectators; stones rattle off the bank; the suspension works over the ruts; spectators flinch, cheer and raise phones. Sound: a turbocharged four-cylinder rally engine on anti-lag with pops and bangs, gravel spray, crowd cheering. No text other than the number 27, no sponsor logos.
+   * @type string
+   */
+  prompt: string
 }
 
 export type File7Af33C0A = {
@@ -87974,13 +97241,6 @@ export type OutputKlingV4FlashVideoToVideo = {
 
 export type KlingV4Shot = {
   /**
-   * @description The prompt for this shot.
-   * @minLength 1
-   * @maxLength 512
-   * @type string
-   */
-  prompt: string
-  /**
    * @description Shot duration in seconds.
    * @minimum 1
    * @maximum 30
@@ -87988,11 +97248,19 @@ export type KlingV4Shot = {
    * @type integer | undefined
    */
   duration?: number
+  /**
+   * @description The prompt for this shot.
+   * @minLength 1
+   * @maxLength 512
+   * @type string
+   */
+  prompt: string
 }
 
 export const inputKlingV4ImageToVideoResolutionEnum = {
   '720p': '720p',
   '1080p': '1080p',
+  '4k': '4k',
 } as const
 
 export type InputKlingV4ImageToVideoResolutionEnumKey =
@@ -88004,28 +97272,10 @@ export type InputKlingV4ImageToVideoResolutionEnumKey =
  */
 export type InputKlingV4ImageToVideo = {
   /**
-   * @description Image to use as the first frame of the video.
-   *
-   * Max file size: 30.0MB, Min width: 300px, Min height: 300px, Min aspect ratio: 0.40, Max aspect ratio: 2.50, Timeout: 20.0s
-   * @example https://v3b.fal.media/files/b/rabbit/NaslJIC7F2WodS6DFZRRJ.png
-   * @type string
-   */
-  start_image_url: string
-  /**
-   * @description Optional text prompt. Leave empty (and omit multi_prompt) to animate the frames without one.
-   * @example A detective in a black trench coat stands on a rooftop in the rain, looking through a telescope at the street below.
-   */
-  prompt?: string | null
-  /**
    * @description Image to use as the last frame of the video.
    * @example https://v3b.fal.media/files/b/tiger/BwHi22qoQnqaTNMMhe533.png
    */
   end_image_url?: string | null
-  /**
-   * @description Per-shot prompts for multi-shot generation. The video duration is the sum of the shot durations.
-   * @example null
-   */
-  multi_prompt?: KlingV4Shot[] | null
   /**
    * @description Video duration in seconds (3-30).
    * @minimum 3
@@ -88035,16 +97285,40 @@ export type InputKlingV4ImageToVideo = {
    */
   duration?: number
   /**
-   * @description Ordered keyframes between the first and last frames (max 8).
-   * @example null
-   */
-  middle_image_urls?: string[] | null
-  /**
    * @description Output resolution.
    * @default '1080p'
    * @type string | undefined
    */
   resolution?: InputKlingV4ImageToVideoResolutionEnumKey
+  /**
+   * @description Ordered keyframes between the first and last frames (max 8).
+   * @example null
+   */
+  middle_image_urls?: string[] | null
+  /**
+   * @description Whether to output 10-bit HDR instead of SDR. Supported at 1080p and 4k only, and billed on top of the base rate.
+   * @default false
+   * @type boolean | undefined
+   */
+  hdr?: boolean
+  /**
+   * @description Per-shot prompts for multi-shot generation. The video duration is the sum of the shot durations.
+   * @example null
+   */
+  multi_prompt?: KlingV4Shot[] | null
+  /**
+   * @description Optional text prompt. Leave empty (and omit multi_prompt) to animate the frames without one.
+   * @example A detective in a black trench coat stands on a rooftop in the rain, looking through a telescope at the street below.
+   */
+  prompt?: string | null
+  /**
+   * @description Image to use as the first frame of the video.
+   *
+   * Max file size: 30.0MB, Min width: 300px, Min height: 300px, Min aspect ratio: 0.40, Max aspect ratio: 2.50, Timeout: 20.0s
+   * @example https://v3b.fal.media/files/b/rabbit/NaslJIC7F2WodS6DFZRRJ.png
+   * @type string
+   */
+  start_image_url: string
 }
 
 export type File1Df84C27 = {
@@ -88079,68 +97353,54 @@ export type OutputKlingV4ImageToVideo = {
   video: File1Df84C27
 }
 
-export type KlingV4Shot9783765D = {
-  /**
-   * @description Shot duration in seconds.
-   * @minimum 1
-   * @maximum 30
-   * @default 5
-   * @type integer | undefined
-   */
-  duration?: number
-  /**
-   * @description The prompt for this shot.
-   * @minLength 1
-   * @maxLength 512
-   * @type string
-   */
-  prompt: string
-}
-
 export type KlingV4Element = {
   /**
-   * @description The frontal image of the element (main view).
+   * @description A video of the element, used instead of images (3-8s).
    */
-  frontal_image_url?: string | null
+  video_url?: string | null
   /**
    * @description Voice bound to this element. Create one with https://fal.ai/models/fal-ai/kling-video/create-voice
    */
   voice_id?: string | null
   /**
+   * @description The frontal image of the element (main view).
+   */
+  frontal_image_url?: string | null
+  /**
    * @description Additional views of the element from different angles (1-3).
    */
   reference_image_urls?: string[] | null
-  /**
-   * @description A video of the element, used instead of images (3-8s).
-   */
-  video_url?: string | null
 }
-
-export const inputKlingV4ReferenceToVideoResolutionEnum = {
-  '720p': '720p',
-  '1080p': '1080p',
-} as const
-
-export type InputKlingV4ReferenceToVideoResolutionEnumKey =
-  (typeof inputKlingV4ReferenceToVideoResolutionEnum)[keyof typeof inputKlingV4ReferenceToVideoResolutionEnum]
 
 export const inputKlingV4ReferenceToVideoAspectRatioEnum = {
   auto: 'auto',
   '16:9': '16:9',
   '9:16': '9:16',
   '1:1': '1:1',
+  '4:3': '4:3',
+  '3:4': '3:4',
   '21:9': '21:9',
 } as const
 
 export type InputKlingV4ReferenceToVideoAspectRatioEnumKey =
   (typeof inputKlingV4ReferenceToVideoAspectRatioEnum)[keyof typeof inputKlingV4ReferenceToVideoAspectRatioEnum]
 
+export const inputKlingV4ReferenceToVideoResolutionEnum = {
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type InputKlingV4ReferenceToVideoResolutionEnumKey =
+  (typeof inputKlingV4ReferenceToVideoResolutionEnum)[keyof typeof inputKlingV4ReferenceToVideoResolutionEnum]
+
 export type InputKlingV4ReferenceToVideo = {
   /**
-   * @description Text prompt. Reference inputs as @Image1, @Video1, @Element1, etc. Either prompt or multi_prompt must be provided.
-   * @example @Element1 and @Element2 are having dinner at the table in @Image1
+   * @description Aspect ratio of the generated video. 'auto' adapts it to the references.
+   * @default '16:9'
+   * @type string | undefined
    */
-  prompt?: string | null
+  aspect_ratio?: InputKlingV4ReferenceToVideoAspectRatioEnumKey
   /**
    * @description Video duration in seconds (3-30).
    * @minimum 3
@@ -88150,14 +97410,25 @@ export type InputKlingV4ReferenceToVideo = {
    */
   duration?: number
   /**
+   * @description Text prompt. Reference inputs as @Image1, @Video1, @Element1, etc. Either prompt or multi_prompt must be provided.
+   * @example @Element1 and @Element2 are having dinner at the table in @Image1
+   */
+  prompt?: string | null
+  /**
    * @description Optional image to use as the last frame. Counts toward the image reference limit.
    */
   end_image_url?: string | null
   /**
-   * @description Optional ordered keyframes between the first and last frames (max 8). Count toward the image reference limit.
+   * @description Whether to output 10-bit HDR instead of SDR. Supported at 1080p and 4k only, and billed on top of the base rate.
+   * @default false
+   * @type boolean | undefined
+   */
+  hdr?: boolean
+  /**
+   * @description Characters/objects, referenced as @Element1, @Element2, ... (max 7). Up to 3 elements may carry a voice_id and up to 3 may be video elements.
    * @example null
    */
-  middle_image_urls?: string[] | null
+  elements?: KlingV4Element[] | null
   /**
    * @description Output resolution.
    * @default '1080p'
@@ -88170,35 +97441,35 @@ export type InputKlingV4ReferenceToVideo = {
    */
   video_urls?: string[] | null
   /**
-   * @description Reference images, referenced as @Image1, @Image2, ... (max 10).
-   * @example null
-   */
-  image_urls?: string[] | null
-  /**
-   * @description Aspect ratio of the generated video. 'auto' adapts it to the references.
-   * @default '16:9'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputKlingV4ReferenceToVideoAspectRatioEnumKey
-  /**
-   * @description Per-shot prompts for multi-shot generation. The video duration is the sum of the shot durations.
-   * @example null
-   */
-  multi_prompt?: KlingV4Shot9783765D[] | null
-  /**
-   * @description Optional image to use as the first frame. Counts toward the image reference limit.
-   */
-  start_image_url?: string | null
-  /**
    * @description Voices referenced in the prompt as @Voice1, @Voice2, ... (max 3, including voices bound to elements). Create one with https://fal.ai/models/fal-ai/kling-video/create-voice
    * @example null
    */
   voice_ids?: string[] | null
   /**
-   * @description Characters/objects, referenced as @Element1, @Element2, ... (max 7). Up to 3 elements may carry a voice_id and up to 3 may be video elements.
+   * @description Optional ordered keyframes between the first and last frames (max 8). Count toward the image reference limit.
    * @example null
    */
-  elements?: KlingV4Element[] | null
+  middle_image_urls?: string[] | null
+  /**
+   * @description Reference images, referenced as @Image1, @Image2, ... (max 10).
+   * @example null
+   */
+  image_urls?: string[] | null
+  /**
+   * @description Per-shot prompts for multi-shot generation. The video duration is the sum of the shot durations.
+   * @example null
+   */
+  multi_prompt?: KlingV4Shot[] | null
+  /**
+   * @description Optional image to use as the first frame. Counts toward the image reference limit.
+   */
+  start_image_url?: string | null
+  /**
+   * @description Keep the original audio of the first reference video (@Video1) instead of generating new audio. Cannot be combined with voices.
+   * @default false
+   * @type boolean | undefined
+   */
+  keep_audio?: boolean
 }
 
 export type File8B2Aa5Af = {
@@ -88233,59 +97504,34 @@ export type OutputKlingV4ReferenceToVideo = {
   video: File8B2Aa5Af
 }
 
-export type KlingV4Shot9Ddf8Afa = {
-  /**
-   * @description The prompt for this shot.
-   * @minLength 1
-   * @maxLength 512
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description Shot duration in seconds.
-   * @minimum 1
-   * @maximum 30
-   * @default 5
-   * @type integer | undefined
-   */
-  duration?: number
-}
-
-export const inputKlingV4TextToVideoResolutionEnum = {
-  '720p': '720p',
-  '1080p': '1080p',
-} as const
-
-export type InputKlingV4TextToVideoResolutionEnumKey =
-  (typeof inputKlingV4TextToVideoResolutionEnum)[keyof typeof inputKlingV4TextToVideoResolutionEnum]
-
 export const inputKlingV4TextToVideoAspectRatioEnum = {
   '16:9': '16:9',
   '9:16': '9:16',
   '1:1': '1:1',
+  '4:3': '4:3',
+  '3:4': '3:4',
   '21:9': '21:9',
 } as const
 
 export type InputKlingV4TextToVideoAspectRatioEnumKey =
   (typeof inputKlingV4TextToVideoAspectRatioEnum)[keyof typeof inputKlingV4TextToVideoAspectRatioEnum]
 
+export const inputKlingV4TextToVideoResolutionEnum = {
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type InputKlingV4TextToVideoResolutionEnumKey =
+  (typeof inputKlingV4TextToVideoResolutionEnum)[keyof typeof inputKlingV4TextToVideoResolutionEnum]
+
 export type InputKlingV4TextToVideo = {
   /**
-   * @description Output resolution.
-   * @default '1080p'
+   * @description Aspect ratio of the generated video.
+   * @default '16:9'
    * @type string | undefined
    */
-  resolution?: InputKlingV4TextToVideoResolutionEnumKey
-  /**
-   * @description Per-shot prompts for multi-shot generation. The video duration is the sum of the shot durations.
-   * @example null
-   */
-  multi_prompt?: KlingV4Shot9Ddf8Afa[] | null
-  /**
-   * @description Text prompt. Either prompt or multi_prompt must be provided.
-   * @example A detective in a black trench coat stands on a rooftop in the rain, looking through a telescope at the street below.
-   */
-  prompt?: string | null
+  aspect_ratio?: InputKlingV4TextToVideoAspectRatioEnumKey
   /**
    * @description Video duration in seconds (3-30).
    * @minimum 3
@@ -88295,11 +97541,27 @@ export type InputKlingV4TextToVideo = {
    */
   duration?: number
   /**
-   * @description Aspect ratio of the generated video.
-   * @default '16:9'
+   * @description Whether to output 10-bit HDR instead of SDR. Supported at 1080p and 4k only, and billed on top of the base rate.
+   * @default false
+   * @type boolean | undefined
+   */
+  hdr?: boolean
+  /**
+   * @description Per-shot prompts for multi-shot generation. The video duration is the sum of the shot durations.
+   * @example null
+   */
+  multi_prompt?: KlingV4Shot[] | null
+  /**
+   * @description Text prompt. Either prompt or multi_prompt must be provided.
+   * @example A detective in a black trench coat stands on a rooftop in the rain, looking through a telescope at the street below.
+   */
+  prompt?: string | null
+  /**
+   * @description Output resolution.
+   * @default '1080p'
    * @type string | undefined
    */
-  aspect_ratio?: InputKlingV4TextToVideoAspectRatioEnumKey
+  resolution?: InputKlingV4TextToVideoResolutionEnumKey
 }
 
 export type File41A70893 = {
@@ -88334,30 +97596,13 @@ export type OutputKlingV4TextToVideo = {
   video: File41A70893
 }
 
-export type KlingV4Element9Aeef248 = {
-  /**
-   * @description The frontal image of the element (main view).
-   */
-  frontal_image_url?: string | null
-  /**
-   * @description Voice bound to this element. Create one with https://fal.ai/models/fal-ai/kling-video/create-voice
-   */
-  voice_id?: string | null
-  /**
-   * @description Additional views of the element from different angles (1-3).
-   */
-  reference_image_urls?: string[] | null
-  /**
-   * @description A video of the element, used instead of images (3-8s).
-   */
-  video_url?: string | null
-}
-
 export const inputKlingV4VideoToVideoEditAspectRatio = {
   auto: 'auto',
   '16:9': '16:9',
   '9:16': '9:16',
   '1:1': '1:1',
+  '4:3': '4:3',
+  '3:4': '3:4',
   '21:9': '21:9',
 } as const
 
@@ -88367,6 +97612,7 @@ export type InputKlingV4VideoToVideoEditAspectRatioKey =
 export const inputKlingV4VideoToVideoEditResolutionEnum = {
   '720p': '720p',
   '1080p': '1080p',
+  '4k': '4k',
 } as const
 
 export type InputKlingV4VideoToVideoEditResolutionEnumKey =
@@ -88374,14 +97620,53 @@ export type InputKlingV4VideoToVideoEditResolutionEnumKey =
 
 export type InputKlingV4VideoToVideoEdit = {
   /**
-   * @description Reference images, referenced as @Image1, @Image2, ...
+   * @description Aspect ratio of the edited video. 'auto' adapts it to the inputs. Omit to follow the source video.
    * @example null
    */
-  image_urls?: string[] | null
+  aspect_ratio?: InputKlingV4VideoToVideoEditAspectRatioKey | null
+  /**
+   * @description Output duration in seconds (3-30). Defaults to the source video's length.
+   * @example null
+   */
+  duration?: number | null
+  /**
+   * @description Edit instruction. Reference the source video as @Video1.
+   * @maxLength 26000
+   * @example Change the background to a tropical island at sunset.
+   * @type string
+   */
+  prompt: string
   /**
    * @description Optional image to use as the last frame. Counts toward the image reference limit.
    */
   end_image_url?: string | null
+  /**
+   * @description Whether to output 10-bit HDR instead of SDR. Supported at 1080p and 4k only, and billed on top of the base rate.
+   * @default false
+   * @type boolean | undefined
+   */
+  hdr?: boolean
+  /**
+   * @description Output resolution.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputKlingV4VideoToVideoEditResolutionEnumKey
+  /**
+   * @description Characters/objects, referenced as @Element1, @Element2, ... (max 7). Up to 3 elements may carry a voice_id and up to 3 may be video elements.
+   * @example null
+   */
+  elements?: KlingV4Element[] | null
+  /**
+   * @description Reference videos, referenced as @Video2, @Video3, ... (max 4). The source, reference and element videos must total at most 30s.
+   * @example null
+   */
+  video_urls?: string[] | null
+  /**
+   * @description Voices referenced in the prompt as @Voice1, @Voice2, ... (max 3, including voices bound to elements). Create one with https://fal.ai/models/fal-ai/kling-video/create-voice
+   * @example null
+   */
+  voice_ids?: string[] | null
   /**
    * @description The video to edit (3-30s), referenced as @Video1.
    *
@@ -88390,43 +97675,10 @@ export type InputKlingV4VideoToVideoEdit = {
    */
   video_url: string
   /**
-   * @description Aspect ratio of the edited video. 'auto' adapts it to the inputs. Omit to follow the source video.
+   * @description Reference images, referenced as @Image1, @Image2, ...
    * @example null
    */
-  aspect_ratio?: InputKlingV4VideoToVideoEditAspectRatioKey | null
-  /**
-   * @description Output resolution.
-   * @default '1080p'
-   * @type string | undefined
-   */
-  resolution?: InputKlingV4VideoToVideoEditResolutionEnumKey
-  /**
-   * @description Reference videos, referenced as @Video2, @Video3, ... (max 4). The source, reference and element videos must total at most 30s.
-   * @example null
-   */
-  video_urls?: string[] | null
-  /**
-   * @description Characters/objects, referenced as @Element1, @Element2, ... (max 7). Up to 3 elements may carry a voice_id and up to 3 may be video elements.
-   * @example null
-   */
-  elements?: KlingV4Element9Aeef248[] | null
-  /**
-   * @description Output duration in seconds (3-30). Defaults to the source video's length.
-   * @example null
-   */
-  duration?: number | null
-  /**
-   * @description Voices referenced in the prompt as @Voice1, @Voice2, ... (max 3, including voices bound to elements). Create one with https://fal.ai/models/fal-ai/kling-video/create-voice
-   * @example null
-   */
-  voice_ids?: string[] | null
-  /**
-   * @description Edit instruction. Reference the source video as @Video1.
-   * @maxLength 26000
-   * @example Change the background to a tropical island at sunset.
-   * @type string
-   */
-  prompt: string
+  image_urls?: string[] | null
   /**
    * @description Optional ordered keyframes between the first and last frames (max 8). Count toward the image reference limit.
    * @example null
@@ -88436,6 +97688,12 @@ export type InputKlingV4VideoToVideoEdit = {
    * @description Optional image to use as the first frame. Counts toward the image reference limit.
    */
   start_image_url?: string | null
+  /**
+   * @description Keep the original audio of the source video instead of generating new audio. Cannot be combined with voices.
+   * @default false
+   * @type boolean | undefined
+   */
+  keep_audio?: boolean
 }
 
 export type File5Bf8Edc0 = {
@@ -88470,17 +97728,35 @@ export type OutputKlingV4VideoToVideoEdit = {
   video: File5Bf8Edc0
 }
 
-export type InputLightricksLtx25AlphaGen = {
+export type LTX25AlphaGenKeyframe = {
   /**
-   * @description URL of the source video, at most 200 MB and 3072 frames. Long side must not exceed 3840 pixels, short side 2160 pixels, and the ratio of long to short side must not exceed 32:9.
+   * @description URL of a rough mask selecting the subject on this frame (white to keep, black to exclude). Converted to an 8-bit RGB PNG with no alpha channel, at most 15 MB, matching the video's aspect ratio within 1%.
    * @type string
    */
-  video_url: string
+  mask_url: string
+  /**
+   * @description Seconds from the start of the source video. Rounded to the nearest source frame.
+   * @minimum 0
+   * @type number
+   */
+  time: number
+}
+
+export type InputLightricksLtx25AlphaGen = {
   /**
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description URL of the source video. Short side must be 480–2160 pixels, long side at most 3840 pixels, and long-to-short-side ratio at most 32:9. Maximum frames depend on short side: 3072 up to 1080p, 2800 up to 1440p, and 720 above 1440p (4K).
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Optional rough masks (up to 5) selecting which subject to isolate in the matte. Each mask must map to a different source frame. Omit for automatic main-subject selection.
+   */
+  keyframes?: LTX25AlphaGenKeyframe[] | null
 }
 
 export type FileB14200A0 = {
@@ -88701,6 +97977,51 @@ export type OutputLightricksLtx25AudioToVideoPro = {
    * @type object
    */
   video: VideoFile398Ee039
+}
+
+export type InputLightricksLtx25Compositing = {
+  /**
+   * @description URL of the rough composite video, at most 100 MB and 20 seconds, with a constant 20-60 fps. Long side 448-3840 pixels, short side 256-2176 pixels. Frame caps depend on frame size: 1689 at 720p, 761 at 1080p, 417 at 1440p, and 185 at 2160p.
+   * @example https://storage.googleapis.com/falserverless/example_outputs/ltxv-2-t2v-output.mp4
+   * @type string
+   */
+  video_url: string
+  /**
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export type File2Fc04C87 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+}
+
+export type OutputLightricksLtx25Compositing = {
+  /**
+   * @description Processed video.
+   * @type object
+   */
+  video: File2Fc04C87
 }
 
 export const inputLightricksLtx25HdrOutputColorspaceEnum = {
@@ -89090,6 +98411,91 @@ export type OutputLightricksLtx25ImageToVideoPro = {
   video: VideoFileD98Ba38C
 }
 
+export type LTX25LayoutToRenderKeyframe = {
+  /**
+   * @description Seconds from the start of the source video. Rounded to the nearest source frame.
+   * @minimum 0
+   * @type number
+   */
+  time: number
+  /**
+   * @description URL of a still guiding the render at this timestamp. Its aspect ratio must be within 1% of the source video's, and it must be at most 15 MB once converted to PNG.
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description How strongly this still guides the render at its frame.
+   * @minimum 0
+   * @maximum 1
+   * @default 1
+   * @type number | undefined
+   */
+  strength?: number
+}
+
+export type InputLightricksLtx25LayoutToRender = {
+  /**
+   * @description URL of the 3D layout video (such as a clay render or viewport playblast). Constant 20–60 fps, up to 385 frames, long side at most 1920 pixels, short side at least 512 pixels.
+   * @example https://v3b.fal.media/files/b/0ab48a41/R8I9Xhsvk-BE19iIFIhRf_ltx-2-5-shot-edit-source.mp4
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Describe the intended render, including the action and any important visual details.
+   * @minLength 1
+   * @maxLength 5000
+   * @example Render the 3D scene in realistic cinematic lighting matching the reference look, with detailed materials and natural shadows.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description URL of the look reference image guiding lighting, materials, and visual style throughout the shot. Center-cropped and scaled to the video's dimensions; at most 15 MB once converted to PNG.
+   * @example https://v3b.fal.media/files/b/0ab48a42/pGrHvfOmJRTpzwO2uG0BF_ltx-2-5-shot-edit-keyframe-red-vest.png
+   * @type string
+   */
+  reference_image_url: string
+  /**
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Optional stills (up to 3) guiding the render at specific moments in the source video. Each must map to a different source frame.
+   */
+  keyframes?: LTX25LayoutToRenderKeyframe[] | null
+}
+
+export type File5105A464 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputLightricksLtx25LayoutToRender = {
+  /**
+   * @description Processed video.
+   * @type object
+   */
+  video: File5105A464
+}
+
 export const LTX25ReframeAnchorAnchorEnum = {
   center: 'center',
   top: 'top',
@@ -89237,6 +98643,87 @@ export type OutputLightricksLtx25Reframe = {
    * @type object
    */
   video: VideoFile50F8Be85
+}
+
+export type LTX25ShotEditKeyframe = {
+  /**
+   * @description Seconds from the start of the source video. Rounded to the nearest source frame.
+   * @minimum 0
+   * @type number
+   */
+  time: number
+  /**
+   * @description URL of an edited still of the source video. Its aspect ratio must be within 1% of the source video's, and it must be at most 15 MB once converted to PNG.
+   * @type string
+   */
+  image_url: string
+}
+
+export type InputLightricksLtx25ShotEdit = {
+  /**
+   * @description Up to 10 edited stills with their times in the source video. Each must map to a different source frame.
+   * @example [{"time":0,"image_url":"https://v3b.fal.media/files/b/0ab48a42/pGrHvfOmJRTpzwO2uG0BF_ltx-2-5-shot-edit-keyframe-red-vest.png"}]
+   * @type array
+   */
+  keyframes: LTX25ShotEditKeyframe[]
+  /**
+   * @description How strongly the edit is applied.
+   * @minimum 0.5
+   * @maximum 1.5
+   * @default 1
+   * @type number | undefined
+   */
+  effect_strength?: number
+  /**
+   * @description URL of the source clip, at most 200 MB and 241 frames, with a constant 20-30 fps. Long side at most 1920 pixels, short side at most 1080 pixels.
+   * @example https://v3b.fal.media/files/b/0ab48a41/R8I9Xhsvk-BE19iIFIhRf_ltx-2-5-shot-edit-source.mp4
+   * @type string
+   */
+  video_url: string
+  /**
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description The visual change shown in the edited keyframes.
+   * @minLength 1
+   * @maxLength 5000
+   * @example Change the vest from brown leather to bright crimson red.
+   * @type string
+   */
+  prompt: string
+}
+
+export type FileF867F6B0 = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+}
+
+export type OutputLightricksLtx25ShotEdit = {
+  /**
+   * @description Processed video.
+   * @type object
+   */
+  video: FileF867F6B0
 }
 
 export const inputLightricksLtx25TextToVideoFastFpsEnum = {
@@ -90233,6 +99720,421 @@ export type OutputLumaAgentRayV32VideoToVideo = {
   exr_file?: File3823D839 | null
 }
 
+export const inputMetaMuseVideo2ContinueVideoAspectRatio = {
+  '16:9': '16:9',
+  '9:16': '9:16',
+  '1:1': '1:1',
+  '4:3': '4:3',
+  '3:4': '3:4',
+  '21:9': '21:9',
+} as const
+
+export type InputMetaMuseVideo2ContinueVideoAspectRatioKey =
+  (typeof inputMetaMuseVideo2ContinueVideoAspectRatio)[keyof typeof inputMetaMuseVideo2ContinueVideoAspectRatio]
+
+export type InputMetaMuseVideo2ContinueVideo = {
+  /**
+   * @description Video duration in seconds.
+   * @minimum 4
+   * @maximum 30
+   * @default 5
+   * @type integer | undefined
+   */
+  duration?: number
+  /**
+   * @description Aspect ratio of the generated video. If omitted, the supported ratio closest to the input video is used.
+   */
+  aspect_ratio?: InputMetaMuseVideo2ContinueVideoAspectRatioKey | null
+  /**
+   * @description Up to 5 voice or music clips, named @Audio1, @Audio2, ... in the prompt. Converted to WAV; only the first 30 seconds of each are used.
+   * @type array | undefined
+   */
+  reference_audio_urls?: string[]
+  /**
+   * @description Only what happens next; the new clip picks up from the last frame of the video. Say "Hard cut to" and a new place for a clean break. Refer to inputs as @Image1, @Image2, ... (reference_image_urls), @Video1, ... (video_urls) and @Audio1, ... (reference_audio_urls), in the order you send them. Put dialogue in quotes with the speaker.
+   * @minLength 1
+   * @maxLength 32000
+   * @example The red panda climbs down the branch and sniffs a falling leaf.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The clip to continue, at least 4 seconds long. Only its last 30 seconds are sent. The output contains only the new clip.
+   * @example https://storage.googleapis.com/falserverless/example_inputs/flux-3-red-panda.mp4
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Up to 20 reference images (characters, products, places, first frames), named @Image1, @Image2, ... in the prompt.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/dog.png","https://storage.googleapis.com/falserverless/example_inputs/kontext_example_input.webp"]
+   * @type array | undefined
+   */
+  reference_image_urls?: string[]
+  /**
+   * @description Resolution of the generated video.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: '720p'
+}
+
+export type FileCe882Dfe = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+}
+
+export type OutputMetaMuseVideo2ContinueVideo = {
+  /**
+   * @description The generated video.
+   * @type object
+   */
+  video: FileCe882Dfe
+}
+
+export const inputMetaMuseVideo2ImageToVideoAspectRatio = {
+  '16:9': '16:9',
+  '9:16': '9:16',
+  '1:1': '1:1',
+  '4:3': '4:3',
+  '3:4': '3:4',
+  '21:9': '21:9',
+} as const
+
+export type InputMetaMuseVideo2ImageToVideoAspectRatioKey =
+  (typeof inputMetaMuseVideo2ImageToVideoAspectRatio)[keyof typeof inputMetaMuseVideo2ImageToVideoAspectRatio]
+
+export type InputMetaMuseVideo2ImageToVideo = {
+  /**
+   * @description Aspect ratio of the generated video. If omitted, the supported ratio closest to the input image is used.
+   */
+  aspect_ratio?: InputMetaMuseVideo2ImageToVideoAspectRatioKey | null
+  /**
+   * @description Text prompt describing the motion.
+   * @minLength 1
+   * @maxLength 31964
+   * @example The person in the painting slowly turns their head and smiles
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Image used as the first frame of the video.
+   * @example https://storage.googleapis.com/falserverless/example_inputs/kontext_example_input.webp
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Video duration in seconds.
+   * @minimum 4
+   * @maximum 30
+   * @default 5
+   * @type integer | undefined
+   */
+  duration?: number
+  /**
+   * @description Resolution of the generated video.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: '720p'
+}
+
+export type FileFe7Dbca6 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+}
+
+export type OutputMetaMuseVideo2ImageToVideo = {
+  /**
+   * @description The generated video.
+   * @type object
+   */
+  video: FileFe7Dbca6
+}
+
+export const inputMetaMuseVideo2ReferenceToVideoAspectRatioEnum = {
+  '16:9': '16:9',
+  '9:16': '9:16',
+  '1:1': '1:1',
+  '4:3': '4:3',
+  '3:4': '3:4',
+  '21:9': '21:9',
+} as const
+
+export type InputMetaMuseVideo2ReferenceToVideoAspectRatioEnumKey =
+  (typeof inputMetaMuseVideo2ReferenceToVideoAspectRatioEnum)[keyof typeof inputMetaMuseVideo2ReferenceToVideoAspectRatioEnum]
+
+export type InputMetaMuseVideo2ReferenceToVideo = {
+  /**
+   * @description Up to 20 reference images (characters, products, places, first frames), named @Image1, @Image2, ... in the prompt.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/dog.png","https://storage.googleapis.com/falserverless/example_inputs/kontext_example_input.webp"]
+   * @type array | undefined
+   */
+  reference_image_urls?: string[]
+  /**
+   * @description Aspect ratio of the generated video.
+   * @default '16:9'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputMetaMuseVideo2ReferenceToVideoAspectRatioEnumKey
+  /**
+   * @description Up to 5 voice or music clips, named @Audio1, @Audio2, ... in the prompt. Converted to WAV; only the first 30 seconds of each are used.
+   * @type array | undefined
+   */
+  reference_audio_urls?: string[]
+  /**
+   * @description What happens in the clip. Refer to inputs as @Image1, @Image2, ... (reference_image_urls), @Video1, ... (video_urls) and @Audio1, ... (reference_audio_urls), in the order you send them. Put dialogue in quotes with the speaker.
+   * @minLength 1
+   * @maxLength 32000
+   * @example The man from @Image1 walks into the café from @Image2 and orders a coffee: "Just black, please."
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Video duration in seconds.
+   * @minimum 4
+   * @maximum 30
+   * @default 5
+   * @type integer | undefined
+   */
+  duration?: number
+  /**
+   * @description Resolution of the generated video.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: '720p'
+}
+
+export type FileB1Fc9Fc6 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+}
+
+export type OutputMetaMuseVideo2ReferenceToVideo = {
+  /**
+   * @description The generated video.
+   * @type object
+   */
+  video: FileB1Fc9Fc6
+}
+
+export const inputMetaMuseVideo2TextToVideoAspectRatioEnum = {
+  '16:9': '16:9',
+  '9:16': '9:16',
+  '1:1': '1:1',
+  '4:3': '4:3',
+  '3:4': '3:4',
+  '21:9': '21:9',
+} as const
+
+export type InputMetaMuseVideo2TextToVideoAspectRatioEnumKey =
+  (typeof inputMetaMuseVideo2TextToVideoAspectRatioEnum)[keyof typeof inputMetaMuseVideo2TextToVideoAspectRatioEnum]
+
+export type InputMetaMuseVideo2TextToVideo = {
+  /**
+   * @description Aspect ratio of the generated video.
+   * @default '16:9'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputMetaMuseVideo2TextToVideoAspectRatioEnumKey
+  /**
+   * @description Text prompt describing the video to generate.
+   * @minLength 1
+   * @maxLength 32000
+   * @example A red apple rolls slowly across a sunlit wooden table, soft morning light
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Video duration in seconds.
+   * @minimum 4
+   * @maximum 30
+   * @default 5
+   * @type integer | undefined
+   */
+  duration?: number
+  /**
+   * @description Resolution of the generated video.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: '720p'
+}
+
+export type File4Ee86Bfc = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+}
+
+export type OutputMetaMuseVideo2TextToVideo = {
+  /**
+   * @description The generated video.
+   * @type object
+   */
+  video: File4Ee86Bfc
+}
+
+export const inputMetaMuseVideo2VideoToVideoAspectRatio = {
+  '16:9': '16:9',
+  '9:16': '9:16',
+  '1:1': '1:1',
+  '4:3': '4:3',
+  '3:4': '3:4',
+  '21:9': '21:9',
+} as const
+
+export type InputMetaMuseVideo2VideoToVideoAspectRatioKey =
+  (typeof inputMetaMuseVideo2VideoToVideoAspectRatio)[keyof typeof inputMetaMuseVideo2VideoToVideoAspectRatio]
+
+export type InputMetaMuseVideo2VideoToVideo = {
+  /**
+   * @description Up to 5 videos to edit or reference, named @Video1, @Video2, ... in the prompt. Each must be at least 4 seconds and all together at most 30 seconds. They are converted to the output size at 24 fps.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/flux-3-red-panda.mp4"]
+   * @type array
+   */
+  video_urls: string[]
+  /**
+   * @description Video duration in seconds.
+   * @minimum 4
+   * @maximum 30
+   * @default 5
+   * @type integer | undefined
+   */
+  duration?: number
+  /**
+   * @description Up to 5 voice or music clips, named @Audio1, @Audio2, ... in the prompt. Converted to WAV; only the first 30 seconds of each are used.
+   * @type array | undefined
+   */
+  reference_audio_urls?: string[]
+  /**
+   * @description What to change in @Video1: restyle it, add, remove or replace an object or character, add effects, or change the camera or motion. Whole-clip changes (time of day, weather, outfits) work best. Refer to inputs as @Image1, @Image2, ... (reference_image_urls), @Video1, ... (video_urls) and @Audio1, ... (reference_audio_urls), in the order you send them. Put dialogue in quotes with the speaker.
+   * @minLength 1
+   * @maxLength 32000
+   * @example Turn @Video1 into a snowy winter night, keeping the camera move.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Aspect ratio of the generated video. If omitted, the supported ratio closest to the first video is used.
+   */
+  aspect_ratio?: InputMetaMuseVideo2VideoToVideoAspectRatioKey | null
+  /**
+   * @description Up to 20 reference images (characters, products, places, first frames), named @Image1, @Image2, ... in the prompt.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/dog.png","https://storage.googleapis.com/falserverless/example_inputs/kontext_example_input.webp"]
+   * @type array | undefined
+   */
+  reference_image_urls?: string[]
+  /**
+   * @description Resolution of the generated video.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: '720p'
+}
+
+export type FileF7A5Ee38 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+}
+
+export type OutputMetaMuseVideo2VideoToVideo = {
+  /**
+   * @description The generated video.
+   * @type object
+   */
+  video: FileF7A5Ee38
+}
+
 export const inputMinimaxH3MaxTurboExtendVideoAspectRatioEnum = {
   auto: 'auto',
   '21:9': '21:9',
@@ -90386,6 +100288,15 @@ export type OutputMinimaxH3MaxTurboExtendVideo = {
   expanded_prompt?: string | null
 }
 
+export const inputMinimaxH3MaxTurboImageToVideoPromptExpansionModeEnum = {
+  disabled: 'disabled',
+  balanced: 'balanced',
+  quality: 'quality',
+} as const
+
+export type InputMinimaxH3MaxTurboImageToVideoPromptExpansionModeEnumKey =
+  (typeof inputMinimaxH3MaxTurboImageToVideoPromptExpansionModeEnum)[keyof typeof inputMinimaxH3MaxTurboImageToVideoPromptExpansionModeEnum]
+
 export const inputMinimaxH3MaxTurboImageToVideoResolutionEnum = {
   '480P': '480P',
   '768P': '768P',
@@ -90397,47 +100308,10 @@ export type InputMinimaxH3MaxTurboImageToVideoResolutionEnumKey =
 
 export type InputMinimaxH3MaxTurboImageToVideo = {
   /**
-   * @description Return the generated video as base64 instead of a CDN URL.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
-  /**
-   * @description Random seed. A random seed is selected when omitted.
-   */
-  seed?: number | null
-  /**
-   * @description If set to true, the safety checker will be enabled.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
-  /**
-   * @description Text prompt for video generation
-   * @minLength 1
-   * @maxLength 50000
-   * @example The camera slowly pulls back from the scene, revealing the full landscape as clouds drift overhead and light shifts across the terrain.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description Optional URL of an audio clip at least 2 seconds long (maximum 15 MB) to pin to the generated soundtrack. Longer clips are trimmed to the generated video's length, keeping the beginning. The original audio replaces the output soundtrack, padded with silence if shorter than the video, without changing playback speed. Exceptionally high sample rates may be resampled to 96 kHz. Accepts an HTTP(S) URL or a base64 data URI.
-   */
-  target_audio_url?: string | null
-  /**
    * @description Optional URL of the image to use as the first frame. When provided, the output canvas follows this image. If only end_image_url is provided, the canvas follows that last frame instead. If both images are omitted, the request is handled as text-to-video (16:9 by default).
    * @example https://storage.googleapis.com/falserverless/example_inputs/hailuo23/pro_i2v_in.jpg
    */
   image_url?: string | null
-  /**
-   * @description How much effort to spend rewriting the prompt before generation. 'disabled' skips prompt expansion. 'balanced' returns in about a second. 'quality' spends up to ~30s on a richer prompt.
-   * @default 'balanced'
-   * @example disabled
-   * @example balanced
-   * @example quality
-   * @type string
-   */
-  prompt_expansion_mode: string
   /**
    * @description Video length in seconds. The output can run up to about 0.7 s longer than requested. Use at least 2 s with target_audio_url.
    * @minimum 0.92
@@ -90447,15 +100321,55 @@ export type InputMinimaxH3MaxTurboImageToVideo = {
    */
   duration?: number
   /**
+   * @description Return the generated video as base64 instead of a CDN URL.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Optional URL of an audio clip at least 2 seconds long (maximum 15 MB) to pin to the generated soundtrack. Longer clips are trimmed to the generated video's length, keeping the beginning. The original audio replaces the output soundtrack, padded with silence if shorter than the video, without changing playback speed. Exceptionally high sample rates may be resampled to 96 kHz. Accepts an HTTP(S) URL or a base64 data URI.
+   */
+  target_audio_url?: string | null
+  /**
+   * @description Random seed. A random seed is selected when omitted.
+   */
+  seed?: number | null
+  /**
+   * @description Whether the video includes generated audio. When false, the video is returned without an audio track, at the same price.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description Optional URL of the image to use as the last frame. It may be provided alone for end-only keyframe generation; in that case the output canvas follows this image.
+   */
+  end_image_url?: string | null
+  /**
+   * @description If set to true, the safety checker will be enabled.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description How much effort to spend rewriting the prompt before generation. 'disabled' skips prompt expansion. 'balanced' returns in about a second. 'quality' spends up to ~30s on a richer prompt.
+   * @default 'balanced'
+   * @type string | undefined
+   */
+  prompt_expansion_mode?: InputMinimaxH3MaxTurboImageToVideoPromptExpansionModeEnumKey
+  /**
    * @description The native generation resolution, or 1080P latent refinement from a native 768P source.
    * @default '768P'
    * @type string | undefined
    */
   resolution?: InputMinimaxH3MaxTurboImageToVideoResolutionEnumKey
   /**
-   * @description Optional URL of the image to use as the last frame. It may be provided alone for end-only keyframe generation; in that case the output canvas follows this image.
+   * @description Text prompt for video generation
+   * @minLength 1
+   * @maxLength 50000
+   * @example The camera slowly pulls back from the scene, revealing the full landscape as clouds drift overhead and light shifts across the terrain.
+   * @type string
    */
-  end_image_url?: string | null
+  prompt: string
 }
 
 export type File16Adb9Ea = {
@@ -90514,17 +100428,26 @@ export type ReferenceConditionTypeEnumKey =
  */
 export type ReferenceCondition = {
   /**
+   * @description Reference modality. Cross-modality list order is semantic.
+   * @type string
+   */
+  type: ReferenceConditionTypeEnumKey
+  /**
    * @description URL of the reference media.
    * @minLength 1
    * @type string
    */
   url: string
-  /**
-   * @description Reference modality. Cross-modality list order is semantic.
-   * @type string
-   */
-  type: ReferenceConditionTypeEnumKey
 }
+
+export const inputMinimaxH3MaxTurboReferenceToVideoPromptExpansionModeEnum = {
+  disabled: 'disabled',
+  balanced: 'balanced',
+  quality: 'quality',
+} as const
+
+export type InputMinimaxH3MaxTurboReferenceToVideoPromptExpansionModeEnumKey =
+  (typeof inputMinimaxH3MaxTurboReferenceToVideoPromptExpansionModeEnum)[keyof typeof inputMinimaxH3MaxTurboReferenceToVideoPromptExpansionModeEnum]
 
 export const inputMinimaxH3MaxTurboReferenceToVideoAspectRatioEnum = {
   adaptive: 'adaptive',
@@ -90554,6 +100477,30 @@ export type InputMinimaxH3MaxTurboReferenceToVideoResolutionEnumKey =
  */
 export type InputMinimaxH3MaxTurboReferenceToVideo = {
   /**
+   * @description Whether the video includes generated audio. When false, the video is returned without an audio track, at the same price.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description Text prompt for video generation. Refer to reference assets by their modality and order in the reference lists: Image 1, Image 2, Video 1, Audio 1, and so on.
+   * @minLength 1
+   * @maxLength 50000
+   * @example Image 1 is the female protagonist. Image 2 is her small dog. Keep the woman and dog consistent with their respective reference images while they walk together through a sunlit garden.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Ordered reference list; cross-modality order is semantic and is preserved end-to-end. Do not combine with reference_*_urls.
+   * @type array | undefined
+   */
+  reference_conditions?: ReferenceCondition[]
+  /**
+   * @description URLs of motion/reference video clips (2-15 seconds each, combined duration at most 15 seconds), referenced in the prompt as Video 1, Video 2, and so on. Reference images, videos, and audio clips must add up to at most 12 files.
+   * @type array | undefined
+   */
+  reference_video_urls?: string[]
+  /**
    * @description Return the generated video as base64 instead of a CDN URL.
    * @default false
    * @type boolean | undefined
@@ -90563,48 +100510,6 @@ export type InputMinimaxH3MaxTurboReferenceToVideo = {
    * @description Random seed. A random seed is selected when omitted.
    */
   seed?: number | null
-  /**
-   * @description If set to true, the safety checker will be enabled.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
-  /**
-   * @description Optional URL of an audio clip at least 2 seconds long (maximum 15 MB) to pin to the generated soundtrack. Cannot be combined with reference audio. Longer clips are trimmed to the generated video's length, keeping the beginning; shorter clips are padded with silence. The clip is resampled to 32 kHz stereo and replaces the output soundtrack without changing playback speed. Accepts an HTTP(S) URL or a base64 data URI.
-   */
-  target_audio_url?: string | null
-  /**
-   * @description The aspect ratio of the generated video.
-   * @default 'adaptive'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputMinimaxH3MaxTurboReferenceToVideoAspectRatioEnumKey
-  /**
-   * @description The native generation resolution, or 1080P latent refinement from a native 768P source.
-   * @default '768P'
-   * @type string | undefined
-   */
-  resolution?: InputMinimaxH3MaxTurboReferenceToVideoResolutionEnumKey
-  /**
-   * @description How much effort to spend rewriting the prompt before generation. 'disabled' skips prompt expansion. 'balanced' returns in about a second. 'quality' spends up to ~30s on a richer prompt.
-   * @default 'balanced'
-   * @example disabled
-   * @example balanced
-   * @example quality
-   * @type string
-   */
-  prompt_expansion_mode: string
-  /**
-   * @description URLs of motion/reference video clips (2-15 seconds each, combined duration at most 15 seconds), referenced in the prompt as Video 1, Video 2, and so on. Reference images, videos, and audio clips must add up to at most 12 files.
-   * @type array | undefined
-   */
-  reference_video_urls?: string[]
-  /**
-   * @description URLs of subject/style reference images, referenced in the prompt as Image 1, Image 2, and so on. Reference images, videos, and audio clips must add up to at most 12 files.
-   * @example ["https://storage.googleapis.com/falserverless/example_inputs/hailuo23/pro_i2v_in.jpg"]
-   * @type array | undefined
-   */
-  reference_image_urls?: string[]
   /**
    * @description URLs of reference audio clips (2-15 seconds each, combined duration at most 15 seconds), referenced in the prompt as Audio 1, Audio 2, and so on. Images, videos, and audio can be provided individually or together. Reference images, videos, and audio clips must add up to at most 12 files.
    * @type array | undefined
@@ -90619,18 +100524,39 @@ export type InputMinimaxH3MaxTurboReferenceToVideo = {
    */
   duration?: number
   /**
-   * @description Ordered reference list; cross-modality order is semantic and is preserved end-to-end. Do not combine with reference_*_urls.
+   * @description If set to true, the safety checker will be enabled.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description URLs of subject/style reference images, referenced in the prompt as Image 1, Image 2, and so on. Reference images, videos, and audio clips must add up to at most 12 files.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/hailuo23/pro_i2v_in.jpg"]
    * @type array | undefined
    */
-  reference_conditions?: ReferenceCondition[]
+  reference_image_urls?: string[]
   /**
-   * @description Text prompt for video generation. Refer to reference assets by their modality and order in the reference lists: Image 1, Image 2, Video 1, Audio 1, and so on.
-   * @minLength 1
-   * @maxLength 50000
-   * @example Image 1 is the female protagonist. Image 2 is her small dog. Keep the woman and dog consistent with their respective reference images while they walk together through a sunlit garden.
-   * @type string
+   * @description How much effort to spend rewriting the prompt before generation. 'disabled' skips prompt expansion. 'balanced' returns in about a second. 'quality' spends up to ~30s on a richer prompt.
+   * @default 'balanced'
+   * @type string | undefined
    */
-  prompt: string
+  prompt_expansion_mode?: InputMinimaxH3MaxTurboReferenceToVideoPromptExpansionModeEnumKey
+  /**
+   * @description The aspect ratio of the generated video.
+   * @default 'adaptive'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputMinimaxH3MaxTurboReferenceToVideoAspectRatioEnumKey
+  /**
+   * @description The native generation resolution, or 1080P latent refinement from a native 768P source.
+   * @default '768P'
+   * @type string | undefined
+   */
+  resolution?: InputMinimaxH3MaxTurboReferenceToVideoResolutionEnumKey
+  /**
+   * @description Optional URL of an audio clip at least 2 seconds long (maximum 15 MB) to pin to the generated soundtrack. Cannot be combined with reference audio. Longer clips are trimmed to the generated video's length, keeping the beginning; shorter clips are padded with silence. The clip is resampled to 32 kHz stereo and replaces the output soundtrack without changing playback speed. Accepts an HTTP(S) URL or a base64 data URI.
+   */
+  target_audio_url?: string | null
 }
 
 export type File8F716254 = {
@@ -90683,6 +100609,24 @@ export type OutputMinimaxH3MaxTurboReferenceToVideo = {
   reference_tokens?: number | null
 }
 
+export const inputMinimaxH3MaxTurboTextToVideoResolutionEnum = {
+  '480P': '480P',
+  '768P': '768P',
+  '1080P': '1080P',
+} as const
+
+export type InputMinimaxH3MaxTurboTextToVideoResolutionEnumKey =
+  (typeof inputMinimaxH3MaxTurboTextToVideoResolutionEnum)[keyof typeof inputMinimaxH3MaxTurboTextToVideoResolutionEnum]
+
+export const inputMinimaxH3MaxTurboTextToVideoPromptExpansionModeEnum = {
+  disabled: 'disabled',
+  balanced: 'balanced',
+  quality: 'quality',
+} as const
+
+export type InputMinimaxH3MaxTurboTextToVideoPromptExpansionModeEnumKey =
+  (typeof inputMinimaxH3MaxTurboTextToVideoPromptExpansionModeEnum)[keyof typeof inputMinimaxH3MaxTurboTextToVideoPromptExpansionModeEnum]
+
 export const inputMinimaxH3MaxTurboTextToVideoAspectRatioEnum = {
   '21:9': '21:9',
   '16:9': '16:9',
@@ -90695,16 +100639,15 @@ export const inputMinimaxH3MaxTurboTextToVideoAspectRatioEnum = {
 export type InputMinimaxH3MaxTurboTextToVideoAspectRatioEnumKey =
   (typeof inputMinimaxH3MaxTurboTextToVideoAspectRatioEnum)[keyof typeof inputMinimaxH3MaxTurboTextToVideoAspectRatioEnum]
 
-export const inputMinimaxH3MaxTurboTextToVideoResolutionEnum = {
-  '480P': '480P',
-  '768P': '768P',
-  '1080P': '1080P',
-} as const
-
-export type InputMinimaxH3MaxTurboTextToVideoResolutionEnumKey =
-  (typeof inputMinimaxH3MaxTurboTextToVideoResolutionEnum)[keyof typeof inputMinimaxH3MaxTurboTextToVideoResolutionEnum]
-
 export type InputMinimaxH3MaxTurboTextToVideo = {
+  /**
+   * @description Video length in seconds. The output can run up to about 0.7 s longer than requested. Use at least 2 s with target_audio_url.
+   * @minimum 0.92
+   * @maximum 15
+   * @default 5
+   * @type number | undefined
+   */
+  duration?: number
   /**
    * @description Return the generated video as base64 instead of a CDN URL.
    * @default false
@@ -90712,25 +100655,25 @@ export type InputMinimaxH3MaxTurboTextToVideo = {
    */
   sync_mode?: boolean
   /**
+   * @description Optional URL of an audio clip at least 2 seconds long (maximum 15 MB) to pin to the generated soundtrack. Longer clips are trimmed to the generated video's length, keeping the beginning. The original audio replaces the output soundtrack, padded with silence if shorter than the video, without changing playback speed. Exceptionally high sample rates may be resampled to 96 kHz. Accepts an HTTP(S) URL or a base64 data URI.
+   */
+  target_audio_url?: string | null
+  /**
    * @description Random seed. A random seed is selected when omitted.
    */
   seed?: number | null
+  /**
+   * @description Whether the video includes generated audio. When false, the video is returned without an audio track, at the same price.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
   /**
    * @description If set to true, the safety checker will be enabled.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
-  /**
-   * @description The aspect ratio of the generated video.
-   * @default '16:9'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputMinimaxH3MaxTurboTextToVideoAspectRatioEnumKey
-  /**
-   * @description Optional URL of an audio clip at least 2 seconds long (maximum 15 MB) to pin to the generated soundtrack. Longer clips are trimmed to the generated video's length, keeping the beginning. The original audio replaces the output soundtrack, padded with silence if shorter than the video, without changing playback speed. Exceptionally high sample rates may be resampled to 96 kHz. Accepts an HTTP(S) URL or a base64 data URI.
-   */
-  target_audio_url?: string | null
   /**
    * @description The native generation resolution, or 1080P latent refinement from a native 768P source.
    * @default '768P'
@@ -90740,20 +100683,15 @@ export type InputMinimaxH3MaxTurboTextToVideo = {
   /**
    * @description How much effort to spend rewriting the prompt before generation. 'disabled' skips prompt expansion. 'balanced' returns in about a second. 'quality' spends up to ~30s on a richer prompt.
    * @default 'balanced'
-   * @example disabled
-   * @example balanced
-   * @example quality
-   * @type string
+   * @type string | undefined
    */
-  prompt_expansion_mode: string
+  prompt_expansion_mode?: InputMinimaxH3MaxTurboTextToVideoPromptExpansionModeEnumKey
   /**
-   * @description Video length in seconds. The output can run up to about 0.7 s longer than requested. Use at least 2 s with target_audio_url.
-   * @minimum 0.92
-   * @maximum 15
-   * @default 5
-   * @type number | undefined
+   * @description The aspect ratio of the generated video.
+   * @default '16:9'
+   * @type string | undefined
    */
-  duration?: number
+  aspect_ratio?: InputMinimaxH3MaxTurboTextToVideoAspectRatioEnumKey
   /**
    * @description Text prompt for video generation
    * @minLength 1
@@ -90894,13 +100832,6 @@ export type H3MaxCameraKeyframe = {
    */
   distance: number
   /**
-   * @description Normalized video time, from 0 at the start to 1 at the end.
-   * @minimum 0
-   * @maximum 1
-   * @type number
-   */
-  time: number
-  /**
    * @description Horizontal camera angle around the subject, in degrees.
    * @type number
    */
@@ -90912,6 +100843,13 @@ export type H3MaxCameraKeyframe = {
    * @type number
    */
   elevation: number
+  /**
+   * @description Normalized video time, from 0 at the start to 1 at the end.
+   * @minimum 0
+   * @maximum 1
+   * @type number
+   */
+  time: number
 }
 
 export const H3MaxCameraPosesConventionEnum = {
@@ -90928,15 +100866,15 @@ export type H3MaxCameraPosesConventionEnumKey =
  */
 export type H3MaxCameraPoses = {
   /**
-   * @description Camera axes of the matrices: blender (looks down -Z, Y up) or opencv (looks down +Z, Y down). The world frame does not matter.
-   * @type string
-   */
-  convention: H3MaxCameraPosesConventionEnumKey
-  /**
    * @description One 4x4 row-major camera-to-world matrix per frame.
    * @type array
    */
   c2w: number[][][]
+  /**
+   * @description Camera axes of the matrices: blender (looks down -Z, Y up) or opencv (looks down +Z, Y down). The world frame does not matter.
+   * @type string
+   */
+  convention: H3MaxCameraPosesConventionEnumKey
 }
 
 export const inputMinimaxH3MaxCameraControlsResolutionEnum = {
@@ -90967,55 +100905,38 @@ export const inputMinimaxH3MaxCameraControlsFreeCameraPreset = {
 export type InputMinimaxH3MaxCameraControlsFreeCameraPresetKey =
   (typeof inputMinimaxH3MaxCameraControlsFreeCameraPreset)[keyof typeof inputMinimaxH3MaxCameraControlsFreeCameraPreset]
 
+export const inputMinimaxH3MaxCameraControlsPromptExpansionModeEnum = {
+  disabled: 'disabled',
+  balanced: 'balanced',
+  quality: 'quality',
+} as const
+
+export type InputMinimaxH3MaxCameraControlsPromptExpansionModeEnumKey =
+  (typeof inputMinimaxH3MaxCameraControlsPromptExpansionModeEnum)[keyof typeof inputMinimaxH3MaxCameraControlsPromptExpansionModeEnum]
+
 /**
  * @description MiniMax H3 Multi-angle input with a fixed internal camera LoRA.
  * @type object
  */
 export type InputMinimaxH3MaxCameraControls = {
   /**
-   * @description URL of the image to use as the first frame.
-   * @minLength 1
-   * @example https://storage.googleapis.com/falserverless/example_inputs/hailuo23/pro_i2v_in.jpg
-   * @type string
+   * @description If set to true, the safety checker will be enabled.
+   * @default true
+   * @type boolean | undefined
    */
-  image_url: string
+  enable_safety_checker?: boolean
+  /**
+   * @description Ordered camera keyframes. The first pose is held before its time and the final pose is held for the remainder of the video. Signed full turns are preserved, with at most 32 turns of total azimuth travel.
+   * @example [{"distance":1,"azimuth":0,"elevation":0,"time":0},{"distance":0.2,"azimuth":45,"elevation":15,"time":0.3},{"distance":1,"azimuth":90,"elevation":-90,"time":0.8}]
+   * @type array | undefined
+   */
+  camera_trajectory?: H3MaxCameraKeyframe[]
   /**
    * @description The native generation resolution, or 1080P latent refinement from a native 768P source.
    * @default '480P'
    * @type string | undefined
    */
   resolution?: InputMinimaxH3MaxCameraControlsResolutionEnumKey
-  /**
-   * @description Ordered camera keyframes. The first pose is held before its time and the final pose is held for the remainder of the video. Signed full turns are preserved, with at most 32 turns of total azimuth travel.
-   * @example [{"distance":1,"time":0,"azimuth":0,"elevation":0},{"distance":0.2,"time":0.3,"azimuth":45,"elevation":15},{"distance":1,"time":0.8,"azimuth":90,"elevation":-90}]
-   * @type array | undefined
-   */
-  camera_trajectory?: H3MaxCameraKeyframe[]
-  /**
-   * @description Return the generated video as base64 instead of a CDN URL.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
-  /**
-   * @description A fixed free-camera move. Truck, pedestal, and dolly slide the camera; pan, tilt, and roll turn it in place. The path is not editable. When this is set, camera_trajectory is ignored. Each move is one training-scale step: one near-depth unit, 30 degrees of pan, or 20 degrees of tilt or roll.
-   */
-  free_camera_preset?: InputMinimaxH3MaxCameraControlsFreeCameraPresetKey | null
-  /**
-   * @description Multiplier on imported camera translations. One model unit is the depth of the nearest scene content in the first frame, so a Blender scene whose nearest object is 5 m away needs 0.2.
-   * @maximum 10000
-   * @default 1
-   * @type number | undefined
-   */
-  camera_poses_scale?: number
-  /**
-   * @description Random seed. A random seed is selected when omitted.
-   */
-  seed?: number | null
-  /**
-   * @description Your own camera path, one pose per frame, e.g. sampled from a Blender camera. Poses span the whole clip evenly; only motion relative to the first pose is used. The first pose should be the camera that took image_url. When set, camera_trajectory and free_camera_preset are ignored.
-   */
-  camera_poses?: H3MaxCameraPoses | null
   /**
    * @description Video length in seconds. The output can run up to about 0.7 s longer than requested.
    * @minimum 0.92
@@ -91025,6 +100946,13 @@ export type InputMinimaxH3MaxCameraControls = {
    */
   duration?: number
   /**
+   * @description Multiplier on imported camera translations. One model unit is the depth of the nearest scene content in the first frame, so a Blender scene whose nearest object is 5 m away needs 0.2.
+   * @maximum 10000
+   * @default 1
+   * @type number | undefined
+   */
+  camera_poses_scale?: number
+  /**
    * @description Text prompt for video generation. When omitted or blank, defaults to preserving the frozen reference scene while only the camera moves.
    * @maxLength 50000
    * @default 'The same elements in the reference are rigid. Preserve every element exactly. The entire scene is frozen. Only the camera moves. no scene motion only camera motion'
@@ -91033,20 +100961,36 @@ export type InputMinimaxH3MaxCameraControls = {
    */
   prompt?: string
   /**
-   * @description How much effort to spend rewriting the prompt before generation. 'disabled' skips prompt expansion. 'balanced' returns in about a second. 'quality' spends up to ~30s on a richer prompt.
-   * @default 'balanced'
-   * @example disabled
-   * @example balanced
-   * @example quality
-   * @type string
+   * @description Random seed. A random seed is selected when omitted.
    */
-  prompt_expansion_mode: string
+  seed?: number | null
   /**
-   * @description If set to true, the safety checker will be enabled.
-   * @default true
+   * @description Your own camera path, one pose per frame, e.g. sampled from a Blender camera. Poses span the whole clip evenly; only motion relative to the first pose is used. The first pose should be the camera that took image_url. When set, camera_trajectory and free_camera_preset are ignored.
+   */
+  camera_poses?: H3MaxCameraPoses | null
+  /**
+   * @description Return the generated video as base64 instead of a CDN URL.
+   * @default false
    * @type boolean | undefined
    */
-  enable_safety_checker?: boolean
+  sync_mode?: boolean
+  /**
+   * @description URL of the image to use as the first frame.
+   * @minLength 1
+   * @example https://storage.googleapis.com/falserverless/example_inputs/hailuo23/pro_i2v_in.jpg
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description A fixed free-camera move. Truck, pedestal, and dolly slide the camera; pan, tilt, and roll turn it in place. The path is not editable. When this is set, camera_trajectory is ignored. Each move is one training-scale step: one near-depth unit, 30 degrees of pan, or 20 degrees of tilt or roll.
+   */
+  free_camera_preset?: InputMinimaxH3MaxCameraControlsFreeCameraPresetKey | null
+  /**
+   * @description How much effort to spend rewriting the prompt before generation. 'disabled' skips prompt expansion. 'balanced' returns in about a second. 'quality' spends up to ~30s on a richer prompt.
+   * @default 'balanced'
+   * @type string | undefined
+   */
+  prompt_expansion_mode?: InputMinimaxH3MaxCameraControlsPromptExpansionModeEnumKey
 }
 
 export type File414B83B2 = {
@@ -91243,6 +101187,15 @@ export type OutputMinimaxH3MaxExtendVideo = {
   expanded_prompt?: string | null
 }
 
+export const inputMinimaxH3MaxImageToVideoPromptExpansionModeEnum = {
+  disabled: 'disabled',
+  balanced: 'balanced',
+  quality: 'quality',
+} as const
+
+export type InputMinimaxH3MaxImageToVideoPromptExpansionModeEnumKey =
+  (typeof inputMinimaxH3MaxImageToVideoPromptExpansionModeEnum)[keyof typeof inputMinimaxH3MaxImageToVideoPromptExpansionModeEnum]
+
 export const inputMinimaxH3MaxImageToVideoResolutionEnum = {
   '480P': '480P',
   '768P': '768P',
@@ -91254,47 +101207,10 @@ export type InputMinimaxH3MaxImageToVideoResolutionEnumKey =
 
 export type InputMinimaxH3MaxImageToVideo = {
   /**
-   * @description Return the generated video as base64 instead of a CDN URL.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
-  /**
-   * @description Random seed. A random seed is selected when omitted.
-   */
-  seed?: number | null
-  /**
-   * @description If set to true, the safety checker will be enabled.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
-  /**
-   * @description Text prompt for video generation
-   * @minLength 1
-   * @maxLength 50000
-   * @example The camera slowly pulls back from the scene, revealing the full landscape as clouds drift overhead and light shifts across the terrain.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description Optional URL of an audio clip at least 2 seconds long (maximum 15 MB) to pin to the generated soundtrack. Longer clips are trimmed to the generated video's length, keeping the beginning. The original audio replaces the output soundtrack, padded with silence if shorter than the video, without changing playback speed. Exceptionally high sample rates may be resampled to 96 kHz. Accepts an HTTP(S) URL or a base64 data URI.
-   */
-  target_audio_url?: string | null
-  /**
    * @description Optional URL of the image to use as the first frame. When provided, the output canvas follows this image. If only end_image_url is provided, the canvas follows that last frame instead. If both images are omitted, the request is handled as text-to-video (16:9 by default).
    * @example https://storage.googleapis.com/falserverless/example_inputs/hailuo23/pro_i2v_in.jpg
    */
   image_url?: string | null
-  /**
-   * @description How much effort to spend rewriting the prompt before generation. 'disabled' skips prompt expansion. 'balanced' returns in about a second. 'quality' spends up to ~30s on a richer prompt.
-   * @default 'balanced'
-   * @example disabled
-   * @example balanced
-   * @example quality
-   * @type string
-   */
-  prompt_expansion_mode: string
   /**
    * @description Video length in seconds. The output can run up to about 0.7 s longer than requested. Use at least 2 s with target_audio_url.
    * @minimum 0.92
@@ -91304,15 +101220,55 @@ export type InputMinimaxH3MaxImageToVideo = {
    */
   duration?: number
   /**
+   * @description Return the generated video as base64 instead of a CDN URL.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Optional URL of an audio clip at least 2 seconds long (maximum 15 MB) to pin to the generated soundtrack. Longer clips are trimmed to the generated video's length, keeping the beginning. The original audio replaces the output soundtrack, padded with silence if shorter than the video, without changing playback speed. Exceptionally high sample rates may be resampled to 96 kHz. Accepts an HTTP(S) URL or a base64 data URI.
+   */
+  target_audio_url?: string | null
+  /**
+   * @description Random seed. A random seed is selected when omitted.
+   */
+  seed?: number | null
+  /**
+   * @description Whether the video includes generated audio. When false, the video is returned without an audio track, at the same price.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description Optional URL of the image to use as the last frame. It may be provided alone for end-only keyframe generation; in that case the output canvas follows this image.
+   */
+  end_image_url?: string | null
+  /**
+   * @description If set to true, the safety checker will be enabled.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description How much effort to spend rewriting the prompt before generation. 'disabled' skips prompt expansion. 'balanced' returns in about a second. 'quality' spends up to ~30s on a richer prompt.
+   * @default 'balanced'
+   * @type string | undefined
+   */
+  prompt_expansion_mode?: InputMinimaxH3MaxImageToVideoPromptExpansionModeEnumKey
+  /**
    * @description The native generation resolution, or 1080P latent refinement from a native 768P source.
    * @default '768P'
    * @type string | undefined
    */
   resolution?: InputMinimaxH3MaxImageToVideoResolutionEnumKey
   /**
-   * @description Optional URL of the image to use as the last frame. It may be provided alone for end-only keyframe generation; in that case the output canvas follows this image.
+   * @description Text prompt for video generation
+   * @minLength 1
+   * @maxLength 50000
+   * @example The camera slowly pulls back from the scene, revealing the full landscape as clouds drift overhead and light shifts across the terrain.
+   * @type string
    */
-  end_image_url?: string | null
+  prompt: string
 }
 
 export type File8201C83F = {
@@ -91354,6 +101310,132 @@ export type OutputMinimaxH3MaxImageToVideo = {
    * @type object
    */
   video: File8201C83F
+}
+
+export const inputMinimaxH3MaxImageToVideoLoopPromptExpansionModeEnum = {
+  disabled: 'disabled',
+  balanced: 'balanced',
+  quality: 'quality',
+} as const
+
+export type InputMinimaxH3MaxImageToVideoLoopPromptExpansionModeEnumKey =
+  (typeof inputMinimaxH3MaxImageToVideoLoopPromptExpansionModeEnum)[keyof typeof inputMinimaxH3MaxImageToVideoLoopPromptExpansionModeEnum]
+
+export const inputMinimaxH3MaxImageToVideoLoopResolutionEnum = {
+  '480P': '480P',
+  '768P': '768P',
+  '1080P': '1080P',
+} as const
+
+export type InputMinimaxH3MaxImageToVideoLoopResolutionEnumKey =
+  (typeof inputMinimaxH3MaxImageToVideoLoopResolutionEnum)[keyof typeof inputMinimaxH3MaxImageToVideoLoopResolutionEnum]
+
+export const inputMinimaxH3MaxImageToVideoLoopDurationEnum = {
+  '2.125': 2.125,
+  '4.25': 4.25,
+  '6.375': 6.375,
+  '8.5': 8.5,
+  '10.625': 10.625,
+  '12.75': 12.75,
+} as const
+
+export type InputMinimaxH3MaxImageToVideoLoopDurationEnumKey =
+  (typeof inputMinimaxH3MaxImageToVideoLoopDurationEnum)[keyof typeof inputMinimaxH3MaxImageToVideoLoopDurationEnum]
+
+/**
+ * @description Public H3 Max seamless-loop image-to-video input.
+ * @type object
+ */
+export type InputMinimaxH3MaxImageToVideoLoop = {
+  /**
+   * @description How much effort to spend rewriting the prompt before generation. 'disabled' skips prompt expansion. 'balanced' returns in about a second. 'quality' spends up to ~30s on a richer prompt.
+   * @default 'balanced'
+   * @type string | undefined
+   */
+  prompt_expansion_mode?: InputMinimaxH3MaxImageToVideoLoopPromptExpansionModeEnumKey
+  /**
+   * @description The native generation resolution, or 1080P latent refinement from a native 768P loop.
+   * @default '768P'
+   * @type string | undefined
+   */
+  resolution?: InputMinimaxH3MaxImageToVideoLoopResolutionEnumKey
+  /**
+   * @description If set to true, the safety checker will be enabled.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description URL of the image to use as the loop's first frame; the loop returns to it and the output canvas follows it. Images that already show motion, such as motion blur, loop best.
+   * @example https://storage.googleapis.com/falserverless/example_inputs/catwalk.png
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Random seed. A random seed is selected when omitted.
+   */
+  seed?: number | null
+  /**
+   * @description Return the generated video as base64 instead of a CDN URL.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Text prompt describing the motion to loop. Continuing the motion the image already shows loops best.
+   * @minLength 1
+   * @maxLength 50000
+   * @example She keeps walking toward the camera down the runway at the same steady pace, tracking shot.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Loop length in seconds. The video plays seamlessly on repeat: its last frame flows straight back into its first.
+   * @default 8.5
+   * @type number | undefined
+   */
+  duration?: InputMinimaxH3MaxImageToVideoLoopDurationEnumKey
+}
+
+export type FileFf72D068 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+}
+
+export type OutputMinimaxH3MaxImageToVideoLoop = {
+  /**
+   * @description The generated video
+   * @type object
+   */
+  video: FileFf72D068
+  /**
+   * @description The prompt after expansion, as sent to the model. Null when prompt expansion was disabled, left the prompt unchanged, or was performed internally by MiniMax's hosted API.
+   */
+  expanded_prompt?: string | null
+  /**
+   * @description Timing breakdown in seconds. 'inference' is the DiT denoising time on the GPU backend. Null on routes that do not report backend timings.
+   */
+  timings?: {
+    [key: string]: number
+  } | null
 }
 
 export const inputMinimaxH3MaxInsertVideoResolutionEnum = {
@@ -91793,6 +101875,24 @@ export type OutputMinimaxH3MaxRecast = {
   seed: number
 }
 
+export const inputMinimaxH3MaxReferenceToVideoResolutionEnum = {
+  '480P': '480P',
+  '768P': '768P',
+  '1080P': '1080P',
+} as const
+
+export type InputMinimaxH3MaxReferenceToVideoResolutionEnumKey =
+  (typeof inputMinimaxH3MaxReferenceToVideoResolutionEnum)[keyof typeof inputMinimaxH3MaxReferenceToVideoResolutionEnum]
+
+export const inputMinimaxH3MaxReferenceToVideoPromptExpansionModeEnum = {
+  disabled: 'disabled',
+  balanced: 'balanced',
+  quality: 'quality',
+} as const
+
+export type InputMinimaxH3MaxReferenceToVideoPromptExpansionModeEnumKey =
+  (typeof inputMinimaxH3MaxReferenceToVideoPromptExpansionModeEnum)[keyof typeof inputMinimaxH3MaxReferenceToVideoPromptExpansionModeEnum]
+
 export const inputMinimaxH3MaxReferenceToVideoAspectRatioEnum = {
   adaptive: 'adaptive',
   '21:9': '21:9',
@@ -91806,52 +101906,16 @@ export const inputMinimaxH3MaxReferenceToVideoAspectRatioEnum = {
 export type InputMinimaxH3MaxReferenceToVideoAspectRatioEnumKey =
   (typeof inputMinimaxH3MaxReferenceToVideoAspectRatioEnum)[keyof typeof inputMinimaxH3MaxReferenceToVideoAspectRatioEnum]
 
-export const inputMinimaxH3MaxReferenceToVideoResolutionEnum = {
-  '480P': '480P',
-  '768P': '768P',
-  '1080P': '1080P',
-} as const
-
-export type InputMinimaxH3MaxReferenceToVideoResolutionEnumKey =
-  (typeof inputMinimaxH3MaxReferenceToVideoResolutionEnum)[keyof typeof inputMinimaxH3MaxReferenceToVideoResolutionEnum]
-
 export type InputMinimaxH3MaxReferenceToVideo = {
   /**
-   * @description If set to true, the safety checker will be enabled.
-   * @default true
-   * @type boolean | undefined
+   * @description Target time for the middle image, in seconds from the start. Rounded to the nearest frame at 24 fps; it must fall strictly between the first and last frames of the requested duration. Requires middle_image_url.
    */
-  enable_safety_checker?: boolean
+  middle_frame_time?: number | null
   /**
-   * @description Optional URL of an audio clip at least 2 seconds long (maximum 15 MB) to pin to the generated soundtrack. Cannot be combined with reference audio. Longer clips are trimmed to the generated video's length, keeping the beginning; shorter clips are padded with silence. The clip is resampled to 32 kHz stereo and replaces the output soundtrack without changing playback speed. Accepts an HTTP(S) URL or a base64 data URI.
-   */
-  target_audio_url?: string | null
-  /**
-   * @description The aspect ratio of the generated video.
-   * @default 'adaptive'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputMinimaxH3MaxReferenceToVideoAspectRatioEnumKey
-  /**
-   * @description The native generation resolution, or 1080P latent refinement from a native 768P source.
-   * @default '768P'
-   * @type string | undefined
-   */
-  resolution?: InputMinimaxH3MaxReferenceToVideoResolutionEnumKey
-  /**
-   * @description How much effort to spend rewriting the prompt before generation. 'disabled' skips prompt expansion. 'balanced' returns in about a second. 'quality' spends up to ~30s on a richer prompt.
-   * @default 'balanced'
-   * @example disabled
-   * @example balanced
-   * @example quality
-   * @type string
-   */
-  prompt_expansion_mode: string
-  /**
-   * @description URLs of reference audio clips (2-15 seconds each, combined duration at most 15 seconds), referenced in the prompt as Audio 1, Audio 2, and so on. Images, videos, and audio can be provided individually or together. Reference images, videos, and audio clips must add up to at most 12 files.
+   * @description Ordered reference list; cross-modality order is semantic and is preserved end-to-end. Do not combine with reference_*_urls.
    * @type array | undefined
    */
-  reference_audio_urls?: string[]
+  reference_conditions?: ReferenceCondition[]
   /**
    * @description Optional URL of the image to use as the first frame. The video opens exactly on this image while the references keep the subjects consistent; the output canvas follows this image.
    */
@@ -91865,35 +101929,56 @@ export type InputMinimaxH3MaxReferenceToVideo = {
    */
   prompt: string
   /**
-   * @description Return the generated video as base64 instead of a CDN URL.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
-  /**
-   * @description Optional image to guide the video at middle_frame_time. Requires start and end images and native 480P or 768P resolution.
-   */
-  middle_image_url?: string | null
-  /**
-   * @description Random seed. A random seed is selected when omitted.
-   */
-  seed?: number | null
-  /**
-   * @description Target time for the middle image, in seconds from the start. Rounded to the nearest frame at 24 fps; it must fall strictly between the first and last frames of the requested duration. Requires middle_image_url.
-   * @example 2.5
-   */
-  middle_frame_time?: number | null
-  /**
    * @description URLs of motion/reference video clips (2-15 seconds each, combined duration at most 15 seconds), referenced in the prompt as Video 1, Video 2, and so on. Reference images, videos, and audio clips must add up to at most 12 files.
    * @type array | undefined
    */
   reference_video_urls?: string[]
   /**
-   * @description URLs of subject/style reference images, referenced in the prompt as Image 1, Image 2, and so on. Reference images, videos, and audio clips must add up to at most 12 files.
-   * @example ["https://storage.googleapis.com/falserverless/example_inputs/hailuo23/pro_i2v_in.jpg"]
-   * @type array | undefined
+   * @description Random seed. A random seed is selected when omitted.
    */
-  reference_image_urls?: string[]
+  seed?: number | null
+  /**
+   * @description Whether the video includes generated audio. When false, the video is returned without an audio track, at the same price.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description The native generation resolution, or 1080P latent refinement from a native 768P source.
+   * @default '768P'
+   * @type string | undefined
+   */
+  resolution?: InputMinimaxH3MaxReferenceToVideoResolutionEnumKey
+  /**
+   * @description Optional URL of the image to use as the last frame. The video ends exactly on this image.
+   */
+  end_image_url?: string | null
+  /**
+   * @description How much effort to spend rewriting the prompt before generation. 'disabled' skips prompt expansion. 'balanced' returns in about a second. 'quality' spends up to ~30s on a richer prompt.
+   * @default 'balanced'
+   * @type string | undefined
+   */
+  prompt_expansion_mode?: InputMinimaxH3MaxReferenceToVideoPromptExpansionModeEnumKey
+  /**
+   * @description The aspect ratio of the generated video.
+   * @default 'adaptive'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputMinimaxH3MaxReferenceToVideoAspectRatioEnumKey
+  /**
+   * @description Optional image to guide the video at middle_frame_time. Requires start and end images and native 480P or 768P resolution.
+   */
+  middle_image_url?: string | null
+  /**
+   * @description Optional URL of an audio clip at least 2 seconds long (maximum 15 MB) to pin to the generated soundtrack. Cannot be combined with reference audio. Longer clips are trimmed to the generated video's length, keeping the beginning; shorter clips are padded with silence. The clip is resampled to 32 kHz stereo and replaces the output soundtrack without changing playback speed. Accepts an HTTP(S) URL or a base64 data URI.
+   */
+  target_audio_url?: string | null
+  /**
+   * @description Return the generated video as base64 instead of a CDN URL.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
   /**
    * @description Video length in seconds. The output can run up to about 0.7 s longer than requested. Use at least 2 s with target_audio_url.
    * @minimum 0.92
@@ -91903,14 +101988,22 @@ export type InputMinimaxH3MaxReferenceToVideo = {
    */
   duration?: number
   /**
-   * @description Ordered reference list; cross-modality order is semantic and is preserved end-to-end. Do not combine with reference_*_urls.
+   * @description URLs of reference audio clips (2-15 seconds each, combined duration at most 15 seconds), referenced in the prompt as Audio 1, Audio 2, and so on. Images, videos, and audio can be provided individually or together. Reference images, videos, and audio clips must add up to at most 12 files.
    * @type array | undefined
    */
-  reference_conditions?: ReferenceCondition[]
+  reference_audio_urls?: string[]
   /**
-   * @description Optional URL of the image to use as the last frame. The video ends exactly on this image.
+   * @description If set to true, the safety checker will be enabled.
+   * @default true
+   * @type boolean | undefined
    */
-  end_image_url?: string | null
+  enable_safety_checker?: boolean
+  /**
+   * @description URLs of subject/style reference images, referenced in the prompt as Image 1, Image 2, and so on. Reference images, videos, and audio clips must add up to at most 12 files.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/hailuo23/pro_i2v_in.jpg"]
+   * @type array | undefined
+   */
+  reference_image_urls?: string[]
 }
 
 export type File0Ccfabcd = {
@@ -92604,6 +102697,15 @@ export type OutputMinimaxH3MaxStylesVhs = {
   seed: number
 }
 
+export const inputMinimaxH3MaxTextToVideoResolutionEnum = {
+  '480P': '480P',
+  '768P': '768P',
+  '1080P': '1080P',
+} as const
+
+export type InputMinimaxH3MaxTextToVideoResolutionEnumKey =
+  (typeof inputMinimaxH3MaxTextToVideoResolutionEnum)[keyof typeof inputMinimaxH3MaxTextToVideoResolutionEnum]
+
 export const inputMinimaxH3MaxTextToVideoAspectRatioEnum = {
   '21:9': '21:9',
   '16:9': '16:9',
@@ -92616,20 +102718,19 @@ export const inputMinimaxH3MaxTextToVideoAspectRatioEnum = {
 export type InputMinimaxH3MaxTextToVideoAspectRatioEnumKey =
   (typeof inputMinimaxH3MaxTextToVideoAspectRatioEnum)[keyof typeof inputMinimaxH3MaxTextToVideoAspectRatioEnum]
 
-export const inputMinimaxH3MaxTextToVideoResolutionEnum = {
-  '480P': '480P',
-  '768P': '768P',
-  '1080P': '1080P',
-} as const
-
-export type InputMinimaxH3MaxTextToVideoResolutionEnumKey =
-  (typeof inputMinimaxH3MaxTextToVideoResolutionEnum)[keyof typeof inputMinimaxH3MaxTextToVideoResolutionEnum]
-
 /**
  * @description Public H3 Max input; Max Turbo keeps the shared Turbo input contract.
  * @type object
  */
 export type InputMinimaxH3MaxTextToVideo = {
+  /**
+   * @description Video length in seconds. The output can run up to about 0.7 s longer than requested. Use at least 2 s with target_audio_url.
+   * @minimum 0.92
+   * @maximum 15
+   * @default 5
+   * @type number | undefined
+   */
+  duration?: number
   /**
    * @description Return the generated video as base64 instead of a CDN URL.
    * @default false
@@ -92637,25 +102738,25 @@ export type InputMinimaxH3MaxTextToVideo = {
    */
   sync_mode?: boolean
   /**
+   * @description Optional URL of an audio clip at least 2 seconds long (maximum 15 MB) to pin to the generated soundtrack. Longer clips are trimmed to the generated video's length, keeping the beginning. The original audio replaces the output soundtrack, padded with silence if shorter than the video, without changing playback speed. Exceptionally high sample rates may be resampled to 96 kHz. Accepts an HTTP(S) URL or a base64 data URI.
+   */
+  target_audio_url?: string | null
+  /**
    * @description Random seed. A random seed is selected when omitted.
    */
   seed?: number | null
+  /**
+   * @description Whether the video includes generated audio. When false, the video is returned without an audio track, at the same price.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
   /**
    * @description If set to true, the safety checker will be enabled.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
-  /**
-   * @description The aspect ratio of the generated video.
-   * @default '16:9'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputMinimaxH3MaxTextToVideoAspectRatioEnumKey
-  /**
-   * @description Optional URL of an audio clip at least 2 seconds long (maximum 15 MB) to pin to the generated soundtrack. Longer clips are trimmed to the generated video's length, keeping the beginning. The original audio replaces the output soundtrack, padded with silence if shorter than the video, without changing playback speed. Exceptionally high sample rates may be resampled to 96 kHz. Accepts an HTTP(S) URL or a base64 data URI.
-   */
-  target_audio_url?: string | null
   /**
    * @description The native generation resolution, or 1080P latent refinement from a native 768P source.
    * @default '768P'
@@ -92668,17 +102769,15 @@ export type InputMinimaxH3MaxTextToVideo = {
    * @example disabled
    * @example balanced
    * @example quality
-   * @type string
+   * @type string | undefined
    */
-  prompt_expansion_mode: string
+  prompt_expansion_mode?: string
   /**
-   * @description Video length in seconds. The output can run up to about 0.7 s longer than requested. Use at least 2 s with target_audio_url.
-   * @minimum 0.92
-   * @maximum 15
-   * @default 5
-   * @type number | undefined
+   * @description The aspect ratio of the generated video.
+   * @default '16:9'
+   * @type string | undefined
    */
-  duration?: number
+  aspect_ratio?: InputMinimaxH3MaxTextToVideoAspectRatioEnumKey
   /**
    * @description Text prompt for video generation
    * @minLength 1
@@ -92729,6 +102828,145 @@ export type OutputMinimaxH3MaxTextToVideo = {
    * @type object
    */
   video: File366E588B
+}
+
+export const inputMinimaxH3MaxTextToVideoLoopPromptExpansionModeEnum = {
+  disabled: 'disabled',
+  balanced: 'balanced',
+  quality: 'quality',
+} as const
+
+export type InputMinimaxH3MaxTextToVideoLoopPromptExpansionModeEnumKey =
+  (typeof inputMinimaxH3MaxTextToVideoLoopPromptExpansionModeEnum)[keyof typeof inputMinimaxH3MaxTextToVideoLoopPromptExpansionModeEnum]
+
+export const inputMinimaxH3MaxTextToVideoLoopResolutionEnum = {
+  '480P': '480P',
+  '768P': '768P',
+  '1080P': '1080P',
+} as const
+
+export type InputMinimaxH3MaxTextToVideoLoopResolutionEnumKey =
+  (typeof inputMinimaxH3MaxTextToVideoLoopResolutionEnum)[keyof typeof inputMinimaxH3MaxTextToVideoLoopResolutionEnum]
+
+export const inputMinimaxH3MaxTextToVideoLoopAspectRatioEnum = {
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputMinimaxH3MaxTextToVideoLoopAspectRatioEnumKey =
+  (typeof inputMinimaxH3MaxTextToVideoLoopAspectRatioEnum)[keyof typeof inputMinimaxH3MaxTextToVideoLoopAspectRatioEnum]
+
+export const inputMinimaxH3MaxTextToVideoLoopDurationEnum = {
+  '2.125': 2.125,
+  '4.25': 4.25,
+  '6.375': 6.375,
+  '8.5': 8.5,
+  '10.625': 10.625,
+  '12.75': 12.75,
+} as const
+
+export type InputMinimaxH3MaxTextToVideoLoopDurationEnumKey =
+  (typeof inputMinimaxH3MaxTextToVideoLoopDurationEnum)[keyof typeof inputMinimaxH3MaxTextToVideoLoopDurationEnum]
+
+/**
+ * @description Public H3 Max seamless-loop text-to-video input.
+ * @type object
+ */
+export type InputMinimaxH3MaxTextToVideoLoop = {
+  /**
+   * @description How much effort to spend rewriting the prompt before generation. 'disabled' skips prompt expansion. 'balanced' returns in about a second. 'quality' spends up to ~30s on a richer prompt.
+   * @default 'balanced'
+   * @type string | undefined
+   */
+  prompt_expansion_mode?: InputMinimaxH3MaxTextToVideoLoopPromptExpansionModeEnumKey
+  /**
+   * @description The native generation resolution, or 1080P latent refinement from a native 768P loop.
+   * @default '768P'
+   * @type string | undefined
+   */
+  resolution?: InputMinimaxH3MaxTextToVideoLoopResolutionEnumKey
+  /**
+   * @description If set to true, the safety checker will be enabled.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description The aspect ratio of the generated video.
+   * @default '16:9'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputMinimaxH3MaxTextToVideoLoopAspectRatioEnumKey
+  /**
+   * @description Random seed. A random seed is selected when omitted.
+   */
+  seed?: number | null
+  /**
+   * @description Return the generated video as base64 instead of a CDN URL.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description Text prompt for the loop. A single subject repeating one motion under a still or steadily tracking camera loops best.
+   * @minLength 1
+   * @maxLength 50000
+   * @example A man in a trench coat walks toward the camera down a rainy New York street at night, low-angle tracking shot.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Loop length in seconds. The video plays seamlessly on repeat: its last frame flows straight back into its first.
+   * @default 8.5
+   * @type number | undefined
+   */
+  duration?: InputMinimaxH3MaxTextToVideoLoopDurationEnumKey
+}
+
+export type File331861Ec = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+}
+
+export type OutputMinimaxH3MaxTextToVideoLoop = {
+  /**
+   * @description The generated video
+   * @example {"content_type":"video/mp4","url":"https://v3b.fal.media/files/b/0aa46818/--prs89fkHtWW406fmEs__NRhTqNku.mp4","file_size":6463396,"file_name":"--prs89fkHtWW406fmEs__NRhTqNku.mp4"}
+   * @type object
+   */
+  video: File331861Ec
+  /**
+   * @description The prompt after expansion, as sent to the model. Null when prompt expansion was disabled, left the prompt unchanged, or was performed internally by MiniMax's hosted API.
+   */
+  expanded_prompt?: string | null
+  /**
+   * @description Timing breakdown in seconds. 'inference' is the DiT denoising time on the GPU backend. Null on routes that do not report backend timings.
+   */
+  timings?: {
+    [key: string]: number
+  } | null
 }
 
 export const inputMinimaxH3ImageToVideoResolutionEnum = {
@@ -92996,16 +103234,6 @@ export type OutputMinimaxH3ImageToVideoLora = {
   expanded_prompt?: string | null
 }
 
-export const inputMinimaxH3ReferenceToVideoResolutionEnum = {
-  '480P': '480P',
-  '768P': '768P',
-  '2K': '2K',
-  '4K': '4K',
-} as const
-
-export type InputMinimaxH3ReferenceToVideoResolutionEnumKey =
-  (typeof inputMinimaxH3ReferenceToVideoResolutionEnum)[keyof typeof inputMinimaxH3ReferenceToVideoResolutionEnum]
-
 export const inputMinimaxH3ReferenceToVideoAspectRatioEnum = {
   adaptive: 'adaptive',
   '21:9': '21:9',
@@ -93019,7 +103247,71 @@ export const inputMinimaxH3ReferenceToVideoAspectRatioEnum = {
 export type InputMinimaxH3ReferenceToVideoAspectRatioEnumKey =
   (typeof inputMinimaxH3ReferenceToVideoAspectRatioEnum)[keyof typeof inputMinimaxH3ReferenceToVideoAspectRatioEnum]
 
+export const inputMinimaxH3ReferenceToVideoResolutionEnum = {
+  '480P': '480P',
+  '768P': '768P',
+  '2K': '2K',
+  '4K': '4K',
+} as const
+
+export type InputMinimaxH3ReferenceToVideoResolutionEnumKey =
+  (typeof inputMinimaxH3ReferenceToVideoResolutionEnum)[keyof typeof inputMinimaxH3ReferenceToVideoResolutionEnum]
+
 export type InputMinimaxH3ReferenceToVideo = {
+  /**
+   * @description Optional URL of an audio clip at least 2 seconds long (maximum 15 MB) to pin to the generated soundtrack. Cannot be combined with reference audio. Longer clips are trimmed to the generated video's length, keeping the beginning; shorter clips are padded with silence. The clip is resampled to 32 kHz stereo and replaces the output soundtrack without changing playback speed. Accepts an HTTP(S) URL or a base64 data URI.
+   */
+  target_audio_url?: string | null
+  /**
+   * @description Text prompt for video generation. Refer to reference assets by their modality and order in the reference lists: Image 1, Image 2, Video 1, Audio 1, and so on.
+   * @minLength 1
+   * @maxLength 50000
+   * @example Image 1 is the female protagonist. Image 2 is her small dog. Keep the woman and dog consistent with their respective reference images while they walk together through a sunlit garden.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Return the generated video as base64 instead of a CDN URL.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description How much effort to spend rewriting the prompt before generation. 'disabled' skips prompt expansion. 'fast' returns in about a second. 'balanced' picks per request. 'quality' spends up to ~30s on a richer prompt.
+   * @default balanced
+   * @example disabled
+   * @example fast
+   * @example balanced
+   * @example quality
+   */
+  prompt_expansion_mode?: string | null
+  /**
+   * @description Random seed. A random seed is selected when omitted.
+   */
+  seed?: number | null
+  /**
+   * @description If set to true, the safety checker will be enabled.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description The aspect ratio of the generated video.
+   * @default 'adaptive'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputMinimaxH3ReferenceToVideoAspectRatioEnumKey
+  /**
+   * @description URLs of reference audio clips (2-15 seconds each, combined duration at most 15 seconds), referenced in the prompt as Audio 1, Audio 2, and so on. Images, videos, and audio can be provided individually or together. Reference images, videos, and audio clips must add up to at most 12 files.
+   * @type array | undefined
+   */
+  reference_audio_urls?: string[]
+  /**
+   * @description URLs of subject/style reference images, referenced in the prompt as Image 1, Image 2, and so on. Reference images, videos, and audio clips must add up to at most 12 files.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/hailuo23/pro_i2v_in.jpg"]
+   * @type array | undefined
+   */
+  reference_image_urls?: string[]
   /**
    * @description URLs of motion/reference video clips (2-15 seconds each, combined duration at most 15 seconds), referenced in the prompt as Video 1, Video 2, and so on. Reference images, videos, and audio clips must add up to at most 12 files.
    * @type array | undefined
@@ -93032,23 +103324,6 @@ export type InputMinimaxH3ReferenceToVideo = {
    */
   resolution?: InputMinimaxH3ReferenceToVideoResolutionEnumKey
   /**
-   * @description URLs of subject/style reference images, referenced in the prompt as Image 1, Image 2, and so on. Reference images, videos, and audio clips must add up to at most 12 files.
-   * @example ["https://storage.googleapis.com/falserverless/example_inputs/hailuo23/pro_i2v_in.jpg"]
-   * @type array | undefined
-   */
-  reference_image_urls?: string[]
-  /**
-   * @description URLs of reference audio clips (2-15 seconds each, combined duration at most 15 seconds), referenced in the prompt as Audio 1, Audio 2, and so on. Images, videos, and audio can be provided individually or together. Reference images, videos, and audio clips must add up to at most 12 files.
-   * @type array | undefined
-   */
-  reference_audio_urls?: string[]
-  /**
-   * @description Return the generated video as base64 instead of a CDN URL.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
-  /**
    * @description The duration of the video in seconds.
    * @minimum 5
    * @maximum 15
@@ -93056,43 +103331,6 @@ export type InputMinimaxH3ReferenceToVideo = {
    * @type integer | undefined
    */
   duration?: number
-  /**
-   * @description If set to true, the safety checker will be enabled.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
-  /**
-   * @description How much effort to spend rewriting the prompt before generation. 'disabled' skips prompt expansion. 'fast' returns in about a second. 'balanced' picks per request. 'quality' spends up to ~30s on a richer prompt.
-   * @default balanced
-   * @example disabled
-   * @example fast
-   * @example balanced
-   * @example quality
-   */
-  prompt_expansion_mode?: string | null
-  /**
-   * @description Optional URL of an audio clip at least 2 seconds long (maximum 15 MB) to pin to the generated soundtrack. Cannot be combined with reference audio. Longer clips are trimmed to the generated video's length, keeping the beginning; shorter clips are padded with silence. The clip is resampled to 32 kHz stereo and replaces the output soundtrack without changing playback speed. Accepts an HTTP(S) URL or a base64 data URI.
-   */
-  target_audio_url?: string | null
-  /**
-   * @description The aspect ratio of the generated video.
-   * @default 'adaptive'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputMinimaxH3ReferenceToVideoAspectRatioEnumKey
-  /**
-   * @description Text prompt for video generation. Refer to reference assets by their modality and order in the reference lists: Image 1, Image 2, Video 1, Audio 1, and so on.
-   * @minLength 1
-   * @maxLength 50000
-   * @example Image 1 is the female protagonist. Image 2 is her small dog. Keep the woman and dog consistent with their respective reference images while they walk together through a sunlit garden.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description Random seed. A random seed is selected when omitted.
-   */
-  seed?: number | null
 }
 
 export type FileF97De210 = {
@@ -93134,7 +103372,15 @@ export type OutputMinimaxH3ReferenceToVideo = {
  * @description A single LoRA adapter to apply to the transformer.
  * @type object
  */
-export type LoRAInputFd125756 = {
+export type LoRAInputE6476Ac4 = {
+  /**
+   * @description Strength of the LoRA (0.0 to 4.0).
+   * @minimum 0
+   * @maximum 4
+   * @default 1
+   * @type number | undefined
+   */
+  scale?: number
   /**
    * @description URL or HuggingFace repo id (owner/repo) of the LoRA weights.
    * @example https://huggingface.co/owner/repo/resolve/main/lora.safetensors
@@ -93145,25 +103391,7 @@ export type LoRAInputFd125756 = {
    * @description Name of the LoRA weight file. Only used when `path` is a HuggingFace repo and it holds more than one LoRA.
    */
   weight_name?: string | null
-  /**
-   * @description Strength of the LoRA (0.0 to 4.0).
-   * @minimum 0
-   * @maximum 4
-   * @default 1
-   * @type number | undefined
-   */
-  scale?: number
 }
-
-export const inputMinimaxH3ReferenceToVideoLoraResolutionEnum = {
-  '480P': '480P',
-  '768P': '768P',
-  '2K': '2K',
-  '4K': '4K',
-} as const
-
-export type InputMinimaxH3ReferenceToVideoLoraResolutionEnumKey =
-  (typeof inputMinimaxH3ReferenceToVideoLoraResolutionEnum)[keyof typeof inputMinimaxH3ReferenceToVideoLoraResolutionEnum]
 
 export const inputMinimaxH3ReferenceToVideoLoraAspectRatioEnum = {
   adaptive: 'adaptive',
@@ -93178,7 +103406,76 @@ export const inputMinimaxH3ReferenceToVideoLoraAspectRatioEnum = {
 export type InputMinimaxH3ReferenceToVideoLoraAspectRatioEnumKey =
   (typeof inputMinimaxH3ReferenceToVideoLoraAspectRatioEnum)[keyof typeof inputMinimaxH3ReferenceToVideoLoraAspectRatioEnum]
 
+export const inputMinimaxH3ReferenceToVideoLoraResolutionEnum = {
+  '480P': '480P',
+  '768P': '768P',
+  '2K': '2K',
+  '4K': '4K',
+} as const
+
+export type InputMinimaxH3ReferenceToVideoLoraResolutionEnumKey =
+  (typeof inputMinimaxH3ReferenceToVideoLoraResolutionEnum)[keyof typeof inputMinimaxH3ReferenceToVideoLoraResolutionEnum]
+
 export type InputMinimaxH3ReferenceToVideoLora = {
+  /**
+   * @description List of LoRA adapters to apply to the transformer.
+   * @type array
+   */
+  loras: LoRAInputE6476Ac4[]
+  /**
+   * @description Optional URL of an audio clip at least 2 seconds long (maximum 15 MB) to pin to the generated soundtrack. Cannot be combined with reference audio. Longer clips are trimmed to the generated video's length, keeping the beginning; shorter clips are padded with silence. The clip is resampled to 32 kHz stereo and replaces the output soundtrack without changing playback speed. Accepts an HTTP(S) URL or a base64 data URI.
+   */
+  target_audio_url?: string | null
+  /**
+   * @description Text prompt for video generation. Refer to reference assets by their modality and order in the reference lists: Image 1, Image 2, Video 1, Audio 1, and so on.
+   * @minLength 1
+   * @maxLength 50000
+   * @example Image 1 is the female protagonist. Image 2 is her small dog. Keep the woman and dog consistent with their respective reference images while they walk together through a sunlit garden.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Return the generated video as base64 instead of a CDN URL.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description How much effort to spend rewriting the prompt before generation. 'disabled' skips prompt expansion. 'fast' returns in about a second. 'balanced' picks per request. 'quality' spends up to ~30s on a richer prompt.
+   * @default balanced
+   * @example disabled
+   * @example fast
+   * @example balanced
+   * @example quality
+   */
+  prompt_expansion_mode?: string | null
+  /**
+   * @description Random seed. A random seed is selected when omitted.
+   */
+  seed?: number | null
+  /**
+   * @description If set to true, the safety checker will be enabled.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description The aspect ratio of the generated video.
+   * @default 'adaptive'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputMinimaxH3ReferenceToVideoLoraAspectRatioEnumKey
+  /**
+   * @description URLs of reference audio clips (2-15 seconds each, combined duration at most 15 seconds), referenced in the prompt as Audio 1, Audio 2, and so on. Images, videos, and audio can be provided individually or together. Reference images, videos, and audio clips must add up to at most 12 files.
+   * @type array | undefined
+   */
+  reference_audio_urls?: string[]
+  /**
+   * @description URLs of subject/style reference images, referenced in the prompt as Image 1, Image 2, and so on. Reference images, videos, and audio clips must add up to at most 12 files.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/hailuo23/pro_i2v_in.jpg"]
+   * @type array | undefined
+   */
+  reference_image_urls?: string[]
   /**
    * @description URLs of motion/reference video clips (2-15 seconds each, combined duration at most 15 seconds), referenced in the prompt as Video 1, Video 2, and so on. Reference images, videos, and audio clips must add up to at most 12 files.
    * @type array | undefined
@@ -93191,23 +103488,6 @@ export type InputMinimaxH3ReferenceToVideoLora = {
    */
   resolution?: InputMinimaxH3ReferenceToVideoLoraResolutionEnumKey
   /**
-   * @description URLs of subject/style reference images, referenced in the prompt as Image 1, Image 2, and so on. Reference images, videos, and audio clips must add up to at most 12 files.
-   * @example ["https://storage.googleapis.com/falserverless/example_inputs/hailuo23/pro_i2v_in.jpg"]
-   * @type array | undefined
-   */
-  reference_image_urls?: string[]
-  /**
-   * @description URLs of reference audio clips (2-15 seconds each, combined duration at most 15 seconds), referenced in the prompt as Audio 1, Audio 2, and so on. Images, videos, and audio can be provided individually or together. Reference images, videos, and audio clips must add up to at most 12 files.
-   * @type array | undefined
-   */
-  reference_audio_urls?: string[]
-  /**
-   * @description Return the generated video as base64 instead of a CDN URL.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
-  /**
    * @description The duration of the video in seconds.
    * @minimum 5
    * @maximum 15
@@ -93215,48 +103495,6 @@ export type InputMinimaxH3ReferenceToVideoLora = {
    * @type integer | undefined
    */
   duration?: number
-  /**
-   * @description If set to true, the safety checker will be enabled.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
-  /**
-   * @description How much effort to spend rewriting the prompt before generation. 'disabled' skips prompt expansion. 'fast' returns in about a second. 'balanced' picks per request. 'quality' spends up to ~30s on a richer prompt.
-   * @default balanced
-   * @example disabled
-   * @example fast
-   * @example balanced
-   * @example quality
-   */
-  prompt_expansion_mode?: string | null
-  /**
-   * @description List of LoRA adapters to apply to the transformer.
-   * @type array
-   */
-  loras: LoRAInputFd125756[]
-  /**
-   * @description Optional URL of an audio clip at least 2 seconds long (maximum 15 MB) to pin to the generated soundtrack. Cannot be combined with reference audio. Longer clips are trimmed to the generated video's length, keeping the beginning; shorter clips are padded with silence. The clip is resampled to 32 kHz stereo and replaces the output soundtrack without changing playback speed. Accepts an HTTP(S) URL or a base64 data URI.
-   */
-  target_audio_url?: string | null
-  /**
-   * @description The aspect ratio of the generated video.
-   * @default 'adaptive'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputMinimaxH3ReferenceToVideoLoraAspectRatioEnumKey
-  /**
-   * @description Text prompt for video generation. Refer to reference assets by their modality and order in the reference lists: Image 1, Image 2, Video 1, Audio 1, and so on.
-   * @minLength 1
-   * @maxLength 50000
-   * @example Image 1 is the female protagonist. Image 2 is her small dog. Keep the woman and dog consistent with their respective reference images while they walk together through a sunlit garden.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description Random seed. A random seed is selected when omitted.
-   */
-  seed?: number | null
 }
 
 export type FileFa301483 = {
@@ -94032,6 +104270,174 @@ export type OutputMireloAiSfx20VideoToVideo = {
    * @type string
    */
   model: string
+}
+
+export type InputMireloAiSfx21VideoToVideo = {
+  /**
+   * @description Video to add sound to: an http(s) URL, or a base64 data URI up to 8 MB.
+   * @example https://di3otfzjg1gxa.cloudfront.net/chase.mp4
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Sounds to keep out of the result, as a short comma-separated list.
+   * @example music, crowd noise
+   */
+  negative_prompt?: string | null
+  /**
+   * @description Seconds of sound to generate, from 1 s to 600 s, clamped to the video's length. Over 10 s generates in 10 s windows. A video shorter than 1 s answers 400.
+   * @minimum 1
+   * @maximum 600
+   * @default 10
+   * @type number | undefined
+   */
+  duration?: number
+  /**
+   * @description Keep the speech in the input's audio and generate the rest of the soundtrack around it. False generates sound effects only and suppresses speech.
+   * @default true
+   * @type boolean | undefined
+   */
+  preserve_speech?: boolean
+  /**
+   * @description Optional text guiding the soundtrack. Name sounds the picture does not show, such as off-screen sounds or an ambience bed, to have them worked into it.
+   * @example Distant police sirens, tires screeching on asphalt
+   */
+  text_prompt?: string | null
+  /**
+   * @description Seed for generation. -1 or None for random.
+   */
+  seed?: number | null
+  /**
+   * @description Number of variations to generate. Billed per sample.
+   * @minimum 1
+   * @maximum 4
+   * @default 2
+   * @type integer | undefined
+   */
+  num_samples?: number
+}
+
+export type VideoB0124Ff5 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputMireloAiSfx21VideoToVideo = {
+  /**
+   * @description The SFX model release that made the output
+   * @pattern ^sfx-[0-9]+\.[0-9]+$
+   * @example sfx-2.0
+   * @type string
+   */
+  model: string
+  /**
+   * @description The input video with each generated soundtrack
+   * @example [{"url":"https://di3otfzjg1gxa.cloudfront.net/chase_output_1.mp4","file_name":"generated_output_1.mp4","content_type":"video/mp4"}]
+   * @type array
+   */
+  video: VideoB0124Ff5[]
+}
+
+export type InputMireloAiSfx21VideoToVideoMono = {
+  /**
+   * @description Video to add sound to: an http(s) URL, or a base64 data URI up to 8 MB.
+   * @example https://di3otfzjg1gxa.cloudfront.net/chase.mp4
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Sounds to keep out of the result, as a short comma-separated list.
+   * @example music, crowd noise
+   */
+  negative_prompt?: string | null
+  /**
+   * @description Seconds of sound to generate, from 1 s to 600 s, clamped to the video's length. Over 10 s generates in 10 s windows. A video shorter than 1 s answers 400.
+   * @minimum 1
+   * @maximum 600
+   * @default 10
+   * @type number | undefined
+   */
+  duration?: number
+  /**
+   * @description Keep the speech in the input's audio and generate the rest of the soundtrack around it. False generates sound effects only and suppresses speech.
+   * @default true
+   * @type boolean | undefined
+   */
+  preserve_speech?: boolean
+  /**
+   * @description Optional text guiding the soundtrack. Name sounds the picture does not show, such as off-screen sounds or an ambience bed, to have them worked into it.
+   * @example Distant police sirens, tires screeching on asphalt
+   */
+  text_prompt?: string | null
+  /**
+   * @description Seed for generation. -1 or None for random.
+   */
+  seed?: number | null
+  /**
+   * @description Number of variations to generate. Billed per sample.
+   * @minimum 1
+   * @maximum 4
+   * @default 2
+   * @type integer | undefined
+   */
+  num_samples?: number
+}
+
+export type Video2291967B = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputMireloAiSfx21VideoToVideoMono = {
+  /**
+   * @description The SFX model release that made the output
+   * @pattern ^sfx-[0-9]+\.[0-9]+$
+   * @example sfx-2.0
+   * @type string
+   */
+  model: string
+  /**
+   * @description The input video with each generated soundtrack
+   * @example [{"url":"https://di3otfzjg1gxa.cloudfront.net/chase_output_1.mp4","file_name":"generated_output_1.mp4","content_type":"video/mp4"}]
+   * @type array
+   */
+  video: Video2291967B[]
 }
 
 export const inputMoonvalleyMareyI2VDurationEnum = {
@@ -95458,6 +105864,660 @@ export type OutputPixverseV6MaxTextToVideo = {
   video: File8030Df29
 }
 
+export const inputPixverseV7ImageToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '2k': '2k',
+} as const
+
+export type InputPixverseV7ImageToVideoResolutionEnumKey =
+  (typeof inputPixverseV7ImageToVideoResolutionEnum)[keyof typeof inputPixverseV7ImageToVideoResolutionEnum]
+
+export type InputPixverseV7ImageToVideo = {
+  /**
+   * @description Optional text prompt describing the motion. Limited to 20000 characters.
+   * @example The camera slowly pushes in as the person turns to look out the window.
+   */
+  prompt?: string | null
+  /**
+   * @description The duration of the generated video in seconds. v7 supports values from 3 to 60 seconds
+   * @minimum 3
+   * @maximum 60
+   * @default 5
+   * @type integer | undefined
+   */
+  duration?: number
+  /**
+   * @description URL of the image to animate. The input image sets the aspect ratio of the video.
+   * @example https://v3.fal.media/files/zebra/qL93Je8ezvzQgDOEzTjKF_KhGKZTEebZcDw6T5rwQPK_output.png
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description
+   *             The same seed and the same prompt given to the same version of the model
+   *             will output the same video every time.
+   *
+   */
+  seed?: number | null
+  /**
+   * @description The resolution of the generated video
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputPixverseV7ImageToVideoResolutionEnumKey
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Enable audio generation (BGM, SFX, dialogue)
+   * @default false
+   * @type boolean | undefined
+   */
+  generate_audio_switch?: boolean
+}
+
+export type File43Adbe09 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputPixverseV7ImageToVideo = {
+  /**
+   * @description The generated video
+   * @example {"content_type":"video/mp4","url":"https://storage.googleapis.com/falserverless/model_tests/video_models/output-3.mp4","file_name":"output.mp4","file_size":6420765}
+   * @type object
+   */
+  video: File43Adbe09
+}
+
+export type VideoReferenceV7 = {
+  /**
+   * @description A unique name for this reference. Use @ref_name in the prompt to refer to it.
+   * @example motion
+   */
+  ref_name?: string | null
+  /**
+   * @description URL of the reference video (MP4 or MOV, 3 to 30 seconds, at most 1920px per side, at most 50MB)
+   * @example https://v3.fal.media/files/rabbit/88-jI3VWXU4Q8kSNrWo3c_output.mp4
+   * @type string
+   */
+  video_url: string
+}
+
+export type AudioReferenceV7 = {
+  /**
+   * @description URL of the reference audio (MP3, M4A, or WAV, 3 to 30 seconds, at most 15MB)
+   * @type string
+   */
+  audio_url: string
+  /**
+   * @description A unique name for this reference. Use @ref_name in the prompt to refer to it.
+   * @example sound
+   */
+  ref_name?: string | null
+}
+
+export type ImageReferenceV7 = {
+  /**
+   * @description URL of the reference image
+   * @example https://v3.fal.media/files/zebra/qL93Je8ezvzQgDOEzTjKF_KhGKZTEebZcDw6T5rwQPK_output.png
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description A unique name for this reference. Use @ref_name in the prompt to refer to it.
+   * @example subject
+   */
+  ref_name?: string | null
+}
+
+export const inputPixverseV7ReferenceToVideoAspectRatioEnum = {
+  auto: 'auto',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '3:2': '3:2',
+  '21:9': '21:9',
+  '1:1': '1:1',
+  '9:16': '9:16',
+  '3:4': '3:4',
+  '2:3': '2:3',
+} as const
+
+export type InputPixverseV7ReferenceToVideoAspectRatioEnumKey =
+  (typeof inputPixverseV7ReferenceToVideoAspectRatioEnum)[keyof typeof inputPixverseV7ReferenceToVideoAspectRatioEnum]
+
+export const inputPixverseV7ReferenceToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '2k': '2k',
+} as const
+
+export type InputPixverseV7ReferenceToVideoResolutionEnumKey =
+  (typeof inputPixverseV7ReferenceToVideoResolutionEnum)[keyof typeof inputPixverseV7ReferenceToVideoResolutionEnum]
+
+export type InputPixverseV7ReferenceToVideo = {
+  /**
+   * @description The duration of the generated video in seconds. v7 supports values from 3 to 60 seconds
+   * @minimum 3
+   * @maximum 60
+   * @default 5
+   * @type integer | undefined
+   */
+  duration?: number
+  /**
+   * @description Reference videos, each at least 3 seconds and 30 seconds combined. Provide at least one image or video reference.
+   * @type array | undefined
+   */
+  video_references?: VideoReferenceV7[]
+  /**
+   * @description The aspect ratio of the generated video. 'auto' lets the model choose.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputPixverseV7ReferenceToVideoAspectRatioEnumKey
+  /**
+   * @description
+   *             The same seed and the same prompt given to the same version of the model
+   *             will output the same video every time.
+   *
+   */
+  seed?: number | null
+  /**
+   * @description Reference audio clips, each at least 3 seconds and 30 seconds combined.
+   * @type array | undefined
+   */
+  audio_references?: AudioReferenceV7[]
+  /**
+   * @description Reference images. Provide at least one image or video reference.
+   * @example [{"image_url":"https://v3.fal.media/files/zebra/qL93Je8ezvzQgDOEzTjKF_KhGKZTEebZcDw6T5rwQPK_output.png","ref_name":"subject"}]
+   * @type array | undefined
+   */
+  image_references?: ImageReferenceV7[]
+  /**
+   * @description Describe the role of each reference, using @ref_name to refer to it. Limited to 20000 characters.
+   * @example Use @subject as the character reference, follow the camera movement of @motion, and sync the action to the beat of @sound.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The resolution of the generated video
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputPixverseV7ReferenceToVideoResolutionEnumKey
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Enable audio generation (BGM, SFX, dialogue)
+   * @default false
+   * @type boolean | undefined
+   */
+  generate_audio_switch?: boolean
+}
+
+export type FileDd0Bf5D1 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputPixverseV7ReferenceToVideo = {
+  /**
+   * @description The generated video
+   * @example {"content_type":"video/mp4","url":"https://storage.googleapis.com/falserverless/model_tests/video_models/output-4.mp4","file_name":"output.mp4","file_size":5485412}
+   * @type object
+   */
+  video: FileDd0Bf5D1
+}
+
+export const inputPixverseV7TextToVideoAspectRatioEnum = {
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '3:2': '3:2',
+  '21:9': '21:9',
+  '1:1': '1:1',
+  '9:16': '9:16',
+  '3:4': '3:4',
+  '2:3': '2:3',
+} as const
+
+export type InputPixverseV7TextToVideoAspectRatioEnumKey =
+  (typeof inputPixverseV7TextToVideoAspectRatioEnum)[keyof typeof inputPixverseV7TextToVideoAspectRatioEnum]
+
+export const inputPixverseV7TextToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '2k': '2k',
+} as const
+
+export type InputPixverseV7TextToVideoResolutionEnumKey =
+  (typeof inputPixverseV7TextToVideoResolutionEnum)[keyof typeof inputPixverseV7TextToVideoResolutionEnum]
+
+export type InputPixverseV7TextToVideo = {
+  /**
+   * @description Text prompt for the video generation. Limited to 20000 characters.
+   * @example A coastline at sunset, the camera slowly pushes in as waves wash gently onto the sand.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description The duration of the generated video in seconds. v7 supports values from 3 to 60 seconds
+   * @minimum 3
+   * @maximum 60
+   * @default 5
+   * @type integer | undefined
+   */
+  duration?: number
+  /**
+   * @description The aspect ratio of the generated video
+   * @default '16:9'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputPixverseV7TextToVideoAspectRatioEnumKey
+  /**
+   * @description
+   *             The same seed and the same prompt given to the same version of the model
+   *             will output the same video every time.
+   *
+   */
+  seed?: number | null
+  /**
+   * @description The resolution of the generated video
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputPixverseV7TextToVideoResolutionEnumKey
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Enable audio generation (BGM, SFX, dialogue)
+   * @default false
+   * @type boolean | undefined
+   */
+  generate_audio_switch?: boolean
+}
+
+export type File13Fc5Efd = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputPixverseV7TextToVideo = {
+  /**
+   * @description The generated video
+   * @example {"content_type":"video/mp4","url":"https://storage.googleapis.com/falserverless/model_tests/video_models/output-4.mp4","file_name":"output.mp4","file_size":5485412}
+   * @type object
+   */
+  video: File13Fc5Efd
+}
+
+export const inputSandAiMagi2ImageToVideoAspectRatioEnum = {
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputSandAiMagi2ImageToVideoAspectRatioEnumKey =
+  (typeof inputSandAiMagi2ImageToVideoAspectRatioEnum)[keyof typeof inputSandAiMagi2ImageToVideoAspectRatioEnum]
+
+export type InputSandAiMagi2ImageToVideo = {
+  /**
+   * @description Video duration in seconds.
+   * @minimum 4
+   * @maximum 30
+   * @default 5
+   * @type integer | undefined
+   */
+  duration?: number
+  /**
+   * @description Let Sand AI rewrite the prompt. Leave unset for the model default.
+   */
+  enable_prompt_expansion?: boolean | null
+  /**
+   * @description Optional text prompt describing the motion.
+   * @example The woman turns toward the camera and smiles as wind moves her hair.
+   */
+  prompt?: string | null
+  /**
+   * @description Image used as the first frame of the video.
+   * @example https://storage.googleapis.com/falserverless/example_inputs/dog.png
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Random seed. Leave unset for a random seed.
+   */
+  seed?: number | null
+  /**
+   * @description Aspect ratio of the generated video.
+   * @default '16:9'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputSandAiMagi2ImageToVideoAspectRatioEnumKey
+  /**
+   * @description Whether to generate a synchronized audio track.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Optional image used as the last frame of the video.
+   */
+  end_image_url?: string | null
+}
+
+export type File4565De36 = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputSandAiMagi2ImageToVideo = {
+  /**
+   * @description The generated video.
+   * @type object
+   */
+  video: File4565De36
+  /**
+   * @description The seed used for generation.
+   * @type integer
+   */
+  seed: number
+}
+
+export const inputSandAiMagi2ReferenceToVideoAspectRatioEnum = {
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputSandAiMagi2ReferenceToVideoAspectRatioEnumKey =
+  (typeof inputSandAiMagi2ReferenceToVideoAspectRatioEnum)[keyof typeof inputSandAiMagi2ReferenceToVideoAspectRatioEnum]
+
+export type InputSandAiMagi2ReferenceToVideo = {
+  /**
+   * @description Video duration in seconds.
+   * @minimum 4
+   * @maximum 30
+   * @default 5
+   * @type integer | undefined
+   */
+  duration?: number
+  /**
+   * @description Let Sand AI rewrite the prompt. Leave unset for the model default.
+   */
+  enable_prompt_expansion?: boolean | null
+  /**
+   * @description Text prompt. Optional when at least one reference is provided.
+   * @example The dog from the reference image runs across a sunny meadow.
+   */
+  prompt?: string | null
+  /**
+   * @description Up to 5 reference audio clips (WAV/MP3, 2-30 s each, 30 s combined).
+   * @type array | undefined
+   */
+  reference_audio_urls?: string[]
+  /**
+   * @description Random seed. Leave unset for a random seed.
+   */
+  seed?: number | null
+  /**
+   * @description Aspect ratio of the generated video.
+   * @default '16:9'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputSandAiMagi2ReferenceToVideoAspectRatioEnumKey
+  /**
+   * @description Up to 5 reference videos (MP4/MOV, 2-30 s each, 30 s combined).
+   * @type array | undefined
+   */
+  reference_video_urls?: string[]
+  /**
+   * @description Up to 10 reference images.
+   * @example ["https://storage.googleapis.com/falserverless/example_inputs/dog.png"]
+   * @type array | undefined
+   */
+  reference_image_urls?: string[]
+  /**
+   * @description Whether to generate a synchronized audio track.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export type File3Fc10F16 = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputSandAiMagi2ReferenceToVideo = {
+  /**
+   * @description The generated video.
+   * @type object
+   */
+  video: File3Fc10F16
+  /**
+   * @description The seed used for generation.
+   * @type integer
+   */
+  seed: number
+}
+
+export const inputSandAiMagi2TextToVideoAspectRatioEnum = {
+  '21:9': '21:9',
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '1:1': '1:1',
+  '3:4': '3:4',
+  '9:16': '9:16',
+} as const
+
+export type InputSandAiMagi2TextToVideoAspectRatioEnumKey =
+  (typeof inputSandAiMagi2TextToVideoAspectRatioEnum)[keyof typeof inputSandAiMagi2TextToVideoAspectRatioEnum]
+
+export type InputSandAiMagi2TextToVideo = {
+  /**
+   * @description Aspect ratio of the generated video.
+   * @default '16:9'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputSandAiMagi2TextToVideoAspectRatioEnumKey
+  /**
+   * @description Video duration in seconds.
+   * @minimum 4
+   * @maximum 30
+   * @default 5
+   * @type integer | undefined
+   */
+  duration?: number
+  /**
+   * @description Text prompt describing the video to generate.
+   * @minLength 1
+   * @maxLength 15000
+   * @example A slow camera push toward waves breaking against black volcanic rocks at golden hour, spray catching the light.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Let Sand AI rewrite the prompt. Leave unset for the model default.
+   */
+  enable_prompt_expansion?: boolean | null
+  /**
+   * @description Whether to generate a synchronized audio track.
+   * @default true
+   * @type boolean | undefined
+   */
+  generate_audio?: boolean
+  /**
+   * @description Random seed. Leave unset for a random seed.
+   */
+  seed?: number | null
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export type File7388654C = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputSandAiMagi2TextToVideo = {
+  /**
+   * @description The generated video.
+   * @type object
+   */
+  video: File7388654C
+  /**
+   * @description The seed used for generation.
+   * @type integer
+   */
+  seed: number
+}
+
 export type InputSoniloV11VideoToVideo = {
   /**
    * @description Optional. Start scoring from this offset (seconds) into the video. Requires Start Offset + Duration <= Video Duration.
@@ -95853,6 +106913,340 @@ export type OutputTbcMischief1ImageToVideo = {
   video: FileF67E280F
 }
 
+export const inputTbcMischiefMischief1ImageToVideoImageTransformEnum = {
+  center_crop: 'center_crop',
+  resize: 'resize',
+} as const
+
+export type InputTbcMischiefMischief1ImageToVideoImageTransformEnumKey =
+  (typeof inputTbcMischiefMischief1ImageToVideoImageTransformEnum)[keyof typeof inputTbcMischiefMischief1ImageToVideoImageTransformEnum]
+
+export const inputTbcMischiefMischief1ImageToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+} as const
+
+export type InputTbcMischiefMischief1ImageToVideoResolutionEnumKey =
+  (typeof inputTbcMischiefMischief1ImageToVideoResolutionEnum)[keyof typeof inputTbcMischiefMischief1ImageToVideoResolutionEnum]
+
+export const inputTbcMischiefMischief1ImageToVideoPromptProcessingEnum = {
+  original: 'original',
+  enhanced: 'enhanced',
+} as const
+
+export type InputTbcMischiefMischief1ImageToVideoPromptProcessingEnumKey =
+  (typeof inputTbcMischiefMischief1ImageToVideoPromptProcessingEnum)[keyof typeof inputTbcMischiefMischief1ImageToVideoPromptProcessingEnum]
+
+export const inputTbcMischiefMischief1ImageToVideoDurationEnum = {
+  '3': 3,
+  '5': 5,
+} as const
+
+export type InputTbcMischiefMischief1ImageToVideoDurationEnumKey =
+  (typeof inputTbcMischiefMischief1ImageToVideoDurationEnum)[keyof typeof inputTbcMischiefMischief1ImageToVideoDurationEnum]
+
+export type InputTbcMischiefMischief1ImageToVideo = {
+  /**
+   * @description How the condition image is fitted to the render size: center_crop preserves aspect, resize stretches.
+   * @default 'center_crop'
+   * @type string | undefined
+   */
+  image_transform?: InputTbcMischiefMischief1ImageToVideoImageTransformEnumKey
+  /**
+   * @description 480p = 832x480, 720p = 1280x720 (landscape, 16 fps).
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputTbcMischiefMischief1ImageToVideoResolutionEnumKey
+  /**
+   * @description http(s) URL of the condition image the video starts from, at most 25 MiB and 100 megapixels. A JPEG or PNG within the endpoint's byte budget (2.5 MB by default) renders as sent; anything larger, and any other format, is re-encoded to fit (a JPEG stays JPEG, anything else becomes lossless PNG), scaled down only as far as needed and never below the requested resolution; where that resolution stops the shrink, it is sent as a JPEG of slightly lower quality instead.
+   * @example https://tbc-public-assests.s3.us-west-2.amazonaws.com/fal/seed-image.png
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description What happens in the video. Long, specific prompts steer WAN best.
+   * @minLength 1
+   * @maxLength 2000
+   * @example Photorealistic nighttime pumpkin field, viewed from a low fixed camera through curling vines and mist. Keep the large ribbed pumpkin in the center foreground stable in size, position, stem, and natural texture. A classic jack-o'-lantern face visibly forms on its front: two triangular eyes, a small triangular nose, and a wide jagged smiling mouth, all emitting warm orange light through clean carved openings. Finish with the transformed glowing jack-o'-lantern holding still amid the dark field, fog, and distant pumpkins.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Omit for a random seed; the seed used is echoed back. Fixes the render only: the prompt rewrite takes no seed, so send prompt_processing=original for reproducible results.
+   */
+  seed?: number | null
+  /**
+   * @description original: render the prompt as typed (trimmed). enhanced: rewrite it against the condition image and the clip shape first. Falls back to the typed prompt when the rewrite fails or is rejected, or when rewriting is off. Either way TBC's policy service screens the prompt and the image before anything renders.
+   * @default 'enhanced'
+   * @type string | undefined
+   */
+  prompt_processing?: InputTbcMischiefMischief1ImageToVideoPromptProcessingEnumKey
+  /**
+   * @description Clip length in seconds: 3 or 5. Rendered at 16 fps on the model's 4N+1 frame grid, so the clip runs slightly longer than asked: 3 s -> 49 frames (3.0625 s), 5 s -> 81 frames (5.0625 s). Billing follows the requested seconds, not the slightly longer rendered clip.
+   * @default 5
+   * @type number | undefined
+   */
+  duration?: InputTbcMischiefMischief1ImageToVideoDurationEnumKey
+}
+
+export type FileEf3984E4 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+}
+
+export type OutputTbcMischiefMischief1ImageToVideo = {
+  /**
+   * @description The seed that produced this video.
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The generated clip (mp4, 16 fps).
+   * @type object
+   */
+  video: FileEf3984E4
+}
+
+export const inputTbcMischiefMischief2ImageToVideoAspectRatioEnum = {
+  '16:9': '16:9',
+  '9:16': '9:16',
+} as const
+
+export type InputTbcMischiefMischief2ImageToVideoAspectRatioEnumKey =
+  (typeof inputTbcMischiefMischief2ImageToVideoAspectRatioEnum)[keyof typeof inputTbcMischiefMischief2ImageToVideoAspectRatioEnum]
+
+export const inputTbcMischiefMischief2ImageToVideoImageTransformEnum = {
+  center_crop: 'center_crop',
+  resize: 'resize',
+} as const
+
+export type InputTbcMischiefMischief2ImageToVideoImageTransformEnumKey =
+  (typeof inputTbcMischiefMischief2ImageToVideoImageTransformEnum)[keyof typeof inputTbcMischiefMischief2ImageToVideoImageTransformEnum]
+
+export const inputTbcMischiefMischief2ImageToVideoPromptProcessingEnum = {
+  original: 'original',
+  enhanced: 'enhanced',
+} as const
+
+export type InputTbcMischiefMischief2ImageToVideoPromptProcessingEnumKey =
+  (typeof inputTbcMischiefMischief2ImageToVideoPromptProcessingEnum)[keyof typeof inputTbcMischiefMischief2ImageToVideoPromptProcessingEnum]
+
+export const inputTbcMischiefMischief2ImageToVideoDurationEnum = {
+  '5': 5,
+  '10': 10,
+  '15': 15,
+} as const
+
+export type InputTbcMischiefMischief2ImageToVideoDurationEnumKey =
+  (typeof inputTbcMischiefMischief2ImageToVideoDurationEnum)[keyof typeof inputTbcMischiefMischief2ImageToVideoDurationEnum]
+
+export type InputTbcMischiefMischief2ImageToVideo = {
+  /**
+   * @description 16:9 = 1344x768 (landscape), 9:16 = 768x1344 (portrait); both 768p.
+   * @default '16:9'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputTbcMischiefMischief2ImageToVideoAspectRatioEnumKey
+  /**
+   * @description How the condition images are fitted to the render size: center_crop preserves aspect, resize stretches.
+   * @default 'center_crop'
+   * @type string | undefined
+   */
+  image_transform?: InputTbcMischiefMischief2ImageToVideoImageTransformEnumKey
+  /**
+   * @description The clip carries the audio the model renders; false removes the track.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
+  /**
+   * @description http(s) URL of the clip's last frame, optional; it needs image_url sent with it. Same limits and the same fitting and screening as image_url: at most 25 MiB and 100 megapixels, fitted to the clip's exact canvas (see image_transform).
+   */
+  end_image_url?: string | null
+  /**
+   * @description http(s) URL of the condition image, the clip's first frame, optional: omit it or send null for a clip from the prompt alone. At most 25 MiB and 100 megapixels. It is fitted to the clip's exact canvas (see image_transform), as lossless PNG within the endpoint's byte budget (2.5 MB by default), else as JPEG.
+   * @example https://tbc-public-assests.s3.us-west-2.amazonaws.com/fal/mischief-2-sample.jpg
+   */
+  image_url?: string | null
+  /**
+   * @description What happens in the video, and what it sounds like. Omit for the example prompt.
+   * @minLength 1
+   * @maxLength 2000
+   * @default 'Keep the opening frame exactly as given: the same woman, the same setting, the same lighting and color grade. Photographic, live-action, natural and understated, like a real person filmed on a cinema camera.\n\nSingle continuous shot, no cuts, 5 seconds.\n\n0–1s: She holds the white bottle up beside her face, steady, looking straight into the camera with a calm, neutral expression. A natural blink.\n\n1–3.5s: She speaks directly to the camera, relaxed and sincere, with a slight knowing smile and small, natural mouth movements.\nWoman (warm, calm, low-key, confident voice, conversational, not salesy): "Trust me, it works!"\n\n3.5–5s: She finishes the line with a small, assured nod and a subtle smile, then holds still, eyes on the camera, with the bottle in the same position.\n\nCamera: locked off at eye level, static, medium close-up framing exactly as in the source image. No camera movement.\n\nAudio: her line, clear and close-miked, over quiet ambient room tone that suits the setting. No music.\n\nStyle lock: photorealistic, the same face, hair, sweater and bottle as the first frame. The bottle stays blank white, with no label or text. The color grade, exposure and softness match the source image. Subtle, realistic performance.\n\nAvoid: camera movement, exaggerated expressions, big smiles, hand gestures, moving the bottle, changing her face, adding text or logos to the bottle, oversaturated colors, CGI look, cartoon.'
+   * @example Keep the opening frame exactly as given: the same woman, the same setting, the same lighting and color grade. Photographic, live-action, natural and understated, like a real person filmed on a cinema camera.
+   *
+   * Single continuous shot, no cuts, 5 seconds.
+   *
+   * 0–1s: She holds the white bottle up beside her face, steady, looking straight into the camera with a calm, neutral expression. A natural blink.
+   *
+   * 1–3.5s: She speaks directly to the camera, relaxed and sincere, with a slight knowing smile and small, natural mouth movements.
+   * Woman (warm, calm, low-key, confident voice, conversational, not salesy): "Trust me, it works!"
+   *
+   * 3.5–5s: She finishes the line with a small, assured nod and a subtle smile, then holds still, eyes on the camera, with the bottle in the same position.
+   *
+   * Camera: locked off at eye level, static, medium close-up framing exactly as in the source image. No camera movement.
+   *
+   * Audio: her line, clear and close-miked, over quiet ambient room tone that suits the setting. No music.
+   *
+   * Style lock: photorealistic, the same face, hair, sweater and bottle as the first frame. The bottle stays blank white, with no label or text. The color grade, exposure and softness match the source image. Subtle, realistic performance.
+   *
+   * Avoid: camera movement, exaggerated expressions, big smiles, hand gestures, moving the bottle, changing her face, adding text or logos to the bottle, oversaturated colors, CGI look, cartoon.
+   * @type string | undefined
+   */
+  prompt?: string
+  /**
+   * @description Omit for a random seed; the seed used is echoed back.
+   */
+  seed?: number | null
+  /**
+   * @description original: render the prompt as typed (trimmed). enhanced: rewrite it into a full scene script against the clip shape and the frames sent, first and last (adds a few seconds). The rewrite applies to 5, 10 and 15 s clips, with or without image_url; a skipped, failed or rejected rewrite renders the typed prompt. Either way TBC's policy service screens the prompt and every image before anything renders.
+   * @default 'enhanced'
+   * @type string | undefined
+   */
+  prompt_processing?: InputTbcMischiefMischief2ImageToVideoPromptProcessingEnumKey
+  /**
+   * @description Clip length in seconds: 5, 10 or 15, rendered at 24 fps (5 s = 124 frames, 10 s = 243 frames, 15 s = 362 frames). Billing follows the requested seconds.
+   * @default 5
+   * @type number | undefined
+   */
+  duration?: InputTbcMischiefMischief2ImageToVideoDurationEnumKey
+}
+
+export type File807Bd413 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+}
+
+export type OutputTbcMischiefMischief2ImageToVideo = {
+  /**
+   * @description The seed that produced this video.
+   * @type integer
+   */
+  seed: number
+  /**
+   * @description The generated clip (mp4, 768p, 24 fps): with its audio track unless audio=false.
+   * @type object
+   */
+  video: File807Bd413
+}
+
+export const inputTopazBitDepthVideoOutputFormatEnum = {
+  mp4: 'mp4',
+  prores: 'prores',
+} as const
+
+export type InputTopazBitDepthVideoOutputFormatEnumKey =
+  (typeof inputTopazBitDepthVideoOutputFormatEnum)[keyof typeof inputTopazBitDepthVideoOutputFormatEnum]
+
+export type InputTopazBitDepthVideo = {
+  /**
+   * @description How much compression artifacting to remove (0-1, Topaz default 0.5).
+   */
+  compression_strength?: number | null
+  /**
+   * @description How far to extend the darkest values beyond the SDR range (0-1, Topaz default 0).
+   */
+  min_value_decrease?: number | null
+  /**
+   * @description How much noise and grain to remove (0-1, Topaz default 0).
+   */
+  noise_strength?: number | null
+  /**
+   * @description How much banding to remove (0-1, Topaz default 0.5).
+   */
+  quant_strength?: number | null
+  /**
+   * @description How far to extend the brightest values beyond the SDR range (0-1, Topaz default 0).
+   */
+  max_value_increase?: number | null
+  /**
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Output container/codec: mp4 delivers 10-bit H265 (Main 10, BT.709); prores delivers 10-bit ProRes 422 HQ in a .mov.
+   * @default 'mp4'
+   * @type string | undefined
+   */
+  output_format?: InputTopazBitDepthVideoOutputFormatEnumKey
+  /**
+   * @description URL of the 8-bit SDR video to convert to 10-bit
+   * @example https://v3.fal.media/files/kangaroo/y5-1YTGpun17eSeggZMzX_video-1733468228.mp4
+   * @type string
+   */
+  video_url: string
+}
+
+export type File0B3Dc335 = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+}
+
+export type OutputTopazBitDepthVideo = {
+  /**
+   * @description The upscaled video file
+   * @example {"url":"https://v3.fal.media/files/penguin/ztj_LB4gQlW6HIfVs8zX4_upscaled.mp4"}
+   * @type object
+   */
+  video: File0B3Dc335
+}
+
 export type InputTopazColorizeVideo = {
   /**
    * @description Whether to use H264 codec for output video. Default is H265.
@@ -96123,6 +107517,14 @@ export type OutputTopazInterpolateVideo = {
   video: FileD6108B8F
 }
 
+export const inputTopazSdrToHdrVideoModelEnum = {
+  'Hyperion 2.5': 'Hyperion 2.5',
+  'Hyperion 3 HDR': 'Hyperion 3 HDR',
+} as const
+
+export type InputTopazSdrToHdrVideoModelEnumKey =
+  (typeof inputTopazSdrToHdrVideoModelEnum)[keyof typeof inputTopazSdrToHdrVideoModelEnum]
+
 export const inputTopazSdrToHdrVideoOutputFormatEnum = {
   mp4: 'mp4',
   prores: 'prores',
@@ -96132,6 +107534,17 @@ export type InputTopazSdrToHdrVideoOutputFormatEnumKey =
   (typeof inputTopazSdrToHdrVideoOutputFormatEnum)[keyof typeof inputTopazSdrToHdrVideoOutputFormatEnum]
 
 export type InputTopazSdrToHdrVideo = {
+  /**
+   * @description SDR-to-HDR model. Hyperion 3 HDR is Topaz's newest automatic conversion; both output PQ / BT.2020 HDR and cost the same.
+   * @default 'Hyperion 2.5'
+   * @type string | undefined
+   */
+  model?: InputTopazSdrToHdrVideoModelEnumKey
+  /**
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
   /**
    * @description URL of the SDR video to convert to HDR
    * @example https://v3.fal.media/files/kangaroo/y5-1YTGpun17eSeggZMzX_video-1733468228.mp4
@@ -96144,11 +107557,6 @@ export type InputTopazSdrToHdrVideo = {
    * @type string | undefined
    */
   output_format?: InputTopazSdrToHdrVideoOutputFormatEnumKey
-  /**
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
 }
 
 export type File197273A6 = {
@@ -96268,7 +107676,9 @@ export type OutputTopazUpscaleVideoCreative = {
 }
 
 export const inputTopazUpscaleVideoGenerativeModelEnum = {
+  'Starlight 2.7': 'Starlight 2.7',
   'Starlight Precise 2.6': 'Starlight Precise 2.6',
+  'Starlight Fast 3': 'Starlight Fast 3',
   'Starlight HQ': 'Starlight HQ',
   'Starlight Mini': 'Starlight Mini',
   'Starlight Sharp': 'Starlight Sharp',
@@ -96280,25 +107690,27 @@ export type InputTopazUpscaleVideoGenerativeModelEnumKey =
 
 export type InputTopazUpscaleVideoGenerative = {
   /**
-   * @description How much softening the model applies to the output, from 1 (sharpest) to 5 (softest). Starlight Precise 2.6 only; leave unset for Topaz's default.
+   * @description Generative diffusion enhancement model. Starlight 2.7 (default) is Topaz's newest precise upscaler; Starlight Precise 2.6 adds realism to AI-generated video; Starlight Fast 3 runs up to 4x faster than Starlight Precise 2.6 at the same price; Starlight HQ maximizes quality on high-resolution sources; Starlight Mini restores archival footage; Starlight Sharp is fast restoration with sharper detail; Starlight Fast 2 is the fastest, cheapest diffusion upscaler.
+   * @default 'Starlight 2.7'
+   * @type string | undefined
    */
-  softness?: number | null
-  /**
-   * @description Target FPS for the output. Frame interpolation is enabled only when this differs from the source FPS.
-   */
-  target_fps?: number | null
-  /**
-   * @description Whether to use H264 codec for output video. Default is H265.
-   * @default false
-   * @type boolean | undefined
-   */
-  H264_output?: boolean
+  model?: InputTopazUpscaleVideoGenerativeModelEnumKey
   /**
    * @description URL of the video to upscale
    * @example https://v3.fal.media/files/kangaroo/y5-1YTGpun17eSeggZMzX_video-1733468228.mp4
    * @type string
    */
   video_url: string
+  /**
+   * @description How much softening the model applies to the output, from 1 (sharpest) to 5 (softest). Starlight Precise 2.6 only; leave unset for Topaz's default.
+   */
+  softness?: number | null
+  /**
+   * @description Encode the output as 10-bit H.265 (Main 10) instead of 8-bit. Use it for 10-bit sources so their extra precision survives; cannot be combined with H264_output.
+   * @default false
+   * @type boolean | undefined
+   */
+  ten_bit_output?: boolean
   /**
    * @description Factor to upscale the video by (e.g. 2.0 doubles width and height)
    * @minimum 1
@@ -96308,16 +107720,24 @@ export type InputTopazUpscaleVideoGenerative = {
    */
   upscale_factor?: number
   /**
+   * @description Whether to use H264 codec for output video. Default is H265.
+   * @default false
+   * @type boolean | undefined
+   */
+  H264_output?: boolean
+  /**
+   * @description Target FPS for the output. Frame interpolation is enabled only when this differs from the source FPS.
+   */
+  target_fps?: number | null
+  /**
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
   /**
-   * @description Generative diffusion enhancement model. Starlight Precise 2.6 adds realism to AI-generated video; Starlight HQ maximizes quality on high-resolution sources; Starlight Mini restores archival footage; Starlight Sharp is fast restoration with sharper detail; Starlight Fast 2 is the fastest, cheapest diffusion upscaler.
-   * @default 'Starlight Precise 2.6'
-   * @type string | undefined
+   * @description Output sharpness, from 1 (softer, more natural) to 5 (sharpest, Topaz's default). Starlight 2.7 only; leave unset for Topaz's default.
    */
-  model?: InputTopazUpscaleVideoGenerativeModelEnumKey
+  sharpness?: number | null
 }
 
 export type FileD3E50112 = {
@@ -96381,13 +107801,13 @@ export type InputTopazUpscaleVideoPrecisionModelEnumKey =
 
 export type InputTopazUpscaleVideoPrecision = {
   /**
-   * @description Film grain amount (0.0-0.1). Default varies by model.
-   */
-  grain?: number | null
-  /**
    * @description Halo reduction level (0.0-1.0). Default varies by model.
    */
   halo?: number | null
+  /**
+   * @description Film grain amount (0.0-0.1). Default varies by model.
+   */
+  grain?: number | null
   /**
    * @description URL of the video to upscale
    * @example https://v3.fal.media/files/kangaroo/y5-1YTGpun17eSeggZMzX_video-1733468228.mp4
@@ -96403,27 +107823,15 @@ export type InputTopazUpscaleVideoPrecision = {
    */
   upscale_factor?: number
   /**
-   * @description Recover original detail level (0.0-1.0). Higher values preserve more original detail.
-   */
-  recover_detail?: number | null
-  /**
-   * @description Noise reduction level (0.0-1.0). Default varies by model.
-   */
-  noise?: number | null
-  /**
-   * @description Compression artifact removal level (0.0-1.0). Default varies by model.
-   */
-  compression?: number | null
-  /**
-   * @description Whether to use H264 codec for output video. Default is H265.
+   * @description Encode the output as 10-bit H.265 (Main 10) instead of 8-bit. Use it for 10-bit sources so their extra precision survives; cannot be combined with H264_output.
    * @default false
    * @type boolean | undefined
    */
-  H264_output?: boolean
+  ten_bit_output?: boolean
   /**
-   * @description Target FPS for the output. Frame interpolation is enabled only when this differs from the source FPS.
+   * @description Recover original detail level (0.0-1.0). Higher values preserve more original detail.
    */
-  target_fps?: number | null
+  recover_detail?: number | null
   /**
    * @description Precision (non-generative) enhancement model. Proteus fits most real-world footage; Proteus Natural is a softer variant; Iris recovers faces; Dione deinterlaces legacy/interlaced sources; Artemis denoises and sharpens degraded footage; Gaia refines high-quality footage and CG (Gaia 2 upscales animation at 2x); Rhea maximizes fine detail via an internal 4x pass; Theia gives manual detail/fidelity control.
    * @default 'Proteus'
@@ -96431,10 +107839,28 @@ export type InputTopazUpscaleVideoPrecision = {
    */
   model?: InputTopazUpscaleVideoPrecisionModelEnumKey
   /**
+   * @description Target FPS for the output. Frame interpolation is enabled only when this differs from the source FPS.
+   */
+  target_fps?: number | null
+  /**
+   * @description Noise reduction level (0.0-1.0). Default varies by model.
+   */
+  noise?: number | null
+  /**
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description Whether to use H264 codec for output video. Default is H265.
+   * @default false
+   * @type boolean | undefined
+   */
+  H264_output?: boolean
+  /**
+   * @description Compression artifact removal level (0.0-1.0). Default varies by model.
+   */
+  compression?: number | null
 }
 
 export type File75Bb926A = {
@@ -96870,13 +108296,7 @@ export type InputVeedDubbing = {
    */
   target_language: InputVeedDubbingTargetLanguageEnumKey
   /**
-   * @description Names and terms to get right in the dub, such as brand, product or people's names: they help the speech recognition catch these words and the translation keep them as written. Up to 1,000 terms, each at most 50 characters and 5 words, without the characters < > { } [ ] \.
-   * @default []
-   * @type array | undefined
-   */
-  keyterms?: string[]
-  /**
-   * @description Video to dub, 8 seconds to 10 minutes long and with speech in its audio track. The speech is translated into the target language, and the speakers' lips are synced to the dubbed voices.
+   * @description Video to dub, 6 seconds to 10 minutes long and with speech in its audio track. The speech is translated into the target language, and the speakers' lips are synced to the dubbed voices.
    *
    * Format: `uri`
    * @minLength 1
@@ -96891,6 +108311,12 @@ export type InputVeedDubbing = {
    * @type string | undefined
    */
   source_language?: InputVeedDubbingSourceLanguageEnumKey
+  /**
+   * @description Names and terms to get right in the dub, such as brand, product or people's names: they help the speech recognition catch these words and the translation keep them as written. Up to 1,000 terms, each at most 50 characters and 5 words, without the characters < > { } [ ] \.
+   * @default []
+   * @type array | undefined
+   */
+  keyterms?: string[]
 }
 
 export type FileBfa4E5F1 = {
@@ -97141,19 +108567,15 @@ export type InputVeedDubbingProSourceLanguageEnumKey =
 
 export type InputVeedDubbingPro = {
   /**
-   * @description Language to dub into, optionally with a regional dialect (e.g. 'es-MX', 'pt-BR'). Case-insensitive; for a language without dialects the region is ignored ('de-DE' = 'de'), and an unsupported dialect is rejected.
-   * @example es
-   * @type string
+   * @description How closely the dubbed voices match the original speakers, from 0 to 10. Higher keeps more of each speaker's voice and accent; lower sounds more natural in the target language.
+   * @minimum 0
+   * @maximum 10
+   * @default 7
+   * @type integer | undefined
    */
-  target_language: InputVeedDubbingProTargetLanguageEnumKey
+  voice_cloning_strength?: number
   /**
-   * @description Names and terms to get right in the dub, such as brand, product or people's names: they help the speech recognition catch these words and the translation keep them as written. Up to 1,000 terms, each at most 50 characters and 5 words, without the characters < > { } [ ] \.
-   * @default []
-   * @type array | undefined
-   */
-  keyterms?: string[]
-  /**
-   * @description Video to dub, 8 seconds to 10 minutes long and with speech in its audio track. The speech is translated into the target language, and the speakers' lips are synced to the dubbed voices.
+   * @description Video to dub, 6 seconds to 10 minutes long and with speech in its audio track. The speech is translated into the target language, and the speakers' lips are synced to the dubbed voices.
    *
    * Format: `uri`
    * @minLength 1
@@ -97163,19 +108585,23 @@ export type InputVeedDubbingPro = {
    */
   video_url: string
   /**
-   * @description How closely the dubbed voices match the original speakers, from 0 to 10. Higher keeps more of each speaker's voice and accent; lower sounds more natural in the target language.
-   * @minimum 0
-   * @maximum 10
-   * @default 7
-   * @type integer | undefined
+   * @description Language to dub into, optionally with a regional dialect (e.g. 'es-MX', 'pt-BR'). Case-insensitive; for a language without dialects the region is ignored ('de-DE' = 'de'), and an unsupported dialect is rejected.
+   * @example es
+   * @type string
    */
-  voice_cloning_strength?: number
+  target_language: InputVeedDubbingProTargetLanguageEnumKey
   /**
    * @description Language spoken in the video. 'auto' (the default) detects it; set it explicitly if detection picks the wrong language.
    * @default 'auto'
    * @type string | undefined
    */
   source_language?: InputVeedDubbingProSourceLanguageEnumKey
+  /**
+   * @description Names and terms to get right in the dub, such as brand, product or people's names: they help the speech recognition catch these words and the translation keep them as written. Up to 1,000 terms, each at most 50 characters and 5 words, without the characters < > { } [ ] \.
+   * @default []
+   * @type array | undefined
+   */
+  keyterms?: string[]
 }
 
 export type File1F16Ed11 = {
@@ -97406,6 +108832,60 @@ export type OutputVeedFabric10Text = {
   video: File1F1Cbcd9
 }
 
+export type InputVeedFabric20 = {
+  /**
+   * @description
+   * Format: `uri`
+   * @minLength 1
+   * @maxLength 2083
+   * @example https://v3.fal.media/files/elephant/Oz_g4AwQvXtXpUHL3Pa7u_Hope.mp3
+   * @type string
+   */
+  audio_url: string
+  /**
+   * @description
+   * Format: `uri`
+   * @minLength 1
+   * @maxLength 2083
+   * @example https://v3.fal.media/files/koala/NLVPfOI4XL1cWT2PmmqT3_Hope.png
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Resolution
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: '720p'
+}
+
+export type File8163Cf4E = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+}
+
+export type OutputVeedFabric20 = {
+  video: File8163Cf4E
+}
+
 export type InputVeedLipsync = {
   /**
    * @description
@@ -97510,6 +108990,66 @@ export type OutputVeedLipsyncV2 = {
    * @type object
    */
   video: File7D7892E3
+}
+
+export const inputVeedReframeCaptionsEnum = {
+  none: 'none',
+  clean: 'clean',
+  boxed: 'boxed',
+  highlight: 'highlight',
+  pill: 'pill',
+} as const
+
+export type InputVeedReframeCaptionsEnumKey =
+  (typeof inputVeedReframeCaptionsEnum)[keyof typeof inputVeedReframeCaptionsEnum]
+
+export type InputVeedReframe = {
+  /**
+   * @description Burn word-timed captions into the output, placed where the layout leaves room for them: clean (white text with an outline), boxed (black text on a white box), highlight (the spoken word in colour), pill (the spoken word on a coloured pill). none: no captions.
+   * @default 'none'
+   * @type string | undefined
+   */
+  captions?: InputVeedReframeCaptionsEnumKey
+  /**
+   * @description The video to reframe to 9:16 (mp4, mov, mkv, webm, ...): wider than 9:16 (landscape, square, 4:5). It needs an audio track: the active speaker is found by the voice. Up to 10 minutes and 4 GB. A public URL.
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description #rrggbb for the spoken word: its text in the highlight captions (yellow #ffd43b by default), its pill in the pill captions (violet #7b61ff by default). The other styles do not mark the spoken word and ignore it.
+   */
+  accent_color?: string | null
+}
+
+export type Video782C786E = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+}
+
+export type OutputVeedReframe = {
+  /**
+   * @description 9:16 H.264 MP4 at the source height (at most 1080x1920), with the source audio.
+   * @type object
+   */
+  video: Video782C786E
 }
 
 /**
@@ -99688,6 +111228,19 @@ export type OutputXaiGrokImagineVideoTextToVideo = {
   video: VideoFileAb60F3Ea
 }
 
+export type XAIVideoKeyframe = {
+  /**
+   * @description Time in seconds at which the image is pinned. Must be strictly between 0 and the video duration.
+   * @type number
+   */
+  timestamp: number
+  /**
+   * @description URL of the image to pin at `timestamp`.
+   * @type string
+   */
+  image_url: string
+}
+
 export const inputXaiGrokImagineVideoV15ImageToVideoResolutionEnum = {
   '480p': '480p',
   '720p': '720p',
@@ -99706,11 +111259,25 @@ export type InputXaiGrokImagineVideoV15ImageToVideoResolutionEnumKey =
  */
 export type InputXaiGrokImagineVideoV15ImageToVideo = {
   /**
-   * @description URL of the input image for video generation.
-   * @example https://v3b.fal.media/files/b/0a8b90e0/BFLE9VDlZqsryU-UA3BoD_image_004.png
-   * @type string
+   * @description Whether to generate audio. When unset, xAI's default applies (audio included).
    */
-  image_url: string
+  generate_audio?: boolean | null
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description URL of an image to pin as the exact last frame. Supported on Grok Imagine Video 1.5 (not Lite). Billed as an additional input image.
+   */
+  end_image_url?: string | null
+  /**
+   * @description Resolution of the output video.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputXaiGrokImagineVideoV15ImageToVideoResolutionEnumKey
   /**
    * @description Video duration in seconds.
    * @minimum 1
@@ -99720,11 +111287,9 @@ export type InputXaiGrokImagineVideoV15ImageToVideo = {
    */
   duration?: number
   /**
-   * @description Resolution of the output video.
-   * @default '720p'
-   * @type string | undefined
+   * @description Up to 4 images pinned at exact times strictly inside the clip. Supported on Grok Imagine Video 1.5 (not Lite). Each is billed as an additional input image.
    */
-  resolution?: InputXaiGrokImagineVideoV15ImageToVideoResolutionEnumKey
+  keyframes?: XAIVideoKeyframe[] | null
   /**
    * @description Text description of desired changes or motion in the video.
    * @maxLength 4096
@@ -99733,11 +111298,11 @@ export type InputXaiGrokImagineVideoV15ImageToVideo = {
    */
   prompt: string
   /**
-   * @description Authorized callers may set false to request relaxed screening.
-   * @default true
-   * @type boolean | undefined
+   * @description URL of the input image for video generation.
+   * @example https://v3b.fal.media/files/b/0a8b90e0/BFLE9VDlZqsryU-UA3BoD_image_004.png
+   * @type string
    */
-  enable_safety_checker?: boolean
+  image_url: string
 }
 
 export type VideoFileB4Cd5739 = {
@@ -99810,11 +111375,25 @@ export type InputXaiGrokImagineVideoV15LiteImageToVideoResolutionEnumKey =
  */
 export type InputXaiGrokImagineVideoV15LiteImageToVideo = {
   /**
-   * @description URL of the input image for video generation.
-   * @example https://v3b.fal.media/files/b/0a8b90e0/BFLE9VDlZqsryU-UA3BoD_image_004.png
-   * @type string
+   * @description Whether to generate audio. When unset, xAI's default applies (audio included).
    */
-  image_url: string
+  generate_audio?: boolean | null
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description URL of an image to pin as the exact last frame. Supported on Grok Imagine Video 1.5 (not Lite). Billed as an additional input image.
+   */
+  end_image_url?: string | null
+  /**
+   * @description Resolution of the output video.
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputXaiGrokImagineVideoV15LiteImageToVideoResolutionEnumKey
   /**
    * @description Video duration in seconds.
    * @minimum 1
@@ -99824,11 +111403,9 @@ export type InputXaiGrokImagineVideoV15LiteImageToVideo = {
    */
   duration?: number
   /**
-   * @description Resolution of the output video.
-   * @default '720p'
-   * @type string | undefined
+   * @description Up to 4 images pinned at exact times strictly inside the clip. Supported on Grok Imagine Video 1.5 (not Lite). Each is billed as an additional input image.
    */
-  resolution?: InputXaiGrokImagineVideoV15LiteImageToVideoResolutionEnumKey
+  keyframes?: XAIVideoKeyframe[] | null
   /**
    * @description Text description of desired changes or motion in the video.
    * @maxLength 4096
@@ -99837,11 +111414,11 @@ export type InputXaiGrokImagineVideoV15LiteImageToVideo = {
    */
   prompt: string
   /**
-   * @description Authorized callers may set false to request relaxed screening.
-   * @default true
-   * @type boolean | undefined
+   * @description URL of the input image for video generation.
+   * @example https://v3b.fal.media/files/b/0a8b90e0/BFLE9VDlZqsryU-UA3BoD_image_004.png
+   * @type string
    */
-  enable_safety_checker?: boolean
+  image_url: string
 }
 
 export type VideoFile5A29F92A = {
@@ -99896,6 +111473,21 @@ export type OutputXaiGrokImagineVideoV15LiteImageToVideo = {
   video: VideoFile5A29F92A
 }
 
+export const inputXaiGrokImagineVideoV15LiteTextToVideoAspectRatioEnum = {
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '3:2': '3:2',
+  '1:1': '1:1',
+  '2:3': '2:3',
+  '3:4': '3:4',
+  '9:16': '9:16',
+  '21:9': '21:9',
+  '5:2': '5:2',
+} as const
+
+export type InputXaiGrokImagineVideoV15LiteTextToVideoAspectRatioEnumKey =
+  (typeof inputXaiGrokImagineVideoV15LiteTextToVideoAspectRatioEnum)[keyof typeof inputXaiGrokImagineVideoV15LiteTextToVideoAspectRatioEnum]
+
 export const inputXaiGrokImagineVideoV15LiteTextToVideoResolutionEnum = {
   '480p': '480p',
   '720p': '720p',
@@ -99905,19 +111497,6 @@ export const inputXaiGrokImagineVideoV15LiteTextToVideoResolutionEnum = {
 export type InputXaiGrokImagineVideoV15LiteTextToVideoResolutionEnumKey =
   (typeof inputXaiGrokImagineVideoV15LiteTextToVideoResolutionEnum)[keyof typeof inputXaiGrokImagineVideoV15LiteTextToVideoResolutionEnum]
 
-export const inputXaiGrokImagineVideoV15LiteTextToVideoAspectRatioEnum = {
-  '16:9': '16:9',
-  '4:3': '4:3',
-  '3:2': '3:2',
-  '1:1': '1:1',
-  '2:3': '2:3',
-  '3:4': '3:4',
-  '9:16': '9:16',
-} as const
-
-export type InputXaiGrokImagineVideoV15LiteTextToVideoAspectRatioEnumKey =
-  (typeof inputXaiGrokImagineVideoV15LiteTextToVideoAspectRatioEnum)[keyof typeof inputXaiGrokImagineVideoV15LiteTextToVideoAspectRatioEnum]
-
 export type InputXaiGrokImagineVideoV15LiteTextToVideo = {
   /**
    * @description Authorized callers may set false to request relaxed screening.
@@ -99925,6 +111504,23 @@ export type InputXaiGrokImagineVideoV15LiteTextToVideo = {
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description Text description of the desired video.
+   * @maxLength 4096
+   * @example Anime schoolgirl bursting out of house door, cherry blossoms blowing, morning light, speed lines indicating rush, chibi-ready expressions, classic shojo aesthetic, vibrant colors
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Aspect ratio of the generated video.
+   * @default '16:9'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputXaiGrokImagineVideoV15LiteTextToVideoAspectRatioEnumKey
+  /**
+   * @description Whether to generate audio. When unset, xAI's default applies (audio included).
+   */
+  generate_audio?: boolean | null
   /**
    * @description Video duration in seconds.
    * @minimum 1
@@ -99939,19 +111535,6 @@ export type InputXaiGrokImagineVideoV15LiteTextToVideo = {
    * @type string | undefined
    */
   resolution?: InputXaiGrokImagineVideoV15LiteTextToVideoResolutionEnumKey
-  /**
-   * @description Text description of the desired video.
-   * @maxLength 4096
-   * @example Anime schoolgirl bursting out of house door, cherry blossoms blowing, morning light, speed lines indicating rush, chibi-ready expressions, classic shojo aesthetic, vibrant colors
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description Aspect ratio of the generated video.
-   * @default '16:9'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputXaiGrokImagineVideoV15LiteTextToVideoAspectRatioEnumKey
 }
 
 export type VideoFileAf3388D8 = {
@@ -100006,14 +111589,6 @@ export type OutputXaiGrokImagineVideoV15LiteTextToVideo = {
   video: VideoFileAf3388D8
 }
 
-export const inputXaiGrokImagineVideoV15ReferenceToVideoResolutionEnum = {
-  '480p': '480p',
-  '720p': '720p',
-} as const
-
-export type InputXaiGrokImagineVideoV15ReferenceToVideoResolutionEnumKey =
-  (typeof inputXaiGrokImagineVideoV15ReferenceToVideoResolutionEnum)[keyof typeof inputXaiGrokImagineVideoV15ReferenceToVideoResolutionEnum]
-
 export const inputXaiGrokImagineVideoV15ReferenceToVideoAspectRatioEnum = {
   '16:9': '16:9',
   '4:3': '4:3',
@@ -100022,24 +111597,22 @@ export const inputXaiGrokImagineVideoV15ReferenceToVideoAspectRatioEnum = {
   '2:3': '2:3',
   '3:4': '3:4',
   '9:16': '9:16',
+  '21:9': '21:9',
+  '5:2': '5:2',
 } as const
 
 export type InputXaiGrokImagineVideoV15ReferenceToVideoAspectRatioEnumKey =
   (typeof inputXaiGrokImagineVideoV15ReferenceToVideoAspectRatioEnum)[keyof typeof inputXaiGrokImagineVideoV15ReferenceToVideoAspectRatioEnum]
 
+export const inputXaiGrokImagineVideoV15ReferenceToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+} as const
+
+export type InputXaiGrokImagineVideoV15ReferenceToVideoResolutionEnumKey =
+  (typeof inputXaiGrokImagineVideoV15ReferenceToVideoResolutionEnum)[keyof typeof inputXaiGrokImagineVideoV15ReferenceToVideoResolutionEnum]
+
 export type InputXaiGrokImagineVideoV15ReferenceToVideo = {
-  /**
-   * @description Resolution of the output video.
-   * @default '480p'
-   * @type string | undefined
-   */
-  resolution?: InputXaiGrokImagineVideoV15ReferenceToVideoResolutionEnumKey
-  /**
-   * @description Authorized callers may set false to request relaxed screening.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
   /**
    * @description One or more reference image URLs to guide the video generation as style and content references. Reference in prompt as <IMAGE_0>, <IMAGE_1>, etc. Maximum 7 images.
    * @example ["https://v3b.fal.media/files/b/0a8b90e0/BFLE9VDlZqsryU-UA3BoD_image_004.png"]
@@ -100047,13 +111620,11 @@ export type InputXaiGrokImagineVideoV15ReferenceToVideo = {
    */
   reference_image_urls: string[]
   /**
-   * @description Video duration in seconds.
-   * @minimum 1
-   * @maximum 15
-   * @default 8
-   * @type integer | undefined
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
    */
-  duration?: number
+  enable_safety_checker?: boolean
   /**
    * @description Text prompt describing the video. Tag references as <IMAGE_0>, <IMAGE_1>, etc.
    * @maxLength 4096
@@ -100067,6 +111638,24 @@ export type InputXaiGrokImagineVideoV15ReferenceToVideo = {
    * @type string | undefined
    */
   aspect_ratio?: InputXaiGrokImagineVideoV15ReferenceToVideoAspectRatioEnumKey
+  /**
+   * @description Whether to generate audio. When unset, xAI's default applies (audio included).
+   */
+  generate_audio?: boolean | null
+  /**
+   * @description Video duration in seconds.
+   * @minimum 1
+   * @maximum 15
+   * @default 8
+   * @type integer | undefined
+   */
+  duration?: number
+  /**
+   * @description Resolution of the output video.
+   * @default '480p'
+   * @type string | undefined
+   */
+  resolution?: InputXaiGrokImagineVideoV15ReferenceToVideoResolutionEnumKey
 }
 
 export type VideoFileA1162Fb1 = {
@@ -100121,6 +111710,21 @@ export type OutputXaiGrokImagineVideoV15ReferenceToVideo = {
   video: VideoFileA1162Fb1
 }
 
+export const inputXaiGrokImagineVideoV15TextToVideoAspectRatioEnum = {
+  '16:9': '16:9',
+  '4:3': '4:3',
+  '3:2': '3:2',
+  '1:1': '1:1',
+  '2:3': '2:3',
+  '3:4': '3:4',
+  '9:16': '9:16',
+  '21:9': '21:9',
+  '5:2': '5:2',
+} as const
+
+export type InputXaiGrokImagineVideoV15TextToVideoAspectRatioEnumKey =
+  (typeof inputXaiGrokImagineVideoV15TextToVideoAspectRatioEnum)[keyof typeof inputXaiGrokImagineVideoV15TextToVideoAspectRatioEnum]
+
 export const inputXaiGrokImagineVideoV15TextToVideoResolutionEnum = {
   '480p': '480p',
   '720p': '720p',
@@ -100130,19 +111734,6 @@ export const inputXaiGrokImagineVideoV15TextToVideoResolutionEnum = {
 export type InputXaiGrokImagineVideoV15TextToVideoResolutionEnumKey =
   (typeof inputXaiGrokImagineVideoV15TextToVideoResolutionEnum)[keyof typeof inputXaiGrokImagineVideoV15TextToVideoResolutionEnum]
 
-export const inputXaiGrokImagineVideoV15TextToVideoAspectRatioEnum = {
-  '16:9': '16:9',
-  '4:3': '4:3',
-  '3:2': '3:2',
-  '1:1': '1:1',
-  '2:3': '2:3',
-  '3:4': '3:4',
-  '9:16': '9:16',
-} as const
-
-export type InputXaiGrokImagineVideoV15TextToVideoAspectRatioEnumKey =
-  (typeof inputXaiGrokImagineVideoV15TextToVideoAspectRatioEnum)[keyof typeof inputXaiGrokImagineVideoV15TextToVideoAspectRatioEnum]
-
 export type InputXaiGrokImagineVideoV15TextToVideo = {
   /**
    * @description Authorized callers may set false to request relaxed screening.
@@ -100150,6 +111741,23 @@ export type InputXaiGrokImagineVideoV15TextToVideo = {
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description Text description of the desired video.
+   * @maxLength 4096
+   * @example Anime schoolgirl bursting out of house door, cherry blossoms blowing, morning light, speed lines indicating rush, chibi-ready expressions, classic shojo aesthetic, vibrant colors
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Aspect ratio of the generated video.
+   * @default '16:9'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputXaiGrokImagineVideoV15TextToVideoAspectRatioEnumKey
+  /**
+   * @description Whether to generate audio. When unset, xAI's default applies (audio included).
+   */
+  generate_audio?: boolean | null
   /**
    * @description Video duration in seconds.
    * @minimum 1
@@ -100164,19 +111772,6 @@ export type InputXaiGrokImagineVideoV15TextToVideo = {
    * @type string | undefined
    */
   resolution?: InputXaiGrokImagineVideoV15TextToVideoResolutionEnumKey
-  /**
-   * @description Text description of the desired video.
-   * @maxLength 4096
-   * @example Anime schoolgirl bursting out of house door, cherry blossoms blowing, morning light, speed lines indicating rush, chibi-ready expressions, classic shojo aesthetic, vibrant colors
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description Aspect ratio of the generated video.
-   * @default '16:9'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputXaiGrokImagineVideoV15TextToVideoAspectRatioEnumKey
 }
 
 export type VideoFile0B1A2C5D = {
@@ -100322,6 +111917,70 @@ export type FalVideoEndpoints = {
      */
     output: OutputAlibabaHappyHorseVideoEdit
   }
+  'alibaba/happy-wan/edit-video': {
+    input: InputAlibabaHappyWanEditVideo
+    output: OutputAlibabaHappyWanEditVideo
+  }
+  'alibaba/happy-wan/extend-video': {
+    /**
+     * @description Standalone schema: the ``extend`` task accepts video media only.
+     * @type object
+     */
+    input: InputAlibabaHappyWanExtendVideo
+    output: OutputAlibabaHappyWanExtendVideo
+  }
+  'alibaba/happy-wan/image-to-video': {
+    input: InputAlibabaHappyWanImageToVideo
+    output: OutputAlibabaHappyWanImageToVideo
+  }
+  'alibaba/happy-wan/prime/edit-video': {
+    input: InputAlibabaHappyWanPrimeEditVideo
+    output: OutputAlibabaHappyWanPrimeEditVideo
+  }
+  'alibaba/happy-wan/prime/extend-video': {
+    input: InputAlibabaHappyWanPrimeExtendVideo
+    output: OutputAlibabaHappyWanPrimeExtendVideo
+  }
+  'alibaba/happy-wan/prime/image-to-video': {
+    input: InputAlibabaHappyWanPrimeImageToVideo
+    output: OutputAlibabaHappyWanPrimeImageToVideo
+  }
+  'alibaba/happy-wan/prime/reference-to-video': {
+    input: InputAlibabaHappyWanPrimeReferenceToVideo
+    output: OutputAlibabaHappyWanPrimeReferenceToVideo
+  }
+  'alibaba/happy-wan/prime/text-to-video': {
+    input: InputAlibabaHappyWanPrimeTextToVideo
+    output: OutputAlibabaHappyWanPrimeTextToVideo
+  }
+  'alibaba/happy-wan/reference-to-video': {
+    input: InputAlibabaHappyWanReferenceToVideo
+    output: OutputAlibabaHappyWanReferenceToVideo
+  }
+  'alibaba/happy-wan/text-to-video': {
+    input: InputAlibabaHappyWanTextToVideo
+    output: OutputAlibabaHappyWanTextToVideo
+  }
+  'alibaba/happy-wan/us/prime/extend-video': {
+    /**
+     * @description Standalone schema: the ``extend`` task accepts video media only.
+     * @type object
+     */
+    input: InputAlibabaHappyWanUsPrimeExtendVideo
+    output: OutputAlibabaHappyWanUsPrimeExtendVideo
+  }
+  'alibaba/happy-wan/us/prime/image-to-video': {
+    input: InputAlibabaHappyWanUsPrimeImageToVideo
+    output: OutputAlibabaHappyWanUsPrimeImageToVideo
+  }
+  'alibaba/happy-wan/us/prime/reference-to-video': {
+    input: InputAlibabaHappyWanUsPrimeReferenceToVideo
+    output: OutputAlibabaHappyWanUsPrimeReferenceToVideo
+  }
+  'alibaba/happy-wan/us/prime/text-to-video': {
+    input: InputAlibabaHappyWanUsPrimeTextToVideo
+    output: OutputAlibabaHappyWanUsPrimeTextToVideo
+  }
   'alibaba/wan-3.0-prime/image-to-video': {
     input: InputAlibabaWan30PrimeImageToVideo
     output: OutputAlibabaWan30PrimeImageToVideo
@@ -100365,6 +112024,30 @@ export type FalVideoEndpoints = {
   'blackforestlabs/flux-3-max/text-to-video': {
     input: InputBlackforestlabsFlux3MaxTextToVideo
     output: OutputBlackforestlabsFlux3MaxTextToVideo
+  }
+  'blackforestlabs/flux-3.1/fast/image-to-video': {
+    input: InputBlackforestlabsFlux31FastImageToVideo
+    output: OutputBlackforestlabsFlux31FastImageToVideo
+  }
+  'blackforestlabs/flux-3.1/fast/reference-to-video': {
+    input: InputBlackforestlabsFlux31FastReferenceToVideo
+    output: OutputBlackforestlabsFlux31FastReferenceToVideo
+  }
+  'blackforestlabs/flux-3.1/fast/text-to-video': {
+    input: InputBlackforestlabsFlux31FastTextToVideo
+    output: OutputBlackforestlabsFlux31FastTextToVideo
+  }
+  'blackforestlabs/flux-3.1/image-to-video': {
+    input: InputBlackforestlabsFlux31ImageToVideo
+    output: OutputBlackforestlabsFlux31ImageToVideo
+  }
+  'blackforestlabs/flux-3.1/reference-to-video': {
+    input: InputBlackforestlabsFlux31ReferenceToVideo
+    output: OutputBlackforestlabsFlux31ReferenceToVideo
+  }
+  'blackforestlabs/flux-3.1/text-to-video': {
+    input: InputBlackforestlabsFlux31TextToVideo
+    output: OutputBlackforestlabsFlux31TextToVideo
   }
   'blackforestlabs/flux-3/draft-enhance': {
     input: InputBlackforestlabsFlux3DraftEnhance
@@ -100476,6 +112159,22 @@ export type FalVideoEndpoints = {
     input: InputBytedanceOmnihumanV2
     output: OutputBytedanceOmnihumanV2
   }
+  'bytedance/seed-audio-1.5/video-translation': {
+    input: InputBytedanceSeedAudio15VideoTranslation
+    output: OutputBytedanceSeedAudio15VideoTranslation
+  }
+  'bytedance/seedance-2.0/enterprise/v2/image-to-video': {
+    input: InputBytedanceSeedance20EnterpriseV2ImageToVideo
+    output: OutputBytedanceSeedance20EnterpriseV2ImageToVideo
+  }
+  'bytedance/seedance-2.0/enterprise/v2/reference-to-video': {
+    input: InputBytedanceSeedance20EnterpriseV2ReferenceToVideo
+    output: OutputBytedanceSeedance20EnterpriseV2ReferenceToVideo
+  }
+  'bytedance/seedance-2.0/enterprise/v2/text-to-video': {
+    input: InputBytedanceSeedance20EnterpriseV2TextToVideo
+    output: OutputBytedanceSeedance20EnterpriseV2TextToVideo
+  }
   'bytedance/seedance-2.0/fast/image-to-video': {
     input: InputBytedanceSeedance20FastImageToVideo
     output: OutputBytedanceSeedance20FastImageToVideo
@@ -100528,6 +112227,18 @@ export type FalVideoEndpoints = {
     input: InputBytedanceSeedance25DraftComplete
     output: OutputBytedanceSeedance25DraftComplete
   }
+  'bytedance/seedance-2.5/flash/image-to-video': {
+    input: InputBytedanceSeedance25FlashImageToVideo
+    output: OutputBytedanceSeedance25FlashImageToVideo
+  }
+  'bytedance/seedance-2.5/flash/reference-to-video': {
+    input: InputBytedanceSeedance25FlashReferenceToVideo
+    output: OutputBytedanceSeedance25FlashReferenceToVideo
+  }
+  'bytedance/seedance-2.5/flash/text-to-video': {
+    input: InputBytedanceSeedance25FlashTextToVideo
+    output: OutputBytedanceSeedance25FlashTextToVideo
+  }
   'bytedance/seedance-2.5/image-to-video': {
     input: InputBytedanceSeedance25ImageToVideo
     output: OutputBytedanceSeedance25ImageToVideo
@@ -100555,6 +112266,30 @@ export type FalVideoEndpoints = {
   'bytedance/seedance-2.5/us/text-to-video': {
     input: InputBytedanceSeedance25UsTextToVideo
     output: OutputBytedanceSeedance25UsTextToVideo
+  }
+  'bytedance/seedance-2.6/flash/image-to-video': {
+    input: InputBytedanceSeedance26FlashImageToVideo
+    output: OutputBytedanceSeedance26FlashImageToVideo
+  }
+  'bytedance/seedance-2.6/flash/reference-to-video': {
+    input: InputBytedanceSeedance26FlashReferenceToVideo
+    output: OutputBytedanceSeedance26FlashReferenceToVideo
+  }
+  'bytedance/seedance-2.6/flash/text-to-video': {
+    input: InputBytedanceSeedance26FlashTextToVideo
+    output: OutputBytedanceSeedance26FlashTextToVideo
+  }
+  'bytedance/seedance-2.6/image-to-video': {
+    input: InputBytedanceSeedance26ImageToVideo
+    output: OutputBytedanceSeedance26ImageToVideo
+  }
+  'bytedance/seedance-2.6/reference-to-video': {
+    input: InputBytedanceSeedance26ReferenceToVideo
+    output: OutputBytedanceSeedance26ReferenceToVideo
+  }
+  'bytedance/seedance-2.6/text-to-video': {
+    input: InputBytedanceSeedance26TextToVideo
+    output: OutputBytedanceSeedance26TextToVideo
   }
   'cassetteai/video-sound-effects-generator': {
     /**
@@ -100599,6 +112334,10 @@ export type FalVideoEndpoints = {
      */
     input: InputDecartLucy2VtonRealtime
     output: OutputDecartLucy2VtonRealtime
+  }
+  'descript/lipsync/v2.5': {
+    input: InputDescriptLipsyncV25
+    output: OutputDescriptLipsyncV25
   }
   'fal-ai/ai-avatar/multi': {
     input: InputFalAiAiAvatarMulti
@@ -102560,6 +114299,14 @@ export type FalVideoEndpoints = {
     input: InputFalAiPixverseV6Transition
     output: OutputFalAiPixverseV6Transition
   }
+  'fal-ai/recast-pro': {
+    input: InputFalAiRecastPro
+    output: OutputFalAiRecastPro
+  }
+  'fal-ai/rife/exr': {
+    input: InputFalAiRifeExr
+    output: OutputFalAiRifeExr
+  }
   'fal-ai/rife/video': {
     input: InputFalAiRifeVideo
     output: OutputFalAiRifeVideo
@@ -103179,6 +114926,30 @@ export type FalVideoEndpoints = {
     input: InputGoogleGeminiOmniFlashV12Upscale
     output: OutputGoogleGeminiOmniFlashV12Upscale
   }
+  'heygen/avatar-6/identity-to-video': {
+    input: InputHeygenAvatar6IdentityToVideo
+    output: OutputHeygenAvatar6IdentityToVideo
+  }
+  'heygen/avatar-6/image-to-video': {
+    input: InputHeygenAvatar6ImageToVideo
+    output: OutputHeygenAvatar6ImageToVideo
+  }
+  'heygen/avatar-6/ref-video-to-video': {
+    input: InputHeygenAvatar6RefVideoToVideo
+    output: OutputHeygenAvatar6RefVideoToVideo
+  }
+  'heygen/avatar-6/turbo/identity-to-video': {
+    input: InputHeygenAvatar6TurboIdentityToVideo
+    output: OutputHeygenAvatar6TurboIdentityToVideo
+  }
+  'heygen/avatar-6/turbo/image-to-video': {
+    input: InputHeygenAvatar6TurboImageToVideo
+    output: OutputHeygenAvatar6TurboImageToVideo
+  }
+  'heygen/avatar-6/turbo/ref-video-to-video': {
+    input: InputHeygenAvatar6TurboRefVideoToVideo
+    output: OutputHeygenAvatar6TurboRefVideoToVideo
+  }
   'heygen/heygen-video/image-to-video': {
     input: InputHeygenHeygenVideoImageToVideo
     output: OutputHeygenHeygenVideoImageToVideo
@@ -103190,6 +114961,39 @@ export type FalVideoEndpoints = {
   'heygen/heygen-video/text-to-video': {
     input: InputHeygenHeygenVideoTextToVideo
     output: OutputHeygenHeygenVideoTextToVideo
+  }
+  'kandinsky/video-sr/v2': {
+    input: InputKandinskyVideoSrV2
+    output: OutputKandinskyVideoSrV2
+  }
+  'kling/v4.5-preview/draft-to-video': {
+    input: InputKlingV45PreviewDraftToVideo
+    output: OutputKlingV45PreviewDraftToVideo
+  }
+  'kling/v4.5-preview/image-to-video': {
+    /**
+     * @description The output aspect ratio follows the start image, else the end image.
+     * @type object
+     */
+    input: InputKlingV45PreviewImageToVideo
+    output: OutputKlingV45PreviewImageToVideo
+  }
+  'kling/v4.5-preview/reference-to-video': {
+    /**
+     * @description Multi-image reference-to-video via Kling 4.5 Preview ``refer_image`` inputs.
+     *
+     * Accepts 1 to 9 reference images forwarded as ``type="refer_image"`` with IDs
+     * ``image_1``..``image_N`` on ``POST /image-to-video/kling-4.5-preview``.
+     * Both Playground-style ``@Image1`` and Kling-native ``@image_1`` prompt
+     * references are accepted and normalized to ``@image_1``..``@image_N``.
+     * @type object
+     */
+    input: InputKlingV45PreviewReferenceToVideo
+    output: OutputKlingV45PreviewReferenceToVideo
+  }
+  'kling/v4.5-preview/text-to-video': {
+    input: InputKlingV45PreviewTextToVideo
+    output: OutputKlingV45PreviewTextToVideo
   }
   'kling/v4/flash/image-to-video': {
     /**
@@ -103243,6 +115047,10 @@ export type FalVideoEndpoints = {
     input: InputLightricksLtx25AudioToVideoPro
     output: OutputLightricksLtx25AudioToVideoPro
   }
+  'lightricks/ltx-2.5/compositing': {
+    input: InputLightricksLtx25Compositing
+    output: OutputLightricksLtx25Compositing
+  }
   'lightricks/ltx-2.5/hdr': {
     input: InputLightricksLtx25Hdr
     output: OutputLightricksLtx25Hdr
@@ -103255,9 +115063,17 @@ export type FalVideoEndpoints = {
     input: InputLightricksLtx25ImageToVideoPro
     output: OutputLightricksLtx25ImageToVideoPro
   }
+  'lightricks/ltx-2.5/layout-to-render': {
+    input: InputLightricksLtx25LayoutToRender
+    output: OutputLightricksLtx25LayoutToRender
+  }
   'lightricks/ltx-2.5/reframe': {
     input: InputLightricksLtx25Reframe
     output: OutputLightricksLtx25Reframe
+  }
+  'lightricks/ltx-2.5/shot-edit': {
+    input: InputLightricksLtx25ShotEdit
+    output: OutputLightricksLtx25ShotEdit
   }
   'lightricks/ltx-2.5/text-to-video/fast': {
     input: InputLightricksLtx25TextToVideoFast
@@ -103286,6 +115102,26 @@ export type FalVideoEndpoints = {
   'luma/agent/ray/v3.2/video-to-video': {
     input: InputLumaAgentRayV32VideoToVideo
     output: OutputLumaAgentRayV32VideoToVideo
+  }
+  'meta/muse-video-2/continue-video': {
+    input: InputMetaMuseVideo2ContinueVideo
+    output: OutputMetaMuseVideo2ContinueVideo
+  }
+  'meta/muse-video-2/image-to-video': {
+    input: InputMetaMuseVideo2ImageToVideo
+    output: OutputMetaMuseVideo2ImageToVideo
+  }
+  'meta/muse-video-2/reference-to-video': {
+    input: InputMetaMuseVideo2ReferenceToVideo
+    output: OutputMetaMuseVideo2ReferenceToVideo
+  }
+  'meta/muse-video-2/text-to-video': {
+    input: InputMetaMuseVideo2TextToVideo
+    output: OutputMetaMuseVideo2TextToVideo
+  }
+  'meta/muse-video-2/video-to-video': {
+    input: InputMetaMuseVideo2VideoToVideo
+    output: OutputMetaMuseVideo2VideoToVideo
   }
   'minimax/h3-max-turbo/extend-video': {
     /**
@@ -103334,6 +115170,14 @@ export type FalVideoEndpoints = {
   'minimax/h3-max/image-to-video': {
     input: InputMinimaxH3MaxImageToVideo
     output: OutputMinimaxH3MaxImageToVideo
+  }
+  'minimax/h3-max/image-to-video/loop': {
+    /**
+     * @description Public H3 Max seamless-loop image-to-video input.
+     * @type object
+     */
+    input: InputMinimaxH3MaxImageToVideoLoop
+    output: OutputMinimaxH3MaxImageToVideoLoop
   }
   'minimax/h3-max/insert-video': {
     input: InputMinimaxH3MaxInsertVideo
@@ -103395,6 +115239,14 @@ export type FalVideoEndpoints = {
     input: InputMinimaxH3MaxTextToVideo
     output: OutputMinimaxH3MaxTextToVideo
   }
+  'minimax/h3-max/text-to-video/loop': {
+    /**
+     * @description Public H3 Max seamless-loop text-to-video input.
+     * @type object
+     */
+    input: InputMinimaxH3MaxTextToVideoLoop
+    output: OutputMinimaxH3MaxTextToVideoLoop
+  }
   'minimax/h3/image-to-video': {
     input: InputMinimaxH3ImageToVideo
     output: OutputMinimaxH3ImageToVideo
@@ -103450,6 +115302,14 @@ export type FalVideoEndpoints = {
   'mirelo-ai/sfx2.0/video-to-video': {
     input: InputMireloAiSfx20VideoToVideo
     output: OutputMireloAiSfx20VideoToVideo
+  }
+  'mirelo-ai/sfx2.1/video-to-video': {
+    input: InputMireloAiSfx21VideoToVideo
+    output: OutputMireloAiSfx21VideoToVideo
+  }
+  'mirelo-ai/sfx2.1/video-to-video/mono': {
+    input: InputMireloAiSfx21VideoToVideoMono
+    output: OutputMireloAiSfx21VideoToVideoMono
   }
   'moonvalley/marey/i2v': {
     input: InputMoonvalleyMareyI2V
@@ -103507,6 +115367,30 @@ export type FalVideoEndpoints = {
     input: InputPixverseV6MaxTextToVideo
     output: OutputPixverseV6MaxTextToVideo
   }
+  'pixverse/v7/image-to-video': {
+    input: InputPixverseV7ImageToVideo
+    output: OutputPixverseV7ImageToVideo
+  }
+  'pixverse/v7/reference-to-video': {
+    input: InputPixverseV7ReferenceToVideo
+    output: OutputPixverseV7ReferenceToVideo
+  }
+  'pixverse/v7/text-to-video': {
+    input: InputPixverseV7TextToVideo
+    output: OutputPixverseV7TextToVideo
+  }
+  'sand-ai/magi-2/image-to-video': {
+    input: InputSandAiMagi2ImageToVideo
+    output: OutputSandAiMagi2ImageToVideo
+  }
+  'sand-ai/magi-2/reference-to-video': {
+    input: InputSandAiMagi2ReferenceToVideo
+    output: OutputSandAiMagi2ReferenceToVideo
+  }
+  'sand-ai/magi-2/text-to-video': {
+    input: InputSandAiMagi2TextToVideo
+    output: OutputSandAiMagi2TextToVideo
+  }
   'sonilo/v1.1/video-to-video': {
     input: InputSoniloV11VideoToVideo
     output: OutputSoniloV11VideoToVideo
@@ -103528,6 +115412,18 @@ export type FalVideoEndpoints = {
   'tbc/mischief-1/image-to-video': {
     input: InputTbcMischief1ImageToVideo
     output: OutputTbcMischief1ImageToVideo
+  }
+  'tbc/mischief/mischief-1/image-to-video': {
+    input: InputTbcMischiefMischief1ImageToVideo
+    output: OutputTbcMischiefMischief1ImageToVideo
+  }
+  'tbc/mischief/mischief-2/image-to-video': {
+    input: InputTbcMischiefMischief2ImageToVideo
+    output: OutputTbcMischiefMischief2ImageToVideo
+  }
+  'topaz/bit-depth/video': {
+    input: InputTopazBitDepthVideo
+    output: OutputTopazBitDepthVideo
   }
   'topaz/colorize/video': {
     input: InputTopazColorizeVideo
@@ -103605,6 +115501,10 @@ export type FalVideoEndpoints = {
     input: InputVeedFabric10Text
     output: OutputVeedFabric10Text
   }
+  'veed/fabric-2.0': {
+    input: InputVeedFabric20
+    output: OutputVeedFabric20
+  }
   'veed/lipsync': {
     input: InputVeedLipsync
     output: OutputVeedLipsync
@@ -103612,6 +115512,10 @@ export type FalVideoEndpoints = {
   'veed/lipsync/v2': {
     input: InputVeedLipsyncV2
     output: OutputVeedLipsyncV2
+  }
+  'veed/reframe': {
+    input: InputVeedReframe
+    output: OutputVeedReframe
   }
   'veed/subtitles': {
     input: InputVeedSubtitles
@@ -103761,6 +115665,29 @@ export const falPostEndpointIdEndpointId = {
   'alibaba/happy-horse/v1.1/text-to-video':
     'alibaba/happy-horse/v1.1/text-to-video',
   'alibaba/happy-horse/video-edit': 'alibaba/happy-horse/video-edit',
+  'alibaba/happy-wan/edit-video': 'alibaba/happy-wan/edit-video',
+  'alibaba/happy-wan/extend-video': 'alibaba/happy-wan/extend-video',
+  'alibaba/happy-wan/image-to-video': 'alibaba/happy-wan/image-to-video',
+  'alibaba/happy-wan/prime/edit-video': 'alibaba/happy-wan/prime/edit-video',
+  'alibaba/happy-wan/prime/extend-video':
+    'alibaba/happy-wan/prime/extend-video',
+  'alibaba/happy-wan/prime/image-to-video':
+    'alibaba/happy-wan/prime/image-to-video',
+  'alibaba/happy-wan/prime/reference-to-video':
+    'alibaba/happy-wan/prime/reference-to-video',
+  'alibaba/happy-wan/prime/text-to-video':
+    'alibaba/happy-wan/prime/text-to-video',
+  'alibaba/happy-wan/reference-to-video':
+    'alibaba/happy-wan/reference-to-video',
+  'alibaba/happy-wan/text-to-video': 'alibaba/happy-wan/text-to-video',
+  'alibaba/happy-wan/us/prime/extend-video':
+    'alibaba/happy-wan/us/prime/extend-video',
+  'alibaba/happy-wan/us/prime/image-to-video':
+    'alibaba/happy-wan/us/prime/image-to-video',
+  'alibaba/happy-wan/us/prime/reference-to-video':
+    'alibaba/happy-wan/us/prime/reference-to-video',
+  'alibaba/happy-wan/us/prime/text-to-video':
+    'alibaba/happy-wan/us/prime/text-to-video',
   'alibaba/wan-3.0-prime/image-to-video':
     'alibaba/wan-3.0-prime/image-to-video',
   'alibaba/wan-3.0-prime/reference-to-video':
@@ -103777,6 +115704,18 @@ export const falPostEndpointIdEndpointId = {
     'blackforestlabs/flux-3-max/keyframes-to-video',
   'blackforestlabs/flux-3-max/text-to-video':
     'blackforestlabs/flux-3-max/text-to-video',
+  'blackforestlabs/flux-3.1/fast/image-to-video':
+    'blackforestlabs/flux-3.1/fast/image-to-video',
+  'blackforestlabs/flux-3.1/fast/reference-to-video':
+    'blackforestlabs/flux-3.1/fast/reference-to-video',
+  'blackforestlabs/flux-3.1/fast/text-to-video':
+    'blackforestlabs/flux-3.1/fast/text-to-video',
+  'blackforestlabs/flux-3.1/image-to-video':
+    'blackforestlabs/flux-3.1/image-to-video',
+  'blackforestlabs/flux-3.1/reference-to-video':
+    'blackforestlabs/flux-3.1/reference-to-video',
+  'blackforestlabs/flux-3.1/text-to-video':
+    'blackforestlabs/flux-3.1/text-to-video',
   'blackforestlabs/flux-3/draft-enhance':
     'blackforestlabs/flux-3/draft-enhance',
   'blackforestlabs/flux-3/edit-video': 'blackforestlabs/flux-3/edit-video',
@@ -103816,6 +115755,14 @@ export const falPostEndpointIdEndpointId = {
   'bria/video/increase-resolution': 'bria/video/increase-resolution',
   'bytedance/lynx': 'bytedance/lynx',
   'bytedance/omnihuman/v2': 'bytedance/omnihuman/v2',
+  'bytedance/seed-audio-1.5/video-translation':
+    'bytedance/seed-audio-1.5/video-translation',
+  'bytedance/seedance-2.0/enterprise/v2/image-to-video':
+    'bytedance/seedance-2.0/enterprise/v2/image-to-video',
+  'bytedance/seedance-2.0/enterprise/v2/reference-to-video':
+    'bytedance/seedance-2.0/enterprise/v2/reference-to-video',
+  'bytedance/seedance-2.0/enterprise/v2/text-to-video':
+    'bytedance/seedance-2.0/enterprise/v2/text-to-video',
   'bytedance/seedance-2.0/fast/image-to-video':
     'bytedance/seedance-2.0/fast/image-to-video',
   'bytedance/seedance-2.0/fast/reference-to-video':
@@ -103842,6 +115789,12 @@ export const falPostEndpointIdEndpointId = {
     'bytedance/seedance-2.0/us/text-to-video',
   'bytedance/seedance-2.5/draft/complete':
     'bytedance/seedance-2.5/draft/complete',
+  'bytedance/seedance-2.5/flash/image-to-video':
+    'bytedance/seedance-2.5/flash/image-to-video',
+  'bytedance/seedance-2.5/flash/reference-to-video':
+    'bytedance/seedance-2.5/flash/reference-to-video',
+  'bytedance/seedance-2.5/flash/text-to-video':
+    'bytedance/seedance-2.5/flash/text-to-video',
   'bytedance/seedance-2.5/image-to-video':
     'bytedance/seedance-2.5/image-to-video',
   'bytedance/seedance-2.5/reference-to-video':
@@ -103856,6 +115809,18 @@ export const falPostEndpointIdEndpointId = {
     'bytedance/seedance-2.5/us/reference-to-video',
   'bytedance/seedance-2.5/us/text-to-video':
     'bytedance/seedance-2.5/us/text-to-video',
+  'bytedance/seedance-2.6/flash/image-to-video':
+    'bytedance/seedance-2.6/flash/image-to-video',
+  'bytedance/seedance-2.6/flash/reference-to-video':
+    'bytedance/seedance-2.6/flash/reference-to-video',
+  'bytedance/seedance-2.6/flash/text-to-video':
+    'bytedance/seedance-2.6/flash/text-to-video',
+  'bytedance/seedance-2.6/image-to-video':
+    'bytedance/seedance-2.6/image-to-video',
+  'bytedance/seedance-2.6/reference-to-video':
+    'bytedance/seedance-2.6/reference-to-video',
+  'bytedance/seedance-2.6/text-to-video':
+    'bytedance/seedance-2.6/text-to-video',
   'cassetteai/video-sound-effects-generator':
     'cassetteai/video-sound-effects-generator',
   'clarityai/crystal-video-upscaler': 'clarityai/crystal-video-upscaler',
@@ -103864,6 +115829,7 @@ export const falPostEndpointIdEndpointId = {
   'decart/lucy-edit/pro': 'decart/lucy-edit/pro',
   'decart/lucy-restyle': 'decart/lucy-restyle',
   'decart/lucy2-vton/realtime': 'decart/lucy2-vton/realtime',
+  'descript/lipsync/v2.5': 'descript/lipsync/v2.5',
   'fal-ai/ai-avatar/multi': 'fal-ai/ai-avatar/multi',
   'fal-ai/ai-avatar/multi-text': 'fal-ai/ai-avatar/multi-text',
   'fal-ai/ai-avatar/single-text': 'fal-ai/ai-avatar/single-text',
@@ -104404,6 +116370,8 @@ export const falPostEndpointIdEndpointId = {
   'fal-ai/pixverse/v6/image-to-video': 'fal-ai/pixverse/v6/image-to-video',
   'fal-ai/pixverse/v6/text-to-video': 'fal-ai/pixverse/v6/text-to-video',
   'fal-ai/pixverse/v6/transition': 'fal-ai/pixverse/v6/transition',
+  'fal-ai/recast-pro': 'fal-ai/recast-pro',
+  'fal-ai/rife/exr': 'fal-ai/rife/exr',
   'fal-ai/rife/video': 'fal-ai/rife/video',
   'fal-ai/sadtalker': 'fal-ai/sadtalker',
   'fal-ai/sadtalker/reference': 'fal-ai/sadtalker/reference',
@@ -104563,10 +116531,25 @@ export const falPostEndpointIdEndpointId = {
     'google/gemini-omni-flash/v1.2/text-to-video',
   'google/gemini-omni-flash/v1.2/upscale':
     'google/gemini-omni-flash/v1.2/upscale',
+  'heygen/avatar-6/identity-to-video': 'heygen/avatar-6/identity-to-video',
+  'heygen/avatar-6/image-to-video': 'heygen/avatar-6/image-to-video',
+  'heygen/avatar-6/ref-video-to-video': 'heygen/avatar-6/ref-video-to-video',
+  'heygen/avatar-6/turbo/identity-to-video':
+    'heygen/avatar-6/turbo/identity-to-video',
+  'heygen/avatar-6/turbo/image-to-video':
+    'heygen/avatar-6/turbo/image-to-video',
+  'heygen/avatar-6/turbo/ref-video-to-video':
+    'heygen/avatar-6/turbo/ref-video-to-video',
   'heygen/heygen-video/image-to-video': 'heygen/heygen-video/image-to-video',
   'heygen/heygen-video/reference-to-video':
     'heygen/heygen-video/reference-to-video',
   'heygen/heygen-video/text-to-video': 'heygen/heygen-video/text-to-video',
+  'kandinsky/video-sr/v2': 'kandinsky/video-sr/v2',
+  'kling/v4.5-preview/draft-to-video': 'kling/v4.5-preview/draft-to-video',
+  'kling/v4.5-preview/image-to-video': 'kling/v4.5-preview/image-to-video',
+  'kling/v4.5-preview/reference-to-video':
+    'kling/v4.5-preview/reference-to-video',
+  'kling/v4.5-preview/text-to-video': 'kling/v4.5-preview/text-to-video',
   'kling/v4/flash/image-to-video': 'kling/v4/flash/image-to-video',
   'kling/v4/flash/reference-to-video': 'kling/v4/flash/reference-to-video',
   'kling/v4/flash/text-to-video': 'kling/v4/flash/text-to-video',
@@ -104580,12 +116563,15 @@ export const falPostEndpointIdEndpointId = {
     'lightricks/ltx-2.5/audio-to-video/fast',
   'lightricks/ltx-2.5/audio-to-video/pro':
     'lightricks/ltx-2.5/audio-to-video/pro',
+  'lightricks/ltx-2.5/compositing': 'lightricks/ltx-2.5/compositing',
   'lightricks/ltx-2.5/hdr': 'lightricks/ltx-2.5/hdr',
   'lightricks/ltx-2.5/image-to-video/fast':
     'lightricks/ltx-2.5/image-to-video/fast',
   'lightricks/ltx-2.5/image-to-video/pro':
     'lightricks/ltx-2.5/image-to-video/pro',
+  'lightricks/ltx-2.5/layout-to-render': 'lightricks/ltx-2.5/layout-to-render',
   'lightricks/ltx-2.5/reframe': 'lightricks/ltx-2.5/reframe',
+  'lightricks/ltx-2.5/shot-edit': 'lightricks/ltx-2.5/shot-edit',
   'lightricks/ltx-2.5/text-to-video/fast':
     'lightricks/ltx-2.5/text-to-video/fast',
   'lightricks/ltx-2.5/text-to-video/pro':
@@ -104595,6 +116581,12 @@ export const falPostEndpointIdEndpointId = {
   'luma/agent/ray/v3.2/reframe': 'luma/agent/ray/v3.2/reframe',
   'luma/agent/ray/v3.2/text-to-video': 'luma/agent/ray/v3.2/text-to-video',
   'luma/agent/ray/v3.2/video-to-video': 'luma/agent/ray/v3.2/video-to-video',
+  'meta/muse-video-2/continue-video': 'meta/muse-video-2/continue-video',
+  'meta/muse-video-2/image-to-video': 'meta/muse-video-2/image-to-video',
+  'meta/muse-video-2/reference-to-video':
+    'meta/muse-video-2/reference-to-video',
+  'meta/muse-video-2/text-to-video': 'meta/muse-video-2/text-to-video',
+  'meta/muse-video-2/video-to-video': 'meta/muse-video-2/video-to-video',
   'minimax/h3-max-turbo/extend-video': 'minimax/h3-max-turbo/extend-video',
   'minimax/h3-max-turbo/image-to-video': 'minimax/h3-max-turbo/image-to-video',
   'minimax/h3-max-turbo/reference-to-video':
@@ -104604,6 +116596,7 @@ export const falPostEndpointIdEndpointId = {
   'minimax/h3-max/camera-controls': 'minimax/h3-max/camera-controls',
   'minimax/h3-max/extend-video': 'minimax/h3-max/extend-video',
   'minimax/h3-max/image-to-video': 'minimax/h3-max/image-to-video',
+  'minimax/h3-max/image-to-video/loop': 'minimax/h3-max/image-to-video/loop',
   'minimax/h3-max/insert-video': 'minimax/h3-max/insert-video',
   'minimax/h3-max/lip-sync/image-to-video':
     'minimax/h3-max/lip-sync/image-to-video',
@@ -104620,6 +116613,7 @@ export const falPostEndpointIdEndpointId = {
     'minimax/h3-max/styles/retro-toon-70s',
   'minimax/h3-max/styles/vhs': 'minimax/h3-max/styles/vhs',
   'minimax/h3-max/text-to-video': 'minimax/h3-max/text-to-video',
+  'minimax/h3-max/text-to-video/loop': 'minimax/h3-max/text-to-video/loop',
   'minimax/h3/image-to-video': 'minimax/h3/image-to-video',
   'minimax/h3/image-to-video/lora': 'minimax/h3/image-to-video/lora',
   'minimax/h3/reference-to-video': 'minimax/h3/reference-to-video',
@@ -104633,6 +116627,9 @@ export const falPostEndpointIdEndpointId = {
   'mirelo-ai/sfx-v1/video-to-video': 'mirelo-ai/sfx-v1/video-to-video',
   'mirelo-ai/sfx1.6/video-to-video': 'mirelo-ai/sfx1.6/video-to-video',
   'mirelo-ai/sfx2.0/video-to-video': 'mirelo-ai/sfx2.0/video-to-video',
+  'mirelo-ai/sfx2.1/video-to-video': 'mirelo-ai/sfx2.1/video-to-video',
+  'mirelo-ai/sfx2.1/video-to-video/mono':
+    'mirelo-ai/sfx2.1/video-to-video/mono',
   'moonvalley/marey/i2v': 'moonvalley/marey/i2v',
   'moonvalley/marey/motion-transfer': 'moonvalley/marey/motion-transfer',
   'moonvalley/marey/pose-transfer': 'moonvalley/marey/pose-transfer',
@@ -104646,11 +116643,22 @@ export const falPostEndpointIdEndpointId = {
   'pixverse/music-video/vibemv': 'pixverse/music-video/vibemv',
   'pixverse/v6/max/image-to-video': 'pixverse/v6/max/image-to-video',
   'pixverse/v6/max/text-to-video': 'pixverse/v6/max/text-to-video',
+  'pixverse/v7/image-to-video': 'pixverse/v7/image-to-video',
+  'pixverse/v7/reference-to-video': 'pixverse/v7/reference-to-video',
+  'pixverse/v7/text-to-video': 'pixverse/v7/text-to-video',
+  'sand-ai/magi-2/image-to-video': 'sand-ai/magi-2/image-to-video',
+  'sand-ai/magi-2/reference-to-video': 'sand-ai/magi-2/reference-to-video',
+  'sand-ai/magi-2/text-to-video': 'sand-ai/magi-2/text-to-video',
   'sonilo/v1.1/video-to-video': 'sonilo/v1.1/video-to-video',
   'sonilo/v1.1/video-to-video-music': 'sonilo/v1.1/video-to-video-music',
   'sonilo/v1.1/video-to-video-sound-effects':
     'sonilo/v1.1/video-to-video-sound-effects',
   'tbc/mischief-1/image-to-video': 'tbc/mischief-1/image-to-video',
+  'tbc/mischief/mischief-1/image-to-video':
+    'tbc/mischief/mischief-1/image-to-video',
+  'tbc/mischief/mischief-2/image-to-video':
+    'tbc/mischief/mischief-2/image-to-video',
+  'topaz/bit-depth/video': 'topaz/bit-depth/video',
   'topaz/colorize/video': 'topaz/colorize/video',
   'topaz/deblur/video': 'topaz/deblur/video',
   'topaz/denoise/video': 'topaz/denoise/video',
@@ -104668,8 +116676,10 @@ export const falPostEndpointIdEndpointId = {
   'veed/fabric-1.0': 'veed/fabric-1.0',
   'veed/fabric-1.0/fast': 'veed/fabric-1.0/fast',
   'veed/fabric-1.0/text': 'veed/fabric-1.0/text',
+  'veed/fabric-2.0': 'veed/fabric-2.0',
   'veed/lipsync': 'veed/lipsync',
   'veed/lipsync/v2': 'veed/lipsync/v2',
+  'veed/reframe': 'veed/reframe',
   'veed/subtitles': 'veed/subtitles',
   'veed/video-background-removal': 'veed/video-background-removal',
   'veed/video-background-removal/fast': 'veed/video-background-removal/fast',
@@ -104721,6 +116731,20 @@ export type FalPostEndpointIdBody =
   | InputAlibabaHappyHorseV11ReferenceToVideo
   | InputAlibabaHappyHorseV11TextToVideo
   | InputAlibabaHappyHorseVideoEdit
+  | InputAlibabaHappyWanEditVideo
+  | InputAlibabaHappyWanExtendVideo
+  | InputAlibabaHappyWanImageToVideo
+  | InputAlibabaHappyWanPrimeEditVideo
+  | InputAlibabaHappyWanPrimeExtendVideo
+  | InputAlibabaHappyWanPrimeImageToVideo
+  | InputAlibabaHappyWanPrimeReferenceToVideo
+  | InputAlibabaHappyWanPrimeTextToVideo
+  | InputAlibabaHappyWanReferenceToVideo
+  | InputAlibabaHappyWanTextToVideo
+  | InputAlibabaHappyWanUsPrimeExtendVideo
+  | InputAlibabaHappyWanUsPrimeImageToVideo
+  | InputAlibabaHappyWanUsPrimeReferenceToVideo
+  | InputAlibabaHappyWanUsPrimeTextToVideo
   | InputAlibabaWan30PrimeImageToVideo
   | InputAlibabaWan30PrimeReferenceToVideo
   | InputAlibabaWan30PrimeTextToVideo
@@ -104732,6 +116756,12 @@ export type FalPostEndpointIdBody =
   | InputBlackforestlabsFlux3MaxImageToVideo
   | InputBlackforestlabsFlux3MaxKeyframesToVideo
   | InputBlackforestlabsFlux3MaxTextToVideo
+  | InputBlackforestlabsFlux31FastImageToVideo
+  | InputBlackforestlabsFlux31FastReferenceToVideo
+  | InputBlackforestlabsFlux31FastTextToVideo
+  | InputBlackforestlabsFlux31ImageToVideo
+  | InputBlackforestlabsFlux31ReferenceToVideo
+  | InputBlackforestlabsFlux31TextToVideo
   | InputBlackforestlabsFlux3DraftEnhance
   | InputBlackforestlabsFlux3EditVideo
   | InputBlackforestlabsFlux3ExtendVideo
@@ -104758,6 +116788,10 @@ export type FalPostEndpointIdBody =
   | InputBriaVideoIncreaseResolution
   | InputBytedanceLynx
   | InputBytedanceOmnihumanV2
+  | InputBytedanceSeedAudio15VideoTranslation
+  | InputBytedanceSeedance20EnterpriseV2ImageToVideo
+  | InputBytedanceSeedance20EnterpriseV2ReferenceToVideo
+  | InputBytedanceSeedance20EnterpriseV2TextToVideo
   | InputBytedanceSeedance20FastImageToVideo
   | InputBytedanceSeedance20FastReferenceToVideo
   | InputBytedanceSeedance20FastTextToVideo
@@ -104771,6 +116805,9 @@ export type FalPostEndpointIdBody =
   | InputBytedanceSeedance20UsReferenceToVideo
   | InputBytedanceSeedance20UsTextToVideo
   | InputBytedanceSeedance25DraftComplete
+  | InputBytedanceSeedance25FlashImageToVideo
+  | InputBytedanceSeedance25FlashReferenceToVideo
+  | InputBytedanceSeedance25FlashTextToVideo
   | InputBytedanceSeedance25ImageToVideo
   | InputBytedanceSeedance25ReferenceToVideo
   | InputBytedanceSeedance25TextToVideo
@@ -104778,6 +116815,12 @@ export type FalPostEndpointIdBody =
   | InputBytedanceSeedance25UsImageToVideo
   | InputBytedanceSeedance25UsReferenceToVideo
   | InputBytedanceSeedance25UsTextToVideo
+  | InputBytedanceSeedance26FlashImageToVideo
+  | InputBytedanceSeedance26FlashReferenceToVideo
+  | InputBytedanceSeedance26FlashTextToVideo
+  | InputBytedanceSeedance26ImageToVideo
+  | InputBytedanceSeedance26ReferenceToVideo
+  | InputBytedanceSeedance26TextToVideo
   | InputCassetteaiVideoSoundEffectsGenerator
   | InputClarityaiCrystalVideoUpscaler
   | InputCreatifyBoreal
@@ -104785,6 +116828,7 @@ export type FalPostEndpointIdBody =
   | InputDecartLucyEditPro
   | InputDecartLucyRestyle
   | InputDecartLucy2VtonRealtime
+  | InputDescriptLipsyncV25
   | InputFalAiAiAvatarMulti
   | InputFalAiAiAvatarMultiText
   | InputFalAiAiAvatarSingleText
@@ -105143,6 +117187,8 @@ export type FalPostEndpointIdBody =
   | InputFalAiPixverseV6ImageToVideo
   | InputFalAiPixverseV6TextToVideo
   | InputFalAiPixverseV6Transition
+  | InputFalAiRecastPro
+  | InputFalAiRifeExr
   | InputFalAiRifeVideo
   | InputFalAiSadtalker
   | InputFalAiSadtalkerReference
@@ -105271,9 +117317,20 @@ export type FalPostEndpointIdBody =
   | InputGoogleGeminiOmniFlashV12ReferenceToVideo
   | InputGoogleGeminiOmniFlashV12TextToVideo
   | InputGoogleGeminiOmniFlashV12Upscale
+  | InputHeygenAvatar6IdentityToVideo
+  | InputHeygenAvatar6ImageToVideo
+  | InputHeygenAvatar6RefVideoToVideo
+  | InputHeygenAvatar6TurboIdentityToVideo
+  | InputHeygenAvatar6TurboImageToVideo
+  | InputHeygenAvatar6TurboRefVideoToVideo
   | InputHeygenHeygenVideoImageToVideo
   | InputHeygenHeygenVideoReferenceToVideo
   | InputHeygenHeygenVideoTextToVideo
+  | InputKandinskyVideoSrV2
+  | InputKlingV45PreviewDraftToVideo
+  | InputKlingV45PreviewImageToVideo
+  | InputKlingV45PreviewReferenceToVideo
+  | InputKlingV45PreviewTextToVideo
   | InputKlingV4FlashImageToVideo
   | InputKlingV4FlashReferenceToVideo
   | InputKlingV4FlashTextToVideo
@@ -105285,10 +117342,13 @@ export type FalPostEndpointIdBody =
   | InputLightricksLtx25AlphaGen
   | InputLightricksLtx25AudioToVideoFast
   | InputLightricksLtx25AudioToVideoPro
+  | InputLightricksLtx25Compositing
   | InputLightricksLtx25Hdr
   | InputLightricksLtx25ImageToVideoFast
   | InputLightricksLtx25ImageToVideoPro
+  | InputLightricksLtx25LayoutToRender
   | InputLightricksLtx25Reframe
+  | InputLightricksLtx25ShotEdit
   | InputLightricksLtx25TextToVideoFast
   | InputLightricksLtx25TextToVideoPro
   | InputLightricksLtx25Upscale
@@ -105296,6 +117356,11 @@ export type FalPostEndpointIdBody =
   | InputLumaAgentRayV32Reframe
   | InputLumaAgentRayV32TextToVideo
   | InputLumaAgentRayV32VideoToVideo
+  | InputMetaMuseVideo2ContinueVideo
+  | InputMetaMuseVideo2ImageToVideo
+  | InputMetaMuseVideo2ReferenceToVideo
+  | InputMetaMuseVideo2TextToVideo
+  | InputMetaMuseVideo2VideoToVideo
   | InputMinimaxH3MaxTurboExtendVideo
   | InputMinimaxH3MaxTurboImageToVideo
   | InputMinimaxH3MaxTurboReferenceToVideo
@@ -105304,6 +117369,7 @@ export type FalPostEndpointIdBody =
   | InputMinimaxH3MaxCameraControls
   | InputMinimaxH3MaxExtendVideo
   | InputMinimaxH3MaxImageToVideo
+  | InputMinimaxH3MaxImageToVideoLoop
   | InputMinimaxH3MaxInsertVideo
   | InputMinimaxH3MaxLipSyncImageToVideo
   | InputMinimaxH3MaxMultiAngleImageToVideo
@@ -105317,6 +117383,7 @@ export type FalPostEndpointIdBody =
   | InputMinimaxH3MaxStylesRetroToon70S
   | InputMinimaxH3MaxStylesVhs
   | InputMinimaxH3MaxTextToVideo
+  | InputMinimaxH3MaxTextToVideoLoop
   | InputMinimaxH3ImageToVideo
   | InputMinimaxH3ImageToVideoLora
   | InputMinimaxH3ReferenceToVideo
@@ -105329,6 +117396,8 @@ export type FalPostEndpointIdBody =
   | InputMireloAiSfxV1VideoToVideo
   | InputMireloAiSfx16VideoToVideo
   | InputMireloAiSfx20VideoToVideo
+  | InputMireloAiSfx21VideoToVideo
+  | InputMireloAiSfx21VideoToVideoMono
   | InputMoonvalleyMareyI2V
   | InputMoonvalleyMareyMotionTransfer
   | InputMoonvalleyMareyPoseTransfer
@@ -105341,10 +117410,19 @@ export type FalPostEndpointIdBody =
   | InputPixverseMusicVideoVibemv
   | InputPixverseV6MaxImageToVideo
   | InputPixverseV6MaxTextToVideo
+  | InputPixverseV7ImageToVideo
+  | InputPixverseV7ReferenceToVideo
+  | InputPixverseV7TextToVideo
+  | InputSandAiMagi2ImageToVideo
+  | InputSandAiMagi2ReferenceToVideo
+  | InputSandAiMagi2TextToVideo
   | InputSoniloV11VideoToVideo
   | InputSoniloV11VideoToVideoMusic
   | InputSoniloV11VideoToVideoSoundEffects
   | InputTbcMischief1ImageToVideo
+  | InputTbcMischiefMischief1ImageToVideo
+  | InputTbcMischiefMischief2ImageToVideo
+  | InputTopazBitDepthVideo
   | InputTopazColorizeVideo
   | InputTopazDeblurVideo
   | InputTopazDenoiseVideo
@@ -105362,8 +117440,10 @@ export type FalPostEndpointIdBody =
   | InputVeedFabric10
   | InputVeedFabric10Fast
   | InputVeedFabric10Text
+  | InputVeedFabric20
   | InputVeedLipsync
   | InputVeedLipsyncV2
+  | InputVeedReframe
   | InputVeedSubtitles
   | InputVeedVideoBackgroundRemoval
   | InputVeedVideoBackgroundRemovalFast
@@ -105412,6 +117492,29 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'alibaba/happy-horse/v1.1/text-to-video':
     'alibaba/happy-horse/v1.1/text-to-video',
   'alibaba/happy-horse/video-edit': 'alibaba/happy-horse/video-edit',
+  'alibaba/happy-wan/edit-video': 'alibaba/happy-wan/edit-video',
+  'alibaba/happy-wan/extend-video': 'alibaba/happy-wan/extend-video',
+  'alibaba/happy-wan/image-to-video': 'alibaba/happy-wan/image-to-video',
+  'alibaba/happy-wan/prime/edit-video': 'alibaba/happy-wan/prime/edit-video',
+  'alibaba/happy-wan/prime/extend-video':
+    'alibaba/happy-wan/prime/extend-video',
+  'alibaba/happy-wan/prime/image-to-video':
+    'alibaba/happy-wan/prime/image-to-video',
+  'alibaba/happy-wan/prime/reference-to-video':
+    'alibaba/happy-wan/prime/reference-to-video',
+  'alibaba/happy-wan/prime/text-to-video':
+    'alibaba/happy-wan/prime/text-to-video',
+  'alibaba/happy-wan/reference-to-video':
+    'alibaba/happy-wan/reference-to-video',
+  'alibaba/happy-wan/text-to-video': 'alibaba/happy-wan/text-to-video',
+  'alibaba/happy-wan/us/prime/extend-video':
+    'alibaba/happy-wan/us/prime/extend-video',
+  'alibaba/happy-wan/us/prime/image-to-video':
+    'alibaba/happy-wan/us/prime/image-to-video',
+  'alibaba/happy-wan/us/prime/reference-to-video':
+    'alibaba/happy-wan/us/prime/reference-to-video',
+  'alibaba/happy-wan/us/prime/text-to-video':
+    'alibaba/happy-wan/us/prime/text-to-video',
   'alibaba/wan-3.0-prime/image-to-video':
     'alibaba/wan-3.0-prime/image-to-video',
   'alibaba/wan-3.0-prime/reference-to-video':
@@ -105428,6 +117531,18 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
     'blackforestlabs/flux-3-max/keyframes-to-video',
   'blackforestlabs/flux-3-max/text-to-video':
     'blackforestlabs/flux-3-max/text-to-video',
+  'blackforestlabs/flux-3.1/fast/image-to-video':
+    'blackforestlabs/flux-3.1/fast/image-to-video',
+  'blackforestlabs/flux-3.1/fast/reference-to-video':
+    'blackforestlabs/flux-3.1/fast/reference-to-video',
+  'blackforestlabs/flux-3.1/fast/text-to-video':
+    'blackforestlabs/flux-3.1/fast/text-to-video',
+  'blackforestlabs/flux-3.1/image-to-video':
+    'blackforestlabs/flux-3.1/image-to-video',
+  'blackforestlabs/flux-3.1/reference-to-video':
+    'blackforestlabs/flux-3.1/reference-to-video',
+  'blackforestlabs/flux-3.1/text-to-video':
+    'blackforestlabs/flux-3.1/text-to-video',
   'blackforestlabs/flux-3/draft-enhance':
     'blackforestlabs/flux-3/draft-enhance',
   'blackforestlabs/flux-3/edit-video': 'blackforestlabs/flux-3/edit-video',
@@ -105467,6 +117582,14 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'bria/video/increase-resolution': 'bria/video/increase-resolution',
   'bytedance/lynx': 'bytedance/lynx',
   'bytedance/omnihuman/v2': 'bytedance/omnihuman/v2',
+  'bytedance/seed-audio-1.5/video-translation':
+    'bytedance/seed-audio-1.5/video-translation',
+  'bytedance/seedance-2.0/enterprise/v2/image-to-video':
+    'bytedance/seedance-2.0/enterprise/v2/image-to-video',
+  'bytedance/seedance-2.0/enterprise/v2/reference-to-video':
+    'bytedance/seedance-2.0/enterprise/v2/reference-to-video',
+  'bytedance/seedance-2.0/enterprise/v2/text-to-video':
+    'bytedance/seedance-2.0/enterprise/v2/text-to-video',
   'bytedance/seedance-2.0/fast/image-to-video':
     'bytedance/seedance-2.0/fast/image-to-video',
   'bytedance/seedance-2.0/fast/reference-to-video':
@@ -105493,6 +117616,12 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
     'bytedance/seedance-2.0/us/text-to-video',
   'bytedance/seedance-2.5/draft/complete':
     'bytedance/seedance-2.5/draft/complete',
+  'bytedance/seedance-2.5/flash/image-to-video':
+    'bytedance/seedance-2.5/flash/image-to-video',
+  'bytedance/seedance-2.5/flash/reference-to-video':
+    'bytedance/seedance-2.5/flash/reference-to-video',
+  'bytedance/seedance-2.5/flash/text-to-video':
+    'bytedance/seedance-2.5/flash/text-to-video',
   'bytedance/seedance-2.5/image-to-video':
     'bytedance/seedance-2.5/image-to-video',
   'bytedance/seedance-2.5/reference-to-video':
@@ -105507,6 +117636,18 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
     'bytedance/seedance-2.5/us/reference-to-video',
   'bytedance/seedance-2.5/us/text-to-video':
     'bytedance/seedance-2.5/us/text-to-video',
+  'bytedance/seedance-2.6/flash/image-to-video':
+    'bytedance/seedance-2.6/flash/image-to-video',
+  'bytedance/seedance-2.6/flash/reference-to-video':
+    'bytedance/seedance-2.6/flash/reference-to-video',
+  'bytedance/seedance-2.6/flash/text-to-video':
+    'bytedance/seedance-2.6/flash/text-to-video',
+  'bytedance/seedance-2.6/image-to-video':
+    'bytedance/seedance-2.6/image-to-video',
+  'bytedance/seedance-2.6/reference-to-video':
+    'bytedance/seedance-2.6/reference-to-video',
+  'bytedance/seedance-2.6/text-to-video':
+    'bytedance/seedance-2.6/text-to-video',
   'cassetteai/video-sound-effects-generator':
     'cassetteai/video-sound-effects-generator',
   'clarityai/crystal-video-upscaler': 'clarityai/crystal-video-upscaler',
@@ -105515,6 +117656,7 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'decart/lucy-edit/pro': 'decart/lucy-edit/pro',
   'decart/lucy-restyle': 'decart/lucy-restyle',
   'decart/lucy2-vton/realtime': 'decart/lucy2-vton/realtime',
+  'descript/lipsync/v2.5': 'descript/lipsync/v2.5',
   'fal-ai/ai-avatar/multi': 'fal-ai/ai-avatar/multi',
   'fal-ai/ai-avatar/multi-text': 'fal-ai/ai-avatar/multi-text',
   'fal-ai/ai-avatar/single-text': 'fal-ai/ai-avatar/single-text',
@@ -106055,6 +118197,8 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'fal-ai/pixverse/v6/image-to-video': 'fal-ai/pixverse/v6/image-to-video',
   'fal-ai/pixverse/v6/text-to-video': 'fal-ai/pixverse/v6/text-to-video',
   'fal-ai/pixverse/v6/transition': 'fal-ai/pixverse/v6/transition',
+  'fal-ai/recast-pro': 'fal-ai/recast-pro',
+  'fal-ai/rife/exr': 'fal-ai/rife/exr',
   'fal-ai/rife/video': 'fal-ai/rife/video',
   'fal-ai/sadtalker': 'fal-ai/sadtalker',
   'fal-ai/sadtalker/reference': 'fal-ai/sadtalker/reference',
@@ -106214,10 +118358,25 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
     'google/gemini-omni-flash/v1.2/text-to-video',
   'google/gemini-omni-flash/v1.2/upscale':
     'google/gemini-omni-flash/v1.2/upscale',
+  'heygen/avatar-6/identity-to-video': 'heygen/avatar-6/identity-to-video',
+  'heygen/avatar-6/image-to-video': 'heygen/avatar-6/image-to-video',
+  'heygen/avatar-6/ref-video-to-video': 'heygen/avatar-6/ref-video-to-video',
+  'heygen/avatar-6/turbo/identity-to-video':
+    'heygen/avatar-6/turbo/identity-to-video',
+  'heygen/avatar-6/turbo/image-to-video':
+    'heygen/avatar-6/turbo/image-to-video',
+  'heygen/avatar-6/turbo/ref-video-to-video':
+    'heygen/avatar-6/turbo/ref-video-to-video',
   'heygen/heygen-video/image-to-video': 'heygen/heygen-video/image-to-video',
   'heygen/heygen-video/reference-to-video':
     'heygen/heygen-video/reference-to-video',
   'heygen/heygen-video/text-to-video': 'heygen/heygen-video/text-to-video',
+  'kandinsky/video-sr/v2': 'kandinsky/video-sr/v2',
+  'kling/v4.5-preview/draft-to-video': 'kling/v4.5-preview/draft-to-video',
+  'kling/v4.5-preview/image-to-video': 'kling/v4.5-preview/image-to-video',
+  'kling/v4.5-preview/reference-to-video':
+    'kling/v4.5-preview/reference-to-video',
+  'kling/v4.5-preview/text-to-video': 'kling/v4.5-preview/text-to-video',
   'kling/v4/flash/image-to-video': 'kling/v4/flash/image-to-video',
   'kling/v4/flash/reference-to-video': 'kling/v4/flash/reference-to-video',
   'kling/v4/flash/text-to-video': 'kling/v4/flash/text-to-video',
@@ -106231,12 +118390,15 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
     'lightricks/ltx-2.5/audio-to-video/fast',
   'lightricks/ltx-2.5/audio-to-video/pro':
     'lightricks/ltx-2.5/audio-to-video/pro',
+  'lightricks/ltx-2.5/compositing': 'lightricks/ltx-2.5/compositing',
   'lightricks/ltx-2.5/hdr': 'lightricks/ltx-2.5/hdr',
   'lightricks/ltx-2.5/image-to-video/fast':
     'lightricks/ltx-2.5/image-to-video/fast',
   'lightricks/ltx-2.5/image-to-video/pro':
     'lightricks/ltx-2.5/image-to-video/pro',
+  'lightricks/ltx-2.5/layout-to-render': 'lightricks/ltx-2.5/layout-to-render',
   'lightricks/ltx-2.5/reframe': 'lightricks/ltx-2.5/reframe',
+  'lightricks/ltx-2.5/shot-edit': 'lightricks/ltx-2.5/shot-edit',
   'lightricks/ltx-2.5/text-to-video/fast':
     'lightricks/ltx-2.5/text-to-video/fast',
   'lightricks/ltx-2.5/text-to-video/pro':
@@ -106246,6 +118408,12 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'luma/agent/ray/v3.2/reframe': 'luma/agent/ray/v3.2/reframe',
   'luma/agent/ray/v3.2/text-to-video': 'luma/agent/ray/v3.2/text-to-video',
   'luma/agent/ray/v3.2/video-to-video': 'luma/agent/ray/v3.2/video-to-video',
+  'meta/muse-video-2/continue-video': 'meta/muse-video-2/continue-video',
+  'meta/muse-video-2/image-to-video': 'meta/muse-video-2/image-to-video',
+  'meta/muse-video-2/reference-to-video':
+    'meta/muse-video-2/reference-to-video',
+  'meta/muse-video-2/text-to-video': 'meta/muse-video-2/text-to-video',
+  'meta/muse-video-2/video-to-video': 'meta/muse-video-2/video-to-video',
   'minimax/h3-max-turbo/extend-video': 'minimax/h3-max-turbo/extend-video',
   'minimax/h3-max-turbo/image-to-video': 'minimax/h3-max-turbo/image-to-video',
   'minimax/h3-max-turbo/reference-to-video':
@@ -106255,6 +118423,7 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'minimax/h3-max/camera-controls': 'minimax/h3-max/camera-controls',
   'minimax/h3-max/extend-video': 'minimax/h3-max/extend-video',
   'minimax/h3-max/image-to-video': 'minimax/h3-max/image-to-video',
+  'minimax/h3-max/image-to-video/loop': 'minimax/h3-max/image-to-video/loop',
   'minimax/h3-max/insert-video': 'minimax/h3-max/insert-video',
   'minimax/h3-max/lip-sync/image-to-video':
     'minimax/h3-max/lip-sync/image-to-video',
@@ -106271,6 +118440,7 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
     'minimax/h3-max/styles/retro-toon-70s',
   'minimax/h3-max/styles/vhs': 'minimax/h3-max/styles/vhs',
   'minimax/h3-max/text-to-video': 'minimax/h3-max/text-to-video',
+  'minimax/h3-max/text-to-video/loop': 'minimax/h3-max/text-to-video/loop',
   'minimax/h3/image-to-video': 'minimax/h3/image-to-video',
   'minimax/h3/image-to-video/lora': 'minimax/h3/image-to-video/lora',
   'minimax/h3/reference-to-video': 'minimax/h3/reference-to-video',
@@ -106284,6 +118454,9 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'mirelo-ai/sfx-v1/video-to-video': 'mirelo-ai/sfx-v1/video-to-video',
   'mirelo-ai/sfx1.6/video-to-video': 'mirelo-ai/sfx1.6/video-to-video',
   'mirelo-ai/sfx2.0/video-to-video': 'mirelo-ai/sfx2.0/video-to-video',
+  'mirelo-ai/sfx2.1/video-to-video': 'mirelo-ai/sfx2.1/video-to-video',
+  'mirelo-ai/sfx2.1/video-to-video/mono':
+    'mirelo-ai/sfx2.1/video-to-video/mono',
   'moonvalley/marey/i2v': 'moonvalley/marey/i2v',
   'moonvalley/marey/motion-transfer': 'moonvalley/marey/motion-transfer',
   'moonvalley/marey/pose-transfer': 'moonvalley/marey/pose-transfer',
@@ -106297,11 +118470,22 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'pixverse/music-video/vibemv': 'pixverse/music-video/vibemv',
   'pixverse/v6/max/image-to-video': 'pixverse/v6/max/image-to-video',
   'pixverse/v6/max/text-to-video': 'pixverse/v6/max/text-to-video',
+  'pixverse/v7/image-to-video': 'pixverse/v7/image-to-video',
+  'pixverse/v7/reference-to-video': 'pixverse/v7/reference-to-video',
+  'pixverse/v7/text-to-video': 'pixverse/v7/text-to-video',
+  'sand-ai/magi-2/image-to-video': 'sand-ai/magi-2/image-to-video',
+  'sand-ai/magi-2/reference-to-video': 'sand-ai/magi-2/reference-to-video',
+  'sand-ai/magi-2/text-to-video': 'sand-ai/magi-2/text-to-video',
   'sonilo/v1.1/video-to-video': 'sonilo/v1.1/video-to-video',
   'sonilo/v1.1/video-to-video-music': 'sonilo/v1.1/video-to-video-music',
   'sonilo/v1.1/video-to-video-sound-effects':
     'sonilo/v1.1/video-to-video-sound-effects',
   'tbc/mischief-1/image-to-video': 'tbc/mischief-1/image-to-video',
+  'tbc/mischief/mischief-1/image-to-video':
+    'tbc/mischief/mischief-1/image-to-video',
+  'tbc/mischief/mischief-2/image-to-video':
+    'tbc/mischief/mischief-2/image-to-video',
+  'topaz/bit-depth/video': 'topaz/bit-depth/video',
   'topaz/colorize/video': 'topaz/colorize/video',
   'topaz/deblur/video': 'topaz/deblur/video',
   'topaz/denoise/video': 'topaz/denoise/video',
@@ -106319,8 +118503,10 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'veed/fabric-1.0': 'veed/fabric-1.0',
   'veed/fabric-1.0/fast': 'veed/fabric-1.0/fast',
   'veed/fabric-1.0/text': 'veed/fabric-1.0/text',
+  'veed/fabric-2.0': 'veed/fabric-2.0',
   'veed/lipsync': 'veed/lipsync',
   'veed/lipsync/v2': 'veed/lipsync/v2',
+  'veed/reframe': 'veed/reframe',
   'veed/subtitles': 'veed/subtitles',
   'veed/video-background-removal': 'veed/video-background-removal',
   'veed/video-background-removal/fast': 'veed/video-background-removal/fast',
@@ -106371,6 +118557,20 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputAlibabaHappyHorseV11ReferenceToVideo
   | OutputAlibabaHappyHorseV11TextToVideo
   | OutputAlibabaHappyHorseVideoEdit
+  | OutputAlibabaHappyWanEditVideo
+  | OutputAlibabaHappyWanExtendVideo
+  | OutputAlibabaHappyWanImageToVideo
+  | OutputAlibabaHappyWanPrimeEditVideo
+  | OutputAlibabaHappyWanPrimeExtendVideo
+  | OutputAlibabaHappyWanPrimeImageToVideo
+  | OutputAlibabaHappyWanPrimeReferenceToVideo
+  | OutputAlibabaHappyWanPrimeTextToVideo
+  | OutputAlibabaHappyWanReferenceToVideo
+  | OutputAlibabaHappyWanTextToVideo
+  | OutputAlibabaHappyWanUsPrimeExtendVideo
+  | OutputAlibabaHappyWanUsPrimeImageToVideo
+  | OutputAlibabaHappyWanUsPrimeReferenceToVideo
+  | OutputAlibabaHappyWanUsPrimeTextToVideo
   | OutputAlibabaWan30PrimeImageToVideo
   | OutputAlibabaWan30PrimeReferenceToVideo
   | OutputAlibabaWan30PrimeTextToVideo
@@ -106382,6 +118582,12 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputBlackforestlabsFlux3MaxImageToVideo
   | OutputBlackforestlabsFlux3MaxKeyframesToVideo
   | OutputBlackforestlabsFlux3MaxTextToVideo
+  | OutputBlackforestlabsFlux31FastImageToVideo
+  | OutputBlackforestlabsFlux31FastReferenceToVideo
+  | OutputBlackforestlabsFlux31FastTextToVideo
+  | OutputBlackforestlabsFlux31ImageToVideo
+  | OutputBlackforestlabsFlux31ReferenceToVideo
+  | OutputBlackforestlabsFlux31TextToVideo
   | OutputBlackforestlabsFlux3DraftEnhance
   | OutputBlackforestlabsFlux3EditVideo
   | OutputBlackforestlabsFlux3ExtendVideo
@@ -106408,6 +118614,10 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputBriaVideoIncreaseResolution
   | OutputBytedanceLynx
   | OutputBytedanceOmnihumanV2
+  | OutputBytedanceSeedAudio15VideoTranslation
+  | OutputBytedanceSeedance20EnterpriseV2ImageToVideo
+  | OutputBytedanceSeedance20EnterpriseV2ReferenceToVideo
+  | OutputBytedanceSeedance20EnterpriseV2TextToVideo
   | OutputBytedanceSeedance20FastImageToVideo
   | OutputBytedanceSeedance20FastReferenceToVideo
   | OutputBytedanceSeedance20FastTextToVideo
@@ -106421,6 +118631,9 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputBytedanceSeedance20UsReferenceToVideo
   | OutputBytedanceSeedance20UsTextToVideo
   | OutputBytedanceSeedance25DraftComplete
+  | OutputBytedanceSeedance25FlashImageToVideo
+  | OutputBytedanceSeedance25FlashReferenceToVideo
+  | OutputBytedanceSeedance25FlashTextToVideo
   | OutputBytedanceSeedance25ImageToVideo
   | OutputBytedanceSeedance25ReferenceToVideo
   | OutputBytedanceSeedance25TextToVideo
@@ -106428,6 +118641,12 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputBytedanceSeedance25UsImageToVideo
   | OutputBytedanceSeedance25UsReferenceToVideo
   | OutputBytedanceSeedance25UsTextToVideo
+  | OutputBytedanceSeedance26FlashImageToVideo
+  | OutputBytedanceSeedance26FlashReferenceToVideo
+  | OutputBytedanceSeedance26FlashTextToVideo
+  | OutputBytedanceSeedance26ImageToVideo
+  | OutputBytedanceSeedance26ReferenceToVideo
+  | OutputBytedanceSeedance26TextToVideo
   | OutputCassetteaiVideoSoundEffectsGenerator
   | OutputClarityaiCrystalVideoUpscaler
   | OutputCreatifyBoreal
@@ -106435,6 +118654,7 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputDecartLucyEditPro
   | OutputDecartLucyRestyle
   | OutputDecartLucy2VtonRealtime
+  | OutputDescriptLipsyncV25
   | OutputFalAiAiAvatarMulti
   | OutputFalAiAiAvatarMultiText
   | OutputFalAiAiAvatarSingleText
@@ -106793,6 +119013,8 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputFalAiPixverseV6ImageToVideo
   | OutputFalAiPixverseV6TextToVideo
   | OutputFalAiPixverseV6Transition
+  | OutputFalAiRecastPro
+  | OutputFalAiRifeExr
   | OutputFalAiRifeVideo
   | OutputFalAiSadtalker
   | OutputFalAiSadtalkerReference
@@ -106921,9 +119143,20 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputGoogleGeminiOmniFlashV12ReferenceToVideo
   | OutputGoogleGeminiOmniFlashV12TextToVideo
   | OutputGoogleGeminiOmniFlashV12Upscale
+  | OutputHeygenAvatar6IdentityToVideo
+  | OutputHeygenAvatar6ImageToVideo
+  | OutputHeygenAvatar6RefVideoToVideo
+  | OutputHeygenAvatar6TurboIdentityToVideo
+  | OutputHeygenAvatar6TurboImageToVideo
+  | OutputHeygenAvatar6TurboRefVideoToVideo
   | OutputHeygenHeygenVideoImageToVideo
   | OutputHeygenHeygenVideoReferenceToVideo
   | OutputHeygenHeygenVideoTextToVideo
+  | OutputKandinskyVideoSrV2
+  | OutputKlingV45PreviewDraftToVideo
+  | OutputKlingV45PreviewImageToVideo
+  | OutputKlingV45PreviewReferenceToVideo
+  | OutputKlingV45PreviewTextToVideo
   | OutputKlingV4FlashImageToVideo
   | OutputKlingV4FlashReferenceToVideo
   | OutputKlingV4FlashTextToVideo
@@ -106935,10 +119168,13 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputLightricksLtx25AlphaGen
   | OutputLightricksLtx25AudioToVideoFast
   | OutputLightricksLtx25AudioToVideoPro
+  | OutputLightricksLtx25Compositing
   | OutputLightricksLtx25Hdr
   | OutputLightricksLtx25ImageToVideoFast
   | OutputLightricksLtx25ImageToVideoPro
+  | OutputLightricksLtx25LayoutToRender
   | OutputLightricksLtx25Reframe
+  | OutputLightricksLtx25ShotEdit
   | OutputLightricksLtx25TextToVideoFast
   | OutputLightricksLtx25TextToVideoPro
   | OutputLightricksLtx25Upscale
@@ -106946,6 +119182,11 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputLumaAgentRayV32Reframe
   | OutputLumaAgentRayV32TextToVideo
   | OutputLumaAgentRayV32VideoToVideo
+  | OutputMetaMuseVideo2ContinueVideo
+  | OutputMetaMuseVideo2ImageToVideo
+  | OutputMetaMuseVideo2ReferenceToVideo
+  | OutputMetaMuseVideo2TextToVideo
+  | OutputMetaMuseVideo2VideoToVideo
   | OutputMinimaxH3MaxTurboExtendVideo
   | OutputMinimaxH3MaxTurboImageToVideo
   | OutputMinimaxH3MaxTurboReferenceToVideo
@@ -106954,6 +119195,7 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputMinimaxH3MaxCameraControls
   | OutputMinimaxH3MaxExtendVideo
   | OutputMinimaxH3MaxImageToVideo
+  | OutputMinimaxH3MaxImageToVideoLoop
   | OutputMinimaxH3MaxInsertVideo
   | OutputMinimaxH3MaxLipSyncImageToVideo
   | OutputMinimaxH3MaxMultiAngleImageToVideo
@@ -106967,6 +119209,7 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputMinimaxH3MaxStylesRetroToon70S
   | OutputMinimaxH3MaxStylesVhs
   | OutputMinimaxH3MaxTextToVideo
+  | OutputMinimaxH3MaxTextToVideoLoop
   | OutputMinimaxH3ImageToVideo
   | OutputMinimaxH3ImageToVideoLora
   | OutputMinimaxH3ReferenceToVideo
@@ -106979,6 +119222,8 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputMireloAiSfxV1VideoToVideo
   | OutputMireloAiSfx16VideoToVideo
   | OutputMireloAiSfx20VideoToVideo
+  | OutputMireloAiSfx21VideoToVideo
+  | OutputMireloAiSfx21VideoToVideoMono
   | OutputMoonvalleyMareyI2V
   | OutputMoonvalleyMareyMotionTransfer
   | OutputMoonvalleyMareyPoseTransfer
@@ -106991,10 +119236,19 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputPixverseMusicVideoVibemv
   | OutputPixverseV6MaxImageToVideo
   | OutputPixverseV6MaxTextToVideo
+  | OutputPixverseV7ImageToVideo
+  | OutputPixverseV7ReferenceToVideo
+  | OutputPixverseV7TextToVideo
+  | OutputSandAiMagi2ImageToVideo
+  | OutputSandAiMagi2ReferenceToVideo
+  | OutputSandAiMagi2TextToVideo
   | OutputSoniloV11VideoToVideo
   | OutputSoniloV11VideoToVideoMusic
   | OutputSoniloV11VideoToVideoSoundEffects
   | OutputTbcMischief1ImageToVideo
+  | OutputTbcMischiefMischief1ImageToVideo
+  | OutputTbcMischiefMischief2ImageToVideo
+  | OutputTopazBitDepthVideo
   | OutputTopazColorizeVideo
   | OutputTopazDeblurVideo
   | OutputTopazDenoiseVideo
@@ -107012,8 +119266,10 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputVeedFabric10
   | OutputVeedFabric10Fast
   | OutputVeedFabric10Text
+  | OutputVeedFabric20
   | OutputVeedLipsync
   | OutputVeedLipsyncV2
+  | OutputVeedReframe
   | OutputVeedSubtitles
   | OutputVeedVideoBackgroundRemoval
   | OutputVeedVideoBackgroundRemovalFast

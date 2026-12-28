@@ -214,7 +214,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
         { provider: this.name, model: this.model },
       )
       const streamOptions = this.streamOptions(options.model)
-      // @ts-expect-error public type mismatch: ChatCompletionCreateParamsStreaming vs OpenaiPostChatCompletionsBody, seed (number vs bigint) and top_logprobs (null)
+      // @ts-expect-error public type mismatch: ChatCompletionCreateParamsStreaming vs OpenaiPostChatCompletionsBody, top_logprobs (null)
       const body: OpenaiPostChatCompletionsBody & { stream: true } = {
         ...requestParams,
         stream: true,
@@ -389,7 +389,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
         `activity=structuredOutput provider=${this.name} model=${this.model} messages=${chatOptions.messages.length}`,
         { provider: this.name, model: this.model },
       )
-      // @ts-expect-error public type mismatch: ChatCompletionCreateParamsStreaming vs OpenaiPostChatCompletionsBody, seed (number vs bigint) and top_logprobs (null)
+      // @ts-expect-error public type mismatch: ChatCompletionCreateParamsStreaming vs OpenaiPostChatCompletionsBody, top_logprobs (null)
       const body: OpenaiPostChatCompletionsBody & { stream: false } = {
         ...cleanParams,
         stream: false,
@@ -581,7 +581,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
       )
 
       const streamOptions = this.streamOptions(chatOptions.model)
-      // @ts-expect-error public type mismatch: ChatCompletionCreateParamsStreaming vs OpenaiPostChatCompletionsBody, seed (number vs bigint) and top_logprobs (null)
+      // @ts-expect-error public type mismatch: ChatCompletionCreateParamsStreaming vs OpenaiPostChatCompletionsBody, top_logprobs (null)
       const body: OpenaiPostChatCompletionsBody & { stream: true } = {
         ...cleanParams,
         stream: true,

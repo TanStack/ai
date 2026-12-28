@@ -1003,13 +1003,17 @@ export type OutputNvidiaNemotron3NanoOmniVision = {
  */
 export type WebSearchUserLocation = {
   /**
+   * @description Region or state, e.g. 'California'.
+   */
+  region?: string | null
+  /**
    * @description Two-letter country code, e.g. 'US'.
    */
   country?: string | null
   /**
-   * @description Region or state, e.g. 'California'.
+   * @description IANA timezone, e.g. 'America/Los_Angeles'.
    */
-  region?: string | null
+  timezone?: string | null
   /**
    * @description City name, e.g. 'San Francisco'.
    */
@@ -1020,20 +1024,7 @@ export type WebSearchUserLocation = {
    * @type string | undefined
    */
   type?: 'approximate'
-  /**
-   * @description IANA timezone, e.g. 'America/Los_Angeles'.
-   */
-  timezone?: string | null
 }
-
-export const webSearchOptionsSearchContextSize = {
-  low: 'low',
-  medium: 'medium',
-  high: 'high',
-} as const
-
-export type WebSearchOptionsSearchContextSizeKey =
-  (typeof webSearchOptionsSearchContextSize)[keyof typeof webSearchOptionsSearchContextSize]
 
 export const webSearchOptionsEngineEnum = {
   auto: 'auto',
@@ -1044,11 +1035,46 @@ export const webSearchOptionsEngineEnum = {
 export type WebSearchOptionsEngineEnumKey =
   (typeof webSearchOptionsEngineEnum)[keyof typeof webSearchOptionsEngineEnum]
 
+export const webSearchOptionsSearchContextSize = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+} as const
+
+export type WebSearchOptionsSearchContextSizeKey =
+  (typeof webSearchOptionsSearchContextSize)[keyof typeof webSearchOptionsSearchContextSize]
+
 /**
  * @description Options for the OpenRouter ``openrouter:web_search`` server tool.
  * @type object
  */
 export type WebSearchOptions = {
+  /**
+   * @description Exact maximum characters of content per result (1-100,000). Applies to the Exa engine; ignored with native provider search. Takes precedence over search_context_size when both are set.
+   */
+  max_characters?: number | null
+  /**
+   * @description Maximum number of searches the model may perform in a single request. Once reached, further search calls return an error result instead of executing. With native provider search, forwarded only to Anthropic; other native providers ignore it.
+   */
+  max_uses?: number | null
+  /**
+   * @description Limit results to these domains. Supported by Exa and most native providers (not Google native search).
+   */
+  allowed_domains?: string[] | null
+  /**
+   * @description Search engine to use. 'auto' uses native provider search when available and falls back to Exa. 'native' prefers the provider's built-in web search (OpenAI, Anthropic, Google, xAI, Perplexity), falling back to Exa for models without native support. 'exa' always uses Exa's search API.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  engine?: WebSearchOptionsEngineEnumKey
+  /**
+   * @description Exclude results from these domains. Supported by Exa and some native providers (not OpenAI or Google native search).
+   */
+  excluded_domains?: string[] | null
+  /**
+   * @description Maximum total results across all search calls in a single request. Useful for controlling cost and context size in agentic loops.
+   */
+  max_total_results?: number | null
   /**
    * @description How much content to retrieve per result. For Exa: low=5K, medium=15K, high=30K characters per result; when omitted, Exa picks adaptively (~2-4K per result). Ignored with native provider search. Overridden by max_characters when both are set.
    */
@@ -1058,50 +1084,20 @@ export type WebSearchOptions = {
    */
   max_results?: number | null
   /**
-   * @description Maximum total results across all search calls in a single request. Useful for controlling cost and context size in agentic loops.
-   */
-  max_total_results?: number | null
-  /**
-   * @description Limit results to these domains. Supported by Exa and most native providers (not Google native search).
-   */
-  allowed_domains?: string[] | null
-  /**
-   * @description Exact maximum characters of content per result (1-100,000). Applies to the Exa engine; ignored with native provider search. Takes precedence over search_context_size when both are set.
-   */
-  max_characters?: number | null
-  /**
-   * @description Search engine to use. 'auto' uses native provider search when available and falls back to Exa. 'native' prefers the provider's built-in web search (OpenAI, Anthropic, Google, xAI, Perplexity), falling back to Exa for models without native support. 'exa' always uses Exa's search API.
-   * @default 'auto'
-   * @type string | undefined
-   */
-  engine?: WebSearchOptionsEngineEnumKey
-  /**
-   * @description Maximum number of searches the model may perform in a single request. Once reached, further search calls return an error result instead of executing. With native provider search, forwarded only to Anthropic; other native providers ignore it.
-   */
-  max_uses?: number | null
-  /**
    * @description Approximate user location for location-biased results. Only supported by native provider search; ignored by Exa.
    */
   user_location?: WebSearchUserLocation | null
-  /**
-   * @description Exclude results from these domains. Supported by Exa and some native providers (not OpenAI or Google native search).
-   */
-  excluded_domains?: string[] | null
 }
 
 export type InputOpenrouterRouter = {
   /**
-   * @description Prompt to be used for the chat completion
-   * @example Write a short story (under 200 words) about an AI that learns to dream. Use vivid sensory details and end with a surprising twist that makes the reader feel both awe and melancholy.
-   * @type string
+   * @description This sets the upper limit for the number of tokens the model can generate in response. It won't produce more than this limit. The maximum value is the context length minus the prompt length.
    */
-  prompt: string
+  max_tokens?: number | null
   /**
-   * @description Should reasoning be the part of the final answer.
-   * @default false
-   * @type boolean | undefined
+   * @description System prompt to provide context or instructions to the model
    */
-  reasoning?: boolean
+  system_prompt?: string | null
   /**
    * @description Give the model access to real-time web information via OpenRouter's web search server tool. When enabled, the model decides when to search and may search multiple times per request. Search costs are charged in addition to token usage.
    * @default false
@@ -1142,13 +1138,23 @@ export type InputOpenrouterRouter = {
    */
   model: string
   /**
-   * @description System prompt to provide context or instructions to the model
+   * @description Prompt to be used for the chat completion
+   * @example Write a short story (under 200 words) about an AI that learns to dream. Use vivid sensory details and end with a surprising twist that makes the reader feel both awe and melancholy.
+   * @type string
    */
-  system_prompt?: string | null
+  prompt: string
   /**
-   * @description This sets the upper limit for the number of tokens the model can generate in response. It won't produce more than this limit. The maximum value is the context length minus the prompt length.
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
    */
-  max_tokens?: number | null
+  enable_safety_checker?: boolean
+  /**
+   * @description Enable provider-side reasoning. Some models require this setting to be true to accept the request.
+   * @default false
+   * @type boolean | undefined
+   */
+  reasoning?: boolean
 }
 
 export type PromptTokensDetails = {
@@ -1374,17 +1380,13 @@ export type OutputOpenrouterRouterDecisions = {
 
 export type InputOpenrouterRouterEnterprise = {
   /**
-   * @description Prompt to be used for the chat completion
-   * @example Write a short story (under 200 words) about an AI that learns to dream. Use vivid sensory details and end with a surprising twist that makes the reader feel both awe and melancholy.
-   * @type string
+   * @description This sets the upper limit for the number of tokens the model can generate in response. It won't produce more than this limit. The maximum value is the context length minus the prompt length.
    */
-  prompt: string
+  max_tokens?: number | null
   /**
-   * @description Should reasoning be the part of the final answer.
-   * @default false
-   * @type boolean | undefined
+   * @description System prompt to provide context or instructions to the model
    */
-  reasoning?: boolean
+  system_prompt?: string | null
   /**
    * @description Give the model access to real-time web information via OpenRouter's web search server tool. When enabled, the model decides when to search and may search multiple times per request. Search costs are charged in addition to token usage.
    * @default false
@@ -1442,13 +1444,23 @@ export type InputOpenrouterRouterEnterprise = {
    */
   model: string
   /**
-   * @description System prompt to provide context or instructions to the model
+   * @description Prompt to be used for the chat completion
+   * @example Write a short story (under 200 words) about an AI that learns to dream. Use vivid sensory details and end with a surprising twist that makes the reader feel both awe and melancholy.
+   * @type string
    */
-  system_prompt?: string | null
+  prompt: string
   /**
-   * @description This sets the upper limit for the number of tokens the model can generate in response. It won't produce more than this limit. The maximum value is the context length minus the prompt length.
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
    */
-  max_tokens?: number | null
+  enable_safety_checker?: boolean
+  /**
+   * @description Enable provider-side reasoning. Some models require this setting to be true to accept the request.
+   * @default false
+   * @type boolean | undefined
+   */
+  reasoning?: boolean
 }
 
 export type UsageInfoFff5F056 = {
@@ -1555,28 +1567,20 @@ export type OutputOpenrouterRouterOpenaiV1Responses = {
 
 export type InputOpenrouterRouterVideo = {
   /**
-   * @description Prompt to be used for the video processing
-   * @example Please transcribe the videos respectively.
-   * @type string
+   * @description This sets the upper limit for the number of tokens the model can generate in response. It won't produce more than this limit. The maximum value is the context length minus the prompt length.
    */
-  prompt: string
+  max_tokens?: number | null
   /**
-   * @description Should reasoning be the part of the final answer.
-   * @default false
-   * @type boolean | undefined
+   * @description System prompt to provide context or instructions to the model
+   * @example Please look at the videos in order and answer the question.
    */
-  reasoning?: boolean
+  system_prompt?: string | null
   /**
    * @description Give the model access to real-time web information via OpenRouter's web search server tool. When enabled, the model decides when to search and may search multiple times per request. Search costs are charged in addition to token usage.
    * @default false
    * @type boolean | undefined
    */
   enable_web_search?: boolean
-  /**
-   * @description List of URLs or data URIs of video files to process. Supported formats: mp4, mpeg, mov, webm. For Google Gemini on AI Studio, YouTube links are also supported. Mutually exclusive with video_url.
-   * @example ["https://v3b.fal.media/files/b/0a8b3081/t4Jsy53x-Q8iQqg78_Vj__vid01.mp4","https://v3b.fal.media/files/b/0a8b3085/xWtbpb6pf4i-BSvR2oWbi_vid06.mp4"]
-   */
-  video_urls?: string[] | null
   /**
    * @description This setting influences the variety in the model's responses. Lower values lead to more predictable and typical responses, while higher values encourage more diverse and less common responses. At 0, the model always gives the same response for a given input.
    * @minimum 0
@@ -1600,14 +1604,28 @@ export type InputOpenrouterRouterVideo = {
    */
   model: string
   /**
-   * @description System prompt to provide context or instructions to the model
-   * @example Please look at the videos in order and answer the question.
+   * @description Prompt to be used for the video processing
+   * @example Please transcribe the videos respectively.
+   * @type string
    */
-  system_prompt?: string | null
+  prompt: string
   /**
-   * @description This sets the upper limit for the number of tokens the model can generate in response. It won't produce more than this limit. The maximum value is the context length minus the prompt length.
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
    */
-  max_tokens?: number | null
+  enable_safety_checker?: boolean
+  /**
+   * @description Enable provider-side reasoning. Some models require this setting to be true to accept the request.
+   * @default false
+   * @type boolean | undefined
+   */
+  reasoning?: boolean
+  /**
+   * @description List of URLs or data URIs of video files to process. Supported formats: mp4, mpeg, mov, webm. For Google Gemini on AI Studio, YouTube links are also supported. Mutually exclusive with video_url.
+   * @example ["https://v3b.fal.media/files/b/0a8b3081/t4Jsy53x-Q8iQqg78_Vj__vid01.mp4","https://v3b.fal.media/files/b/0a8b3085/xWtbpb6pf4i-BSvR2oWbi_vid06.mp4"]
+   */
+  video_urls?: string[] | null
 }
 
 export type UsageInfoAcb9Effa = {
@@ -1639,28 +1657,20 @@ export type OutputOpenrouterRouterVideo = {
 
 export type InputOpenrouterRouterVideoEnterprise = {
   /**
-   * @description Prompt to be used for the video processing
-   * @example Please transcribe the videos respectively.
-   * @type string
+   * @description This sets the upper limit for the number of tokens the model can generate in response. It won't produce more than this limit. The maximum value is the context length minus the prompt length.
    */
-  prompt: string
+  max_tokens?: number | null
   /**
-   * @description Should reasoning be the part of the final answer.
-   * @default false
-   * @type boolean | undefined
+   * @description System prompt to provide context or instructions to the model
+   * @example Please look at the videos in order and answer the question.
    */
-  reasoning?: boolean
+  system_prompt?: string | null
   /**
    * @description Give the model access to real-time web information via OpenRouter's web search server tool. When enabled, the model decides when to search and may search multiple times per request. Search costs are charged in addition to token usage.
    * @default false
    * @type boolean | undefined
    */
   enable_web_search?: boolean
-  /**
-   * @description List of URLs or data URIs of video files to process. Supported formats: mp4, mpeg, mov, webm. For Google Gemini on AI Studio, YouTube links are also supported. Mutually exclusive with video_url.
-   * @example ["https://v3b.fal.media/files/b/0a8b3081/t4Jsy53x-Q8iQqg78_Vj__vid01.mp4","https://v3b.fal.media/files/b/0a8b3085/xWtbpb6pf4i-BSvR2oWbi_vid06.mp4"]
-   */
-  video_urls?: string[] | null
   /**
    * @description This setting influences the variety in the model's responses. Lower values lead to more predictable and typical responses, while higher values encourage more diverse and less common responses. At 0, the model always gives the same response for a given input.
    * @minimum 0
@@ -1690,14 +1700,28 @@ export type InputOpenrouterRouterVideoEnterprise = {
    */
   model: string
   /**
-   * @description System prompt to provide context or instructions to the model
-   * @example Please look at the videos in order and answer the question.
+   * @description Prompt to be used for the video processing
+   * @example Please transcribe the videos respectively.
+   * @type string
    */
-  system_prompt?: string | null
+  prompt: string
   /**
-   * @description This sets the upper limit for the number of tokens the model can generate in response. It won't produce more than this limit. The maximum value is the context length minus the prompt length.
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
    */
-  max_tokens?: number | null
+  enable_safety_checker?: boolean
+  /**
+   * @description Enable provider-side reasoning. Some models require this setting to be true to accept the request.
+   * @default false
+   * @type boolean | undefined
+   */
+  reasoning?: boolean
+  /**
+   * @description List of URLs or data URIs of video files to process. Supported formats: mp4, mpeg, mov, webm. For Google Gemini on AI Studio, YouTube links are also supported. Mutually exclusive with video_url.
+   * @example ["https://v3b.fal.media/files/b/0a8b3081/t4Jsy53x-Q8iQqg78_Vj__vid01.mp4","https://v3b.fal.media/files/b/0a8b3085/xWtbpb6pf4i-BSvR2oWbi_vid06.mp4"]
+   */
+  video_urls?: string[] | null
 }
 
 export type UsageInfo786660Ba = {

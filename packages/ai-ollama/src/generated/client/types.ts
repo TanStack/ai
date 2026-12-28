@@ -325,6 +325,41 @@ export type OllamaPostApiChatStatus200XNdjson = {
    * @type boolean | undefined
    */
   done?: boolean
+  /**
+   * @description Reason the stream ended (e.g. "stop", "length")
+   * @type string | undefined
+   */
+  done_reason?: string
+  /**
+   * @description Time spent generating the response in nanoseconds
+   * @type integer | undefined
+   */
+  total_duration?: number
+  /**
+   * @description Time spent loading the model in nanoseconds
+   * @type integer | undefined
+   */
+  load_duration?: number
+  /**
+   * @description Number of input tokens in the prompt
+   * @type integer | undefined
+   */
+  prompt_eval_count?: number
+  /**
+   * @description Time spent evaluating uncached prompt tokens in nanoseconds
+   * @type integer | undefined
+   */
+  prompt_eval_duration?: number
+  /**
+   * @description Number of output tokens generated in the response
+   * @type integer | undefined
+   */
+  eval_count?: number
+  /**
+   * @description Time spent generating tokens in nanoseconds
+   * @type integer | undefined
+   */
+  eval_duration?: number
 }
 
 export type OllamaPostApiChatStatus200 =

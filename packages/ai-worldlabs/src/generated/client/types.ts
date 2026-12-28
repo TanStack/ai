@@ -800,7 +800,7 @@ export type WorldTextPromptInput = {
  * @description Remaining credits for the authenticated API user.
  * @type object
  */
-export type WorldlabsPostMarbleV1CreditsStatus200 = {
+export type WorldlabsGetMarbleV1CreditsStatus200 = {
   /**
    * @description Remaining API credits available to the authenticated user.
    * @minimum 0
@@ -809,24 +809,24 @@ export type WorldlabsPostMarbleV1CreditsStatus200 = {
   remaining_credits: number
 }
 
-export type WorldlabsPostMarbleV1CreditsOptions = {
+export type WorldlabsGetMarbleV1CreditsOptions = {
   body?: never
   path?: never
   query?: never
   headers?: never
 }
 
-export type WorldlabsPostMarbleV1CreditsResponses = {
-  '200': WorldlabsPostMarbleV1CreditsStatus200
+export type WorldlabsGetMarbleV1CreditsResponses = {
+  '200': WorldlabsGetMarbleV1CreditsStatus200
 }
 
 /**
  * @description Union of all possible responses
  */
-export type WorldlabsPostMarbleV1CreditsResponse =
-  WorldlabsPostMarbleV1CreditsStatus200
+export type WorldlabsGetMarbleV1CreditsResponse =
+  WorldlabsGetMarbleV1CreditsStatus200
 
-export type WorldlabsPostMarbleV1MediaAssetsMediaAssetIdPath = {
+export type WorldlabsGetMarbleV1MediaAssetsMediaAssetIdPath = {
   media_asset_id: string
 }
 
@@ -837,7 +837,7 @@ export type WorldlabsPostMarbleV1MediaAssetsMediaAssetIdPath = {
  * as input to world generation.
  * @type object
  */
-export type WorldlabsPostMarbleV1MediaAssetsMediaAssetIdStatus200 = {
+export type WorldlabsGetMarbleV1MediaAssetsMediaAssetIdStatus200 = {
   /**
    * @description Creation timestamp
    *
@@ -881,26 +881,22 @@ export type WorldlabsPostMarbleV1MediaAssetsMediaAssetIdStatus200 = {
   updated_at?: string | null
 }
 
-export type WorldlabsPostMarbleV1MediaAssetsMediaAssetIdBody = {
-  media_asset_id: string
-}
-
-export type WorldlabsPostMarbleV1MediaAssetsMediaAssetIdOptions = {
-  body: WorldlabsPostMarbleV1MediaAssetsMediaAssetIdBody
-  path: WorldlabsPostMarbleV1MediaAssetsMediaAssetIdPath
+export type WorldlabsGetMarbleV1MediaAssetsMediaAssetIdOptions = {
+  body?: never
+  path: WorldlabsGetMarbleV1MediaAssetsMediaAssetIdPath
   query?: never
   headers?: never
 }
 
-export type WorldlabsPostMarbleV1MediaAssetsMediaAssetIdResponses = {
-  '200': WorldlabsPostMarbleV1MediaAssetsMediaAssetIdStatus200
+export type WorldlabsGetMarbleV1MediaAssetsMediaAssetIdResponses = {
+  '200': WorldlabsGetMarbleV1MediaAssetsMediaAssetIdStatus200
 }
 
 /**
  * @description Union of all possible responses
  */
-export type WorldlabsPostMarbleV1MediaAssetsMediaAssetIdResponse =
-  WorldlabsPostMarbleV1MediaAssetsMediaAssetIdStatus200
+export type WorldlabsGetMarbleV1MediaAssetsMediaAssetIdResponse =
+  WorldlabsGetMarbleV1MediaAssetsMediaAssetIdStatus200
 
 /**
  * @description Response from preparing a media asset upload.
@@ -969,11 +965,11 @@ export type WorldlabsPostMarbleV1MediaAssetsPrepareUploadResponses = {
 export type WorldlabsPostMarbleV1MediaAssetsPrepareUploadResponse =
   WorldlabsPostMarbleV1MediaAssetsPrepareUploadStatus200
 
-export type WorldlabsPostMarbleV1OperationsOperationIdPath = {
+export type WorldlabsGetMarbleV1OperationsOperationIdPath = {
   operation_id: string
 }
 
-export type WorldlabsPostMarbleV1OperationsOperationIdStatus200 = {
+export type WorldlabsGetMarbleV1OperationsOperationIdStatus200 = {
   /**
    * @description Settled credit cost for the operation. Populated only on successful completion.
    */
@@ -1016,26 +1012,22 @@ export type WorldlabsPostMarbleV1OperationsOperationIdStatus200 = {
   updated_at?: string | null
 }
 
-export type WorldlabsPostMarbleV1OperationsOperationIdBody = {
-  operation_id: string
-}
-
-export type WorldlabsPostMarbleV1OperationsOperationIdOptions = {
-  body: WorldlabsPostMarbleV1OperationsOperationIdBody
-  path: WorldlabsPostMarbleV1OperationsOperationIdPath
+export type WorldlabsGetMarbleV1OperationsOperationIdOptions = {
+  body?: never
+  path: WorldlabsGetMarbleV1OperationsOperationIdPath
   query?: never
   headers?: never
 }
 
-export type WorldlabsPostMarbleV1OperationsOperationIdResponses = {
-  '200': WorldlabsPostMarbleV1OperationsOperationIdStatus200
+export type WorldlabsGetMarbleV1OperationsOperationIdResponses = {
+  '200': WorldlabsGetMarbleV1OperationsOperationIdStatus200
 }
 
 /**
  * @description Union of all possible responses
  */
-export type WorldlabsPostMarbleV1OperationsOperationIdResponse =
-  WorldlabsPostMarbleV1OperationsOperationIdStatus200
+export type WorldlabsGetMarbleV1OperationsOperationIdResponse =
+  WorldlabsGetMarbleV1OperationsOperationIdStatus200
 
 export type WorldlabsPostMarbleV1PanoDepthToRgbStatus200 = {
   /**
@@ -1158,7 +1150,7 @@ export type WorldlabsPostMarbleV1PanoDepthToRgbResponses = {
 export type WorldlabsPostMarbleV1PanoDepthToRgbResponse =
   WorldlabsPostMarbleV1PanoDepthToRgbStatus200
 
-export type WorldlabsPostMarbleV1WorldsWorldIdPath = {
+export type WorldlabsGetMarbleV1WorldsWorldIdPath = {
   world_id: string
 }
 
@@ -1166,7 +1158,7 @@ export type WorldlabsPostMarbleV1WorldsWorldIdPath = {
  * @description A generated world, including asset URLs.
  * @type object
  */
-export type WorldlabsPostMarbleV1WorldsWorldIdStatus200 = {
+export type WorldlabsGetMarbleV1WorldsWorldIdStatus200 = {
   /**
    * @description Generated world assets
    */
@@ -1233,26 +1225,22 @@ export type WorldlabsPostMarbleV1WorldsWorldIdStatus200 = {
     | null
 }
 
-export type WorldlabsPostMarbleV1WorldsWorldIdBody = {
-  world_id: string
-}
-
-export type WorldlabsPostMarbleV1WorldsWorldIdOptions = {
-  body: WorldlabsPostMarbleV1WorldsWorldIdBody
-  path: WorldlabsPostMarbleV1WorldsWorldIdPath
+export type WorldlabsGetMarbleV1WorldsWorldIdOptions = {
+  body?: never
+  path: WorldlabsGetMarbleV1WorldsWorldIdPath
   query?: never
   headers?: never
 }
 
-export type WorldlabsPostMarbleV1WorldsWorldIdResponses = {
-  '200': WorldlabsPostMarbleV1WorldsWorldIdStatus200
+export type WorldlabsGetMarbleV1WorldsWorldIdResponses = {
+  '200': WorldlabsGetMarbleV1WorldsWorldIdStatus200
 }
 
 /**
  * @description Union of all possible responses
  */
-export type WorldlabsPostMarbleV1WorldsWorldIdResponse =
-  WorldlabsPostMarbleV1WorldsWorldIdStatus200
+export type WorldlabsGetMarbleV1WorldsWorldIdResponse =
+  WorldlabsGetMarbleV1WorldsWorldIdStatus200
 
 export type WorldlabsPostMarbleV1WorldsWorldIdExportPath = {
   world_id: string

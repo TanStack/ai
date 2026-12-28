@@ -15,7 +15,32 @@ export const falPostEndpointIdEndpointId = {
   'alibaba/happy-horse/v1.1/text-to-video':
     'alibaba/happy-horse/v1.1/text-to-video',
   'alibaba/happy-horse/video-edit': 'alibaba/happy-horse/video-edit',
+  'alibaba/happy-wan/edit-video': 'alibaba/happy-wan/edit-video',
+  'alibaba/happy-wan/extend-video': 'alibaba/happy-wan/extend-video',
+  'alibaba/happy-wan/image-to-video': 'alibaba/happy-wan/image-to-video',
+  'alibaba/happy-wan/prime/edit-video': 'alibaba/happy-wan/prime/edit-video',
+  'alibaba/happy-wan/prime/extend-video':
+    'alibaba/happy-wan/prime/extend-video',
+  'alibaba/happy-wan/prime/image-to-video':
+    'alibaba/happy-wan/prime/image-to-video',
+  'alibaba/happy-wan/prime/reference-to-video':
+    'alibaba/happy-wan/prime/reference-to-video',
+  'alibaba/happy-wan/prime/text-to-video':
+    'alibaba/happy-wan/prime/text-to-video',
+  'alibaba/happy-wan/reference-to-video':
+    'alibaba/happy-wan/reference-to-video',
+  'alibaba/happy-wan/text-to-video': 'alibaba/happy-wan/text-to-video',
+  'alibaba/happy-wan/us/prime/extend-video':
+    'alibaba/happy-wan/us/prime/extend-video',
+  'alibaba/happy-wan/us/prime/image-to-video':
+    'alibaba/happy-wan/us/prime/image-to-video',
+  'alibaba/happy-wan/us/prime/reference-to-video':
+    'alibaba/happy-wan/us/prime/reference-to-video',
+  'alibaba/happy-wan/us/prime/text-to-video':
+    'alibaba/happy-wan/us/prime/text-to-video',
   'alibaba/qwen-audio-3-tts': 'alibaba/qwen-audio-3-tts',
+  'alibaba/qwen-audio-3.1-tts/flash': 'alibaba/qwen-audio-3.1-tts/flash',
+  'alibaba/qwen-audio-3.1-tts/plus': 'alibaba/qwen-audio-3.1-tts/plus',
   'alibaba/qwen-image-3/edit': 'alibaba/qwen-image-3/edit',
   'alibaba/qwen-image-3/text-to-image': 'alibaba/qwen-image-3/text-to-image',
   'alibaba/wan-3.0-prime/image-to-video':
@@ -26,15 +51,33 @@ export const falPostEndpointIdEndpointId = {
   'alibaba/wan-3.0/image-to-video': 'alibaba/wan-3.0/image-to-video',
   'alibaba/wan-3.0/reference-to-video': 'alibaba/wan-3.0/reference-to-video',
   'alibaba/wan-3.0/text-to-video': 'alibaba/wan-3.0/text-to-video',
-  'argil/avatars/audio-to-video': 'argil/avatars/audio-to-video',
-  'argil/avatars/text-to-video': 'argil/avatars/text-to-video',
   'async/tts-pro/v1.0': 'async/tts-pro/v1.0',
+  'baidu/unlimited-svg': 'baidu/unlimited-svg',
   'blackforestlabs/flux-3-max/image-to-video':
     'blackforestlabs/flux-3-max/image-to-video',
   'blackforestlabs/flux-3-max/keyframes-to-video':
     'blackforestlabs/flux-3-max/keyframes-to-video',
   'blackforestlabs/flux-3-max/text-to-video':
     'blackforestlabs/flux-3-max/text-to-video',
+  'blackforestlabs/flux-3.1/edit-image': 'blackforestlabs/flux-3.1/edit-image',
+  'blackforestlabs/flux-3.1/fast/edit-image':
+    'blackforestlabs/flux-3.1/fast/edit-image',
+  'blackforestlabs/flux-3.1/fast/image-to-video':
+    'blackforestlabs/flux-3.1/fast/image-to-video',
+  'blackforestlabs/flux-3.1/fast/reference-to-video':
+    'blackforestlabs/flux-3.1/fast/reference-to-video',
+  'blackforestlabs/flux-3.1/fast/text-to-image':
+    'blackforestlabs/flux-3.1/fast/text-to-image',
+  'blackforestlabs/flux-3.1/fast/text-to-video':
+    'blackforestlabs/flux-3.1/fast/text-to-video',
+  'blackforestlabs/flux-3.1/image-to-video':
+    'blackforestlabs/flux-3.1/image-to-video',
+  'blackforestlabs/flux-3.1/reference-to-video':
+    'blackforestlabs/flux-3.1/reference-to-video',
+  'blackforestlabs/flux-3.1/text-to-image':
+    'blackforestlabs/flux-3.1/text-to-image',
+  'blackforestlabs/flux-3.1/text-to-video':
+    'blackforestlabs/flux-3.1/text-to-video',
   'blackforestlabs/flux-3/draft-enhance':
     'blackforestlabs/flux-3/draft-enhance',
   'blackforestlabs/flux-3/edit-image': 'blackforestlabs/flux-3/edit-image',
@@ -108,7 +151,9 @@ export const falPostEndpointIdEndpointId = {
   'bria/increase-resolution': 'bria/increase-resolution',
   'bria/product-dimensions': 'bria/product-dimensions',
   'bria/replace-background': 'bria/replace-background',
+  'bria/rmbg-3': 'bria/rmbg-3',
   'bria/upscale/creative': 'bria/upscale/creative',
+  'bria/upscale/image/exact': 'bria/upscale/image/exact',
   'bria/video/background-removal': 'bria/video/background-removal',
   'bria/video/background-removal/green-screen-despill':
     'bria/video/background-removal/green-screen-despill',
@@ -121,6 +166,21 @@ export const falPostEndpointIdEndpointId = {
   'bria/video/increase-resolution': 'bria/video/increase-resolution',
   'bytedance/omnihuman/v2': 'bytedance/omnihuman/v2',
   'bytedance/seed-audio-1.0': 'bytedance/seed-audio-1.0',
+  'bytedance/seed-audio-1.5/stem-separation':
+    'bytedance/seed-audio-1.5/stem-separation',
+  'bytedance/seed-audio-1.5/text-to-audio':
+    'bytedance/seed-audio-1.5/text-to-audio',
+  'bytedance/seed-audio-1.5/video-dubbing':
+    'bytedance/seed-audio-1.5/video-dubbing',
+  'bytedance/seed-audio-1.5/video-translation':
+    'bytedance/seed-audio-1.5/video-translation',
+  'bytedance/seed-tts/v3': 'bytedance/seed-tts/v3',
+  'bytedance/seedance-2.0/enterprise/v2/image-to-video':
+    'bytedance/seedance-2.0/enterprise/v2/image-to-video',
+  'bytedance/seedance-2.0/enterprise/v2/reference-to-video':
+    'bytedance/seedance-2.0/enterprise/v2/reference-to-video',
+  'bytedance/seedance-2.0/enterprise/v2/text-to-video':
+    'bytedance/seedance-2.0/enterprise/v2/text-to-video',
   'bytedance/seedance-2.0/fast/image-to-video':
     'bytedance/seedance-2.0/fast/image-to-video',
   'bytedance/seedance-2.0/fast/reference-to-video':
@@ -139,6 +199,16 @@ export const falPostEndpointIdEndpointId = {
     'bytedance/seedance-2.0/us/reference-to-video',
   'bytedance/seedance-2.0/us/text-to-video':
     'bytedance/seedance-2.0/us/text-to-video',
+  'bytedance/seedance-2.5/flash/image-to-video':
+    'bytedance/seedance-2.5/flash/image-to-video',
+  'bytedance/seedance-2.5/flash/reference-to-video':
+    'bytedance/seedance-2.5/flash/reference-to-video',
+  'bytedance/seedance-2.5/flash/text-to-video':
+    'bytedance/seedance-2.5/flash/text-to-video',
+  'bytedance/seedance-2.5/image-to-video':
+    'bytedance/seedance-2.5/image-to-video',
+  'bytedance/seedance-2.5/reference-to-video':
+    'bytedance/seedance-2.5/reference-to-video',
   'bytedance/seedance-2.5/us/draft/complete':
     'bytedance/seedance-2.5/us/draft/complete',
   'bytedance/seedance-2.5/us/image-to-video':
@@ -147,6 +217,18 @@ export const falPostEndpointIdEndpointId = {
     'bytedance/seedance-2.5/us/reference-to-video',
   'bytedance/seedance-2.5/us/text-to-video':
     'bytedance/seedance-2.5/us/text-to-video',
+  'bytedance/seedance-2.6/flash/image-to-video':
+    'bytedance/seedance-2.6/flash/image-to-video',
+  'bytedance/seedance-2.6/flash/reference-to-video':
+    'bytedance/seedance-2.6/flash/reference-to-video',
+  'bytedance/seedance-2.6/flash/text-to-video':
+    'bytedance/seedance-2.6/flash/text-to-video',
+  'bytedance/seedance-2.6/image-to-video':
+    'bytedance/seedance-2.6/image-to-video',
+  'bytedance/seedance-2.6/reference-to-video':
+    'bytedance/seedance-2.6/reference-to-video',
+  'bytedance/seedance-2.6/text-to-video':
+    'bytedance/seedance-2.6/text-to-video',
   'bytedance/seedream/v5.5/edit': 'bytedance/seedream/v5.5/edit',
   'bytedance/seedream/v5.5/layerize': 'bytedance/seedream/v5.5/layerize',
   'bytedance/seedream/v5.5/text-to-image':
@@ -163,34 +245,30 @@ export const falPostEndpointIdEndpointId = {
   'bytedance/seedream/v5/pro/layerize': 'bytedance/seedream/v5/pro/layerize',
   'bytedance/seedream/v5/pro/text-to-image':
     'bytedance/seedream/v5/pro/text-to-image',
+  'bytedance/seedream/v5/pro/us/edit': 'bytedance/seedream/v5/pro/us/edit',
+  'bytedance/seedream/v5/pro/us/text-to-image':
+    'bytedance/seedream/v5/pro/us/text-to-image',
   'cassetteai/music-generator': 'cassetteai/music-generator',
   'cassetteai/sound-effects-generator': 'cassetteai/sound-effects-generator',
   'cassetteai/video-sound-effects-generator':
     'cassetteai/video-sound-effects-generator',
   'clarityai/crystal-upscaler': 'clarityai/crystal-upscaler',
   'clarityai/crystal-video-upscaler': 'clarityai/crystal-video-upscaler',
-  'creatify/boreal': 'creatify/boreal',
-  'decart/lucy-2-5/realtime': 'decart/lucy-2-5/realtime',
-  'decart/lucy-restyle': 'decart/lucy-restyle',
-  'decart/lucy2-vton/realtime': 'decart/lucy2-vton/realtime',
+  'comfy-org/tatami/image-to-material': 'comfy-org/tatami/image-to-material',
+  'descript/lipsync/v2.5': 'descript/lipsync/v2.5',
   'elevenlabs/music/v2': 'elevenlabs/music/v2',
   'elevenlabs/music/v2.5': 'elevenlabs/music/v2.5',
   'elevenlabs/sound-effects/v3': 'elevenlabs/sound-effects/v3',
   'elevenlabs/tts/eleven-v4': 'elevenlabs/tts/eleven-v4',
   'elevenlabs/tts/eleven-v4-turbo': 'elevenlabs/tts/eleven-v4-turbo',
   'fal-ai/ace-step': 'fal-ai/ace-step',
+  'fal-ai/ace-step-1.5': 'fal-ai/ace-step-1.5',
   'fal-ai/ace-step/audio-inpaint': 'fal-ai/ace-step/audio-inpaint',
   'fal-ai/ace-step/audio-outpaint': 'fal-ai/ace-step/audio-outpaint',
   'fal-ai/ace-step/audio-to-audio': 'fal-ai/ace-step/audio-to-audio',
   'fal-ai/ace-step/prompt-to-audio': 'fal-ai/ace-step/prompt-to-audio',
-  'fal-ai/ai-avatar/multi': 'fal-ai/ai-avatar/multi',
-  'fal-ai/ai-avatar/multi-text': 'fal-ai/ai-avatar/multi-text',
-  'fal-ai/ai-avatar/single-text': 'fal-ai/ai-avatar/single-text',
   'fal-ai/audio-understanding': 'fal-ai/audio-understanding',
   'fal-ai/aura-sr': 'fal-ai/aura-sr',
-  'fal-ai/auto-caption': 'fal-ai/auto-caption',
-  'fal-ai/bagel': 'fal-ai/bagel',
-  'fal-ai/bagel/edit': 'fal-ai/bagel/edit',
   'fal-ai/ben/v2/image': 'fal-ai/ben/v2/image',
   'fal-ai/ben/v2/video': 'fal-ai/ben/v2/video',
   'fal-ai/birefnet': 'fal-ai/birefnet',
@@ -215,21 +293,12 @@ export const falPostEndpointIdEndpointId = {
   'fal-ai/bytedance/omnihuman/v1.5': 'fal-ai/bytedance/omnihuman/v1.5',
   'fal-ai/bytedance/seed-speech/tts/v2': 'fal-ai/bytedance/seed-speech/tts/v2',
   'fal-ai/bytedance/seed/v2/mini': 'fal-ai/bytedance/seed/v2/mini',
-  'fal-ai/bytedance/seedance/v1/pro/fast/image-to-video':
-    'fal-ai/bytedance/seedance/v1/pro/fast/image-to-video',
-  'fal-ai/bytedance/seedance/v1/pro/fast/text-to-video':
-    'fal-ai/bytedance/seedance/v1/pro/fast/text-to-video',
-  'fal-ai/bytedance/seedance/v1/pro/image-to-video':
-    'fal-ai/bytedance/seedance/v1/pro/image-to-video',
-  'fal-ai/bytedance/seedance/v1/pro/text-to-video':
-    'fal-ai/bytedance/seedance/v1/pro/text-to-video',
   'fal-ai/bytedance/seedream/v4.5/edit': 'fal-ai/bytedance/seedream/v4.5/edit',
   'fal-ai/bytedance/seedream/v4.5/text-to-image':
     'fal-ai/bytedance/seedream/v4.5/text-to-image',
   'fal-ai/bytedance/seedream/v4/edit': 'fal-ai/bytedance/seedream/v4/edit',
   'fal-ai/bytedance/seedream/v4/text-to-image':
     'fal-ai/bytedance/seedream/v4/text-to-image',
-  'fal-ai/cat-vton': 'fal-ai/cat-vton',
   'fal-ai/chatterbox/speech-to-speech': 'fal-ai/chatterbox/speech-to-speech',
   'fal-ai/chatterbox/text-to-speech': 'fal-ai/chatterbox/text-to-speech',
   'fal-ai/chatterbox/text-to-speech/multilingual':
@@ -237,20 +306,14 @@ export const falPostEndpointIdEndpointId = {
   'fal-ai/clarity-upscaler': 'fal-ai/clarity-upscaler',
   'fal-ai/codeformer': 'fal-ai/codeformer',
   'fal-ai/cohere-transcribe': 'fal-ai/cohere-transcribe',
-  'fal-ai/control-light': 'fal-ai/control-light',
   'fal-ai/creatify/aurora': 'fal-ai/creatify/aurora',
   'fal-ai/creative-upscaler': 'fal-ai/creative-upscaler',
-  'fal-ai/csm-1b': 'fal-ai/csm-1b',
-  'fal-ai/davinci-magihuman': 'fal-ai/davinci-magihuman',
   'fal-ai/ddcolor': 'fal-ai/ddcolor',
   'fal-ai/deepfilternet3': 'fal-ai/deepfilternet3',
   'fal-ai/demucs': 'fal-ai/demucs',
   'fal-ai/depth-anything-video': 'fal-ai/depth-anything-video',
-  'fal-ai/dia-tts': 'fal-ai/dia-tts',
-  'fal-ai/dia-tts/voice-clone': 'fal-ai/dia-tts/voice-clone',
   'fal-ai/dwpose': 'fal-ai/dwpose',
   'fal-ai/dwpose/video': 'fal-ai/dwpose/video',
-  'fal-ai/echomimic-v3': 'fal-ai/echomimic-v3',
   'fal-ai/elevenlabs/audio-isolation': 'fal-ai/elevenlabs/audio-isolation',
   'fal-ai/elevenlabs/dubbing': 'fal-ai/elevenlabs/dubbing',
   'fal-ai/elevenlabs/forced-alignment': 'fal-ai/elevenlabs/forced-alignment',
@@ -266,8 +329,6 @@ export const falPostEndpointIdEndpointId = {
     'fal-ai/elevenlabs/tts/multilingual-v2',
   'fal-ai/elevenlabs/tts/turbo-v2.5': 'fal-ai/elevenlabs/tts/turbo-v2.5',
   'fal-ai/elevenlabs/voice-changer': 'fal-ai/elevenlabs/voice-changer',
-  'fal-ai/emu-3.5-image/edit-image': 'fal-ai/emu-3.5-image/edit-image',
-  'fal-ai/emu-3.5-image/text-to-image': 'fal-ai/emu-3.5-image/text-to-image',
   'fal-ai/ernie-image': 'fal-ai/ernie-image',
   'fal-ai/ernie-image/lora': 'fal-ai/ernie-image/lora',
   'fal-ai/ernie-image/lora/turbo': 'fal-ai/ernie-image/lora/turbo',
@@ -277,11 +338,6 @@ export const falPostEndpointIdEndpointId = {
   'fal-ai/f5-tts': 'fal-ai/f5-tts',
   'fal-ai/fashn/tryon/v1.5': 'fal-ai/fashn/tryon/v1.5',
   'fal-ai/fashn/tryon/v1.6': 'fal-ai/fashn/tryon/v1.6',
-  'fal-ai/fast-lcm-diffusion': 'fal-ai/fast-lcm-diffusion',
-  'fal-ai/fast-lcm-diffusion/image-to-image':
-    'fal-ai/fast-lcm-diffusion/image-to-image',
-  'fal-ai/fast-lcm-diffusion/inpainting':
-    'fal-ai/fast-lcm-diffusion/inpainting',
   'fal-ai/fast-lightning-sdxl': 'fal-ai/fast-lightning-sdxl',
   'fal-ai/fast-lightning-sdxl/image-to-image':
     'fal-ai/fast-lightning-sdxl/image-to-image',
@@ -302,8 +358,6 @@ export const falPostEndpointIdEndpointId = {
   'fal-ai/finegrain-eraser': 'fal-ai/finegrain-eraser',
   'fal-ai/finegrain-eraser/bbox': 'fal-ai/finegrain-eraser/bbox',
   'fal-ai/finegrain-eraser/mask': 'fal-ai/finegrain-eraser/mask',
-  'fal-ai/firered-image-edit-v1.1': 'fal-ai/firered-image-edit-v1.1',
-  'fal-ai/flashhead': 'fal-ai/flashhead',
   'fal-ai/florence-2-large/caption-to-phrase-grounding':
     'fal-ai/florence-2-large/caption-to-phrase-grounding',
   'fal-ai/florence-2-large/dense-region-caption':
@@ -385,7 +439,6 @@ export const falPostEndpointIdEndpointId = {
   'fal-ai/flux-2/lora/edit': 'fal-ai/flux-2/lora/edit',
   'fal-ai/flux-2/turbo': 'fal-ai/flux-2/turbo',
   'fal-ai/flux-2/turbo/edit': 'fal-ai/flux-2/turbo/edit',
-  'fal-ai/flux-3-action/so101': 'fal-ai/flux-3-action/so101',
   'fal-ai/flux-general': 'fal-ai/flux-general',
   'fal-ai/flux-general/differential-diffusion':
     'fal-ai/flux-general/differential-diffusion',
@@ -403,7 +456,6 @@ export const falPostEndpointIdEndpointId = {
   'fal-ai/flux-krea-lora/inpainting': 'fal-ai/flux-krea-lora/inpainting',
   'fal-ai/flux-krea-lora/stream': 'fal-ai/flux-krea-lora/stream',
   'fal-ai/flux-lora': 'fal-ai/flux-lora',
-  'fal-ai/flux-lora-canny': 'fal-ai/flux-lora-canny',
   'fal-ai/flux-lora-depth': 'fal-ai/flux-lora-depth',
   'fal-ai/flux-lora-fill': 'fal-ai/flux-lora-fill',
   'fal-ai/flux-lora/image-to-image': 'fal-ai/flux-lora/image-to-image',
@@ -428,7 +480,6 @@ export const falPostEndpointIdEndpointId = {
   'fal-ai/flux-pro/v1/fill-finetuned': 'fal-ai/flux-pro/v1/fill-finetuned',
   'fal-ai/flux-pro/v1/vto': 'fal-ai/flux-pro/v1/vto',
   'fal-ai/flux-pulid': 'fal-ai/flux-pulid',
-  'fal-ai/flux-vision-upscaler': 'fal-ai/flux-vision-upscaler',
   'fal-ai/flux/dev': 'fal-ai/flux/dev',
   'fal-ai/flux/dev/image-to-image': 'fal-ai/flux/dev/image-to-image',
   'fal-ai/flux/dev/redux': 'fal-ai/flux/dev/redux',
@@ -439,10 +490,6 @@ export const falPostEndpointIdEndpointId = {
   'fal-ai/flux/schnell/redux': 'fal-ai/flux/schnell/redux',
   'fal-ai/flux/srpo': 'fal-ai/flux/srpo',
   'fal-ai/flux/srpo/image-to-image': 'fal-ai/flux/srpo/image-to-image',
-  'fal-ai/fooocus': 'fal-ai/fooocus',
-  'fal-ai/fooocus/image-prompt': 'fal-ai/fooocus/image-prompt',
-  'fal-ai/fooocus/inpaint': 'fal-ai/fooocus/inpaint',
-  'fal-ai/fooocus/upscale-or-vary': 'fal-ai/fooocus/upscale-or-vary',
   'fal-ai/framepack': 'fal-ai/framepack',
   'fal-ai/framepack/f1': 'fal-ai/framepack/f1',
   'fal-ai/framepack/flf2v': 'fal-ai/framepack/flf2v',
@@ -455,14 +502,7 @@ export const falPostEndpointIdEndpointId = {
     'fal-ai/gemini-3.1-flash-image-preview',
   'fal-ai/gemini-3.1-flash-image-preview/edit':
     'fal-ai/gemini-3.1-flash-image-preview/edit',
-  'fal-ai/gemini-3.1-flash-tts': 'fal-ai/gemini-3.1-flash-tts',
   'fal-ai/gemini-tts': 'fal-ai/gemini-tts',
-  'fal-ai/glm-image': 'fal-ai/glm-image',
-  'fal-ai/glm-image/image-to-image': 'fal-ai/glm-image/image-to-image',
-  'fal-ai/gpt-image-1-mini': 'fal-ai/gpt-image-1-mini',
-  'fal-ai/gpt-image-1-mini/edit': 'fal-ai/gpt-image-1-mini/edit',
-  'fal-ai/gpt-image-1.5': 'fal-ai/gpt-image-1.5',
-  'fal-ai/gpt-image-1.5/edit': 'fal-ai/gpt-image-1.5/edit',
   'fal-ai/heygen/avatar3/digital-twin': 'fal-ai/heygen/avatar3/digital-twin',
   'fal-ai/heygen/avatar4/digital-twin': 'fal-ai/heygen/avatar4/digital-twin',
   'fal-ai/heygen/avatar4/image-to-video':
@@ -485,7 +525,6 @@ export const falPostEndpointIdEndpointId = {
   'fal-ai/hidream-o1-image/dev': 'fal-ai/hidream-o1-image/dev',
   'fal-ai/hidream-o1-image/dev/edit': 'fal-ai/hidream-o1-image/dev/edit',
   'fal-ai/hidream-o1-image/edit': 'fal-ai/hidream-o1-image/edit',
-  'fal-ai/hunyuan_world': 'fal-ai/hunyuan_world',
   'fal-ai/hunyuan-image/v2.1/text-to-image':
     'fal-ai/hunyuan-image/v2.1/text-to-image',
   'fal-ai/hunyuan-image/v3/instruct/edit':
@@ -494,18 +533,7 @@ export const falPostEndpointIdEndpointId = {
     'fal-ai/hunyuan-image/v3/instruct/text-to-image',
   'fal-ai/hunyuan-image/v3/text-to-image':
     'fal-ai/hunyuan-image/v3/text-to-image',
-  'fal-ai/hunyuan-video': 'fal-ai/hunyuan-video',
-  'fal-ai/hunyuan-video-foley': 'fal-ai/hunyuan-video-foley',
-  'fal-ai/hunyuan-video-image-to-video': 'fal-ai/hunyuan-video-image-to-video',
-  'fal-ai/hunyuan-video-v1.5/image-to-video':
-    'fal-ai/hunyuan-video-v1.5/image-to-video',
-  'fal-ai/hunyuan-video-v1.5/text-to-video':
-    'fal-ai/hunyuan-video-v1.5/text-to-video',
-  'fal-ai/hunyuan-video/video-to-video': 'fal-ai/hunyuan-video/video-to-video',
-  'fal-ai/hy-wu-edit': 'fal-ai/hy-wu-edit',
   'fal-ai/iclight-v2': 'fal-ai/iclight-v2',
-  'fal-ai/id-v2v': 'fal-ai/id-v2v',
-  'fal-ai/id-v2v/relight': 'fal-ai/id-v2v/relight',
   'fal-ai/ideogram/character': 'fal-ai/ideogram/character',
   'fal-ai/ideogram/character/edit': 'fal-ai/ideogram/character/edit',
   'fal-ai/ideogram/character/remix': 'fal-ai/ideogram/character/remix',
@@ -602,31 +630,15 @@ export const falPostEndpointIdEndpointId = {
   'fal-ai/image-preprocessors/scribble': 'fal-ai/image-preprocessors/scribble',
   'fal-ai/image-preprocessors/teed': 'fal-ai/image-preprocessors/teed',
   'fal-ai/image-preprocessors/zoe': 'fal-ai/image-preprocessors/zoe',
-  'fal-ai/image2pixel': 'fal-ai/image2pixel',
   'fal-ai/image2svg': 'fal-ai/image2svg',
   'fal-ai/imageutils/depth': 'fal-ai/imageutils/depth',
   'fal-ai/imageutils/marigold-depth': 'fal-ai/imageutils/marigold-depth',
   'fal-ai/imageutils/rembg': 'fal-ai/imageutils/rembg',
   'fal-ai/index-tts-2/text-to-speech': 'fal-ai/index-tts-2/text-to-speech',
-  'fal-ai/infinity-star/text-to-video': 'fal-ai/infinity-star/text-to-video',
-  'fal-ai/instant-character': 'fal-ai/instant-character',
   'fal-ai/inworld-tts': 'fal-ai/inworld-tts',
-  'fal-ai/ip-adapter-face-id': 'fal-ai/ip-adapter-face-id',
-  'fal-ai/kandinsky5-pro/image-to-video':
-    'fal-ai/kandinsky5-pro/image-to-video',
-  'fal-ai/kandinsky5-pro/text-to-video': 'fal-ai/kandinsky5-pro/text-to-video',
-  'fal-ai/kandinsky5/text-to-video': 'fal-ai/kandinsky5/text-to-video',
-  'fal-ai/kandinsky5/text-to-video/distill':
-    'fal-ai/kandinsky5/text-to-video/distill',
-  'fal-ai/kandinsky6-lite/image-to-video':
-    'fal-ai/kandinsky6-lite/image-to-video',
-  'fal-ai/kandinsky6-lite/text-to-video':
-    'fal-ai/kandinsky6-lite/text-to-video',
   'fal-ai/kandinsky6-pro/image-to-video':
     'fal-ai/kandinsky6-pro/image-to-video',
   'fal-ai/kandinsky6-pro/text-to-video': 'fal-ai/kandinsky6-pro/text-to-video',
-  'fal-ai/kandinsky6-vsr': 'fal-ai/kandinsky6-vsr',
-  'fal-ai/kandinsky6-vsr/lite': 'fal-ai/kandinsky6-vsr/lite',
   'fal-ai/kling-image/o1': 'fal-ai/kling-image/o1',
   'fal-ai/kling-image/o3/image-to-image':
     'fal-ai/kling-image/o3/image-to-image',
@@ -746,26 +758,14 @@ export const falPostEndpointIdEndpointId = {
   'fal-ai/kokoro/japanese': 'fal-ai/kokoro/japanese',
   'fal-ai/kokoro/mandarin-chinese': 'fal-ai/kokoro/mandarin-chinese',
   'fal-ai/kokoro/spanish': 'fal-ai/kokoro/spanish',
-  'fal-ai/kolors': 'fal-ai/kolors',
-  'fal-ai/kolors/image-to-image': 'fal-ai/kolors/image-to-image',
   'fal-ai/krea-2/turbo': 'fal-ai/krea-2/turbo',
   'fal-ai/krea-2/turbo/lora': 'fal-ai/krea-2/turbo/lora',
   'fal-ai/krea-2/turbo/style': 'fal-ai/krea-2/turbo/style',
   'fal-ai/krea-wan-14b/text-to-video': 'fal-ai/krea-wan-14b/text-to-video',
   'fal-ai/krea-wan-14b/video-to-video': 'fal-ai/krea-wan-14b/video-to-video',
   'fal-ai/latentsync': 'fal-ai/latentsync',
-  'fal-ai/leffa/pose-transfer': 'fal-ai/leffa/pose-transfer',
-  'fal-ai/leffa/virtual-tryon': 'fal-ai/leffa/virtual-tryon',
-  'fal-ai/lightx/recamera': 'fal-ai/lightx/recamera',
-  'fal-ai/lightx/relight': 'fal-ai/lightx/relight',
   'fal-ai/live-portrait': 'fal-ai/live-portrait',
   'fal-ai/live-portrait/image': 'fal-ai/live-portrait/image',
-  'fal-ai/longcat-image': 'fal-ai/longcat-image',
-  'fal-ai/longcat-image/edit': 'fal-ai/longcat-image/edit',
-  'fal-ai/longcat-single-avatar/audio-to-video':
-    'fal-ai/longcat-single-avatar/audio-to-video',
-  'fal-ai/longcat-single-avatar/image-audio-to-video':
-    'fal-ai/longcat-single-avatar/image-audio-to-video',
   'fal-ai/longcat-video/distilled/image-to-video/480p':
     'fal-ai/longcat-video/distilled/image-to-video/480p',
   'fal-ai/longcat-video/distilled/image-to-video/720p':
@@ -892,20 +892,9 @@ export const falPostEndpointIdEndpointId = {
     'fal-ai/ltxv-13b-098-distilled/image-to-video',
   'fal-ai/ltxv-13b-098-distilled/multiconditioning':
     'fal-ai/ltxv-13b-098-distilled/multiconditioning',
-  'fal-ai/luma-photon': 'fal-ai/luma-photon',
-  'fal-ai/luma-photon/flash': 'fal-ai/luma-photon/flash',
-  'fal-ai/luma-photon/flash/modify': 'fal-ai/luma-photon/flash/modify',
-  'fal-ai/luma-photon/flash/reframe': 'fal-ai/luma-photon/flash/reframe',
-  'fal-ai/luma-photon/modify': 'fal-ai/luma-photon/modify',
-  'fal-ai/luma-photon/reframe': 'fal-ai/luma-photon/reframe',
-  'fal-ai/lumina-image/v2': 'fal-ai/lumina-image/v2',
   'fal-ai/lyria2': 'fal-ai/lyria2',
   'fal-ai/lyria3': 'fal-ai/lyria3',
   'fal-ai/lyria3/pro': 'fal-ai/lyria3/pro',
-  'fal-ai/magi-distilled': 'fal-ai/magi-distilled',
-  'fal-ai/magi-distilled/extend-video': 'fal-ai/magi-distilled/extend-video',
-  'fal-ai/magi-distilled/image-to-video':
-    'fal-ai/magi-distilled/image-to-video',
   'fal-ai/marigold-v2': 'fal-ai/marigold-v2',
   'fal-ai/minimax-music': 'fal-ai/minimax-music',
   'fal-ai/minimax-music/v1.5': 'fal-ai/minimax-music/v1.5',
@@ -979,9 +968,6 @@ export const falPostEndpointIdEndpointId = {
   'fal-ai/object-removal': 'fal-ai/object-removal',
   'fal-ai/object-removal/bbox': 'fal-ai/object-removal/bbox',
   'fal-ai/object-removal/mask': 'fal-ai/object-removal/mask',
-  'fal-ai/omnigen-v2': 'fal-ai/omnigen-v2',
-  'fal-ai/one-to-all-animation/1.3b': 'fal-ai/one-to-all-animation/1.3b',
-  'fal-ai/one-to-all-animation/14b': 'fal-ai/one-to-all-animation/14b',
   'fal-ai/orpheus-tts': 'fal-ai/orpheus-tts',
   'fal-ai/ovi': 'fal-ai/ovi',
   'fal-ai/ovi/image-to-video': 'fal-ai/ovi/image-to-video',
@@ -1090,7 +1076,6 @@ export const falPostEndpointIdEndpointId = {
   'fal-ai/qwen-image-edit-2511-multiple-angles':
     'fal-ai/qwen-image-edit-2511-multiple-angles',
   'fal-ai/qwen-image-edit-2511/lora': 'fal-ai/qwen-image-edit-2511/lora',
-  'fal-ai/qwen-image-edit-lora': 'fal-ai/qwen-image-edit-lora',
   'fal-ai/qwen-image-edit-plus': 'fal-ai/qwen-image-edit-plus',
   'fal-ai/qwen-image-edit-plus-lora': 'fal-ai/qwen-image-edit-plus-lora',
   'fal-ai/qwen-image-edit-plus-lora-gallery/add-background':
@@ -1119,6 +1104,7 @@ export const falPostEndpointIdEndpointId = {
   'fal-ai/qwen-image-layered': 'fal-ai/qwen-image-layered',
   'fal-ai/qwen-image-layered/lora': 'fal-ai/qwen-image-layered/lora',
   'fal-ai/qwen-image/image-to-image': 'fal-ai/qwen-image/image-to-image',
+  'fal-ai/recast-pro': 'fal-ai/recast-pro',
   'fal-ai/recraft-20b': 'fal-ai/recraft-20b',
   'fal-ai/recraft/upscale/creative': 'fal-ai/recraft/upscale/creative',
   'fal-ai/recraft/upscale/crisp': 'fal-ai/recraft/upscale/crisp',
@@ -1140,11 +1126,9 @@ export const falPostEndpointIdEndpointId = {
   'fal-ai/recraft/v4/text-to-image': 'fal-ai/recraft/v4/text-to-image',
   'fal-ai/recraft/v4/text-to-vector': 'fal-ai/recraft/v4/text-to-vector',
   'fal-ai/recraft/vectorize': 'fal-ai/recraft/vectorize',
-  'fal-ai/retoucher': 'fal-ai/retoucher',
   'fal-ai/rife': 'fal-ai/rife',
+  'fal-ai/rife/exr': 'fal-ai/rife/exr',
   'fal-ai/rife/video': 'fal-ai/rife/video',
-  'fal-ai/sadtalker': 'fal-ai/sadtalker',
-  'fal-ai/sadtalker/reference': 'fal-ai/sadtalker/reference',
   'fal-ai/sam-3-1/image': 'fal-ai/sam-3-1/image',
   'fal-ai/sam-3-1/image-rle': 'fal-ai/sam-3-1/image-rle',
   'fal-ai/sam-3-1/video': 'fal-ai/sam-3-1/video',
@@ -1163,17 +1147,10 @@ export const falPostEndpointIdEndpointId = {
   'fal-ai/sana/sprint': 'fal-ai/sana/sprint',
   'fal-ai/sana/v1.5/1.6b': 'fal-ai/sana/v1.5/1.6b',
   'fal-ai/sana/v1.5/4.8b': 'fal-ai/sana/v1.5/4.8b',
-  'fal-ai/scail-2': 'fal-ai/scail-2',
-  'fal-ai/sdxl-controlnet-union': 'fal-ai/sdxl-controlnet-union',
-  'fal-ai/sdxl-controlnet-union/image-to-image':
-    'fal-ai/sdxl-controlnet-union/image-to-image',
-  'fal-ai/sdxl-controlnet-union/inpainting':
-    'fal-ai/sdxl-controlnet-union/inpainting',
   'fal-ai/seedvr/upscale/image': 'fal-ai/seedvr/upscale/image',
   'fal-ai/seedvr/upscale/image/seamless':
     'fal-ai/seedvr/upscale/image/seamless',
   'fal-ai/seedvr/upscale/video': 'fal-ai/seedvr/upscale/video',
-  'fal-ai/silero-vad': 'fal-ai/silero-vad',
   'fal-ai/smart-resize': 'fal-ai/smart-resize',
   'fal-ai/speech-to-text': 'fal-ai/speech-to-text',
   'fal-ai/speech-to-text/stream': 'fal-ai/speech-to-text/stream',
@@ -1233,13 +1210,7 @@ export const falPostEndpointIdEndpointId = {
     'fal-ai/stable-audio-3/small/sfx/base/text-to-audio',
   'fal-ai/stable-audio-3/small/sfx/text-to-audio':
     'fal-ai/stable-audio-3/small/sfx/text-to-audio',
-  'fal-ai/stable-diffusion-v15': 'fal-ai/stable-diffusion-v15',
-  'fal-ai/stable-diffusion-v3-medium': 'fal-ai/stable-diffusion-v3-medium',
-  'fal-ai/stable-diffusion-v3-medium/image-to-image':
-    'fal-ai/stable-diffusion-v3-medium/image-to-image',
   'fal-ai/stable-diffusion-v35-large': 'fal-ai/stable-diffusion-v35-large',
-  'fal-ai/stable-diffusion-v35-medium': 'fal-ai/stable-diffusion-v35-medium',
-  'fal-ai/stepx-edit2': 'fal-ai/stepx-edit2',
   'fal-ai/sync-lipsync': 'fal-ai/sync-lipsync',
   'fal-ai/sync-lipsync/react-1': 'fal-ai/sync-lipsync/react-1',
   'fal-ai/sync-lipsync/v2': 'fal-ai/sync-lipsync/v2',
@@ -1247,12 +1218,27 @@ export const falPostEndpointIdEndpointId = {
   'fal-ai/sync-lipsync/v3': 'fal-ai/sync-lipsync/v3',
   'fal-ai/sync-lipsync/v3/image-to-video':
     'fal-ai/sync-lipsync/v3/image-to-video',
-  'fal-ai/tada/1b/text-to-speech': 'fal-ai/tada/1b/text-to-speech',
-  'fal-ai/tada/3b/text-to-speech': 'fal-ai/tada/3b/text-to-speech',
-  'fal-ai/telestyle-v2': 'fal-ai/telestyle-v2',
-  'fal-ai/thinksound': 'fal-ai/thinksound',
-  'fal-ai/thinksound/audio': 'fal-ai/thinksound/audio',
-  'fal-ai/uso': 'fal-ai/uso',
+  'fal-ai/veo3': 'fal-ai/veo3',
+  'fal-ai/veo3.1': 'fal-ai/veo3.1',
+  'fal-ai/veo3.1/extend-video': 'fal-ai/veo3.1/extend-video',
+  'fal-ai/veo3.1/fast': 'fal-ai/veo3.1/fast',
+  'fal-ai/veo3.1/fast/extend-video': 'fal-ai/veo3.1/fast/extend-video',
+  'fal-ai/veo3.1/fast/first-last-frame-to-video':
+    'fal-ai/veo3.1/fast/first-last-frame-to-video',
+  'fal-ai/veo3.1/fast/image-to-video': 'fal-ai/veo3.1/fast/image-to-video',
+  'fal-ai/veo3.1/fast/reference-to-video':
+    'fal-ai/veo3.1/fast/reference-to-video',
+  'fal-ai/veo3.1/first-last-frame-to-video':
+    'fal-ai/veo3.1/first-last-frame-to-video',
+  'fal-ai/veo3.1/image-to-video': 'fal-ai/veo3.1/image-to-video',
+  'fal-ai/veo3.1/lite': 'fal-ai/veo3.1/lite',
+  'fal-ai/veo3.1/lite/first-last-frame-to-video':
+    'fal-ai/veo3.1/lite/first-last-frame-to-video',
+  'fal-ai/veo3.1/lite/image-to-video': 'fal-ai/veo3.1/lite/image-to-video',
+  'fal-ai/veo3.1/reference-to-video': 'fal-ai/veo3.1/reference-to-video',
+  'fal-ai/veo3/fast': 'fal-ai/veo3/fast',
+  'fal-ai/veo3/fast/image-to-video': 'fal-ai/veo3/fast/image-to-video',
+  'fal-ai/veo3/image-to-video': 'fal-ai/veo3/image-to-video',
   'fal-ai/vibevoice': 'fal-ai/vibevoice',
   'fal-ai/vibevoice/0.5b': 'fal-ai/vibevoice/0.5b',
   'fal-ai/vibevoice/7b': 'fal-ai/vibevoice/7b',
@@ -1373,7 +1359,6 @@ export const falPostEndpointIdEndpointId = {
   'fal-ai/z-image/turbo/lora': 'fal-ai/z-image/turbo/lora',
   'fal-ai/z-image/turbo/tiling': 'fal-ai/z-image/turbo/tiling',
   'fal-ai/z-image/turbo/tiling/lora': 'fal-ai/z-image/turbo/tiling/lora',
-  'fal-ai/zonos': 'fal-ai/zonos',
   'fal-ai/zonos2': 'fal-ai/zonos2',
   'google/gemini-3.8-flash-lite-tts': 'google/gemini-3.8-flash-lite-tts',
   'google/gemini-3.8-flash-tts': 'google/gemini-3.8-flash-tts',
@@ -1402,12 +1387,30 @@ export const falPostEndpointIdEndpointId = {
   'google/gemini-omni-flash/v1.2/upscale':
     'google/gemini-omni-flash/v1.2/upscale',
   'google/lyria-3.5': 'google/lyria-3.5',
-  'google/nano-banana-2-lite': 'google/nano-banana-2-lite',
   'google/nano-banana-2.1': 'google/nano-banana-2.1',
   'google/nano-banana-2.1/edit': 'google/nano-banana-2.1/edit',
+  'google/nano-banana-3': 'google/nano-banana-3',
+  'google/nano-banana-3/dense-perception':
+    'google/nano-banana-3/dense-perception',
+  'google/nano-banana-3/edit': 'google/nano-banana-3/edit',
+  'google/nano-banana-3/layer-decomposition':
+    'google/nano-banana-3/layer-decomposition',
+  'google/nano-banana-3/segment': 'google/nano-banana-3/segment',
+  'google/nano-banana-3/svg-layering': 'google/nano-banana-3/svg-layering',
+  'google/nano-banana-3/upsample': 'google/nano-banana-3/upsample',
+  'google/nano-banana-3/video-to-image': 'google/nano-banana-3/video-to-image',
   'google/nano-banana-lite': 'google/nano-banana-lite',
   'google/nano-banana-lite/edit': 'google/nano-banana-lite/edit',
   'google/virtual-try-on': 'google/virtual-try-on',
+  'heygen/avatar-6/identity-to-video': 'heygen/avatar-6/identity-to-video',
+  'heygen/avatar-6/image-to-video': 'heygen/avatar-6/image-to-video',
+  'heygen/avatar-6/ref-video-to-video': 'heygen/avatar-6/ref-video-to-video',
+  'heygen/avatar-6/turbo/identity-to-video':
+    'heygen/avatar-6/turbo/identity-to-video',
+  'heygen/avatar-6/turbo/image-to-video':
+    'heygen/avatar-6/turbo/image-to-video',
+  'heygen/avatar-6/turbo/ref-video-to-video':
+    'heygen/avatar-6/turbo/ref-video-to-video',
   'heygen/heygen-video/image-to-video': 'heygen/heygen-video/image-to-video',
   'heygen/heygen-video/reference-to-video':
     'heygen/heygen-video/reference-to-video',
@@ -1418,6 +1421,9 @@ export const falPostEndpointIdEndpointId = {
   'ideogram/v4': 'ideogram/v4',
   'ideogram/v4.5': 'ideogram/v4.5',
   'ideogram/v4.5/edit': 'ideogram/v4.5/edit',
+  'ideogram/v4.6': 'ideogram/v4.6',
+  'ideogram/v4.6/edit': 'ideogram/v4.6/edit',
+  'ideogram/v4.6/layerize': 'ideogram/v4.6/layerize',
   'ideogram/v4/fast': 'ideogram/v4/fast',
   'ideogram/v4/image-to-image': 'ideogram/v4/image-to-image',
   'ideogram/v4/image-to-image/lora': 'ideogram/v4/image-to-image/lora',
@@ -1427,12 +1433,22 @@ export const falPostEndpointIdEndpointId = {
   'ideogram/v4/tiling/lora': 'ideogram/v4/tiling/lora',
   'ideogram/vector/image-to-vector': 'ideogram/vector/image-to-vector',
   'ideogram/vector/text-to-vector': 'ideogram/vector/text-to-vector',
+  'kandinsky/image-sr/v2': 'kandinsky/image-sr/v2',
+  'kandinsky/video-sr/v2': 'kandinsky/video-sr/v2',
+  'kling/v4.5-preview/draft-to-video': 'kling/v4.5-preview/draft-to-video',
+  'kling/v4.5-preview/image-to-video': 'kling/v4.5-preview/image-to-video',
+  'kling/v4.5-preview/reference-to-video':
+    'kling/v4.5-preview/reference-to-video',
+  'kling/v4.5-preview/text-to-video': 'kling/v4.5-preview/text-to-video',
   'kling/v4/flash/image-to-video': 'kling/v4/flash/image-to-video',
   'kling/v4/flash/reference-to-video': 'kling/v4/flash/reference-to-video',
   'kling/v4/flash/text-to-video': 'kling/v4/flash/text-to-video',
   'kling/v4/flash/video-to-video': 'kling/v4/flash/video-to-video',
+  'kling/v4/image-to-image': 'kling/v4/image-to-image',
   'kling/v4/image-to-video': 'kling/v4/image-to-video',
+  'kling/v4/long-image': 'kling/v4/long-image',
   'kling/v4/reference-to-video': 'kling/v4/reference-to-video',
+  'kling/v4/text-to-image': 'kling/v4/text-to-image',
   'kling/v4/text-to-video': 'kling/v4/text-to-video',
   'kling/v4/video-to-video/edit': 'kling/v4/video-to-video/edit',
   'kotoba-technologies/kotoba-stt/v1/speech-to-text':
@@ -1441,19 +1457,23 @@ export const falPostEndpointIdEndpointId = {
   'krea/v2/medium/text-to-image': 'krea/v2/medium/text-to-image',
   'krea/v2/medium/turbo/text-to-image': 'krea/v2/medium/turbo/text-to-image',
   'krea/v3/edit': 'krea/v3/edit',
-  'krea/v3/realtime': 'krea/v3/realtime',
+  'krea/v3/edit/lora': 'krea/v3/edit/lora',
   'krea/v3/text-to-image': 'krea/v3/text-to-image',
+  'krea/v3/text-to-image/lora': 'krea/v3/text-to-image/lora',
   'lightricks/ltx-2.5/alpha-gen': 'lightricks/ltx-2.5/alpha-gen',
   'lightricks/ltx-2.5/audio-to-video/fast':
     'lightricks/ltx-2.5/audio-to-video/fast',
   'lightricks/ltx-2.5/audio-to-video/pro':
     'lightricks/ltx-2.5/audio-to-video/pro',
+  'lightricks/ltx-2.5/compositing': 'lightricks/ltx-2.5/compositing',
   'lightricks/ltx-2.5/hdr': 'lightricks/ltx-2.5/hdr',
   'lightricks/ltx-2.5/image-to-video/fast':
     'lightricks/ltx-2.5/image-to-video/fast',
   'lightricks/ltx-2.5/image-to-video/pro':
     'lightricks/ltx-2.5/image-to-video/pro',
+  'lightricks/ltx-2.5/layout-to-render': 'lightricks/ltx-2.5/layout-to-render',
   'lightricks/ltx-2.5/reframe': 'lightricks/ltx-2.5/reframe',
+  'lightricks/ltx-2.5/shot-edit': 'lightricks/ltx-2.5/shot-edit',
   'lightricks/ltx-2.5/text-to-video/fast':
     'lightricks/ltx-2.5/text-to-video/fast',
   'lightricks/ltx-2.5/text-to-video/pro':
@@ -1467,12 +1487,30 @@ export const falPostEndpointIdEndpointId = {
   'luma/agent/uni-1/v1/max': 'luma/agent/uni-1/v1/max',
   'luma/agent/uni-1/v1/max/edit': 'luma/agent/uni-1/v1/max/edit',
   'luma/agent/uni-1/v1/text-to-image': 'luma/agent/uni-1/v1/text-to-image',
+  'meta/muse-image-2': 'meta/muse-image-2',
+  'meta/muse-image-2/edit': 'meta/muse-image-2/edit',
   'meta/muse-image/edit': 'meta/muse-image/edit',
   'meta/muse-image/text-to-image': 'meta/muse-image/text-to-image',
-  'microsoft/mai-image-2.5': 'microsoft/mai-image-2.5',
-  'microsoft/mai-image-2.5-pro': 'microsoft/mai-image-2.5-pro',
-  'microsoft/mai-image-2.5-pro/edit': 'microsoft/mai-image-2.5-pro/edit',
-  'microsoft/mai-image-2.5/edit': 'microsoft/mai-image-2.5/edit',
+  'meta/muse-video-2/continue-video': 'meta/muse-video-2/continue-video',
+  'meta/muse-video-2/image-to-video': 'meta/muse-video-2/image-to-video',
+  'meta/muse-video-2/reference-to-video':
+    'meta/muse-video-2/reference-to-video',
+  'meta/muse-video-2/text-to-video': 'meta/muse-video-2/text-to-video',
+  'meta/muse-video-2/video-to-video': 'meta/muse-video-2/video-to-video',
+  'microsoft/mai-image-2.7/edit': 'microsoft/mai-image-2.7/edit',
+  'microsoft/mai-image-2.7/flash/edit': 'microsoft/mai-image-2.7/flash/edit',
+  'microsoft/mai-image-2.7/flash/text-to-image':
+    'microsoft/mai-image-2.7/flash/text-to-image',
+  'microsoft/mai-image-2.7/text-to-image':
+    'microsoft/mai-image-2.7/text-to-image',
+  'microsoft/mai-transcribe-2-streaming/speech-to-text':
+    'microsoft/mai-transcribe-2-streaming/speech-to-text',
+  'microsoft/mai-transcribe-2/speech-to-text':
+    'microsoft/mai-transcribe-2/speech-to-text',
+  'microsoft/mai-voice-2.1/flash/text-to-speech':
+    'microsoft/mai-voice-2.1/flash/text-to-speech',
+  'microsoft/mai-voice-2.1/text-to-speech':
+    'microsoft/mai-voice-2.1/text-to-speech',
   'minimax/h3-image/edit': 'minimax/h3-image/edit',
   'minimax/h3-image/highspeed/edit': 'minimax/h3-image/highspeed/edit',
   'minimax/h3-image/highspeed/text-to-image':
@@ -1488,6 +1526,7 @@ export const falPostEndpointIdEndpointId = {
   'minimax/h3-max/director': 'minimax/h3-max/director',
   'minimax/h3-max/extend-video': 'minimax/h3-max/extend-video',
   'minimax/h3-max/image-to-video': 'minimax/h3-max/image-to-video',
+  'minimax/h3-max/image-to-video/loop': 'minimax/h3-max/image-to-video/loop',
   'minimax/h3-max/insert-video': 'minimax/h3-max/insert-video',
   'minimax/h3-max/lip-sync/image-to-video':
     'minimax/h3-max/lip-sync/image-to-video',
@@ -1495,13 +1534,8 @@ export const falPostEndpointIdEndpointId = {
   'minimax/h3-max/reference-to-video': 'minimax/h3-max/reference-to-video',
   'minimax/h3-max/reframe-video': 'minimax/h3-max/reframe-video',
   'minimax/h3-max/relight': 'minimax/h3-max/relight',
-  'minimax/h3-max/styles/16bit-pixel': 'minimax/h3-max/styles/16bit-pixel',
-  'minimax/h3-max/styles/hand-drawn': 'minimax/h3-max/styles/hand-drawn',
-  'minimax/h3-max/styles/low-poly': 'minimax/h3-max/styles/low-poly',
-  'minimax/h3-max/styles/retro-toon-70s':
-    'minimax/h3-max/styles/retro-toon-70s',
-  'minimax/h3-max/styles/vhs': 'minimax/h3-max/styles/vhs',
   'minimax/h3-max/text-to-video': 'minimax/h3-max/text-to-video',
+  'minimax/h3-max/text-to-video/loop': 'minimax/h3-max/text-to-video/loop',
   'minimax/h3/image-to-video': 'minimax/h3/image-to-video',
   'minimax/h3/image-to-video/lora': 'minimax/h3/image-to-video/lora',
   'minimax/h3/reference-to-video': 'minimax/h3/reference-to-video',
@@ -1512,10 +1546,14 @@ export const falPostEndpointIdEndpointId = {
   'mirelo-ai/sfx2.0/text-to-audio': 'mirelo-ai/sfx2.0/text-to-audio',
   'mirelo-ai/sfx2.0/video-to-audio': 'mirelo-ai/sfx2.0/video-to-audio',
   'mirelo-ai/sfx2.0/video-to-video': 'mirelo-ai/sfx2.0/video-to-video',
-  'moonvalley/marey/i2v': 'moonvalley/marey/i2v',
-  'moonvalley/marey/motion-transfer': 'moonvalley/marey/motion-transfer',
-  'moonvalley/marey/pose-transfer': 'moonvalley/marey/pose-transfer',
-  'moonvalley/marey/t2v': 'moonvalley/marey/t2v',
+  'mirelo-ai/sfx2.1/text-to-audio': 'mirelo-ai/sfx2.1/text-to-audio',
+  'mirelo-ai/sfx2.1/text-to-audio/mono': 'mirelo-ai/sfx2.1/text-to-audio/mono',
+  'mirelo-ai/sfx2.1/video-to-audio': 'mirelo-ai/sfx2.1/video-to-audio',
+  'mirelo-ai/sfx2.1/video-to-audio/mono':
+    'mirelo-ai/sfx2.1/video-to-audio/mono',
+  'mirelo-ai/sfx2.1/video-to-video': 'mirelo-ai/sfx2.1/video-to-video',
+  'mirelo-ai/sfx2.1/video-to-video/mono':
+    'mirelo-ai/sfx2.1/video-to-video/mono',
   'mureka/api/generate/lyrics': 'mureka/api/generate/lyrics',
   'mureka/api/generate/lyrics-video': 'mureka/api/generate/lyrics-video',
   'mureka/api/generate/podcast': 'mureka/api/generate/podcast',
@@ -1540,9 +1578,6 @@ export const falPostEndpointIdEndpointId = {
   'mureka/v9/generate/instrumental': 'mureka/v9/generate/instrumental',
   'mureka/v9/generate/song': 'mureka/v9/generate/song',
   'mureka/v9/generate/soundtrack': 'mureka/v9/generate/soundtrack',
-  'nvidia/cosmos-3-super/image-to-video':
-    'nvidia/cosmos-3-super/image-to-video',
-  'nvidia/cosmos-3-super/text-to-image': 'nvidia/cosmos-3-super/text-to-image',
   'nvidia/nemotron-3-5-super/text': 'nvidia/nemotron-3-5-super/text',
   'nvidia/nemotron-3-5-super/video': 'nvidia/nemotron-3-5-super/video',
   'nvidia/nemotron-3-5-super/vision': 'nvidia/nemotron-3-5-super/vision',
@@ -1550,8 +1585,6 @@ export const falPostEndpointIdEndpointId = {
   'nvidia/nemotron-3-nano-omni/audio': 'nvidia/nemotron-3-nano-omni/audio',
   'nvidia/nemotron-3-nano-omni/video': 'nvidia/nemotron-3-nano-omni/video',
   'nvidia/nemotron-3-nano-omni/vision': 'nvidia/nemotron-3-nano-omni/vision',
-  'nvidia/nemotron-asr-multilingual/asr':
-    'nvidia/nemotron-asr-multilingual/asr',
   'openai/gpt-image-2': 'openai/gpt-image-2',
   'openai/gpt-image-2.5/flare/edit': 'openai/gpt-image-2.5/flare/edit',
   'openai/gpt-image-2.5/flare/text-to-image':
@@ -1579,17 +1612,24 @@ export const falPostEndpointIdEndpointId = {
   'openrouter/router/video': 'openrouter/router/video',
   'openrouter/router/video/enterprise': 'openrouter/router/video/enterprise',
   'pixelcut/background-removal': 'pixelcut/background-removal',
+  'pixelcut/expand': 'pixelcut/expand',
   'pixelcut/looping-video': 'pixelcut/looping-video',
   'pixelcut/product-photo': 'pixelcut/product-photo',
   'pixelcut/video-background-removal': 'pixelcut/video-background-removal',
   'pixverse/music-video/vibemv': 'pixverse/music-video/vibemv',
   'pixverse/v6/max/image-to-video': 'pixverse/v6/max/image-to-video',
   'pixverse/v6/max/text-to-video': 'pixverse/v6/max/text-to-video',
+  'pixverse/v7/image-to-video': 'pixverse/v7/image-to-video',
+  'pixverse/v7/reference-to-video': 'pixverse/v7/reference-to-video',
+  'pixverse/v7/text-to-video': 'pixverse/v7/text-to-video',
+  'recraft/remove-background': 'recraft/remove-background',
   'recraft/v4.1/flash/text-to-image': 'recraft/v4.1/flash/text-to-image',
+  'recraft/v4.1/flash/v2/text-to-image': 'recraft/v4.1/flash/v2/text-to-image',
   'recraft/v4/style/pro/text-to-image': 'recraft/v4/style/pro/text-to-image',
   'recraft/v4/style/pro/text-to-vector': 'recraft/v4/style/pro/text-to-vector',
   'recraft/v4/style/text-to-image': 'recraft/v4/style/text-to-image',
   'recraft/v4/style/text-to-vector': 'recraft/v4/style/text-to-vector',
+  'recraft/vectorize/pro': 'recraft/vectorize/pro',
   'resemble-ai/chatterboxhd/speech-to-speech':
     'resemble-ai/chatterboxhd/speech-to-speech',
   'resemble-ai/chatterboxhd/text-to-speech':
@@ -1606,6 +1646,9 @@ export const falPostEndpointIdEndpointId = {
     'rundiffusion-fal/juggernaut-flux/pro/image-to-image',
   'rundiffusion-fal/rundiffusion-photo-flux':
     'rundiffusion-fal/rundiffusion-photo-flux',
+  'sand-ai/magi-2/image-to-video': 'sand-ai/magi-2/image-to-video',
+  'sand-ai/magi-2/reference-to-video': 'sand-ai/magi-2/reference-to-video',
+  'sand-ai/magi-2/text-to-video': 'sand-ai/magi-2/text-to-video',
   'smoretalk-ai/rembg-enhance': 'smoretalk-ai/rembg-enhance',
   'sonilo/v1.1/text-to-music': 'sonilo/v1.1/text-to-music',
   'sonilo/v1.1/text-to-sound-effects': 'sonilo/v1.1/text-to-sound-effects',
@@ -1614,8 +1657,27 @@ export const falPostEndpointIdEndpointId = {
   'sonilo/v1.1/video-to-video-music': 'sonilo/v1.1/video-to-video-music',
   'sonilo/v1.1/video-to-video-sound-effects':
     'sonilo/v1.1/video-to-video-sound-effects',
+  'speridlabs/iris-z': 'speridlabs/iris-z',
+  'speridlabs/iris-z/depth-to-image': 'speridlabs/iris-z/depth-to-image',
+  'speridlabs/iris-z/small': 'speridlabs/iris-z/small',
+  'speridlabs/iris-z/small/depth-to-image':
+    'speridlabs/iris-z/small/depth-to-image',
+  'speridlabs/iris-z/small/text-to-image':
+    'speridlabs/iris-z/small/text-to-image',
+  'speridlabs/iris-z/small/text-to-rgbd':
+    'speridlabs/iris-z/small/text-to-rgbd',
+  'speridlabs/iris-z/text-to-image': 'speridlabs/iris-z/text-to-image',
+  'speridlabs/iris-z/text-to-rgbd': 'speridlabs/iris-z/text-to-rgbd',
+  'speridlabs/iris360-dev': 'speridlabs/iris360-dev',
+  'speridlabs/iris360-dev/fast': 'speridlabs/iris360-dev/fast',
+  'speridlabs/iris360-pro': 'speridlabs/iris360-pro',
   'tbc/mischief-1/image-to-video': 'tbc/mischief-1/image-to-video',
+  'tbc/mischief/mischief-1/image-to-video':
+    'tbc/mischief/mischief-1/image-to-video',
+  'tbc/mischief/mischief-2/image-to-video':
+    'tbc/mischief/mischief-2/image-to-video',
   'topaz/adjust/image': 'topaz/adjust/image',
+  'topaz/bit-depth/video': 'topaz/bit-depth/video',
   'topaz/deblur/video': 'topaz/deblur/video',
   'topaz/denoise/image': 'topaz/denoise/image',
   'topaz/denoise/video': 'topaz/denoise/video',
@@ -1640,8 +1702,10 @@ export const falPostEndpointIdEndpointId = {
   'veed/fabric-1.0': 'veed/fabric-1.0',
   'veed/fabric-1.0/fast': 'veed/fabric-1.0/fast',
   'veed/fabric-1.0/text': 'veed/fabric-1.0/text',
+  'veed/fabric-2.0': 'veed/fabric-2.0',
   'veed/lipsync': 'veed/lipsync',
   'veed/lipsync/v2': 'veed/lipsync/v2',
+  'veed/reframe': 'veed/reframe',
   'veed/subtitles': 'veed/subtitles',
   'veed/video-background-removal': 'veed/video-background-removal',
   'veed/video-background-removal/fast': 'veed/video-background-removal/fast',
@@ -1650,7 +1714,6 @@ export const falPostEndpointIdEndpointId = {
   'wan/v2.6/image-to-image': 'wan/v2.6/image-to-image',
   'wan/v2.6/image-to-video': 'wan/v2.6/image-to-video',
   'wan/v2.6/image-to-video/flash': 'wan/v2.6/image-to-video/flash',
-  'wan/v2.6/reference-to-video': 'wan/v2.6/reference-to-video',
   'wan/v2.6/reference-to-video/flash': 'wan/v2.6/reference-to-video/flash',
   'wan/v2.6/text-to-image': 'wan/v2.6/text-to-image',
   'wan/v2.6/text-to-video': 'wan/v2.6/text-to-video',
@@ -1732,7 +1795,32 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'alibaba/happy-horse/v1.1/text-to-video':
     'alibaba/happy-horse/v1.1/text-to-video',
   'alibaba/happy-horse/video-edit': 'alibaba/happy-horse/video-edit',
+  'alibaba/happy-wan/edit-video': 'alibaba/happy-wan/edit-video',
+  'alibaba/happy-wan/extend-video': 'alibaba/happy-wan/extend-video',
+  'alibaba/happy-wan/image-to-video': 'alibaba/happy-wan/image-to-video',
+  'alibaba/happy-wan/prime/edit-video': 'alibaba/happy-wan/prime/edit-video',
+  'alibaba/happy-wan/prime/extend-video':
+    'alibaba/happy-wan/prime/extend-video',
+  'alibaba/happy-wan/prime/image-to-video':
+    'alibaba/happy-wan/prime/image-to-video',
+  'alibaba/happy-wan/prime/reference-to-video':
+    'alibaba/happy-wan/prime/reference-to-video',
+  'alibaba/happy-wan/prime/text-to-video':
+    'alibaba/happy-wan/prime/text-to-video',
+  'alibaba/happy-wan/reference-to-video':
+    'alibaba/happy-wan/reference-to-video',
+  'alibaba/happy-wan/text-to-video': 'alibaba/happy-wan/text-to-video',
+  'alibaba/happy-wan/us/prime/extend-video':
+    'alibaba/happy-wan/us/prime/extend-video',
+  'alibaba/happy-wan/us/prime/image-to-video':
+    'alibaba/happy-wan/us/prime/image-to-video',
+  'alibaba/happy-wan/us/prime/reference-to-video':
+    'alibaba/happy-wan/us/prime/reference-to-video',
+  'alibaba/happy-wan/us/prime/text-to-video':
+    'alibaba/happy-wan/us/prime/text-to-video',
   'alibaba/qwen-audio-3-tts': 'alibaba/qwen-audio-3-tts',
+  'alibaba/qwen-audio-3.1-tts/flash': 'alibaba/qwen-audio-3.1-tts/flash',
+  'alibaba/qwen-audio-3.1-tts/plus': 'alibaba/qwen-audio-3.1-tts/plus',
   'alibaba/qwen-image-3/edit': 'alibaba/qwen-image-3/edit',
   'alibaba/qwen-image-3/text-to-image': 'alibaba/qwen-image-3/text-to-image',
   'alibaba/wan-3.0-prime/image-to-video':
@@ -1743,15 +1831,33 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'alibaba/wan-3.0/image-to-video': 'alibaba/wan-3.0/image-to-video',
   'alibaba/wan-3.0/reference-to-video': 'alibaba/wan-3.0/reference-to-video',
   'alibaba/wan-3.0/text-to-video': 'alibaba/wan-3.0/text-to-video',
-  'argil/avatars/audio-to-video': 'argil/avatars/audio-to-video',
-  'argil/avatars/text-to-video': 'argil/avatars/text-to-video',
   'async/tts-pro/v1.0': 'async/tts-pro/v1.0',
+  'baidu/unlimited-svg': 'baidu/unlimited-svg',
   'blackforestlabs/flux-3-max/image-to-video':
     'blackforestlabs/flux-3-max/image-to-video',
   'blackforestlabs/flux-3-max/keyframes-to-video':
     'blackforestlabs/flux-3-max/keyframes-to-video',
   'blackforestlabs/flux-3-max/text-to-video':
     'blackforestlabs/flux-3-max/text-to-video',
+  'blackforestlabs/flux-3.1/edit-image': 'blackforestlabs/flux-3.1/edit-image',
+  'blackforestlabs/flux-3.1/fast/edit-image':
+    'blackforestlabs/flux-3.1/fast/edit-image',
+  'blackforestlabs/flux-3.1/fast/image-to-video':
+    'blackforestlabs/flux-3.1/fast/image-to-video',
+  'blackforestlabs/flux-3.1/fast/reference-to-video':
+    'blackforestlabs/flux-3.1/fast/reference-to-video',
+  'blackforestlabs/flux-3.1/fast/text-to-image':
+    'blackforestlabs/flux-3.1/fast/text-to-image',
+  'blackforestlabs/flux-3.1/fast/text-to-video':
+    'blackforestlabs/flux-3.1/fast/text-to-video',
+  'blackforestlabs/flux-3.1/image-to-video':
+    'blackforestlabs/flux-3.1/image-to-video',
+  'blackforestlabs/flux-3.1/reference-to-video':
+    'blackforestlabs/flux-3.1/reference-to-video',
+  'blackforestlabs/flux-3.1/text-to-image':
+    'blackforestlabs/flux-3.1/text-to-image',
+  'blackforestlabs/flux-3.1/text-to-video':
+    'blackforestlabs/flux-3.1/text-to-video',
   'blackforestlabs/flux-3/draft-enhance':
     'blackforestlabs/flux-3/draft-enhance',
   'blackforestlabs/flux-3/edit-image': 'blackforestlabs/flux-3/edit-image',
@@ -1825,7 +1931,9 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'bria/increase-resolution': 'bria/increase-resolution',
   'bria/product-dimensions': 'bria/product-dimensions',
   'bria/replace-background': 'bria/replace-background',
+  'bria/rmbg-3': 'bria/rmbg-3',
   'bria/upscale/creative': 'bria/upscale/creative',
+  'bria/upscale/image/exact': 'bria/upscale/image/exact',
   'bria/video/background-removal': 'bria/video/background-removal',
   'bria/video/background-removal/green-screen-despill':
     'bria/video/background-removal/green-screen-despill',
@@ -1838,6 +1946,21 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'bria/video/increase-resolution': 'bria/video/increase-resolution',
   'bytedance/omnihuman/v2': 'bytedance/omnihuman/v2',
   'bytedance/seed-audio-1.0': 'bytedance/seed-audio-1.0',
+  'bytedance/seed-audio-1.5/stem-separation':
+    'bytedance/seed-audio-1.5/stem-separation',
+  'bytedance/seed-audio-1.5/text-to-audio':
+    'bytedance/seed-audio-1.5/text-to-audio',
+  'bytedance/seed-audio-1.5/video-dubbing':
+    'bytedance/seed-audio-1.5/video-dubbing',
+  'bytedance/seed-audio-1.5/video-translation':
+    'bytedance/seed-audio-1.5/video-translation',
+  'bytedance/seed-tts/v3': 'bytedance/seed-tts/v3',
+  'bytedance/seedance-2.0/enterprise/v2/image-to-video':
+    'bytedance/seedance-2.0/enterprise/v2/image-to-video',
+  'bytedance/seedance-2.0/enterprise/v2/reference-to-video':
+    'bytedance/seedance-2.0/enterprise/v2/reference-to-video',
+  'bytedance/seedance-2.0/enterprise/v2/text-to-video':
+    'bytedance/seedance-2.0/enterprise/v2/text-to-video',
   'bytedance/seedance-2.0/fast/image-to-video':
     'bytedance/seedance-2.0/fast/image-to-video',
   'bytedance/seedance-2.0/fast/reference-to-video':
@@ -1856,6 +1979,16 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
     'bytedance/seedance-2.0/us/reference-to-video',
   'bytedance/seedance-2.0/us/text-to-video':
     'bytedance/seedance-2.0/us/text-to-video',
+  'bytedance/seedance-2.5/flash/image-to-video':
+    'bytedance/seedance-2.5/flash/image-to-video',
+  'bytedance/seedance-2.5/flash/reference-to-video':
+    'bytedance/seedance-2.5/flash/reference-to-video',
+  'bytedance/seedance-2.5/flash/text-to-video':
+    'bytedance/seedance-2.5/flash/text-to-video',
+  'bytedance/seedance-2.5/image-to-video':
+    'bytedance/seedance-2.5/image-to-video',
+  'bytedance/seedance-2.5/reference-to-video':
+    'bytedance/seedance-2.5/reference-to-video',
   'bytedance/seedance-2.5/us/draft/complete':
     'bytedance/seedance-2.5/us/draft/complete',
   'bytedance/seedance-2.5/us/image-to-video':
@@ -1864,6 +1997,18 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
     'bytedance/seedance-2.5/us/reference-to-video',
   'bytedance/seedance-2.5/us/text-to-video':
     'bytedance/seedance-2.5/us/text-to-video',
+  'bytedance/seedance-2.6/flash/image-to-video':
+    'bytedance/seedance-2.6/flash/image-to-video',
+  'bytedance/seedance-2.6/flash/reference-to-video':
+    'bytedance/seedance-2.6/flash/reference-to-video',
+  'bytedance/seedance-2.6/flash/text-to-video':
+    'bytedance/seedance-2.6/flash/text-to-video',
+  'bytedance/seedance-2.6/image-to-video':
+    'bytedance/seedance-2.6/image-to-video',
+  'bytedance/seedance-2.6/reference-to-video':
+    'bytedance/seedance-2.6/reference-to-video',
+  'bytedance/seedance-2.6/text-to-video':
+    'bytedance/seedance-2.6/text-to-video',
   'bytedance/seedream/v5.5/edit': 'bytedance/seedream/v5.5/edit',
   'bytedance/seedream/v5.5/layerize': 'bytedance/seedream/v5.5/layerize',
   'bytedance/seedream/v5.5/text-to-image':
@@ -1880,34 +2025,30 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'bytedance/seedream/v5/pro/layerize': 'bytedance/seedream/v5/pro/layerize',
   'bytedance/seedream/v5/pro/text-to-image':
     'bytedance/seedream/v5/pro/text-to-image',
+  'bytedance/seedream/v5/pro/us/edit': 'bytedance/seedream/v5/pro/us/edit',
+  'bytedance/seedream/v5/pro/us/text-to-image':
+    'bytedance/seedream/v5/pro/us/text-to-image',
   'cassetteai/music-generator': 'cassetteai/music-generator',
   'cassetteai/sound-effects-generator': 'cassetteai/sound-effects-generator',
   'cassetteai/video-sound-effects-generator':
     'cassetteai/video-sound-effects-generator',
   'clarityai/crystal-upscaler': 'clarityai/crystal-upscaler',
   'clarityai/crystal-video-upscaler': 'clarityai/crystal-video-upscaler',
-  'creatify/boreal': 'creatify/boreal',
-  'decart/lucy-2-5/realtime': 'decart/lucy-2-5/realtime',
-  'decart/lucy-restyle': 'decart/lucy-restyle',
-  'decart/lucy2-vton/realtime': 'decart/lucy2-vton/realtime',
+  'comfy-org/tatami/image-to-material': 'comfy-org/tatami/image-to-material',
+  'descript/lipsync/v2.5': 'descript/lipsync/v2.5',
   'elevenlabs/music/v2': 'elevenlabs/music/v2',
   'elevenlabs/music/v2.5': 'elevenlabs/music/v2.5',
   'elevenlabs/sound-effects/v3': 'elevenlabs/sound-effects/v3',
   'elevenlabs/tts/eleven-v4': 'elevenlabs/tts/eleven-v4',
   'elevenlabs/tts/eleven-v4-turbo': 'elevenlabs/tts/eleven-v4-turbo',
   'fal-ai/ace-step': 'fal-ai/ace-step',
+  'fal-ai/ace-step-1.5': 'fal-ai/ace-step-1.5',
   'fal-ai/ace-step/audio-inpaint': 'fal-ai/ace-step/audio-inpaint',
   'fal-ai/ace-step/audio-outpaint': 'fal-ai/ace-step/audio-outpaint',
   'fal-ai/ace-step/audio-to-audio': 'fal-ai/ace-step/audio-to-audio',
   'fal-ai/ace-step/prompt-to-audio': 'fal-ai/ace-step/prompt-to-audio',
-  'fal-ai/ai-avatar/multi': 'fal-ai/ai-avatar/multi',
-  'fal-ai/ai-avatar/multi-text': 'fal-ai/ai-avatar/multi-text',
-  'fal-ai/ai-avatar/single-text': 'fal-ai/ai-avatar/single-text',
   'fal-ai/audio-understanding': 'fal-ai/audio-understanding',
   'fal-ai/aura-sr': 'fal-ai/aura-sr',
-  'fal-ai/auto-caption': 'fal-ai/auto-caption',
-  'fal-ai/bagel': 'fal-ai/bagel',
-  'fal-ai/bagel/edit': 'fal-ai/bagel/edit',
   'fal-ai/ben/v2/image': 'fal-ai/ben/v2/image',
   'fal-ai/ben/v2/video': 'fal-ai/ben/v2/video',
   'fal-ai/birefnet': 'fal-ai/birefnet',
@@ -1932,21 +2073,12 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'fal-ai/bytedance/omnihuman/v1.5': 'fal-ai/bytedance/omnihuman/v1.5',
   'fal-ai/bytedance/seed-speech/tts/v2': 'fal-ai/bytedance/seed-speech/tts/v2',
   'fal-ai/bytedance/seed/v2/mini': 'fal-ai/bytedance/seed/v2/mini',
-  'fal-ai/bytedance/seedance/v1/pro/fast/image-to-video':
-    'fal-ai/bytedance/seedance/v1/pro/fast/image-to-video',
-  'fal-ai/bytedance/seedance/v1/pro/fast/text-to-video':
-    'fal-ai/bytedance/seedance/v1/pro/fast/text-to-video',
-  'fal-ai/bytedance/seedance/v1/pro/image-to-video':
-    'fal-ai/bytedance/seedance/v1/pro/image-to-video',
-  'fal-ai/bytedance/seedance/v1/pro/text-to-video':
-    'fal-ai/bytedance/seedance/v1/pro/text-to-video',
   'fal-ai/bytedance/seedream/v4.5/edit': 'fal-ai/bytedance/seedream/v4.5/edit',
   'fal-ai/bytedance/seedream/v4.5/text-to-image':
     'fal-ai/bytedance/seedream/v4.5/text-to-image',
   'fal-ai/bytedance/seedream/v4/edit': 'fal-ai/bytedance/seedream/v4/edit',
   'fal-ai/bytedance/seedream/v4/text-to-image':
     'fal-ai/bytedance/seedream/v4/text-to-image',
-  'fal-ai/cat-vton': 'fal-ai/cat-vton',
   'fal-ai/chatterbox/speech-to-speech': 'fal-ai/chatterbox/speech-to-speech',
   'fal-ai/chatterbox/text-to-speech': 'fal-ai/chatterbox/text-to-speech',
   'fal-ai/chatterbox/text-to-speech/multilingual':
@@ -1954,20 +2086,14 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'fal-ai/clarity-upscaler': 'fal-ai/clarity-upscaler',
   'fal-ai/codeformer': 'fal-ai/codeformer',
   'fal-ai/cohere-transcribe': 'fal-ai/cohere-transcribe',
-  'fal-ai/control-light': 'fal-ai/control-light',
   'fal-ai/creatify/aurora': 'fal-ai/creatify/aurora',
   'fal-ai/creative-upscaler': 'fal-ai/creative-upscaler',
-  'fal-ai/csm-1b': 'fal-ai/csm-1b',
-  'fal-ai/davinci-magihuman': 'fal-ai/davinci-magihuman',
   'fal-ai/ddcolor': 'fal-ai/ddcolor',
   'fal-ai/deepfilternet3': 'fal-ai/deepfilternet3',
   'fal-ai/demucs': 'fal-ai/demucs',
   'fal-ai/depth-anything-video': 'fal-ai/depth-anything-video',
-  'fal-ai/dia-tts': 'fal-ai/dia-tts',
-  'fal-ai/dia-tts/voice-clone': 'fal-ai/dia-tts/voice-clone',
   'fal-ai/dwpose': 'fal-ai/dwpose',
   'fal-ai/dwpose/video': 'fal-ai/dwpose/video',
-  'fal-ai/echomimic-v3': 'fal-ai/echomimic-v3',
   'fal-ai/elevenlabs/audio-isolation': 'fal-ai/elevenlabs/audio-isolation',
   'fal-ai/elevenlabs/dubbing': 'fal-ai/elevenlabs/dubbing',
   'fal-ai/elevenlabs/forced-alignment': 'fal-ai/elevenlabs/forced-alignment',
@@ -1983,8 +2109,6 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
     'fal-ai/elevenlabs/tts/multilingual-v2',
   'fal-ai/elevenlabs/tts/turbo-v2.5': 'fal-ai/elevenlabs/tts/turbo-v2.5',
   'fal-ai/elevenlabs/voice-changer': 'fal-ai/elevenlabs/voice-changer',
-  'fal-ai/emu-3.5-image/edit-image': 'fal-ai/emu-3.5-image/edit-image',
-  'fal-ai/emu-3.5-image/text-to-image': 'fal-ai/emu-3.5-image/text-to-image',
   'fal-ai/ernie-image': 'fal-ai/ernie-image',
   'fal-ai/ernie-image/lora': 'fal-ai/ernie-image/lora',
   'fal-ai/ernie-image/lora/turbo': 'fal-ai/ernie-image/lora/turbo',
@@ -1994,11 +2118,6 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'fal-ai/f5-tts': 'fal-ai/f5-tts',
   'fal-ai/fashn/tryon/v1.5': 'fal-ai/fashn/tryon/v1.5',
   'fal-ai/fashn/tryon/v1.6': 'fal-ai/fashn/tryon/v1.6',
-  'fal-ai/fast-lcm-diffusion': 'fal-ai/fast-lcm-diffusion',
-  'fal-ai/fast-lcm-diffusion/image-to-image':
-    'fal-ai/fast-lcm-diffusion/image-to-image',
-  'fal-ai/fast-lcm-diffusion/inpainting':
-    'fal-ai/fast-lcm-diffusion/inpainting',
   'fal-ai/fast-lightning-sdxl': 'fal-ai/fast-lightning-sdxl',
   'fal-ai/fast-lightning-sdxl/image-to-image':
     'fal-ai/fast-lightning-sdxl/image-to-image',
@@ -2019,8 +2138,6 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'fal-ai/finegrain-eraser': 'fal-ai/finegrain-eraser',
   'fal-ai/finegrain-eraser/bbox': 'fal-ai/finegrain-eraser/bbox',
   'fal-ai/finegrain-eraser/mask': 'fal-ai/finegrain-eraser/mask',
-  'fal-ai/firered-image-edit-v1.1': 'fal-ai/firered-image-edit-v1.1',
-  'fal-ai/flashhead': 'fal-ai/flashhead',
   'fal-ai/florence-2-large/caption-to-phrase-grounding':
     'fal-ai/florence-2-large/caption-to-phrase-grounding',
   'fal-ai/florence-2-large/dense-region-caption':
@@ -2102,7 +2219,6 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'fal-ai/flux-2/lora/edit': 'fal-ai/flux-2/lora/edit',
   'fal-ai/flux-2/turbo': 'fal-ai/flux-2/turbo',
   'fal-ai/flux-2/turbo/edit': 'fal-ai/flux-2/turbo/edit',
-  'fal-ai/flux-3-action/so101': 'fal-ai/flux-3-action/so101',
   'fal-ai/flux-general': 'fal-ai/flux-general',
   'fal-ai/flux-general/differential-diffusion':
     'fal-ai/flux-general/differential-diffusion',
@@ -2120,7 +2236,6 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'fal-ai/flux-krea-lora/inpainting': 'fal-ai/flux-krea-lora/inpainting',
   'fal-ai/flux-krea-lora/stream': 'fal-ai/flux-krea-lora/stream',
   'fal-ai/flux-lora': 'fal-ai/flux-lora',
-  'fal-ai/flux-lora-canny': 'fal-ai/flux-lora-canny',
   'fal-ai/flux-lora-depth': 'fal-ai/flux-lora-depth',
   'fal-ai/flux-lora-fill': 'fal-ai/flux-lora-fill',
   'fal-ai/flux-lora/image-to-image': 'fal-ai/flux-lora/image-to-image',
@@ -2145,7 +2260,6 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'fal-ai/flux-pro/v1/fill-finetuned': 'fal-ai/flux-pro/v1/fill-finetuned',
   'fal-ai/flux-pro/v1/vto': 'fal-ai/flux-pro/v1/vto',
   'fal-ai/flux-pulid': 'fal-ai/flux-pulid',
-  'fal-ai/flux-vision-upscaler': 'fal-ai/flux-vision-upscaler',
   'fal-ai/flux/dev': 'fal-ai/flux/dev',
   'fal-ai/flux/dev/image-to-image': 'fal-ai/flux/dev/image-to-image',
   'fal-ai/flux/dev/redux': 'fal-ai/flux/dev/redux',
@@ -2156,10 +2270,6 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'fal-ai/flux/schnell/redux': 'fal-ai/flux/schnell/redux',
   'fal-ai/flux/srpo': 'fal-ai/flux/srpo',
   'fal-ai/flux/srpo/image-to-image': 'fal-ai/flux/srpo/image-to-image',
-  'fal-ai/fooocus': 'fal-ai/fooocus',
-  'fal-ai/fooocus/image-prompt': 'fal-ai/fooocus/image-prompt',
-  'fal-ai/fooocus/inpaint': 'fal-ai/fooocus/inpaint',
-  'fal-ai/fooocus/upscale-or-vary': 'fal-ai/fooocus/upscale-or-vary',
   'fal-ai/framepack': 'fal-ai/framepack',
   'fal-ai/framepack/f1': 'fal-ai/framepack/f1',
   'fal-ai/framepack/flf2v': 'fal-ai/framepack/flf2v',
@@ -2172,14 +2282,7 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
     'fal-ai/gemini-3.1-flash-image-preview',
   'fal-ai/gemini-3.1-flash-image-preview/edit':
     'fal-ai/gemini-3.1-flash-image-preview/edit',
-  'fal-ai/gemini-3.1-flash-tts': 'fal-ai/gemini-3.1-flash-tts',
   'fal-ai/gemini-tts': 'fal-ai/gemini-tts',
-  'fal-ai/glm-image': 'fal-ai/glm-image',
-  'fal-ai/glm-image/image-to-image': 'fal-ai/glm-image/image-to-image',
-  'fal-ai/gpt-image-1-mini': 'fal-ai/gpt-image-1-mini',
-  'fal-ai/gpt-image-1-mini/edit': 'fal-ai/gpt-image-1-mini/edit',
-  'fal-ai/gpt-image-1.5': 'fal-ai/gpt-image-1.5',
-  'fal-ai/gpt-image-1.5/edit': 'fal-ai/gpt-image-1.5/edit',
   'fal-ai/heygen/avatar3/digital-twin': 'fal-ai/heygen/avatar3/digital-twin',
   'fal-ai/heygen/avatar4/digital-twin': 'fal-ai/heygen/avatar4/digital-twin',
   'fal-ai/heygen/avatar4/image-to-video':
@@ -2202,7 +2305,6 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'fal-ai/hidream-o1-image/dev': 'fal-ai/hidream-o1-image/dev',
   'fal-ai/hidream-o1-image/dev/edit': 'fal-ai/hidream-o1-image/dev/edit',
   'fal-ai/hidream-o1-image/edit': 'fal-ai/hidream-o1-image/edit',
-  'fal-ai/hunyuan_world': 'fal-ai/hunyuan_world',
   'fal-ai/hunyuan-image/v2.1/text-to-image':
     'fal-ai/hunyuan-image/v2.1/text-to-image',
   'fal-ai/hunyuan-image/v3/instruct/edit':
@@ -2211,18 +2313,7 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
     'fal-ai/hunyuan-image/v3/instruct/text-to-image',
   'fal-ai/hunyuan-image/v3/text-to-image':
     'fal-ai/hunyuan-image/v3/text-to-image',
-  'fal-ai/hunyuan-video': 'fal-ai/hunyuan-video',
-  'fal-ai/hunyuan-video-foley': 'fal-ai/hunyuan-video-foley',
-  'fal-ai/hunyuan-video-image-to-video': 'fal-ai/hunyuan-video-image-to-video',
-  'fal-ai/hunyuan-video-v1.5/image-to-video':
-    'fal-ai/hunyuan-video-v1.5/image-to-video',
-  'fal-ai/hunyuan-video-v1.5/text-to-video':
-    'fal-ai/hunyuan-video-v1.5/text-to-video',
-  'fal-ai/hunyuan-video/video-to-video': 'fal-ai/hunyuan-video/video-to-video',
-  'fal-ai/hy-wu-edit': 'fal-ai/hy-wu-edit',
   'fal-ai/iclight-v2': 'fal-ai/iclight-v2',
-  'fal-ai/id-v2v': 'fal-ai/id-v2v',
-  'fal-ai/id-v2v/relight': 'fal-ai/id-v2v/relight',
   'fal-ai/ideogram/character': 'fal-ai/ideogram/character',
   'fal-ai/ideogram/character/edit': 'fal-ai/ideogram/character/edit',
   'fal-ai/ideogram/character/remix': 'fal-ai/ideogram/character/remix',
@@ -2319,31 +2410,15 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'fal-ai/image-preprocessors/scribble': 'fal-ai/image-preprocessors/scribble',
   'fal-ai/image-preprocessors/teed': 'fal-ai/image-preprocessors/teed',
   'fal-ai/image-preprocessors/zoe': 'fal-ai/image-preprocessors/zoe',
-  'fal-ai/image2pixel': 'fal-ai/image2pixel',
   'fal-ai/image2svg': 'fal-ai/image2svg',
   'fal-ai/imageutils/depth': 'fal-ai/imageutils/depth',
   'fal-ai/imageutils/marigold-depth': 'fal-ai/imageutils/marigold-depth',
   'fal-ai/imageutils/rembg': 'fal-ai/imageutils/rembg',
   'fal-ai/index-tts-2/text-to-speech': 'fal-ai/index-tts-2/text-to-speech',
-  'fal-ai/infinity-star/text-to-video': 'fal-ai/infinity-star/text-to-video',
-  'fal-ai/instant-character': 'fal-ai/instant-character',
   'fal-ai/inworld-tts': 'fal-ai/inworld-tts',
-  'fal-ai/ip-adapter-face-id': 'fal-ai/ip-adapter-face-id',
-  'fal-ai/kandinsky5-pro/image-to-video':
-    'fal-ai/kandinsky5-pro/image-to-video',
-  'fal-ai/kandinsky5-pro/text-to-video': 'fal-ai/kandinsky5-pro/text-to-video',
-  'fal-ai/kandinsky5/text-to-video': 'fal-ai/kandinsky5/text-to-video',
-  'fal-ai/kandinsky5/text-to-video/distill':
-    'fal-ai/kandinsky5/text-to-video/distill',
-  'fal-ai/kandinsky6-lite/image-to-video':
-    'fal-ai/kandinsky6-lite/image-to-video',
-  'fal-ai/kandinsky6-lite/text-to-video':
-    'fal-ai/kandinsky6-lite/text-to-video',
   'fal-ai/kandinsky6-pro/image-to-video':
     'fal-ai/kandinsky6-pro/image-to-video',
   'fal-ai/kandinsky6-pro/text-to-video': 'fal-ai/kandinsky6-pro/text-to-video',
-  'fal-ai/kandinsky6-vsr': 'fal-ai/kandinsky6-vsr',
-  'fal-ai/kandinsky6-vsr/lite': 'fal-ai/kandinsky6-vsr/lite',
   'fal-ai/kling-image/o1': 'fal-ai/kling-image/o1',
   'fal-ai/kling-image/o3/image-to-image':
     'fal-ai/kling-image/o3/image-to-image',
@@ -2463,26 +2538,14 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'fal-ai/kokoro/japanese': 'fal-ai/kokoro/japanese',
   'fal-ai/kokoro/mandarin-chinese': 'fal-ai/kokoro/mandarin-chinese',
   'fal-ai/kokoro/spanish': 'fal-ai/kokoro/spanish',
-  'fal-ai/kolors': 'fal-ai/kolors',
-  'fal-ai/kolors/image-to-image': 'fal-ai/kolors/image-to-image',
   'fal-ai/krea-2/turbo': 'fal-ai/krea-2/turbo',
   'fal-ai/krea-2/turbo/lora': 'fal-ai/krea-2/turbo/lora',
   'fal-ai/krea-2/turbo/style': 'fal-ai/krea-2/turbo/style',
   'fal-ai/krea-wan-14b/text-to-video': 'fal-ai/krea-wan-14b/text-to-video',
   'fal-ai/krea-wan-14b/video-to-video': 'fal-ai/krea-wan-14b/video-to-video',
   'fal-ai/latentsync': 'fal-ai/latentsync',
-  'fal-ai/leffa/pose-transfer': 'fal-ai/leffa/pose-transfer',
-  'fal-ai/leffa/virtual-tryon': 'fal-ai/leffa/virtual-tryon',
-  'fal-ai/lightx/recamera': 'fal-ai/lightx/recamera',
-  'fal-ai/lightx/relight': 'fal-ai/lightx/relight',
   'fal-ai/live-portrait': 'fal-ai/live-portrait',
   'fal-ai/live-portrait/image': 'fal-ai/live-portrait/image',
-  'fal-ai/longcat-image': 'fal-ai/longcat-image',
-  'fal-ai/longcat-image/edit': 'fal-ai/longcat-image/edit',
-  'fal-ai/longcat-single-avatar/audio-to-video':
-    'fal-ai/longcat-single-avatar/audio-to-video',
-  'fal-ai/longcat-single-avatar/image-audio-to-video':
-    'fal-ai/longcat-single-avatar/image-audio-to-video',
   'fal-ai/longcat-video/distilled/image-to-video/480p':
     'fal-ai/longcat-video/distilled/image-to-video/480p',
   'fal-ai/longcat-video/distilled/image-to-video/720p':
@@ -2609,20 +2672,9 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
     'fal-ai/ltxv-13b-098-distilled/image-to-video',
   'fal-ai/ltxv-13b-098-distilled/multiconditioning':
     'fal-ai/ltxv-13b-098-distilled/multiconditioning',
-  'fal-ai/luma-photon': 'fal-ai/luma-photon',
-  'fal-ai/luma-photon/flash': 'fal-ai/luma-photon/flash',
-  'fal-ai/luma-photon/flash/modify': 'fal-ai/luma-photon/flash/modify',
-  'fal-ai/luma-photon/flash/reframe': 'fal-ai/luma-photon/flash/reframe',
-  'fal-ai/luma-photon/modify': 'fal-ai/luma-photon/modify',
-  'fal-ai/luma-photon/reframe': 'fal-ai/luma-photon/reframe',
-  'fal-ai/lumina-image/v2': 'fal-ai/lumina-image/v2',
   'fal-ai/lyria2': 'fal-ai/lyria2',
   'fal-ai/lyria3': 'fal-ai/lyria3',
   'fal-ai/lyria3/pro': 'fal-ai/lyria3/pro',
-  'fal-ai/magi-distilled': 'fal-ai/magi-distilled',
-  'fal-ai/magi-distilled/extend-video': 'fal-ai/magi-distilled/extend-video',
-  'fal-ai/magi-distilled/image-to-video':
-    'fal-ai/magi-distilled/image-to-video',
   'fal-ai/marigold-v2': 'fal-ai/marigold-v2',
   'fal-ai/minimax-music': 'fal-ai/minimax-music',
   'fal-ai/minimax-music/v1.5': 'fal-ai/minimax-music/v1.5',
@@ -2696,9 +2748,6 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'fal-ai/object-removal': 'fal-ai/object-removal',
   'fal-ai/object-removal/bbox': 'fal-ai/object-removal/bbox',
   'fal-ai/object-removal/mask': 'fal-ai/object-removal/mask',
-  'fal-ai/omnigen-v2': 'fal-ai/omnigen-v2',
-  'fal-ai/one-to-all-animation/1.3b': 'fal-ai/one-to-all-animation/1.3b',
-  'fal-ai/one-to-all-animation/14b': 'fal-ai/one-to-all-animation/14b',
   'fal-ai/orpheus-tts': 'fal-ai/orpheus-tts',
   'fal-ai/ovi': 'fal-ai/ovi',
   'fal-ai/ovi/image-to-video': 'fal-ai/ovi/image-to-video',
@@ -2807,7 +2856,6 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'fal-ai/qwen-image-edit-2511-multiple-angles':
     'fal-ai/qwen-image-edit-2511-multiple-angles',
   'fal-ai/qwen-image-edit-2511/lora': 'fal-ai/qwen-image-edit-2511/lora',
-  'fal-ai/qwen-image-edit-lora': 'fal-ai/qwen-image-edit-lora',
   'fal-ai/qwen-image-edit-plus': 'fal-ai/qwen-image-edit-plus',
   'fal-ai/qwen-image-edit-plus-lora': 'fal-ai/qwen-image-edit-plus-lora',
   'fal-ai/qwen-image-edit-plus-lora-gallery/add-background':
@@ -2836,6 +2884,7 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'fal-ai/qwen-image-layered': 'fal-ai/qwen-image-layered',
   'fal-ai/qwen-image-layered/lora': 'fal-ai/qwen-image-layered/lora',
   'fal-ai/qwen-image/image-to-image': 'fal-ai/qwen-image/image-to-image',
+  'fal-ai/recast-pro': 'fal-ai/recast-pro',
   'fal-ai/recraft-20b': 'fal-ai/recraft-20b',
   'fal-ai/recraft/upscale/creative': 'fal-ai/recraft/upscale/creative',
   'fal-ai/recraft/upscale/crisp': 'fal-ai/recraft/upscale/crisp',
@@ -2857,11 +2906,9 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'fal-ai/recraft/v4/text-to-image': 'fal-ai/recraft/v4/text-to-image',
   'fal-ai/recraft/v4/text-to-vector': 'fal-ai/recraft/v4/text-to-vector',
   'fal-ai/recraft/vectorize': 'fal-ai/recraft/vectorize',
-  'fal-ai/retoucher': 'fal-ai/retoucher',
   'fal-ai/rife': 'fal-ai/rife',
+  'fal-ai/rife/exr': 'fal-ai/rife/exr',
   'fal-ai/rife/video': 'fal-ai/rife/video',
-  'fal-ai/sadtalker': 'fal-ai/sadtalker',
-  'fal-ai/sadtalker/reference': 'fal-ai/sadtalker/reference',
   'fal-ai/sam-3-1/image': 'fal-ai/sam-3-1/image',
   'fal-ai/sam-3-1/image-rle': 'fal-ai/sam-3-1/image-rle',
   'fal-ai/sam-3-1/video': 'fal-ai/sam-3-1/video',
@@ -2880,17 +2927,10 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'fal-ai/sana/sprint': 'fal-ai/sana/sprint',
   'fal-ai/sana/v1.5/1.6b': 'fal-ai/sana/v1.5/1.6b',
   'fal-ai/sana/v1.5/4.8b': 'fal-ai/sana/v1.5/4.8b',
-  'fal-ai/scail-2': 'fal-ai/scail-2',
-  'fal-ai/sdxl-controlnet-union': 'fal-ai/sdxl-controlnet-union',
-  'fal-ai/sdxl-controlnet-union/image-to-image':
-    'fal-ai/sdxl-controlnet-union/image-to-image',
-  'fal-ai/sdxl-controlnet-union/inpainting':
-    'fal-ai/sdxl-controlnet-union/inpainting',
   'fal-ai/seedvr/upscale/image': 'fal-ai/seedvr/upscale/image',
   'fal-ai/seedvr/upscale/image/seamless':
     'fal-ai/seedvr/upscale/image/seamless',
   'fal-ai/seedvr/upscale/video': 'fal-ai/seedvr/upscale/video',
-  'fal-ai/silero-vad': 'fal-ai/silero-vad',
   'fal-ai/smart-resize': 'fal-ai/smart-resize',
   'fal-ai/speech-to-text': 'fal-ai/speech-to-text',
   'fal-ai/speech-to-text/stream': 'fal-ai/speech-to-text/stream',
@@ -2950,13 +2990,7 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
     'fal-ai/stable-audio-3/small/sfx/base/text-to-audio',
   'fal-ai/stable-audio-3/small/sfx/text-to-audio':
     'fal-ai/stable-audio-3/small/sfx/text-to-audio',
-  'fal-ai/stable-diffusion-v15': 'fal-ai/stable-diffusion-v15',
-  'fal-ai/stable-diffusion-v3-medium': 'fal-ai/stable-diffusion-v3-medium',
-  'fal-ai/stable-diffusion-v3-medium/image-to-image':
-    'fal-ai/stable-diffusion-v3-medium/image-to-image',
   'fal-ai/stable-diffusion-v35-large': 'fal-ai/stable-diffusion-v35-large',
-  'fal-ai/stable-diffusion-v35-medium': 'fal-ai/stable-diffusion-v35-medium',
-  'fal-ai/stepx-edit2': 'fal-ai/stepx-edit2',
   'fal-ai/sync-lipsync': 'fal-ai/sync-lipsync',
   'fal-ai/sync-lipsync/react-1': 'fal-ai/sync-lipsync/react-1',
   'fal-ai/sync-lipsync/v2': 'fal-ai/sync-lipsync/v2',
@@ -2964,12 +2998,27 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'fal-ai/sync-lipsync/v3': 'fal-ai/sync-lipsync/v3',
   'fal-ai/sync-lipsync/v3/image-to-video':
     'fal-ai/sync-lipsync/v3/image-to-video',
-  'fal-ai/tada/1b/text-to-speech': 'fal-ai/tada/1b/text-to-speech',
-  'fal-ai/tada/3b/text-to-speech': 'fal-ai/tada/3b/text-to-speech',
-  'fal-ai/telestyle-v2': 'fal-ai/telestyle-v2',
-  'fal-ai/thinksound': 'fal-ai/thinksound',
-  'fal-ai/thinksound/audio': 'fal-ai/thinksound/audio',
-  'fal-ai/uso': 'fal-ai/uso',
+  'fal-ai/veo3': 'fal-ai/veo3',
+  'fal-ai/veo3.1': 'fal-ai/veo3.1',
+  'fal-ai/veo3.1/extend-video': 'fal-ai/veo3.1/extend-video',
+  'fal-ai/veo3.1/fast': 'fal-ai/veo3.1/fast',
+  'fal-ai/veo3.1/fast/extend-video': 'fal-ai/veo3.1/fast/extend-video',
+  'fal-ai/veo3.1/fast/first-last-frame-to-video':
+    'fal-ai/veo3.1/fast/first-last-frame-to-video',
+  'fal-ai/veo3.1/fast/image-to-video': 'fal-ai/veo3.1/fast/image-to-video',
+  'fal-ai/veo3.1/fast/reference-to-video':
+    'fal-ai/veo3.1/fast/reference-to-video',
+  'fal-ai/veo3.1/first-last-frame-to-video':
+    'fal-ai/veo3.1/first-last-frame-to-video',
+  'fal-ai/veo3.1/image-to-video': 'fal-ai/veo3.1/image-to-video',
+  'fal-ai/veo3.1/lite': 'fal-ai/veo3.1/lite',
+  'fal-ai/veo3.1/lite/first-last-frame-to-video':
+    'fal-ai/veo3.1/lite/first-last-frame-to-video',
+  'fal-ai/veo3.1/lite/image-to-video': 'fal-ai/veo3.1/lite/image-to-video',
+  'fal-ai/veo3.1/reference-to-video': 'fal-ai/veo3.1/reference-to-video',
+  'fal-ai/veo3/fast': 'fal-ai/veo3/fast',
+  'fal-ai/veo3/fast/image-to-video': 'fal-ai/veo3/fast/image-to-video',
+  'fal-ai/veo3/image-to-video': 'fal-ai/veo3/image-to-video',
   'fal-ai/vibevoice': 'fal-ai/vibevoice',
   'fal-ai/vibevoice/0.5b': 'fal-ai/vibevoice/0.5b',
   'fal-ai/vibevoice/7b': 'fal-ai/vibevoice/7b',
@@ -3090,7 +3139,6 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'fal-ai/z-image/turbo/lora': 'fal-ai/z-image/turbo/lora',
   'fal-ai/z-image/turbo/tiling': 'fal-ai/z-image/turbo/tiling',
   'fal-ai/z-image/turbo/tiling/lora': 'fal-ai/z-image/turbo/tiling/lora',
-  'fal-ai/zonos': 'fal-ai/zonos',
   'fal-ai/zonos2': 'fal-ai/zonos2',
   'google/gemini-3.8-flash-lite-tts': 'google/gemini-3.8-flash-lite-tts',
   'google/gemini-3.8-flash-tts': 'google/gemini-3.8-flash-tts',
@@ -3119,12 +3167,30 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'google/gemini-omni-flash/v1.2/upscale':
     'google/gemini-omni-flash/v1.2/upscale',
   'google/lyria-3.5': 'google/lyria-3.5',
-  'google/nano-banana-2-lite': 'google/nano-banana-2-lite',
   'google/nano-banana-2.1': 'google/nano-banana-2.1',
   'google/nano-banana-2.1/edit': 'google/nano-banana-2.1/edit',
+  'google/nano-banana-3': 'google/nano-banana-3',
+  'google/nano-banana-3/dense-perception':
+    'google/nano-banana-3/dense-perception',
+  'google/nano-banana-3/edit': 'google/nano-banana-3/edit',
+  'google/nano-banana-3/layer-decomposition':
+    'google/nano-banana-3/layer-decomposition',
+  'google/nano-banana-3/segment': 'google/nano-banana-3/segment',
+  'google/nano-banana-3/svg-layering': 'google/nano-banana-3/svg-layering',
+  'google/nano-banana-3/upsample': 'google/nano-banana-3/upsample',
+  'google/nano-banana-3/video-to-image': 'google/nano-banana-3/video-to-image',
   'google/nano-banana-lite': 'google/nano-banana-lite',
   'google/nano-banana-lite/edit': 'google/nano-banana-lite/edit',
   'google/virtual-try-on': 'google/virtual-try-on',
+  'heygen/avatar-6/identity-to-video': 'heygen/avatar-6/identity-to-video',
+  'heygen/avatar-6/image-to-video': 'heygen/avatar-6/image-to-video',
+  'heygen/avatar-6/ref-video-to-video': 'heygen/avatar-6/ref-video-to-video',
+  'heygen/avatar-6/turbo/identity-to-video':
+    'heygen/avatar-6/turbo/identity-to-video',
+  'heygen/avatar-6/turbo/image-to-video':
+    'heygen/avatar-6/turbo/image-to-video',
+  'heygen/avatar-6/turbo/ref-video-to-video':
+    'heygen/avatar-6/turbo/ref-video-to-video',
   'heygen/heygen-video/image-to-video': 'heygen/heygen-video/image-to-video',
   'heygen/heygen-video/reference-to-video':
     'heygen/heygen-video/reference-to-video',
@@ -3135,6 +3201,9 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'ideogram/v4': 'ideogram/v4',
   'ideogram/v4.5': 'ideogram/v4.5',
   'ideogram/v4.5/edit': 'ideogram/v4.5/edit',
+  'ideogram/v4.6': 'ideogram/v4.6',
+  'ideogram/v4.6/edit': 'ideogram/v4.6/edit',
+  'ideogram/v4.6/layerize': 'ideogram/v4.6/layerize',
   'ideogram/v4/fast': 'ideogram/v4/fast',
   'ideogram/v4/image-to-image': 'ideogram/v4/image-to-image',
   'ideogram/v4/image-to-image/lora': 'ideogram/v4/image-to-image/lora',
@@ -3144,12 +3213,22 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'ideogram/v4/tiling/lora': 'ideogram/v4/tiling/lora',
   'ideogram/vector/image-to-vector': 'ideogram/vector/image-to-vector',
   'ideogram/vector/text-to-vector': 'ideogram/vector/text-to-vector',
+  'kandinsky/image-sr/v2': 'kandinsky/image-sr/v2',
+  'kandinsky/video-sr/v2': 'kandinsky/video-sr/v2',
+  'kling/v4.5-preview/draft-to-video': 'kling/v4.5-preview/draft-to-video',
+  'kling/v4.5-preview/image-to-video': 'kling/v4.5-preview/image-to-video',
+  'kling/v4.5-preview/reference-to-video':
+    'kling/v4.5-preview/reference-to-video',
+  'kling/v4.5-preview/text-to-video': 'kling/v4.5-preview/text-to-video',
   'kling/v4/flash/image-to-video': 'kling/v4/flash/image-to-video',
   'kling/v4/flash/reference-to-video': 'kling/v4/flash/reference-to-video',
   'kling/v4/flash/text-to-video': 'kling/v4/flash/text-to-video',
   'kling/v4/flash/video-to-video': 'kling/v4/flash/video-to-video',
+  'kling/v4/image-to-image': 'kling/v4/image-to-image',
   'kling/v4/image-to-video': 'kling/v4/image-to-video',
+  'kling/v4/long-image': 'kling/v4/long-image',
   'kling/v4/reference-to-video': 'kling/v4/reference-to-video',
+  'kling/v4/text-to-image': 'kling/v4/text-to-image',
   'kling/v4/text-to-video': 'kling/v4/text-to-video',
   'kling/v4/video-to-video/edit': 'kling/v4/video-to-video/edit',
   'kotoba-technologies/kotoba-stt/v1/speech-to-text':
@@ -3158,19 +3237,23 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'krea/v2/medium/text-to-image': 'krea/v2/medium/text-to-image',
   'krea/v2/medium/turbo/text-to-image': 'krea/v2/medium/turbo/text-to-image',
   'krea/v3/edit': 'krea/v3/edit',
-  'krea/v3/realtime': 'krea/v3/realtime',
+  'krea/v3/edit/lora': 'krea/v3/edit/lora',
   'krea/v3/text-to-image': 'krea/v3/text-to-image',
+  'krea/v3/text-to-image/lora': 'krea/v3/text-to-image/lora',
   'lightricks/ltx-2.5/alpha-gen': 'lightricks/ltx-2.5/alpha-gen',
   'lightricks/ltx-2.5/audio-to-video/fast':
     'lightricks/ltx-2.5/audio-to-video/fast',
   'lightricks/ltx-2.5/audio-to-video/pro':
     'lightricks/ltx-2.5/audio-to-video/pro',
+  'lightricks/ltx-2.5/compositing': 'lightricks/ltx-2.5/compositing',
   'lightricks/ltx-2.5/hdr': 'lightricks/ltx-2.5/hdr',
   'lightricks/ltx-2.5/image-to-video/fast':
     'lightricks/ltx-2.5/image-to-video/fast',
   'lightricks/ltx-2.5/image-to-video/pro':
     'lightricks/ltx-2.5/image-to-video/pro',
+  'lightricks/ltx-2.5/layout-to-render': 'lightricks/ltx-2.5/layout-to-render',
   'lightricks/ltx-2.5/reframe': 'lightricks/ltx-2.5/reframe',
+  'lightricks/ltx-2.5/shot-edit': 'lightricks/ltx-2.5/shot-edit',
   'lightricks/ltx-2.5/text-to-video/fast':
     'lightricks/ltx-2.5/text-to-video/fast',
   'lightricks/ltx-2.5/text-to-video/pro':
@@ -3184,12 +3267,30 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'luma/agent/uni-1/v1/max': 'luma/agent/uni-1/v1/max',
   'luma/agent/uni-1/v1/max/edit': 'luma/agent/uni-1/v1/max/edit',
   'luma/agent/uni-1/v1/text-to-image': 'luma/agent/uni-1/v1/text-to-image',
+  'meta/muse-image-2': 'meta/muse-image-2',
+  'meta/muse-image-2/edit': 'meta/muse-image-2/edit',
   'meta/muse-image/edit': 'meta/muse-image/edit',
   'meta/muse-image/text-to-image': 'meta/muse-image/text-to-image',
-  'microsoft/mai-image-2.5': 'microsoft/mai-image-2.5',
-  'microsoft/mai-image-2.5-pro': 'microsoft/mai-image-2.5-pro',
-  'microsoft/mai-image-2.5-pro/edit': 'microsoft/mai-image-2.5-pro/edit',
-  'microsoft/mai-image-2.5/edit': 'microsoft/mai-image-2.5/edit',
+  'meta/muse-video-2/continue-video': 'meta/muse-video-2/continue-video',
+  'meta/muse-video-2/image-to-video': 'meta/muse-video-2/image-to-video',
+  'meta/muse-video-2/reference-to-video':
+    'meta/muse-video-2/reference-to-video',
+  'meta/muse-video-2/text-to-video': 'meta/muse-video-2/text-to-video',
+  'meta/muse-video-2/video-to-video': 'meta/muse-video-2/video-to-video',
+  'microsoft/mai-image-2.7/edit': 'microsoft/mai-image-2.7/edit',
+  'microsoft/mai-image-2.7/flash/edit': 'microsoft/mai-image-2.7/flash/edit',
+  'microsoft/mai-image-2.7/flash/text-to-image':
+    'microsoft/mai-image-2.7/flash/text-to-image',
+  'microsoft/mai-image-2.7/text-to-image':
+    'microsoft/mai-image-2.7/text-to-image',
+  'microsoft/mai-transcribe-2-streaming/speech-to-text':
+    'microsoft/mai-transcribe-2-streaming/speech-to-text',
+  'microsoft/mai-transcribe-2/speech-to-text':
+    'microsoft/mai-transcribe-2/speech-to-text',
+  'microsoft/mai-voice-2.1/flash/text-to-speech':
+    'microsoft/mai-voice-2.1/flash/text-to-speech',
+  'microsoft/mai-voice-2.1/text-to-speech':
+    'microsoft/mai-voice-2.1/text-to-speech',
   'minimax/h3-image/edit': 'minimax/h3-image/edit',
   'minimax/h3-image/highspeed/edit': 'minimax/h3-image/highspeed/edit',
   'minimax/h3-image/highspeed/text-to-image':
@@ -3205,6 +3306,7 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'minimax/h3-max/director': 'minimax/h3-max/director',
   'minimax/h3-max/extend-video': 'minimax/h3-max/extend-video',
   'minimax/h3-max/image-to-video': 'minimax/h3-max/image-to-video',
+  'minimax/h3-max/image-to-video/loop': 'minimax/h3-max/image-to-video/loop',
   'minimax/h3-max/insert-video': 'minimax/h3-max/insert-video',
   'minimax/h3-max/lip-sync/image-to-video':
     'minimax/h3-max/lip-sync/image-to-video',
@@ -3212,13 +3314,8 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'minimax/h3-max/reference-to-video': 'minimax/h3-max/reference-to-video',
   'minimax/h3-max/reframe-video': 'minimax/h3-max/reframe-video',
   'minimax/h3-max/relight': 'minimax/h3-max/relight',
-  'minimax/h3-max/styles/16bit-pixel': 'minimax/h3-max/styles/16bit-pixel',
-  'minimax/h3-max/styles/hand-drawn': 'minimax/h3-max/styles/hand-drawn',
-  'minimax/h3-max/styles/low-poly': 'minimax/h3-max/styles/low-poly',
-  'minimax/h3-max/styles/retro-toon-70s':
-    'minimax/h3-max/styles/retro-toon-70s',
-  'minimax/h3-max/styles/vhs': 'minimax/h3-max/styles/vhs',
   'minimax/h3-max/text-to-video': 'minimax/h3-max/text-to-video',
+  'minimax/h3-max/text-to-video/loop': 'minimax/h3-max/text-to-video/loop',
   'minimax/h3/image-to-video': 'minimax/h3/image-to-video',
   'minimax/h3/image-to-video/lora': 'minimax/h3/image-to-video/lora',
   'minimax/h3/reference-to-video': 'minimax/h3/reference-to-video',
@@ -3229,10 +3326,14 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'mirelo-ai/sfx2.0/text-to-audio': 'mirelo-ai/sfx2.0/text-to-audio',
   'mirelo-ai/sfx2.0/video-to-audio': 'mirelo-ai/sfx2.0/video-to-audio',
   'mirelo-ai/sfx2.0/video-to-video': 'mirelo-ai/sfx2.0/video-to-video',
-  'moonvalley/marey/i2v': 'moonvalley/marey/i2v',
-  'moonvalley/marey/motion-transfer': 'moonvalley/marey/motion-transfer',
-  'moonvalley/marey/pose-transfer': 'moonvalley/marey/pose-transfer',
-  'moonvalley/marey/t2v': 'moonvalley/marey/t2v',
+  'mirelo-ai/sfx2.1/text-to-audio': 'mirelo-ai/sfx2.1/text-to-audio',
+  'mirelo-ai/sfx2.1/text-to-audio/mono': 'mirelo-ai/sfx2.1/text-to-audio/mono',
+  'mirelo-ai/sfx2.1/video-to-audio': 'mirelo-ai/sfx2.1/video-to-audio',
+  'mirelo-ai/sfx2.1/video-to-audio/mono':
+    'mirelo-ai/sfx2.1/video-to-audio/mono',
+  'mirelo-ai/sfx2.1/video-to-video': 'mirelo-ai/sfx2.1/video-to-video',
+  'mirelo-ai/sfx2.1/video-to-video/mono':
+    'mirelo-ai/sfx2.1/video-to-video/mono',
   'mureka/api/generate/lyrics': 'mureka/api/generate/lyrics',
   'mureka/api/generate/lyrics-video': 'mureka/api/generate/lyrics-video',
   'mureka/api/generate/podcast': 'mureka/api/generate/podcast',
@@ -3257,9 +3358,6 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'mureka/v9/generate/instrumental': 'mureka/v9/generate/instrumental',
   'mureka/v9/generate/song': 'mureka/v9/generate/song',
   'mureka/v9/generate/soundtrack': 'mureka/v9/generate/soundtrack',
-  'nvidia/cosmos-3-super/image-to-video':
-    'nvidia/cosmos-3-super/image-to-video',
-  'nvidia/cosmos-3-super/text-to-image': 'nvidia/cosmos-3-super/text-to-image',
   'nvidia/nemotron-3-5-super/text': 'nvidia/nemotron-3-5-super/text',
   'nvidia/nemotron-3-5-super/video': 'nvidia/nemotron-3-5-super/video',
   'nvidia/nemotron-3-5-super/vision': 'nvidia/nemotron-3-5-super/vision',
@@ -3267,8 +3365,6 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'nvidia/nemotron-3-nano-omni/audio': 'nvidia/nemotron-3-nano-omni/audio',
   'nvidia/nemotron-3-nano-omni/video': 'nvidia/nemotron-3-nano-omni/video',
   'nvidia/nemotron-3-nano-omni/vision': 'nvidia/nemotron-3-nano-omni/vision',
-  'nvidia/nemotron-asr-multilingual/asr':
-    'nvidia/nemotron-asr-multilingual/asr',
   'openai/gpt-image-2': 'openai/gpt-image-2',
   'openai/gpt-image-2.5/flare/edit': 'openai/gpt-image-2.5/flare/edit',
   'openai/gpt-image-2.5/flare/text-to-image':
@@ -3296,17 +3392,24 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'openrouter/router/video': 'openrouter/router/video',
   'openrouter/router/video/enterprise': 'openrouter/router/video/enterprise',
   'pixelcut/background-removal': 'pixelcut/background-removal',
+  'pixelcut/expand': 'pixelcut/expand',
   'pixelcut/looping-video': 'pixelcut/looping-video',
   'pixelcut/product-photo': 'pixelcut/product-photo',
   'pixelcut/video-background-removal': 'pixelcut/video-background-removal',
   'pixverse/music-video/vibemv': 'pixverse/music-video/vibemv',
   'pixverse/v6/max/image-to-video': 'pixverse/v6/max/image-to-video',
   'pixverse/v6/max/text-to-video': 'pixverse/v6/max/text-to-video',
+  'pixverse/v7/image-to-video': 'pixverse/v7/image-to-video',
+  'pixverse/v7/reference-to-video': 'pixverse/v7/reference-to-video',
+  'pixverse/v7/text-to-video': 'pixverse/v7/text-to-video',
+  'recraft/remove-background': 'recraft/remove-background',
   'recraft/v4.1/flash/text-to-image': 'recraft/v4.1/flash/text-to-image',
+  'recraft/v4.1/flash/v2/text-to-image': 'recraft/v4.1/flash/v2/text-to-image',
   'recraft/v4/style/pro/text-to-image': 'recraft/v4/style/pro/text-to-image',
   'recraft/v4/style/pro/text-to-vector': 'recraft/v4/style/pro/text-to-vector',
   'recraft/v4/style/text-to-image': 'recraft/v4/style/text-to-image',
   'recraft/v4/style/text-to-vector': 'recraft/v4/style/text-to-vector',
+  'recraft/vectorize/pro': 'recraft/vectorize/pro',
   'resemble-ai/chatterboxhd/speech-to-speech':
     'resemble-ai/chatterboxhd/speech-to-speech',
   'resemble-ai/chatterboxhd/text-to-speech':
@@ -3323,6 +3426,9 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
     'rundiffusion-fal/juggernaut-flux/pro/image-to-image',
   'rundiffusion-fal/rundiffusion-photo-flux':
     'rundiffusion-fal/rundiffusion-photo-flux',
+  'sand-ai/magi-2/image-to-video': 'sand-ai/magi-2/image-to-video',
+  'sand-ai/magi-2/reference-to-video': 'sand-ai/magi-2/reference-to-video',
+  'sand-ai/magi-2/text-to-video': 'sand-ai/magi-2/text-to-video',
   'smoretalk-ai/rembg-enhance': 'smoretalk-ai/rembg-enhance',
   'sonilo/v1.1/text-to-music': 'sonilo/v1.1/text-to-music',
   'sonilo/v1.1/text-to-sound-effects': 'sonilo/v1.1/text-to-sound-effects',
@@ -3331,8 +3437,27 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'sonilo/v1.1/video-to-video-music': 'sonilo/v1.1/video-to-video-music',
   'sonilo/v1.1/video-to-video-sound-effects':
     'sonilo/v1.1/video-to-video-sound-effects',
+  'speridlabs/iris-z': 'speridlabs/iris-z',
+  'speridlabs/iris-z/depth-to-image': 'speridlabs/iris-z/depth-to-image',
+  'speridlabs/iris-z/small': 'speridlabs/iris-z/small',
+  'speridlabs/iris-z/small/depth-to-image':
+    'speridlabs/iris-z/small/depth-to-image',
+  'speridlabs/iris-z/small/text-to-image':
+    'speridlabs/iris-z/small/text-to-image',
+  'speridlabs/iris-z/small/text-to-rgbd':
+    'speridlabs/iris-z/small/text-to-rgbd',
+  'speridlabs/iris-z/text-to-image': 'speridlabs/iris-z/text-to-image',
+  'speridlabs/iris-z/text-to-rgbd': 'speridlabs/iris-z/text-to-rgbd',
+  'speridlabs/iris360-dev': 'speridlabs/iris360-dev',
+  'speridlabs/iris360-dev/fast': 'speridlabs/iris360-dev/fast',
+  'speridlabs/iris360-pro': 'speridlabs/iris360-pro',
   'tbc/mischief-1/image-to-video': 'tbc/mischief-1/image-to-video',
+  'tbc/mischief/mischief-1/image-to-video':
+    'tbc/mischief/mischief-1/image-to-video',
+  'tbc/mischief/mischief-2/image-to-video':
+    'tbc/mischief/mischief-2/image-to-video',
   'topaz/adjust/image': 'topaz/adjust/image',
+  'topaz/bit-depth/video': 'topaz/bit-depth/video',
   'topaz/deblur/video': 'topaz/deblur/video',
   'topaz/denoise/image': 'topaz/denoise/image',
   'topaz/denoise/video': 'topaz/denoise/video',
@@ -3357,8 +3482,10 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'veed/fabric-1.0': 'veed/fabric-1.0',
   'veed/fabric-1.0/fast': 'veed/fabric-1.0/fast',
   'veed/fabric-1.0/text': 'veed/fabric-1.0/text',
+  'veed/fabric-2.0': 'veed/fabric-2.0',
   'veed/lipsync': 'veed/lipsync',
   'veed/lipsync/v2': 'veed/lipsync/v2',
+  'veed/reframe': 'veed/reframe',
   'veed/subtitles': 'veed/subtitles',
   'veed/video-background-removal': 'veed/video-background-removal',
   'veed/video-background-removal/fast': 'veed/video-background-removal/fast',
@@ -3367,7 +3494,6 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'wan/v2.6/image-to-image': 'wan/v2.6/image-to-image',
   'wan/v2.6/image-to-video': 'wan/v2.6/image-to-video',
   'wan/v2.6/image-to-video/flash': 'wan/v2.6/image-to-video/flash',
-  'wan/v2.6/reference-to-video': 'wan/v2.6/reference-to-video',
   'wan/v2.6/reference-to-video/flash': 'wan/v2.6/reference-to-video/flash',
   'wan/v2.6/text-to-image': 'wan/v2.6/text-to-image',
   'wan/v2.6/text-to-video': 'wan/v2.6/text-to-video',

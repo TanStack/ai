@@ -133,6 +133,15 @@ describe('withEndpointMap', () => {
 })
 
 describe('parseDoc', () => {
+  it('keeps nullable seeds JSON-compatible without changing unrelated integers', () => {
+    const seed = { type: ['integer', 'null'], format: 'int64', minimum: -42 }
+    expect(
+      parseDoc(JSON.stringify({ properties: { seed, id: seed } })),
+    ).toEqual({
+      properties: { seed: { type: seed.type, minimum: -42 }, id: seed },
+    })
+  })
+
   it('drops format: byte and keeps other formats', () => {
     const doc = parseDoc(
       JSON.stringify({

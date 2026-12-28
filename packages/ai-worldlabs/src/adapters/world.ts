@@ -1,6 +1,6 @@
 import { BaseWorldAdapter } from '@tanstack/ai/adapters'
 import {
-  worldlabsPostMarbleV1OperationsOperationId,
+  worldlabsGetMarbleV1OperationsOperationId,
   worldlabsPostMarbleV1WorldsGenerate,
 } from '../generated/client/sdk'
 import {
@@ -15,7 +15,7 @@ import type {
 import type { ClientInstance } from '@tanstack/ai-utils/kubb'
 import type {
   World,
-  WorldlabsPostMarbleV1OperationsOperationIdResponse,
+  WorldlabsGetMarbleV1OperationsOperationIdResponse,
   WorldlabsPostMarbleV1WorldsGenerateBody,
   WorldlabsPostMarbleV1WorldsGenerateResponse,
 } from '../generated/client/types'
@@ -41,7 +41,7 @@ export interface WorldLabsWorldConfig extends WorldLabsClientConfig {
 type GenerateWorldResponse = WorldlabsPostMarbleV1WorldsGenerateResponse
 type WorldOperation =
   | GenerateWorldResponse
-  | WorldlabsPostMarbleV1OperationsOperationIdResponse
+  | WorldlabsGetMarbleV1OperationsOperationIdResponse
 
 const DEFAULT_POLL_INTERVAL_MS = 2_000
 
@@ -182,17 +182,12 @@ export class WorldLabsWorldAdapter<
 
     for (;;) {
       await sleep(interval, args.abortSignal)
-      const { response } = await worldlabsPostMarbleV1OperationsOperationId({
+      const { response } = await worldlabsGetMarbleV1OperationsOperationId({
         client: this.client('World Labs operation poll failed'),
-        // modelschemas gap: the document makes every Marble operation a POST,
-        // but the API polls an operation with a GET and no body.
-        method: 'GET',
         path: { operation_id: args.operationId },
-        // @ts-expect-error modelschemas gap: the API polls with GET and no body, the document wants a POST body `{ operation_id }`
-        body: undefined,
         signal: args.abortSignal,
       })
-      const data: WorldlabsPostMarbleV1OperationsOperationIdResponse =
+      const data: WorldlabsGetMarbleV1OperationsOperationIdResponse =
         await readJson(response)
 
       if (typeof data.done !== 'boolean') {

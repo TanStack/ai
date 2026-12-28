@@ -78,6 +78,10 @@ import type {
   ElevenlabsPostV1TextToVoiceResponses,
   ElevenlabsPostV1TextToVoiceVoiceIdRemixOptions,
   ElevenlabsPostV1TextToVoiceVoiceIdRemixResponses,
+  ElevenlabsPostV1VoiceChangerVoiceIdOptions,
+  ElevenlabsPostV1VoiceChangerVoiceIdResponses,
+  ElevenlabsPostV1VoiceChangerVoiceIdStreamOptions,
+  ElevenlabsPostV1VoiceChangerVoiceIdStreamResponses,
   ElevenlabsPostV1VoicesAddOptions,
   ElevenlabsPostV1VoicesAddResponses,
   ElevenlabsPostV1VoicesAddPublicUserIdVoiceIdOptions,
@@ -1147,6 +1151,67 @@ export function elevenlabsPostV1TextToVoiceVoiceIdRemix<
   }) as Promise<
     RequestResult<
       ElevenlabsPostV1TextToVoiceVoiceIdRemixResponses,
+      ThrowOnError
+    >
+  >
+}
+
+/**
+ * @summary Voice Changer
+ * {@link /v1/voice-changer/:voice_id}
+ */
+export function elevenlabsPostV1VoiceChangerVoiceId<
+  ThrowOnError extends boolean = true,
+>(
+  options: Options<ElevenlabsPostV1VoiceChangerVoiceIdOptions, ThrowOnError>,
+): Promise<
+  RequestResult<ElevenlabsPostV1VoiceChangerVoiceIdResponses, ThrowOnError>
+> {
+  const { client: request = client, ...config } = options
+
+  return request({
+    method: 'POST',
+    url: '/v1/voice-changer/{voice_id}',
+    security: [{ type: 'apiKey', name: 'xi-api-key', in: 'header' }],
+    contentType: { request: 'multipart/form-data' },
+    responseType: 'blob',
+    ...config,
+    throwOnError: config.throwOnError ?? true,
+  }) as Promise<
+    RequestResult<ElevenlabsPostV1VoiceChangerVoiceIdResponses, ThrowOnError>
+  >
+}
+
+/**
+ * @summary Voice Changer Streaming
+ * {@link /v1/voice-changer/:voice_id/stream}
+ */
+export function elevenlabsPostV1VoiceChangerVoiceIdStream<
+  ThrowOnError extends boolean = true,
+>(
+  options: Options<
+    ElevenlabsPostV1VoiceChangerVoiceIdStreamOptions,
+    ThrowOnError
+  >,
+): Promise<
+  RequestResult<
+    ElevenlabsPostV1VoiceChangerVoiceIdStreamResponses,
+    ThrowOnError
+  >
+> {
+  const { client: request = client, ...config } = options
+
+  return request({
+    method: 'POST',
+    url: '/v1/voice-changer/{voice_id}/stream',
+    security: [{ type: 'apiKey', name: 'xi-api-key', in: 'header' }],
+    contentType: { request: 'multipart/form-data' },
+    responseType: 'blob',
+    ...config,
+    throwOnError: config.throwOnError ?? true,
+  }) as Promise<
+    RequestResult<
+      ElevenlabsPostV1VoiceChangerVoiceIdStreamResponses,
       ThrowOnError
     >
   >

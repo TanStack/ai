@@ -4,6 +4,8 @@
  */
 
 import type {
+  OpenrouterPostAudioSpeechJobsOptions,
+  OpenrouterPostAudioSpeechJobsResponses,
   OpenrouterPostAudioSpeechOptions,
   OpenrouterPostAudioSpeechResponses,
   OpenrouterPostAudioTranscriptionsOptions,
@@ -20,6 +22,10 @@ import type {
   OpenrouterPostVideosAlibabaHappyhorse10Responses,
   OpenrouterPostVideosAlibabaHappyhorse11Options,
   OpenrouterPostVideosAlibabaHappyhorse11Responses,
+  OpenrouterPostVideosAlibabaHappywanOptions,
+  OpenrouterPostVideosAlibabaHappywanResponses,
+  OpenrouterPostVideosAlibabaHappywanPrimeOptions,
+  OpenrouterPostVideosAlibabaHappywanPrimeResponses,
   OpenrouterPostVideosAlibabaWan26Options,
   OpenrouterPostVideosAlibabaWan26Responses,
   OpenrouterPostVideosAlibabaWan27Options,
@@ -28,6 +34,8 @@ import type {
   OpenrouterPostVideosAlibabaWan30Responses,
   OpenrouterPostVideosAlibabaWan30PrimeOptions,
   OpenrouterPostVideosAlibabaWan30PrimeResponses,
+  OpenrouterPostVideosBlackForestLabsFlux31VideoOptions,
+  OpenrouterPostVideosBlackForestLabsFlux31VideoResponses,
   OpenrouterPostVideosBlackForestLabsFlux3VideoOptions,
   OpenrouterPostVideosBlackForestLabsFlux3VideoResponses,
   OpenrouterPostVideosBlackForestLabsFluxVideoEditOptions,
@@ -42,8 +50,14 @@ import type {
   OpenrouterPostVideosBytedanceSeedance20MiniResponses,
   OpenrouterPostVideosBytedanceSeedance20Options,
   OpenrouterPostVideosBytedanceSeedance20Responses,
+  OpenrouterPostVideosBytedanceSeedance25FlashOptions,
+  OpenrouterPostVideosBytedanceSeedance25FlashResponses,
   OpenrouterPostVideosBytedanceSeedance25Options,
   OpenrouterPostVideosBytedanceSeedance25Responses,
+  OpenrouterPostVideosBytedanceSeedance26FlashOptions,
+  OpenrouterPostVideosBytedanceSeedance26FlashResponses,
+  OpenrouterPostVideosBytedanceSeedance26Options,
+  OpenrouterPostVideosBytedanceSeedance26Responses,
   OpenrouterPostVideosGoogleGeminiOmni11FlashOptions,
   OpenrouterPostVideosGoogleGeminiOmni11FlashResponses,
   OpenrouterPostVideosGoogleGeminiOmni12FlashOptions,
@@ -56,6 +70,10 @@ import type {
   OpenrouterPostVideosGoogleVeo31Responses,
   OpenrouterPostVideosHeygenAvatarIvOptions,
   OpenrouterPostVideosHeygenAvatarIvResponses,
+  OpenrouterPostVideosHeygenHeygenAvatar6Options,
+  OpenrouterPostVideosHeygenHeygenAvatar6Responses,
+  OpenrouterPostVideosHeygenHeygenAvatar6TurboOptions,
+  OpenrouterPostVideosHeygenHeygenAvatar6TurboResponses,
   OpenrouterPostVideosHeygenHeygenVideo1Options,
   OpenrouterPostVideosHeygenHeygenVideo1Responses,
   OpenrouterPostVideosKwaivgiKlingV30ProOptions,
@@ -64,6 +82,8 @@ import type {
   OpenrouterPostVideosKwaivgiKlingV30StdResponses,
   OpenrouterPostVideosKwaivgiKlingVideoO1Options,
   OpenrouterPostVideosKwaivgiKlingVideoO1Responses,
+  OpenrouterPostVideosMetaMuseVideo2Options,
+  OpenrouterPostVideosMetaMuseVideo2Responses,
   OpenrouterPostVideosMinimaxHailuo23Options,
   OpenrouterPostVideosMinimaxHailuo23Responses,
   OpenrouterPostVideosMinimaxHailuo3MaxOptions,
@@ -80,6 +100,8 @@ import type {
   OpenrouterPostVideosRunwayGen45Responses,
   OpenrouterPostVideosTbcMischief1Options,
   OpenrouterPostVideosTbcMischief1Responses,
+  OpenrouterPostVideosTbcMischief2Options,
+  OpenrouterPostVideosTbcMischief2Responses,
   OpenrouterPostVideosXAiGrokImagineVideo15LiteOptions,
   OpenrouterPostVideosXAiGrokImagineVideo15LiteResponses,
   OpenrouterPostVideosXAiGrokImagineVideo15Options,
@@ -108,6 +130,31 @@ export function openrouterPostAudioSpeech<ThrowOnError extends boolean = true>(
     ...config,
     throwOnError: config.throwOnError ?? true,
   }) as Promise<RequestResult<OpenrouterPostAudioSpeechResponses, ThrowOnError>>
+}
+
+/**
+ * @summary Create a speech generation job
+ * {@link /audio/speech/jobs}
+ */
+export function openrouterPostAudioSpeechJobs<
+  ThrowOnError extends boolean = true,
+>(
+  options: Options<OpenrouterPostAudioSpeechJobsOptions, ThrowOnError>,
+): Promise<
+  RequestResult<OpenrouterPostAudioSpeechJobsResponses, ThrowOnError>
+> {
+  const { client: request = client, ...config } = options
+
+  return request({
+    method: 'POST',
+    url: '/audio/speech/jobs',
+    security: [{ type: 'http', scheme: 'bearer' }],
+    contentType: { request: 'application/json' },
+    ...config,
+    throwOnError: config.throwOnError ?? true,
+  }) as Promise<
+    RequestResult<OpenrouterPostAudioSpeechJobsResponses, ThrowOnError>
+  >
 }
 
 /**
@@ -319,6 +366,62 @@ export function openrouterPostVideosAlibabaHappyhorse11<
 }
 
 /**
+ * @summary Generate a video with Alibaba: HappyWan
+ * {@link /videos/alibaba/happywan}
+ */
+export function openrouterPostVideosAlibabaHappywan<
+  ThrowOnError extends boolean = true,
+>(
+  options: Options<OpenrouterPostVideosAlibabaHappywanOptions, ThrowOnError>,
+): Promise<
+  RequestResult<OpenrouterPostVideosAlibabaHappywanResponses, ThrowOnError>
+> {
+  const { client: request = client, ...config } = options
+
+  return request({
+    method: 'POST',
+    url: '/videos/alibaba/happywan',
+    security: [{ type: 'http', scheme: 'bearer' }],
+    contentType: { request: 'application/json' },
+    ...config,
+    throwOnError: config.throwOnError ?? true,
+  }) as Promise<
+    RequestResult<OpenrouterPostVideosAlibabaHappywanResponses, ThrowOnError>
+  >
+}
+
+/**
+ * @summary Generate a video with Alibaba: HappyWan Prime
+ * {@link /videos/alibaba/happywan-prime}
+ */
+export function openrouterPostVideosAlibabaHappywanPrime<
+  ThrowOnError extends boolean = true,
+>(
+  options: Options<
+    OpenrouterPostVideosAlibabaHappywanPrimeOptions,
+    ThrowOnError
+  >,
+): Promise<
+  RequestResult<OpenrouterPostVideosAlibabaHappywanPrimeResponses, ThrowOnError>
+> {
+  const { client: request = client, ...config } = options
+
+  return request({
+    method: 'POST',
+    url: '/videos/alibaba/happywan-prime',
+    security: [{ type: 'http', scheme: 'bearer' }],
+    contentType: { request: 'application/json' },
+    ...config,
+    throwOnError: config.throwOnError ?? true,
+  }) as Promise<
+    RequestResult<
+      OpenrouterPostVideosAlibabaHappywanPrimeResponses,
+      ThrowOnError
+    >
+  >
+}
+
+/**
  * @summary Generate a video with Alibaba: Wan 2.6
  * {@link /videos/alibaba/wan-2.6}
  */
@@ -419,6 +522,40 @@ export function openrouterPostVideosAlibabaWan30Prime<
 }
 
 /**
+ * @summary Generate a video with Black Forest Labs: FLUX 3.1 Video
+ * {@link /videos/black-forest-labs/flux-3-1-video}
+ */
+export function openrouterPostVideosBlackForestLabsFlux31Video<
+  ThrowOnError extends boolean = true,
+>(
+  options: Options<
+    OpenrouterPostVideosBlackForestLabsFlux31VideoOptions,
+    ThrowOnError
+  >,
+): Promise<
+  RequestResult<
+    OpenrouterPostVideosBlackForestLabsFlux31VideoResponses,
+    ThrowOnError
+  >
+> {
+  const { client: request = client, ...config } = options
+
+  return request({
+    method: 'POST',
+    url: '/videos/black-forest-labs/flux-3-1-video',
+    security: [{ type: 'http', scheme: 'bearer' }],
+    contentType: { request: 'application/json' },
+    ...config,
+    throwOnError: config.throwOnError ?? true,
+  }) as Promise<
+    RequestResult<
+      OpenrouterPostVideosBlackForestLabsFlux31VideoResponses,
+      ThrowOnError
+    >
+  >
+}
+
+/**
  * @summary Generate a video with Black Forest Labs: FLUX 3 Video
  * {@link /videos/black-forest-labs/flux-3-video}
  */
@@ -487,7 +624,7 @@ export function openrouterPostVideosBlackForestLabsFluxVideoEdit<
 }
 
 /**
- * @summary Generate a video with Black Forest Labs: FLUX Video Upscale
+ * @summary Generate a video with Black Forest Labs: FLUX Video Upscale V2
  * {@link /videos/black-forest-labs/flux-video-upscale}
  */
 export function openrouterPostVideosBlackForestLabsFluxVideoUpscale<
@@ -685,6 +822,105 @@ export function openrouterPostVideosBytedanceSeedance25<
 }
 
 /**
+ * @summary Generate a video with ByteDance: Seedance 2.5 Flash
+ * {@link /videos/bytedance/seedance-2.5-flash}
+ */
+export function openrouterPostVideosBytedanceSeedance25Flash<
+  ThrowOnError extends boolean = true,
+>(
+  options: Options<
+    OpenrouterPostVideosBytedanceSeedance25FlashOptions,
+    ThrowOnError
+  >,
+): Promise<
+  RequestResult<
+    OpenrouterPostVideosBytedanceSeedance25FlashResponses,
+    ThrowOnError
+  >
+> {
+  const { client: request = client, ...config } = options
+
+  return request({
+    method: 'POST',
+    url: '/videos/bytedance/seedance-2.5-flash',
+    security: [{ type: 'http', scheme: 'bearer' }],
+    contentType: { request: 'application/json' },
+    ...config,
+    throwOnError: config.throwOnError ?? true,
+  }) as Promise<
+    RequestResult<
+      OpenrouterPostVideosBytedanceSeedance25FlashResponses,
+      ThrowOnError
+    >
+  >
+}
+
+/**
+ * @summary Generate a video with ByteDance: Seedance 2.6
+ * {@link /videos/bytedance/seedance-2.6}
+ */
+export function openrouterPostVideosBytedanceSeedance26<
+  ThrowOnError extends boolean = true,
+>(
+  options: Options<
+    OpenrouterPostVideosBytedanceSeedance26Options,
+    ThrowOnError
+  >,
+): Promise<
+  RequestResult<OpenrouterPostVideosBytedanceSeedance26Responses, ThrowOnError>
+> {
+  const { client: request = client, ...config } = options
+
+  return request({
+    method: 'POST',
+    url: '/videos/bytedance/seedance-2.6',
+    security: [{ type: 'http', scheme: 'bearer' }],
+    contentType: { request: 'application/json' },
+    ...config,
+    throwOnError: config.throwOnError ?? true,
+  }) as Promise<
+    RequestResult<
+      OpenrouterPostVideosBytedanceSeedance26Responses,
+      ThrowOnError
+    >
+  >
+}
+
+/**
+ * @summary Generate a video with ByteDance: Seedance 2.6 Flash
+ * {@link /videos/bytedance/seedance-2.6-flash}
+ */
+export function openrouterPostVideosBytedanceSeedance26Flash<
+  ThrowOnError extends boolean = true,
+>(
+  options: Options<
+    OpenrouterPostVideosBytedanceSeedance26FlashOptions,
+    ThrowOnError
+  >,
+): Promise<
+  RequestResult<
+    OpenrouterPostVideosBytedanceSeedance26FlashResponses,
+    ThrowOnError
+  >
+> {
+  const { client: request = client, ...config } = options
+
+  return request({
+    method: 'POST',
+    url: '/videos/bytedance/seedance-2.6-flash',
+    security: [{ type: 'http', scheme: 'bearer' }],
+    contentType: { request: 'application/json' },
+    ...config,
+    throwOnError: config.throwOnError ?? true,
+  }) as Promise<
+    RequestResult<
+      OpenrouterPostVideosBytedanceSeedance26FlashResponses,
+      ThrowOnError
+    >
+  >
+}
+
+/**
  * @summary Generate a video with Google: Gemini Omni 1.1 Flash
  * {@link /videos/google/gemini-omni-1.1-flash}
  */
@@ -853,6 +1089,71 @@ export function openrouterPostVideosHeygenAvatarIv<
 }
 
 /**
+ * @summary Generate a video with HeyGen: Avatar 6
+ * {@link /videos/heygen/heygen-avatar-6}
+ */
+export function openrouterPostVideosHeygenHeygenAvatar6<
+  ThrowOnError extends boolean = true,
+>(
+  options: Options<
+    OpenrouterPostVideosHeygenHeygenAvatar6Options,
+    ThrowOnError
+  >,
+): Promise<
+  RequestResult<OpenrouterPostVideosHeygenHeygenAvatar6Responses, ThrowOnError>
+> {
+  const { client: request = client, ...config } = options
+
+  return request({
+    method: 'POST',
+    url: '/videos/heygen/heygen-avatar-6',
+    security: [{ type: 'http', scheme: 'bearer' }],
+    contentType: { request: 'application/json' },
+    ...config,
+    throwOnError: config.throwOnError ?? true,
+  }) as Promise<
+    RequestResult<
+      OpenrouterPostVideosHeygenHeygenAvatar6Responses,
+      ThrowOnError
+    >
+  >
+}
+
+/**
+ * @summary Generate a video with HeyGen: Avatar 6 Turbo
+ * {@link /videos/heygen/heygen-avatar-6-turbo}
+ */
+export function openrouterPostVideosHeygenHeygenAvatar6Turbo<
+  ThrowOnError extends boolean = true,
+>(
+  options: Options<
+    OpenrouterPostVideosHeygenHeygenAvatar6TurboOptions,
+    ThrowOnError
+  >,
+): Promise<
+  RequestResult<
+    OpenrouterPostVideosHeygenHeygenAvatar6TurboResponses,
+    ThrowOnError
+  >
+> {
+  const { client: request = client, ...config } = options
+
+  return request({
+    method: 'POST',
+    url: '/videos/heygen/heygen-avatar-6-turbo',
+    security: [{ type: 'http', scheme: 'bearer' }],
+    contentType: { request: 'application/json' },
+    ...config,
+    throwOnError: config.throwOnError ?? true,
+  }) as Promise<
+    RequestResult<
+      OpenrouterPostVideosHeygenHeygenAvatar6TurboResponses,
+      ThrowOnError
+    >
+  >
+}
+
+/**
  * @summary Generate a video with HeyGen: HeyGen Video
  * {@link /videos/heygen/heygen-video-1}
  */
@@ -955,6 +1256,31 @@ export function openrouterPostVideosKwaivgiKlingVideoO1<
       OpenrouterPostVideosKwaivgiKlingVideoO1Responses,
       ThrowOnError
     >
+  >
+}
+
+/**
+ * @summary Generate a video with Meta: Muse Video 2
+ * {@link /videos/meta/muse-video-2}
+ */
+export function openrouterPostVideosMetaMuseVideo2<
+  ThrowOnError extends boolean = true,
+>(
+  options: Options<OpenrouterPostVideosMetaMuseVideo2Options, ThrowOnError>,
+): Promise<
+  RequestResult<OpenrouterPostVideosMetaMuseVideo2Responses, ThrowOnError>
+> {
+  const { client: request = client, ...config } = options
+
+  return request({
+    method: 'POST',
+    url: '/videos/meta/muse-video-2',
+    security: [{ type: 'http', scheme: 'bearer' }],
+    contentType: { request: 'application/json' },
+    ...config,
+    throwOnError: config.throwOnError ?? true,
+  }) as Promise<
+    RequestResult<OpenrouterPostVideosMetaMuseVideo2Responses, ThrowOnError>
   >
 }
 
@@ -1134,7 +1460,32 @@ export function openrouterPostVideosTbcMischief1<
 }
 
 /**
- * @summary Generate a video with SpaceXAI: Grok Imagine Video
+ * @summary Generate a video with TBC: mischief 2
+ * {@link /videos/tbc/mischief-2}
+ */
+export function openrouterPostVideosTbcMischief2<
+  ThrowOnError extends boolean = true,
+>(
+  options: Options<OpenrouterPostVideosTbcMischief2Options, ThrowOnError>,
+): Promise<
+  RequestResult<OpenrouterPostVideosTbcMischief2Responses, ThrowOnError>
+> {
+  const { client: request = client, ...config } = options
+
+  return request({
+    method: 'POST',
+    url: '/videos/tbc/mischief-2',
+    security: [{ type: 'http', scheme: 'bearer' }],
+    contentType: { request: 'application/json' },
+    ...config,
+    throwOnError: config.throwOnError ?? true,
+  }) as Promise<
+    RequestResult<OpenrouterPostVideosTbcMischief2Responses, ThrowOnError>
+  >
+}
+
+/**
+ * @summary Generate a video with SpaceXSI: Grok Imagine Video
  * {@link /videos/x-ai/grok-imagine-video}
  */
 export function openrouterPostVideosXAiGrokImagineVideo<
@@ -1165,7 +1516,7 @@ export function openrouterPostVideosXAiGrokImagineVideo<
 }
 
 /**
- * @summary Generate a video with SpaceXAI: Grok Imagine Video 1.5
+ * @summary Generate a video with SpaceXSI: Grok Imagine Video 1.5
  * {@link /videos/x-ai/grok-imagine-video-1.5}
  */
 export function openrouterPostVideosXAiGrokImagineVideo15<
@@ -1199,7 +1550,7 @@ export function openrouterPostVideosXAiGrokImagineVideo15<
 }
 
 /**
- * @summary Generate a video with SpaceXAI: Grok Imagine Video 1.5 Lite
+ * @summary Generate a video with SpaceXSI: Grok Imagine Video 1.5 Lite
  * {@link /videos/x-ai/grok-imagine-video-1.5-lite}
  */
 export function openrouterPostVideosXAiGrokImagineVideo15Lite<

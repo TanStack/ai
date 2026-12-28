@@ -1738,6 +1738,8 @@ export const coherePostV1ChatRequestModelEnum = {
   'c4ai-aya-expanse-32b': 'c4ai-aya-expanse-32b',
   'c4ai-aya-vision-32b': 'c4ai-aya-vision-32b',
   'cohere-transcribe-03-2026': 'cohere-transcribe-03-2026',
+  'cohere-transcribe-2.0': 'cohere-transcribe-2.0',
+  'cohere-transcribe-2.0-nano': 'cohere-transcribe-2.0-nano',
   'command-a-03-2025': 'command-a-03-2025',
   'command-a-plus-05-2026': 'command-a-plus-05-2026',
   'command-a-reasoning-08-2025': 'command-a-reasoning-08-2025',
@@ -1761,6 +1763,7 @@ export const coherePostV1ChatRequestModelEnum = {
   'north-mini-code-1-0': 'north-mini-code-1-0',
   'north-small-translate-1.0': 'north-small-translate-1.0',
   'parse-v5.0': 'parse-v5.0',
+  'parse-v5.1': 'parse-v5.1',
   'rerank-english-v3.0': 'rerank-english-v3.0',
   'rerank-multilingual-v3.0': 'rerank-multilingual-v3.0',
   'rerank-v3.5': 'rerank-v3.5',
@@ -2113,7 +2116,7 @@ export type CoherePostV1ChatBody = {
    *
    * **Note**: This parameter is only compatible newer Cohere models, starting with [Command R 08-2024](https://docs.cohere.com/docs/command-r#august-2024-release) and [Command R+ 08-2024](https://docs.cohere.com/docs/command-r-plus#august-2024-release).
    *
-   * **Note**: `command-r7b-12-2024` and newer models only support `"CONTEXTUAL"` and `"STRICT"` modes.
+   * **Note**: [`command-r7b-12-2024`](https://docs.cohere.com/v2/docs/command-r7b) and newer models only support `"CONTEXTUAL"` and `"STRICT"` modes.
    *
    * Compatible Deployments: Cohere Platform, Azure, AWS Sagemaker/Bedrock, Private Deployments
    *
@@ -2150,6 +2153,8 @@ export const coherePostV1EmbedRequestModelEnum = {
   'c4ai-aya-expanse-32b': 'c4ai-aya-expanse-32b',
   'c4ai-aya-vision-32b': 'c4ai-aya-vision-32b',
   'cohere-transcribe-03-2026': 'cohere-transcribe-03-2026',
+  'cohere-transcribe-2.0': 'cohere-transcribe-2.0',
+  'cohere-transcribe-2.0-nano': 'cohere-transcribe-2.0-nano',
   'command-a-03-2025': 'command-a-03-2025',
   'command-a-plus-05-2026': 'command-a-plus-05-2026',
   'command-a-reasoning-08-2025': 'command-a-reasoning-08-2025',
@@ -2173,6 +2178,7 @@ export const coherePostV1EmbedRequestModelEnum = {
   'north-mini-code-1-0': 'north-mini-code-1-0',
   'north-small-translate-1.0': 'north-small-translate-1.0',
   'parse-v5.0': 'parse-v5.0',
+  'parse-v5.1': 'parse-v5.1',
   'rerank-english-v3.0': 'rerank-english-v3.0',
   'rerank-multilingual-v3.0': 'rerank-multilingual-v3.0',
   'rerank-v3.5': 'rerank-v3.5',
@@ -2292,6 +2298,8 @@ export const coherePostV1GenerateRequestModelEnum = {
   'c4ai-aya-expanse-32b': 'c4ai-aya-expanse-32b',
   'c4ai-aya-vision-32b': 'c4ai-aya-vision-32b',
   'cohere-transcribe-03-2026': 'cohere-transcribe-03-2026',
+  'cohere-transcribe-2.0': 'cohere-transcribe-2.0',
+  'cohere-transcribe-2.0-nano': 'cohere-transcribe-2.0-nano',
   'command-a-03-2025': 'command-a-03-2025',
   'command-a-plus-05-2026': 'command-a-plus-05-2026',
   'command-a-reasoning-08-2025': 'command-a-reasoning-08-2025',
@@ -2315,6 +2323,7 @@ export const coherePostV1GenerateRequestModelEnum = {
   'north-mini-code-1-0': 'north-mini-code-1-0',
   'north-small-translate-1.0': 'north-small-translate-1.0',
   'parse-v5.0': 'parse-v5.0',
+  'parse-v5.1': 'parse-v5.1',
   'rerank-english-v3.0': 'rerank-english-v3.0',
   'rerank-multilingual-v3.0': 'rerank-multilingual-v3.0',
   'rerank-v3.5': 'rerank-v3.5',
@@ -2359,7 +2368,7 @@ export type CoherePostV1GenerateBody = {
    */
   prompt: string
   /**
-   * @description The identifier of the model to generate with. Currently available models are `command` (default), `command-nightly` (experimental), `command-light`, and `command-light-nightly` (experimental).
+   * @description The identifier of the model to generate with. See the available [Cohere models](https://docs.cohere.com/docs/models).
    * Smaller, "light" models are faster, while larger models will perform better. [Custom models](https://docs.cohere.com/docs/training-custom-models) can also be supplied with their full ID.
    * @type string | undefined
    */
@@ -2539,6 +2548,8 @@ export const coherePostV1SummarizeRequestModelEnum = {
   'c4ai-aya-expanse-32b': 'c4ai-aya-expanse-32b',
   'c4ai-aya-vision-32b': 'c4ai-aya-vision-32b',
   'cohere-transcribe-03-2026': 'cohere-transcribe-03-2026',
+  'cohere-transcribe-2.0': 'cohere-transcribe-2.0',
+  'cohere-transcribe-2.0-nano': 'cohere-transcribe-2.0-nano',
   'command-a-03-2025': 'command-a-03-2025',
   'command-a-plus-05-2026': 'command-a-plus-05-2026',
   'command-a-reasoning-08-2025': 'command-a-reasoning-08-2025',
@@ -2562,6 +2573,7 @@ export const coherePostV1SummarizeRequestModelEnum = {
   'north-mini-code-1-0': 'north-mini-code-1-0',
   'north-small-translate-1.0': 'north-small-translate-1.0',
   'parse-v5.0': 'parse-v5.0',
+  'parse-v5.1': 'parse-v5.1',
   'rerank-english-v3.0': 'rerank-english-v3.0',
   'rerank-multilingual-v3.0': 'rerank-multilingual-v3.0',
   'rerank-v3.5': 'rerank-v3.5',
@@ -2608,7 +2620,7 @@ export type CoherePostV1SummarizeBody = {
    */
   format?: CoherePostV1SummarizeRequestFormatEnumKey
   /**
-   * @description The identifier of the model to generate the summary with. Currently available models are `command` (default), `command-nightly` (experimental), `command-light`, and `command-light-nightly` (experimental). Smaller, "light" models are faster, while larger models will perform better.
+   * @description The identifier of the model to generate the summary with. See the available [Cohere models](https://docs.cohere.com/docs/models). Smaller, "light" models are faster, while larger models will perform better.
    * @type string | undefined
    */
   model?: CoherePostV1SummarizeRequestModelEnumKey
@@ -2649,18 +2661,64 @@ export type CoherePostV1SummarizeResponses = {
  */
 export type CoherePostV1SummarizeResponse = CoherePostV1SummarizeStatus200
 
-export type CoherePostV2AudioTranscriptionsStatus200 = {
-  /**
-   * @description The transcribed text.
-   * @type string
-   */
-  text: string
-}
+export type CoherePostV2AudioTranscriptionsStatus200 =
+  | {
+      /**
+       * @description The transcribed text.
+       * @type string
+       */
+      text: string
+      /**
+       * @description The duration of the input audio in seconds.
+       * @type number
+       */
+      duration: number
+      /**
+       * @description The `language` value from the request, for example `auto`.
+       * @type string
+       */
+      language: string
+      /**
+       * @description Always an empty list. Segment-level timestamps are not supported.
+       * @type array
+       */
+      segments: object[]
+      /**
+       * @description The start and end time of each word. Returned when `timestamp_granularities` includes `word`.
+       * @type array | undefined
+       */
+      words?: {
+        /**
+         * @description The text of the word.
+         * @type string
+         */
+        word: string
+        /**
+         * @description The start time of the word in seconds.
+         * @type number
+         */
+        start: number
+        /**
+         * @description The end time of the word in seconds.
+         * @type number
+         */
+        end: number
+      }[]
+    }
+  | {
+      /**
+       * @description The transcribed text.
+       * @type string
+       */
+      text: string
+    }
 
 export const coherePostV2AudioTranscriptionsRequestModelEnum = {
   'c4ai-aya-expanse-32b': 'c4ai-aya-expanse-32b',
   'c4ai-aya-vision-32b': 'c4ai-aya-vision-32b',
   'cohere-transcribe-03-2026': 'cohere-transcribe-03-2026',
+  'cohere-transcribe-2.0': 'cohere-transcribe-2.0',
+  'cohere-transcribe-2.0-nano': 'cohere-transcribe-2.0-nano',
   'command-a-03-2025': 'command-a-03-2025',
   'command-a-plus-05-2026': 'command-a-plus-05-2026',
   'command-a-reasoning-08-2025': 'command-a-reasoning-08-2025',
@@ -2684,6 +2742,7 @@ export const coherePostV2AudioTranscriptionsRequestModelEnum = {
   'north-mini-code-1-0': 'north-mini-code-1-0',
   'north-small-translate-1.0': 'north-small-translate-1.0',
   'parse-v5.0': 'parse-v5.0',
+  'parse-v5.1': 'parse-v5.1',
   'rerank-english-v3.0': 'rerank-english-v3.0',
   'rerank-multilingual-v3.0': 'rerank-multilingual-v3.0',
   'rerank-v3.5': 'rerank-v3.5',
@@ -2700,14 +2759,30 @@ export const coherePostV2AudioTranscriptionsRequestModelEnum = {
 export type CoherePostV2AudioTranscriptionsRequestModelEnumKey =
   (typeof coherePostV2AudioTranscriptionsRequestModelEnum)[keyof typeof coherePostV2AudioTranscriptionsRequestModelEnum]
 
+export const coherePostV2AudioTranscriptionsRequestResponseFormatEnum = {
+  json: 'json',
+  verbose_json: 'verbose_json',
+} as const
+
+export type CoherePostV2AudioTranscriptionsRequestResponseFormatEnumKey =
+  (typeof coherePostV2AudioTranscriptionsRequestResponseFormatEnum)[keyof typeof coherePostV2AudioTranscriptionsRequestResponseFormatEnum]
+
+export const coherePostV2AudioTranscriptionsRequestTranscriptModeEnum = {
+  verbatim: 'verbatim',
+  clean: 'clean',
+} as const
+
+export type CoherePostV2AudioTranscriptionsRequestTranscriptModeEnumKey =
+  (typeof coherePostV2AudioTranscriptionsRequestTranscriptModeEnum)[keyof typeof coherePostV2AudioTranscriptionsRequestTranscriptModeEnum]
+
 export type CoherePostV2AudioTranscriptionsBody = {
   /**
-   * @description ID of the model to use.
+   * @description ID of one of the available [Cohere Transcribe models](https://docs.cohere.com/docs/transcribe).
    * @type string
    */
   model: CoherePostV2AudioTranscriptionsRequestModelEnumKey
   /**
-   * @description The language of the input audio, supplied in [ISO-639-1](https://en.wikipedia.org/wiki/List_of_ISO_639_language_codes) format.
+   * @description The language of the input audio, supplied in [ISO-639-1](https://en.wikipedia.org/wiki/List_of_ISO_639_language_codes) format. Set to `auto` to let the model detect the language. `auto` is only supported by `cohere-transcribe-2.0`, `cohere-transcribe-2.0-nano`, and newer models.
    * @type string
    */
   language: string
@@ -2716,6 +2791,23 @@ export type CoherePostV2AudioTranscriptionsBody = {
    * @type number | undefined
    */
   temperature?: number
+  /**
+   * @description The format of the response. `json` returns only the transcribed text. `verbose_json` also returns the audio duration, the language, and, when requested with `timestamp_granularities`, word-level timestamps. `verbose_json` is only supported by `cohere-transcribe-2.0`, `cohere-transcribe-2.0-nano`, and newer models.
+   * @default 'json'
+   * @type string | undefined
+   */
+  response_format?: CoherePostV2AudioTranscriptionsRequestResponseFormatEnumKey
+  /**
+   * @description The timestamp granularities to populate for this transcription. `response_format` must be set to `verbose_json` to use timestamp granularities. Only `word` is supported. Only supported by `cohere-transcribe-2.0`, `cohere-transcribe-2.0-nano`, and newer models.
+   * @type array | undefined
+   */
+  timestamp_granularities?: 'word'[]
+  /**
+   * @description Controls whether disfluencies such as filler words and repetitions are kept. `verbatim` keeps them, `clean` removes them. Only supported by `cohere-transcribe-2.0`, `cohere-transcribe-2.0-nano`, and newer models. Earlier models such as `cohere-transcribe-03-2026` return an error when `clean` is set.
+   * @default 'verbatim'
+   * @type string | undefined
+   */
+  transcript_mode?: CoherePostV2AudioTranscriptionsRequestTranscriptModeEnumKey
   /**
    * @description The audio file object to transcribe. Supported file extensions are flac, mp3, mpeg, mpga, ogg, and wav.
    *
@@ -2748,6 +2840,8 @@ export const coherePostV2ChatRequestModelEnum = {
   'c4ai-aya-expanse-32b': 'c4ai-aya-expanse-32b',
   'c4ai-aya-vision-32b': 'c4ai-aya-vision-32b',
   'cohere-transcribe-03-2026': 'cohere-transcribe-03-2026',
+  'cohere-transcribe-2.0': 'cohere-transcribe-2.0',
+  'cohere-transcribe-2.0-nano': 'cohere-transcribe-2.0-nano',
   'command-a-03-2025': 'command-a-03-2025',
   'command-a-plus-05-2026': 'command-a-plus-05-2026',
   'command-a-reasoning-08-2025': 'command-a-reasoning-08-2025',
@@ -2771,6 +2865,7 @@ export const coherePostV2ChatRequestModelEnum = {
   'north-mini-code-1-0': 'north-mini-code-1-0',
   'north-small-translate-1.0': 'north-small-translate-1.0',
   'parse-v5.0': 'parse-v5.0',
+  'parse-v5.1': 'parse-v5.1',
   'rerank-english-v3.0': 'rerank-english-v3.0',
   'rerank-multilingual-v3.0': 'rerank-multilingual-v3.0',
   'rerank-v3.5': 'rerank-v3.5',
@@ -2878,7 +2973,7 @@ export type CoherePostV2ChatBody = {
    *
    * **Note**: This parameter is only compatible newer Cohere models, starting with [Command R 08-2024](https://docs.cohere.com/docs/command-r#august-2024-release) and [Command R+ 08-2024](https://docs.cohere.com/docs/command-r-plus#august-2024-release).
    *
-   * **Note**: `command-r7b-12-2024` and newer models only support `"CONTEXTUAL"` and `"STRICT"` modes.
+   * **Note**: [`command-r7b-12-2024`](https://docs.cohere.com/v2/docs/command-r7b) and newer models only support `"CONTEXTUAL"` and `"STRICT"` modes.
    *
    * @type string | undefined
    */
@@ -3076,6 +3171,8 @@ export const coherePostV2EmbedRequestModelEnum = {
   'c4ai-aya-expanse-32b': 'c4ai-aya-expanse-32b',
   'c4ai-aya-vision-32b': 'c4ai-aya-vision-32b',
   'cohere-transcribe-03-2026': 'cohere-transcribe-03-2026',
+  'cohere-transcribe-2.0': 'cohere-transcribe-2.0',
+  'cohere-transcribe-2.0-nano': 'cohere-transcribe-2.0-nano',
   'command-a-03-2025': 'command-a-03-2025',
   'command-a-plus-05-2026': 'command-a-plus-05-2026',
   'command-a-reasoning-08-2025': 'command-a-reasoning-08-2025',
@@ -3099,6 +3196,7 @@ export const coherePostV2EmbedRequestModelEnum = {
   'north-mini-code-1-0': 'north-mini-code-1-0',
   'north-small-translate-1.0': 'north-small-translate-1.0',
   'parse-v5.0': 'parse-v5.0',
+  'parse-v5.1': 'parse-v5.1',
   'rerank-english-v3.0': 'rerank-english-v3.0',
   'rerank-multilingual-v3.0': 'rerank-multilingual-v3.0',
   'rerank-v3.5': 'rerank-v3.5',
@@ -3171,7 +3269,7 @@ export type CoherePostV2EmbedBody = {
    */
   max_tokens?: number
   /**
-   * @description The number of dimensions of the output embedding. This is only available for `embed-v4` and newer models.
+   * @description The number of dimensions of the output embedding. This is only available for [`embed-v4`](https://docs.cohere.com/docs/cohere-embed) and newer models.
    * For supported dimensions, please refer to the [Embed models](https://docs.cohere.com/docs/cohere-embed) page.
    * @type integer | undefined
    */

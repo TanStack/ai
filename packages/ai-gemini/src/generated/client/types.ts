@@ -3,16 +3,4371 @@
  * Do not edit manually.
  */
 
+export const allowedToolsModeEnum = {
+  auto: 'auto',
+  any: 'any',
+  none: 'none',
+  validated: 'validated',
+} as const
+
+export type AllowedToolsModeEnumKey =
+  (typeof allowedToolsModeEnum)[keyof typeof allowedToolsModeEnum]
+
+/**
+ * @description The configuration for allowed tools.
+ * @type object
+ */
+export type AllowedTools = {
+  /**
+   * @description The mode of the tool choice.
+   * @type string | undefined
+   */
+  mode?: AllowedToolsModeEnumKey
+  /**
+   * @description The names of the allowed tools.
+   * @type array | undefined
+   */
+  tools?: string[]
+}
+
+/**
+ * @description The tool choice configuration containing allowed tools.
+ * @example {"allowed_tools":{"mode":"any","tools":["my_tool"]}}
+ * @type object
+ */
+export type ToolChoiceConfig = {
+  /**
+   * @description The allowed tools.
+   * @type object | undefined
+   */
+  allowed_tools?: AllowedTools
+}
+
+export const thinkingLevel = {
+  minimal: 'minimal',
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  xhigh: 'xhigh',
+} as const
+
+export type ThinkingLevelKey =
+  (typeof thinkingLevel)[keyof typeof thinkingLevel]
+
+export const thinkingSummaries = {
+  auto: 'auto',
+  none: 'none',
+} as const
+
+export type ThinkingSummariesKey =
+  (typeof thinkingSummaries)[keyof typeof thinkingSummaries]
+
+export const imageConfigTaskEnum = {
+  upscale: 'upscale',
+  svg_layering: 'svg_layering',
+} as const
+
+export type ImageConfigTaskEnumKey =
+  (typeof imageConfigTaskEnum)[keyof typeof imageConfigTaskEnum]
+
+/**
+ * @description The configuration for image interaction.
+ * @deprecated
+ * @type object
+ */
+export type ImageConfig = {
+  /**
+   * @description The aspect ratio of the image to generate. Supported aspect ratios: 1:1,
+   * 2:3, 3:2, 3:4, 4:3, 9:16, 16:9, 21:9.
+   *
+   * If not specified, the model will choose a default aspect ratio based on any
+   * reference images provided.
+   * @type string | undefined
+   */
+  aspect_ratio?: string
+  /**
+   * @description Specifies the size of generated images. Supported values are `1K`, `2K`,
+   * `4K`. If not specified, the model will use default value `1K`.
+   * @type string | undefined
+   */
+  image_size?: string
+  /**
+   * @description Optional image task. If not specified, the model decides what to do from
+   * the input prompt and images.
+   * @type string | undefined
+   */
+  task?: ImageConfigTaskEnumKey
+}
+
+export const videoConfigTaskEnum = {
+  text_to_video: 'text_to_video',
+  image_to_video: 'image_to_video',
+  reference_to_video: 'reference_to_video',
+  edit: 'edit',
+  extend: 'extend',
+} as const
+
+export type VideoConfigTaskEnumKey =
+  (typeof videoConfigTaskEnum)[keyof typeof videoConfigTaskEnum]
+
+/**
+ * @description Configuration options for video generation.
+ * @type object
+ */
+export type VideoConfig = {
+  /**
+   * @description Optional task mode for video generation. If not specified, the model
+   * automatically determines the appropriate mode based on the provided text
+   * prompt and input media.
+   * @type string | undefined
+   */
+  task?: VideoConfigTaskEnumKey
+}
+
+/**
+ * @description Configuration for smart transcription mode.
+ * @type object
+ */
+export type SmartTranscriptionMode = {
+  type: 'smart'
+  /**
+   * @description The source text to be edited or rewritten via voice instructions.
+   * When provided, the model performs voice-driven editing and outputs the
+   * finalized replacement text.
+   * @type string | undefined
+   */
+  source_text?: string
+}
+
+/**
+ * @description Configuration for verbatim transcription mode.
+ * @type object
+ */
+export type VerbatimTranscriptionMode = {
+  type: 'verbatim'
+  /**
+   * @description Optional. The granularity of timestamps to include in the transcription output.
+   * Supported values: "word". If empty, no timestamps are generated.
+   * @type array | undefined
+   */
+  timestamp_granularities?: string[]
+  /**
+   * @description Optional. Configures speaker diarization. Supported values: "speaker".
+   * @type string | undefined
+   */
+  diarization_mode?: string
+}
+
+/**
+ * @description Configuration for transcription mode.
+ */
+export type TranscriptionMode =
+  | SmartTranscriptionMode
+  | VerbatimTranscriptionMode
+
+export const transcriptionConfigMode = {
+  verbatim: 'verbatim',
+  smart: 'smart',
+} as const
+
+export type TranscriptionConfigModeKey =
+  (typeof transcriptionConfigMode)[keyof typeof transcriptionConfigMode]
+
+/**
+ * @description Configuration for speech recognition (transcription).
+ * @type object
+ */
+export type TranscriptionConfig = {
+  /**
+   * @description Optional. BCP-47 language codes providing hints about the languages present in the
+   * audio. If omitted or empty, defaults to automatic language detection.
+   * @type array | undefined
+   */
+  language_codes?: string[]
+  /**
+   * @description Optional. A list of custom vocabulary phrases to bias the speech recognition model
+   * toward recognizing specific terms.
+   * @type array | undefined
+   */
+  custom_vocabulary?: string[]
+  /**
+   * @description Discriminated transcription mode options or enum.
+   */
+  mode?: TranscriptionMode | TranscriptionConfigModeKey
+  /**
+   * @description Optional. The granularity of timestamps to include in the transcription output.
+   * Supported values: "word". If empty, no timestamps are generated.
+   * @deprecated
+   * @type array | undefined
+   */
+  timestamp_granularities?: string[]
+  /**
+   * @description Optional. Configures speaker diarization. Supported values: "speaker".
+   * @deprecated
+   * @type string | undefined
+   */
+  diarization_mode?: string
+  /**
+   * @description Optional. A list of phrases to bias the ASR model towards.
+   * @deprecated
+   * @type array | undefined
+   */
+  adaptation_phrases?: string[]
+}
+
+/**
+ * @description The configuration for speech interaction.
+ * @type object
+ */
+export type SpeechConfig = {
+  /**
+   * @description The voice of the speaker.
+   * @type string | undefined
+   */
+  voice?: string
+  /**
+   * @description The language of the speech.
+   * @type string | undefined
+   */
+  language?: string
+  /**
+   * @description The speaker's name, it should match the speaker name given in the prompt.
+   * @type string | undefined
+   */
+  speaker?: string
+}
+
+export const speakerConfigTextNormalizationEnum = {
+  auto: 'auto',
+  enabled: 'enabled',
+  disabled: 'disabled',
+} as const
+
+export type SpeakerConfigTextNormalizationEnumKey =
+  (typeof speakerConfigTextNormalizationEnum)[keyof typeof speakerConfigTextNormalizationEnum]
+
+/**
+ * @description Configuration for multi-speaker and speech generation.
+ * @type object
+ */
+export type SpeakerConfig = {
+  /**
+   * @description Individual speaker configurations.
+   * @type array | undefined
+   */
+  speakers?: SpeechConfig[]
+  /**
+   * @description Controls text normalization before speech synthesis.
+   * @type string | undefined
+   */
+  text_normalization?: SpeakerConfigTextNormalizationEnumKey
+}
+
+export const generationConfigToolChoice = {
+  auto: 'auto',
+  any: 'any',
+  none: 'none',
+  validated: 'validated',
+} as const
+
+export type GenerationConfigToolChoiceKey =
+  (typeof generationConfigToolChoice)[keyof typeof generationConfigToolChoice]
+
+/**
+ * @description Configuration parameters for model interactions.
+ * @type object
+ */
+export type GenerationConfig = {
+  /**
+   * @description Controls the randomness of the output.
+   *
+   * Format: `float`
+   * @deprecated
+   * @type number | undefined
+   */
+  temperature?: number
+  /**
+   * @description The maximum cumulative probability of tokens to consider when sampling.
+   *
+   * Format: `float`
+   * @deprecated
+   * @type number | undefined
+   */
+  top_p?: number
+  /**
+   * @description Seed used in decoding for reproducibility.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  seed?: number
+  /**
+   * @description A list of character sequences that will stop output interaction.
+   * @type array | undefined
+   */
+  stop_sequences?: string[]
+  /**
+   * @description The tool choice configuration.
+   */
+  tool_choice?: ToolChoiceConfig | GenerationConfigToolChoiceKey
+  /**
+   * @description When true, the arguments of a single function call stream out in multiple
+   * `arguments_delta` pieces. Independent of the tool choice mode.
+   * @type boolean | undefined
+   */
+  stream_function_call_arguments?: boolean
+  /**
+   * @description The level of thought tokens that the model should generate.
+   * @type string | undefined
+   */
+  thinking_level?: ThinkingLevelKey
+  /**
+   * @description Whether to include thought summaries in the response.
+   * @type string | undefined
+   */
+  thinking_summaries?: ThinkingSummariesKey
+  /**
+   * @description The maximum number of tokens to include in the response.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  max_output_tokens?: number
+  /**
+   * @description Configuration for image interaction.
+   * @deprecated
+   * @type object | undefined
+   */
+  image_config?: ImageConfig
+  /**
+   * @description Configuration for video generation.
+   * @type object | undefined
+   */
+  video_config?: VideoConfig
+  /**
+   * @description Optional. Configuration for speech recognition (transcription). If present, ASR is
+   * enabled.
+   * @type object | undefined
+   */
+  transcription_config?: TranscriptionConfig
+  /**
+   * @description Speech and multi-speaker configuration.
+   */
+  structured_speech_config?: SpeakerConfig | SpeechConfig[]
+}
+
+/**
+ * @description A tool that can be used by the model to execute code.
+ * @type object
+ */
+export type CodeExecution = {
+  type: 'code_execution'
+}
+
+export const computerUseEnvironmentEnum = {
+  browser: 'browser',
+  mobile: 'mobile',
+  desktop: 'desktop',
+} as const
+
+export type ComputerUseEnvironmentEnumKey =
+  (typeof computerUseEnvironmentEnum)[keyof typeof computerUseEnvironmentEnum]
+
+export const computerUseDisabledSafetyPoliciesEnum = {
+  financial_transactions: 'financial_transactions',
+  sensitive_data_modification: 'sensitive_data_modification',
+  communication_tool: 'communication_tool',
+  account_creation: 'account_creation',
+  data_modification: 'data_modification',
+  user_consent_management: 'user_consent_management',
+  legal_terms_and_agreements: 'legal_terms_and_agreements',
+} as const
+
+export type ComputerUseDisabledSafetyPoliciesEnumKey =
+  (typeof computerUseDisabledSafetyPoliciesEnum)[keyof typeof computerUseDisabledSafetyPoliciesEnum]
+
+/**
+ * @description A tool that can be used by the model to interact with the computer.
+ * @type object
+ */
+export type ComputerUse = {
+  type: 'computer_use'
+  /**
+   * @description The environment being operated.
+   * @type string | undefined
+   */
+  environment?: ComputerUseEnvironmentEnumKey
+  /**
+   * @description The list of predefined functions that are excluded from the model call.
+   * @type array | undefined
+   */
+  excluded_predefined_functions?: string[]
+  /**
+   * @description Whether enable the prompt injection detection check on computer-use
+   * request.
+   * @type boolean | undefined
+   */
+  enable_prompt_injection_detection?: boolean
+  /**
+   * @description Optional. Disabled safety policies for computer use.
+   * @type array | undefined
+   */
+  disabled_safety_policies?: ComputerUseDisabledSafetyPoliciesEnumKey[]
+}
+
+/**
+ * @description A tool that can be used by the model to search files.
+ * @type object
+ */
+export type FileSearch = {
+  type: 'file_search'
+  /**
+   * @description The file search store names to search.
+   * @type array | undefined
+   */
+  file_search_store_names?: string[]
+  /**
+   * @description The number of semantic retrieval chunks to retrieve.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  top_k?: number
+  /**
+   * @description Metadata filter to apply to the semantic retrieval documents and chunks.
+   * @type string | undefined
+   */
+  metadata_filter?: string
+}
+
+/**
+ * @description A tool that can be used by the model.
+ * @type object
+ */
+export type Function = {
+  type: 'function'
+  /**
+   * @description The name of the function.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description A description of the function.
+   * @type string | undefined
+   */
+  description?: string
+  /**
+   * @description The JSON Schema for the function's parameters.
+   *
+   * Supports a subset of JSON Schema. `minLength`, `maxLength`,
+   * `minProperties`, `maxProperties`, `uniqueItems`, `contains`,
+   * `minContains`, and `maxContains` are ignored and not enforced.
+   * @type unknown | undefined
+   */
+  parameters?: unknown
+  /**
+   * @description If true, the function's loading is deferred.
+   * @type boolean | undefined
+   */
+  defer_loading?: boolean
+  /**
+   * @description A brief description of the function, shown to the model as a
+   * short summary of functions with `defer_loading` set to true.
+   * @type string | undefined
+   */
+  short_description?: string
+}
+
+/**
+ * @description A tool that can be used by the model to call Google Maps.
+ * @type object
+ */
+export type GoogleMaps = {
+  type: 'google_maps'
+  /**
+   * @description Whether to return a widget context token in the tool call result of the
+   * response.
+   * @type boolean | undefined
+   */
+  enable_widget?: boolean
+  /**
+   * @description The latitude of the user's location.
+   *
+   * Format: `double`
+   * @type number | undefined
+   */
+  latitude?: number
+  /**
+   * @description The longitude of the user's location.
+   *
+   * Format: `double`
+   * @type number | undefined
+   */
+  longitude?: number
+}
+
+export const googleSearchSearchTypesEnum = {
+  web_search: 'web_search',
+  image_search: 'image_search',
+} as const
+
+export type GoogleSearchSearchTypesEnumKey =
+  (typeof googleSearchSearchTypesEnum)[keyof typeof googleSearchSearchTypesEnum]
+
+/**
+ * @description A tool that can be used by the model to search Google.
+ * @type object
+ */
+export type GoogleSearch = {
+  type: 'google_search'
+  /**
+   * @description The types of search grounding to enable.
+   * @type array | undefined
+   */
+  search_types?: GoogleSearchSearchTypesEnumKey[]
+}
+
+/**
+ * @description A MCPServer is a server that can be called by the model to perform actions.
+ * @type object
+ */
+export type McpServer = {
+  type: 'mcp_server'
+  /**
+   * @description The name of the MCPServer.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description The full URL for the MCPServer endpoint.
+   * Example: "https://api.example.com/mcp"
+   * @type string | undefined
+   */
+  url?: string
+  /**
+   * @description Optional: Fields for authentication headers, timeouts, etc., if needed.
+   * @type object | undefined
+   */
+  headers?: {
+    [key: string]: string
+  }
+  /**
+   * @description The allowed tools.
+   * @type array | undefined
+   */
+  allowed_tools?: AllowedTools[]
+  /**
+   * @description If true, loading of tools on this MCP server is deferred.
+   * @type boolean | undefined
+   */
+  defer_loading?: boolean
+  /**
+   * @description Optional reference to a server-managed Credential resource by ID.
+   * @type string | undefined
+   */
+  credential?: string
+}
+
+export const toolSearchExecutionEnum = {
+  server: 'server',
+  client: 'client',
+} as const
+
+export type ToolSearchExecutionEnumKey =
+  (typeof toolSearchExecutionEnum)[keyof typeof toolSearchExecutionEnum]
+
+/**
+ * @description A tool that allows the model to dynamically search for and load tools into
+ * the model’s context on demand. This allows clients to avoid loading all tool
+ * definitions up front and may help reduce overall token usage and cost.
+ * @type object
+ */
+export type ToolSearch = {
+  type: 'tool_search'
+  /**
+   * @description The name of the function. To be set only for client-side execution.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description A description of the function. To be set only for client-side execution.
+   * @type string | undefined
+   */
+  description?: string
+  /**
+   * @description The JSON Schema for the function's parameters. To be set only for
+   * client-side execution.
+   * @type unknown | undefined
+   */
+  parameters?: unknown
+  /**
+   * @description The execution mode of the tool search.
+   * @type string | undefined
+   */
+  execution?: ToolSearchExecutionEnumKey
+}
+
+/**
+ * @description A tool that can be used by the model to fetch URL context.
+ * @type object
+ */
+export type UrlContext = {
+  type: 'url_context'
+}
+
+/**
+ * @description A tool that can be used by the model.
+ */
+export type Tool =
+  | CodeExecution
+  | ComputerUse
+  | FileSearch
+  | Function
+  | GoogleMaps
+  | GoogleSearch
+  | McpServer
+  | ToolSearch
+  | UrlContext
+
+export type AudioStaticMediaProcessing = {
+  type: 'static'
+  /**
+   * @description Optional. Segment start time, relative to the start of the audio stream. Specified
+   * as a decimal number of seconds followed by an 's' suffix, e.g., "10.5s".
+   * Must be non-negative.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  start_offset?: string
+  /**
+   * @description Optional. Segment end time, relative to the start of the audio stream. Specified
+   * as a decimal number of seconds followed by an 's' suffix, e.g., "30s".
+   * Must be positive and greater than `start_offset` if `start_offset` is
+   * set.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  end_offset?: string
+}
+
+export type AudioMediaProcessing = AudioStaticMediaProcessing
+
+export const audioContentMimeTypeEnum = {
+  'audio/wav': 'audio/wav',
+  'audio/mp3': 'audio/mp3',
+  'audio/aiff': 'audio/aiff',
+  'audio/aac': 'audio/aac',
+  'audio/ogg': 'audio/ogg',
+  'audio/flac': 'audio/flac',
+  'audio/mpeg': 'audio/mpeg',
+  'audio/m4a': 'audio/m4a',
+  'audio/l16': 'audio/l16',
+  'audio/opus': 'audio/opus',
+  'audio/alaw': 'audio/alaw',
+  'audio/mulaw': 'audio/mulaw',
+  'audio/webm': 'audio/webm',
+} as const
+
+export type AudioContentMimeTypeEnumKey =
+  (typeof audioContentMimeTypeEnum)[keyof typeof audioContentMimeTypeEnum]
+
+/**
+ * @description An audio content block.
+ * @example {"audio":{"summary":"Audio","value":{"type":"audio","data":"BASE64_ENCODED_AUDIO","mime_type":"audio/wav"}}}
+ * @type object
+ */
+export type AudioContent = {
+  type: 'audio'
+  /**
+   * @description The audio content.
+   * @type string | undefined
+   */
+  data?: string
+  /**
+   * @description The URI of the audio.
+   * @type string | undefined
+   */
+  uri?: string
+  /**
+   * @description The number of audio channels.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  channels?: number
+  /**
+   * @description The sample rate of the audio.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  sample_rate?: number
+  /**
+   * @description How the model processes this audio for understanding.
+   */
+  processing?: AudioMediaProcessing | 'static'
+  /**
+   * @description The mime type of the audio.
+   * @type string | undefined
+   */
+  mime_type?: AudioContentMimeTypeEnumKey
+}
+
+export const mediaResolution = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  ultra_high: 'ultra_high',
+} as const
+
+export type MediaResolutionKey =
+  (typeof mediaResolution)[keyof typeof mediaResolution]
+
+export const pageProcessingOptionsContentLayersEnum = {
+  page_image: 'page_image',
+  page_text: 'page_text',
+} as const
+
+export type PageProcessingOptionsContentLayersEnumKey =
+  (typeof pageProcessingOptionsContentLayersEnum)[keyof typeof pageProcessingOptionsContentLayersEnum]
+
+/**
+ * @description Processing options for paginated documents, such as PDFs, Office
+ * documents, and presentations.
+ * @type object
+ */
+export type PageProcessingOptions = {
+  /**
+   * @description Optional. 1-indexed start page, inclusive.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  start_page?: number
+  /**
+   * @description Optional. 1-indexed end page, inclusive. Must be >= `start_page` if
+   * `start_page` is set.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  end_page?: number
+  /**
+   * @description Optional. Content layers to extract from a paginated document.
+   * @type array | undefined
+   */
+  content_layers?: PageProcessingOptionsContentLayersEnumKey[]
+}
+
+export const spreadsheetProcessingOptionsContentLayersEnum = {
+  visual: 'visual',
+  data: 'data',
+  formulas: 'formulas',
+} as const
+
+export type SpreadsheetProcessingOptionsContentLayersEnumKey =
+  (typeof spreadsheetProcessingOptionsContentLayersEnum)[keyof typeof spreadsheetProcessingOptionsContentLayersEnum]
+
+/**
+ * @description Processing options for spreadsheets.
+ * @type object
+ */
+export type SpreadsheetProcessingOptions = {
+  /**
+   * @description Optional. The range of cells to extract, in A1 notation (e.g. "A1:D10").
+   * If not set, the full occupied area of the sheet is used.
+   * @type string | undefined
+   */
+  visible_cells?: string
+  /**
+   * @description Optional. The 1-indexed index of the sheet to extract, in workbook
+   * order. If not set, all sheets are extracted.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  sheet_index?: number
+  /**
+   * @description Optional. Content layers to extract from a spreadsheet.
+   * @type array | undefined
+   */
+  content_layers?: SpreadsheetProcessingOptionsContentLayersEnumKey[]
+}
+
+export type DocumentStaticMediaProcessing = {
+  type: 'static'
+  /**
+   * @description Options for paginated documents. Only valid for paginated document
+   * MIME types (e.g. PDF, Office documents, and presentations).
+   * @type object | undefined
+   */
+  page_options?: PageProcessingOptions
+  /**
+   * @description Options for spreadsheets. Only valid for spreadsheet MIME types
+   * (.xlsx, .xls, .ods).
+   * @type object | undefined
+   */
+  spreadsheet_options?: SpreadsheetProcessingOptions
+}
+
+export type DocumentMediaProcessing = DocumentStaticMediaProcessing
+
+export const documentContentMimeTypeEnum = {
+  'application/pdf': 'application/pdf',
+  'text/csv': 'text/csv',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation':
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.ms-powerpoint': 'application/vnd.ms-powerpoint',
+  'application/vnd.oasis.opendocument.presentation':
+    'application/vnd.oasis.opendocument.presentation',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/msword': 'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.template':
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.template',
+  'application/vnd.oasis.opendocument.text':
+    'application/vnd.oasis.opendocument.text',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-excel': 'application/vnd.ms-excel',
+  'application/vnd.oasis.opendocument.spreadsheet':
+    'application/vnd.oasis.opendocument.spreadsheet',
+} as const
+
+export type DocumentContentMimeTypeEnumKey =
+  (typeof documentContentMimeTypeEnum)[keyof typeof documentContentMimeTypeEnum]
+
+/**
+ * @description A document content block.
+ * @example {"document":{"summary":"Document","value":{"type":"document","data":"BASE64_ENCODED_DOCUMENT","mime_type":"application/pdf"}}}
+ * @type object
+ */
+export type DocumentContent = {
+  type: 'document'
+  /**
+   * @description The document content.
+   * @type string | undefined
+   */
+  data?: string
+  /**
+   * @description The URI of the document.
+   * @type string | undefined
+   */
+  uri?: string
+  /**
+   * @description The resolution of the media. Applicable when PAGE_IMAGE is selected in
+   * content_layers.
+   * @type string | undefined
+   */
+  resolution?: MediaResolutionKey
+  /**
+   * @description How the model processes this document for understanding.
+   */
+  processing?: DocumentMediaProcessing | 'static'
+  /**
+   * @description The mime type of the document.
+   * @type string | undefined
+   */
+  mime_type?: DocumentContentMimeTypeEnumKey
+}
+
+export const imageMetadataReferenceTypeEnum = {
+  base_image: 'base_image',
+  mask: 'mask',
+} as const
+
+export type ImageMetadataReferenceTypeEnumKey =
+  (typeof imageMetadataReferenceTypeEnum)[keyof typeof imageMetadataReferenceTypeEnum]
+
+/**
+ * @description Metadata describing how the model uses an input image.
+ * @type object
+ */
+export type ImageMetadata = {
+  type: 'image_metadata'
+  /**
+   * @description How the model uses this image.
+   * @type string | undefined
+   */
+  reference_type?: ImageMetadataReferenceTypeEnumKey
+}
+
+/**
+ * @description A URL citation annotation.
+ * @type object
+ */
+export type ImageUrlCitation = {
+  type: 'url_citation'
+  /**
+   * @description The URL.
+   * @type string | undefined
+   */
+  url?: string
+  /**
+   * @description The title of the URL.
+   * @type string | undefined
+   */
+  title?: string
+  /**
+   * @description The URL of the image from the source used for grounding.
+   * @type string | undefined
+   */
+  image_url?: string
+}
+
+/**
+ * @description Metadata and annotations for an image.
+ */
+export type ImageAnnotation = ImageMetadata | ImageUrlCitation
+
+export const imageContentMimeTypeEnum = {
+  'image/png': 'image/png',
+  'image/jpeg': 'image/jpeg',
+  'image/webp': 'image/webp',
+  'image/heic': 'image/heic',
+  'image/heif': 'image/heif',
+  'image/gif': 'image/gif',
+  'image/bmp': 'image/bmp',
+  'image/tiff': 'image/tiff',
+} as const
+
+export type ImageContentMimeTypeEnumKey =
+  (typeof imageContentMimeTypeEnum)[keyof typeof imageContentMimeTypeEnum]
+
+/**
+ * @description An image content block.
+ * @example {"image":{"summary":"Image","value":{"type":"image","data":"BASE64_ENCODED_IMAGE","mime_type":"image/png"}}}
+ * @type object
+ */
+export type ImageContent = {
+  type: 'image'
+  /**
+   * @description The image content.
+   * @type string | undefined
+   */
+  data?: string
+  /**
+   * @description The URI of the image.
+   * @type string | undefined
+   */
+  uri?: string
+  /**
+   * @description The resolution of the media.
+   * @type string | undefined
+   */
+  resolution?: MediaResolutionKey
+  /**
+   * @description Metadata and annotations for this image.
+   * @type array | undefined
+   */
+  annotations?: ImageAnnotation[]
+  /**
+   * @description The mime type of the image.
+   * @type string | undefined
+   */
+  mime_type?: ImageContentMimeTypeEnumKey
+}
+
+/**
+ * @description A file citation annotation.
+ * @type object
+ */
+export type FileCitation = {
+  type: 'file_citation'
+  /**
+   * @description The URI of the file.
+   * @type string | undefined
+   */
+  document_uri?: string
+  /**
+   * @description The name of the file.
+   * @type string | undefined
+   */
+  file_name?: string
+  /**
+   * @description Source attributed for a portion of the text.
+   * @type string | undefined
+   */
+  source?: string
+  /**
+   * @description User provided metadata about the retrieved context.
+   * @type object | undefined
+   */
+  custom_metadata?: {
+    [key: string]: unknown
+  }
+  /**
+   * @description Page number of the cited document, if applicable.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  page_number?: number
+  /**
+   * @description Media ID in-case of image citations, if applicable.
+   * @type string | undefined
+   */
+  media_id?: string
+  /**
+   * @description Start of segment of the response that is attributed to this source.
+   *
+   * Index indicates the start of the segment, measured in bytes.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  start_index?: number
+  /**
+   * @description End of the attributed segment, exclusive.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  end_index?: number
+}
+
+/**
+ * @description Encapsulates a snippet of a user review that answers a question about
+ * the features of a specific place in Google Maps.
+ * @type object
+ */
+export type ReviewSnippet = {
+  /**
+   * @description Title of the review.
+   * @type string | undefined
+   */
+  title?: string
+  /**
+   * @description A link that corresponds to the user review on Google Maps.
+   * @type string | undefined
+   */
+  url?: string
+  /**
+   * @description The ID of the review snippet.
+   * @type string | undefined
+   */
+  review_id?: string
+}
+
+/**
+ * @description A place citation annotation.
+ * @type object
+ */
+export type PlaceCitation = {
+  type: 'place_citation'
+  /**
+   * @description The ID of the place, in `places/{place_id}` format.
+   * @type string | undefined
+   */
+  place_id?: string
+  /**
+   * @description Title of the place.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description URI reference of the place.
+   * @type string | undefined
+   */
+  url?: string
+  /**
+   * @description Snippets of reviews that are used to generate answers about the
+   * features of a given place in Google Maps.
+   * @type array | undefined
+   */
+  review_snippets?: ReviewSnippet[]
+  /**
+   * @description Start of segment of the response that is attributed to this source.
+   *
+   * Index indicates the start of the segment, measured in bytes.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  start_index?: number
+  /**
+   * @description End of the attributed segment, exclusive.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  end_index?: number
+}
+
+/**
+ * @description Speech annotation for text content.
+ * @type object
+ */
+export type SpeechAnnotation = {
+  type: 'speech_metadata'
+  /**
+   * @description The speaker to associate with this turn.
+   * @type string | undefined
+   */
+  speaker?: string
+  /**
+   * @description Style instruction for the speech synthesis.
+   * @type string | undefined
+   */
+  style?: string
+  /**
+   * @description Start of segment of the response that is attributed to this source.
+   *
+   * Index indicates the start of the segment, measured in bytes.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  start_index?: number
+  /**
+   * @description End of the attributed segment, exclusive.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  end_index?: number
+}
+
+/**
+ * @description A URL citation annotation.
+ * @type object
+ */
+export type UrlCitation = {
+  type: 'url_citation'
+  /**
+   * @description The URL.
+   * @type string | undefined
+   */
+  url?: string
+  /**
+   * @description The title of the URL.
+   * @type string | undefined
+   */
+  title?: string
+  /**
+   * @description The URL of the image from the source used for grounding.
+   * @type string | undefined
+   */
+  image_url?: string
+  /**
+   * @description Start of segment of the response that is attributed to this source.
+   *
+   * Index indicates the start of the segment, measured in bytes.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  start_index?: number
+  /**
+   * @description End of the attributed segment, exclusive.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  end_index?: number
+}
+
+/**
+ * @description Word-level ASR annotation for transcription output.
+ * Carries the word text, optional timing, and optional speaker attribution.
+ * @type object
+ */
+export type WordInfo = {
+  type: 'word_info'
+  /**
+   * @description The transcribed word.
+   * @type string | undefined
+   */
+  text?: string
+  /**
+   * @description Start offset in time of the word relative to the start of the audio.
+   * Present when timestamp_granularities contains "word".
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  start_offset?: string
+  /**
+   * @description End offset in time of the word relative to the start of the audio.
+   * Present when timestamp_granularities contains "word".
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  end_offset?: string
+  /**
+   * @description Optional. Speaker label for this word (e.g. "spk_1", "spk_2").
+   * Present when diarization_mode is set in TranscriptionConfig.
+   * @type string | undefined
+   */
+  speaker?: string
+  /**
+   * @description Start of segment of the response that is attributed to this source.
+   *
+   * Index indicates the start of the segment, measured in bytes.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  start_index?: number
+  /**
+   * @description End of the attributed segment, exclusive.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  end_index?: number
+}
+
+/**
+ * @description Citation information for model-generated content.
+ */
+export type Annotation =
+  | FileCitation
+  | PlaceCitation
+  | SpeechAnnotation
+  | UrlCitation
+  | WordInfo
+
+/**
+ * @description A text content block.
+ * @example {"text":{"summary":"Text","value":{"type":"text","text":"Hello, how are you?"}}}
+ * @type object
+ */
+export type TextContent = {
+  /**
+   * @description Required. The text content.
+   * @type string
+   */
+  text: string
+  type: 'text'
+  /**
+   * @description Citation information for model-generated content.
+   * @type array | undefined
+   */
+  annotations?: Annotation[]
+}
+
+export const staticMediaProcessingContentLayersEnum = {
+  frames: 'frames',
+  audio: 'audio',
+  transcript: 'transcript',
+} as const
+
+export type StaticMediaProcessingContentLayersEnumKey =
+  (typeof staticMediaProcessingContentLayersEnum)[keyof typeof staticMediaProcessingContentLayersEnum]
+
+export type StaticMediaProcessing = {
+  type: 'static'
+  /**
+   * @description Optional. Segment start time. Specified as a decimal number of seconds followed
+   * by an 's' suffix, e.g., "10.5s". Must be non-negative.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  start_offset?: string
+  /**
+   * @description Optional. Segment end time. Specified as a decimal number of seconds followed
+   * by an 's' suffix, e.g., "30s". Must be non-negative and greater than
+   * `start_offset` if `start_offset` is set.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  end_offset?: string
+  /**
+   * @description Optional. Video frame-rate sampling density.
+   *
+   * Format: `double`
+   * @type number | undefined
+   */
+  fps?: number
+  /**
+   * @description Optional. Content layers to extract from the video.
+   * @type array | undefined
+   */
+  content_layers?: StaticMediaProcessingContentLayersEnumKey[]
+}
+
+export type MediaProcessing = StaticMediaProcessing
+
+export const videoContentProcessing = {
+  static: 'static',
+  agentic: 'agentic',
+} as const
+
+export type VideoContentProcessingKey =
+  (typeof videoContentProcessing)[keyof typeof videoContentProcessing]
+
+export const videoContentMimeTypeEnum = {
+  'video/mp4': 'video/mp4',
+  'video/mpeg': 'video/mpeg',
+  'video/mpg': 'video/mpg',
+  'video/mov': 'video/mov',
+  'video/avi': 'video/avi',
+  'video/x-flv': 'video/x-flv',
+  'video/webm': 'video/webm',
+  'video/wmv': 'video/wmv',
+  'video/3gpp': 'video/3gpp',
+} as const
+
+export type VideoContentMimeTypeEnumKey =
+  (typeof videoContentMimeTypeEnum)[keyof typeof videoContentMimeTypeEnum]
+
+/**
+ * @description A video content block.
+ * @example {"video":{"summary":"Video","value":{"type":"video","uri":"https://www.youtube.com/watch?v=9hE5-98ZeCg"}}}
+ * @type object
+ */
+export type VideoContent = {
+  type: 'video'
+  /**
+   * @description The video content.
+   * @type string | undefined
+   */
+  data?: string
+  /**
+   * @description The URI of the video.
+   * @type string | undefined
+   */
+  uri?: string
+  /**
+   * @description The resolution of the media.
+   * @type string | undefined
+   */
+  resolution?: MediaResolutionKey
+  /**
+   * @description How the model processes this video for understanding.
+   */
+  processing?: MediaProcessing | VideoContentProcessingKey
+  /**
+   * @description A user-defined name for this content block. Can be referenced by the model
+   * in the final response.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description The mime type of the video.
+   * @type string | undefined
+   */
+  mime_type?: VideoContentMimeTypeEnumKey
+}
+
+/**
+ * @description The content of the response.
+ */
+export type Content =
+  | AudioContent
+  | DocumentContent
+  | ImageContent
+  | TextContent
+  | VideoContent
+
+export const codeExecutionCallStepArgumentsLanguageEnum = {
+  python: 'python',
+  bash: 'bash',
+} as const
+
+export type CodeExecutionCallStepArgumentsLanguageEnumKey =
+  (typeof codeExecutionCallStepArgumentsLanguageEnum)[keyof typeof codeExecutionCallStepArgumentsLanguageEnum]
+
+/**
+ * @description The arguments to pass to the code execution.
+ * @type object
+ */
+export type CodeExecutionCallStepArguments = {
+  /**
+   * @description Programming language of the `code`.
+   * @type string | undefined
+   */
+  language?: CodeExecutionCallStepArgumentsLanguageEnumKey
+  /**
+   * @description The code to be executed.
+   * @type string | undefined
+   */
+  code?: string
+}
+
+/**
+ * @description Code execution call step.
+ * @example {"code_execution_call":{"summary":"CodeExecutionCallStep","value":{"type":"code_execution_call","arguments":{"code":"print(sum(range(1, 11)))"},"id":"code_call_71021"}}}
+ * @type object
+ */
+export type CodeExecutionCallStep = {
+  /**
+   * @description Required. The arguments to pass to the code execution.
+   * @type object
+   */
+  arguments: CodeExecutionCallStepArguments
+  /**
+   * @description Required. A unique ID for this specific tool call.
+   * @type string
+   */
+  id: string
+  type: 'code_execution_call'
+  /**
+   * @description A signature hash for backend validation.
+   * @type string | undefined
+   */
+  signature?: string
+}
+
+/**
+ * @description Code execution result step.
+ * @example {"code_execution_result":{"summary":"CodeExecutionResultStep","value":{"type":"code_execution_result","call_id":"code_call_71021","result":"55\n"}}}
+ * @type object
+ */
+export type CodeExecutionResultStep = {
+  /**
+   * @description The output of the code execution.
+   */
+  result: Content[] | string
+  /**
+   * @description Required. ID to match the ID from the function call block.
+   * @type string
+   */
+  call_id: string
+  type: 'code_execution_result'
+  /**
+   * @description Whether the code execution resulted in an error.
+   * @type boolean | undefined
+   */
+  is_error?: boolean
+  /**
+   * @description A signature hash for backend validation.
+   * @type string | undefined
+   */
+  signature?: string
+}
+
+/**
+ * @description File Search call step.
+ * @example {"file_search_call":{"summary":"FileSearchCallStep","value":{"type":"file_search_call","id":"file_call_88192"}}}
+ * @type object
+ */
+export type FileSearchCallStep = {
+  /**
+   * @description Required. A unique ID for this specific tool call.
+   * @type string
+   */
+  id: string
+  type: 'file_search_call'
+  /**
+   * @description A signature hash for backend validation.
+   * @type string | undefined
+   */
+  signature?: string
+}
+
+/**
+ * @description File Search result step.
+ * @example {"file_search_result":{"summary":"FileSearchResultStep","value":{"type":"file_search_result","call_id":"file_call_88192"}}}
+ * @type object
+ */
+export type FileSearchResultStep = {
+  /**
+   * @description Required. ID to match the ID from the function call block.
+   * @type string
+   */
+  call_id: string
+  type: 'file_search_result'
+  /**
+   * @description A signature hash for backend validation.
+   * @type string | undefined
+   */
+  signature?: string
+}
+
+/**
+ * @description A function tool call step.
+ * @example {"function_call":{"summary":"FunctionCallStep","value":{"name":"get_weather","type":"function_call","arguments":{"location":"Boston, MA"},"id":"call_98231"}}}
+ * @type object
+ */
+export type FunctionCallStep = {
+  /**
+   * @description Required. The name of the tool to call.
+   * @type string
+   */
+  name: string
+  /**
+   * @description Required. The arguments to pass to the function.
+   * @type object
+   */
+  arguments: {
+    [key: string]: unknown
+  }
+  /**
+   * @description Required. A unique ID for this specific tool call.
+   * @type string
+   */
+  id: string
+  type: 'function_call'
+}
+
+/**
+ * @description Result of a function tool call.
+ * @example {"function_result":{"summary":"FunctionResultStep","value":{"name":"get_weather","type":"function_result","call_id":"call_98231","result":[{"type":"text","text":"{\"weather\":\"sunny\"}"}]}}}
+ * @type object
+ */
+export type FunctionResultStep = {
+  /**
+   * @description Required. The result of the tool call.
+   */
+  result:
+    | (
+        | AudioContent
+        | DocumentContent
+        | Function
+        | ImageContent
+        | TextContent
+        | VideoContent
+      )[]
+    | object
+    | string
+  /**
+   * @description Required. ID to match the ID from the function call block.
+   * @type string
+   */
+  call_id: string
+  type: 'function_result'
+  /**
+   * @description The name of the tool that was called.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description Whether the tool call resulted in an error.
+   * @type boolean | undefined
+   */
+  is_error?: boolean
+}
+
+/**
+ * @description The arguments to pass to the Google Maps tool.
+ * @type object
+ */
+export type GoogleMapsCallStepArguments = {
+  /**
+   * @description The queries to be executed.
+   * @type array | undefined
+   */
+  queries?: string[]
+}
+
+/**
+ * @description Google Maps call step.
+ * @example {"google_maps_call":{"summary":"GoogleMapsCallStep","value":{"type":"google_maps_call","arguments":{"latitude":37.7749,"longitude":-122.4194},"id":"maps_call_39201"}}}
+ * @type object
+ */
+export type GoogleMapsCallStep = {
+  /**
+   * @description Required. A unique ID for this specific tool call.
+   * @type string
+   */
+  id: string
+  type: 'google_maps_call'
+  /**
+   * @description The arguments to pass to the Google Maps tool.
+   * @type object | undefined
+   */
+  arguments?: GoogleMapsCallStepArguments
+  /**
+   * @description A signature hash for backend validation.
+   * @type string | undefined
+   */
+  signature?: string
+}
+
+export type GoogleMapsResultPlaces = {
+  place_id?: string
+  name?: string
+  url?: string
+  review_snippets?: ReviewSnippet[]
+}
+
+/**
+ * @description The result of the Google Maps.
+ * @type object
+ */
+export type GoogleMapsResultItem = {
+  places?: GoogleMapsResultPlaces[]
+  widget_context_token?: string
+}
+
+/**
+ * @description Google Maps result step.
+ * @example {"google_maps_result":{"summary":"GoogleMapsResultStep","value":{"type":"google_maps_result","call_id":"maps_call_39201","result":[{"name":"Golden Gate Park","place_id":"ChIJIQBpAG2ahYAR9R7bNdTLg8M","rating":4.8}]}}}
+ * @type object
+ */
+export type GoogleMapsResultStep = {
+  result: GoogleMapsResultItem[]
+  /**
+   * @description Required. ID to match the ID from the function call block.
+   * @type string
+   */
+  call_id: string
+  type: 'google_maps_result'
+  /**
+   * @description A signature hash for backend validation.
+   * @type string | undefined
+   */
+  signature?: string
+}
+
+/**
+ * @description The arguments to pass to Google Search.
+ * @type object
+ */
+export type GoogleSearchCallStepArguments = {
+  /**
+   * @description Web search queries for the following-up web search.
+   * @type array | undefined
+   */
+  queries?: string[]
+}
+
+export const googleSearchCallStepSearchTypeEnum = {
+  web_search: 'web_search',
+  image_search: 'image_search',
+} as const
+
+export type GoogleSearchCallStepSearchTypeEnumKey =
+  (typeof googleSearchCallStepSearchTypeEnum)[keyof typeof googleSearchCallStepSearchTypeEnum]
+
+/**
+ * @description Google Search call step.
+ * @example {"google_search_call":{"summary":"GoogleSearchCallStep","value":{"type":"google_search_call","arguments":{"query":"Who won the men's 100m in Paris 2024?"},"id":"search_call_19201"}}}
+ * @type object
+ */
+export type GoogleSearchCallStep = {
+  /**
+   * @description Required. The arguments to pass to Google Search.
+   * @type object
+   */
+  arguments: GoogleSearchCallStepArguments
+  /**
+   * @description Required. A unique ID for this specific tool call.
+   * @type string
+   */
+  id: string
+  type: 'google_search_call'
+  /**
+   * @description The type of search grounding enabled.
+   * @type string | undefined
+   */
+  search_type?: GoogleSearchCallStepSearchTypeEnumKey
+  /**
+   * @description A signature hash for backend validation.
+   * @type string | undefined
+   */
+  signature?: string
+}
+
+/**
+ * @description The result of the Google Search.
+ * @type object
+ */
+export type GoogleSearchResultItem = {
+  /**
+   * @description Web content snippet that can be embedded in a web page or an app webview.
+   * @type string | undefined
+   */
+  search_suggestions?: string
+}
+
+/**
+ * @description Google Search result step.
+ * @example {"google_search_result":{"summary":"GoogleSearchResultStep","value":{"type":"google_search_result","call_id":"search_call_19201","result":[{"title":"Paris 2024 Olympics: Noah Lyles wins men's 100m gold","url":"https://olympics.com/en/news/paris-2024-noah-lyles-wins-mens-100m-gold","snippet":"American Noah Lyles won the Olympic men's 100m gold medal in a photo finish."}]}}}
+ * @type object
+ */
+export type GoogleSearchResultStep = {
+  /**
+   * @description Required. The results of the Google Search.
+   * @type array
+   */
+  result: GoogleSearchResultItem[]
+  /**
+   * @description Required. ID to match the ID from the function call block.
+   * @type string
+   */
+  call_id: string
+  type: 'google_search_result'
+  /**
+   * @description Whether the Google Search resulted in an error.
+   * @type boolean | undefined
+   */
+  is_error?: boolean
+  /**
+   * @description A signature hash for backend validation.
+   * @type string | undefined
+   */
+  signature?: string
+}
+
+/**
+ * @description MCPServer tool call step.
+ * @example {"mcp_server_tool_call":{"summary":"McpServerToolCallStep","value":{"name":"calculate_tax","type":"mcp_server_tool_call","arguments":{"income":120000,"state":"CA"},"id":"mcp_call_29012","server_name":"financial_mcp_server"}}}
+ * @type object
+ */
+export type McpServerToolCallStep = {
+  /**
+   * @description Required. The name of the tool which was called.
+   * @type string
+   */
+  name: string
+  /**
+   * @description Required. The name of the used MCP server.
+   * @type string
+   */
+  server_name: string
+  /**
+   * @description Required. The JSON object of arguments for the function.
+   * @type object
+   */
+  arguments: {
+    [key: string]: unknown
+  }
+  /**
+   * @description Required. A unique ID for this specific tool call.
+   * @type string
+   */
+  id: string
+  type: 'mcp_server_tool_call'
+}
+
+/**
+ * @description MCPServer tool result step.
+ * @example {"mcp_server_tool_result":{"summary":"McpServerToolResultStep","value":{"name":"calculate_tax","type":"mcp_server_tool_result","call_id":"mcp_call_29012","result":{"tax_due":32400},"server_name":"financial_mcp_server"}}}
+ * @type object
+ */
+export type McpServerToolResultStep = {
+  /**
+   * @description Required. The output from the MCP server call. Can be simple text or rich content.
+   */
+  result:
+    | (
+        | AudioContent
+        | DocumentContent
+        | Function
+        | ImageContent
+        | TextContent
+        | VideoContent
+      )[]
+    | object
+    | string
+  /**
+   * @description Required. ID to match the ID from the function call block.
+   * @type string
+   */
+  call_id: string
+  type: 'mcp_server_tool_result'
+  /**
+   * @description Name of the tool which is called for this specific tool call.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description The name of the used MCP server.
+   * @type string | undefined
+   */
+  server_name?: string
+}
+
+/**
+ * @description Output generated by the model.
+ * @example {"model_output":{"summary":"ModelOutputStep","value":{"type":"model_output","content":[{"type":"text","text":"The capital of France is Paris."}]}}}
+ * @type object
+ */
+export type ModelOutputStep = {
+  type: 'model_output'
+  content?: Content[]
+}
+
+/**
+ * @description A server-initiated processing step for media analysis (e.g. video
+ * understanding).
+ * @type object
+ */
+export type ProcessingCallStep = {
+  /**
+   * @description Required. A unique ID for this specific tool call.
+   * @type string
+   */
+  id: string
+  type: 'processing_call'
+  /**
+   * @description A signature hash for backend validation.
+   * @type string | undefined
+   */
+  signature?: string
+}
+
+/**
+ * @description The result of a server-initiated media processing step.
+ * @type object
+ */
+export type ProcessingResultStep = {
+  /**
+   * @description Required. ID to match the ID from the function call block.
+   * @type string
+   */
+  call_id: string
+  type: 'processing_result'
+  /**
+   * @description A signature hash for backend validation.
+   * @type string | undefined
+   */
+  signature?: string
+}
+
+/**
+ * @description A step representing mid-conversation developer instructions.
+ * @example {"system_input":{"summary":"SystemInputStep","value":{"type":"system_input","content":[{"type":"text","text":"Respond in French."}]}}}
+ * @type object
+ */
+export type SystemInputStep = {
+  type: 'system_input'
+  /**
+   * @description The content of the system input step.
+   * @type array | undefined
+   */
+  content?: Content[]
+  /**
+   * @description Optional. Tools dynamically added at this point in the conversation.
+   * @type array | undefined
+   */
+  added_tools?: Tool[]
+  /**
+   * @description Optional. Tools dynamically removed at this point in the conversation.
+   * @type array | undefined
+   */
+  removed_tools?: Tool[]
+}
+
+/**
+ * @description A thought step.
+ * @example {"thought":{"summary":"ThoughtStep","value":{"type":"thought","signature":"thought_sig_abcd1234","summary":[{"type":"text","text":"The model is searching Google for the capital of France."}]}}}
+ * @type object
+ */
+export type ThoughtStep = {
+  type: 'thought'
+  /**
+   * @description A signature hash for backend validation.
+   * @type string | undefined
+   */
+  signature?: string
+  /**
+   * @description A summary of the thought.
+   * @type array | undefined
+   */
+  summary?: Content[]
+}
+
+export type ToolSearchCallStepArguments = {
+  /**
+   * @description List of function names to load explicitly.
+   * @type array | undefined
+   */
+  function_names?: string[]
+}
+
+/**
+ * @description Tool search call step.
+ * @type object
+ */
+export type ToolSearchCallStep = {
+  /**
+   * @description Required. The arguments for tool search.
+   * @type object
+   */
+  arguments: ToolSearchCallStepArguments
+  /**
+   * @description Required. A unique ID for this specific tool call.
+   * @type string
+   */
+  id: string
+  type: 'tool_search_call'
+  /**
+   * @description A signature hash for backend validation.
+   * @type string | undefined
+   */
+  signature?: string
+}
+
+/**
+ * @description Tool search result step.
+ * @type object
+ */
+export type ToolSearchResultStep = {
+  /**
+   * @description Required. ID to match the ID from the function call block.
+   * @type string
+   */
+  call_id: string
+  type: 'tool_search_result'
+  /**
+   * @description The retrieved function definitions.
+   * @type array | undefined
+   */
+  result?: Function[]
+  /**
+   * @description A signature hash for backend validation.
+   * @type string | undefined
+   */
+  signature?: string
+}
+
+/**
+ * @description The arguments to pass to the URL context.
+ * @type object
+ */
+export type UrlContextCallArguments = {
+  /**
+   * @description The URLs to fetch.
+   * @type array | undefined
+   */
+  urls?: string[]
+}
+
+/**
+ * @description URL context call step.
+ * @example {"url_context_call":{"summary":"UrlContextCallStep","value":{"type":"url_context_call","arguments":{"urls":["https://www.example.com"]},"id":"url_call_10219"}}}
+ * @type object
+ */
+export type UrlContextCallStep = {
+  /**
+   * @description Required. The arguments to pass to the URL context.
+   * @type object
+   */
+  arguments: UrlContextCallArguments
+  /**
+   * @description Required. A unique ID for this specific tool call.
+   * @type string
+   */
+  id: string
+  type: 'url_context_call'
+  /**
+   * @description A signature hash for backend validation.
+   * @type string | undefined
+   */
+  signature?: string
+}
+
+export const urlContextResultStatusEnum = {
+  success: 'success',
+  error: 'error',
+  paywall: 'paywall',
+  unsafe: 'unsafe',
+} as const
+
+export type UrlContextResultStatusEnumKey =
+  (typeof urlContextResultStatusEnum)[keyof typeof urlContextResultStatusEnum]
+
+/**
+ * @description The result of the URL context.
+ * @type object
+ */
+export type UrlContextResult = {
+  /**
+   * @description The URL that was fetched.
+   * @type string | undefined
+   */
+  url?: string
+  /**
+   * @description The status of the URL retrieval.
+   * @type string | undefined
+   */
+  status?: UrlContextResultStatusEnumKey
+}
+
+/**
+ * @description URL context result step.
+ * @example {"url_context_result":{"summary":"UrlContextResultStep","value":{"type":"url_context_result","call_id":"url_call_10219","result":[{"title":"Example Domain","url":"https://www.example.com","snippet":"This domain is for use in illustrative examples in documents."}]}}}
+ * @type object
+ */
+export type UrlContextResultStep = {
+  /**
+   * @description Required. The results of the URL context.
+   * @type array
+   */
+  result: UrlContextResult[]
+  /**
+   * @description Required. ID to match the ID from the function call block.
+   * @type string
+   */
+  call_id: string
+  type: 'url_context_result'
+  /**
+   * @description Whether the URL context resulted in an error.
+   * @type boolean | undefined
+   */
+  is_error?: boolean
+  /**
+   * @description A signature hash for backend validation.
+   * @type string | undefined
+   */
+  signature?: string
+}
+
+/**
+ * @description Input provided by the user.
+ * @example {"user_input":{"summary":"UserInputStep","value":{"type":"user_input","content":[{"type":"text","text":"What is the capital of France?"}]}}}
+ * @type object
+ */
+export type UserInputStep = {
+  type: 'user_input'
+  content?: Content[]
+}
+
+/**
+ * @description A step in the interaction.
+ */
+export type Step =
+  | CodeExecutionCallStep
+  | CodeExecutionResultStep
+  | FileSearchCallStep
+  | FileSearchResultStep
+  | FunctionCallStep
+  | FunctionResultStep
+  | GoogleMapsCallStep
+  | GoogleMapsResultStep
+  | GoogleSearchCallStep
+  | GoogleSearchResultStep
+  | McpServerToolCallStep
+  | McpServerToolResultStep
+  | ModelOutputStep
+  | ProcessingCallStep
+  | ProcessingResultStep
+  | SystemInputStep
+  | ThoughtStep
+  | ToolSearchCallStep
+  | ToolSearchResultStep
+  | UrlContextCallStep
+  | UrlContextResultStep
+  | UserInputStep
+
+/**
+ * @description The input for the interaction.
+ */
+export type InteractionsInput = Content | Step[] | Content[] | string
+
+export const responseModality = {
+  text: 'text',
+  image: 'image',
+  audio: 'audio',
+  video: 'video',
+  document: 'document',
+} as const
+
+export type ResponseModalityKey =
+  (typeof responseModality)[keyof typeof responseModality]
+
+export const audioResponseFormatMimeTypeEnum = {
+  'audio/mp3': 'audio/mp3',
+  'audio/ogg_opus': 'audio/ogg_opus',
+  'audio/l16': 'audio/l16',
+  'audio/wav': 'audio/wav',
+  'audio/alaw': 'audio/alaw',
+  'audio/mulaw': 'audio/mulaw',
+} as const
+
+export type AudioResponseFormatMimeTypeEnumKey =
+  (typeof audioResponseFormatMimeTypeEnum)[keyof typeof audioResponseFormatMimeTypeEnum]
+
 export const audioResponseFormatDeliveryEnum = {
-  DELIVERY_UNSPECIFIED: 'DELIVERY_UNSPECIFIED',
-  INLINE: 'INLINE',
-  URI: 'URI',
+  inline: 'inline',
+  uri: 'uri',
 } as const
 
 export type AudioResponseFormatDeliveryEnumKey =
   (typeof audioResponseFormatDeliveryEnum)[keyof typeof audioResponseFormatDeliveryEnum]
 
-export const audioResponseFormatMimeTypeEnum = {
+/**
+ * @description Configuration for audio output format.
+ * @example {"audio_response_format":{"summary":"Audio Output","value":{"type":"audio","sample_rate":24000}}}
+ * @type object
+ */
+export type AudioResponseFormat = {
+  type: 'audio'
+  /**
+   * @description The MIME type of the audio output.
+   * @type string | undefined
+   */
+  mime_type?: AudioResponseFormatMimeTypeEnumKey
+  /**
+   * @description The delivery mode for the audio output.
+   * @type string | undefined
+   */
+  delivery?: AudioResponseFormatDeliveryEnumKey
+  /**
+   * @description Sample rate in Hz.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  sample_rate?: number
+  /**
+   * @description Bit rate in bits per second (bps). Only applicable for compressed formats
+   * (MP3, Opus).
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  bit_rate?: number
+}
+
+export const imageResponseFormatMimeTypeEnum = {
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+} as const
+
+export type ImageResponseFormatMimeTypeEnumKey =
+  (typeof imageResponseFormatMimeTypeEnum)[keyof typeof imageResponseFormatMimeTypeEnum]
+
+export const imageResponseFormatDeliveryEnum = {
+  inline: 'inline',
+  uri: 'uri',
+} as const
+
+export type ImageResponseFormatDeliveryEnumKey =
+  (typeof imageResponseFormatDeliveryEnum)[keyof typeof imageResponseFormatDeliveryEnum]
+
+export const imageResponseFormatAspectRatioEnum = {
+  '1:1': '1:1',
+  '2:3': '2:3',
+  '3:2': '3:2',
+  '3:4': '3:4',
+  '4:3': '4:3',
+  '4:5': '4:5',
+  '5:4': '5:4',
+  '9:16': '9:16',
+  '16:9': '16:9',
+  '21:9': '21:9',
+  '1:8': '1:8',
+  '8:1': '8:1',
+  '1:4': '1:4',
+  '4:1': '4:1',
+} as const
+
+export type ImageResponseFormatAspectRatioEnumKey =
+  (typeof imageResponseFormatAspectRatioEnum)[keyof typeof imageResponseFormatAspectRatioEnum]
+
+export const imageResponseFormatImageSizeEnum = {
+  '512': '512',
+  '1K': '1K',
+  '2K': '2K',
+  '4K': '4K',
+  '8K': '8K',
+} as const
+
+export type ImageResponseFormatImageSizeEnumKey =
+  (typeof imageResponseFormatImageSizeEnum)[keyof typeof imageResponseFormatImageSizeEnum]
+
+export const imageResponseFormatBackgroundEnum = {
+  auto: 'auto',
+  transparent: 'transparent',
+  opaque: 'opaque',
+} as const
+
+export type ImageResponseFormatBackgroundEnumKey =
+  (typeof imageResponseFormatBackgroundEnum)[keyof typeof imageResponseFormatBackgroundEnum]
+
+/**
+ * @description Configuration for image output format.
+ * @example {"image_response_format":{"summary":"Image Output","value":{"type":"image","aspect_ratio":"16:9","image_size":"1K","mime_type":"image/jpeg"}}}
+ * @type object
+ */
+export type ImageResponseFormat = {
+  type: 'image'
+  /**
+   * @description The MIME type of the image output.
+   * @type string | undefined
+   */
+  mime_type?: ImageResponseFormatMimeTypeEnumKey
+  /**
+   * @description The delivery mode for the image output.
+   * @type string | undefined
+   */
+  delivery?: ImageResponseFormatDeliveryEnumKey
+  /**
+   * @description The aspect ratio for the image output.
+   * @type string | undefined
+   */
+  aspect_ratio?: ImageResponseFormatAspectRatioEnumKey
+  /**
+   * @description The size of the image output.
+   * @type string | undefined
+   */
+  image_size?: ImageResponseFormatImageSizeEnumKey
+  /**
+   * @description Background transparency mode for the image output.
+   * @type string | undefined
+   */
+  background?: ImageResponseFormatBackgroundEnumKey
+}
+
+export const textResponseFormatMimeTypeEnum = {
+  'application/json': 'application/json',
+  'text/plain': 'text/plain',
+} as const
+
+export type TextResponseFormatMimeTypeEnumKey =
+  (typeof textResponseFormatMimeTypeEnum)[keyof typeof textResponseFormatMimeTypeEnum]
+
+/**
+ * @description Configuration for text output format.
+ * @example {"text_response_format":{"summary":"Text Output (JSON Schema)","value":{"type":"text","mime_type":"application/json","schema":{"type":"object","properties":{"ingredients":{"type":"array","items":{"type":"string"}},"recipe_name":{"type":"string"}},"required":["ingredients","recipe_name"]}}}}
+ * @type object
+ */
+export type TextResponseFormat = {
+  type: 'text'
+  /**
+   * @description The MIME type of the text output.
+   * @type string | undefined
+   */
+  mime_type?: TextResponseFormatMimeTypeEnumKey
+  /**
+   * @description The JSON schema that the output should conform to. Only applicable when
+   * mime_type is application/json.
+   *
+   * Supports a subset of JSON Schema. `minLength`, `maxLength`,
+   * `minProperties`, `maxProperties`, `uniqueItems`, `contains`,
+   * `minContains`, and `maxContains` are ignored and not enforced; validate
+   * these in your application. `minItems` and `maxItems` are enforced. Schemas
+   * that are too complex to enforce (for example, large `maxItems` on nested
+   * arrays) return a 400 INVALID_ARGUMENT error.
+   * @type object | undefined
+   */
+  schema?: {
+    [key: string]: unknown
+  }
+}
+
+export const videoResponseFormatDeliveryEnum = {
+  inline: 'inline',
+  uri: 'uri',
+} as const
+
+export type VideoResponseFormatDeliveryEnumKey =
+  (typeof videoResponseFormatDeliveryEnum)[keyof typeof videoResponseFormatDeliveryEnum]
+
+export const videoResponseFormatAspectRatioEnum = {
+  '16:9': '16:9',
+  '9:16': '9:16',
+} as const
+
+export type VideoResponseFormatAspectRatioEnumKey =
+  (typeof videoResponseFormatAspectRatioEnum)[keyof typeof videoResponseFormatAspectRatioEnum]
+
+export const videoResponseFormatDurationEnum = {
+  '3s': '3s',
+  '4s': '4s',
+  '5s': '5s',
+  '6s': '6s',
+  '7s': '7s',
+  '8s': '8s',
+  '9s': '9s',
+  '10s': '10s',
+} as const
+
+export type VideoResponseFormatDurationEnumKey =
+  (typeof videoResponseFormatDurationEnum)[keyof typeof videoResponseFormatDurationEnum]
+
+export const videoResponseFormatResolutionEnum = {
+  '360p': '360p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type VideoResponseFormatResolutionEnumKey =
+  (typeof videoResponseFormatResolutionEnum)[keyof typeof videoResponseFormatResolutionEnum]
+
+/**
+ * @description Configuration for video output format.
+ * @example {"video_response_format":{"summary":"Video Output","value":{"type":"video","aspect_ratio":"16:9","delivery":"inline"}}}
+ * @type object
+ */
+export type VideoResponseFormat = {
+  type: 'video'
+  /**
+   * @description The delivery mode for the video output.
+   * @type string | undefined
+   */
+  delivery?: VideoResponseFormatDeliveryEnumKey
+  /**
+   * @description The aspect ratio for the video output.
+   * @type string | undefined
+   */
+  aspect_ratio?: VideoResponseFormatAspectRatioEnumKey
+  /**
+   * @description The duration for the video output, in whole seconds. gemini-omni-1.1-flash generates 3s to 10s (https://aistudio.google.com/docs/models/gemini-omni-flash.md, Output video).
+   * @type string | undefined
+   */
+  duration?: VideoResponseFormatDurationEnumKey
+  /**
+   * @description The video output resolution. Defaults to 720p.
+   * @type string | undefined
+   */
+  resolution?: VideoResponseFormatResolutionEnumKey
+}
+
+export type ResponseFormat =
+  | AudioResponseFormat
+  | ImageResponseFormat
+  | TextResponseFormat
+  | VideoResponseFormat
+  | {
+      [key: string]: unknown
+    }
+
+export const sourceTypeEnum = {
+  gcs: 'gcs',
+  inline: 'inline',
+  repository: 'repository',
+} as const
+
+export type SourceTypeEnumKey =
+  (typeof sourceTypeEnum)[keyof typeof sourceTypeEnum]
+
+/**
+ * @description A source to be mounted into the environment.
+ * @type object
+ */
+export type Source = {
+  type?: SourceTypeEnumKey
+  /**
+   * @description The source of the environment.
+   * For Cloud Storage, this is the Cloud Storage path.
+   * For GitHub, this is the GitHub path.
+   * @type string | undefined
+   */
+  source?: string
+  /**
+   * @description Where the source should appear in the environment.
+   * @type string | undefined
+   */
+  target?: string
+  /**
+   * @description The inline content if `type` is `INLINE`.
+   * @type string | undefined
+   */
+  content?: string
+  /**
+   * @description Optional encoding for inline content (e.g. `base64`).
+   * @type string | undefined
+   */
+  encoding?: string
+}
+
+/**
+ * @description A single domain allowlist rule with optional header injection.
+ * @type object
+ */
+export type EgressRule = {
+  /**
+   * @description Domain to allow outbound requests to. Supports wildcards (e.g.
+   * '*.googleapis.com'). Use '*' to allow all domains.
+   * @type string
+   */
+  domain: string
+  /**
+   * @description Headers to inject into requests matching this rule.
+   * Key: header name (e.g., "Authorization").
+   * Value: header value (e.g., "Bearer your-token").
+   * @type object | undefined
+   */
+  transform?: {
+    [key: string]: string
+  }
+  /**
+   * @description Optional. Reference to a server-managed Credential resource by ID.
+   * @type string | undefined
+   */
+  credential?: string
+}
+
+/**
+ * @description Network egress configuration for the environment.
+ * @example {"network_allowlist":{"summary":"Network Allowlist","value":{"allowlist":[{"domain":"github.com","transform":[{"Authorization":"Bearer your-token"}]},{"domain":"*.googleapis.com"}]}}}
+ * @type object
+ */
+export type EnvironmentNetworkEgressAllowlist = {
+  /**
+   * @description List of allowed domains and their configurations. Set to `"disabled"`
+   * to block all network egress.
+   */
+  allowlist?: EgressRule[] | 'disabled'
+}
+
+/**
+ * @description An environment variable to set in the execution environment.
+ * @type object
+ */
+export type EnvVar = {
+  /**
+   * @description Direct string value for plain environment variables.
+   * @type string | undefined
+   */
+  value?: string
+  /**
+   * @description Optional reference to a server-managed Credential resource by ID.
+   * @type string | undefined
+   */
+  credential?: string
+}
+
+export const environmentConfigModeEnum = {
+  on_demand: 'on_demand',
+  self_hosted: 'self_hosted',
+} as const
+
+export type EnvironmentConfigModeEnumKey =
+  (typeof environmentConfigModeEnum)[keyof typeof environmentConfigModeEnum]
+
+/**
+ * @description Configuration for a custom environment.
+ * @example {"inline_sources":{"summary":"Inline Sources","value":{"type":"remote","sources":[{"type":"inline","content":"You are a data analyst. Always include visualizations and export results as PDF.","target":".agents/AGENTS.md"},{"type":"inline","content":"---\nname: slide-maker\ndescription: Create HTML slide decks\n---\n# Slide Maker\n\nWhen asked to create a presentation:\n1. Analyze the input data\n2. Create an HTML slide deck with reveal.js\n3. Save to /workspace/output/slides.html","target":".agents/skills/slide-maker/SKILL.md"}]}}}
+ * @example {"external_sources":{"summary":"External Sources","value":{"type":"remote","sources":[{"type":"repository","source":"https://github.com/my-org/my-skills.git","target":".agents/skills"},{"type":"gcs","source":"gs://my-bucket/my-folder","target":"/workspace/data"}]}}}
+ * @example {"network_allowlist":{"summary":"Network Allowlist","value":{"type":"remote","network":{"allowlist":[{"domain":"pypi.org"},{"domain":"*.github.com"}]}}}}
+ * @example {"proxy_credentials":{"summary":"Proxy Credentials","value":{"type":"remote","network":{"allowlist":[{"domain":"api.github.com","transform":{"Authorization":"Bearer YOUR_GITHUB_TOKEN"}}]}}}}
+ * @type object
+ */
+export type EnvironmentConfig = {
+  type: 'remote'
+  sources?: Source[]
+  /**
+   * @description Network configuration for the environment.
+   */
+  network?: EnvironmentNetworkEgressAllowlist | 'disabled'
+  /**
+   * @description Optional. The environment ID for the interaction. If specified, the request will
+   * update the existing environment instead of creating a new one;
+   * creation-only fields (`env` and `sources`) cannot be updated when resuming
+   * an existing environment.
+   * @type string | undefined
+   */
+  environment_id?: string
+  /**
+   * @description Environment variables to set in the sandbox environment.
+   */
+  env?:
+    | {
+        [key: string]: EnvVar
+      }
+    | string
+  /**
+   * @description The compute lifecycle mode for this environment.
+   * @type string | undefined
+   */
+  mode?: EnvironmentConfigModeEnumKey
+  /**
+   * @description Optional. Arbitrary customer-defined JSON configuration passed through
+   * to the self-hosted environment poller. Only supported when `mode` is
+   * `SELF_HOSTED`.
+   * @type object | undefined
+   */
+  custom_config?: {
+    [key: string]: unknown
+  }
+}
+
+export const serviceTier = {
+  flex: 'flex',
+  standard: 'standard',
+  priority: 'priority',
+} as const
+
+export type ServiceTierKey = (typeof serviceTier)[keyof typeof serviceTier]
+
+/**
+ * @description Message for configuring webhook events for a request.
+ * @type object
+ */
+export type WebhookConfig = {
+  /**
+   * @description Optional. If set, these webhook URIs will be used for webhook events instead of the
+   * registered webhooks.
+   * @type array | undefined
+   */
+  uris?: string[]
+  /**
+   * @description Optional. The user metadata that will be returned on each event emission to the
+   * webhooks.
+   * @type object | undefined
+   */
+  user_metadata?: {
+    [key: string]: unknown
+  }
+}
+
+export const harmCategory = {
+  hate_speech: 'hate_speech',
+  dangerous_content: 'dangerous_content',
+  harassment: 'harassment',
+  sexually_explicit: 'sexually_explicit',
+  jailbreak: 'jailbreak',
+} as const
+
+export type HarmCategoryKey = (typeof harmCategory)[keyof typeof harmCategory]
+
+export const safetySettingThresholdEnum = {
+  block_low_and_above: 'block_low_and_above',
+  block_medium_and_above: 'block_medium_and_above',
+  block_only_high: 'block_only_high',
+  off: 'off',
+} as const
+
+export type SafetySettingThresholdEnumKey =
+  (typeof safetySettingThresholdEnum)[keyof typeof safetySettingThresholdEnum]
+
+export const safetySettingMethodEnum = {
+  severity: 'severity',
+  probability: 'probability',
+} as const
+
+export type SafetySettingMethodEnumKey =
+  (typeof safetySettingMethodEnum)[keyof typeof safetySettingMethodEnum]
+
+/**
+ * @description A safety setting that affects the safety-blocking behavior.
+ *
+ * A SafetySetting consists of a
+ * harm category and a
+ * threshold for that
+ * category.
+ * @type object
+ */
+export type SafetySetting = {
+  /**
+   * @description Required. The type of harm category to be blocked.
+   * @type string
+   */
+  type: HarmCategoryKey
+  /**
+   * @description Required. The threshold for blocking content. If the harm probability
+   * exceeds this threshold, the content will be blocked.
+   * @type string
+   */
+  threshold: SafetySettingThresholdEnumKey
+  /**
+   * @description Optional. The method for blocking content. If not specified, the default
+   * behavior is to use the probability score.
+   * @type string | undefined
+   */
+  method?: SafetySettingMethodEnumKey
+}
+
+export const inputGeminiOmni11FlashStatusEnum = {
+  in_progress: 'in_progress',
+  requires_action: 'requires_action',
+  completed: 'completed',
+  failed: 'failed',
+  cancelled: 'cancelled',
+  incomplete: 'incomplete',
+  budget_exceeded: 'budget_exceeded',
+  requires_continuation: 'requires_continuation',
+} as const
+
+export type InputGeminiOmni11FlashStatusEnumKey =
+  (typeof inputGeminiOmni11FlashStatusEnum)[keyof typeof inputGeminiOmni11FlashStatusEnum]
+
+/**
+ * @description Parameters for creating model interactions
+ * @type object
+ */
+export type InputGeminiOmni11Flash = {
+  /**
+   * @description The model that generates the video.
+   * @type string
+   */
+  model: 'gemini-omni-1.1-flash'
+  /**
+   * @description Input only. Configuration parameters for the model interaction.
+   * @type object | undefined
+   */
+  generation_config?: GenerationConfig
+  /**
+   * @description Required. Output only. A unique identifier for the interaction completion.
+   * @type string | undefined
+   */
+  readonly id?: string
+  /**
+   * @description Required. Output only. The status of the interaction.
+   * @type string | undefined
+   */
+  readonly status?: InputGeminiOmni11FlashStatusEnumKey
+  /**
+   * @description Required. Output only. The time at which the response was created in ISO 8601 format
+   * (YYYY-MM-DDThh:mm:ssZ).
+   * @type string | undefined
+   */
+  readonly created?: string
+  /**
+   * @description Required. Output only. The time at which the response was last updated in ISO 8601 format
+   * (YYYY-MM-DDThh:mm:ssZ).
+   * @type string | undefined
+   */
+  readonly updated?: string
+  /**
+   * @description System instruction for the interaction.
+   * @type string | undefined
+   */
+  system_instruction?: string
+  /**
+   * @description A list of tool declarations the model may call during interaction.
+   * @type array | undefined
+   */
+  tools?: Tool[]
+  /**
+   * @description The input for the interaction.
+   */
+  input?: InteractionsInput
+  /**
+   * @description The requested modalities of the response (TEXT, IMAGE, AUDIO).
+   * @deprecated
+   * @type array | undefined
+   */
+  response_modalities?: ResponseModalityKey[]
+  /**
+   * @description Enforces that the generated response is a JSON object that complies with
+   * the JSON schema specified in this field.
+   */
+  response_format?: ResponseFormat | ResponseFormat[]
+  /**
+   * @description The mime type of the response. This is required if response_format is set.
+   * @deprecated
+   * @type string | undefined
+   */
+  response_mime_type?: string
+  /**
+   * @description The ID of the previous interaction, if any.
+   * @type string | undefined
+   */
+  previous_interaction_id?: string
+  /**
+   * @description The environment configuration for the interaction. Can be an object
+   * specifying remote environment sources or a string referencing an existing
+   * environment ID.
+   */
+  environment?: EnvironmentConfig | string
+  /**
+   * @description Output only. The environment ID for the interaction. Only populated if environment
+   * config is set in the request.
+   * @type string | undefined
+   */
+  readonly environment_id?: string
+  /**
+   * @description The service tier for the interaction.
+   * @type string | undefined
+   */
+  service_tier?: ServiceTierKey
+  /**
+   * @description Optional. Webhook configuration for receiving notifications when the
+   * interaction completes.
+   * @type object | undefined
+   */
+  webhook_config?: WebhookConfig
+  /**
+   * @description Safety settings for the interaction.
+   * @type array | undefined
+   */
+  safety_settings?: SafetySetting[]
+  /**
+   * @description The labels with user-defined metadata for the request.
+   *
+   * Label keys and values can be no longer than 63 characters
+   * (Unicode codepoints) and can only contain lowercase letters, numeric
+   * characters, underscores, and dashes. International characters are allowed.
+   * Label values are optional. Label keys must start with a letter.
+   * @type object | undefined
+   */
+  labels?: {
+    [key: string]: string
+  }
+  /**
+   * @description Opaque token to resume a long decode. Output: set when status is
+   * REQUIRES_CONTINUATION and decoding can be resumed. Input: pass the latest
+   * token back unchanged when creating the next interaction to continue
+   * decoding.
+   * @type string | undefined
+   */
+  continuation_token?: string
+  /**
+   * @description Input only. Whether the interaction will be streamed.
+   * @type boolean | undefined
+   */
+  stream?: boolean
+  /**
+   * @description Input only. Whether to store the response and request for later retrieval.
+   * @type boolean | undefined
+   */
+  store?: boolean
+  /**
+   * @description Input only. Whether to run the model interaction in the background.
+   * @type boolean | undefined
+   */
+  background?: boolean
+}
+
+/**
+ * @description Request-level prefix caching controls.
+ * @type object
+ */
+export type RequestCacheControl = {
+  /**
+   * @description Required. Request-level prefix caching mode. Omitting `cache_control` applies the
+   * project or platform default.
+   * @type string
+   */
+  mode: 'off'
+}
+
+/**
+ * @description Word-level ASR annotation for transcription output.
+ * Carries the word text, optional timing, and optional speaker attribution.
+ * @type object
+ */
+export type WordInfo46559724 = {
+  type: 'word_info'
+  /**
+   * @description The transcribed word.
+   * @type string | undefined
+   */
+  text?: string
+  /**
+   * @description Start offset in time of the word relative to the start of the audio.
+   * Present when timestamp_granularities contains "word".
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  start_offset?: string
+  /**
+   * @description End offset in time of the word relative to the start of the audio.
+   * Present when timestamp_granularities contains "word".
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  end_offset?: string
+  /**
+   * @description Optional. Speaker label for this word (e.g. "spk_1", "spk_2").
+   * Present when diarization_mode is set in TranscriptionConfig.
+   * @type string | undefined
+   */
+  speaker?: string
+  /**
+   * @description Optional. Represents the
+   * [IETF BCP-47](https://en.wikipedia.org/wiki/IETF_language_tag) language
+   * code of the detected language for this word or segment (e.g. "en", "es").
+   * Populated automatically in `verbatim` transcription mode.
+   * @type string | undefined
+   */
+  language_code?: string
+  /**
+   * @description Start of segment of the response that is attributed to this source.
+   *
+   * Index indicates the start of the segment, measured in bytes.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  start_index?: number
+  /**
+   * @description End of the attributed segment, exclusive.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  end_index?: number
+}
+
+/**
+ * @description Citation information for model-generated content.
+ */
+export type Annotation34B2498B =
+  | FileCitation
+  | PlaceCitation
+  | SpeechAnnotation
+  | UrlCitation
+  | WordInfo46559724
+
+/**
+ * @description A text content block.
+ * @example {"text":{"summary":"Text","value":{"type":"text","text":"Hello, how are you?"}}}
+ * @type object
+ */
+export type TextContentE4254292 = {
+  /**
+   * @description Required. The text content.
+   * @type string
+   */
+  text: string
+  type: 'text'
+  /**
+   * @description Citation information for model-generated content.
+   * @type array | undefined
+   */
+  annotations?: Annotation34B2498B[]
+}
+
+/**
+ * @description The content of the response.
+ */
+export type ContentD39Babe9 =
+  | AudioContent
+  | DocumentContent
+  | ImageContent
+  | TextContentE4254292
+  | VideoContent
+
+/**
+ * @description Code execution result step.
+ * @example {"code_execution_result":{"summary":"CodeExecutionResultStep","value":{"type":"code_execution_result","call_id":"code_call_71021","result":"55\n"}}}
+ * @type object
+ */
+export type CodeExecutionResultStepF6C325A0 = {
+  /**
+   * @description The output of the code execution.
+   */
+  result: ContentD39Babe9[] | string
+  /**
+   * @description Required. ID to match the ID from the function call block.
+   * @type string
+   */
+  call_id: string
+  type: 'code_execution_result'
+  /**
+   * @description Whether the code execution resulted in an error.
+   * @type boolean | undefined
+   */
+  is_error?: boolean
+  /**
+   * @description A signature hash for backend validation.
+   * @type string | undefined
+   */
+  signature?: string
+}
+
+/**
+ * @description Result of a function tool call.
+ * @example {"function_result":{"summary":"FunctionResultStep","value":{"name":"get_weather","type":"function_result","call_id":"call_98231","result":[{"type":"text","text":"{\"weather\":\"sunny\"}"}]}}}
+ * @type object
+ */
+export type FunctionResultStep34484F71 = {
+  /**
+   * @description Required. The result of the tool call.
+   */
+  result:
+    | (
+        | AudioContent
+        | DocumentContent
+        | Function
+        | ImageContent
+        | TextContentE4254292
+        | VideoContent
+      )[]
+    | object
+    | string
+  /**
+   * @description Required. ID to match the ID from the function call block.
+   * @type string
+   */
+  call_id: string
+  type: 'function_result'
+  /**
+   * @description The name of the tool that was called.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description Whether the tool call resulted in an error.
+   * @type boolean | undefined
+   */
+  is_error?: boolean
+}
+
+/**
+ * @description MCPServer tool result step.
+ * @example {"mcp_server_tool_result":{"summary":"McpServerToolResultStep","value":{"name":"calculate_tax","type":"mcp_server_tool_result","call_id":"mcp_call_29012","result":{"tax_due":32400},"server_name":"financial_mcp_server"}}}
+ * @type object
+ */
+export type McpServerToolResultStep8Ccc3418 = {
+  /**
+   * @description Required. The output from the MCP server call. Can be simple text or rich content.
+   */
+  result:
+    | (
+        | AudioContent
+        | DocumentContent
+        | Function
+        | ImageContent
+        | TextContentE4254292
+        | VideoContent
+      )[]
+    | object
+    | string
+  /**
+   * @description Required. ID to match the ID from the function call block.
+   * @type string
+   */
+  call_id: string
+  type: 'mcp_server_tool_result'
+  /**
+   * @description Name of the tool which is called for this specific tool call.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description The name of the used MCP server.
+   * @type string | undefined
+   */
+  server_name?: string
+}
+
+/**
+ * @description Output generated by the model.
+ * @example {"model_output":{"summary":"ModelOutputStep","value":{"type":"model_output","content":[{"type":"text","text":"The capital of France is Paris."}]}}}
+ * @type object
+ */
+export type ModelOutputStep8F654260 = {
+  type: 'model_output'
+  content?: ContentD39Babe9[]
+}
+
+/**
+ * @description A step representing mid-conversation developer instructions.
+ * @example {"system_input":{"summary":"SystemInputStep","value":{"type":"system_input","content":[{"type":"text","text":"Respond in French."}]}}}
+ * @type object
+ */
+export type SystemInputStepD46C33F9 = {
+  type: 'system_input'
+  /**
+   * @description The content of the system input step.
+   * @type array | undefined
+   */
+  content?: ContentD39Babe9[]
+  /**
+   * @description Optional. Tools dynamically added at this point in the conversation.
+   * @type array | undefined
+   */
+  added_tools?: Tool[]
+  /**
+   * @description Optional. Tools dynamically removed at this point in the conversation.
+   * @type array | undefined
+   */
+  removed_tools?: Tool[]
+}
+
+/**
+ * @description A thought step.
+ * @example {"thought":{"summary":"ThoughtStep","value":{"type":"thought","signature":"thought_sig_abcd1234","summary":[{"type":"text","text":"The model is searching Google for the capital of France."}]}}}
+ * @type object
+ */
+export type ThoughtStep6Cdfcfb3 = {
+  type: 'thought'
+  /**
+   * @description A signature hash for backend validation.
+   * @type string | undefined
+   */
+  signature?: string
+  /**
+   * @description A summary of the thought.
+   * @type array | undefined
+   */
+  summary?: ContentD39Babe9[]
+}
+
+/**
+ * @description Input provided by the user.
+ * @example {"user_input":{"summary":"UserInputStep","value":{"type":"user_input","content":[{"type":"text","text":"What is the capital of France?"}]}}}
+ * @type object
+ */
+export type UserInputStepE63Ee437 = {
+  type: 'user_input'
+  content?: ContentD39Babe9[]
+}
+
+/**
+ * @description A step in the interaction.
+ */
+export type Step50D354A2 =
+  | CodeExecutionCallStep
+  | CodeExecutionResultStepF6C325A0
+  | FileSearchCallStep
+  | FileSearchResultStep
+  | FunctionCallStep
+  | FunctionResultStep34484F71
+  | GoogleMapsCallStep
+  | GoogleMapsResultStep
+  | GoogleSearchCallStep
+  | GoogleSearchResultStep
+  | McpServerToolCallStep
+  | McpServerToolResultStep8Ccc3418
+  | ModelOutputStep8F654260
+  | ProcessingCallStep
+  | ProcessingResultStep
+  | SystemInputStepD46C33F9
+  | ThoughtStep6Cdfcfb3
+  | ToolSearchCallStep
+  | ToolSearchResultStep
+  | UrlContextCallStep
+  | UrlContextResultStep
+  | UserInputStepE63Ee437
+
+/**
+ * @description The input for the interaction.
+ */
+export type InteractionsInput389776Cf =
+  | ContentD39Babe9
+  | Step50D354A2[]
+  | ContentD39Babe9[]
+  | string
+
+export const videoResponseFormatFf4Efe07DeliveryEnum = {
+  inline: 'inline',
+  uri: 'uri',
+} as const
+
+export type VideoResponseFormatFf4Efe07DeliveryEnumKey =
+  (typeof videoResponseFormatFf4Efe07DeliveryEnum)[keyof typeof videoResponseFormatFf4Efe07DeliveryEnum]
+
+export const videoResponseFormatFf4Efe07AspectRatioEnum = {
+  '16:9': '16:9',
+  '9:16': '9:16',
+} as const
+
+export type VideoResponseFormatFf4Efe07AspectRatioEnumKey =
+  (typeof videoResponseFormatFf4Efe07AspectRatioEnum)[keyof typeof videoResponseFormatFf4Efe07AspectRatioEnum]
+
+export const videoResponseFormatFf4Efe07DurationEnum = {
+  '3s': '3s',
+  '4s': '4s',
+  '5s': '5s',
+  '6s': '6s',
+  '7s': '7s',
+  '8s': '8s',
+  '9s': '9s',
+  '10s': '10s',
+  '11s': '11s',
+  '12s': '12s',
+  '13s': '13s',
+  '14s': '14s',
+  '15s': '15s',
+} as const
+
+export type VideoResponseFormatFf4Efe07DurationEnumKey =
+  (typeof videoResponseFormatFf4Efe07DurationEnum)[keyof typeof videoResponseFormatFf4Efe07DurationEnum]
+
+export const videoResponseFormatFf4Efe07ResolutionEnum = {
+  '360p': '360p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type VideoResponseFormatFf4Efe07ResolutionEnumKey =
+  (typeof videoResponseFormatFf4Efe07ResolutionEnum)[keyof typeof videoResponseFormatFf4Efe07ResolutionEnum]
+
+/**
+ * @description Configuration for video output format.
+ * @example {"video_response_format":{"summary":"Video Output","value":{"type":"video","aspect_ratio":"16:9","delivery":"inline"}}}
+ * @type object
+ */
+export type VideoResponseFormatFf4Efe07 = {
+  type: 'video'
+  /**
+   * @description The delivery mode for the video output.
+   * @type string | undefined
+   */
+  delivery?: VideoResponseFormatFf4Efe07DeliveryEnumKey
+  /**
+   * @description The aspect ratio for the video output.
+   * @type string | undefined
+   */
+  aspect_ratio?: VideoResponseFormatFf4Efe07AspectRatioEnumKey
+  /**
+   * @description The duration for the video output, in whole seconds. gemini-omni-1.2-flash generates 3s to 15s (https://aistudio.google.com/docs/models/gemini-omni-flash.md, Output video).
+   * @type string | undefined
+   */
+  duration?: VideoResponseFormatFf4Efe07DurationEnumKey
+  /**
+   * @description The video output resolution. Defaults to 720p.
+   * @type string | undefined
+   */
+  resolution?: VideoResponseFormatFf4Efe07ResolutionEnumKey
+}
+
+export type ResponseFormatD43Dab84 =
+  | AudioResponseFormat
+  | ImageResponseFormat
+  | TextResponseFormat
+  | VideoResponseFormatFf4Efe07
+  | {
+      [key: string]: unknown
+    }
+
+export const inputGeminiOmni12FlashStatusEnum = {
+  in_progress: 'in_progress',
+  requires_action: 'requires_action',
+  completed: 'completed',
+  failed: 'failed',
+  cancelled: 'cancelled',
+  incomplete: 'incomplete',
+  budget_exceeded: 'budget_exceeded',
+  requires_continuation: 'requires_continuation',
+} as const
+
+export type InputGeminiOmni12FlashStatusEnumKey =
+  (typeof inputGeminiOmni12FlashStatusEnum)[keyof typeof inputGeminiOmni12FlashStatusEnum]
+
+/**
+ * @description Parameters for creating model interactions
+ * @type object
+ */
+export type InputGeminiOmni12Flash = {
+  /**
+   * @description The model that generates the video.
+   * @type string
+   */
+  model: 'gemini-omni-1.2-flash'
+  /**
+   * @description Input only. Configuration parameters for the model interaction.
+   * @type object | undefined
+   */
+  generation_config?: GenerationConfig
+  /**
+   * @description Input only. Request-level prefix caching controls for this turn. When omitted, the
+   * project or platform default applies. Not stored or inherited across
+   * `previous_interaction_id` turns.
+   */
+  cache_control?: RequestCacheControl | 'off'
+  /**
+   * @description Required. Output only. A unique identifier for the interaction completion.
+   * @type string | undefined
+   */
+  readonly id?: string
+  /**
+   * @description Required. Output only. The status of the interaction.
+   * @type string | undefined
+   */
+  readonly status?: InputGeminiOmni12FlashStatusEnumKey
+  /**
+   * @description Required. Output only. The time at which the response was created in ISO 8601 format
+   * (YYYY-MM-DDThh:mm:ssZ).
+   * @type string | undefined
+   */
+  readonly created?: string
+  /**
+   * @description Required. Output only. The time at which the response was last updated in ISO 8601 format
+   * (YYYY-MM-DDThh:mm:ssZ).
+   * @type string | undefined
+   */
+  readonly updated?: string
+  /**
+   * @description System instruction for the interaction.
+   * @type string | undefined
+   */
+  system_instruction?: string
+  /**
+   * @description A list of tool declarations the model may call during interaction.
+   * @type array | undefined
+   */
+  tools?: Tool[]
+  /**
+   * @description The input for the interaction.
+   */
+  input?: InteractionsInput389776Cf
+  /**
+   * @description The requested modalities of the response (TEXT, IMAGE, AUDIO).
+   * @deprecated
+   * @type array | undefined
+   */
+  response_modalities?: ResponseModalityKey[]
+  /**
+   * @description Enforces that the generated response is a JSON object that complies with
+   * the JSON schema specified in this field.
+   */
+  response_format?: ResponseFormatD43Dab84 | ResponseFormatD43Dab84[]
+  /**
+   * @description The mime type of the response. This is required if response_format is set.
+   * @deprecated
+   * @type string | undefined
+   */
+  response_mime_type?: string
+  /**
+   * @description The ID of the previous interaction, if any.
+   * @type string | undefined
+   */
+  previous_interaction_id?: string
+  /**
+   * @description The environment configuration for the interaction. Can be an object
+   * specifying remote environment sources or a string referencing an existing
+   * environment ID.
+   */
+  environment?: EnvironmentConfig | string
+  /**
+   * @description Output only. The environment ID for the interaction. Only populated if environment
+   * config is set in the request.
+   * @type string | undefined
+   */
+  readonly environment_id?: string
+  /**
+   * @description The service tier for the interaction.
+   * @type string | undefined
+   */
+  service_tier?: ServiceTierKey
+  /**
+   * @description Optional. Webhook configuration for receiving notifications when the
+   * interaction completes.
+   * @type object | undefined
+   */
+  webhook_config?: WebhookConfig
+  /**
+   * @description Safety settings for the interaction.
+   * @type array | undefined
+   */
+  safety_settings?: SafetySetting[]
+  /**
+   * @description The labels with user-defined metadata for the request.
+   *
+   * Label keys and values can be no longer than 63 characters
+   * (Unicode codepoints) and can only contain lowercase letters, numeric
+   * characters, underscores, and dashes. International characters are allowed.
+   * Label values are optional. Label keys must start with a letter.
+   * @type object | undefined
+   */
+  labels?: {
+    [key: string]: string
+  }
+  /**
+   * @description Opaque token to resume a long decode. Output: set when status is
+   * REQUIRES_CONTINUATION and decoding can be resumed. Input: pass the latest
+   * token back unchanged when creating the next interaction to continue
+   * decoding.
+   * @type string | undefined
+   */
+  continuation_token?: string
+  /**
+   * @description Input only. Whether the interaction will be streamed.
+   * @type boolean | undefined
+   */
+  stream?: boolean
+  /**
+   * @description Input only. Whether to store the response and request for later retrieval.
+   * @type boolean | undefined
+   */
+  store?: boolean
+  /**
+   * @description Input only. Whether to run the model interaction in the background.
+   * @type boolean | undefined
+   */
+  background?: boolean
+}
+
+export const modelOption = {
+  'gemma-4-26b-a4b-it': 'gemma-4-26b-a4b-it',
+  'gemma-4-31b-it': 'gemma-4-31b-it',
+  'gemini-flash-latest': 'gemini-flash-latest',
+  'gemini-flash-lite-latest': 'gemini-flash-lite-latest',
+  'gemini-pro-latest': 'gemini-pro-latest',
+  'gemini-2.5-flash': 'gemini-2.5-flash',
+  'gemini-2.5-pro': 'gemini-2.5-pro',
+  'gemini-2.5-flash-lite': 'gemini-2.5-flash-lite',
+  'gemini-3.5-flash-lite': 'gemini-3.5-flash-lite',
+  'gemini-2.5-flash-image': 'gemini-2.5-flash-image',
+  'gemini-3-flash-preview': 'gemini-3-flash-preview',
+  'gemini-3.1-pro-preview': 'gemini-3.1-pro-preview',
+  'gemini-3.1-pro-preview-customtools': 'gemini-3.1-pro-preview-customtools',
+  'gemini-3.1-flash-lite': 'gemini-3.1-flash-lite',
+  'gemini-3.1-flash-lite-image': 'gemini-3.1-flash-lite-image',
+  'gemini-3-pro-image': 'gemini-3-pro-image',
+  'nano-banana-pro-preview': 'nano-banana-pro-preview',
+  'gemini-3.1-flash-image': 'gemini-3.1-flash-image',
+  'gemini-nano-banana-2.1': 'gemini-nano-banana-2.1',
+  'gemini-3.1-flash-tts-preview': 'gemini-3.1-flash-tts-preview',
+  'gemini-3.5-flash': 'gemini-3.5-flash',
+  'gemini-3.6-flash': 'gemini-3.6-flash',
+  'gemini-3.7-flash': 'gemini-3.7-flash',
+  'gemini-3.8-flash': 'gemini-3.8-flash',
+  'gemini-4-argon': 'gemini-4-argon',
+  'gemini-4-carbon': 'gemini-4-carbon',
+  'gemini-4-hydrogen': 'gemini-4-hydrogen',
+  'gemini-4-neon': 'gemini-4-neon',
+  'gemini-3.8-flash-tts': 'gemini-3.8-flash-tts',
+  'gemini-3.8-flash-lite-tts': 'gemini-3.8-flash-lite-tts',
+  'gemini-3.5-transcribe': 'gemini-3.5-transcribe',
+  'lyria-3-clip-preview': 'lyria-3-clip-preview',
+  'lyria-3-pro-preview': 'lyria-3-pro-preview',
+  'gemini-robotics-er-1.6-preview': 'gemini-robotics-er-1.6-preview',
+  'gemini-robotics-er-2-preview': 'gemini-robotics-er-2-preview',
+  'lyria-3.5': 'lyria-3.5',
+  'gemini-omni-1.2-flash': 'gemini-omni-1.2-flash',
+  'gemini-omni-1.1-flash': 'gemini-omni-1.1-flash',
+  'gemini-omni-flash-preview': 'gemini-omni-flash-preview',
+} as const
+
+export type ModelOptionKey = (typeof modelOption)[keyof typeof modelOption]
+
+/**
+ * @description The token count for a single response modality.
+ * @type object
+ */
+export type ModalityTokens = {
+  /**
+   * @description The modality associated with the token count.
+   * @type string | undefined
+   */
+  modality?: ResponseModalityKey
+  /**
+   * @description Number of tokens for the modality.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  tokens?: number
+}
+
+export const groundingToolCountTypeEnum = {
+  google_search: 'google_search',
+  google_maps: 'google_maps',
+} as const
+
+export type GroundingToolCountTypeEnumKey =
+  (typeof groundingToolCountTypeEnum)[keyof typeof groundingToolCountTypeEnum]
+
+/**
+ * @description The number of grounding tool counts.
+ * @type object
+ */
+export type GroundingToolCount = {
+  /**
+   * @description The grounding tool type associated with the count.
+   * @type string | undefined
+   */
+  type?: GroundingToolCountTypeEnumKey
+  /**
+   * @description The number of grounding tool counts.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  count?: number
+}
+
+/**
+ * @description Statistics on the interaction request's token usage.
+ * @type object
+ */
+export type Usage = {
+  /**
+   * @description Number of tokens in the prompt (context).
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  total_input_tokens?: number
+  /**
+   * @description Number of input tokens used in the first turn of this interaction.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  initial_input_tokens?: number
+  /**
+   * @description A breakdown of input token usage by modality.
+   * @type array | undefined
+   */
+  input_tokens_by_modality?: ModalityTokens[]
+  /**
+   * @description Number of tokens in the cached part of the prompt (the cached content).
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  total_cached_tokens?: number
+  /**
+   * @description A breakdown of cached token usage by modality.
+   * @type array | undefined
+   */
+  cached_tokens_by_modality?: ModalityTokens[]
+  /**
+   * @description Total number of tokens across all the generated responses.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  total_output_tokens?: number
+  /**
+   * @description A breakdown of output token usage by modality.
+   * @type array | undefined
+   */
+  output_tokens_by_modality?: ModalityTokens[]
+  /**
+   * @description Number of tokens present in tool-use prompt(s).
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  total_tool_use_tokens?: number
+  /**
+   * @description A breakdown of tool-use token usage by modality.
+   * @type array | undefined
+   */
+  tool_use_tokens_by_modality?: ModalityTokens[]
+  /**
+   * @description Number of tokens of thoughts for thinking models.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  total_thought_tokens?: number
+  /**
+   * @description Total token count for the interaction request (prompt + responses + other
+   * internal tokens).
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  total_tokens?: number
+  /**
+   * @description Grounding tool count.
+   * @type array | undefined
+   */
+  grounding_tool_count?: GroundingToolCount[]
+}
+
+/**
+ * @description Error message from an interaction.
+ * @type object
+ */
+export type Error = {
+  /**
+   * @description A URI that identifies the error type.
+   * @type string | undefined
+   */
+  code?: string
+  /**
+   * @description A human-readable error message.
+   * @type string | undefined
+   */
+  message?: string
+}
+
+export const agentOption = {
+  'deep-research-preview-04-2026': 'deep-research-preview-04-2026',
+  'deep-research-max-preview-04-2026': 'deep-research-max-preview-04-2026',
+  'antigravity-preview-05-2026': 'antigravity-preview-05-2026',
+  'antigravity-preview-09-2026': 'antigravity-preview-09-2026',
+} as const
+
+export type AgentOptionKey = (typeof agentOption)[keyof typeof agentOption]
+
+/**
+ * @description Configuration for the Antigravity agent runtime.
+ * Provides server-side control over the agent's execution environment
+ * and tool configuration.
+ * @type object
+ */
+export type AntigravityAgentConfig = {
+  type: 'antigravity'
+  /**
+   * @description The model to use for agent reasoning.
+   * @type string | undefined
+   */
+  model?: string
+  /**
+   * @description Max total tokens for the agent run.
+   *
+   * Format: `int64`
+   * @type string | undefined
+   */
+  max_total_tokens?: string
+}
+
+export const deepResearchAgentConfigVisualizationEnum = {
+  off: 'off',
+  auto: 'auto',
+} as const
+
+export type DeepResearchAgentConfigVisualizationEnumKey =
+  (typeof deepResearchAgentConfigVisualizationEnum)[keyof typeof deepResearchAgentConfigVisualizationEnum]
+
+/**
+ * @description Configuration for the Deep Research agent.
+ * @type object
+ */
+export type DeepResearchAgentConfig = {
+  type: 'deep-research'
+  /**
+   * @description Whether to include thought summaries in the response.
+   * @type string | undefined
+   */
+  thinking_summaries?: ThinkingSummariesKey
+  /**
+   * @description Whether to include visualizations in the response.
+   * @type string | undefined
+   */
+  visualization?: DeepResearchAgentConfigVisualizationEnumKey
+  /**
+   * @description Enables human-in-the-loop planning for the Deep Research agent. If set to
+   * true, the Deep Research agent will provide a research plan in its response.
+   * The agent will then proceed only if the user confirms the plan in the next
+   * turn.
+   * @type boolean | undefined
+   */
+  collaborative_planning?: boolean
+}
+
+/**
+ * @description Configuration for dynamic agents.
+ * @type object
+ */
+export type DynamicAgentConfig = {
+  type: 'dynamic'
+  [key: string]: unknown
+}
+
+export const outputGeminiOmni11FlashStatusEnum = {
+  in_progress: 'in_progress',
+  requires_action: 'requires_action',
+  completed: 'completed',
+  failed: 'failed',
+  cancelled: 'cancelled',
+  incomplete: 'incomplete',
+  budget_exceeded: 'budget_exceeded',
+  requires_continuation: 'requires_continuation',
+} as const
+
+export type OutputGeminiOmni11FlashStatusEnumKey =
+  (typeof outputGeminiOmni11FlashStatusEnum)[keyof typeof outputGeminiOmni11FlashStatusEnum]
+
+/**
+ * @description The Interaction resource.
+ * @example {"created":"2025-12-04T15:01:45Z","id":"v1_ChdXS0l4YWZXTk9xbk0xZThQczhEcmlROBIXV0tJeGFmV05PcW5NMWU4UHM4RHJpUTg","model":"gemini-3.8-flash","object":"interaction","status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":"Hello! I'm doing well, functioning as expected. Thank you for asking! How are you doing today?"}]}],"updated":"2025-12-04T15:01:45Z","usage":{"input_tokens_by_modality":[{"modality":"text","tokens":7}],"total_cached_tokens":0,"total_input_tokens":7,"total_output_tokens":23,"total_thought_tokens":49,"total_tokens":79,"total_tool_use_tokens":0}}
+ * @type object
+ */
+export type OutputGeminiOmni11Flash = {
+  /**
+   * @description Required. Output only. A unique identifier for the interaction completion.
+   * @default ''
+   * @type string
+   */
+  readonly id: string
+  /**
+   * @description Required. Output only. The status of the interaction.
+   * @type string
+   */
+  readonly status: OutputGeminiOmni11FlashStatusEnumKey
+  /**
+   * @description Required. Output only. The time at which the response was created in ISO 8601 format
+   * (YYYY-MM-DDThh:mm:ssZ).
+   * @type string
+   */
+  readonly created: string
+  /**
+   * @description Required. Output only. The time at which the response was last updated in ISO 8601 format
+   * (YYYY-MM-DDThh:mm:ssZ).
+   * @type string
+   */
+  readonly updated: string
+  /**
+   * @description Required. Output only. The steps that make up the interaction, when included in the response.
+   * @type array
+   */
+  readonly steps: Step[]
+  /**
+   * @description The name of the `Model` used for generating the interaction.
+   * @type string | undefined
+   */
+  model?: ModelOptionKey
+  /**
+   * @description Input only. Configuration parameters for the model interaction.
+   * @type object | undefined
+   */
+  generation_config?: GenerationConfig
+  /**
+   * @description System instruction for the interaction.
+   * @type string | undefined
+   */
+  system_instruction?: string
+  /**
+   * @description A list of tool declarations the model may call during interaction.
+   * @type array | undefined
+   */
+  tools?: Tool[]
+  /**
+   * @description The input for the interaction.
+   */
+  input?: InteractionsInput
+  /**
+   * @description Output only. Statistics on the interaction request's token usage.
+   * @type object | undefined
+   */
+  readonly usage?: Usage
+  /**
+   * @description The requested modalities of the response (TEXT, IMAGE, AUDIO).
+   * @deprecated
+   * @type array | undefined
+   */
+  response_modalities?: ResponseModalityKey[]
+  /**
+   * @description Enforces that the generated response is a JSON object that complies with
+   * the JSON schema specified in this field.
+   */
+  response_format?: ResponseFormat | ResponseFormat[]
+  /**
+   * @description The mime type of the response. This is required if response_format is set.
+   * @deprecated
+   * @type string | undefined
+   */
+  response_mime_type?: string
+  /**
+   * @description The ID of the previous interaction, if any.
+   * @type string | undefined
+   */
+  previous_interaction_id?: string
+  /**
+   * @description The environment configuration for the interaction. Can be an object
+   * specifying remote environment sources or a string referencing an existing
+   * environment ID.
+   */
+  environment?: EnvironmentConfig | string
+  /**
+   * @description Output only. The environment ID for the interaction. Only populated if environment
+   * config is set in the request.
+   * @type string | undefined
+   */
+  readonly environment_id?: string
+  /**
+   * @description The service tier for the interaction.
+   * @type string | undefined
+   */
+  service_tier?: ServiceTierKey
+  /**
+   * @description Optional. Webhook configuration for receiving notifications when the
+   * interaction completes.
+   * @type object | undefined
+   */
+  webhook_config?: WebhookConfig
+  /**
+   * @description Safety settings for the interaction.
+   * @type array | undefined
+   */
+  safety_settings?: SafetySetting[]
+  /**
+   * @description The labels with user-defined metadata for the request.
+   *
+   * Label keys and values can be no longer than 63 characters
+   * (Unicode codepoints) and can only contain lowercase letters, numeric
+   * characters, underscores, and dashes. International characters are allowed.
+   * Label values are optional. Label keys must start with a letter.
+   * @type object | undefined
+   */
+  labels?: {
+    [key: string]: string
+  }
+  /**
+   * @description Output only. Diagnostic faults / platform errors recorded on the interaction.
+   * @type array | undefined
+   */
+  readonly errors?: Error[]
+  /**
+   * @description Opaque token to resume a long decode. Output: set when status is
+   * REQUIRES_CONTINUATION and decoding can be resumed. Input: pass the latest
+   * token back unchanged when creating the next interaction to continue
+   * decoding.
+   * @type string | undefined
+   */
+  continuation_token?: string
+  /**
+   * @description Input only. Whether the interaction will be streamed.
+   * @type boolean | undefined
+   */
+  stream?: boolean
+  /**
+   * @description Input only. Whether to store the response and request for later retrieval.
+   * @type boolean | undefined
+   */
+  store?: boolean
+  /**
+   * @description Input only. Whether to run the model interaction in the background.
+   * @type boolean | undefined
+   */
+  background?: boolean
+  /**
+   * @description The name of the `Agent` used for generating the interaction.
+   * @type string | undefined
+   */
+  agent?: AgentOptionKey
+  /**
+   * @description Configuration parameters for the agent interaction.
+   */
+  agent_config?:
+    | AntigravityAgentConfig
+    | DeepResearchAgentConfig
+    | DynamicAgentConfig
+  /**
+   * @description Max total tokens for the agent run.
+   *
+   * Format: `int64`
+   * @type string | undefined
+   */
+  max_total_tokens?: string
+}
+
+/**
+ * @description Word-level ASR annotation for transcription output.
+ * Carries the word text, optional timing, and optional speaker attribution.
+ * @type object
+ */
+export type WordInfo2F99A5A3 = {
+  type: 'word_info'
+  /**
+   * @description The transcribed word.
+   * @type string | undefined
+   */
+  text?: string
+  /**
+   * @description Start offset in time of the word relative to the start of the audio.
+   * Present when timestamp_granularities contains "word".
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  start_offset?: string
+  /**
+   * @description End offset in time of the word relative to the start of the audio.
+   * Present when timestamp_granularities contains "word".
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  end_offset?: string
+  /**
+   * @description Optional. Speaker label for this word (e.g. "spk_1", "spk_2").
+   * Present when diarization_mode is set in TranscriptionConfig.
+   * @type string | undefined
+   */
+  speaker?: string
+  /**
+   * @description Optional. Represents the
+   * [IETF BCP-47](https://en.wikipedia.org/wiki/IETF_language_tag) language
+   * code of the detected language for this word or segment (e.g. "en", "es").
+   * Populated automatically in `verbatim` transcription mode.
+   * @type string | undefined
+   */
+  language_code?: string
+  /**
+   * @description Start of segment of the response that is attributed to this source.
+   *
+   * Index indicates the start of the segment, measured in bytes.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  start_index?: number
+  /**
+   * @description End of the attributed segment, exclusive.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  end_index?: number
+}
+
+/**
+ * @description Citation information for model-generated content.
+ */
+export type Annotation78D79084 =
+  | FileCitation
+  | PlaceCitation
+  | SpeechAnnotation
+  | UrlCitation
+  | WordInfo2F99A5A3
+
+/**
+ * @description A text content block.
+ * @example {"text":{"summary":"Text","value":{"type":"text","text":"Hello, how are you?"}}}
+ * @type object
+ */
+export type TextContent083D23C1 = {
+  /**
+   * @description Required. The text content.
+   * @type string
+   */
+  text: string
+  type: 'text'
+  /**
+   * @description Citation information for model-generated content.
+   * @type array | undefined
+   */
+  annotations?: Annotation78D79084[]
+}
+
+/**
+ * @description The content of the response.
+ */
+export type Content483Ccaba =
+  | AudioContent
+  | DocumentContent
+  | ImageContent
+  | TextContent083D23C1
+  | VideoContent
+
+/**
+ * @description Code execution result step.
+ * @example {"code_execution_result":{"summary":"CodeExecutionResultStep","value":{"type":"code_execution_result","call_id":"code_call_71021","result":"55\n"}}}
+ * @type object
+ */
+export type CodeExecutionResultStep001Df75F = {
+  /**
+   * @description The output of the code execution.
+   */
+  result: Content483Ccaba[] | string
+  /**
+   * @description Required. ID to match the ID from the function call block.
+   * @type string
+   */
+  call_id: string
+  type: 'code_execution_result'
+  /**
+   * @description Whether the code execution resulted in an error.
+   * @type boolean | undefined
+   */
+  is_error?: boolean
+  /**
+   * @description A signature hash for backend validation.
+   * @type string | undefined
+   */
+  signature?: string
+}
+
+/**
+ * @description Result of a function tool call.
+ * @example {"function_result":{"summary":"FunctionResultStep","value":{"name":"get_weather","type":"function_result","call_id":"call_98231","result":[{"type":"text","text":"{\"weather\":\"sunny\"}"}]}}}
+ * @type object
+ */
+export type FunctionResultStep46Ec09A2 = {
+  /**
+   * @description Required. The result of the tool call.
+   */
+  result:
+    | (
+        | AudioContent
+        | DocumentContent
+        | Function
+        | ImageContent
+        | TextContent083D23C1
+        | VideoContent
+      )[]
+    | object
+    | string
+  /**
+   * @description Required. ID to match the ID from the function call block.
+   * @type string
+   */
+  call_id: string
+  type: 'function_result'
+  /**
+   * @description The name of the tool that was called.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description Whether the tool call resulted in an error.
+   * @type boolean | undefined
+   */
+  is_error?: boolean
+}
+
+/**
+ * @description MCPServer tool result step.
+ * @example {"mcp_server_tool_result":{"summary":"McpServerToolResultStep","value":{"name":"calculate_tax","type":"mcp_server_tool_result","call_id":"mcp_call_29012","result":{"tax_due":32400},"server_name":"financial_mcp_server"}}}
+ * @type object
+ */
+export type McpServerToolResultStep524Eb617 = {
+  /**
+   * @description Required. The output from the MCP server call. Can be simple text or rich content.
+   */
+  result:
+    | (
+        | AudioContent
+        | DocumentContent
+        | Function
+        | ImageContent
+        | TextContent083D23C1
+        | VideoContent
+      )[]
+    | object
+    | string
+  /**
+   * @description Required. ID to match the ID from the function call block.
+   * @type string
+   */
+  call_id: string
+  type: 'mcp_server_tool_result'
+  /**
+   * @description Name of the tool which is called for this specific tool call.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description The name of the used MCP server.
+   * @type string | undefined
+   */
+  server_name?: string
+}
+
+/**
+ * @description Output generated by the model.
+ * @example {"model_output":{"summary":"ModelOutputStep","value":{"type":"model_output","content":[{"type":"text","text":"The capital of France is Paris."}]}}}
+ * @type object
+ */
+export type ModelOutputStepB279C01F = {
+  type: 'model_output'
+  content?: Content483Ccaba[]
+}
+
+/**
+ * @description A step representing mid-conversation developer instructions.
+ * @example {"system_input":{"summary":"SystemInputStep","value":{"type":"system_input","content":[{"type":"text","text":"Respond in French."}]}}}
+ * @type object
+ */
+export type SystemInputStep6Aaa92Ea = {
+  type: 'system_input'
+  /**
+   * @description The content of the system input step.
+   * @type array | undefined
+   */
+  content?: Content483Ccaba[]
+  /**
+   * @description Optional. Tools dynamically added at this point in the conversation.
+   * @type array | undefined
+   */
+  added_tools?: Tool[]
+  /**
+   * @description Optional. Tools dynamically removed at this point in the conversation.
+   * @type array | undefined
+   */
+  removed_tools?: Tool[]
+}
+
+/**
+ * @description A thought step.
+ * @example {"thought":{"summary":"ThoughtStep","value":{"type":"thought","signature":"thought_sig_abcd1234","summary":[{"type":"text","text":"The model is searching Google for the capital of France."}]}}}
+ * @type object
+ */
+export type ThoughtStepF355Abec = {
+  type: 'thought'
+  /**
+   * @description A signature hash for backend validation.
+   * @type string | undefined
+   */
+  signature?: string
+  /**
+   * @description A summary of the thought.
+   * @type array | undefined
+   */
+  summary?: Content483Ccaba[]
+}
+
+/**
+ * @description Input provided by the user.
+ * @example {"user_input":{"summary":"UserInputStep","value":{"type":"user_input","content":[{"type":"text","text":"What is the capital of France?"}]}}}
+ * @type object
+ */
+export type UserInputStep75Bae3D0 = {
+  type: 'user_input'
+  content?: Content483Ccaba[]
+}
+
+/**
+ * @description A step in the interaction.
+ */
+export type StepEdf359F1 =
+  | CodeExecutionCallStep
+  | CodeExecutionResultStep001Df75F
+  | FileSearchCallStep
+  | FileSearchResultStep
+  | FunctionCallStep
+  | FunctionResultStep46Ec09A2
+  | GoogleMapsCallStep
+  | GoogleMapsResultStep
+  | GoogleSearchCallStep
+  | GoogleSearchResultStep
+  | McpServerToolCallStep
+  | McpServerToolResultStep524Eb617
+  | ModelOutputStepB279C01F
+  | ProcessingCallStep
+  | ProcessingResultStep
+  | SystemInputStep6Aaa92Ea
+  | ThoughtStepF355Abec
+  | ToolSearchCallStep
+  | ToolSearchResultStep
+  | UrlContextCallStep
+  | UrlContextResultStep
+  | UserInputStep75Bae3D0
+
+export const modelOption9B5Cc711 = {
+  'gemma-4-26b-a4b-it': 'gemma-4-26b-a4b-it',
+  'gemma-4-31b-it': 'gemma-4-31b-it',
+  'gemini-flash-latest': 'gemini-flash-latest',
+  'gemini-flash-lite-latest': 'gemini-flash-lite-latest',
+  'gemini-pro-latest': 'gemini-pro-latest',
+  'gemini-2.5-flash': 'gemini-2.5-flash',
+  'gemini-2.5-pro': 'gemini-2.5-pro',
+  'gemini-2.5-flash-lite': 'gemini-2.5-flash-lite',
+  'gemini-3.5-flash-lite': 'gemini-3.5-flash-lite',
+  'gemini-2.5-flash-image': 'gemini-2.5-flash-image',
+  'gemini-3-flash-preview': 'gemini-3-flash-preview',
+  'gemini-3.1-pro-preview': 'gemini-3.1-pro-preview',
+  'gemini-3.1-pro-preview-customtools': 'gemini-3.1-pro-preview-customtools',
+  'gemini-3.1-flash-lite': 'gemini-3.1-flash-lite',
+  'gemini-3.1-flash-lite-image': 'gemini-3.1-flash-lite-image',
+  'gemini-3-pro-image': 'gemini-3-pro-image',
+  'nano-banana-pro-preview': 'nano-banana-pro-preview',
+  'gemini-3.1-flash-image': 'gemini-3.1-flash-image',
+  'gemini-nano-banana-2.1': 'gemini-nano-banana-2.1',
+  'gemini-nano-banana-3': 'gemini-nano-banana-3',
+  'gemini-3.1-flash-tts-preview': 'gemini-3.1-flash-tts-preview',
+  'gemini-3.5-flash': 'gemini-3.5-flash',
+  'gemini-3.6-flash': 'gemini-3.6-flash',
+  'gemini-3.7-flash': 'gemini-3.7-flash',
+  'gemini-3.8-flash': 'gemini-3.8-flash',
+  'gemini-4-argon': 'gemini-4-argon',
+  'gemini-4-carbon': 'gemini-4-carbon',
+  'gemini-4-hydrogen': 'gemini-4-hydrogen',
+  'gemini-4-neon': 'gemini-4-neon',
+  'gemini-3.8-flash-tts': 'gemini-3.8-flash-tts',
+  'gemini-3.8-flash-lite-tts': 'gemini-3.8-flash-lite-tts',
+  'gemini-3.5-transcribe': 'gemini-3.5-transcribe',
+  'gemini-transcribe-1': 'gemini-transcribe-1',
+  'lyria-3-clip-preview': 'lyria-3-clip-preview',
+  'lyria-3-pro-preview': 'lyria-3-pro-preview',
+  'gemini-robotics-er-1.6-preview': 'gemini-robotics-er-1.6-preview',
+  'gemini-robotics-er-2-preview': 'gemini-robotics-er-2-preview',
+  'lyria-3.5': 'lyria-3.5',
+  'gemini-omni-1.2-flash': 'gemini-omni-1.2-flash',
+  'gemini-omni-1.1-flash': 'gemini-omni-1.1-flash',
+  'gemini-omni-flash-preview': 'gemini-omni-flash-preview',
+} as const
+
+export type ModelOption9B5Cc711Key =
+  (typeof modelOption9B5Cc711)[keyof typeof modelOption9B5Cc711]
+
+/**
+ * @description The input for the interaction.
+ */
+export type InteractionsInput29E081E8 =
+  | Content483Ccaba
+  | StepEdf359F1[]
+  | Content483Ccaba[]
+  | string
+
+export const videoResponseFormat88884E00DeliveryEnum = {
+  inline: 'inline',
+  uri: 'uri',
+} as const
+
+export type VideoResponseFormat88884E00DeliveryEnumKey =
+  (typeof videoResponseFormat88884E00DeliveryEnum)[keyof typeof videoResponseFormat88884E00DeliveryEnum]
+
+export const videoResponseFormat88884E00AspectRatioEnum = {
+  '16:9': '16:9',
+  '9:16': '9:16',
+} as const
+
+export type VideoResponseFormat88884E00AspectRatioEnumKey =
+  (typeof videoResponseFormat88884E00AspectRatioEnum)[keyof typeof videoResponseFormat88884E00AspectRatioEnum]
+
+export const videoResponseFormat88884E00DurationEnum = {
+  '3s': '3s',
+  '4s': '4s',
+  '5s': '5s',
+  '6s': '6s',
+  '7s': '7s',
+  '8s': '8s',
+  '9s': '9s',
+  '10s': '10s',
+  '11s': '11s',
+  '12s': '12s',
+  '13s': '13s',
+  '14s': '14s',
+  '15s': '15s',
+} as const
+
+export type VideoResponseFormat88884E00DurationEnumKey =
+  (typeof videoResponseFormat88884E00DurationEnum)[keyof typeof videoResponseFormat88884E00DurationEnum]
+
+export const videoResponseFormat88884E00ResolutionEnum = {
+  '360p': '360p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type VideoResponseFormat88884E00ResolutionEnumKey =
+  (typeof videoResponseFormat88884E00ResolutionEnum)[keyof typeof videoResponseFormat88884E00ResolutionEnum]
+
+/**
+ * @description Configuration for video output format.
+ * @example {"video_response_format":{"summary":"Video Output","value":{"type":"video","aspect_ratio":"16:9","delivery":"inline"}}}
+ * @type object
+ */
+export type VideoResponseFormat88884E00 = {
+  type: 'video'
+  /**
+   * @description The delivery mode for the video output.
+   * @type string | undefined
+   */
+  delivery?: VideoResponseFormat88884E00DeliveryEnumKey
+  /**
+   * @description The aspect ratio for the video output.
+   * @type string | undefined
+   */
+  aspect_ratio?: VideoResponseFormat88884E00AspectRatioEnumKey
+  /**
+   * @description The duration for the video output, in whole seconds. gemini-omni-1.2-flash generates 3s to 15s (https://aistudio.google.com/docs/models/gemini-omni-flash.md, Output video).
+   * @type string | undefined
+   */
+  duration?: VideoResponseFormat88884E00DurationEnumKey
+  /**
+   * @description The video output resolution. Defaults to 720p.
+   * @type string | undefined
+   */
+  resolution?: VideoResponseFormat88884E00ResolutionEnumKey
+}
+
+export type ResponseFormat3687Ae43 =
+  | AudioResponseFormat
+  | ImageResponseFormat
+  | TextResponseFormat
+  | VideoResponseFormat88884E00
+  | {
+      [key: string]: unknown
+    }
+
+export const outputGeminiOmni12FlashStatusEnum = {
+  in_progress: 'in_progress',
+  requires_action: 'requires_action',
+  completed: 'completed',
+  failed: 'failed',
+  cancelled: 'cancelled',
+  incomplete: 'incomplete',
+  budget_exceeded: 'budget_exceeded',
+  requires_continuation: 'requires_continuation',
+} as const
+
+export type OutputGeminiOmni12FlashStatusEnumKey =
+  (typeof outputGeminiOmni12FlashStatusEnum)[keyof typeof outputGeminiOmni12FlashStatusEnum]
+
+/**
+ * @description The Interaction resource.
+ * @example {"created":"2025-12-04T15:01:45Z","id":"v1_ChdXS0l4YWZXTk9xbk0xZThQczhEcmlROBIXV0tJeGFmV05PcW5NMWU4UHM4RHJpUTg","model":"gemini-3.8-flash","object":"interaction","status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":"Hello! I'm doing well, functioning as expected. Thank you for asking! How are you doing today?"}]}],"updated":"2025-12-04T15:01:45Z","usage":{"input_tokens_by_modality":[{"modality":"text","tokens":7}],"total_cached_tokens":0,"total_input_tokens":7,"total_output_tokens":23,"total_thought_tokens":49,"total_tokens":79,"total_tool_use_tokens":0}}
+ * @type object
+ */
+export type OutputGeminiOmni12Flash = {
+  /**
+   * @description Required. Output only. A unique identifier for the interaction completion.
+   * @default ''
+   * @type string
+   */
+  readonly id: string
+  /**
+   * @description Required. Output only. The status of the interaction.
+   * @type string
+   */
+  readonly status: OutputGeminiOmni12FlashStatusEnumKey
+  /**
+   * @description Required. Output only. The time at which the response was created in ISO 8601 format
+   * (YYYY-MM-DDThh:mm:ssZ).
+   * @type string
+   */
+  readonly created: string
+  /**
+   * @description Required. Output only. The time at which the response was last updated in ISO 8601 format
+   * (YYYY-MM-DDThh:mm:ssZ).
+   * @type string
+   */
+  readonly updated: string
+  /**
+   * @description Required. Output only. The steps that make up the interaction, when included in the response.
+   * @type array
+   */
+  readonly steps: StepEdf359F1[]
+  /**
+   * @description The name of the `Model` used for generating the interaction.
+   * @type string | undefined
+   */
+  model?: ModelOption9B5Cc711Key
+  /**
+   * @description Input only. Configuration parameters for the model interaction.
+   * @type object | undefined
+   */
+  generation_config?: GenerationConfig
+  /**
+   * @description Input only. Request-level prefix caching controls for this turn. When omitted, the
+   * project or platform default applies. Not stored or inherited across
+   * `previous_interaction_id` turns.
+   */
+  cache_control?: RequestCacheControl | 'off'
+  /**
+   * @description System instruction for the interaction.
+   * @type string | undefined
+   */
+  system_instruction?: string
+  /**
+   * @description A list of tool declarations the model may call during interaction.
+   * @type array | undefined
+   */
+  tools?: Tool[]
+  /**
+   * @description The input for the interaction.
+   */
+  input?: InteractionsInput29E081E8
+  /**
+   * @description Output only. Statistics on the interaction request's token usage.
+   * @type object | undefined
+   */
+  readonly usage?: Usage
+  /**
+   * @description The requested modalities of the response (TEXT, IMAGE, AUDIO).
+   * @deprecated
+   * @type array | undefined
+   */
+  response_modalities?: ResponseModalityKey[]
+  /**
+   * @description Enforces that the generated response is a JSON object that complies with
+   * the JSON schema specified in this field.
+   */
+  response_format?: ResponseFormat3687Ae43 | ResponseFormat3687Ae43[]
+  /**
+   * @description The mime type of the response. This is required if response_format is set.
+   * @deprecated
+   * @type string | undefined
+   */
+  response_mime_type?: string
+  /**
+   * @description The ID of the previous interaction, if any.
+   * @type string | undefined
+   */
+  previous_interaction_id?: string
+  /**
+   * @description The environment configuration for the interaction. Can be an object
+   * specifying remote environment sources or a string referencing an existing
+   * environment ID.
+   */
+  environment?: EnvironmentConfig | string
+  /**
+   * @description Output only. The environment ID for the interaction. Only populated if environment
+   * config is set in the request.
+   * @type string | undefined
+   */
+  readonly environment_id?: string
+  /**
+   * @description The service tier for the interaction.
+   * @type string | undefined
+   */
+  service_tier?: ServiceTierKey
+  /**
+   * @description Optional. Webhook configuration for receiving notifications when the
+   * interaction completes.
+   * @type object | undefined
+   */
+  webhook_config?: WebhookConfig
+  /**
+   * @description Safety settings for the interaction.
+   * @type array | undefined
+   */
+  safety_settings?: SafetySetting[]
+  /**
+   * @description The labels with user-defined metadata for the request.
+   *
+   * Label keys and values can be no longer than 63 characters
+   * (Unicode codepoints) and can only contain lowercase letters, numeric
+   * characters, underscores, and dashes. International characters are allowed.
+   * Label values are optional. Label keys must start with a letter.
+   * @type object | undefined
+   */
+  labels?: {
+    [key: string]: string
+  }
+  /**
+   * @description Output only. Diagnostic faults / platform errors recorded on the interaction.
+   * @type array | undefined
+   */
+  readonly errors?: Error[]
+  /**
+   * @description Opaque token to resume a long decode. Output: set when status is
+   * REQUIRES_CONTINUATION and decoding can be resumed. Input: pass the latest
+   * token back unchanged when creating the next interaction to continue
+   * decoding.
+   * @type string | undefined
+   */
+  continuation_token?: string
+  /**
+   * @description Input only. Whether the interaction will be streamed.
+   * @type boolean | undefined
+   */
+  stream?: boolean
+  /**
+   * @description Input only. Whether to store the response and request for later retrieval.
+   * @type boolean | undefined
+   */
+  store?: boolean
+  /**
+   * @description Input only. Whether to run the model interaction in the background.
+   * @type boolean | undefined
+   */
+  background?: boolean
+  /**
+   * @description The name of the `Agent` used for generating the interaction.
+   * @type string | undefined
+   */
+  agent?: AgentOptionKey
+  /**
+   * @description Configuration parameters for the agent interaction.
+   */
+  agent_config?:
+    | AntigravityAgentConfig
+    | DeepResearchAgentConfig
+    | DynamicAgentConfig
+  /**
+   * @description Max total tokens for the agent run.
+   *
+   * Format: `int64`
+   * @type string | undefined
+   */
+  max_total_tokens?: string
+}
+
+/**
+ * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+ * @type object
+ */
+export type AudioMetadata = {
+  /**
+   * @description Optional. The end offset of the audio, relative to the start of the audio stream.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  endOffset?: string
+  /**
+   * @description Optional. The start offset of the audio, relative to the start of the audio stream.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
+}
+
+export const audioResponseFormatB6D27B25MimeTypeEnum = {
   MIME_TYPE_UNSPECIFIED: 'MIME_TYPE_UNSPECIFIED',
   AUDIO_MP3: 'AUDIO_MP3',
   AUDIO_OGG_OPUS: 'AUDIO_OGG_OPUS',
@@ -22,26 +4377,28 @@ export const audioResponseFormatMimeTypeEnum = {
   AUDIO_MULAW: 'AUDIO_MULAW',
 } as const
 
-export type AudioResponseFormatMimeTypeEnumKey =
-  (typeof audioResponseFormatMimeTypeEnum)[keyof typeof audioResponseFormatMimeTypeEnum]
+export type AudioResponseFormatB6D27B25MimeTypeEnumKey =
+  (typeof audioResponseFormatB6D27B25MimeTypeEnum)[keyof typeof audioResponseFormatB6D27B25MimeTypeEnum]
+
+export const audioResponseFormatB6D27B25DeliveryEnum = {
+  DELIVERY_UNSPECIFIED: 'DELIVERY_UNSPECIFIED',
+  INLINE: 'INLINE',
+  URI: 'URI',
+} as const
+
+export type AudioResponseFormatB6D27B25DeliveryEnumKey =
+  (typeof audioResponseFormatB6D27B25DeliveryEnum)[keyof typeof audioResponseFormatB6D27B25DeliveryEnum]
 
 /**
  * @description Configuration for audio output format.
  * @type object
  */
-export type AudioResponseFormat = {
+export type AudioResponseFormatB6D27B25 = {
   /**
-   * @description Optional. Sample rate in Hz.
-   *
-   * Format: `int32`
-   * @type integer | undefined
-   */
-  sampleRate?: number
-  /**
-   * @description Optional. The delivery mode for the audio output.
+   * @description Optional. The MIME type of the audio output.
    * @type string | undefined
    */
-  delivery?: AudioResponseFormatDeliveryEnumKey
+  mimeType?: AudioResponseFormatB6D27B25MimeTypeEnumKey
   /**
    * @description Optional. Bit rate in bits per second (bps). Only applicable for compressed formats (MP3, Opus).
    *
@@ -50,22 +4407,31 @@ export type AudioResponseFormat = {
    */
   bitRate?: number
   /**
-   * @description Optional. The MIME type of the audio output.
+   * @description Optional. The delivery mode for the audio output.
    * @type string | undefined
    */
-  mimeType?: AudioResponseFormatMimeTypeEnumKey
+  delivery?: AudioResponseFormatB6D27B25DeliveryEnumKey
+  /**
+   * @description Optional. Sample rate in Hz.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  sampleRate?: number
 }
 
 /**
  * @description Information about a single recognized word.
  * @type object
  */
-export type WordInfo = {
+export type WordInfoE66Cfc71 = {
   /**
-   * @description Required. Transcript of the word.
+   * @description Optional. Start offset in time of the word relative to the start of the audio.
+   *
+   * Format: `google-duration`
    * @type string | undefined
    */
-  word?: string
+  startOffset?: string
   /**
    * @description Optional. End offset in time of the word relative to the start of the audio.
    *
@@ -74,12 +4440,10 @@ export type WordInfo = {
    */
   endOffset?: string
   /**
-   * @description Optional. Start offset in time of the word relative to the start of the audio.
-   *
-   * Format: `google-duration`
+   * @description Required. Transcript of the word.
    * @type string | undefined
    */
-  startOffset?: string
+  word?: string
 }
 
 /**
@@ -88,27 +4452,26 @@ export type WordInfo = {
  */
 export type AudioTranscription = {
   /**
-   * @description Optional. A label identifying the speaker of this audio segment (e.g. "spk_1", "spk_2"). Present when diarization is set.
+   * @description Optional. Detailed word-level transcriptions and timing details. Present when word_timestamp is set.
+   * @type array | undefined
+   */
+  words?: WordInfoE66Cfc71[]
+  /**
+   * @description Optional. Represents the [IETF BCP-47](https://en.wikipedia.org/wiki/IETF_language_tag) language code of the detected language for this audio segment (e.g. "en", "es"). Populated automatically in `VERBATIM` transcription mode.
    * @type string | undefined
    */
-  speakerLabel?: string
+  languageCode?: string
   /**
    * @description Required. The transcription text of this audio segment.
    * @type string | undefined
    */
   text?: string
   /**
-   * @description Optional. Detailed word-level transcriptions and timing details. Present when word_timestamp is set.
-   * @type array | undefined
+   * @description Optional. A label identifying the speaker of this audio segment (e.g. "spk_1", "spk_2"). Present when diarization is set.
+   * @type string | undefined
    */
-  words?: WordInfo[]
+  speakerLabel?: string
 }
-
-/**
- * @description Indicates the language of the audio should be automatically detected.
- * @type object
- */
-export type LanguageAuto = object
 
 /**
  * @description Provides hints to the model about possible languages present in the audio.
@@ -121,6 +4484,12 @@ export type LanguageHints = {
    */
   languageCodes?: string[]
 }
+
+/**
+ * @description Indicates the language of the audio should be automatically detected.
+ * @type object
+ */
+export type LanguageAuto = object
 
 export const audioTranscriptionConfigModeEnum = {
   MODE_UNSPECIFIED: 'MODE_UNSPECIFIED',
@@ -137,40 +4506,20 @@ export type AudioTranscriptionConfigModeEnumKey =
  */
 export type AudioTranscriptionConfig = {
   /**
-   * @description Optional. BCP-47 language codes providing hints about the languages present in the audio. If omitted or empty, defaults to automatic language detection.
-   * @type array | undefined
-   */
-  languageCodes?: string[]
-  /**
-   * @description Optional. The source text to be edited or rewritten via voice instructions. When provided in `SMART` mode, the model evaluates the audio input against this text and emits the complete replacement text in the candidate response rather than appending to it.
+   * @description Optional. Configures transcription mode. Supported values: `VERBATIM`, `SMART`. If unspecified, defaults to `VERBATIM` transcription. In `SMART` mode, the model performs disfluency removal (eliminating filler words, repetitions, and false starts), light grammatical cleanup, automatic formatting (paragraphs, bullet points, numbered lists), and minor user edits (inline self-corrections). Timestamps and diarization are incompatible with mode `SMART`.
    * @type string | undefined
    */
-  sourceText?: string
+  mode?: AudioTranscriptionConfigModeEnumKey
   /**
    * @description Optional. Configures speaker diarization.
    * @type boolean | undefined
    */
   diarization?: boolean
   /**
-   * @description Indicates the language of the audio should be automatically detected.
-   * @type object | undefined
-   */
-  languageAuto?: LanguageAuto
-  /**
-   * @description Optional. Configures transcription mode. Supported values: `VERBATIM`, `SMART`. If unspecified, defaults to `VERBATIM` transcription. In `SMART` mode, the model performs disfluency removal (eliminating filler words, repetitions, and false starts), light grammatical cleanup, automatic formatting (paragraphs, bullet points, numbered lists), and minor user edits (inline self-corrections). Timestamps and diarization are incompatible with mode `SMART`.
-   * @type string | undefined
-   */
-  mode?: AudioTranscriptionConfigModeEnumKey
-  /**
-   * @description Optional. Configures word-level timestamp generation.
-   * @type boolean | undefined
-   */
-  wordTimestamp?: boolean
-  /**
-   * @description Optional. A list of phrases used for speech adaptation, which biases the ASR model to improve recognition of these specific terms.
+   * @description Optional. BCP-47 language codes providing hints about the languages present in the audio. If omitted or empty, defaults to automatic language detection.
    * @type array | undefined
    */
-  adaptationPhrases?: string[]
+  languageCodes?: string[]
   /**
    * @description Provides hints to the model about possible languages present in the audio.
    * @type object | undefined
@@ -181,6 +4530,26 @@ export type AudioTranscriptionConfig = {
    * @type array | undefined
    */
   customVocabulary?: string[]
+  /**
+   * @description Indicates the language of the audio should be automatically detected.
+   * @type object | undefined
+   */
+  languageAuto?: LanguageAuto
+  /**
+   * @description Optional. Configures word-level timestamp generation.
+   * @type boolean | undefined
+   */
+  wordTimestamp?: boolean
+  /**
+   * @description Optional. The source text to be edited or rewritten via voice instructions. When provided in `SMART` mode, the model evaluates the audio input against this text and emits the complete replacement text in the candidate response rather than appending to it.
+   * @type string | undefined
+   */
+  sourceText?: string
+  /**
+   * @description Optional. A list of phrases used for speech adaptation, which biases the ASR model to improve recognition of these specific terms.
+   * @type array | undefined
+   */
+  adaptationPhrases?: string[]
 }
 
 /**
@@ -189,15 +4558,15 @@ export type AudioTranscriptionConfig = {
  */
 export type Blob = {
   /**
-   * @description The IANA standard MIME type of the source data. Examples of supported types: - Images: image/png, image/jpeg, image/jpg, image/webp, image/heic, image/heif, image/gif, image/avif - Audio: audio/*, video/audio/s16le, video/audio/wav - Video: video/* - Text: text/plain, text/html, text/css, text/javascript, text/x-typescript, text/csv, text/markdown, text/x-python, text/xml, text/rtf, video/text/timestamp - Applications: application/x-javascript, application/x-typescript, application/x-python-code, application/json, application/x-ipynb+json, application/rtf, application/pdf For additional context, see [Supported file formats](https://aistudio.google.com/docs/file-input-methods#supported-content-types).
-   * @type string | undefined
-   */
-  mimeType?: string
-  /**
    * @description Raw bytes for media formats.
    * @type string | undefined
    */
   data?: string
+  /**
+   * @description The IANA standard MIME type of the source data. Examples of supported types: - Images: image/png, image/jpeg, image/jpg, image/webp, image/heic, image/heif, image/gif, image/avif - Audio: audio/*, video/audio/s16le, video/audio/wav - Video: video/* - Text: text/plain, text/html, text/css, text/javascript, text/x-typescript, text/csv, text/markdown, text/x-python, text/xml, text/rtf, video/text/timestamp - Applications: application/x-javascript, application/x-typescript, application/x-python-code, application/json, application/x-ipynb+json, application/rtf, application/pdf For additional context, see [Supported file formats](https://aistudio.google.com/docs/file-input-methods#supported-content-types).
+   * @type string | undefined
+   */
+  mimeType?: string
   /**
    * @description Optional. Specifies the name used to refer to this blob to the model (e.g. "my_blob.png"). Used as the blob reference identifier when `verbalization_mode` is set to `REFERENCE_ONLY`.
    * @type string | undefined
@@ -209,7 +4578,7 @@ export type Blob = {
  * @description Tool that executes code generated by the model, and automatically returns the result to the model. See also `ExecutableCode` and `CodeExecutionResult` which are only generated when using this tool.
  * @type object
  */
-export type CodeExecution = object
+export type CodeExecution0863A58C = object
 
 export const codeExecutionResultOutcomeEnum = {
   OUTCOME_UNSPECIFIED: 'OUTCOME_UNSPECIFIED',
@@ -227,33 +4596,23 @@ export type CodeExecutionResultOutcomeEnumKey =
  */
 export type CodeExecutionResult = {
   /**
-   * @description Required. Outcome of the code execution.
+   * @description Optional. The identifier of the `ExecutableCode` part this result is for. Only populated if the corresponding `ExecutableCode` has an id.
    * @type string | undefined
    */
-  outcome?: CodeExecutionResultOutcomeEnumKey
+  id?: string
   /**
    * @description Optional. Contains stdout when code execution is successful, stderr or other description otherwise.
    * @type string | undefined
    */
   output?: string
   /**
-   * @description Optional. The identifier of the `ExecutableCode` part this result is for. Only populated if the corresponding `ExecutableCode` has an id.
+   * @description Required. Outcome of the code execution.
    * @type string | undefined
    */
-  id?: string
+  outcome?: CodeExecutionResultOutcomeEnumKey
 }
 
-export const computerUseEnvironmentEnum = {
-  ENVIRONMENT_UNSPECIFIED: 'ENVIRONMENT_UNSPECIFIED',
-  ENVIRONMENT_BROWSER: 'ENVIRONMENT_BROWSER',
-  ENVIRONMENT_MOBILE: 'ENVIRONMENT_MOBILE',
-  ENVIRONMENT_DESKTOP: 'ENVIRONMENT_DESKTOP',
-} as const
-
-export type ComputerUseEnvironmentEnumKey =
-  (typeof computerUseEnvironmentEnum)[keyof typeof computerUseEnvironmentEnum]
-
-export const computerUseDisabledSafetyPoliciesEnum = {
+export const computerUse84C809EbDisabledSafetyPoliciesEnum = {
   SAFETY_POLICY_UNSPECIFIED: 'SAFETY_POLICY_UNSPECIFIED',
   FINANCIAL_TRANSACTIONS: 'FINANCIAL_TRANSACTIONS',
   SENSITIVE_DATA_MODIFICATION: 'SENSITIVE_DATA_MODIFICATION',
@@ -264,34 +4623,193 @@ export const computerUseDisabledSafetyPoliciesEnum = {
   LEGAL_TERMS_AND_AGREEMENTS: 'LEGAL_TERMS_AND_AGREEMENTS',
 } as const
 
-export type ComputerUseDisabledSafetyPoliciesEnumKey =
-  (typeof computerUseDisabledSafetyPoliciesEnum)[keyof typeof computerUseDisabledSafetyPoliciesEnum]
+export type ComputerUse84C809EbDisabledSafetyPoliciesEnumKey =
+  (typeof computerUse84C809EbDisabledSafetyPoliciesEnum)[keyof typeof computerUse84C809EbDisabledSafetyPoliciesEnum]
+
+export const computerUse84C809EbEnvironmentEnum = {
+  ENVIRONMENT_UNSPECIFIED: 'ENVIRONMENT_UNSPECIFIED',
+  ENVIRONMENT_BROWSER: 'ENVIRONMENT_BROWSER',
+  ENVIRONMENT_MOBILE: 'ENVIRONMENT_MOBILE',
+  ENVIRONMENT_DESKTOP: 'ENVIRONMENT_DESKTOP',
+} as const
+
+export type ComputerUse84C809EbEnvironmentEnumKey =
+  (typeof computerUse84C809EbEnvironmentEnum)[keyof typeof computerUse84C809EbEnvironmentEnum]
 
 /**
  * @description Computer Use tool type.
  * @type object
  */
-export type ComputerUse = {
+export type ComputerUse84C809Eb = {
   /**
-   * @description Required. The environment being operated.
-   * @type string | undefined
-   */
-  environment?: ComputerUseEnvironmentEnumKey
-  /**
-   * @description Optional. By default, predefined functions are included in the final model call. Some of them can be explicitly excluded from being automatically included. This can serve two purposes: 1. Using a more restricted / different action space. 2. Improving the definitions / instructions of predefined functions.
+   * @description Optional. Disabled safety policies for computer use.
    * @type array | undefined
    */
-  excludedPredefinedFunctions?: string[]
+  disabledSafetyPolicies?: ComputerUse84C809EbDisabledSafetyPoliciesEnumKey[]
   /**
    * @description Optional. Whether enable the prompt injection detection check on computer-use request.
    * @type boolean | undefined
    */
   enablePromptInjectionDetection?: boolean
   /**
-   * @description Optional. Disabled safety policies for computer use.
+   * @description Optional. By default, predefined functions are included in the final model call. Some of them can be explicitly excluded from being automatically included. This can serve two purposes: 1. Using a more restricted / different action space. 2. Improving the definitions / instructions of predefined functions.
    * @type array | undefined
    */
-  disabledSafetyPolicies?: ComputerUseDisabledSafetyPoliciesEnumKey[]
+  excludedPredefinedFunctions?: string[]
+  /**
+   * @description Required. The environment being operated.
+   * @type string | undefined
+   */
+  environment?: ComputerUse84C809EbEnvironmentEnumKey
+}
+
+export const spreadsheetMetadataContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  DATA: 'DATA',
+  FORMULAS: 'FORMULAS',
+  VISUAL: 'VISUAL',
+} as const
+
+export type SpreadsheetMetadataContentLayersEnumKey =
+  (typeof spreadsheetMetadataContentLayersEnum)[keyof typeof spreadsheetMetadataContentLayersEnum]
+
+/**
+ * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+ * @type object
+ */
+export type SpreadsheetMetadata = {
+  /**
+   * @description Optional. Content layers to return. If empty, defaults to [DATA, FORMULAS] when SpreadsheetMetadata is set.
+   * @type array | undefined
+   */
+  contentLayers?: SpreadsheetMetadataContentLayersEnumKey[]
+  /**
+   * @description Optional. The 1-indexed index of the sheet to extract, in workbook order. If not set, all sheets are extracted.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  sheetIndex?: number
+  /**
+   * @description Optional. The range of cells to extract, in A1 notation (e.g. "A1:D10"). If not set, the full occupied area of the sheet is used.
+   * @type string | undefined
+   */
+  visibleCells?: string
+}
+
+export const videoMetadataContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  FRAMES: 'FRAMES',
+  AUDIO: 'AUDIO',
+  TRANSCRIPT: 'TRANSCRIPT',
+} as const
+
+export type VideoMetadataContentLayersEnumKey =
+  (typeof videoMetadataContentLayersEnum)[keyof typeof videoMetadataContentLayersEnum]
+
+/**
+ * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
+ * @type object
+ */
+export type VideoMetadata = {
+  /**
+   * @description Optional. Content layers to return. If empty, defaults to [FRAMES, AUDIO].
+   * @type array | undefined
+   */
+  contentLayers?: VideoMetadataContentLayersEnumKey[]
+  /**
+   * @description Optional. The frame rate of the video sent to the model. If not specified, the default value will be 1.0. The fps range is (0.0, 24.0].
+   *
+   * Format: `double`
+   * @type number | undefined
+   */
+  fps?: number
+  /**
+   * @description Optional. The start offset of the video.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
+  /**
+   * @description Optional. The end offset of the video.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  endOffset?: string
+}
+
+export const toolCallToolTypeEnum = {
+  TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
+  GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
+  GOOGLE_SEARCH_IMAGE: 'GOOGLE_SEARCH_IMAGE',
+  URL_CONTEXT: 'URL_CONTEXT',
+  GOOGLE_MAPS: 'GOOGLE_MAPS',
+  FILE_SEARCH: 'FILE_SEARCH',
+  MEDIA_PROCESSING: 'MEDIA_PROCESSING',
+} as const
+
+export type ToolCallToolTypeEnumKey =
+  (typeof toolCallToolTypeEnum)[keyof typeof toolCallToolTypeEnum]
+
+/**
+ * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
+ * @type object
+ */
+export type ToolCall = {
+  /**
+   * @description Optional. Unique identifier of the tool call. The server returns the tool response with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+  /**
+   * @description Optional. The name of the tool that was called.
+   * @type string | undefined
+   */
+  toolName?: string
+  /**
+   * @description Required. The type of tool that was called.
+   * @type string | undefined
+   */
+  toolType?: ToolCallToolTypeEnumKey
+  /**
+   * @description Optional. The tool call arguments. Example: {"arg1" : "value1", "arg2" : "value2" , ...}
+   * @type object | undefined
+   */
+  args?: {
+    [key: string]: unknown
+  }
+}
+
+export const executableCodeLanguageEnum = {
+  LANGUAGE_UNSPECIFIED: 'LANGUAGE_UNSPECIFIED',
+  PYTHON: 'PYTHON',
+} as const
+
+export type ExecutableCodeLanguageEnumKey =
+  (typeof executableCodeLanguageEnum)[keyof typeof executableCodeLanguageEnum]
+
+/**
+ * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
+ * @type object
+ */
+export type ExecutableCode = {
+  /**
+   * @description Optional. Unique identifier of the `ExecutableCode` part. The server returns the `CodeExecutionResult` with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+  /**
+   * @description Required. The code to be executed.
+   * @type string | undefined
+   */
+  code?: string
+  /**
+   * @description Required. Programming language of the `code`.
+   * @type string | undefined
+   */
+  language?: ExecutableCodeLanguageEnumKey
 }
 
 /**
@@ -299,6 +4817,11 @@ export type ComputerUse = {
  * @type object
  */
 export type FunctionResponseBlob = {
+  /**
+   * @description Raw bytes for media formats.
+   * @type string | undefined
+   */
+  data?: string
   /**
    * @description The IANA standard MIME type of the source data. Examples: - image/png - image/jpeg If an unsupported MIME type is provided, an error will be returned. For a complete list of supported types, see [Supported file formats](https://aistudio.google.com/docs/file-input-methods#supported-content-types).
    * @type string | undefined
@@ -309,11 +4832,64 @@ export type FunctionResponseBlob = {
    * @type string | undefined
    */
   displayName?: string
+}
+
+export const V1MainMediaResolutionLevelEnum = {
+  MEDIA_RESOLUTION_UNSPECIFIED: 'MEDIA_RESOLUTION_UNSPECIFIED',
+  MEDIA_RESOLUTION_LOW: 'MEDIA_RESOLUTION_LOW',
+  MEDIA_RESOLUTION_MEDIUM: 'MEDIA_RESOLUTION_MEDIUM',
+  MEDIA_RESOLUTION_HIGH: 'MEDIA_RESOLUTION_HIGH',
+  MEDIA_RESOLUTION_ULTRA_HIGH: 'MEDIA_RESOLUTION_ULTRA_HIGH',
+} as const
+
+export type V1MainMediaResolutionLevelEnumKey =
+  (typeof V1MainMediaResolutionLevelEnum)[keyof typeof V1MainMediaResolutionLevelEnum]
+
+/**
+ * @description Media resolution for tokenization.
+ * @type object
+ */
+export type V1MainMediaResolution = {
   /**
-   * @description Raw bytes for media formats.
+   * @description The tokenization quality used for given media.
    * @type string | undefined
    */
-  data?: string
+  level?: V1MainMediaResolutionLevelEnumKey
+}
+
+export const documentMetadataContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  PAGE_IMAGE: 'PAGE_IMAGE',
+  PAGE_TEXT: 'PAGE_TEXT',
+} as const
+
+export type DocumentMetadataContentLayersEnumKey =
+  (typeof documentMetadataContentLayersEnum)[keyof typeof documentMetadataContentLayersEnum]
+
+/**
+ * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+ * @type object
+ */
+export type DocumentMetadata = {
+  /**
+   * @description Optional. 1-indexed inclusive end page.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  endPage?: number
+  /**
+   * @description Optional. 1-indexed inclusive start page.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  startPage?: number
+  /**
+   * @description Optional. Content layers to return. If empty, defaults to [PAGE_IMAGE] when DocumentMetadata is set. When DocumentMetadata is not set, default document processing is used (for example, page images for PDFs).
+   * @type array | undefined
+   */
+  contentLayers?: DocumentMetadataContentLayersEnumKey[]
 }
 
 /**
@@ -327,15 +4903,15 @@ export type FunctionResponseFileData = {
    */
   fileUri?: string
   /**
-   * @description Optional. Display name of the file. Used to provide a label or filename to distinguish file data, and to reference the file from `FunctionResponse.response` (for example, via `{"$ref": "DISPLAY_NAME"}`).
-   * @type string | undefined
-   */
-  displayName?: string
-  /**
    * @description The IANA standard MIME type of the source data. If an unsupported MIME type is provided, an error will be returned. For a complete list of supported types, see [Multimodal function responses](https://aistudio.google.com/docs/function-calling#multimodal) and [Supported file formats](https://aistudio.google.com/docs/file-input-methods#supported-content-types).
    * @type string | undefined
    */
   mimeType?: string
+  /**
+   * @description Optional. Display name of the file. Used to provide a label or filename to distinguish file data, and to reference the file from `FunctionResponse.response` (for example, via `{"$ref": "DISPLAY_NAME"}`).
+   * @type string | undefined
+   */
+  displayName?: string
 }
 
 export const functionResponsePartMediaProcessingEnum = {
@@ -353,15 +4929,40 @@ export type FunctionResponsePartMediaProcessingEnumKey =
  */
 export type FunctionResponsePart = {
   /**
-   * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
-   * @type string | undefined
+   * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+   * @type object | undefined
    */
-  mediaProcessing?: FunctionResponsePartMediaProcessingEnumKey
+  audioMetadata?: AudioMetadata
   /**
    * @description Raw media bytes for function response. Text should not be sent as raw bytes, use the 'FunctionResponse.response' field.
    * @type object | undefined
    */
   inlineData?: FunctionResponseBlob
+  /**
+   * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+   * @type string | undefined
+   */
+  mediaProcessing?: FunctionResponsePartMediaProcessingEnumKey
+  /**
+   * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
+   * @type object | undefined
+   */
+  videoMetadata?: VideoMetadata
+  /**
+   * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+   * @type object | undefined
+   */
+  spreadsheetMetadata?: SpreadsheetMetadata
+  /**
+   * @description Media resolution for tokenization.
+   * @type object | undefined
+   */
+  mediaResolution?: V1MainMediaResolution
+  /**
+   * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+   * @type object | undefined
+   */
+  documentMetadata?: DocumentMetadata
   /**
    * @description URI based data for function response.
    * @type object | undefined
@@ -390,6 +4991,16 @@ export type FunctionResponse = {
    */
   willContinue?: boolean
   /**
+   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description Optional. The identifier of the function call this response is for. Populated by the client to match the corresponding function call `id`.
+   * @type string | undefined
+   */
+  id?: string
+  /**
    * @description Required. The function response in JSON object format. Callers can use any keys of their choice that fit the function's syntax to return the function output, e.g. "output", "result", etc. In particular, if the function call failed to execute, the response can have an "error" key to return error details to the model. Multimedia can be included by using a subobject containing a single "$ref" key whose value is the `inline_data.display_name` or `file_data.display_name` of a `FunctionResponsePart` holding the multimedia. See [Multimodal function responses](https://aistudio.google.com/docs/function-calling#multimodal).
    * @type object | undefined
    */
@@ -406,98 +5017,6 @@ export type FunctionResponse = {
    * @type array | undefined
    */
   parts?: FunctionResponsePart[]
-  /**
-   * @description Optional. The identifier of the function call this response is for. Populated by the client to match the corresponding function call `id`.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
-   * @type string | undefined
-   */
-  name?: string
-}
-
-/**
- * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
- * @type object
- */
-export type VideoMetadata = {
-  /**
-   * @description Optional. The start offset of the video.
-   *
-   * Format: `google-duration`
-   * @type string | undefined
-   */
-  startOffset?: string
-  /**
-   * @description Optional. The end offset of the video.
-   *
-   * Format: `google-duration`
-   * @type string | undefined
-   */
-  endOffset?: string
-  /**
-   * @description Optional. The frame rate of the video sent to the model. If not specified, the default value will be 1.0. The fps range is (0.0, 24.0].
-   *
-   * Format: `double`
-   * @type number | undefined
-   */
-  fps?: number
-}
-
-/**
- * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
- * @type object
- */
-export type FunctionCall = {
-  /**
-   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
-   * @type string | undefined
-   */
-  name?: string
-  /**
-   * @description Optional. The function parameters and values in JSON object format.
-   * @type object | undefined
-   */
-  args?: {
-    [key: string]: unknown
-  }
-  /**
-   * @description Optional. Unique identifier of the function call. If populated, the client to execute the `function_call` and return the response with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-}
-
-export const executableCodeLanguageEnum = {
-  LANGUAGE_UNSPECIFIED: 'LANGUAGE_UNSPECIFIED',
-  PYTHON: 'PYTHON',
-} as const
-
-export type ExecutableCodeLanguageEnumKey =
-  (typeof executableCodeLanguageEnum)[keyof typeof executableCodeLanguageEnum]
-
-/**
- * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
- * @type object
- */
-export type ExecutableCode = {
-  /**
-   * @description Required. The code to be executed.
-   * @type string | undefined
-   */
-  code?: string
-  /**
-   * @description Optional. Unique identifier of the `ExecutableCode` part. The server returns the `CodeExecutionResult` with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Required. Programming language of the `code`.
-   * @type string | undefined
-   */
-  language?: ExecutableCodeLanguageEnumKey
 }
 
 /**
@@ -506,38 +5025,15 @@ export type ExecutableCode = {
  */
 export type SpeechMetadata = {
   /**
-   * @description Optional. Optional speaker name for multi-speaker synthesis.
-   * @type string | undefined
-   */
-  speaker?: string
-  /**
    * @description Optional. Optional style instruction for the speech synthesis.
    * @type string | undefined
    */
   style?: string
-}
-
-export const V1MainMediaResolutionLevelEnum = {
-  MEDIA_RESOLUTION_UNSPECIFIED: 'MEDIA_RESOLUTION_UNSPECIFIED',
-  MEDIA_RESOLUTION_LOW: 'MEDIA_RESOLUTION_LOW',
-  MEDIA_RESOLUTION_MEDIUM: 'MEDIA_RESOLUTION_MEDIUM',
-  MEDIA_RESOLUTION_HIGH: 'MEDIA_RESOLUTION_HIGH',
-  MEDIA_RESOLUTION_ULTRA_HIGH: 'MEDIA_RESOLUTION_ULTRA_HIGH',
-} as const
-
-export type V1MainMediaResolutionLevelEnumKey =
-  (typeof V1MainMediaResolutionLevelEnum)[keyof typeof V1MainMediaResolutionLevelEnum]
-
-/**
- * @description Media resolution for tokenization.
- * @type object
- */
-export type V1MainMediaResolution = {
   /**
-   * @description The tokenization quality used for given media. for Gemini API support .
+   * @description Optional. Optional speaker name for multi-speaker synthesis.
    * @type string | undefined
    */
-  level?: V1MainMediaResolutionLevelEnumKey
+  speaker?: string
 }
 
 /**
@@ -562,48 +5058,6 @@ export type FileData = {
   displayName?: string
 }
 
-export const toolCallToolTypeEnum = {
-  TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
-  GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
-  GOOGLE_SEARCH_IMAGE: 'GOOGLE_SEARCH_IMAGE',
-  URL_CONTEXT: 'URL_CONTEXT',
-  GOOGLE_MAPS: 'GOOGLE_MAPS',
-  FILE_SEARCH: 'FILE_SEARCH',
-  MEDIA_PROCESSING: 'MEDIA_PROCESSING',
-} as const
-
-export type ToolCallToolTypeEnumKey =
-  (typeof toolCallToolTypeEnum)[keyof typeof toolCallToolTypeEnum]
-
-/**
- * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
- * @type object
- */
-export type ToolCall = {
-  /**
-   * @description Optional. Unique identifier of the tool call. The server returns the tool response with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Optional. The tool call arguments. Example: {"arg1" : "value1", "arg2" : "value2" , ...}
-   * @type object | undefined
-   */
-  args?: {
-    [key: string]: unknown
-  }
-  /**
-   * @description Required. The type of tool that was called.
-   * @type string | undefined
-   */
-  toolType?: ToolCallToolTypeEnumKey
-  /**
-   * @description Optional. The name of the tool that was called.
-   * @type string | undefined
-   */
-  toolName?: string
-}
-
 export const toolResponseToolTypeEnum = {
   TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
   GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
@@ -623,10 +5077,10 @@ export type ToolResponseToolTypeEnumKey =
  */
 export type ToolResponse = {
   /**
-   * @description Optional. The identifier of the tool call this response is for.
+   * @description Required. The type of tool that was called, matching the `tool_type` in the corresponding `ToolCall`.
    * @type string | undefined
    */
-  id?: string
+  toolType?: ToolResponseToolTypeEnumKey
   /**
    * @description Optional. The tool response.
    * @type object | undefined
@@ -635,10 +5089,55 @@ export type ToolResponse = {
     [key: string]: unknown
   }
   /**
-   * @description Required. The type of tool that was called, matching the `tool_type` in the corresponding `ToolCall`.
+   * @description Optional. The identifier of the tool call this response is for.
    * @type string | undefined
    */
-  toolType?: ToolResponseToolTypeEnumKey
+  id?: string
+}
+
+/**
+ * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
+ * @type object
+ */
+export type FunctionCall = {
+  /**
+   * @description Optional. The function parameters and values in JSON object format.
+   * @type object | undefined
+   */
+  args?: {
+    [key: string]: unknown
+  }
+  /**
+   * @description Optional. Unique identifier of the function call. If populated, the client to execute the `function_call` and return the response with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+  /**
+   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
+   * @type string | undefined
+   */
+  name?: string
+}
+
+export const imageMetadata88809EcfReferenceTypeEnum = {
+  REFERENCE_TYPE_UNSPECIFIED: 'REFERENCE_TYPE_UNSPECIFIED',
+  BASE_IMAGE: 'BASE_IMAGE',
+  MASK: 'MASK',
+} as const
+
+export type ImageMetadata88809EcfReferenceTypeEnumKey =
+  (typeof imageMetadata88809EcfReferenceTypeEnum)[keyof typeof imageMetadata88809EcfReferenceTypeEnum]
+
+/**
+ * @description Metadata describing how the model uses an input image.
+ * @type object
+ */
+export type ImageMetadata88809Ecf = {
+  /**
+   * @description Optional. How the model uses this image.
+   * @type string | undefined
+   */
+  referenceType?: ImageMetadata88809EcfReferenceTypeEnumKey
 }
 
 export const partMediaProcessingEnum = {
@@ -656,70 +5155,65 @@ export type PartMediaProcessingEnumKey =
  */
 export type Part = {
   /**
-   * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
+   * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
    * @type object | undefined
    */
-  functionResponse?: FunctionResponse
-  /**
-   * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
-   * @type object | undefined
-   */
-  videoMetadata?: VideoMetadata
-  /**
-   * @description Optional. Indicates if the part is thought from the model.
-   * @type boolean | undefined
-   */
-  thought?: boolean
+  spreadsheetMetadata?: SpreadsheetMetadata
   /**
    * @description Raw media bytes. Text should not be sent as raw bytes, use the 'text' field.
    * @type object | undefined
    */
   inlineData?: Blob
   /**
-   * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
+   * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
    * @type object | undefined
    */
-  functionCall?: FunctionCall
+  videoMetadata?: VideoMetadata
   /**
-   * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
-   * @type string | undefined
+   * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
+   * @type object | undefined
    */
-  mediaProcessing?: PartMediaProcessingEnumKey
+  toolCall?: ToolCall
   /**
    * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
    * @type object | undefined
    */
   executableCode?: ExecutableCode
   /**
-   * @description Speech metadata for `text` parts.
-   * @type object | undefined
-   */
-  speechMetadata?: SpeechMetadata
-  /**
-   * @description Inline text.
+   * @description Optional. An opaque signature for the thought so it can be reused in subsequent requests.
    * @type string | undefined
    */
-  text?: string
+  thoughtSignature?: string
+  /**
+   * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
+   * @type object | undefined
+   */
+  functionResponse?: FunctionResponse
+  /**
+   * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+   * @type string | undefined
+   */
+  mediaProcessing?: PartMediaProcessingEnumKey
   /**
    * @description Media resolution for tokenization.
    * @type object | undefined
    */
   mediaResolution?: V1MainMediaResolution
   /**
+   * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
+   * @type object | undefined
+   */
+  audioTranscription?: AudioTranscription
+  /**
+   * @description Speech metadata for `text` parts.
+   * @type object | undefined
+   */
+  speechMetadata?: SpeechMetadata
+  /**
    * @description URI based data.
    * @type object | undefined
    */
   fileData?: FileData
-  /**
-   * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
-   * @type object | undefined
-   */
-  codeExecutionResult?: CodeExecutionResult
-  /**
-   * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
-   * @type object | undefined
-   */
-  toolCall?: ToolCall
   /**
    * @description Custom metadata associated with the Part. Agents using genai.Part as content representation may need to keep track of the additional information. For example it can be name of a file/source from which the Part originates or a way to multiplex multiple Part streams.
    * @type object | undefined
@@ -728,37 +5222,62 @@ export type Part = {
     [key: string]: unknown
   }
   /**
-   * @description Optional. An opaque signature for the thought so it can be reused in subsequent requests.
-   * @type string | undefined
+   * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+   * @type object | undefined
    */
-  thoughtSignature?: string
+  documentMetadata?: DocumentMetadata
+  /**
+   * @description Optional. Indicates if the part is thought from the model.
+   * @type boolean | undefined
+   */
+  thought?: boolean
   /**
    * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
    * @type object | undefined
    */
   toolResponse?: ToolResponse
   /**
-   * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
+   * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
    * @type object | undefined
    */
-  audioTranscription?: AudioTranscription
+  codeExecutionResult?: CodeExecutionResult
+  /**
+   * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+   * @type object | undefined
+   */
+  audioMetadata?: AudioMetadata
+  /**
+   * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
+   * @type object | undefined
+   */
+  functionCall?: FunctionCall
+  /**
+   * @description Inline text.
+   * @type string | undefined
+   */
+  text?: string
+  /**
+   * @description Metadata describing how the model uses an input image.
+   * @type object | undefined
+   */
+  imageMetadata?: ImageMetadata88809Ecf
 }
 
 /**
  * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
  * @type object
  */
-export type Content = {
-  /**
-   * @description Ordered `Parts` that constitute a single message. Parts may have different MIME types.
-   * @type array | undefined
-   */
-  parts?: Part[]
+export type Content105E3D1C = {
   /**
    * @description Optional. The producer of the content. Must be either 'user' or 'model'. Useful to set for multi-turn conversations, otherwise can be left blank or unset.
    * @type string | undefined
    */
   role?: string
+  /**
+   * @description Ordered `Parts` that constitute a single message. Parts may have different MIME types.
+   * @type array | undefined
+   */
+  parts?: Part[]
 }
 
 export const dynamicRetrievalConfigModeEnum = {
@@ -792,7 +5311,7 @@ export type DynamicRetrievalConfig = {
  * @description The FileSearch tool that retrieves knowledge from Semantic Retrieval corpora. Files are imported to Semantic Retrieval corpora using the ImportFile API.
  * @type object
  */
-export type FileSearch = {
+export type FileSearchA4Ae531B = {
   /**
    * @description Required. The names of the file_search_stores to retrieve from. Example: `fileSearchStores/my-file-search-store-123`
    * @type array | undefined
@@ -829,15 +5348,15 @@ export type FunctionCallingConfigModeEnumKey =
  */
 export type FunctionCallingConfig = {
   /**
-   * @description Optional. A set of function names that, when provided, limits the functions the model will call. This should only be set when the Mode is ANY or VALIDATED. Function names should match [FunctionDeclaration.name]. When set, model will predict a function call from only allowed function names.
-   * @type array | undefined
-   */
-  allowedFunctionNames?: string[]
-  /**
    * @description Optional. Specifies the mode in which function calling should execute. If unspecified, the default value will be set to AUTO.
    * @type string | undefined
    */
   mode?: FunctionCallingConfigModeEnumKey
+  /**
+   * @description Optional. A set of function names that, when provided, limits the functions the model will call. This should only be set when the Mode is ANY or VALIDATED. Function names should match [FunctionDeclaration.name]. When set, model will predict a function call from only allowed function names.
+   * @type array | undefined
+   */
+  allowedFunctionNames?: string[]
 }
 
 export const schemaTypeEnum = {
@@ -860,34 +5379,19 @@ export type SchemaTypeEnumKey =
  */
 export type Schema = {
   /**
+   * @description Optional. Properties of Type.OBJECT.
+   * @type object | undefined
+   */
+  properties?: {
+    [key: string]: Schema
+  }
+  /**
    * @description Optional. Maximum length of the Type.STRING
    *
    * Format: `int64`
    * @type string | undefined
    */
   maxLength?: string
-  /**
-   * @description Optional. Pattern of the Type.STRING to restrict a string to a regular expression.
-   * @type string | undefined
-   */
-  pattern?: string
-  /**
-   * @description Optional. The value should be validated against any (one or more) of the subschemas in the list.
-   * @type array | undefined
-   */
-  anyOf?: Schema[]
-  /**
-   * @description Required. Data type.
-   * @type string | undefined
-   */
-  type?: SchemaTypeEnumKey
-  /**
-   * @description Optional. Maximum number of the elements for Type.ARRAY.
-   *
-   * Format: `int64`
-   * @type string | undefined
-   */
-  maxItems?: string
   /**
    * @description Optional. Minimum number of the elements for Type.ARRAY.
    *
@@ -896,17 +5400,10 @@ export type Schema = {
    */
   minItems?: string
   /**
-   * @description Optional. SCHEMA FIELDS FOR TYPE STRING Minimum length of the Type.STRING
-   *
-   * Format: `int64`
+   * @description Optional. Pattern of the Type.STRING to restrict a string to a regular expression.
    * @type string | undefined
    */
-  minLength?: string
-  /**
-   * @description Optional. The title of the schema.
-   * @type string | undefined
-   */
-  title?: string
+  pattern?: string
   /**
    * @description Optional. SCHEMA FIELDS FOR TYPE INTEGER and NUMBER Minimum value of the Type.INTEGER and Type.NUMBER
    *
@@ -915,21 +5412,6 @@ export type Schema = {
    */
   minimum?: number
   /**
-   * @description The `Schema` object allows the definition of input and output data types. These types can be objects, but also primitives and arrays. Represents a select subset of an [OpenAPI 3.0 schema object](https://spec.openapis.org/oas/v3.0.3#schema).
-   * @type object | undefined
-   */
-  items?: Schema
-  /**
-   * @description Optional. Default value of the field. Per JSON Schema, this field is intended for documentation generators and doesn't affect validation. Thus it's included here and ignored so that developers who send schemas with a `default` field don't get unknown-field errors.
-   * @type unknown | undefined
-   */
-  default?: unknown
-  /**
-   * @description Optional. A brief description of the parameter. This could contain examples of use. Parameter description may be formatted as Markdown.
-   * @type string | undefined
-   */
-  description?: string
-  /**
    * @description Optional. Maximum number of the properties for Type.OBJECT.
    *
    * Format: `int64`
@@ -937,32 +5419,47 @@ export type Schema = {
    */
   maxProperties?: string
   /**
+   * @description Optional. Indicates if the value may be null.
+   * @type boolean | undefined
+   */
+  nullable?: boolean
+  /**
    * @description Optional. Example of the object. Will only populated when the object is the root.
    * @type unknown | undefined
    */
   example?: unknown
   /**
-   * @description Optional. Minimum number of the properties for Type.OBJECT.
-   *
-   * Format: `int64`
-   * @type string | undefined
+   * @description The `Schema` object allows the definition of input and output data types. These types can be objects, but also primitives and arrays. Represents a select subset of an [OpenAPI 3.0 schema object](https://spec.openapis.org/oas/v3.0.3#schema).
+   * @type object | undefined
    */
-  minProperties?: string
-  /**
-   * @description Optional. The order of the properties. Not a standard field in open api spec. Used to determine the order of the properties in the response.
-   * @type array | undefined
-   */
-  propertyOrdering?: string[]
+  items?: Schema
   /**
    * @description Optional. The format of the data. Any value is allowed, but most do not trigger any special functionality.
    * @type string | undefined
    */
   format?: string
   /**
-   * @description Optional. Required properties of Type.OBJECT.
+   * @description Optional. A brief description of the parameter. This could contain examples of use. Parameter description may be formatted as Markdown.
+   * @type string | undefined
+   */
+  description?: string
+  /**
+   * @description Optional. The order of the properties. Not a standard field in open api spec. Used to determine the order of the properties in the response.
    * @type array | undefined
    */
-  required?: string[]
+  propertyOrdering?: string[]
+  /**
+   * @description Optional. Maximum number of the elements for Type.ARRAY.
+   *
+   * Format: `int64`
+   * @type string | undefined
+   */
+  maxItems?: string
+  /**
+   * @description Optional. Possible values of the element of Type.STRING with enum format. For example we can define an Enum Direction as : {type:STRING, format:enum, enum:["EAST", NORTH", "SOUTH", "WEST"]}
+   * @type array | undefined
+   */
+  enum?: string[]
   /**
    * @description Optional. Maximum value of the Type.INTEGER and Type.NUMBER
    *
@@ -971,22 +5468,44 @@ export type Schema = {
    */
   maximum?: number
   /**
-   * @description Optional. Properties of Type.OBJECT.
-   * @type object | undefined
+   * @description Required. Data type.
+   * @type string | undefined
    */
-  properties?: {
-    [key: string]: Schema
-  }
+  type?: SchemaTypeEnumKey
   /**
-   * @description Optional. Possible values of the element of Type.STRING with enum format. For example we can define an Enum Direction as : {type:STRING, format:enum, enum:["EAST", NORTH", "SOUTH", "WEST"]}
+   * @description Optional. The title of the schema.
+   * @type string | undefined
+   */
+  title?: string
+  /**
+   * @description Optional. The value should be validated against any (one or more) of the subschemas in the list.
    * @type array | undefined
    */
-  enum?: string[]
+  anyOf?: Schema[]
   /**
-   * @description Optional. Indicates if the value may be null.
-   * @type boolean | undefined
+   * @description Optional. Default value of the field. Per JSON Schema, this field is intended for documentation generators and doesn't affect validation. Thus it's included here and ignored so that developers who send schemas with a `default` field don't get unknown-field errors.
+   * @type unknown | undefined
    */
-  nullable?: boolean
+  default?: unknown
+  /**
+   * @description Optional. SCHEMA FIELDS FOR TYPE STRING Minimum length of the Type.STRING
+   *
+   * Format: `int64`
+   * @type string | undefined
+   */
+  minLength?: string
+  /**
+   * @description Optional. Required properties of Type.OBJECT.
+   * @type array | undefined
+   */
+  required?: string[]
+  /**
+   * @description Optional. Minimum number of the properties for Type.OBJECT.
+   *
+   * Format: `int64`
+   * @type string | undefined
+   */
+  minProperties?: string
 }
 
 export const functionDeclarationBehaviorEnum = {
@@ -1009,16 +5528,6 @@ export type FunctionDeclaration = {
    */
   name?: string
   /**
-   * @description Optional. Specifies the function Behavior. Currently only supported by the BidiGenerateContent method.
-   * @type string | undefined
-   */
-  behavior?: FunctionDeclarationBehaviorEnumKey
-  /**
-   * @description Optional. Describes the output from this function in JSON Schema format. The value specified by the schema is the response value of the function. This field is mutually exclusive with `response`.
-   * @type unknown | undefined
-   */
-  responseJsonSchema?: unknown
-  /**
    * @description Required. A brief description of the function.
    * @type string | undefined
    */
@@ -1038,23 +5547,16 @@ export type FunctionDeclaration = {
    * @type object | undefined
    */
   parameters?: Schema
-}
-
-/**
- * @description Config for image generation features.
- * @type object
- */
-export type ImageConfig = {
   /**
-   * @description Optional. Specifies the size of generated images. Supported values are `512`, `1K`, `2K`, `4K`. If not specified, the model will use default value `1K`.
+   * @description Optional. Describes the output from this function in JSON Schema format. The value specified by the schema is the response value of the function. This field is mutually exclusive with `response`.
+   * @type unknown | undefined
+   */
+  responseJsonSchema?: unknown
+  /**
+   * @description Optional. Specifies the function Behavior. Currently only supported by the BidiGenerateContent method.
    * @type string | undefined
    */
-  imageSize?: string
-  /**
-   * @description Optional. The aspect ratio of the image to generate. Supported aspect ratios: `1:1`, `1:4`, `4:1`, `1:8`, `8:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, or `21:9`. If not specified, the model will choose a default aspect ratio based on any reference images provided.
-   * @type string | undefined
-   */
-  aspectRatio?: string
+  behavior?: FunctionDeclarationBehaviorEnumKey
 }
 
 /**
@@ -1075,15 +5577,15 @@ export type PrebuiltVoiceConfig = {
  */
 export type VoiceConfig = {
   /**
-   * @description The configuration for the prebuilt speaker to use.
-   * @type object | undefined
-   */
-  prebuiltVoiceConfig?: PrebuiltVoiceConfig
-  /**
    * @description Optional. The speaker identifier for synthesis. Supported formats: * Speaker name for prebuilt voices (for example, `Orus` or `Kore`). * Voice ID for stored voices (for example, `voice_xxx`). * Voice replication key (for example, `voicekey_xxx`).
    * @type string | undefined
    */
   voice?: string
+  /**
+   * @description The configuration for the prebuilt speaker to use.
+   * @type object | undefined
+   */
+  prebuiltVoiceConfig?: PrebuiltVoiceConfig
 }
 
 /**
@@ -1115,43 +5617,166 @@ export type MultiSpeakerVoiceConfig = {
   speakerVoiceConfigs?: SpeakerVoiceConfig[]
 }
 
+export const speechConfig0Ae9Fac9TextNormalizationEnum = {
+  TEXT_NORMALIZATION_UNSPECIFIED: 'TEXT_NORMALIZATION_UNSPECIFIED',
+  AUTO: 'AUTO',
+  ENABLED: 'ENABLED',
+  DISABLED: 'DISABLED',
+} as const
+
+export type SpeechConfig0Ae9Fac9TextNormalizationEnumKey =
+  (typeof speechConfig0Ae9Fac9TextNormalizationEnum)[keyof typeof speechConfig0Ae9Fac9TextNormalizationEnum]
+
 /**
  * @description Config for speech generation and transcription.
  * @type object
  */
-export type SpeechConfig = {
-  /**
-   * @description The configuration for the multi-speaker setup.
-   * @type object | undefined
-   */
-  multiSpeakerVoiceConfig?: MultiSpeakerVoiceConfig
+export type SpeechConfig0Ae9Fac9 = {
   /**
    * @description Optional. The IETF [BCP-47](https://www.rfc-editor.org/rfc/bcp/bcp47.txt) language code that the user configured the app to use. Used for speech recognition and synthesis. Valid values are: `de-DE`, `en-AU`, `en-GB`, `en-IN`, `en-US`, `es-US`, `fr-FR`, `hi-IN`, `pt-BR`, `ar-XA`, `es-ES`, `fr-CA`, `id-ID`, `it-IT`, `ja-JP`, `tr-TR`, `vi-VN`, `bn-IN`, `gu-IN`, `kn-IN`, `ml-IN`, `mr-IN`, `ta-IN`, `te-IN`, `nl-NL`, `ko-KR`, `cmn-CN`, `pl-PL`, `ru-RU`, and `th-TH`.
    * @type string | undefined
    */
   languageCode?: string
   /**
+   * @description Optional. Controls text normalization before speech synthesis.
+   * @type string | undefined
+   */
+  textNormalization?: SpeechConfig0Ae9Fac9TextNormalizationEnumKey
+  /**
    * @description The configuration for the voice to use.
    * @type object | undefined
    */
   voiceConfig?: VoiceConfig
+  /**
+   * @description The configuration for the multi-speaker setup.
+   * @type object | undefined
+   */
+  multiSpeakerVoiceConfig?: MultiSpeakerVoiceConfig
+}
+
+export const textResponseFormat5Ef5Df58MimeTypeEnum = {
+  MIME_TYPE_UNSPECIFIED: 'MIME_TYPE_UNSPECIFIED',
+  APPLICATION_JSON: 'APPLICATION_JSON',
+  TEXT_PLAIN: 'TEXT_PLAIN',
+} as const
+
+export type TextResponseFormat5Ef5Df58MimeTypeEnumKey =
+  (typeof textResponseFormat5Ef5Df58MimeTypeEnum)[keyof typeof textResponseFormat5Ef5Df58MimeTypeEnum]
+
+/**
+ * @description Configuration for text output format.
+ * @type object
+ */
+export type TextResponseFormat5Ef5Df58 = {
+  /**
+   * @description Optional. The JSON schema that the output should conform to. Only applicable when mime_type is APPLICATION_JSON.
+   * @type unknown | undefined
+   */
+  schema?: unknown
+  /**
+   * @description Optional. The MIME type of the text output.
+   * @type string | undefined
+   */
+  mimeType?: TextResponseFormat5Ef5Df58MimeTypeEnumKey
+}
+
+export const imageResponseFormat5B71Be04AspectRatioEnum = {
+  ASPECT_RATIO_UNSPECIFIED: 'ASPECT_RATIO_UNSPECIFIED',
+  ASPECT_RATIO_ONE_BY_ONE: 'ASPECT_RATIO_ONE_BY_ONE',
+  ASPECT_RATIO_TWO_BY_THREE: 'ASPECT_RATIO_TWO_BY_THREE',
+  ASPECT_RATIO_THREE_BY_TWO: 'ASPECT_RATIO_THREE_BY_TWO',
+  ASPECT_RATIO_THREE_BY_FOUR: 'ASPECT_RATIO_THREE_BY_FOUR',
+  ASPECT_RATIO_FOUR_BY_THREE: 'ASPECT_RATIO_FOUR_BY_THREE',
+  ASPECT_RATIO_FOUR_BY_FIVE: 'ASPECT_RATIO_FOUR_BY_FIVE',
+  ASPECT_RATIO_FIVE_BY_FOUR: 'ASPECT_RATIO_FIVE_BY_FOUR',
+  ASPECT_RATIO_NINE_BY_SIXTEEN: 'ASPECT_RATIO_NINE_BY_SIXTEEN',
+  ASPECT_RATIO_SIXTEEN_BY_NINE: 'ASPECT_RATIO_SIXTEEN_BY_NINE',
+  ASPECT_RATIO_TWENTY_ONE_BY_NINE: 'ASPECT_RATIO_TWENTY_ONE_BY_NINE',
+  ASPECT_RATIO_ONE_BY_EIGHT: 'ASPECT_RATIO_ONE_BY_EIGHT',
+  ASPECT_RATIO_EIGHT_BY_ONE: 'ASPECT_RATIO_EIGHT_BY_ONE',
+  ASPECT_RATIO_ONE_BY_FOUR: 'ASPECT_RATIO_ONE_BY_FOUR',
+  ASPECT_RATIO_FOUR_BY_ONE: 'ASPECT_RATIO_FOUR_BY_ONE',
+} as const
+
+export type ImageResponseFormat5B71Be04AspectRatioEnumKey =
+  (typeof imageResponseFormat5B71Be04AspectRatioEnum)[keyof typeof imageResponseFormat5B71Be04AspectRatioEnum]
+
+export const imageResponseFormat5B71Be04MimeTypeEnum = {
+  MIME_TYPE_UNSPECIFIED: 'MIME_TYPE_UNSPECIFIED',
+  IMAGE_JPEG: 'IMAGE_JPEG',
+  IMAGE_PNG: 'IMAGE_PNG',
+} as const
+
+export type ImageResponseFormat5B71Be04MimeTypeEnumKey =
+  (typeof imageResponseFormat5B71Be04MimeTypeEnum)[keyof typeof imageResponseFormat5B71Be04MimeTypeEnum]
+
+export const imageResponseFormat5B71Be04ImageSizeEnum = {
+  IMAGE_SIZE_UNSPECIFIED: 'IMAGE_SIZE_UNSPECIFIED',
+  IMAGE_SIZE_FIVE_TWELVE: 'IMAGE_SIZE_FIVE_TWELVE',
+  IMAGE_SIZE_ONE_K: 'IMAGE_SIZE_ONE_K',
+  IMAGE_SIZE_TWO_K: 'IMAGE_SIZE_TWO_K',
+  IMAGE_SIZE_FOUR_K: 'IMAGE_SIZE_FOUR_K',
+} as const
+
+export type ImageResponseFormat5B71Be04ImageSizeEnumKey =
+  (typeof imageResponseFormat5B71Be04ImageSizeEnum)[keyof typeof imageResponseFormat5B71Be04ImageSizeEnum]
+
+export const imageResponseFormat5B71Be04DeliveryEnum = {
+  DELIVERY_UNSPECIFIED: 'DELIVERY_UNSPECIFIED',
+  INLINE: 'INLINE',
+  URI: 'URI',
+} as const
+
+export type ImageResponseFormat5B71Be04DeliveryEnumKey =
+  (typeof imageResponseFormat5B71Be04DeliveryEnum)[keyof typeof imageResponseFormat5B71Be04DeliveryEnum]
+
+/**
+ * @description Configuration for image output format.
+ * @type object
+ */
+export type ImageResponseFormat5B71Be04 = {
+  /**
+   * @description Optional. The aspect ratio for the image output.
+   * @type string | undefined
+   */
+  aspectRatio?: ImageResponseFormat5B71Be04AspectRatioEnumKey
+  /**
+   * @description Optional. The MIME type of the image output.
+   * @type string | undefined
+   */
+  mimeType?: ImageResponseFormat5B71Be04MimeTypeEnumKey
+  /**
+   * @description Optional. The size of the image output.
+   * @type string | undefined
+   */
+  imageSize?: ImageResponseFormat5B71Be04ImageSizeEnumKey
+  /**
+   * @description Optional. The delivery mode for the image output.
+   * @type string | undefined
+   */
+  delivery?: ImageResponseFormat5B71Be04DeliveryEnumKey
 }
 
 /**
- * @description Config for translation features.
+ * @description Configuration for the response output format. This is a flat object where each optional sub-field configures a specific output modality.
  * @type object
  */
-export type TranslationConfig = {
+export type ResponseFormatConfig = {
   /**
-   * @description Optional. If true, the model will generate audio when the target language is spoken, essentially it will parrot the input. If false, we will not produce audio for the target language.
-   * @type boolean | undefined
+   * @description Configuration for text output format.
+   * @type object | undefined
    */
-  echoTargetLanguage?: boolean
+  text?: TextResponseFormat5Ef5Df58
   /**
-   * @description Required. The target language for translation. Supported values are BCP-47 language codes (e.g. "en", "es", "fr").
-   * @type string | undefined
+   * @description Configuration for audio output format.
+   * @type object | undefined
    */
-  targetLanguageCode?: string
+  audio?: AudioResponseFormatB6D27B25
+  /**
+   * @description Configuration for image output format.
+   * @type object | undefined
+   */
+  image?: ImageResponseFormat5B71Be04
 }
 
 export const thinkingConfigThinkingLevelEnum = {
@@ -1172,229 +5797,112 @@ export type ThinkingConfigThinkingLevelEnumKey =
  */
 export type ThinkingConfig = {
   /**
-   * @description The number of thoughts tokens that the model should generate.
-   *
-   * Format: `int32`
-   * @type integer | undefined
+   * @description Optional. Controls the maximum depth of the model's internal reasoning process before it produces a response. The default value is model-dependent. Refer to the [Thinking levels guide](https://aistudio.google.com/docs/thinking#thinking-levels) for more details. Recommended for Gemini 3 or later models. Use with earlier models results in an error.
+   * @type string | undefined
    */
-  thinkingBudget?: number
+  thinkingLevel?: ThinkingConfigThinkingLevelEnumKey
   /**
    * @description Indicates whether to include thoughts in the response. If true, thoughts are returned only when available.
    * @type boolean | undefined
    */
   includeThoughts?: boolean
   /**
-   * @description Optional. Controls the maximum depth of the model's internal reasoning process before it produces a response. The default value is model-dependent. Refer to the [Thinking levels guide](https://aistudio.google.com/docs/thinking#thinking-levels) for more details. Recommended for Gemini 3 or later models. Use with earlier models results in an error.
-   * @type string | undefined
+   * @description The number of thoughts tokens that the model should generate.
+   *
+   * Format: `int32`
+   * @type integer | undefined
    */
-  thinkingLevel?: ThinkingConfigThinkingLevelEnumKey
-}
-
-export const textResponseFormatMimeTypeEnum = {
-  MIME_TYPE_UNSPECIFIED: 'MIME_TYPE_UNSPECIFIED',
-  APPLICATION_JSON: 'APPLICATION_JSON',
-  TEXT_PLAIN: 'TEXT_PLAIN',
-} as const
-
-export type TextResponseFormatMimeTypeEnumKey =
-  (typeof textResponseFormatMimeTypeEnum)[keyof typeof textResponseFormatMimeTypeEnum]
-
-/**
- * @description Configuration for text output format.
- * @type object
- */
-export type TextResponseFormat = {
-  /**
-   * @description Optional. The MIME type of the text output.
-   * @type string | undefined
-   */
-  mimeType?: TextResponseFormatMimeTypeEnumKey
-  /**
-   * @description Optional. The JSON schema that the output should conform to. Only applicable when mime_type is APPLICATION_JSON.
-   * @type unknown | undefined
-   */
-  schema?: unknown
-}
-
-export const imageResponseFormatMimeTypeEnum = {
-  MIME_TYPE_UNSPECIFIED: 'MIME_TYPE_UNSPECIFIED',
-  IMAGE_JPEG: 'IMAGE_JPEG',
-} as const
-
-export type ImageResponseFormatMimeTypeEnumKey =
-  (typeof imageResponseFormatMimeTypeEnum)[keyof typeof imageResponseFormatMimeTypeEnum]
-
-export const imageResponseFormatDeliveryEnum = {
-  DELIVERY_UNSPECIFIED: 'DELIVERY_UNSPECIFIED',
-  INLINE: 'INLINE',
-  URI: 'URI',
-} as const
-
-export type ImageResponseFormatDeliveryEnumKey =
-  (typeof imageResponseFormatDeliveryEnum)[keyof typeof imageResponseFormatDeliveryEnum]
-
-export const imageResponseFormatImageSizeEnum = {
-  IMAGE_SIZE_UNSPECIFIED: 'IMAGE_SIZE_UNSPECIFIED',
-  IMAGE_SIZE_FIVE_TWELVE: 'IMAGE_SIZE_FIVE_TWELVE',
-  IMAGE_SIZE_ONE_K: 'IMAGE_SIZE_ONE_K',
-  IMAGE_SIZE_TWO_K: 'IMAGE_SIZE_TWO_K',
-  IMAGE_SIZE_FOUR_K: 'IMAGE_SIZE_FOUR_K',
-} as const
-
-export type ImageResponseFormatImageSizeEnumKey =
-  (typeof imageResponseFormatImageSizeEnum)[keyof typeof imageResponseFormatImageSizeEnum]
-
-export const imageResponseFormatAspectRatioEnum = {
-  ASPECT_RATIO_UNSPECIFIED: 'ASPECT_RATIO_UNSPECIFIED',
-  ASPECT_RATIO_ONE_BY_ONE: 'ASPECT_RATIO_ONE_BY_ONE',
-  ASPECT_RATIO_TWO_BY_THREE: 'ASPECT_RATIO_TWO_BY_THREE',
-  ASPECT_RATIO_THREE_BY_TWO: 'ASPECT_RATIO_THREE_BY_TWO',
-  ASPECT_RATIO_THREE_BY_FOUR: 'ASPECT_RATIO_THREE_BY_FOUR',
-  ASPECT_RATIO_FOUR_BY_THREE: 'ASPECT_RATIO_FOUR_BY_THREE',
-  ASPECT_RATIO_FOUR_BY_FIVE: 'ASPECT_RATIO_FOUR_BY_FIVE',
-  ASPECT_RATIO_FIVE_BY_FOUR: 'ASPECT_RATIO_FIVE_BY_FOUR',
-  ASPECT_RATIO_NINE_BY_SIXTEEN: 'ASPECT_RATIO_NINE_BY_SIXTEEN',
-  ASPECT_RATIO_SIXTEEN_BY_NINE: 'ASPECT_RATIO_SIXTEEN_BY_NINE',
-  ASPECT_RATIO_TWENTY_ONE_BY_NINE: 'ASPECT_RATIO_TWENTY_ONE_BY_NINE',
-  ASPECT_RATIO_ONE_BY_EIGHT: 'ASPECT_RATIO_ONE_BY_EIGHT',
-  ASPECT_RATIO_EIGHT_BY_ONE: 'ASPECT_RATIO_EIGHT_BY_ONE',
-  ASPECT_RATIO_ONE_BY_FOUR: 'ASPECT_RATIO_ONE_BY_FOUR',
-  ASPECT_RATIO_FOUR_BY_ONE: 'ASPECT_RATIO_FOUR_BY_ONE',
-} as const
-
-export type ImageResponseFormatAspectRatioEnumKey =
-  (typeof imageResponseFormatAspectRatioEnum)[keyof typeof imageResponseFormatAspectRatioEnum]
-
-/**
- * @description Configuration for image output format.
- * @type object
- */
-export type ImageResponseFormat = {
-  /**
-   * @description Optional. The MIME type of the image output.
-   * @type string | undefined
-   */
-  mimeType?: ImageResponseFormatMimeTypeEnumKey
-  /**
-   * @description Optional. The delivery mode for the image output.
-   * @type string | undefined
-   */
-  delivery?: ImageResponseFormatDeliveryEnumKey
-  /**
-   * @description Optional. The size of the image output.
-   * @type string | undefined
-   */
-  imageSize?: ImageResponseFormatImageSizeEnumKey
-  /**
-   * @description Optional. The aspect ratio for the image output.
-   * @type string | undefined
-   */
-  aspectRatio?: ImageResponseFormatAspectRatioEnumKey
+  thinkingBudget?: number
 }
 
 /**
- * @description Configuration for the response output format. This is a flat object where each optional sub-field configures a specific output modality.
+ * @description Config for real-time speech-to-speech translation. Supported only by the Live API (`BidiGenerateContent` / `BidiGenerateContentConstrained` over WebSockets) with Live Translate models such as `gemini-4-live-translate`. Not supported by unary `generateContent`, `streamGenerateContent`, or the Batch API.
  * @type object
  */
-export type ResponseFormatConfig = {
+export type TranslationConfig = {
   /**
-   * @description Configuration for text output format.
-   * @type object | undefined
+   * @description Optional. If true, the model will generate audio when the target language is spoken, essentially it will parrot the input. If false, we will not produce audio for the target language.
+   * @type boolean | undefined
    */
-  text?: TextResponseFormat
+  echoTargetLanguage?: boolean
   /**
-   * @description Configuration for audio output format.
-   * @type object | undefined
+   * @description Required. The target language for translation. Supported values are BCP-47 language codes (e.g. "en", "es", "fr").
+   * @type string | undefined
    */
-  audio?: AudioResponseFormat
-  /**
-   * @description Configuration for image output format.
-   * @type object | undefined
-   */
-  image?: ImageResponseFormat
+  targetLanguageCode?: string
 }
 
-export const generationConfigMediaResolutionEnum = {
-  MEDIA_RESOLUTION_UNSPECIFIED: 'MEDIA_RESOLUTION_UNSPECIFIED',
-  MEDIA_RESOLUTION_LOW: 'MEDIA_RESOLUTION_LOW',
-  MEDIA_RESOLUTION_MEDIUM: 'MEDIA_RESOLUTION_MEDIUM',
-  MEDIA_RESOLUTION_HIGH: 'MEDIA_RESOLUTION_HIGH',
+export const imageConfigD1Ab5F3ABackgroundEnum = {
+  BACKGROUND_UNSPECIFIED: 'BACKGROUND_UNSPECIFIED',
+  AUTO: 'AUTO',
+  TRANSPARENT: 'TRANSPARENT',
+  OPAQUE: 'OPAQUE',
 } as const
 
-export type GenerationConfigMediaResolutionEnumKey =
-  (typeof generationConfigMediaResolutionEnum)[keyof typeof generationConfigMediaResolutionEnum]
+export type ImageConfigD1Ab5F3ABackgroundEnumKey =
+  (typeof imageConfigD1Ab5F3ABackgroundEnum)[keyof typeof imageConfigD1Ab5F3ABackgroundEnum]
 
-export const generationConfigResponseModalitiesEnum = {
+export const imageConfigD1Ab5F3ATaskEnum = {
+  TASK_UNSPECIFIED: 'TASK_UNSPECIFIED',
+  UPSCALE: 'UPSCALE',
+  SVG_LAYERING: 'SVG_LAYERING',
+} as const
+
+export type ImageConfigD1Ab5F3ATaskEnumKey =
+  (typeof imageConfigD1Ab5F3ATaskEnum)[keyof typeof imageConfigD1Ab5F3ATaskEnum]
+
+/**
+ * @description Config for image generation features.
+ * @type object
+ */
+export type ImageConfigD1Ab5F3A = {
+  /**
+   * @description Optional. Specifies the size of generated images. Supported values are `512`, `1K`, `2K`, `4K`. If not specified, the model will use default value `1K`.
+   * @type string | undefined
+   */
+  imageSize?: string
+  /**
+   * @description Optional. Background transparency mode for generated images.
+   * @type string | undefined
+   */
+  background?: ImageConfigD1Ab5F3ABackgroundEnumKey
+  /**
+   * @description Optional. Optional image task. If not set, the model decides what to do from the prompt and input images.
+   * @type string | undefined
+   */
+  task?: ImageConfigD1Ab5F3ATaskEnumKey
+  /**
+   * @description Optional. The aspect ratio of the image to generate. Supported aspect ratios: `1:1`, `1:4`, `4:1`, `1:8`, `8:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, or `21:9`. If not specified, the model will choose a default aspect ratio based on any reference images provided.
+   * @type string | undefined
+   */
+  aspectRatio?: string
+}
+
+export const generationConfigCe9F78A9ResponseModalitiesEnum = {
   MODALITY_UNSPECIFIED: 'MODALITY_UNSPECIFIED',
   TEXT: 'TEXT',
   IMAGE: 'IMAGE',
   AUDIO: 'AUDIO',
 } as const
 
-export type GenerationConfigResponseModalitiesEnumKey =
-  (typeof generationConfigResponseModalitiesEnum)[keyof typeof generationConfigResponseModalitiesEnum]
+export type GenerationConfigCe9F78A9ResponseModalitiesEnumKey =
+  (typeof generationConfigCe9F78A9ResponseModalitiesEnum)[keyof typeof generationConfigCe9F78A9ResponseModalitiesEnum]
+
+export const generationConfigCe9F78A9MediaResolutionEnum = {
+  MEDIA_RESOLUTION_UNSPECIFIED: 'MEDIA_RESOLUTION_UNSPECIFIED',
+  MEDIA_RESOLUTION_LOW: 'MEDIA_RESOLUTION_LOW',
+  MEDIA_RESOLUTION_MEDIUM: 'MEDIA_RESOLUTION_MEDIUM',
+  MEDIA_RESOLUTION_HIGH: 'MEDIA_RESOLUTION_HIGH',
+} as const
+
+export type GenerationConfigCe9F78A9MediaResolutionEnumKey =
+  (typeof generationConfigCe9F78A9MediaResolutionEnum)[keyof typeof generationConfigCe9F78A9MediaResolutionEnum]
 
 /**
  * @description Configuration options for model generation and outputs. Not all parameters are configurable for every model.
  * @type object
  */
-export type GenerationConfig = {
-  /**
-   * @description Optional. The set of character sequences (up to 5) that will stop output generation. If specified, the API will stop at the first appearance of a `stop_sequence`. The stop sequence will not be included as part of the response.
-   * @type array | undefined
-   */
-  stopSequences?: string[]
-  /**
-   * @description The audio transcription configuration.
-   * @type object | undefined
-   */
-  audioTranscriptionConfig?: AudioTranscriptionConfig
-  /**
-   * @description Optional. Number of generated responses to return. If unset, this will default to 1. Please note that this doesn't work for previous generation models (Gemini 1.0 family)
-   *
-   * Format: `int32`
-   * @type integer | undefined
-   */
-  candidateCount?: number
-  /**
-   * @description The `Schema` object allows the definition of input and output data types. These types can be objects, but also primitives and arrays. Represents a select subset of an [OpenAPI 3.0 schema object](https://spec.openapis.org/oas/v3.0.3#schema).
-   * @type object | undefined
-   */
-  responseSchema?: Schema
-  /**
-   * @description Optional. The maximum number of tokens to include in a response candidate. Note: The default value varies by model, see the `Model.output_token_limit` attribute of the `Model` returned from the `getModel` function.
-   *
-   * Format: `int32`
-   * @type integer | undefined
-   */
-  maxOutputTokens?: number
-  /**
-   * @description Config for image generation features.
-   * @type object | undefined
-   */
-  imageConfig?: ImageConfig
-  /**
-   * @description Config for speech generation and transcription.
-   * @type object | undefined
-   */
-  speechConfig?: SpeechConfig
-  /**
-   * @description Optional. If true, export the logprobs results in response.
-   * @type boolean | undefined
-   */
-  responseLogprobs?: boolean
-  /**
-   * @description Config for translation features.
-   * @type object | undefined
-   */
-  translationConfig?: TranslationConfig
-  /**
-   * @description Optional. The maximum number of tokens to consider when sampling. Gemini models use Top-p (nucleus) sampling or a combination of Top-k and nucleus sampling. Top-k sampling considers the set of `top_k` most probable tokens. Models running with nucleus sampling don't allow top_k setting. Note: The default value varies by `Model` and is specified by the`Model.top_p` attribute returned from the `getModel` function. An empty `top_k` attribute indicates that the model doesn't apply top-k sampling and doesn't allow setting `top_k` on requests. This field is no longer supported and is silently ignored on Gemini 3.6 Flash and newer models.
-   *
-   * Format: `int32`
-   * @type integer | undefined
-   */
-  topK?: number
+export type GenerationConfigCe9F78A9 = {
   /**
    * @description Optional. The maximum cumulative probability of tokens to consider when sampling. The model uses combined Top-k and Top-p (nucleus) sampling. Tokens are sorted based on their assigned probabilities so that only the most likely tokens are considered. Top-k sampling directly limits the maximum number of tokens to consider, while Nucleus sampling limits the number of tokens based on the cumulative probability. Note: The default value varies by `Model` and is specified by the`Model.top_p` attribute returned from the `getModel` function. An empty `top_k` attribute indicates that the model doesn't apply top-k sampling and doesn't allow setting `top_k` on requests. This field is no longer supported and is silently ignored on Gemini 3.6 Flash and newer models.
    *
@@ -1403,23 +5911,6 @@ export type GenerationConfig = {
    */
   topP?: number
   /**
-   * @description Optional. Enables enhanced civic answers. It may not be available for all models.
-   * @type boolean | undefined
-   */
-  enableEnhancedCivicAnswers?: boolean
-  /**
-   * @description Optional. An internal detail. Use `responseJsonSchema` rather than this field.
-   * @type unknown | undefined
-   */
-  responseJsonSchema?: unknown
-  /**
-   * @description Optional. Frequency penalty applied to the next token's logprobs, multiplied by the number of times each token has been seen in the respponse so far. A positive penalty will discourage the use of tokens that have already been used, proportional to the number of times the token has been used: The more a token is used, the more difficult it is for the model to use that token again increasing the vocabulary of responses. Caution: A _negative_ penalty will encourage the model to reuse tokens proportional to the number of times the token has been used. Small negative values will reduce the vocabulary of a response. Larger negative values will cause the model to start repeating a common token until it hits the max_output_tokens limit.
-   *
-   * Format: `float`
-   * @type number | undefined
-   */
-  frequencyPenalty?: number
-  /**
    * @description Optional. Controls the randomness of the output. Note: The default value varies by model, see the `Model.temperature` attribute of the `Model` returned from the `getModel` function. Values can range from [0.0, 2.0]. This field is no longer supported and is silently ignored on Gemini 3.6 Flash and newer models.
    *
    * Format: `float`
@@ -1427,35 +5918,10 @@ export type GenerationConfig = {
    */
   temperature?: number
   /**
-   * @description Config for thinking features.
+   * @description Config for speech generation and transcription.
    * @type object | undefined
    */
-  thinkingConfig?: ThinkingConfig
-  /**
-   * @description Optional. MIME type of the generated candidate text. Supported MIME types are: `text/plain`: (default) Text output. `application/json`: JSON response in the response candidates. `text/x.enum`: ENUM as a string response in the response candidates. Refer to the [docs](https://aistudio.google.com/docs/file-input-methods#text-file-types) for a list of all supported text MIME types.
-   * @type string | undefined
-   */
-  responseMimeType?: string
-  /**
-   * @description Optional. If specified, the media resolution specified will be used.
-   * @type string | undefined
-   */
-  mediaResolution?: GenerationConfigMediaResolutionEnumKey
-  /**
-   * @description Optional. Output schema of the generated response. This is an alternative to `response_schema` that accepts [JSON Schema](https://json-schema.org/). If set, `response_schema` must be omitted, but `response_mime_type` is required. While the full JSON Schema may be sent, not all features are supported. Specifically, only the following properties are supported: - `$id` - `$defs` - `$ref` - `$anchor` - `type` - `format` - `title` - `description` - `enum` (for strings and numbers) - `items` - `prefixItems` - `minItems` - `maxItems` - `minimum` - `maximum` - `anyOf` - `oneOf` (interpreted the same as `anyOf`) - `properties` - `additionalProperties` - `required` The non-standard `propertyOrdering` property may also be set. Cyclic references are unrolled to a limited degree and, as such, may only be used within non-required properties. (Nullable properties are not sufficient.) If `$ref` is set on a sub-schema, no other properties, except for than those starting as a `$`, may be set. Deprecated. Use `response_format` instead.
-   * @type unknown | undefined
-   */
-  _responseJsonSchema?: unknown
-  /**
-   * @description Optional. If enabled, the model will detect emotions and adapt its responses accordingly.
-   * @type boolean | undefined
-   */
-  enableAffectiveDialog?: boolean
-  /**
-   * @description Optional. The requested modalities of the response. Represents the set of modalities that the model can return, and should be expected in the response. This is an exact match to the modalities of the response. A model may have multiple combinations of supported modalities. If the requested modalities do not match any of the supported combinations, an error will be returned. An empty list is equivalent to requesting only text.
-   * @type array | undefined
-   */
-  responseModalities?: GenerationConfigResponseModalitiesEnumKey[]
+  speechConfig?: SpeechConfig0Ae9Fac9
   /**
    * @description Optional. Only valid if response_logprobs=True. This sets the number of top logprobs, including the chosen candidate, to return at each decoding step in the Candidate.logprobs_result. The number must be in the range of [0, 20].
    *
@@ -1464,6 +5930,65 @@ export type GenerationConfig = {
    */
   logprobs?: number
   /**
+   * @description Optional. The set of character sequences (up to 5) that will stop output generation. If specified, the API will stop at the first appearance of a `stop_sequence`. The stop sequence will not be included as part of the response.
+   * @type array | undefined
+   */
+  stopSequences?: string[]
+  /**
+   * @description Configuration for the response output format. This is a flat object where each optional sub-field configures a specific output modality.
+   * @type object | undefined
+   */
+  responseFormat?: ResponseFormatConfig
+  /**
+   * @description Optional. The maximum number of tokens to consider when sampling. Gemini models use Top-p (nucleus) sampling or a combination of Top-k and nucleus sampling. Top-k sampling considers the set of `top_k` most probable tokens. Models running with nucleus sampling don't allow top_k setting. Note: The default value varies by `Model` and is specified by the`Model.top_p` attribute returned from the `getModel` function. An empty `top_k` attribute indicates that the model doesn't apply top-k sampling and doesn't allow setting `top_k` on requests. This field is no longer supported and is silently ignored on Gemini 3.6 Flash and newer models.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  topK?: number
+  /**
+   * @description Optional. Enables enhanced civic answers. It may not be available for all models.
+   * @type boolean | undefined
+   */
+  enableEnhancedCivicAnswers?: boolean
+  /**
+   * @description Optional. If enabled, the model will detect emotions and adapt its responses accordingly.
+   * @type boolean | undefined
+   */
+  enableAffectiveDialog?: boolean
+  /**
+   * @description Optional. An internal detail. Use `responseJsonSchema` rather than this field.
+   * @type unknown | undefined
+   */
+  responseJsonSchema?: unknown
+  /**
+   * @description Optional. The requested modalities of the response. Represents the set of modalities that the model can return, and should be expected in the response. This is an exact match to the modalities of the response. A model may have multiple combinations of supported modalities. If the requested modalities do not match any of the supported combinations, an error will be returned. An empty list is equivalent to requesting only text.
+   * @type array | undefined
+   */
+  responseModalities?: GenerationConfigCe9F78A9ResponseModalitiesEnumKey[]
+  /**
+   * @description Optional. If true, export the logprobs results in response.
+   * @type boolean | undefined
+   */
+  responseLogprobs?: boolean
+  /**
+   * @description Optional. Number of generated responses to return. If unset, this will default to 1. Please note that this doesn't work for previous generation models (Gemini 1.0 family)
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  candidateCount?: number
+  /**
+   * @description Config for thinking features.
+   * @type object | undefined
+   */
+  thinkingConfig?: ThinkingConfig
+  /**
+   * @description Config for real-time speech-to-speech translation. Supported only by the Live API (`BidiGenerateContent` / `BidiGenerateContentConstrained` over WebSockets) with Live Translate models such as `gemini-4-live-translate`. Not supported by unary `generateContent`, `streamGenerateContent`, or the Batch API.
+   * @type object | undefined
+   */
+  translationConfig?: TranslationConfig
+  /**
    * @description Optional. Seed used in decoding. If not set, the request uses a randomly generated seed.
    *
    * Format: `int32`
@@ -1471,10 +5996,49 @@ export type GenerationConfig = {
    */
   seed?: number
   /**
-   * @description Configuration for the response output format. This is a flat object where each optional sub-field configures a specific output modality.
+   * @description Config for image generation features.
    * @type object | undefined
    */
-  responseFormat?: ResponseFormatConfig
+  imageConfig?: ImageConfigD1Ab5F3A
+  /**
+   * @description Optional. Output schema of the generated response. This is an alternative to `response_schema` that accepts [JSON Schema](https://json-schema.org/). If set, `response_schema` must be omitted, but `response_mime_type` is required. While the full JSON Schema may be sent, not all features are supported. Specifically, only the following properties are supported: - `$id` - `$defs` - `$ref` - `$anchor` - `type` - `format` - `title` - `description` - `enum` (for strings and numbers) - `items` - `prefixItems` - `minItems` - `maxItems` - `minimum` - `maximum` - `anyOf` - `oneOf` (interpreted the same as `anyOf`) - `properties` - `additionalProperties` - `required` The non-standard `propertyOrdering` property may also be set. Cyclic references are unrolled to a limited degree and, as such, may only be used within non-required properties. (Nullable properties are not sufficient.) If `$ref` is set on a sub-schema, no other properties, except for than those starting as a `$`, may be set. Deprecated. Use `response_format` instead.
+   * @type unknown | undefined
+   */
+  _responseJsonSchema?: unknown
+  /**
+   * @description The audio transcription configuration.
+   * @type object | undefined
+   */
+  audioTranscriptionConfig?: AudioTranscriptionConfig
+  /**
+   * @description Optional. Frequency penalty applied to the next token's logprobs, multiplied by the number of times each token has been seen in the respponse so far. A positive penalty will discourage the use of tokens that have already been used, proportional to the number of times the token has been used: The more a token is used, the more difficult it is for the model to use that token again increasing the vocabulary of responses. Caution: A _negative_ penalty will encourage the model to reuse tokens proportional to the number of times the token has been used. Small negative values will reduce the vocabulary of a response. Larger negative values will cause the model to start repeating a common token until it hits the max_output_tokens limit.
+   *
+   * Format: `float`
+   * @type number | undefined
+   */
+  frequencyPenalty?: number
+  /**
+   * @description Optional. If specified, the media resolution specified will be used.
+   * @type string | undefined
+   */
+  mediaResolution?: GenerationConfigCe9F78A9MediaResolutionEnumKey
+  /**
+   * @description Optional. The maximum number of tokens to include in a response candidate. Note: The default value varies by model, see the `Model.output_token_limit` attribute of the `Model` returned from the `getModel` function.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  maxOutputTokens?: number
+  /**
+   * @description The `Schema` object allows the definition of input and output data types. These types can be objects, but also primitives and arrays. Represents a select subset of an [OpenAPI 3.0 schema object](https://spec.openapis.org/oas/v3.0.3#schema).
+   * @type object | undefined
+   */
+  responseSchema?: Schema
+  /**
+   * @description Optional. MIME type of the generated candidate text. Supported MIME types are: `text/plain`: (default) Text output. `application/json`: JSON response in the response candidates. `text/x.enum`: ENUM as a string response in the response candidates. Refer to the [docs](https://aistudio.google.com/docs/file-input-methods#text-file-types) for a list of all supported text MIME types.
+   * @type string | undefined
+   */
+  responseMimeType?: string
   /**
    * @description Optional. Presence penalty applied to the next token's logprobs if the token has already been seen in the response. This penalty is binary on/off and not dependant on the number of times the token is used (after the first). Use frequency_penalty for a penalty that increases with each use. A positive penalty will discourage the use of tokens that have already been used in the response, increasing the vocabulary. A negative penalty will encourage the use of tokens that have already been used in the response, decreasing the vocabulary.
    *
@@ -1488,12 +6052,41 @@ export type GenerationConfig = {
  * @description The GoogleMaps Tool that provides geospatial context for the user's query.
  * @type object
  */
-export type GoogleMaps = {
+export type GoogleMaps8048193D = {
   /**
    * @description Optional. Whether to return a widget context token in the GroundingMetadata of the response. Developers can use the widget context token to render a Google Maps widget with geospatial context related to the places that the model references in the response.
    * @type boolean | undefined
    */
   enableWidget?: boolean
+}
+
+/**
+ * @description Image search for grounding and related configurations.
+ * @type object
+ */
+export type ImageSearch = object
+
+/**
+ * @description Standard web search for grounding and related configurations.
+ * @type object
+ */
+export type WebSearch = object
+
+/**
+ * @description Different types of search that can be enabled on the GoogleSearch tool.
+ * @type object
+ */
+export type SearchTypes = {
+  /**
+   * @description Image search for grounding and related configurations.
+   * @type object | undefined
+   */
+  imageSearch?: ImageSearch
+  /**
+   * @description Standard web search for grounding and related configurations.
+   * @type object | undefined
+   */
+  webSearch?: WebSearch
 }
 
 /**
@@ -1518,49 +6111,20 @@ export type Interval = {
 }
 
 /**
- * @description Standard web search for grounding and related configurations.
- * @type object
- */
-export type WebSearch = object
-
-/**
- * @description Image search for grounding and related configurations.
- * @type object
- */
-export type ImageSearch = object
-
-/**
- * @description Different types of search that can be enabled on the GoogleSearch tool.
- * @type object
- */
-export type SearchTypes = {
-  /**
-   * @description Standard web search for grounding and related configurations.
-   * @type object | undefined
-   */
-  webSearch?: WebSearch
-  /**
-   * @description Image search for grounding and related configurations.
-   * @type object | undefined
-   */
-  imageSearch?: ImageSearch
-}
-
-/**
  * @description GoogleSearch tool type. Tool to support Google Search in Model. Powered by Google.
  * @type object
  */
-export type GoogleSearch = {
-  /**
-   * @description Represents a time interval, encoded as a Timestamp start (inclusive) and a Timestamp end (exclusive). The start must be less than or equal to the end. When the start equals the end, the interval is empty (matches no time). When both start and end are unspecified, the interval matches any time.
-   * @type object | undefined
-   */
-  timeRangeFilter?: Interval
+export type GoogleSearch4202A4D0 = {
   /**
    * @description Different types of search that can be enabled on the GoogleSearch tool.
    * @type object | undefined
    */
   searchTypes?: SearchTypes
+  /**
+   * @description Represents a time interval, encoded as a Timestamp start (inclusive) and a Timestamp end (exclusive). The start must be less than or equal to the end. When the start equals the end, the interval is empty (matches no time). When both start and end are unspecified, the interval matches any time.
+   * @type object | undefined
+   */
+  timeRangeFilter?: Interval
 }
 
 /**
@@ -1581,19 +6145,19 @@ export type GoogleSearchRetrieval = {
  */
 export type LatLng = {
   /**
-   * @description The latitude in degrees. It must be in the range [-90.0, +90.0].
-   *
-   * Format: `double`
-   * @type number | undefined
-   */
-  latitude?: number
-  /**
    * @description The longitude in degrees. It must be in the range [-180.0, +180.0].
    *
    * Format: `double`
    * @type number | undefined
    */
   longitude?: number
+  /**
+   * @description The latitude in degrees. It must be in the range [-90.0, +90.0].
+   *
+   * Format: `double`
+   * @type number | undefined
+   */
+  latitude?: number
 }
 
 /**
@@ -1607,12 +6171,12 @@ export type StreamableHttpTransport = {
    */
   terminateOnClose?: boolean
   /**
-   * @description HTTP timeout for regular operations.
-   *
-   * Format: `google-duration`
-   * @type string | undefined
+   * @description Optional: Fields for authentication headers, timeouts, etc., if needed.
+   * @type object | undefined
    */
-  timeout?: string
+  headers?: {
+    [key: string]: string
+  }
   /**
    * @description Timeout for SSE read operations.
    *
@@ -1621,24 +6185,24 @@ export type StreamableHttpTransport = {
    */
   sseReadTimeout?: string
   /**
+   * @description HTTP timeout for regular operations.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  timeout?: string
+  /**
    * @description The full URL for the MCPServer endpoint. Example: "https://api.example.com/mcp"
    * @type string | undefined
    */
   url?: string
-  /**
-   * @description Optional: Fields for authentication headers, timeouts, etc., if needed.
-   * @type object | undefined
-   */
-  headers?: {
-    [key: string]: string
-  }
 }
 
 /**
  * @description A MCPServer is a server that can be called by the model to perform actions. It is a server that implements the MCP protocol.
  * @type object
  */
-export type McpServer = {
+export type McpServer16701956 = {
   /**
    * @description A transport that can stream HTTP requests and responses.
    * @type object | undefined
@@ -1649,6 +6213,26 @@ export type McpServer = {
    * @type string | undefined
    */
   name?: string
+}
+
+export const requestCacheControl2Ffb7De9ModeEnum = {
+  MODE_UNSPECIFIED: 'MODE_UNSPECIFIED',
+  OFF: 'OFF',
+} as const
+
+export type RequestCacheControl2Ffb7De9ModeEnumKey =
+  (typeof requestCacheControl2Ffb7De9ModeEnum)[keyof typeof requestCacheControl2Ffb7De9ModeEnum]
+
+/**
+ * @description Request-level prefix caching controls.
+ * @type object
+ */
+export type RequestCacheControl2Ffb7De9 = {
+  /**
+   * @description Required. Request-level prefix caching mode. Omitting `cache_control` applies the project or platform default.
+   * @type string | undefined
+   */
+  mode?: RequestCacheControl2Ffb7De9ModeEnumKey
 }
 
 /**
@@ -1668,19 +6252,7 @@ export type RetrievalConfig = {
   latLng?: LatLng
 }
 
-export const safetySettingThresholdEnum = {
-  HARM_BLOCK_THRESHOLD_UNSPECIFIED: 'HARM_BLOCK_THRESHOLD_UNSPECIFIED',
-  BLOCK_LOW_AND_ABOVE: 'BLOCK_LOW_AND_ABOVE',
-  BLOCK_MEDIUM_AND_ABOVE: 'BLOCK_MEDIUM_AND_ABOVE',
-  BLOCK_ONLY_HIGH: 'BLOCK_ONLY_HIGH',
-  BLOCK_NONE: 'BLOCK_NONE',
-  OFF: 'OFF',
-} as const
-
-export type SafetySettingThresholdEnumKey =
-  (typeof safetySettingThresholdEnum)[keyof typeof safetySettingThresholdEnum]
-
-export const safetySettingCategoryEnum = {
+export const safetySettingE9702F51CategoryEnum = {
   HARM_CATEGORY_UNSPECIFIED: 'HARM_CATEGORY_UNSPECIFIED',
   HARM_CATEGORY_DEROGATORY: 'HARM_CATEGORY_DEROGATORY',
   HARM_CATEGORY_TOXICITY: 'HARM_CATEGORY_TOXICITY',
@@ -1696,82 +6268,94 @@ export const safetySettingCategoryEnum = {
   HARM_CATEGORY_JAILBREAK: 'HARM_CATEGORY_JAILBREAK',
 } as const
 
-export type SafetySettingCategoryEnumKey =
-  (typeof safetySettingCategoryEnum)[keyof typeof safetySettingCategoryEnum]
+export type SafetySettingE9702F51CategoryEnumKey =
+  (typeof safetySettingE9702F51CategoryEnum)[keyof typeof safetySettingE9702F51CategoryEnum]
+
+export const safetySettingE9702F51ThresholdEnum = {
+  HARM_BLOCK_THRESHOLD_UNSPECIFIED: 'HARM_BLOCK_THRESHOLD_UNSPECIFIED',
+  BLOCK_LOW_AND_ABOVE: 'BLOCK_LOW_AND_ABOVE',
+  BLOCK_MEDIUM_AND_ABOVE: 'BLOCK_MEDIUM_AND_ABOVE',
+  BLOCK_ONLY_HIGH: 'BLOCK_ONLY_HIGH',
+  BLOCK_NONE: 'BLOCK_NONE',
+  OFF: 'OFF',
+} as const
+
+export type SafetySettingE9702F51ThresholdEnumKey =
+  (typeof safetySettingE9702F51ThresholdEnum)[keyof typeof safetySettingE9702F51ThresholdEnum]
 
 /**
  * @description Safety setting, affecting the safety-blocking behavior. Passing a safety setting for a category changes the allowed probability that content is blocked.
  * @type object
  */
-export type SafetySetting = {
-  /**
-   * @description Required. Controls the probability threshold at which harm is blocked.
-   * @type string | undefined
-   */
-  threshold?: SafetySettingThresholdEnumKey
+export type SafetySettingE9702F51 = {
   /**
    * @description Required. The category for this setting.
    * @type string | undefined
    */
-  category?: SafetySettingCategoryEnumKey
+  category?: SafetySettingE9702F51CategoryEnumKey
+  /**
+   * @description Required. Controls the probability threshold at which harm is blocked.
+   * @type string | undefined
+   */
+  threshold?: SafetySettingE9702F51ThresholdEnumKey
 }
 
 /**
  * @description Tool to support URL context retrieval.
  * @type object
  */
-export type UrlContext = object
+export type UrlContextE077Cebd = object
 
 /**
  * @description Tool details that the model may use to generate response. A `Tool` is a piece of code that enables the system to interact with external systems to perform an action, or set of actions, outside of knowledge and scope of the model.
  * @type object
  */
-export type Tool = {
+export type Tool90Cb8F47 = {
   /**
-   * @description Tool that executes code generated by the model, and automatically returns the result to the model. See also `ExecutableCode` and `CodeExecutionResult` which are only generated when using this tool.
+   * @description The FileSearch tool that retrieves knowledge from Semantic Retrieval corpora. Files are imported to Semantic Retrieval corpora using the ImportFile API.
    * @type object | undefined
    */
-  codeExecution?: CodeExecution
-  /**
-   * @description Tool to support URL context retrieval.
-   * @type object | undefined
-   */
-  urlContext?: UrlContext
+  fileSearch?: FileSearchA4Ae531B
   /**
    * @description Computer Use tool type.
    * @type object | undefined
    */
-  computerUse?: ComputerUse
+  computerUse?: ComputerUse84C809Eb
+  /**
+   * @description Tool that executes code generated by the model, and automatically returns the result to the model. See also `ExecutableCode` and `CodeExecutionResult` which are only generated when using this tool.
+   * @type object | undefined
+   */
+  codeExecution?: CodeExecution0863A58C
+  /**
+   * @description Optional. A list of `FunctionDeclarations` available to the model that can be used for function calling. The model or system does not execute the function. Instead the defined function may be returned as a FunctionCall with arguments to the client side for execution. The model may decide to call a subset of these functions by populating FunctionCall in the response. The next conversation turn may contain a FunctionResponse with the Content.role "function" generation context for the next model turn.
+   * @type array | undefined
+   */
+  functionDeclarations?: FunctionDeclaration[]
   /**
    * @description Tool to retrieve public web data for grounding, powered by Google.
    * @type object | undefined
    */
   googleSearchRetrieval?: GoogleSearchRetrieval
   /**
-   * @description Optional. MCP Servers to connect to.
-   * @type array | undefined
-   */
-  mcpServers?: McpServer[]
-  /**
-   * @description The GoogleMaps Tool that provides geospatial context for the user's query.
+   * @description Tool to support URL context retrieval.
    * @type object | undefined
    */
-  googleMaps?: GoogleMaps
+  urlContext?: UrlContextE077Cebd
   /**
    * @description GoogleSearch tool type. Tool to support Google Search in Model. Powered by Google.
    * @type object | undefined
    */
-  googleSearch?: GoogleSearch
+  googleSearch?: GoogleSearch4202A4D0
   /**
-   * @description The FileSearch tool that retrieves knowledge from Semantic Retrieval corpora. Files are imported to Semantic Retrieval corpora using the ImportFile API.
+   * @description The GoogleMaps Tool that provides geospatial context for the user's query.
    * @type object | undefined
    */
-  fileSearch?: FileSearch
+  googleMaps?: GoogleMaps8048193D
   /**
-   * @description Optional. A list of `FunctionDeclarations` available to the model that can be used for function calling. The model or system does not execute the function. Instead the defined function may be returned as a FunctionCall with arguments to the client side for execution. The model may decide to call a subset of these functions by populating FunctionCall in the response. The next conversation turn may contain a FunctionResponse with the Content.role "function" generation context for the next model turn.
+   * @description Optional. MCP Servers to connect to.
    * @type array | undefined
    */
-  functionDeclarations?: FunctionDeclaration[]
+  mcpServers?: McpServer16701956[]
 }
 
 /**
@@ -1819,17 +6403,17 @@ export type SemanticRetrieverChunk = {
  */
 export type GroundingPassageId = {
   /**
-   * @description Output only. ID of the passage matching the `GenerateAnswerRequest`'s `GroundingPassage.id`.
-   * @type string | undefined
-   */
-  passageId?: string
-  /**
    * @description Output only. Index of the part within the `GenerateAnswerRequest`'s `GroundingPassage.content`.
    *
    * Format: `int32`
    * @type integer | undefined
    */
   partIndex?: number
+  /**
+   * @description Output only. ID of the passage matching the `GenerateAnswerRequest`'s `GroundingPassage.id`.
+   * @type string | undefined
+   */
+  passageId?: string
 }
 
 /**
@@ -1850,32 +6434,171 @@ export type AttributionSourceId = {
 }
 
 /**
+ * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+ * @type object
+ */
+export type AudioMetadata02108086 = {
+  /**
+   * @description Optional. The start offset of the audio, relative to the start of the audio stream.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
+  /**
+   * @description Optional. The end offset of the audio, relative to the start of the audio stream.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  endOffset?: string
+}
+
+/**
+ * @description Information about a single recognized word.
+ * @type object
+ */
+export type WordInfoE9B8A6C7 = {
+  /**
+   * @description Required. Transcript of the word.
+   * @type string | undefined
+   */
+  word?: string
+  /**
+   * @description Optional. Start offset in time of the word relative to the start of the audio.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
+  /**
+   * @description Optional. End offset in time of the word relative to the start of the audio.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  endOffset?: string
+}
+
+/**
  * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
  * @type object
  */
-export type AudioTranscriptionAc0Aef55 = {
+export type AudioTranscription233Bc709 = {
   /**
    * @description Optional. A label identifying the speaker of this audio segment (e.g. "spk_1", "spk_2"). Present when diarization is set.
    * @type string | undefined
    */
   speakerLabel?: string
   /**
-   * @description Optional. Detailed word-level transcriptions and timing details. Present when word_timestamp is set.
-   * @type array | undefined
-   */
-  words?: WordInfo[]
-  /**
    * @description Required. The transcription text of this audio segment.
    * @type string | undefined
    */
   text?: string
+  /**
+   * @description Optional. Represents the [IETF BCP-47](https://en.wikipedia.org/wiki/IETF_language_tag) language code of the detected language for this audio segment (e.g. "en", "es"). Populated automatically in `VERBATIM` transcription mode.
+   * @type string | undefined
+   */
+  languageCode?: string
+  /**
+   * @description Optional. Detailed word-level transcriptions and timing details. Present when word_timestamp is set.
+   * @type array | undefined
+   */
+  words?: WordInfoE9B8A6C7[]
 }
+
+/**
+ * @description A citation to a source for a portion of a specific response.
+ * @type object
+ */
+export type CitationSource = {
+  /**
+   * @description Optional. URI that is attributed as a source for a portion of the text.
+   * @type string | undefined
+   */
+  uri?: string
+  /**
+   * @description Optional. End of the attributed segment, exclusive.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  endIndex?: number
+  /**
+   * @description Optional. Start of segment of the response that is attributed to this source. Index indicates the start of the segment, measured in bytes.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  startIndex?: number
+  /**
+   * @description Optional. License for the GitHub project that is attributed as a source for segment. License info is required for code citations.
+   * @type string | undefined
+   */
+  license?: string
+}
+
+/**
+ * @description A collection of source attributions for a piece of content.
+ * @type object
+ */
+export type CitationMetadata = {
+  /**
+   * @description Citations to sources for a specific response.
+   * @type array | undefined
+   */
+  citationSources?: CitationSource[]
+}
+
+export const spreadsheetMetadata6F84D9C6ContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  DATA: 'DATA',
+  FORMULAS: 'FORMULAS',
+  VISUAL: 'VISUAL',
+} as const
+
+export type SpreadsheetMetadata6F84D9C6ContentLayersEnumKey =
+  (typeof spreadsheetMetadata6F84D9C6ContentLayersEnum)[keyof typeof spreadsheetMetadata6F84D9C6ContentLayersEnum]
+
+/**
+ * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+ * @type object
+ */
+export type SpreadsheetMetadata6F84D9C6 = {
+  /**
+   * @description Optional. The range of cells to extract, in A1 notation (e.g. "A1:D10"). If not set, the full occupied area of the sheet is used.
+   * @type string | undefined
+   */
+  visibleCells?: string
+  /**
+   * @description Optional. Content layers to return. If empty, defaults to [DATA, FORMULAS] when SpreadsheetMetadata is set.
+   * @type array | undefined
+   */
+  contentLayers?: SpreadsheetMetadata6F84D9C6ContentLayersEnumKey[]
+  /**
+   * @description Optional. The 1-indexed index of the sheet to extract, in workbook order. If not set, all sheets are extracted.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  sheetIndex?: number
+}
+
+export const videoMetadataC1C65E73ContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  FRAMES: 'FRAMES',
+  AUDIO: 'AUDIO',
+  TRANSCRIPT: 'TRANSCRIPT',
+} as const
+
+export type VideoMetadataC1C65E73ContentLayersEnumKey =
+  (typeof videoMetadataC1C65E73ContentLayersEnum)[keyof typeof videoMetadataC1C65E73ContentLayersEnum]
 
 /**
  * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
  * @type object
  */
-export type VideoMetadata909868E7 = {
+export type VideoMetadataC1C65E73 = {
   /**
    * @description Optional. The end offset of the video.
    *
@@ -1884,12 +6607,10 @@ export type VideoMetadata909868E7 = {
    */
   endOffset?: string
   /**
-   * @description Optional. The start offset of the video.
-   *
-   * Format: `google-duration`
-   * @type string | undefined
+   * @description Optional. Content layers to return. If empty, defaults to [FRAMES, AUDIO].
+   * @type array | undefined
    */
-  startOffset?: string
+  contentLayers?: VideoMetadataC1C65E73ContentLayersEnumKey[]
   /**
    * @description Optional. The frame rate of the video sent to the model. If not specified, the default value will be 1.0. The fps range is (0.0, 24.0].
    *
@@ -1897,217 +6618,82 @@ export type VideoMetadata909868E7 = {
    * @type number | undefined
    */
   fps?: number
+  /**
+   * @description Optional. The start offset of the video.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
 }
 
 /**
- * @description Speech metadata for `text` parts.
+ * @description Raw media bytes for function response. Text should not be sent as raw bytes, use the 'FunctionResponse.response' field.
  * @type object
  */
-export type SpeechMetadataEfe8Ac36 = {
+export type FunctionResponseBlob19Aecc63 = {
   /**
-   * @description Optional. Optional style instruction for the speech synthesis.
-   * @type string | undefined
-   */
-  style?: string
-  /**
-   * @description Optional. Optional speaker name for multi-speaker synthesis.
-   * @type string | undefined
-   */
-  speaker?: string
-}
-
-export const codeExecutionResult409C8A7DOutcomeEnum = {
-  OUTCOME_UNSPECIFIED: 'OUTCOME_UNSPECIFIED',
-  OUTCOME_OK: 'OUTCOME_OK',
-  OUTCOME_FAILED: 'OUTCOME_FAILED',
-  OUTCOME_DEADLINE_EXCEEDED: 'OUTCOME_DEADLINE_EXCEEDED',
-} as const
-
-export type CodeExecutionResult409C8A7DOutcomeEnumKey =
-  (typeof codeExecutionResult409C8A7DOutcomeEnum)[keyof typeof codeExecutionResult409C8A7DOutcomeEnum]
-
-/**
- * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
- * @type object
- */
-export type CodeExecutionResult409C8A7D = {
-  /**
-   * @description Optional. Contains stdout when code execution is successful, stderr or other description otherwise.
-   * @type string | undefined
-   */
-  output?: string
-  /**
-   * @description Required. Outcome of the code execution.
-   * @type string | undefined
-   */
-  outcome?: CodeExecutionResult409C8A7DOutcomeEnumKey
-  /**
-   * @description Optional. The identifier of the `ExecutableCode` part this result is for. Only populated if the corresponding `ExecutableCode` has an id.
-   * @type string | undefined
-   */
-  id?: string
-}
-
-export const executableCode98F6EadcLanguageEnum = {
-  LANGUAGE_UNSPECIFIED: 'LANGUAGE_UNSPECIFIED',
-  PYTHON: 'PYTHON',
-} as const
-
-export type ExecutableCode98F6EadcLanguageEnumKey =
-  (typeof executableCode98F6EadcLanguageEnum)[keyof typeof executableCode98F6EadcLanguageEnum]
-
-/**
- * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
- * @type object
- */
-export type ExecutableCode98F6Eadc = {
-  /**
-   * @description Required. Programming language of the `code`.
-   * @type string | undefined
-   */
-  language?: ExecutableCode98F6EadcLanguageEnumKey
-  /**
-   * @description Required. The code to be executed.
-   * @type string | undefined
-   */
-  code?: string
-  /**
-   * @description Optional. Unique identifier of the `ExecutableCode` part. The server returns the `CodeExecutionResult` with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-}
-
-export const toolCallE9212051ToolTypeEnum = {
-  TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
-  GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
-  GOOGLE_SEARCH_IMAGE: 'GOOGLE_SEARCH_IMAGE',
-  URL_CONTEXT: 'URL_CONTEXT',
-  GOOGLE_MAPS: 'GOOGLE_MAPS',
-  FILE_SEARCH: 'FILE_SEARCH',
-  MEDIA_PROCESSING: 'MEDIA_PROCESSING',
-} as const
-
-export type ToolCallE9212051ToolTypeEnumKey =
-  (typeof toolCallE9212051ToolTypeEnum)[keyof typeof toolCallE9212051ToolTypeEnum]
-
-/**
- * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
- * @type object
- */
-export type ToolCallE9212051 = {
-  /**
-   * @description Optional. The tool call arguments. Example: {"arg1" : "value1", "arg2" : "value2" , ...}
-   * @type object | undefined
-   */
-  args?: {
-    [key: string]: unknown
-  }
-  /**
-   * @description Optional. Unique identifier of the tool call. The server returns the tool response with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Optional. The name of the tool that was called.
-   * @type string | undefined
-   */
-  toolName?: string
-  /**
-   * @description Required. The type of tool that was called.
-   * @type string | undefined
-   */
-  toolType?: ToolCallE9212051ToolTypeEnumKey
-}
-
-export const toolResponse7E356Be4ToolTypeEnum = {
-  TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
-  GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
-  GOOGLE_SEARCH_IMAGE: 'GOOGLE_SEARCH_IMAGE',
-  URL_CONTEXT: 'URL_CONTEXT',
-  GOOGLE_MAPS: 'GOOGLE_MAPS',
-  FILE_SEARCH: 'FILE_SEARCH',
-  MEDIA_PROCESSING: 'MEDIA_PROCESSING',
-} as const
-
-export type ToolResponse7E356Be4ToolTypeEnumKey =
-  (typeof toolResponse7E356Be4ToolTypeEnum)[keyof typeof toolResponse7E356Be4ToolTypeEnum]
-
-/**
- * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
- * @type object
- */
-export type ToolResponse7E356Be4 = {
-  /**
-   * @description Optional. The identifier of the tool call this response is for.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Required. The type of tool that was called, matching the `tool_type` in the corresponding `ToolCall`.
-   * @type string | undefined
-   */
-  toolType?: ToolResponse7E356Be4ToolTypeEnumKey
-  /**
-   * @description Optional. The tool response.
-   * @type object | undefined
-   */
-  response?: {
-    [key: string]: unknown
-  }
-}
-
-/**
- * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
- * @type object
- */
-export type FunctionCall312Cadc3 = {
-  /**
-   * @description Optional. Unique identifier of the function call. If populated, the client to execute the `function_call` and return the response with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Optional. The function parameters and values in JSON object format.
-   * @type object | undefined
-   */
-  args?: {
-    [key: string]: unknown
-  }
-  /**
-   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
-   * @type string | undefined
-   */
-  name?: string
-}
-
-/**
- * @description URI based data.
- * @type object
- */
-export type FileData08C6A65D = {
-  /**
-   * @description Optional. Specifies the name used to refer to this file to the model (e.g. "my_file.pdf"). Used as the file reference identifier when `verbalization_mode` is set to `REFERENCE_ONLY`.
-   * @type string | undefined
-   */
-  displayName?: string
-  /**
-   * @description Required. URI.
-   * @type string | undefined
-   */
-  fileUri?: string
-  /**
-   * @description Optional. The IANA standard MIME type of the source data.
+   * @description The IANA standard MIME type of the source data. Examples: - image/png - image/jpeg If an unsupported MIME type is provided, an error will be returned. For a complete list of supported types, see [Supported file formats](https://aistudio.google.com/docs/file-input-methods#supported-content-types).
    * @type string | undefined
    */
   mimeType?: string
+  /**
+   * @description Raw bytes for media formats.
+   * @type string | undefined
+   */
+  data?: string
+  /**
+   * @description Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{"$ref": "DISPLAY_NAME"}`).
+   * @type string | undefined
+   */
+  displayName?: string
+}
+
+export const documentMetadata347Bed4BContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  PAGE_IMAGE: 'PAGE_IMAGE',
+  PAGE_TEXT: 'PAGE_TEXT',
+} as const
+
+export type DocumentMetadata347Bed4BContentLayersEnumKey =
+  (typeof documentMetadata347Bed4BContentLayersEnum)[keyof typeof documentMetadata347Bed4BContentLayersEnum]
+
+/**
+ * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+ * @type object
+ */
+export type DocumentMetadata347Bed4B = {
+  /**
+   * @description Optional. Content layers to return. If empty, defaults to [PAGE_IMAGE] when DocumentMetadata is set. When DocumentMetadata is not set, default document processing is used (for example, page images for PDFs).
+   * @type array | undefined
+   */
+  contentLayers?: DocumentMetadata347Bed4BContentLayersEnumKey[]
+  /**
+   * @description Optional. 1-indexed inclusive end page.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  endPage?: number
+  /**
+   * @description Optional. 1-indexed inclusive start page.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  startPage?: number
 }
 
 /**
  * @description URI based data for function response.
  * @type object
  */
-export type FunctionResponseFileData8A95F30C = {
+export type FunctionResponseFileData5D887486 = {
+  /**
+   * @description Optional. Display name of the file. Used to provide a label or filename to distinguish file data, and to reference the file from `FunctionResponse.response` (for example, via `{"$ref": "DISPLAY_NAME"}`).
+   * @type string | undefined
+   */
+  displayName?: string
   /**
    * @description The IANA standard MIME type of the source data. If an unsupported MIME type is provided, an error will be returned. For a complete list of supported types, see [Multimodal function responses](https://aistudio.google.com/docs/function-calling#multimodal) and [Supported file formats](https://aistudio.google.com/docs/file-input-methods#supported-content-types).
    * @type string | undefined
@@ -2118,69 +6704,79 @@ export type FunctionResponseFileData8A95F30C = {
    * @type string | undefined
    */
   fileUri?: string
-  /**
-   * @description Optional. Display name of the file. Used to provide a label or filename to distinguish file data, and to reference the file from `FunctionResponse.response` (for example, via `{"$ref": "DISPLAY_NAME"}`).
-   * @type string | undefined
-   */
-  displayName?: string
 }
 
-export const functionResponsePartC1Cc0Da5MediaProcessingEnum = {
+export const functionResponsePart3D591E19MediaProcessingEnum = {
   MEDIA_PROCESSING_UNSPECIFIED: 'MEDIA_PROCESSING_UNSPECIFIED',
   STATIC: 'STATIC',
   AGENTIC: 'AGENTIC',
 } as const
 
-export type FunctionResponsePartC1Cc0Da5MediaProcessingEnumKey =
-  (typeof functionResponsePartC1Cc0Da5MediaProcessingEnum)[keyof typeof functionResponsePartC1Cc0Da5MediaProcessingEnum]
+export type FunctionResponsePart3D591E19MediaProcessingEnumKey =
+  (typeof functionResponsePart3D591E19MediaProcessingEnum)[keyof typeof functionResponsePart3D591E19MediaProcessingEnum]
 
 /**
  * @description A datatype containing media that is part of a `FunctionResponse` message. A `FunctionResponsePart` consists of data which has an associated datatype. A `FunctionResponsePart` can only contain one of the accepted types in `FunctionResponsePart.data`. Media can be passed as raw bytes (`inline_data`) or by URI (`file_data`) with an IANA MIME type identifying the type and subtype of the media.
  * @type object
  */
-export type FunctionResponsePartC1Cc0Da5 = {
+export type FunctionResponsePart3D591E19 = {
   /**
-   * @description URI based data for function response.
+   * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
    * @type object | undefined
    */
-  fileData?: FunctionResponseFileData8A95F30C
+  videoMetadata?: VideoMetadataC1C65E73
   /**
    * @description Raw media bytes for function response. Text should not be sent as raw bytes, use the 'FunctionResponse.response' field.
    * @type object | undefined
    */
-  inlineData?: FunctionResponseBlob
+  inlineData?: FunctionResponseBlob19Aecc63
   /**
    * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
    * @type string | undefined
    */
-  mediaProcessing?: FunctionResponsePartC1Cc0Da5MediaProcessingEnumKey
+  mediaProcessing?: FunctionResponsePart3D591E19MediaProcessingEnumKey
+  /**
+   * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+   * @type object | undefined
+   */
+  documentMetadata?: DocumentMetadata347Bed4B
+  /**
+   * @description URI based data for function response.
+   * @type object | undefined
+   */
+  fileData?: FunctionResponseFileData5D887486
+  /**
+   * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+   * @type object | undefined
+   */
+  spreadsheetMetadata?: SpreadsheetMetadata6F84D9C6
+  /**
+   * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+   * @type object | undefined
+   */
+  audioMetadata?: AudioMetadata02108086
+  /**
+   * @description Media resolution for tokenization.
+   * @type object | undefined
+   */
+  mediaResolution?: V1MainMediaResolution
 }
 
-export const functionResponse0E7A931ESchedulingEnum = {
+export const functionResponseBcdca230SchedulingEnum = {
   SCHEDULING_UNSPECIFIED: 'SCHEDULING_UNSPECIFIED',
   SILENT: 'SILENT',
   WHEN_IDLE: 'WHEN_IDLE',
   INTERRUPT: 'INTERRUPT',
 } as const
 
-export type FunctionResponse0E7A931ESchedulingEnumKey =
-  (typeof functionResponse0E7A931ESchedulingEnum)[keyof typeof functionResponse0E7A931ESchedulingEnum]
+export type FunctionResponseBcdca230SchedulingEnumKey =
+  (typeof functionResponseBcdca230SchedulingEnum)[keyof typeof functionResponseBcdca230SchedulingEnum]
 
 /**
  * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
  * @type object
  */
-export type FunctionResponse0E7A931E = {
-  /**
-   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
-   * @type string | undefined
-   */
-  name?: string
-  /**
-   * @description Optional. Specifies how the response should be scheduled in the conversation. Only applicable to NON_BLOCKING function calls, is ignored otherwise. Defaults to WHEN_IDLE.
-   * @type string | undefined
-   */
-  scheduling?: FunctionResponse0E7A931ESchedulingEnumKey
+export type FunctionResponseBcdca230 = {
   /**
    * @description Required. The function response in JSON object format. Callers can use any keys of their choice that fit the function's syntax to return the function output, e.g. "output", "result", etc. In particular, if the function call failed to execute, the response can have an "error" key to return error details to the model. Multimedia can be included by using a subobject containing a single "$ref" key whose value is the `inline_data.display_name` or `file_data.display_name` of a `FunctionResponsePart` holding the multimedia. See [Multimodal function responses](https://aistudio.google.com/docs/function-calling#multimodal).
    * @type object | undefined
@@ -2189,15 +6785,25 @@ export type FunctionResponse0E7A931E = {
     [key: string]: unknown
   }
   /**
-   * @description Optional. Ordered `Parts` that constitute a function response. Parts may have different IANA MIME types.
-   * @type array | undefined
-   */
-  parts?: FunctionResponsePartC1Cc0Da5[]
-  /**
    * @description Optional. Signals that function call continues, and more responses will be returned, turning the function call into a generator. Is only applicable to NON_BLOCKING function calls, is ignored otherwise. If set to false, future responses will not be considered. It is allowed to return empty `response` with `will_continue=False` to signal that the function call is finished. This may still trigger the model generation. To avoid triggering the generation and finish the function call, additionally set `scheduling` to `SILENT`.
    * @type boolean | undefined
    */
   willContinue?: boolean
+  /**
+   * @description Optional. Specifies how the response should be scheduled in the conversation. Only applicable to NON_BLOCKING function calls, is ignored otherwise. Defaults to WHEN_IDLE.
+   * @type string | undefined
+   */
+  scheduling?: FunctionResponseBcdca230SchedulingEnumKey
+  /**
+   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description Optional. Ordered `Parts` that constitute a function response. Parts may have different IANA MIME types.
+   * @type array | undefined
+   */
+  parts?: FunctionResponsePart3D591E19[]
   /**
    * @description Optional. The identifier of the function call this response is for. Populated by the client to match the corresponding function call `id`.
    * @type string | undefined
@@ -2205,25 +6811,286 @@ export type FunctionResponse0E7A931E = {
   id?: string
 }
 
-export const part95268964MediaProcessingEnum = {
+export const codeExecutionResultAfd74Bb1OutcomeEnum = {
+  OUTCOME_UNSPECIFIED: 'OUTCOME_UNSPECIFIED',
+  OUTCOME_OK: 'OUTCOME_OK',
+  OUTCOME_FAILED: 'OUTCOME_FAILED',
+  OUTCOME_DEADLINE_EXCEEDED: 'OUTCOME_DEADLINE_EXCEEDED',
+} as const
+
+export type CodeExecutionResultAfd74Bb1OutcomeEnumKey =
+  (typeof codeExecutionResultAfd74Bb1OutcomeEnum)[keyof typeof codeExecutionResultAfd74Bb1OutcomeEnum]
+
+/**
+ * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
+ * @type object
+ */
+export type CodeExecutionResultAfd74Bb1 = {
+  /**
+   * @description Required. Outcome of the code execution.
+   * @type string | undefined
+   */
+  outcome?: CodeExecutionResultAfd74Bb1OutcomeEnumKey
+  /**
+   * @description Optional. The identifier of the `ExecutableCode` part this result is for. Only populated if the corresponding `ExecutableCode` has an id.
+   * @type string | undefined
+   */
+  id?: string
+  /**
+   * @description Optional. Contains stdout when code execution is successful, stderr or other description otherwise.
+   * @type string | undefined
+   */
+  output?: string
+}
+
+/**
+ * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
+ * @type object
+ */
+export type FunctionCall60521987 = {
+  /**
+   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description Optional. The function parameters and values in JSON object format.
+   * @type object | undefined
+   */
+  args?: {
+    [key: string]: unknown
+  }
+  /**
+   * @description Optional. Unique identifier of the function call. If populated, the client to execute the `function_call` and return the response with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+}
+
+/**
+ * @description Speech metadata for `text` parts.
+ * @type object
+ */
+export type SpeechMetadata5Bd81D88 = {
+  /**
+   * @description Optional. Optional speaker name for multi-speaker synthesis.
+   * @type string | undefined
+   */
+  speaker?: string
+  /**
+   * @description Optional. Optional style instruction for the speech synthesis.
+   * @type string | undefined
+   */
+  style?: string
+}
+
+export const imageMetadata0452B8B5ReferenceTypeEnum = {
+  REFERENCE_TYPE_UNSPECIFIED: 'REFERENCE_TYPE_UNSPECIFIED',
+  BASE_IMAGE: 'BASE_IMAGE',
+  MASK: 'MASK',
+} as const
+
+export type ImageMetadata0452B8B5ReferenceTypeEnumKey =
+  (typeof imageMetadata0452B8B5ReferenceTypeEnum)[keyof typeof imageMetadata0452B8B5ReferenceTypeEnum]
+
+/**
+ * @description Metadata describing how the model uses an input image.
+ * @type object
+ */
+export type ImageMetadata0452B8B5 = {
+  /**
+   * @description Optional. How the model uses this image.
+   * @type string | undefined
+   */
+  referenceType?: ImageMetadata0452B8B5ReferenceTypeEnumKey
+}
+
+export const toolCall9F2917AdToolTypeEnum = {
+  TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
+  GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
+  GOOGLE_SEARCH_IMAGE: 'GOOGLE_SEARCH_IMAGE',
+  URL_CONTEXT: 'URL_CONTEXT',
+  GOOGLE_MAPS: 'GOOGLE_MAPS',
+  FILE_SEARCH: 'FILE_SEARCH',
+  MEDIA_PROCESSING: 'MEDIA_PROCESSING',
+} as const
+
+export type ToolCall9F2917AdToolTypeEnumKey =
+  (typeof toolCall9F2917AdToolTypeEnum)[keyof typeof toolCall9F2917AdToolTypeEnum]
+
+/**
+ * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
+ * @type object
+ */
+export type ToolCall9F2917Ad = {
+  /**
+   * @description Required. The type of tool that was called.
+   * @type string | undefined
+   */
+  toolType?: ToolCall9F2917AdToolTypeEnumKey
+  /**
+   * @description Optional. The tool call arguments. Example: {"arg1" : "value1", "arg2" : "value2" , ...}
+   * @type object | undefined
+   */
+  args?: {
+    [key: string]: unknown
+  }
+  /**
+   * @description Optional. The name of the tool that was called.
+   * @type string | undefined
+   */
+  toolName?: string
+  /**
+   * @description Optional. Unique identifier of the tool call. The server returns the tool response with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+}
+
+export const executableCode17Ea3596LanguageEnum = {
+  LANGUAGE_UNSPECIFIED: 'LANGUAGE_UNSPECIFIED',
+  PYTHON: 'PYTHON',
+} as const
+
+export type ExecutableCode17Ea3596LanguageEnumKey =
+  (typeof executableCode17Ea3596LanguageEnum)[keyof typeof executableCode17Ea3596LanguageEnum]
+
+/**
+ * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
+ * @type object
+ */
+export type ExecutableCode17Ea3596 = {
+  /**
+   * @description Required. The code to be executed.
+   * @type string | undefined
+   */
+  code?: string
+  /**
+   * @description Optional. Unique identifier of the `ExecutableCode` part. The server returns the `CodeExecutionResult` with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+  /**
+   * @description Required. Programming language of the `code`.
+   * @type string | undefined
+   */
+  language?: ExecutableCode17Ea3596LanguageEnumKey
+}
+
+export const partD39D40FeMediaProcessingEnum = {
   MEDIA_PROCESSING_UNSPECIFIED: 'MEDIA_PROCESSING_UNSPECIFIED',
   STATIC: 'STATIC',
   AGENTIC: 'AGENTIC',
 } as const
 
-export type Part95268964MediaProcessingEnumKey =
-  (typeof part95268964MediaProcessingEnum)[keyof typeof part95268964MediaProcessingEnum]
+export type PartD39D40FeMediaProcessingEnumKey =
+  (typeof partD39D40FeMediaProcessingEnum)[keyof typeof partD39D40FeMediaProcessingEnum]
 
 /**
  * @description A datatype containing media that is part of a multi-part `Content` message. A `Part` consists of data which has an associated datatype. A `Part` can only contain one of the accepted types in `Part.data`. A `Part` must have a fixed IANA MIME type identifying the type and subtype of the media if the `inline_data` field is filled with raw bytes.
  * @type object
  */
-export type Part95268964 = {
+export type PartD39D40Fe = {
+  /**
+   * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+   * @type object | undefined
+   */
+  spreadsheetMetadata?: SpreadsheetMetadata6F84D9C6
   /**
    * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
    * @type object | undefined
    */
-  videoMetadata?: VideoMetadata909868E7
+  videoMetadata?: VideoMetadataC1C65E73
+  /**
+   * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
+   * @type object | undefined
+   */
+  functionResponse?: FunctionResponseBcdca230
+  /**
+   * @description Optional. An opaque signature for the thought so it can be reused in subsequent requests.
+   * @type string | undefined
+   */
+  thoughtSignature?: string
+  /**
+   * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+   * @type object | undefined
+   */
+  documentMetadata?: DocumentMetadata347Bed4B
+  /**
+   * @description Inline text.
+   * @type string | undefined
+   */
+  text?: string
+  /**
+   * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
+   * @type object | undefined
+   */
+  codeExecutionResult?: CodeExecutionResultAfd74Bb1
+  /**
+   * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
+   * @type object | undefined
+   */
+  toolResponse?: ToolResponse
+  /**
+   * @description Raw media bytes. Text should not be sent as raw bytes, use the 'text' field.
+   * @type object | undefined
+   */
+  inlineData?: Blob
+  /**
+   * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
+   * @type object | undefined
+   */
+  audioTranscription?: AudioTranscription233Bc709
+  /**
+   * @description URI based data.
+   * @type object | undefined
+   */
+  fileData?: FileData
+  /**
+   * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+   * @type string | undefined
+   */
+  mediaProcessing?: PartD39D40FeMediaProcessingEnumKey
+  /**
+   * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
+   * @type object | undefined
+   */
+  functionCall?: FunctionCall60521987
+  /**
+   * @description Optional. Indicates if the part is thought from the model.
+   * @type boolean | undefined
+   */
+  thought?: boolean
+  /**
+   * @description Media resolution for tokenization.
+   * @type object | undefined
+   */
+  mediaResolution?: V1MainMediaResolution
+  /**
+   * @description Speech metadata for `text` parts.
+   * @type object | undefined
+   */
+  speechMetadata?: SpeechMetadata5Bd81D88
+  /**
+   * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+   * @type object | undefined
+   */
+  audioMetadata?: AudioMetadata02108086
+  /**
+   * @description Metadata describing how the model uses an input image.
+   * @type object | undefined
+   */
+  imageMetadata?: ImageMetadata0452B8B5
+  /**
+   * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
+   * @type object | undefined
+   */
+  toolCall?: ToolCall9F2917Ad
+  /**
+   * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
+   * @type object | undefined
+   */
+  executableCode?: ExecutableCode17Ea3596
   /**
    * @description Custom metadata associated with the Part. Agents using genai.Part as content representation may need to keep track of the additional information. For example it can be name of a file/source from which the Part originates or a way to multiplex multiple Part streams.
    * @type object | undefined
@@ -2231,88 +7098,13 @@ export type Part95268964 = {
   partMetadata?: {
     [key: string]: unknown
   }
-  /**
-   * @description Speech metadata for `text` parts.
-   * @type object | undefined
-   */
-  speechMetadata?: SpeechMetadataEfe8Ac36
-  /**
-   * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
-   * @type object | undefined
-   */
-  codeExecutionResult?: CodeExecutionResult409C8A7D
-  /**
-   * @description Raw media bytes. Text should not be sent as raw bytes, use the 'text' field.
-   * @type object | undefined
-   */
-  inlineData?: Blob
-  /**
-   * @description Inline text.
-   * @type string | undefined
-   */
-  text?: string
-  /**
-   * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
-   * @type object | undefined
-   */
-  executableCode?: ExecutableCode98F6Eadc
-  /**
-   * @description Optional. Indicates if the part is thought from the model.
-   * @type boolean | undefined
-   */
-  thought?: boolean
-  /**
-   * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
-   * @type string | undefined
-   */
-  mediaProcessing?: Part95268964MediaProcessingEnumKey
-  /**
-   * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
-   * @type object | undefined
-   */
-  toolCall?: ToolCallE9212051
-  /**
-   * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
-   * @type object | undefined
-   */
-  toolResponse?: ToolResponse7E356Be4
-  /**
-   * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
-   * @type object | undefined
-   */
-  functionCall?: FunctionCall312Cadc3
-  /**
-   * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
-   * @type object | undefined
-   */
-  audioTranscription?: AudioTranscriptionAc0Aef55
-  /**
-   * @description URI based data.
-   * @type object | undefined
-   */
-  fileData?: FileData08C6A65D
-  /**
-   * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
-   * @type object | undefined
-   */
-  functionResponse?: FunctionResponse0E7A931E
-  /**
-   * @description Media resolution for tokenization.
-   * @type object | undefined
-   */
-  mediaResolution?: V1MainMediaResolution
-  /**
-   * @description Optional. An opaque signature for the thought so it can be reused in subsequent requests.
-   * @type string | undefined
-   */
-  thoughtSignature?: string
 }
 
 /**
  * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
  * @type object
  */
-export type Content6852096E = {
+export type Content0E60Db80 = {
   /**
    * @description Optional. The producer of the content. Must be either 'user' or 'model'. Useful to set for multi-turn conversations, otherwise can be left blank or unset.
    * @type string | undefined
@@ -2322,117 +7114,78 @@ export type Content6852096E = {
    * @description Ordered `Parts` that constitute a single message. Parts may have different MIME types.
    * @type array | undefined
    */
-  parts?: Part95268964[]
+  parts?: PartD39D40Fe[]
 }
 
 /**
- * @description Encapsulates a snippet of a user review that answers a question about the features of a specific place in Google Maps.
+ * @description Attribution for a source that contributed to an answer.
  * @type object
  */
-export type ReviewSnippet = {
+export type GroundingAttribution = {
   /**
-   * @description The ID of the review snippet.
-   * @type string | undefined
-   */
-  reviewId?: string
-  /**
-   * @description A link that corresponds to the user review on Google Maps.
-   * @type string | undefined
-   */
-  googleMapsUri?: string
-  /**
-   * @description Title of the review.
-   * @type string | undefined
-   */
-  title?: string
-}
-
-/**
- * @description Collection of sources that provide answers about the features of a given place in Google Maps. Each PlaceAnswerSources message corresponds to a specific place in Google Maps. The Google Maps tool used these sources in order to answer questions about features of the place (e.g: "does Bar Foo have Wifi" or "is Foo Bar wheelchair accessible?"). Currently we only support review snippets as sources.
- * @type object
- */
-export type PlaceAnswerSources = {
-  /**
-   * @description Snippets of reviews that are used to generate answers about the features of a given place in Google Maps.
-   * @type array | undefined
-   */
-  reviewSnippets?: ReviewSnippet[]
-}
-
-/**
- * @description A grounding chunk from Google Maps. A Maps chunk corresponds to a single place.
- * @type object
- */
-export type Maps = {
-  /**
-   * @description The ID of the place, in `places/{place_id}` format. A user can use this ID to look up that place.
-   * @type string | undefined
-   */
-  placeId?: string
-  /**
-   * @description URI reference of the place.
-   * @type string | undefined
-   */
-  uri?: string
-  /**
-   * @description Title of the place.
-   * @type string | undefined
-   */
-  title?: string
-  /**
-   * @description Text description of the place answer.
-   * @type string | undefined
-   */
-  text?: string
-  /**
-   * @description Collection of sources that provide answers about the features of a given place in Google Maps. Each PlaceAnswerSources message corresponds to a specific place in Google Maps. The Google Maps tool used these sources in order to answer questions about features of the place (e.g: "does Bar Foo have Wifi" or "is Foo Bar wheelchair accessible?"). Currently we only support review snippets as sources.
+   * @description Identifier for the source contributing to this attribution.
    * @type object | undefined
    */
-  placeAnswerSources?: PlaceAnswerSources
+  sourceId?: AttributionSourceId
+  /**
+   * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
+   * @type object | undefined
+   */
+  content?: Content0E60Db80
+}
+
+export const urlMetadataUrlRetrievalStatusEnum = {
+  URL_RETRIEVAL_STATUS_UNSPECIFIED: 'URL_RETRIEVAL_STATUS_UNSPECIFIED',
+  URL_RETRIEVAL_STATUS_SUCCESS: 'URL_RETRIEVAL_STATUS_SUCCESS',
+  URL_RETRIEVAL_STATUS_ERROR: 'URL_RETRIEVAL_STATUS_ERROR',
+  URL_RETRIEVAL_STATUS_PAYWALL: 'URL_RETRIEVAL_STATUS_PAYWALL',
+  URL_RETRIEVAL_STATUS_UNSAFE: 'URL_RETRIEVAL_STATUS_UNSAFE',
+} as const
+
+export type UrlMetadataUrlRetrievalStatusEnumKey =
+  (typeof urlMetadataUrlRetrievalStatusEnum)[keyof typeof urlMetadataUrlRetrievalStatusEnum]
+
+/**
+ * @description Context of the a single url retrieval.
+ * @type object
+ */
+export type UrlMetadata = {
+  /**
+   * @description Status of the url retrieval.
+   * @type string | undefined
+   */
+  urlRetrievalStatus?: UrlMetadataUrlRetrievalStatusEnumKey
+  /**
+   * @description Retrieved url by the tool.
+   * @type string | undefined
+   */
+  retrievedUrl?: string
 }
 
 /**
- * @description Chunk from image search.
+ * @description Metadata related to url context retrieval tool.
  * @type object
  */
-export type Image = {
+export type UrlContextMetadata = {
   /**
-   * @description The root domain of the web page that the image is from, e.g. "example.com".
-   * @type string | undefined
+   * @description List of url context.
+   * @type array | undefined
    */
-  domain?: string
-  /**
-   * @description The image asset URL.
-   * @type string | undefined
-   */
-  imageUri?: string
-  /**
-   * @description The title of the web page that the image is from.
-   * @type string | undefined
-   */
-  title?: string
-  /**
-   * @description The web page URI for attribution.
-   * @type string | undefined
-   */
-  sourceUri?: string
+  urlMetadata?: UrlMetadata[]
 }
 
 /**
- * @description Chunk from the web.
+ * @description Metadata related to retrieval in the grounding flow.
  * @type object
  */
-export type Web = {
+export type RetrievalMetadata = {
   /**
-   * @description Output only. URI reference of the chunk.
-   * @type string | undefined
+   * @description Optional. Score indicating how likely information from google search could help answer the prompt. The score is in the range [0, 1], where 0 is the least likely and 1 is the most likely. This score is only populated when google search grounding and dynamic retrieval is enabled. It will be compared to the threshold to determine whether to trigger google search.
+   *
+   * Format: `float`
+   * @type number | undefined
    */
-  uri?: string
-  /**
-   * @description Output only. Title of the chunk.
-   * @type string | undefined
-   */
-  title?: string
+  googleSearchDynamicRetrievalScore?: number
 }
 
 /**
@@ -2482,30 +7235,30 @@ export type GroundingChunkCustomMetadata = {
  */
 export type RetrievedContext = {
   /**
-   * @description Optional. The media blob resource name for multimodal file search results. Format: fileSearchStores/{file_search_store_id}/media/{blob_id}
+   * @description Optional. Text of the chunk.
    * @type string | undefined
    */
-  mediaId?: string
+  text?: string
   /**
    * @description Optional. Name of the `FileSearchStore` containing the document. Example: `fileSearchStores/123`
    * @type string | undefined
    */
   fileSearchStore?: string
   /**
-   * @description Optional. Title of the document.
-   * @type string | undefined
-   */
-  title?: string
-  /**
-   * @description Optional. Text of the chunk.
-   * @type string | undefined
-   */
-  text?: string
-  /**
    * @description Optional. URI reference of the semantic retrieval document.
    * @type string | undefined
    */
   uri?: string
+  /**
+   * @description Optional. User-provided metadata about the retrieved context.
+   * @type array | undefined
+   */
+  customMetadata?: GroundingChunkCustomMetadata[]
+  /**
+   * @description Optional. Title of the document.
+   * @type string | undefined
+   */
+  title?: string
   /**
    * @description Optional. Page number of the retrieved context, if applicable.
    *
@@ -2514,10 +7267,120 @@ export type RetrievedContext = {
    */
   pageNumber?: number
   /**
-   * @description Optional. User-provided metadata about the retrieved context.
+   * @description Optional. The media blob resource name for multimodal file search results. Format: fileSearchStores/{file_search_store_id}/media/{blob_id}
+   * @type string | undefined
+   */
+  mediaId?: string
+}
+
+/**
+ * @description Chunk from image search.
+ * @type object
+ */
+export type Image = {
+  /**
+   * @description The title of the web page that the image is from.
+   * @type string | undefined
+   */
+  title?: string
+  /**
+   * @description The root domain of the web page that the image is from, e.g. "example.com".
+   * @type string | undefined
+   */
+  domain?: string
+  /**
+   * @description The web page URI for attribution.
+   * @type string | undefined
+   */
+  sourceUri?: string
+  /**
+   * @description The image asset URL.
+   * @type string | undefined
+   */
+  imageUri?: string
+}
+
+/**
+ * @description Encapsulates a snippet of a user review that answers a question about the features of a specific place in Google Maps.
+ * @type object
+ */
+export type ReviewSnippet1Db66638 = {
+  /**
+   * @description Title of the review.
+   * @type string | undefined
+   */
+  title?: string
+  /**
+   * @description The ID of the review snippet.
+   * @type string | undefined
+   */
+  reviewId?: string
+  /**
+   * @description A link that corresponds to the user review on Google Maps.
+   * @type string | undefined
+   */
+  googleMapsUri?: string
+}
+
+/**
+ * @description Collection of sources that provide answers about the features of a given place in Google Maps. Each PlaceAnswerSources message corresponds to a specific place in Google Maps. The Google Maps tool used these sources in order to answer questions about features of the place (e.g: "does Bar Foo have Wifi" or "is Foo Bar wheelchair accessible?"). Currently we only support review snippets as sources.
+ * @type object
+ */
+export type PlaceAnswerSources = {
+  /**
+   * @description Snippets of reviews that are used to generate answers about the features of a given place in Google Maps.
    * @type array | undefined
    */
-  customMetadata?: GroundingChunkCustomMetadata[]
+  reviewSnippets?: ReviewSnippet1Db66638[]
+}
+
+/**
+ * @description A grounding chunk from Google Maps. A Maps chunk corresponds to a single place.
+ * @type object
+ */
+export type Maps = {
+  /**
+   * @description Title of the place.
+   * @type string | undefined
+   */
+  title?: string
+  /**
+   * @description Collection of sources that provide answers about the features of a given place in Google Maps. Each PlaceAnswerSources message corresponds to a specific place in Google Maps. The Google Maps tool used these sources in order to answer questions about features of the place (e.g: "does Bar Foo have Wifi" or "is Foo Bar wheelchair accessible?"). Currently we only support review snippets as sources.
+   * @type object | undefined
+   */
+  placeAnswerSources?: PlaceAnswerSources
+  /**
+   * @description URI reference of the place.
+   * @type string | undefined
+   */
+  uri?: string
+  /**
+   * @description Text description of the place answer.
+   * @type string | undefined
+   */
+  text?: string
+  /**
+   * @description The ID of the place, in `places/{place_id}` format. A user can use this ID to look up that place.
+   * @type string | undefined
+   */
+  placeId?: string
+}
+
+/**
+ * @description Chunk from the web.
+ * @type object
+ */
+export type Web = {
+  /**
+   * @description Output only. Title of the chunk.
+   * @type string | undefined
+   */
+  title?: string
+  /**
+   * @description Output only. URI reference of the chunk.
+   * @type string | undefined
+   */
+  uri?: string
 }
 
 /**
@@ -2526,39 +7389,25 @@ export type RetrievedContext = {
  */
 export type GroundingChunk = {
   /**
-   * @description A grounding chunk from Google Maps. A Maps chunk corresponds to a single place.
+   * @description Chunk from context retrieved by the file search tool.
    * @type object | undefined
    */
-  maps?: Maps
+  retrievedContext?: RetrievedContext
   /**
    * @description Chunk from image search.
    * @type object | undefined
    */
   image?: Image
   /**
+   * @description A grounding chunk from Google Maps. A Maps chunk corresponds to a single place.
+   * @type object | undefined
+   */
+  maps?: Maps
+  /**
    * @description Chunk from the web.
    * @type object | undefined
    */
   web?: Web
-  /**
-   * @description Chunk from context retrieved by the file search tool.
-   * @type object | undefined
-   */
-  retrievedContext?: RetrievedContext
-}
-
-/**
- * @description Metadata related to retrieval in the grounding flow.
- * @type object
- */
-export type RetrievalMetadata = {
-  /**
-   * @description Optional. Score indicating how likely information from google search could help answer the prompt. The score is in the range [0, 1], where 0 is the least likely and 1 is the most likely. This score is only populated when google search grounding and dynamic retrieval is enabled. It will be compared to the threshold to determine whether to trigger google search.
-   *
-   * Format: `float`
-   * @type number | undefined
-   */
-  googleSearchDynamicRetrievalScore?: number
 }
 
 /**
@@ -2566,11 +7415,6 @@ export type RetrievalMetadata = {
  * @type object
  */
 export type GoogleAiGenerativelanguageV1BetaSegment = {
-  /**
-   * @description The text corresponding to the segment from the response.
-   * @type string | undefined
-   */
-  text?: string
   /**
    * @description End index in the given Part, measured in bytes. Offset from the start of the Part, exclusive, starting at zero.
    *
@@ -2586,6 +7430,11 @@ export type GoogleAiGenerativelanguageV1BetaSegment = {
    */
   startIndex?: number
   /**
+   * @description The text corresponding to the segment from the response.
+   * @type string | undefined
+   */
+  text?: string
+  /**
    * @description The index of a Part object within its parent Content object.
    *
    * Format: `int32`
@@ -2600,25 +7449,25 @@ export type GoogleAiGenerativelanguageV1BetaSegment = {
  */
 export type GoogleAiGenerativelanguageV1BetaGroundingSupport = {
   /**
-   * @description Optional. A list of indices (into 'grounding_chunk' in `response.candidate.grounding_metadata`) specifying the citations associated with the claim. For instance [1,3,4] means that grounding_chunk[1], grounding_chunk[3], grounding_chunk[4] are the retrieved content attributed to the claim. If the response is streaming, the grounding_chunk_indices refer to the indices across all responses. It is the client's responsibility to accumulate the grounding chunks from all responses (while maintaining the same order).
-   * @type array | undefined
+   * @description Segment of the content.
+   * @type object | undefined
    */
-  groundingChunkIndices?: number[]
-  /**
-   * @description Output only. Indices into the `parts` field of the candidate's content. These indices specify which rendered parts are associated with this support source.
-   * @type array | undefined
-   */
-  renderedParts?: number[]
+  segment?: GoogleAiGenerativelanguageV1BetaSegment
   /**
    * @description Optional. Confidence score of the support references. Ranges from 0 to 1. 1 is the most confident. This list must have the same size as the grounding_chunk_indices.
    * @type array | undefined
    */
   confidenceScores?: number[]
   /**
-   * @description Segment of the content.
-   * @type object | undefined
+   * @description Output only. Indices into the `parts` field of the candidate's content. These indices specify which rendered parts are associated with this support source.
+   * @type array | undefined
    */
-  segment?: GoogleAiGenerativelanguageV1BetaSegment
+  renderedParts?: number[]
+  /**
+   * @description Optional. A list of indices (into 'grounding_chunk' in `response.candidate.grounding_metadata`) specifying the citations associated with the claim. For instance [1,3,4] means that grounding_chunk[1], grounding_chunk[3], grounding_chunk[4] are the retrieved content attributed to the claim. If the response is streaming, the grounding_chunk_indices refer to the indices across all responses. It is the client's responsibility to accumulate the grounding chunks from all responses (while maintaining the same order).
+   * @type array | undefined
+   */
+  groundingChunkIndices?: number[]
 }
 
 /**
@@ -2627,15 +7476,15 @@ export type GoogleAiGenerativelanguageV1BetaGroundingSupport = {
  */
 export type SearchEntryPoint = {
   /**
-   * @description Optional. Web content snippet that can be embedded in a web page or an app webview.
-   * @type string | undefined
-   */
-  renderedContent?: string
-  /**
    * @description Optional. Base64 encoded JSON representing array of tuple.
    * @type string | undefined
    */
   sdkBlob?: string
+  /**
+   * @description Optional. Web content snippet that can be embedded in a web page or an app webview.
+   * @type string | undefined
+   */
+  renderedContent?: string
 }
 
 /**
@@ -2643,11 +7492,6 @@ export type SearchEntryPoint = {
  * @type object
  */
 export type GroundingMetadata = {
-  /**
-   * @description List of supporting references retrieved from specified grounding source. When streaming, this only contains the grounding chunks that have not been included in the grounding metadata of previous responses.
-   * @type array | undefined
-   */
-  groundingChunks?: GroundingChunk[]
   /**
    * @description Optional. Resource name of the Google Maps widget context token that can be used with the PlacesContextElement widget in order to render contextual data. Only populated in the case that grounding with Google Maps is enabled.
    * @type string | undefined
@@ -2659,25 +7503,92 @@ export type GroundingMetadata = {
    */
   retrievalMetadata?: RetrievalMetadata
   /**
-   * @description Web search queries for the following-up web search.
+   * @description List of supporting references retrieved from specified grounding source. When streaming, this only contains the grounding chunks that have not been included in the grounding metadata of previous responses.
    * @type array | undefined
    */
-  webSearchQueries?: string[]
+  groundingChunks?: GroundingChunk[]
   /**
    * @description List of grounding support.
    * @type array | undefined
    */
   groundingSupports?: GoogleAiGenerativelanguageV1BetaGroundingSupport[]
   /**
-   * @description Google search entry point.
-   * @type object | undefined
-   */
-  searchEntryPoint?: SearchEntryPoint
-  /**
    * @description Image search queries used for grounding.
    * @type array | undefined
    */
   imageSearchQueries?: string[]
+  /**
+   * @description Web search queries for the following-up web search.
+   * @type array | undefined
+   */
+  webSearchQueries?: string[]
+  /**
+   * @description Google search entry point.
+   * @type object | undefined
+   */
+  searchEntryPoint?: SearchEntryPoint
+}
+
+/**
+ * @description Candidate for the logprobs token and score.
+ * @type object
+ */
+export type LogprobsResultCandidate = {
+  /**
+   * @description The candidate’s token id value.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  tokenId?: number
+  /**
+   * @description The candidate’s token string value.
+   * @type string | undefined
+   */
+  token?: string
+  /**
+   * @description The candidate's log probability.
+   *
+   * Format: `float`
+   * @type number | undefined
+   */
+  logProbability?: number
+}
+
+/**
+ * @description Candidates with top log probabilities at each decoding step.
+ * @type object
+ */
+export type TopCandidates = {
+  /**
+   * @description Sorted by log probability in descending order.
+   * @type array | undefined
+   */
+  candidates?: LogprobsResultCandidate[]
+}
+
+/**
+ * @description Logprobs Result
+ * @type object
+ */
+export type LogprobsResult = {
+  /**
+   * @description Sum of log probabilities for all tokens.
+   *
+   * Format: `float`
+   * @type number | undefined
+   */
+  logProbabilitySum?: number
+  /**
+   * @description Length = total number of decoding steps. The chosen candidates may or may not be in top_candidates.
+   * @type array | undefined
+   */
+  chosenCandidates?: LogprobsResultCandidate[]
+  /**
+   * @description Length = total number of decoding steps.
+   * @type array | undefined
+   */
+  topCandidates?: TopCandidates[]
 }
 
 export const safetyRatingProbabilityEnum = {
@@ -2716,11 +7627,6 @@ export type SafetyRatingCategoryEnumKey =
  */
 export type SafetyRating = {
   /**
-   * @description Was this content blocked because of this rating?
-   * @type boolean | undefined
-   */
-  blocked?: boolean
-  /**
    * @description Required. The probability of harm for this content.
    * @type string | undefined
    */
@@ -2730,168 +7636,11 @@ export type SafetyRating = {
    * @type string | undefined
    */
   category?: SafetyRatingCategoryEnumKey
-}
-
-export const urlMetadataUrlRetrievalStatusEnum = {
-  URL_RETRIEVAL_STATUS_UNSPECIFIED: 'URL_RETRIEVAL_STATUS_UNSPECIFIED',
-  URL_RETRIEVAL_STATUS_SUCCESS: 'URL_RETRIEVAL_STATUS_SUCCESS',
-  URL_RETRIEVAL_STATUS_ERROR: 'URL_RETRIEVAL_STATUS_ERROR',
-  URL_RETRIEVAL_STATUS_PAYWALL: 'URL_RETRIEVAL_STATUS_PAYWALL',
-  URL_RETRIEVAL_STATUS_UNSAFE: 'URL_RETRIEVAL_STATUS_UNSAFE',
-} as const
-
-export type UrlMetadataUrlRetrievalStatusEnumKey =
-  (typeof urlMetadataUrlRetrievalStatusEnum)[keyof typeof urlMetadataUrlRetrievalStatusEnum]
-
-/**
- * @description Context of the a single url retrieval.
- * @type object
- */
-export type UrlMetadata = {
   /**
-   * @description Status of the url retrieval.
-   * @type string | undefined
+   * @description Was this content blocked because of this rating?
+   * @type boolean | undefined
    */
-  urlRetrievalStatus?: UrlMetadataUrlRetrievalStatusEnumKey
-  /**
-   * @description Retrieved url by the tool.
-   * @type string | undefined
-   */
-  retrievedUrl?: string
-}
-
-/**
- * @description Metadata related to url context retrieval tool.
- * @type object
- */
-export type UrlContextMetadata = {
-  /**
-   * @description List of url context.
-   * @type array | undefined
-   */
-  urlMetadata?: UrlMetadata[]
-}
-
-/**
- * @description A citation to a source for a portion of a specific response.
- * @type object
- */
-export type CitationSource = {
-  /**
-   * @description Optional. End of the attributed segment, exclusive.
-   *
-   * Format: `int32`
-   * @type integer | undefined
-   */
-  endIndex?: number
-  /**
-   * @description Optional. URI that is attributed as a source for a portion of the text.
-   * @type string | undefined
-   */
-  uri?: string
-  /**
-   * @description Optional. License for the GitHub project that is attributed as a source for segment. License info is required for code citations.
-   * @type string | undefined
-   */
-  license?: string
-  /**
-   * @description Optional. Start of segment of the response that is attributed to this source. Index indicates the start of the segment, measured in bytes.
-   *
-   * Format: `int32`
-   * @type integer | undefined
-   */
-  startIndex?: number
-}
-
-/**
- * @description A collection of source attributions for a piece of content.
- * @type object
- */
-export type CitationMetadata = {
-  /**
-   * @description Citations to sources for a specific response.
-   * @type array | undefined
-   */
-  citationSources?: CitationSource[]
-}
-
-/**
- * @description Attribution for a source that contributed to an answer.
- * @type object
- */
-export type GroundingAttribution = {
-  /**
-   * @description Identifier for the source contributing to this attribution.
-   * @type object | undefined
-   */
-  sourceId?: AttributionSourceId
-  /**
-   * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
-   * @type object | undefined
-   */
-  content?: Content6852096E
-}
-
-/**
- * @description Candidate for the logprobs token and score.
- * @type object
- */
-export type LogprobsResultCandidate = {
-  /**
-   * @description The candidate’s token string value.
-   * @type string | undefined
-   */
-  token?: string
-  /**
-   * @description The candidate’s token id value.
-   *
-   * Format: `int32`
-   * @type integer | undefined
-   */
-  tokenId?: number
-  /**
-   * @description The candidate's log probability.
-   *
-   * Format: `float`
-   * @type number | undefined
-   */
-  logProbability?: number
-}
-
-/**
- * @description Candidates with top log probabilities at each decoding step.
- * @type object
- */
-export type TopCandidates = {
-  /**
-   * @description Sorted by log probability in descending order.
-   * @type array | undefined
-   */
-  candidates?: LogprobsResultCandidate[]
-}
-
-/**
- * @description Logprobs Result
- * @type object
- */
-export type LogprobsResult = {
-  /**
-   * @description Sum of log probabilities for all tokens.
-   *
-   * Format: `float`
-   * @type number | undefined
-   */
-  logProbabilitySum?: number
-  /**
-   * @description Length = total number of decoding steps.
-   * @type array | undefined
-   */
-  topCandidates?: TopCandidates[]
-  /**
-   * @description Length = total number of decoding steps. The chosen candidates may or may not be in top_candidates.
-   * @type array | undefined
-   */
-  chosenCandidates?: LogprobsResultCandidate[]
+  blocked?: boolean
 }
 
 export const candidateFinishReasonEnum = {
@@ -2929,10 +7678,42 @@ export type CandidateFinishReasonEnumKey =
  */
 export type Candidate = {
   /**
+   * @description Optional. Output only. Details the reason why the model stopped generating tokens. This is populated only when `finish_reason` is set.
+   * @type string | undefined
+   */
+  finishMessage?: string
+  /**
+   * @description A collection of source attributions for a piece of content.
+   * @type object | undefined
+   */
+  citationMetadata?: CitationMetadata
+  /**
    * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
    * @type object | undefined
    */
-  content?: Content6852096E
+  content?: Content0E60Db80
+  /**
+   * @description Output only. Average log probability score of the candidate.
+   *
+   * Format: `double`
+   * @type number | undefined
+   */
+  avgLogprobs?: number
+  /**
+   * @description Output only. Attribution information for sources that contributed to a grounded answer. This field is populated for `GenerateAnswer` calls.
+   * @type array | undefined
+   */
+  groundingAttributions?: GroundingAttribution[]
+  /**
+   * @description An optional opaque continuation token returned when `finish_reason` is `CONTINUATION`. Clients can pass this token in a subsequent `GenerateContentRequest` to continue generation.
+   * @type string | undefined
+   */
+  continuationToken?: string
+  /**
+   * @description Metadata related to url context retrieval tool.
+   * @type object | undefined
+   */
+  urlContextMetadata?: UrlContextMetadata
   /**
    * @description Metadata returned to client when grounding is enabled.
    * @type object | undefined
@@ -2946,10 +7727,10 @@ export type Candidate = {
    */
   index?: number
   /**
-   * @description Optional. Output only. The reason why the model stopped generating tokens. If empty, the model has not stopped generating tokens.
-   * @type string | undefined
+   * @description Logprobs Result
+   * @type object | undefined
    */
-  finishReason?: CandidateFinishReasonEnumKey
+  logprobsResult?: LogprobsResult
   /**
    * @description Output only. Token count for this candidate.
    *
@@ -2958,47 +7739,15 @@ export type Candidate = {
    */
   tokenCount?: number
   /**
-   * @description Output only. Average log probability score of the candidate.
-   *
-   * Format: `double`
-   * @type number | undefined
-   */
-  avgLogprobs?: number
-  /**
    * @description List of ratings for the safety of a response candidate. There is at most one rating per category.
    * @type array | undefined
    */
   safetyRatings?: SafetyRating[]
   /**
-   * @description Optional. Output only. Details the reason why the model stopped generating tokens. This is populated only when `finish_reason` is set.
+   * @description Optional. Output only. The reason why the model stopped generating tokens. If empty, the model has not stopped generating tokens.
    * @type string | undefined
    */
-  finishMessage?: string
-  /**
-   * @description Metadata related to url context retrieval tool.
-   * @type object | undefined
-   */
-  urlContextMetadata?: UrlContextMetadata
-  /**
-   * @description A collection of source attributions for a piece of content.
-   * @type object | undefined
-   */
-  citationMetadata?: CitationMetadata
-  /**
-   * @description An optional opaque continuation token returned when `finish_reason` is `CONTINUATION`. Clients can pass this token in a subsequent `GenerateContentRequest` to continue generation.
-   * @type string | undefined
-   */
-  continuationToken?: string
-  /**
-   * @description Output only. Attribution information for sources that contributed to a grounded answer. This field is populated for `GenerateAnswer` calls.
-   * @type array | undefined
-   */
-  groundingAttributions?: GroundingAttribution[]
-  /**
-   * @description Logprobs Result
-   * @type object | undefined
-   */
-  logprobsResult?: LogprobsResult
+  finishReason?: CandidateFinishReasonEnumKey
 }
 
 export const modalityTokenCountModalityEnum = {
@@ -3088,15 +7837,15 @@ export type PromptFeedbackBlockReasonEnumKey =
  */
 export type PromptFeedback = {
   /**
-   * @description Optional. If set, the prompt was blocked and no candidates are returned. Rephrase the prompt.
-   * @type string | undefined
-   */
-  blockReason?: PromptFeedbackBlockReasonEnumKey
-  /**
    * @description Ratings for safety of the prompt. There is at most one rating per category.
    * @type array | undefined
    */
   safetyRatings?: SafetyRating[]
+  /**
+   * @description Optional. If set, the prompt was blocked and no candidates are returned. Rephrase the prompt.
+   * @type string | undefined
+   */
+  blockReason?: PromptFeedbackBlockReasonEnumKey
 }
 
 export const usageMetadataServiceTierEnum = {
@@ -3115,24 +7864,12 @@ export type UsageMetadataServiceTierEnumKey =
  */
 export type UsageMetadata = {
   /**
-   * @description Number of tokens in the prompt. When `cached_content` is set, this is still the total effective prompt size meaning this includes the number of tokens in the cached content.
-   *
-   * Format: `int32`
-   * @type integer | undefined
-   */
-  promptTokenCount?: number
-  /**
    * @description Output only. Number of tokens present in tool-use prompt(s).
    *
    * Format: `int32`
    * @type integer | undefined
    */
   toolUsePromptTokenCount?: number
-  /**
-   * @description Output only. List of modalities that were processed in the request input.
-   * @type array | undefined
-   */
-  promptTokensDetails?: ModalityTokenCount[]
   /**
    * @description Total token count for the generation request (prompt + tool-use prompt + thoughts + response candidates).
    *
@@ -3141,17 +7878,41 @@ export type UsageMetadata = {
    */
   totalTokenCount?: number
   /**
+   * @description Number of tokens in the prompt. When `cached_content` is set, this is still the total effective prompt size meaning this includes the number of tokens in the cached content.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  promptTokenCount?: number
+  /**
+   * @description Output only. List of modalities that were processed in the request input.
+   * @type array | undefined
+   */
+  promptTokensDetails?: ModalityTokenCount[]
+  /**
+   * @description Output only. Number of tokens of thoughts for thinking models.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  thoughtsTokenCount?: number
+  /**
+   * @description Output only. List of modalities that were processed for tool-use request inputs.
+   * @type array | undefined
+   */
+  toolUsePromptTokensDetails?: ModalityTokenCount[]
+  /**
+   * @description Output only. List of modalities of the cached content in the request input.
+   * @type array | undefined
+   */
+  cacheTokensDetails?: ModalityTokenCount[]
+  /**
    * @description Number of tokens in the cached part of the prompt (the cached content)
    *
    * Format: `int32`
    * @type integer | undefined
    */
   cachedContentTokenCount?: number
-  /**
-   * @description Output only. List of modalities that were returned in the response.
-   * @type array | undefined
-   */
-  candidatesTokensDetails?: ModalityTokenCount[]
   /**
    * @description Total number of tokens across all the generated response candidates.
    *
@@ -3160,56 +7921,1038 @@ export type UsageMetadata = {
    */
   candidatesTokenCount?: number
   /**
-   * @description Output only. List of modalities of the cached content in the request input.
+   * @description Output only. List of modalities that were returned in the response.
    * @type array | undefined
    */
-  cacheTokensDetails?: ModalityTokenCount[]
-  /**
-   * @description Output only. List of modalities that were processed for tool-use request inputs.
-   * @type array | undefined
-   */
-  toolUsePromptTokensDetails?: ModalityTokenCount[]
+  candidatesTokensDetails?: ModalityTokenCount[]
   /**
    * @description Output only. Service tier of the request.
    * @type string | undefined
    */
   serviceTier?: UsageMetadataServiceTierEnumKey
+}
+
+export const audioResponseFormat2999290EMimeTypeEnum = {
+  MIME_TYPE_UNSPECIFIED: 'MIME_TYPE_UNSPECIFIED',
+  AUDIO_MP3: 'AUDIO_MP3',
+  AUDIO_OGG_OPUS: 'AUDIO_OGG_OPUS',
+  AUDIO_L16: 'AUDIO_L16',
+  AUDIO_WAV: 'AUDIO_WAV',
+  AUDIO_ALAW: 'AUDIO_ALAW',
+  AUDIO_MULAW: 'AUDIO_MULAW',
+} as const
+
+export type AudioResponseFormat2999290EMimeTypeEnumKey =
+  (typeof audioResponseFormat2999290EMimeTypeEnum)[keyof typeof audioResponseFormat2999290EMimeTypeEnum]
+
+export const audioResponseFormat2999290EDeliveryEnum = {
+  DELIVERY_UNSPECIFIED: 'DELIVERY_UNSPECIFIED',
+  INLINE: 'INLINE',
+  URI: 'URI',
+} as const
+
+export type AudioResponseFormat2999290EDeliveryEnumKey =
+  (typeof audioResponseFormat2999290EDeliveryEnum)[keyof typeof audioResponseFormat2999290EDeliveryEnum]
+
+/**
+ * @description Configuration for audio output format.
+ * @type object
+ */
+export type AudioResponseFormat2999290E = {
   /**
-   * @description Output only. Number of tokens of thoughts for thinking models.
+   * @description Optional. The MIME type of the audio output.
+   * @type string | undefined
+   */
+  mimeType?: AudioResponseFormat2999290EMimeTypeEnumKey
+  /**
+   * @description Optional. Bit rate in bits per second (bps). Only applicable for compressed formats (MP3, Opus).
    *
    * Format: `int32`
    * @type integer | undefined
    */
-  thoughtsTokenCount?: number
+  bitRate?: number
+  /**
+   * @description Optional. The delivery mode for the audio output.
+   * @type string | undefined
+   */
+  delivery?: AudioResponseFormat2999290EDeliveryEnumKey
+  /**
+   * @description Optional. Sample rate in Hz.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  sampleRate?: number
+}
+
+/**
+ * @description Information about a single recognized word.
+ * @type object
+ */
+export type WordInfo0Df65292 = {
+  /**
+   * @description Optional. Start offset in time of the word relative to the start of the audio.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
+  /**
+   * @description Optional. End offset in time of the word relative to the start of the audio.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  endOffset?: string
+  /**
+   * @description Required. Transcript of the word.
+   * @type string | undefined
+   */
+  word?: string
 }
 
 /**
  * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
  * @type object
  */
-export type AudioTranscription09C71486 = {
+export type AudioTranscriptionFd7C7628 = {
+  /**
+   * @description Optional. Detailed word-level transcriptions and timing details. Present when word_timestamp is set.
+   * @type array | undefined
+   */
+  words?: WordInfo0Df65292[]
+  /**
+   * @description Optional. Represents the [IETF BCP-47](https://en.wikipedia.org/wiki/IETF_language_tag) language code of the detected language for this audio segment (e.g. "en", "es"). Populated automatically in `VERBATIM` transcription mode.
+   * @type string | undefined
+   */
+  languageCode?: string
+  /**
+   * @description Required. The transcription text of this audio segment.
+   * @type string | undefined
+   */
+  text?: string
+  /**
+   * @description Optional. A label identifying the speaker of this audio segment (e.g. "spk_1", "spk_2"). Present when diarization is set.
+   * @type string | undefined
+   */
+  speakerLabel?: string
+}
+
+/**
+ * @description Tool that executes code generated by the model, and automatically returns the result to the model. See also `ExecutableCode` and `CodeExecutionResult` which are only generated when using this tool.
+ * @type object
+ */
+export type CodeExecution49Fe9D59 = object
+
+export const computerUse50142C60DisabledSafetyPoliciesEnum = {
+  SAFETY_POLICY_UNSPECIFIED: 'SAFETY_POLICY_UNSPECIFIED',
+  FINANCIAL_TRANSACTIONS: 'FINANCIAL_TRANSACTIONS',
+  SENSITIVE_DATA_MODIFICATION: 'SENSITIVE_DATA_MODIFICATION',
+  COMMUNICATION_TOOL: 'COMMUNICATION_TOOL',
+  ACCOUNT_CREATION: 'ACCOUNT_CREATION',
+  DATA_MODIFICATION: 'DATA_MODIFICATION',
+  USER_CONSENT_MANAGEMENT: 'USER_CONSENT_MANAGEMENT',
+  LEGAL_TERMS_AND_AGREEMENTS: 'LEGAL_TERMS_AND_AGREEMENTS',
+} as const
+
+export type ComputerUse50142C60DisabledSafetyPoliciesEnumKey =
+  (typeof computerUse50142C60DisabledSafetyPoliciesEnum)[keyof typeof computerUse50142C60DisabledSafetyPoliciesEnum]
+
+export const computerUse50142C60EnvironmentEnum = {
+  ENVIRONMENT_UNSPECIFIED: 'ENVIRONMENT_UNSPECIFIED',
+  ENVIRONMENT_BROWSER: 'ENVIRONMENT_BROWSER',
+  ENVIRONMENT_MOBILE: 'ENVIRONMENT_MOBILE',
+  ENVIRONMENT_DESKTOP: 'ENVIRONMENT_DESKTOP',
+} as const
+
+export type ComputerUse50142C60EnvironmentEnumKey =
+  (typeof computerUse50142C60EnvironmentEnum)[keyof typeof computerUse50142C60EnvironmentEnum]
+
+/**
+ * @description Computer Use tool type.
+ * @type object
+ */
+export type ComputerUse50142C60 = {
+  /**
+   * @description Optional. Disabled safety policies for computer use.
+   * @type array | undefined
+   */
+  disabledSafetyPolicies?: ComputerUse50142C60DisabledSafetyPoliciesEnumKey[]
+  /**
+   * @description Optional. Whether enable the prompt injection detection check on computer-use request.
+   * @type boolean | undefined
+   */
+  enablePromptInjectionDetection?: boolean
+  /**
+   * @description Optional. By default, predefined functions are included in the final model call. Some of them can be explicitly excluded from being automatically included. This can serve two purposes: 1. Using a more restricted / different action space. 2. Improving the definitions / instructions of predefined functions.
+   * @type array | undefined
+   */
+  excludedPredefinedFunctions?: string[]
+  /**
+   * @description Required. The environment being operated.
+   * @type string | undefined
+   */
+  environment?: ComputerUse50142C60EnvironmentEnumKey
+}
+
+export const imageMetadata0946911CReferenceTypeEnum = {
+  REFERENCE_TYPE_UNSPECIFIED: 'REFERENCE_TYPE_UNSPECIFIED',
+  BASE_IMAGE: 'BASE_IMAGE',
+  MASK: 'MASK',
+} as const
+
+export type ImageMetadata0946911CReferenceTypeEnumKey =
+  (typeof imageMetadata0946911CReferenceTypeEnum)[keyof typeof imageMetadata0946911CReferenceTypeEnum]
+
+/**
+ * @description Metadata describing how the model uses an input image.
+ * @type object
+ */
+export type ImageMetadata0946911C = {
+  /**
+   * @description Optional. How the model uses this image.
+   * @type string | undefined
+   */
+  referenceType?: ImageMetadata0946911CReferenceTypeEnumKey
+}
+
+export const partFffcc81BMediaProcessingEnum = {
+  MEDIA_PROCESSING_UNSPECIFIED: 'MEDIA_PROCESSING_UNSPECIFIED',
+  STATIC: 'STATIC',
+  AGENTIC: 'AGENTIC',
+} as const
+
+export type PartFffcc81BMediaProcessingEnumKey =
+  (typeof partFffcc81BMediaProcessingEnum)[keyof typeof partFffcc81BMediaProcessingEnum]
+
+/**
+ * @description A datatype containing media that is part of a multi-part `Content` message. A `Part` consists of data which has an associated datatype. A `Part` can only contain one of the accepted types in `Part.data`. A `Part` must have a fixed IANA MIME type identifying the type and subtype of the media if the `inline_data` field is filled with raw bytes.
+ * @type object
+ */
+export type PartFffcc81B = {
+  /**
+   * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+   * @type object | undefined
+   */
+  spreadsheetMetadata?: SpreadsheetMetadata
+  /**
+   * @description Raw media bytes. Text should not be sent as raw bytes, use the 'text' field.
+   * @type object | undefined
+   */
+  inlineData?: Blob
+  /**
+   * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
+   * @type object | undefined
+   */
+  videoMetadata?: VideoMetadata
+  /**
+   * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
+   * @type object | undefined
+   */
+  toolCall?: ToolCall
+  /**
+   * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
+   * @type object | undefined
+   */
+  executableCode?: ExecutableCode
+  /**
+   * @description Optional. An opaque signature for the thought so it can be reused in subsequent requests.
+   * @type string | undefined
+   */
+  thoughtSignature?: string
+  /**
+   * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
+   * @type object | undefined
+   */
+  functionResponse?: FunctionResponse
+  /**
+   * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+   * @type string | undefined
+   */
+  mediaProcessing?: PartFffcc81BMediaProcessingEnumKey
+  /**
+   * @description Media resolution for tokenization.
+   * @type object | undefined
+   */
+  mediaResolution?: V1MainMediaResolution
+  /**
+   * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
+   * @type object | undefined
+   */
+  audioTranscription?: AudioTranscriptionFd7C7628
+  /**
+   * @description Speech metadata for `text` parts.
+   * @type object | undefined
+   */
+  speechMetadata?: SpeechMetadata
+  /**
+   * @description URI based data.
+   * @type object | undefined
+   */
+  fileData?: FileData
+  /**
+   * @description Custom metadata associated with the Part. Agents using genai.Part as content representation may need to keep track of the additional information. For example it can be name of a file/source from which the Part originates or a way to multiplex multiple Part streams.
+   * @type object | undefined
+   */
+  partMetadata?: {
+    [key: string]: unknown
+  }
+  /**
+   * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+   * @type object | undefined
+   */
+  documentMetadata?: DocumentMetadata
+  /**
+   * @description Optional. Indicates if the part is thought from the model.
+   * @type boolean | undefined
+   */
+  thought?: boolean
+  /**
+   * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
+   * @type object | undefined
+   */
+  toolResponse?: ToolResponse
+  /**
+   * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
+   * @type object | undefined
+   */
+  codeExecutionResult?: CodeExecutionResult
+  /**
+   * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+   * @type object | undefined
+   */
+  audioMetadata?: AudioMetadata
+  /**
+   * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
+   * @type object | undefined
+   */
+  functionCall?: FunctionCall
+  /**
+   * @description Inline text.
+   * @type string | undefined
+   */
+  text?: string
+  /**
+   * @description Metadata describing how the model uses an input image.
+   * @type object | undefined
+   */
+  imageMetadata?: ImageMetadata0946911C
+}
+
+/**
+ * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
+ * @type object
+ */
+export type ContentD1Fd0609 = {
+  /**
+   * @description Optional. The producer of the content. Must be either 'user' or 'model'. Useful to set for multi-turn conversations, otherwise can be left blank or unset.
+   * @type string | undefined
+   */
+  role?: string
+  /**
+   * @description Ordered `Parts` that constitute a single message. Parts may have different MIME types.
+   * @type array | undefined
+   */
+  parts?: PartFffcc81B[]
+}
+
+/**
+ * @description The FileSearch tool that retrieves knowledge from Semantic Retrieval corpora. Files are imported to Semantic Retrieval corpora using the ImportFile API.
+ * @type object
+ */
+export type FileSearchBb95F770 = {
+  /**
+   * @description Required. The names of the file_search_stores to retrieve from. Example: `fileSearchStores/my-file-search-store-123`
+   * @type array | undefined
+   */
+  fileSearchStoreNames?: string[]
+  /**
+   * @description Optional. Metadata filter to apply to the semantic retrieval documents and chunks.
+   * @type string | undefined
+   */
+  metadataFilter?: string
+  /**
+   * @description Optional. The number of semantic retrieval chunks to retrieve.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  topK?: number
+}
+
+export const speechConfig4A51896ATextNormalizationEnum = {
+  TEXT_NORMALIZATION_UNSPECIFIED: 'TEXT_NORMALIZATION_UNSPECIFIED',
+  AUTO: 'AUTO',
+  ENABLED: 'ENABLED',
+  DISABLED: 'DISABLED',
+} as const
+
+export type SpeechConfig4A51896ATextNormalizationEnumKey =
+  (typeof speechConfig4A51896ATextNormalizationEnum)[keyof typeof speechConfig4A51896ATextNormalizationEnum]
+
+/**
+ * @description Config for speech generation and transcription.
+ * @type object
+ */
+export type SpeechConfig4A51896A = {
+  /**
+   * @description Optional. The IETF [BCP-47](https://www.rfc-editor.org/rfc/bcp/bcp47.txt) language code that the user configured the app to use. Used for speech recognition and synthesis. Valid values are: `de-DE`, `en-AU`, `en-GB`, `en-IN`, `en-US`, `es-US`, `fr-FR`, `hi-IN`, `pt-BR`, `ar-XA`, `es-ES`, `fr-CA`, `id-ID`, `it-IT`, `ja-JP`, `tr-TR`, `vi-VN`, `bn-IN`, `gu-IN`, `kn-IN`, `ml-IN`, `mr-IN`, `ta-IN`, `te-IN`, `nl-NL`, `ko-KR`, `cmn-CN`, `pl-PL`, `ru-RU`, and `th-TH`.
+   * @type string | undefined
+   */
+  languageCode?: string
+  /**
+   * @description Optional. Controls text normalization before speech synthesis.
+   * @type string | undefined
+   */
+  textNormalization?: SpeechConfig4A51896ATextNormalizationEnumKey
+  /**
+   * @description The configuration for the voice to use.
+   * @type object | undefined
+   */
+  voiceConfig?: VoiceConfig
+  /**
+   * @description The configuration for the multi-speaker setup.
+   * @type object | undefined
+   */
+  multiSpeakerVoiceConfig?: MultiSpeakerVoiceConfig
+}
+
+export const textResponseFormat35126C5DMimeTypeEnum = {
+  MIME_TYPE_UNSPECIFIED: 'MIME_TYPE_UNSPECIFIED',
+  APPLICATION_JSON: 'APPLICATION_JSON',
+  TEXT_PLAIN: 'TEXT_PLAIN',
+} as const
+
+export type TextResponseFormat35126C5DMimeTypeEnumKey =
+  (typeof textResponseFormat35126C5DMimeTypeEnum)[keyof typeof textResponseFormat35126C5DMimeTypeEnum]
+
+/**
+ * @description Configuration for text output format.
+ * @type object
+ */
+export type TextResponseFormat35126C5D = {
+  /**
+   * @description Optional. The JSON schema that the output should conform to. Only applicable when mime_type is APPLICATION_JSON.
+   * @type unknown | undefined
+   */
+  schema?: unknown
+  /**
+   * @description Optional. The MIME type of the text output.
+   * @type string | undefined
+   */
+  mimeType?: TextResponseFormat35126C5DMimeTypeEnumKey
+}
+
+export const imageResponseFormat8Acaeb71AspectRatioEnum = {
+  ASPECT_RATIO_UNSPECIFIED: 'ASPECT_RATIO_UNSPECIFIED',
+  ASPECT_RATIO_ONE_BY_ONE: 'ASPECT_RATIO_ONE_BY_ONE',
+  ASPECT_RATIO_TWO_BY_THREE: 'ASPECT_RATIO_TWO_BY_THREE',
+  ASPECT_RATIO_THREE_BY_TWO: 'ASPECT_RATIO_THREE_BY_TWO',
+  ASPECT_RATIO_THREE_BY_FOUR: 'ASPECT_RATIO_THREE_BY_FOUR',
+  ASPECT_RATIO_FOUR_BY_THREE: 'ASPECT_RATIO_FOUR_BY_THREE',
+  ASPECT_RATIO_FOUR_BY_FIVE: 'ASPECT_RATIO_FOUR_BY_FIVE',
+  ASPECT_RATIO_FIVE_BY_FOUR: 'ASPECT_RATIO_FIVE_BY_FOUR',
+  ASPECT_RATIO_NINE_BY_SIXTEEN: 'ASPECT_RATIO_NINE_BY_SIXTEEN',
+  ASPECT_RATIO_SIXTEEN_BY_NINE: 'ASPECT_RATIO_SIXTEEN_BY_NINE',
+  ASPECT_RATIO_TWENTY_ONE_BY_NINE: 'ASPECT_RATIO_TWENTY_ONE_BY_NINE',
+  ASPECT_RATIO_ONE_BY_EIGHT: 'ASPECT_RATIO_ONE_BY_EIGHT',
+  ASPECT_RATIO_EIGHT_BY_ONE: 'ASPECT_RATIO_EIGHT_BY_ONE',
+  ASPECT_RATIO_ONE_BY_FOUR: 'ASPECT_RATIO_ONE_BY_FOUR',
+  ASPECT_RATIO_FOUR_BY_ONE: 'ASPECT_RATIO_FOUR_BY_ONE',
+} as const
+
+export type ImageResponseFormat8Acaeb71AspectRatioEnumKey =
+  (typeof imageResponseFormat8Acaeb71AspectRatioEnum)[keyof typeof imageResponseFormat8Acaeb71AspectRatioEnum]
+
+export const imageResponseFormat8Acaeb71MimeTypeEnum = {
+  MIME_TYPE_UNSPECIFIED: 'MIME_TYPE_UNSPECIFIED',
+  IMAGE_JPEG: 'IMAGE_JPEG',
+  IMAGE_PNG: 'IMAGE_PNG',
+} as const
+
+export type ImageResponseFormat8Acaeb71MimeTypeEnumKey =
+  (typeof imageResponseFormat8Acaeb71MimeTypeEnum)[keyof typeof imageResponseFormat8Acaeb71MimeTypeEnum]
+
+export const imageResponseFormat8Acaeb71ImageSizeEnum = {
+  IMAGE_SIZE_UNSPECIFIED: 'IMAGE_SIZE_UNSPECIFIED',
+  IMAGE_SIZE_FIVE_TWELVE: 'IMAGE_SIZE_FIVE_TWELVE',
+  IMAGE_SIZE_ONE_K: 'IMAGE_SIZE_ONE_K',
+  IMAGE_SIZE_TWO_K: 'IMAGE_SIZE_TWO_K',
+  IMAGE_SIZE_FOUR_K: 'IMAGE_SIZE_FOUR_K',
+} as const
+
+export type ImageResponseFormat8Acaeb71ImageSizeEnumKey =
+  (typeof imageResponseFormat8Acaeb71ImageSizeEnum)[keyof typeof imageResponseFormat8Acaeb71ImageSizeEnum]
+
+export const imageResponseFormat8Acaeb71DeliveryEnum = {
+  DELIVERY_UNSPECIFIED: 'DELIVERY_UNSPECIFIED',
+  INLINE: 'INLINE',
+  URI: 'URI',
+} as const
+
+export type ImageResponseFormat8Acaeb71DeliveryEnumKey =
+  (typeof imageResponseFormat8Acaeb71DeliveryEnum)[keyof typeof imageResponseFormat8Acaeb71DeliveryEnum]
+
+/**
+ * @description Configuration for image output format.
+ * @type object
+ */
+export type ImageResponseFormat8Acaeb71 = {
+  /**
+   * @description Optional. The aspect ratio for the image output.
+   * @type string | undefined
+   */
+  aspectRatio?: ImageResponseFormat8Acaeb71AspectRatioEnumKey
+  /**
+   * @description Optional. The MIME type of the image output.
+   * @type string | undefined
+   */
+  mimeType?: ImageResponseFormat8Acaeb71MimeTypeEnumKey
+  /**
+   * @description Optional. The size of the image output.
+   * @type string | undefined
+   */
+  imageSize?: ImageResponseFormat8Acaeb71ImageSizeEnumKey
+  /**
+   * @description Optional. The delivery mode for the image output.
+   * @type string | undefined
+   */
+  delivery?: ImageResponseFormat8Acaeb71DeliveryEnumKey
+}
+
+/**
+ * @description Configuration for the response output format. This is a flat object where each optional sub-field configures a specific output modality.
+ * @type object
+ */
+export type ResponseFormatConfigC6D1091C = {
+  /**
+   * @description Configuration for text output format.
+   * @type object | undefined
+   */
+  text?: TextResponseFormat35126C5D
+  /**
+   * @description Configuration for audio output format.
+   * @type object | undefined
+   */
+  audio?: AudioResponseFormat2999290E
+  /**
+   * @description Configuration for image output format.
+   * @type object | undefined
+   */
+  image?: ImageResponseFormat8Acaeb71
+}
+
+export const imageConfig7B31Bf1BBackgroundEnum = {
+  BACKGROUND_UNSPECIFIED: 'BACKGROUND_UNSPECIFIED',
+  AUTO: 'AUTO',
+  TRANSPARENT: 'TRANSPARENT',
+  OPAQUE: 'OPAQUE',
+} as const
+
+export type ImageConfig7B31Bf1BBackgroundEnumKey =
+  (typeof imageConfig7B31Bf1BBackgroundEnum)[keyof typeof imageConfig7B31Bf1BBackgroundEnum]
+
+export const imageConfig7B31Bf1BTaskEnum = {
+  TASK_UNSPECIFIED: 'TASK_UNSPECIFIED',
+  UPSCALE: 'UPSCALE',
+  SVG_LAYERING: 'SVG_LAYERING',
+} as const
+
+export type ImageConfig7B31Bf1BTaskEnumKey =
+  (typeof imageConfig7B31Bf1BTaskEnum)[keyof typeof imageConfig7B31Bf1BTaskEnum]
+
+/**
+ * @description Config for image generation features.
+ * @type object
+ */
+export type ImageConfig7B31Bf1B = {
+  /**
+   * @description Optional. Specifies the size of generated images. Supported values are `512`, `1K`, `2K`, `4K`. If not specified, the model will use default value `1K`.
+   * @type string | undefined
+   */
+  imageSize?: string
+  /**
+   * @description Optional. Background transparency mode for generated images.
+   * @type string | undefined
+   */
+  background?: ImageConfig7B31Bf1BBackgroundEnumKey
+  /**
+   * @description Optional. Optional image task. If not set, the model decides what to do from the prompt and input images.
+   * @type string | undefined
+   */
+  task?: ImageConfig7B31Bf1BTaskEnumKey
+  /**
+   * @description Optional. The aspect ratio of the image to generate. Supported aspect ratios: `1:1`, `1:4`, `4:1`, `1:8`, `8:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, or `21:9`. If not specified, the model will choose a default aspect ratio based on any reference images provided.
+   * @type string | undefined
+   */
+  aspectRatio?: string
+}
+
+export const generationConfig38Fd48CaResponseModalitiesEnum = {
+  MODALITY_UNSPECIFIED: 'MODALITY_UNSPECIFIED',
+  TEXT: 'TEXT',
+  IMAGE: 'IMAGE',
+  AUDIO: 'AUDIO',
+} as const
+
+export type GenerationConfig38Fd48CaResponseModalitiesEnumKey =
+  (typeof generationConfig38Fd48CaResponseModalitiesEnum)[keyof typeof generationConfig38Fd48CaResponseModalitiesEnum]
+
+export const generationConfig38Fd48CaMediaResolutionEnum = {
+  MEDIA_RESOLUTION_UNSPECIFIED: 'MEDIA_RESOLUTION_UNSPECIFIED',
+  MEDIA_RESOLUTION_LOW: 'MEDIA_RESOLUTION_LOW',
+  MEDIA_RESOLUTION_MEDIUM: 'MEDIA_RESOLUTION_MEDIUM',
+  MEDIA_RESOLUTION_HIGH: 'MEDIA_RESOLUTION_HIGH',
+} as const
+
+export type GenerationConfig38Fd48CaMediaResolutionEnumKey =
+  (typeof generationConfig38Fd48CaMediaResolutionEnum)[keyof typeof generationConfig38Fd48CaMediaResolutionEnum]
+
+/**
+ * @description Configuration options for model generation and outputs. Not all parameters are configurable for every model.
+ * @type object
+ */
+export type GenerationConfig38Fd48Ca = {
+  /**
+   * @description Optional. The maximum cumulative probability of tokens to consider when sampling. The model uses combined Top-k and Top-p (nucleus) sampling. Tokens are sorted based on their assigned probabilities so that only the most likely tokens are considered. Top-k sampling directly limits the maximum number of tokens to consider, while Nucleus sampling limits the number of tokens based on the cumulative probability. Note: The default value varies by `Model` and is specified by the`Model.top_p` attribute returned from the `getModel` function. An empty `top_k` attribute indicates that the model doesn't apply top-k sampling and doesn't allow setting `top_k` on requests. This field is no longer supported and is silently ignored on Gemini 3.6 Flash and newer models.
+   *
+   * Format: `float`
+   * @type number | undefined
+   */
+  topP?: number
+  /**
+   * @description Optional. Controls the randomness of the output. Note: The default value varies by model, see the `Model.temperature` attribute of the `Model` returned from the `getModel` function. Values can range from [0.0, 2.0]. This field is no longer supported and is silently ignored on Gemini 3.6 Flash and newer models.
+   *
+   * Format: `float`
+   * @type number | undefined
+   */
+  temperature?: number
+  /**
+   * @description Config for speech generation and transcription.
+   * @type object | undefined
+   */
+  speechConfig?: SpeechConfig4A51896A
+  /**
+   * @description Optional. Only valid if response_logprobs=True. This sets the number of top logprobs, including the chosen candidate, to return at each decoding step in the Candidate.logprobs_result. The number must be in the range of [0, 20].
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  logprobs?: number
+  /**
+   * @description Optional. The set of character sequences (up to 5) that will stop output generation. If specified, the API will stop at the first appearance of a `stop_sequence`. The stop sequence will not be included as part of the response.
+   * @type array | undefined
+   */
+  stopSequences?: string[]
+  /**
+   * @description Configuration for the response output format. This is a flat object where each optional sub-field configures a specific output modality.
+   * @type object | undefined
+   */
+  responseFormat?: ResponseFormatConfigC6D1091C
+  /**
+   * @description Optional. The maximum number of tokens to consider when sampling. Gemini models use Top-p (nucleus) sampling or a combination of Top-k and nucleus sampling. Top-k sampling considers the set of `top_k` most probable tokens. Models running with nucleus sampling don't allow top_k setting. Note: The default value varies by `Model` and is specified by the`Model.top_p` attribute returned from the `getModel` function. An empty `top_k` attribute indicates that the model doesn't apply top-k sampling and doesn't allow setting `top_k` on requests. This field is no longer supported and is silently ignored on Gemini 3.6 Flash and newer models.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  topK?: number
+  /**
+   * @description Optional. Enables enhanced civic answers. It may not be available for all models.
+   * @type boolean | undefined
+   */
+  enableEnhancedCivicAnswers?: boolean
+  /**
+   * @description Optional. If enabled, the model will detect emotions and adapt its responses accordingly.
+   * @type boolean | undefined
+   */
+  enableAffectiveDialog?: boolean
+  /**
+   * @description Optional. An internal detail. Use `responseJsonSchema` rather than this field.
+   * @type unknown | undefined
+   */
+  responseJsonSchema?: unknown
+  /**
+   * @description Optional. The requested modalities of the response. Represents the set of modalities that the model can return, and should be expected in the response. This is an exact match to the modalities of the response. A model may have multiple combinations of supported modalities. If the requested modalities do not match any of the supported combinations, an error will be returned. An empty list is equivalent to requesting only text.
+   * @type array | undefined
+   */
+  responseModalities?: GenerationConfig38Fd48CaResponseModalitiesEnumKey[]
+  /**
+   * @description Optional. If true, export the logprobs results in response.
+   * @type boolean | undefined
+   */
+  responseLogprobs?: boolean
+  /**
+   * @description Optional. Number of generated responses to return. If unset, this will default to 1. Please note that this doesn't work for previous generation models (Gemini 1.0 family)
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  candidateCount?: number
+  /**
+   * @description Config for thinking features.
+   * @type object | undefined
+   */
+  thinkingConfig?: ThinkingConfig
+  /**
+   * @description Config for real-time speech-to-speech translation. Supported only by the Live API (`BidiGenerateContent` / `BidiGenerateContentConstrained` over WebSockets) with Live Translate models such as `gemini-4-live-translate`. Not supported by unary `generateContent`, `streamGenerateContent`, or the Batch API.
+   * @type object | undefined
+   */
+  translationConfig?: TranslationConfig
+  /**
+   * @description Optional. Seed used in decoding. If not set, the request uses a randomly generated seed.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  seed?: number
+  /**
+   * @description Config for image generation features.
+   * @type object | undefined
+   */
+  imageConfig?: ImageConfig7B31Bf1B
+  /**
+   * @description Optional. Output schema of the generated response. This is an alternative to `response_schema` that accepts [JSON Schema](https://json-schema.org/). If set, `response_schema` must be omitted, but `response_mime_type` is required. While the full JSON Schema may be sent, not all features are supported. Specifically, only the following properties are supported: - `$id` - `$defs` - `$ref` - `$anchor` - `type` - `format` - `title` - `description` - `enum` (for strings and numbers) - `items` - `prefixItems` - `minItems` - `maxItems` - `minimum` - `maximum` - `anyOf` - `oneOf` (interpreted the same as `anyOf`) - `properties` - `additionalProperties` - `required` The non-standard `propertyOrdering` property may also be set. Cyclic references are unrolled to a limited degree and, as such, may only be used within non-required properties. (Nullable properties are not sufficient.) If `$ref` is set on a sub-schema, no other properties, except for than those starting as a `$`, may be set. Deprecated. Use `response_format` instead.
+   * @type unknown | undefined
+   */
+  _responseJsonSchema?: unknown
+  /**
+   * @description The audio transcription configuration.
+   * @type object | undefined
+   */
+  audioTranscriptionConfig?: AudioTranscriptionConfig
+  /**
+   * @description Optional. Frequency penalty applied to the next token's logprobs, multiplied by the number of times each token has been seen in the respponse so far. A positive penalty will discourage the use of tokens that have already been used, proportional to the number of times the token has been used: The more a token is used, the more difficult it is for the model to use that token again increasing the vocabulary of responses. Caution: A _negative_ penalty will encourage the model to reuse tokens proportional to the number of times the token has been used. Small negative values will reduce the vocabulary of a response. Larger negative values will cause the model to start repeating a common token until it hits the max_output_tokens limit.
+   *
+   * Format: `float`
+   * @type number | undefined
+   */
+  frequencyPenalty?: number
+  /**
+   * @description Optional. If specified, the media resolution specified will be used.
+   * @type string | undefined
+   */
+  mediaResolution?: GenerationConfig38Fd48CaMediaResolutionEnumKey
+  /**
+   * @description Optional. The maximum number of tokens to include in a response candidate. Note: The default value varies by model, see the `Model.output_token_limit` attribute of the `Model` returned from the `getModel` function.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  maxOutputTokens?: number
+  /**
+   * @description The `Schema` object allows the definition of input and output data types. These types can be objects, but also primitives and arrays. Represents a select subset of an [OpenAPI 3.0 schema object](https://spec.openapis.org/oas/v3.0.3#schema).
+   * @type object | undefined
+   */
+  responseSchema?: Schema
+  /**
+   * @description Optional. MIME type of the generated candidate text. Supported MIME types are: `text/plain`: (default) Text output. `application/json`: JSON response in the response candidates. `text/x.enum`: ENUM as a string response in the response candidates. Refer to the [docs](https://aistudio.google.com/docs/file-input-methods#text-file-types) for a list of all supported text MIME types.
+   * @type string | undefined
+   */
+  responseMimeType?: string
+  /**
+   * @description Optional. Presence penalty applied to the next token's logprobs if the token has already been seen in the response. This penalty is binary on/off and not dependant on the number of times the token is used (after the first). Use frequency_penalty for a penalty that increases with each use. A positive penalty will discourage the use of tokens that have already been used in the response, increasing the vocabulary. A negative penalty will encourage the use of tokens that have already been used in the response, decreasing the vocabulary.
+   *
+   * Format: `float`
+   * @type number | undefined
+   */
+  presencePenalty?: number
+}
+
+/**
+ * @description The GoogleMaps Tool that provides geospatial context for the user's query.
+ * @type object
+ */
+export type GoogleMaps2F5996A6 = {
+  /**
+   * @description Optional. Whether to return a widget context token in the GroundingMetadata of the response. Developers can use the widget context token to render a Google Maps widget with geospatial context related to the places that the model references in the response.
+   * @type boolean | undefined
+   */
+  enableWidget?: boolean
+}
+
+/**
+ * @description GoogleSearch tool type. Tool to support Google Search in Model. Powered by Google.
+ * @type object
+ */
+export type GoogleSearch96C7Bf15 = {
+  /**
+   * @description Different types of search that can be enabled on the GoogleSearch tool.
+   * @type object | undefined
+   */
+  searchTypes?: SearchTypes
+  /**
+   * @description Represents a time interval, encoded as a Timestamp start (inclusive) and a Timestamp end (exclusive). The start must be less than or equal to the end. When the start equals the end, the interval is empty (matches no time). When both start and end are unspecified, the interval matches any time.
+   * @type object | undefined
+   */
+  timeRangeFilter?: Interval
+}
+
+/**
+ * @description A MCPServer is a server that can be called by the model to perform actions. It is a server that implements the MCP protocol.
+ * @type object
+ */
+export type McpServer0F03F61F = {
+  /**
+   * @description A transport that can stream HTTP requests and responses.
+   * @type object | undefined
+   */
+  streamableHttpTransport?: StreamableHttpTransport
+  /**
+   * @description The name of the MCPServer.
+   * @type string | undefined
+   */
+  name?: string
+}
+
+export const requestCacheControl96E2F28AModeEnum = {
+  MODE_UNSPECIFIED: 'MODE_UNSPECIFIED',
+  OFF: 'OFF',
+} as const
+
+export type RequestCacheControl96E2F28AModeEnumKey =
+  (typeof requestCacheControl96E2F28AModeEnum)[keyof typeof requestCacheControl96E2F28AModeEnum]
+
+/**
+ * @description Request-level prefix caching controls.
+ * @type object
+ */
+export type RequestCacheControl96E2F28A = {
+  /**
+   * @description Required. Request-level prefix caching mode. Omitting `cache_control` applies the project or platform default.
+   * @type string | undefined
+   */
+  mode?: RequestCacheControl96E2F28AModeEnumKey
+}
+
+export const safetySetting85C538F2CategoryEnum = {
+  HARM_CATEGORY_UNSPECIFIED: 'HARM_CATEGORY_UNSPECIFIED',
+  HARM_CATEGORY_DEROGATORY: 'HARM_CATEGORY_DEROGATORY',
+  HARM_CATEGORY_TOXICITY: 'HARM_CATEGORY_TOXICITY',
+  HARM_CATEGORY_VIOLENCE: 'HARM_CATEGORY_VIOLENCE',
+  HARM_CATEGORY_SEXUAL: 'HARM_CATEGORY_SEXUAL',
+  HARM_CATEGORY_MEDICAL: 'HARM_CATEGORY_MEDICAL',
+  HARM_CATEGORY_DANGEROUS: 'HARM_CATEGORY_DANGEROUS',
+  HARM_CATEGORY_HARASSMENT: 'HARM_CATEGORY_HARASSMENT',
+  HARM_CATEGORY_HATE_SPEECH: 'HARM_CATEGORY_HATE_SPEECH',
+  HARM_CATEGORY_SEXUALLY_EXPLICIT: 'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+  HARM_CATEGORY_DANGEROUS_CONTENT: 'HARM_CATEGORY_DANGEROUS_CONTENT',
+  HARM_CATEGORY_CIVIC_INTEGRITY: 'HARM_CATEGORY_CIVIC_INTEGRITY',
+  HARM_CATEGORY_JAILBREAK: 'HARM_CATEGORY_JAILBREAK',
+} as const
+
+export type SafetySetting85C538F2CategoryEnumKey =
+  (typeof safetySetting85C538F2CategoryEnum)[keyof typeof safetySetting85C538F2CategoryEnum]
+
+export const safetySetting85C538F2ThresholdEnum = {
+  HARM_BLOCK_THRESHOLD_UNSPECIFIED: 'HARM_BLOCK_THRESHOLD_UNSPECIFIED',
+  BLOCK_LOW_AND_ABOVE: 'BLOCK_LOW_AND_ABOVE',
+  BLOCK_MEDIUM_AND_ABOVE: 'BLOCK_MEDIUM_AND_ABOVE',
+  BLOCK_ONLY_HIGH: 'BLOCK_ONLY_HIGH',
+  BLOCK_NONE: 'BLOCK_NONE',
+  OFF: 'OFF',
+} as const
+
+export type SafetySetting85C538F2ThresholdEnumKey =
+  (typeof safetySetting85C538F2ThresholdEnum)[keyof typeof safetySetting85C538F2ThresholdEnum]
+
+/**
+ * @description Safety setting, affecting the safety-blocking behavior. Passing a safety setting for a category changes the allowed probability that content is blocked.
+ * @type object
+ */
+export type SafetySetting85C538F2 = {
+  /**
+   * @description Required. The category for this setting.
+   * @type string | undefined
+   */
+  category?: SafetySetting85C538F2CategoryEnumKey
+  /**
+   * @description Required. Controls the probability threshold at which harm is blocked.
+   * @type string | undefined
+   */
+  threshold?: SafetySetting85C538F2ThresholdEnumKey
+}
+
+/**
+ * @description Tool to support URL context retrieval.
+ * @type object
+ */
+export type UrlContext5960A326 = object
+
+/**
+ * @description Tool details that the model may use to generate response. A `Tool` is a piece of code that enables the system to interact with external systems to perform an action, or set of actions, outside of knowledge and scope of the model.
+ * @type object
+ */
+export type Tool65Ea22D4 = {
+  /**
+   * @description The FileSearch tool that retrieves knowledge from Semantic Retrieval corpora. Files are imported to Semantic Retrieval corpora using the ImportFile API.
+   * @type object | undefined
+   */
+  fileSearch?: FileSearchBb95F770
+  /**
+   * @description Computer Use tool type.
+   * @type object | undefined
+   */
+  computerUse?: ComputerUse50142C60
+  /**
+   * @description Tool that executes code generated by the model, and automatically returns the result to the model. See also `ExecutableCode` and `CodeExecutionResult` which are only generated when using this tool.
+   * @type object | undefined
+   */
+  codeExecution?: CodeExecution49Fe9D59
+  /**
+   * @description Optional. A list of `FunctionDeclarations` available to the model that can be used for function calling. The model or system does not execute the function. Instead the defined function may be returned as a FunctionCall with arguments to the client side for execution. The model may decide to call a subset of these functions by populating FunctionCall in the response. The next conversation turn may contain a FunctionResponse with the Content.role "function" generation context for the next model turn.
+   * @type array | undefined
+   */
+  functionDeclarations?: FunctionDeclaration[]
+  /**
+   * @description Tool to retrieve public web data for grounding, powered by Google.
+   * @type object | undefined
+   */
+  googleSearchRetrieval?: GoogleSearchRetrieval
+  /**
+   * @description Tool to support URL context retrieval.
+   * @type object | undefined
+   */
+  urlContext?: UrlContext5960A326
+  /**
+   * @description GoogleSearch tool type. Tool to support Google Search in Model. Powered by Google.
+   * @type object | undefined
+   */
+  googleSearch?: GoogleSearch96C7Bf15
+  /**
+   * @description The GoogleMaps Tool that provides geospatial context for the user's query.
+   * @type object | undefined
+   */
+  googleMaps?: GoogleMaps2F5996A6
+  /**
+   * @description Optional. MCP Servers to connect to.
+   * @type array | undefined
+   */
+  mcpServers?: McpServer0F03F61F[]
+}
+
+/**
+ * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+ * @type object
+ */
+export type AudioMetadataD5544535 = {
+  /**
+   * @description Optional. The start offset of the audio, relative to the start of the audio stream.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
+  /**
+   * @description Optional. The end offset of the audio, relative to the start of the audio stream.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  endOffset?: string
+}
+
+/**
+ * @description Information about a single recognized word.
+ * @type object
+ */
+export type WordInfoA804D234 = {
+  /**
+   * @description Required. Transcript of the word.
+   * @type string | undefined
+   */
+  word?: string
+  /**
+   * @description Optional. Start offset in time of the word relative to the start of the audio.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
+  /**
+   * @description Optional. End offset in time of the word relative to the start of the audio.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  endOffset?: string
+}
+
+/**
+ * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
+ * @type object
+ */
+export type AudioTranscription15407486 = {
   /**
    * @description Optional. A label identifying the speaker of this audio segment (e.g. "spk_1", "spk_2"). Present when diarization is set.
    * @type string | undefined
    */
   speakerLabel?: string
   /**
-   * @description Optional. Detailed word-level transcriptions and timing details. Present when word_timestamp is set.
-   * @type array | undefined
-   */
-  words?: WordInfo[]
-  /**
    * @description Required. The transcription text of this audio segment.
    * @type string | undefined
    */
   text?: string
+  /**
+   * @description Optional. Represents the [IETF BCP-47](https://en.wikipedia.org/wiki/IETF_language_tag) language code of the detected language for this audio segment (e.g. "en", "es"). Populated automatically in `VERBATIM` transcription mode.
+   * @type string | undefined
+   */
+  languageCode?: string
+  /**
+   * @description Optional. Detailed word-level transcriptions and timing details. Present when word_timestamp is set.
+   * @type array | undefined
+   */
+  words?: WordInfoA804D234[]
 }
+
+export const spreadsheetMetadataCfe05575ContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  DATA: 'DATA',
+  FORMULAS: 'FORMULAS',
+  VISUAL: 'VISUAL',
+} as const
+
+export type SpreadsheetMetadataCfe05575ContentLayersEnumKey =
+  (typeof spreadsheetMetadataCfe05575ContentLayersEnum)[keyof typeof spreadsheetMetadataCfe05575ContentLayersEnum]
+
+/**
+ * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+ * @type object
+ */
+export type SpreadsheetMetadataCfe05575 = {
+  /**
+   * @description Optional. The range of cells to extract, in A1 notation (e.g. "A1:D10"). If not set, the full occupied area of the sheet is used.
+   * @type string | undefined
+   */
+  visibleCells?: string
+  /**
+   * @description Optional. Content layers to return. If empty, defaults to [DATA, FORMULAS] when SpreadsheetMetadata is set.
+   * @type array | undefined
+   */
+  contentLayers?: SpreadsheetMetadataCfe05575ContentLayersEnumKey[]
+  /**
+   * @description Optional. The 1-indexed index of the sheet to extract, in workbook order. If not set, all sheets are extracted.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  sheetIndex?: number
+}
+
+export const videoMetadataDae4Fb20ContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  FRAMES: 'FRAMES',
+  AUDIO: 'AUDIO',
+  TRANSCRIPT: 'TRANSCRIPT',
+} as const
+
+export type VideoMetadataDae4Fb20ContentLayersEnumKey =
+  (typeof videoMetadataDae4Fb20ContentLayersEnum)[keyof typeof videoMetadataDae4Fb20ContentLayersEnum]
 
 /**
  * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
  * @type object
  */
-export type VideoMetadataDb9121C4 = {
+export type VideoMetadataDae4Fb20 = {
   /**
    * @description Optional. The end offset of the video.
    *
@@ -3218,12 +8961,10 @@ export type VideoMetadataDb9121C4 = {
    */
   endOffset?: string
   /**
-   * @description Optional. The start offset of the video.
-   *
-   * Format: `google-duration`
-   * @type string | undefined
+   * @description Optional. Content layers to return. If empty, defaults to [FRAMES, AUDIO].
+   * @type array | undefined
    */
-  startOffset?: string
+  contentLayers?: VideoMetadataDae4Fb20ContentLayersEnumKey[]
   /**
    * @description Optional. The frame rate of the video sent to the model. If not specified, the default value will be 1.0. The fps range is (0.0, 24.0].
    *
@@ -3231,217 +8972,82 @@ export type VideoMetadataDb9121C4 = {
    * @type number | undefined
    */
   fps?: number
+  /**
+   * @description Optional. The start offset of the video.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
 }
 
 /**
- * @description Speech metadata for `text` parts.
+ * @description Raw media bytes for function response. Text should not be sent as raw bytes, use the 'FunctionResponse.response' field.
  * @type object
  */
-export type SpeechMetadata2F5B8Ed3 = {
+export type FunctionResponseBlob848F86B0 = {
   /**
-   * @description Optional. Optional style instruction for the speech synthesis.
-   * @type string | undefined
-   */
-  style?: string
-  /**
-   * @description Optional. Optional speaker name for multi-speaker synthesis.
-   * @type string | undefined
-   */
-  speaker?: string
-}
-
-export const codeExecutionResult211F393EOutcomeEnum = {
-  OUTCOME_UNSPECIFIED: 'OUTCOME_UNSPECIFIED',
-  OUTCOME_OK: 'OUTCOME_OK',
-  OUTCOME_FAILED: 'OUTCOME_FAILED',
-  OUTCOME_DEADLINE_EXCEEDED: 'OUTCOME_DEADLINE_EXCEEDED',
-} as const
-
-export type CodeExecutionResult211F393EOutcomeEnumKey =
-  (typeof codeExecutionResult211F393EOutcomeEnum)[keyof typeof codeExecutionResult211F393EOutcomeEnum]
-
-/**
- * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
- * @type object
- */
-export type CodeExecutionResult211F393E = {
-  /**
-   * @description Optional. Contains stdout when code execution is successful, stderr or other description otherwise.
-   * @type string | undefined
-   */
-  output?: string
-  /**
-   * @description Required. Outcome of the code execution.
-   * @type string | undefined
-   */
-  outcome?: CodeExecutionResult211F393EOutcomeEnumKey
-  /**
-   * @description Optional. The identifier of the `ExecutableCode` part this result is for. Only populated if the corresponding `ExecutableCode` has an id.
-   * @type string | undefined
-   */
-  id?: string
-}
-
-export const executableCode650A5C4DLanguageEnum = {
-  LANGUAGE_UNSPECIFIED: 'LANGUAGE_UNSPECIFIED',
-  PYTHON: 'PYTHON',
-} as const
-
-export type ExecutableCode650A5C4DLanguageEnumKey =
-  (typeof executableCode650A5C4DLanguageEnum)[keyof typeof executableCode650A5C4DLanguageEnum]
-
-/**
- * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
- * @type object
- */
-export type ExecutableCode650A5C4D = {
-  /**
-   * @description Required. Programming language of the `code`.
-   * @type string | undefined
-   */
-  language?: ExecutableCode650A5C4DLanguageEnumKey
-  /**
-   * @description Required. The code to be executed.
-   * @type string | undefined
-   */
-  code?: string
-  /**
-   * @description Optional. Unique identifier of the `ExecutableCode` part. The server returns the `CodeExecutionResult` with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-}
-
-export const toolCall086D4A4AToolTypeEnum = {
-  TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
-  GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
-  GOOGLE_SEARCH_IMAGE: 'GOOGLE_SEARCH_IMAGE',
-  URL_CONTEXT: 'URL_CONTEXT',
-  GOOGLE_MAPS: 'GOOGLE_MAPS',
-  FILE_SEARCH: 'FILE_SEARCH',
-  MEDIA_PROCESSING: 'MEDIA_PROCESSING',
-} as const
-
-export type ToolCall086D4A4AToolTypeEnumKey =
-  (typeof toolCall086D4A4AToolTypeEnum)[keyof typeof toolCall086D4A4AToolTypeEnum]
-
-/**
- * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
- * @type object
- */
-export type ToolCall086D4A4A = {
-  /**
-   * @description Optional. The tool call arguments. Example: {"arg1" : "value1", "arg2" : "value2" , ...}
-   * @type object | undefined
-   */
-  args?: {
-    [key: string]: unknown
-  }
-  /**
-   * @description Optional. Unique identifier of the tool call. The server returns the tool response with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Optional. The name of the tool that was called.
-   * @type string | undefined
-   */
-  toolName?: string
-  /**
-   * @description Required. The type of tool that was called.
-   * @type string | undefined
-   */
-  toolType?: ToolCall086D4A4AToolTypeEnumKey
-}
-
-export const toolResponse5Bc0A185ToolTypeEnum = {
-  TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
-  GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
-  GOOGLE_SEARCH_IMAGE: 'GOOGLE_SEARCH_IMAGE',
-  URL_CONTEXT: 'URL_CONTEXT',
-  GOOGLE_MAPS: 'GOOGLE_MAPS',
-  FILE_SEARCH: 'FILE_SEARCH',
-  MEDIA_PROCESSING: 'MEDIA_PROCESSING',
-} as const
-
-export type ToolResponse5Bc0A185ToolTypeEnumKey =
-  (typeof toolResponse5Bc0A185ToolTypeEnum)[keyof typeof toolResponse5Bc0A185ToolTypeEnum]
-
-/**
- * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
- * @type object
- */
-export type ToolResponse5Bc0A185 = {
-  /**
-   * @description Optional. The identifier of the tool call this response is for.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Required. The type of tool that was called, matching the `tool_type` in the corresponding `ToolCall`.
-   * @type string | undefined
-   */
-  toolType?: ToolResponse5Bc0A185ToolTypeEnumKey
-  /**
-   * @description Optional. The tool response.
-   * @type object | undefined
-   */
-  response?: {
-    [key: string]: unknown
-  }
-}
-
-/**
- * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
- * @type object
- */
-export type FunctionCall8371E818 = {
-  /**
-   * @description Optional. Unique identifier of the function call. If populated, the client to execute the `function_call` and return the response with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Optional. The function parameters and values in JSON object format.
-   * @type object | undefined
-   */
-  args?: {
-    [key: string]: unknown
-  }
-  /**
-   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
-   * @type string | undefined
-   */
-  name?: string
-}
-
-/**
- * @description URI based data.
- * @type object
- */
-export type FileData27Deba5E = {
-  /**
-   * @description Optional. Specifies the name used to refer to this file to the model (e.g. "my_file.pdf"). Used as the file reference identifier when `verbalization_mode` is set to `REFERENCE_ONLY`.
-   * @type string | undefined
-   */
-  displayName?: string
-  /**
-   * @description Required. URI.
-   * @type string | undefined
-   */
-  fileUri?: string
-  /**
-   * @description Optional. The IANA standard MIME type of the source data.
+   * @description The IANA standard MIME type of the source data. Examples: - image/png - image/jpeg If an unsupported MIME type is provided, an error will be returned. For a complete list of supported types, see [Supported file formats](https://aistudio.google.com/docs/file-input-methods#supported-content-types).
    * @type string | undefined
    */
   mimeType?: string
+  /**
+   * @description Raw bytes for media formats.
+   * @type string | undefined
+   */
+  data?: string
+  /**
+   * @description Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{"$ref": "DISPLAY_NAME"}`).
+   * @type string | undefined
+   */
+  displayName?: string
+}
+
+export const documentMetadataF18Ffb58ContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  PAGE_IMAGE: 'PAGE_IMAGE',
+  PAGE_TEXT: 'PAGE_TEXT',
+} as const
+
+export type DocumentMetadataF18Ffb58ContentLayersEnumKey =
+  (typeof documentMetadataF18Ffb58ContentLayersEnum)[keyof typeof documentMetadataF18Ffb58ContentLayersEnum]
+
+/**
+ * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+ * @type object
+ */
+export type DocumentMetadataF18Ffb58 = {
+  /**
+   * @description Optional. Content layers to return. If empty, defaults to [PAGE_IMAGE] when DocumentMetadata is set. When DocumentMetadata is not set, default document processing is used (for example, page images for PDFs).
+   * @type array | undefined
+   */
+  contentLayers?: DocumentMetadataF18Ffb58ContentLayersEnumKey[]
+  /**
+   * @description Optional. 1-indexed inclusive end page.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  endPage?: number
+  /**
+   * @description Optional. 1-indexed inclusive start page.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  startPage?: number
 }
 
 /**
  * @description URI based data for function response.
  * @type object
  */
-export type FunctionResponseFileDataC8Ce68Dd = {
+export type FunctionResponseFileData89557935 = {
+  /**
+   * @description Optional. Display name of the file. Used to provide a label or filename to distinguish file data, and to reference the file from `FunctionResponse.response` (for example, via `{"$ref": "DISPLAY_NAME"}`).
+   * @type string | undefined
+   */
+  displayName?: string
   /**
    * @description The IANA standard MIME type of the source data. If an unsupported MIME type is provided, an error will be returned. For a complete list of supported types, see [Multimodal function responses](https://aistudio.google.com/docs/function-calling#multimodal) and [Supported file formats](https://aistudio.google.com/docs/file-input-methods#supported-content-types).
    * @type string | undefined
@@ -3452,69 +9058,79 @@ export type FunctionResponseFileDataC8Ce68Dd = {
    * @type string | undefined
    */
   fileUri?: string
-  /**
-   * @description Optional. Display name of the file. Used to provide a label or filename to distinguish file data, and to reference the file from `FunctionResponse.response` (for example, via `{"$ref": "DISPLAY_NAME"}`).
-   * @type string | undefined
-   */
-  displayName?: string
 }
 
-export const functionResponsePartE64D4Bf6MediaProcessingEnum = {
+export const functionResponsePart08F67Fb6MediaProcessingEnum = {
   MEDIA_PROCESSING_UNSPECIFIED: 'MEDIA_PROCESSING_UNSPECIFIED',
   STATIC: 'STATIC',
   AGENTIC: 'AGENTIC',
 } as const
 
-export type FunctionResponsePartE64D4Bf6MediaProcessingEnumKey =
-  (typeof functionResponsePartE64D4Bf6MediaProcessingEnum)[keyof typeof functionResponsePartE64D4Bf6MediaProcessingEnum]
+export type FunctionResponsePart08F67Fb6MediaProcessingEnumKey =
+  (typeof functionResponsePart08F67Fb6MediaProcessingEnum)[keyof typeof functionResponsePart08F67Fb6MediaProcessingEnum]
 
 /**
  * @description A datatype containing media that is part of a `FunctionResponse` message. A `FunctionResponsePart` consists of data which has an associated datatype. A `FunctionResponsePart` can only contain one of the accepted types in `FunctionResponsePart.data`. Media can be passed as raw bytes (`inline_data`) or by URI (`file_data`) with an IANA MIME type identifying the type and subtype of the media.
  * @type object
  */
-export type FunctionResponsePartE64D4Bf6 = {
+export type FunctionResponsePart08F67Fb6 = {
   /**
-   * @description URI based data for function response.
+   * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
    * @type object | undefined
    */
-  fileData?: FunctionResponseFileDataC8Ce68Dd
+  videoMetadata?: VideoMetadataDae4Fb20
   /**
    * @description Raw media bytes for function response. Text should not be sent as raw bytes, use the 'FunctionResponse.response' field.
    * @type object | undefined
    */
-  inlineData?: FunctionResponseBlob
+  inlineData?: FunctionResponseBlob848F86B0
   /**
    * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
    * @type string | undefined
    */
-  mediaProcessing?: FunctionResponsePartE64D4Bf6MediaProcessingEnumKey
+  mediaProcessing?: FunctionResponsePart08F67Fb6MediaProcessingEnumKey
+  /**
+   * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+   * @type object | undefined
+   */
+  documentMetadata?: DocumentMetadataF18Ffb58
+  /**
+   * @description URI based data for function response.
+   * @type object | undefined
+   */
+  fileData?: FunctionResponseFileData89557935
+  /**
+   * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+   * @type object | undefined
+   */
+  spreadsheetMetadata?: SpreadsheetMetadataCfe05575
+  /**
+   * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+   * @type object | undefined
+   */
+  audioMetadata?: AudioMetadataD5544535
+  /**
+   * @description Media resolution for tokenization.
+   * @type object | undefined
+   */
+  mediaResolution?: V1MainMediaResolution
 }
 
-export const functionResponse6412536BSchedulingEnum = {
+export const functionResponseF0055F1FSchedulingEnum = {
   SCHEDULING_UNSPECIFIED: 'SCHEDULING_UNSPECIFIED',
   SILENT: 'SILENT',
   WHEN_IDLE: 'WHEN_IDLE',
   INTERRUPT: 'INTERRUPT',
 } as const
 
-export type FunctionResponse6412536BSchedulingEnumKey =
-  (typeof functionResponse6412536BSchedulingEnum)[keyof typeof functionResponse6412536BSchedulingEnum]
+export type FunctionResponseF0055F1FSchedulingEnumKey =
+  (typeof functionResponseF0055F1FSchedulingEnum)[keyof typeof functionResponseF0055F1FSchedulingEnum]
 
 /**
  * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
  * @type object
  */
-export type FunctionResponse6412536B = {
-  /**
-   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
-   * @type string | undefined
-   */
-  name?: string
-  /**
-   * @description Optional. Specifies how the response should be scheduled in the conversation. Only applicable to NON_BLOCKING function calls, is ignored otherwise. Defaults to WHEN_IDLE.
-   * @type string | undefined
-   */
-  scheduling?: FunctionResponse6412536BSchedulingEnumKey
+export type FunctionResponseF0055F1F = {
   /**
    * @description Required. The function response in JSON object format. Callers can use any keys of their choice that fit the function's syntax to return the function output, e.g. "output", "result", etc. In particular, if the function call failed to execute, the response can have an "error" key to return error details to the model. Multimedia can be included by using a subobject containing a single "$ref" key whose value is the `inline_data.display_name` or `file_data.display_name` of a `FunctionResponsePart` holding the multimedia. See [Multimodal function responses](https://aistudio.google.com/docs/function-calling#multimodal).
    * @type object | undefined
@@ -3523,15 +9139,25 @@ export type FunctionResponse6412536B = {
     [key: string]: unknown
   }
   /**
-   * @description Optional. Ordered `Parts` that constitute a function response. Parts may have different IANA MIME types.
-   * @type array | undefined
-   */
-  parts?: FunctionResponsePartE64D4Bf6[]
-  /**
    * @description Optional. Signals that function call continues, and more responses will be returned, turning the function call into a generator. Is only applicable to NON_BLOCKING function calls, is ignored otherwise. If set to false, future responses will not be considered. It is allowed to return empty `response` with `will_continue=False` to signal that the function call is finished. This may still trigger the model generation. To avoid triggering the generation and finish the function call, additionally set `scheduling` to `SILENT`.
    * @type boolean | undefined
    */
   willContinue?: boolean
+  /**
+   * @description Optional. Specifies how the response should be scheduled in the conversation. Only applicable to NON_BLOCKING function calls, is ignored otherwise. Defaults to WHEN_IDLE.
+   * @type string | undefined
+   */
+  scheduling?: FunctionResponseF0055F1FSchedulingEnumKey
+  /**
+   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description Optional. Ordered `Parts` that constitute a function response. Parts may have different IANA MIME types.
+   * @type array | undefined
+   */
+  parts?: FunctionResponsePart08F67Fb6[]
   /**
    * @description Optional. The identifier of the function call this response is for. Populated by the client to match the corresponding function call `id`.
    * @type string | undefined
@@ -3539,25 +9165,286 @@ export type FunctionResponse6412536B = {
   id?: string
 }
 
-export const partCff10605MediaProcessingEnum = {
+export const codeExecutionResultC5A16E0EOutcomeEnum = {
+  OUTCOME_UNSPECIFIED: 'OUTCOME_UNSPECIFIED',
+  OUTCOME_OK: 'OUTCOME_OK',
+  OUTCOME_FAILED: 'OUTCOME_FAILED',
+  OUTCOME_DEADLINE_EXCEEDED: 'OUTCOME_DEADLINE_EXCEEDED',
+} as const
+
+export type CodeExecutionResultC5A16E0EOutcomeEnumKey =
+  (typeof codeExecutionResultC5A16E0EOutcomeEnum)[keyof typeof codeExecutionResultC5A16E0EOutcomeEnum]
+
+/**
+ * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
+ * @type object
+ */
+export type CodeExecutionResultC5A16E0E = {
+  /**
+   * @description Required. Outcome of the code execution.
+   * @type string | undefined
+   */
+  outcome?: CodeExecutionResultC5A16E0EOutcomeEnumKey
+  /**
+   * @description Optional. The identifier of the `ExecutableCode` part this result is for. Only populated if the corresponding `ExecutableCode` has an id.
+   * @type string | undefined
+   */
+  id?: string
+  /**
+   * @description Optional. Contains stdout when code execution is successful, stderr or other description otherwise.
+   * @type string | undefined
+   */
+  output?: string
+}
+
+/**
+ * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
+ * @type object
+ */
+export type FunctionCall64Ee3Cf4 = {
+  /**
+   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description Optional. The function parameters and values in JSON object format.
+   * @type object | undefined
+   */
+  args?: {
+    [key: string]: unknown
+  }
+  /**
+   * @description Optional. Unique identifier of the function call. If populated, the client to execute the `function_call` and return the response with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+}
+
+/**
+ * @description Speech metadata for `text` parts.
+ * @type object
+ */
+export type SpeechMetadata635Ad9D7 = {
+  /**
+   * @description Optional. Optional speaker name for multi-speaker synthesis.
+   * @type string | undefined
+   */
+  speaker?: string
+  /**
+   * @description Optional. Optional style instruction for the speech synthesis.
+   * @type string | undefined
+   */
+  style?: string
+}
+
+export const imageMetadataD1D6Ae62ReferenceTypeEnum = {
+  REFERENCE_TYPE_UNSPECIFIED: 'REFERENCE_TYPE_UNSPECIFIED',
+  BASE_IMAGE: 'BASE_IMAGE',
+  MASK: 'MASK',
+} as const
+
+export type ImageMetadataD1D6Ae62ReferenceTypeEnumKey =
+  (typeof imageMetadataD1D6Ae62ReferenceTypeEnum)[keyof typeof imageMetadataD1D6Ae62ReferenceTypeEnum]
+
+/**
+ * @description Metadata describing how the model uses an input image.
+ * @type object
+ */
+export type ImageMetadataD1D6Ae62 = {
+  /**
+   * @description Optional. How the model uses this image.
+   * @type string | undefined
+   */
+  referenceType?: ImageMetadataD1D6Ae62ReferenceTypeEnumKey
+}
+
+export const toolCallF4F2FcfaToolTypeEnum = {
+  TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
+  GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
+  GOOGLE_SEARCH_IMAGE: 'GOOGLE_SEARCH_IMAGE',
+  URL_CONTEXT: 'URL_CONTEXT',
+  GOOGLE_MAPS: 'GOOGLE_MAPS',
+  FILE_SEARCH: 'FILE_SEARCH',
+  MEDIA_PROCESSING: 'MEDIA_PROCESSING',
+} as const
+
+export type ToolCallF4F2FcfaToolTypeEnumKey =
+  (typeof toolCallF4F2FcfaToolTypeEnum)[keyof typeof toolCallF4F2FcfaToolTypeEnum]
+
+/**
+ * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
+ * @type object
+ */
+export type ToolCallF4F2Fcfa = {
+  /**
+   * @description Required. The type of tool that was called.
+   * @type string | undefined
+   */
+  toolType?: ToolCallF4F2FcfaToolTypeEnumKey
+  /**
+   * @description Optional. The tool call arguments. Example: {"arg1" : "value1", "arg2" : "value2" , ...}
+   * @type object | undefined
+   */
+  args?: {
+    [key: string]: unknown
+  }
+  /**
+   * @description Optional. The name of the tool that was called.
+   * @type string | undefined
+   */
+  toolName?: string
+  /**
+   * @description Optional. Unique identifier of the tool call. The server returns the tool response with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+}
+
+export const executableCodeE261D0E5LanguageEnum = {
+  LANGUAGE_UNSPECIFIED: 'LANGUAGE_UNSPECIFIED',
+  PYTHON: 'PYTHON',
+} as const
+
+export type ExecutableCodeE261D0E5LanguageEnumKey =
+  (typeof executableCodeE261D0E5LanguageEnum)[keyof typeof executableCodeE261D0E5LanguageEnum]
+
+/**
+ * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
+ * @type object
+ */
+export type ExecutableCodeE261D0E5 = {
+  /**
+   * @description Required. The code to be executed.
+   * @type string | undefined
+   */
+  code?: string
+  /**
+   * @description Optional. Unique identifier of the `ExecutableCode` part. The server returns the `CodeExecutionResult` with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+  /**
+   * @description Required. Programming language of the `code`.
+   * @type string | undefined
+   */
+  language?: ExecutableCodeE261D0E5LanguageEnumKey
+}
+
+export const partDbf5352DMediaProcessingEnum = {
   MEDIA_PROCESSING_UNSPECIFIED: 'MEDIA_PROCESSING_UNSPECIFIED',
   STATIC: 'STATIC',
   AGENTIC: 'AGENTIC',
 } as const
 
-export type PartCff10605MediaProcessingEnumKey =
-  (typeof partCff10605MediaProcessingEnum)[keyof typeof partCff10605MediaProcessingEnum]
+export type PartDbf5352DMediaProcessingEnumKey =
+  (typeof partDbf5352DMediaProcessingEnum)[keyof typeof partDbf5352DMediaProcessingEnum]
 
 /**
  * @description A datatype containing media that is part of a multi-part `Content` message. A `Part` consists of data which has an associated datatype. A `Part` can only contain one of the accepted types in `Part.data`. A `Part` must have a fixed IANA MIME type identifying the type and subtype of the media if the `inline_data` field is filled with raw bytes.
  * @type object
  */
-export type PartCff10605 = {
+export type PartDbf5352D = {
+  /**
+   * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+   * @type object | undefined
+   */
+  spreadsheetMetadata?: SpreadsheetMetadataCfe05575
   /**
    * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
    * @type object | undefined
    */
-  videoMetadata?: VideoMetadataDb9121C4
+  videoMetadata?: VideoMetadataDae4Fb20
+  /**
+   * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
+   * @type object | undefined
+   */
+  functionResponse?: FunctionResponseF0055F1F
+  /**
+   * @description Optional. An opaque signature for the thought so it can be reused in subsequent requests.
+   * @type string | undefined
+   */
+  thoughtSignature?: string
+  /**
+   * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+   * @type object | undefined
+   */
+  documentMetadata?: DocumentMetadataF18Ffb58
+  /**
+   * @description Inline text.
+   * @type string | undefined
+   */
+  text?: string
+  /**
+   * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
+   * @type object | undefined
+   */
+  codeExecutionResult?: CodeExecutionResultC5A16E0E
+  /**
+   * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
+   * @type object | undefined
+   */
+  toolResponse?: ToolResponse
+  /**
+   * @description Raw media bytes. Text should not be sent as raw bytes, use the 'text' field.
+   * @type object | undefined
+   */
+  inlineData?: Blob
+  /**
+   * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
+   * @type object | undefined
+   */
+  audioTranscription?: AudioTranscription15407486
+  /**
+   * @description URI based data.
+   * @type object | undefined
+   */
+  fileData?: FileData
+  /**
+   * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+   * @type string | undefined
+   */
+  mediaProcessing?: PartDbf5352DMediaProcessingEnumKey
+  /**
+   * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
+   * @type object | undefined
+   */
+  functionCall?: FunctionCall64Ee3Cf4
+  /**
+   * @description Optional. Indicates if the part is thought from the model.
+   * @type boolean | undefined
+   */
+  thought?: boolean
+  /**
+   * @description Media resolution for tokenization.
+   * @type object | undefined
+   */
+  mediaResolution?: V1MainMediaResolution
+  /**
+   * @description Speech metadata for `text` parts.
+   * @type object | undefined
+   */
+  speechMetadata?: SpeechMetadata635Ad9D7
+  /**
+   * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+   * @type object | undefined
+   */
+  audioMetadata?: AudioMetadataD5544535
+  /**
+   * @description Metadata describing how the model uses an input image.
+   * @type object | undefined
+   */
+  imageMetadata?: ImageMetadataD1D6Ae62
+  /**
+   * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
+   * @type object | undefined
+   */
+  toolCall?: ToolCallF4F2Fcfa
+  /**
+   * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
+   * @type object | undefined
+   */
+  executableCode?: ExecutableCodeE261D0E5
   /**
    * @description Custom metadata associated with the Part. Agents using genai.Part as content representation may need to keep track of the additional information. For example it can be name of a file/source from which the Part originates or a way to multiplex multiple Part streams.
    * @type object | undefined
@@ -3565,88 +9452,13 @@ export type PartCff10605 = {
   partMetadata?: {
     [key: string]: unknown
   }
-  /**
-   * @description Speech metadata for `text` parts.
-   * @type object | undefined
-   */
-  speechMetadata?: SpeechMetadata2F5B8Ed3
-  /**
-   * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
-   * @type object | undefined
-   */
-  codeExecutionResult?: CodeExecutionResult211F393E
-  /**
-   * @description Raw media bytes. Text should not be sent as raw bytes, use the 'text' field.
-   * @type object | undefined
-   */
-  inlineData?: Blob
-  /**
-   * @description Inline text.
-   * @type string | undefined
-   */
-  text?: string
-  /**
-   * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
-   * @type object | undefined
-   */
-  executableCode?: ExecutableCode650A5C4D
-  /**
-   * @description Optional. Indicates if the part is thought from the model.
-   * @type boolean | undefined
-   */
-  thought?: boolean
-  /**
-   * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
-   * @type string | undefined
-   */
-  mediaProcessing?: PartCff10605MediaProcessingEnumKey
-  /**
-   * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
-   * @type object | undefined
-   */
-  toolCall?: ToolCall086D4A4A
-  /**
-   * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
-   * @type object | undefined
-   */
-  toolResponse?: ToolResponse5Bc0A185
-  /**
-   * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
-   * @type object | undefined
-   */
-  functionCall?: FunctionCall8371E818
-  /**
-   * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
-   * @type object | undefined
-   */
-  audioTranscription?: AudioTranscription09C71486
-  /**
-   * @description URI based data.
-   * @type object | undefined
-   */
-  fileData?: FileData27Deba5E
-  /**
-   * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
-   * @type object | undefined
-   */
-  functionResponse?: FunctionResponse6412536B
-  /**
-   * @description Media resolution for tokenization.
-   * @type object | undefined
-   */
-  mediaResolution?: V1MainMediaResolution
-  /**
-   * @description Optional. An opaque signature for the thought so it can be reused in subsequent requests.
-   * @type string | undefined
-   */
-  thoughtSignature?: string
 }
 
 /**
  * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
  * @type object
  */
-export type Content86B5645B = {
+export type Content87C9Ff8F = {
   /**
    * @description Optional. The producer of the content. Must be either 'user' or 'model'. Useful to set for multi-turn conversations, otherwise can be left blank or unset.
    * @type string | undefined
@@ -3656,14 +9468,14 @@ export type Content86B5645B = {
    * @description Ordered `Parts` that constitute a single message. Parts may have different MIME types.
    * @type array | undefined
    */
-  parts?: PartCff10605[]
+  parts?: PartDbf5352D[]
 }
 
 /**
  * @description Attribution for a source that contributed to an answer.
  * @type object
  */
-export type GroundingAttributionC08D79Fe = {
+export type GroundingAttributionF0Badece = {
   /**
    * @description Identifier for the source contributing to this attribution.
    * @type object | undefined
@@ -3673,10 +9485,145 @@ export type GroundingAttributionC08D79Fe = {
    * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
    * @type object | undefined
    */
-  content?: Content86B5645B
+  content?: Content87C9Ff8F
 }
 
-export const candidateC8Cd3123FinishReasonEnum = {
+/**
+ * @description Encapsulates a snippet of a user review that answers a question about the features of a specific place in Google Maps.
+ * @type object
+ */
+export type ReviewSnippetC44D5Ca7 = {
+  /**
+   * @description Title of the review.
+   * @type string | undefined
+   */
+  title?: string
+  /**
+   * @description The ID of the review snippet.
+   * @type string | undefined
+   */
+  reviewId?: string
+  /**
+   * @description A link that corresponds to the user review on Google Maps.
+   * @type string | undefined
+   */
+  googleMapsUri?: string
+}
+
+/**
+ * @description Collection of sources that provide answers about the features of a given place in Google Maps. Each PlaceAnswerSources message corresponds to a specific place in Google Maps. The Google Maps tool used these sources in order to answer questions about features of the place (e.g: "does Bar Foo have Wifi" or "is Foo Bar wheelchair accessible?"). Currently we only support review snippets as sources.
+ * @type object
+ */
+export type PlaceAnswerSources4Ae1C209 = {
+  /**
+   * @description Snippets of reviews that are used to generate answers about the features of a given place in Google Maps.
+   * @type array | undefined
+   */
+  reviewSnippets?: ReviewSnippetC44D5Ca7[]
+}
+
+/**
+ * @description A grounding chunk from Google Maps. A Maps chunk corresponds to a single place.
+ * @type object
+ */
+export type MapsCb53B543 = {
+  /**
+   * @description Title of the place.
+   * @type string | undefined
+   */
+  title?: string
+  /**
+   * @description Collection of sources that provide answers about the features of a given place in Google Maps. Each PlaceAnswerSources message corresponds to a specific place in Google Maps. The Google Maps tool used these sources in order to answer questions about features of the place (e.g: "does Bar Foo have Wifi" or "is Foo Bar wheelchair accessible?"). Currently we only support review snippets as sources.
+   * @type object | undefined
+   */
+  placeAnswerSources?: PlaceAnswerSources4Ae1C209
+  /**
+   * @description URI reference of the place.
+   * @type string | undefined
+   */
+  uri?: string
+  /**
+   * @description Text description of the place answer.
+   * @type string | undefined
+   */
+  text?: string
+  /**
+   * @description The ID of the place, in `places/{place_id}` format. A user can use this ID to look up that place.
+   * @type string | undefined
+   */
+  placeId?: string
+}
+
+/**
+ * @description A `GroundingChunk` represents a segment of supporting evidence that grounds the model's response. It can be a chunk from the web, a retrieved context from a file, or information from Google Maps.
+ * @type object
+ */
+export type GroundingChunkCbd3959A = {
+  /**
+   * @description Chunk from context retrieved by the file search tool.
+   * @type object | undefined
+   */
+  retrievedContext?: RetrievedContext
+  /**
+   * @description Chunk from image search.
+   * @type object | undefined
+   */
+  image?: Image
+  /**
+   * @description A grounding chunk from Google Maps. A Maps chunk corresponds to a single place.
+   * @type object | undefined
+   */
+  maps?: MapsCb53B543
+  /**
+   * @description Chunk from the web.
+   * @type object | undefined
+   */
+  web?: Web
+}
+
+/**
+ * @description Metadata returned to client when grounding is enabled.
+ * @type object
+ */
+export type GroundingMetadataE6D77B4A = {
+  /**
+   * @description Optional. Resource name of the Google Maps widget context token that can be used with the PlacesContextElement widget in order to render contextual data. Only populated in the case that grounding with Google Maps is enabled.
+   * @type string | undefined
+   */
+  googleMapsWidgetContextToken?: string
+  /**
+   * @description Metadata related to retrieval in the grounding flow.
+   * @type object | undefined
+   */
+  retrievalMetadata?: RetrievalMetadata
+  /**
+   * @description List of supporting references retrieved from specified grounding source. When streaming, this only contains the grounding chunks that have not been included in the grounding metadata of previous responses.
+   * @type array | undefined
+   */
+  groundingChunks?: GroundingChunkCbd3959A[]
+  /**
+   * @description List of grounding support.
+   * @type array | undefined
+   */
+  groundingSupports?: GoogleAiGenerativelanguageV1BetaGroundingSupport[]
+  /**
+   * @description Image search queries used for grounding.
+   * @type array | undefined
+   */
+  imageSearchQueries?: string[]
+  /**
+   * @description Web search queries for the following-up web search.
+   * @type array | undefined
+   */
+  webSearchQueries?: string[]
+  /**
+   * @description Google search entry point.
+   * @type object | undefined
+   */
+  searchEntryPoint?: SearchEntryPoint
+}
+
+export const candidate503Feda7FinishReasonEnum = {
   FINISH_REASON_UNSPECIFIED: 'FINISH_REASON_UNSPECIFIED',
   STOP: 'STOP',
   MAX_TOKENS: 'MAX_TOKENS',
@@ -3702,43 +9649,29 @@ export const candidateC8Cd3123FinishReasonEnum = {
   CONTINUATION: 'CONTINUATION',
 } as const
 
-export type CandidateC8Cd3123FinishReasonEnumKey =
-  (typeof candidateC8Cd3123FinishReasonEnum)[keyof typeof candidateC8Cd3123FinishReasonEnum]
+export type Candidate503Feda7FinishReasonEnumKey =
+  (typeof candidate503Feda7FinishReasonEnum)[keyof typeof candidate503Feda7FinishReasonEnum]
 
 /**
  * @description A response candidate generated from the model.
  * @type object
  */
-export type CandidateC8Cd3123 = {
+export type Candidate503Feda7 = {
+  /**
+   * @description Optional. Output only. Details the reason why the model stopped generating tokens. This is populated only when `finish_reason` is set.
+   * @type string | undefined
+   */
+  finishMessage?: string
+  /**
+   * @description A collection of source attributions for a piece of content.
+   * @type object | undefined
+   */
+  citationMetadata?: CitationMetadata
   /**
    * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
    * @type object | undefined
    */
-  content?: Content86B5645B
-  /**
-   * @description Metadata returned to client when grounding is enabled.
-   * @type object | undefined
-   */
-  groundingMetadata?: GroundingMetadata
-  /**
-   * @description Output only. Index of the candidate in the list of response candidates.
-   *
-   * Format: `int32`
-   * @type integer | undefined
-   */
-  index?: number
-  /**
-   * @description Optional. Output only. The reason why the model stopped generating tokens. If empty, the model has not stopped generating tokens.
-   * @type string | undefined
-   */
-  finishReason?: CandidateC8Cd3123FinishReasonEnumKey
-  /**
-   * @description Output only. Token count for this candidate.
-   *
-   * Format: `int32`
-   * @type integer | undefined
-   */
-  tokenCount?: number
+  content?: Content87C9Ff8F
   /**
    * @description Output only. Average log probability score of the candidate.
    *
@@ -3747,101 +9680,211 @@ export type CandidateC8Cd3123 = {
    */
   avgLogprobs?: number
   /**
-   * @description List of ratings for the safety of a response candidate. There is at most one rating per category.
+   * @description Output only. Attribution information for sources that contributed to a grounded answer. This field is populated for `GenerateAnswer` calls.
    * @type array | undefined
    */
-  safetyRatings?: SafetyRating[]
-  /**
-   * @description Optional. Output only. Details the reason why the model stopped generating tokens. This is populated only when `finish_reason` is set.
-   * @type string | undefined
-   */
-  finishMessage?: string
-  /**
-   * @description Metadata related to url context retrieval tool.
-   * @type object | undefined
-   */
-  urlContextMetadata?: UrlContextMetadata
-  /**
-   * @description A collection of source attributions for a piece of content.
-   * @type object | undefined
-   */
-  citationMetadata?: CitationMetadata
+  groundingAttributions?: GroundingAttributionF0Badece[]
   /**
    * @description An optional opaque continuation token returned when `finish_reason` is `CONTINUATION`. Clients can pass this token in a subsequent `GenerateContentRequest` to continue generation.
    * @type string | undefined
    */
   continuationToken?: string
   /**
-   * @description Output only. Attribution information for sources that contributed to a grounded answer. This field is populated for `GenerateAnswer` calls.
-   * @type array | undefined
+   * @description Metadata related to url context retrieval tool.
+   * @type object | undefined
    */
-  groundingAttributions?: GroundingAttributionC08D79Fe[]
+  urlContextMetadata?: UrlContextMetadata
+  /**
+   * @description Metadata returned to client when grounding is enabled.
+   * @type object | undefined
+   */
+  groundingMetadata?: GroundingMetadataE6D77B4A
+  /**
+   * @description Output only. Index of the candidate in the list of response candidates.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  index?: number
   /**
    * @description Logprobs Result
    * @type object | undefined
    */
   logprobsResult?: LogprobsResult
+  /**
+   * @description Output only. Token count for this candidate.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  tokenCount?: number
+  /**
+   * @description List of ratings for the safety of a response candidate. There is at most one rating per category.
+   * @type array | undefined
+   */
+  safetyRatings?: SafetyRating[]
+  /**
+   * @description Optional. Output only. The reason why the model stopped generating tokens. If empty, the model has not stopped generating tokens.
+   * @type string | undefined
+   */
+  finishReason?: Candidate503Feda7FinishReasonEnumKey
+}
+
+/**
+ * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+ * @type object
+ */
+export type AudioMetadata3Fc3E0E2 = {
+  /**
+   * @description Optional. The start offset of the audio, relative to the start of the audio stream.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
+  /**
+   * @description Optional. The end offset of the audio, relative to the start of the audio stream.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  endOffset?: string
+}
+
+/**
+ * @description Information about a single recognized word.
+ * @type object
+ */
+export type WordInfo024680Ed = {
+  /**
+   * @description Required. Transcript of the word.
+   * @type string | undefined
+   */
+  word?: string
+  /**
+   * @description Optional. Start offset in time of the word relative to the start of the audio.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
+  /**
+   * @description Optional. End offset in time of the word relative to the start of the audio.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  endOffset?: string
 }
 
 /**
  * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
  * @type object
  */
-export type AudioTranscription25410F58 = {
+export type AudioTranscriptionD2B33A27 = {
   /**
    * @description Optional. A label identifying the speaker of this audio segment (e.g. "spk_1", "spk_2"). Present when diarization is set.
    * @type string | undefined
    */
   speakerLabel?: string
   /**
-   * @description Optional. Detailed word-level transcriptions and timing details. Present when word_timestamp is set.
-   * @type array | undefined
-   */
-  words?: WordInfo[]
-  /**
    * @description Required. The transcription text of this audio segment.
    * @type string | undefined
    */
   text?: string
+  /**
+   * @description Optional. Represents the [IETF BCP-47](https://en.wikipedia.org/wiki/IETF_language_tag) language code of the detected language for this audio segment (e.g. "en", "es"). Populated automatically in `VERBATIM` transcription mode.
+   * @type string | undefined
+   */
+  languageCode?: string
+  /**
+   * @description Optional. Detailed word-level transcriptions and timing details. Present when word_timestamp is set.
+   * @type array | undefined
+   */
+  words?: WordInfo024680Ed[]
 }
 
-export const codeExecutionResult53575300OutcomeEnum = {
+export const codeExecutionResultB607476FOutcomeEnum = {
   OUTCOME_UNSPECIFIED: 'OUTCOME_UNSPECIFIED',
   OUTCOME_OK: 'OUTCOME_OK',
   OUTCOME_FAILED: 'OUTCOME_FAILED',
   OUTCOME_DEADLINE_EXCEEDED: 'OUTCOME_DEADLINE_EXCEEDED',
 } as const
 
-export type CodeExecutionResult53575300OutcomeEnumKey =
-  (typeof codeExecutionResult53575300OutcomeEnum)[keyof typeof codeExecutionResult53575300OutcomeEnum]
+export type CodeExecutionResultB607476FOutcomeEnumKey =
+  (typeof codeExecutionResultB607476FOutcomeEnum)[keyof typeof codeExecutionResultB607476FOutcomeEnum]
 
 /**
  * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
  * @type object
  */
-export type CodeExecutionResult53575300 = {
-  /**
-   * @description Optional. Contains stdout when code execution is successful, stderr or other description otherwise.
-   * @type string | undefined
-   */
-  output?: string
+export type CodeExecutionResultB607476F = {
   /**
    * @description Required. Outcome of the code execution.
    * @type string | undefined
    */
-  outcome?: CodeExecutionResult53575300OutcomeEnumKey
+  outcome?: CodeExecutionResultB607476FOutcomeEnumKey
   /**
    * @description Optional. The identifier of the `ExecutableCode` part this result is for. Only populated if the corresponding `ExecutableCode` has an id.
    * @type string | undefined
    */
   id?: string
+  /**
+   * @description Optional. Contains stdout when code execution is successful, stderr or other description otherwise.
+   * @type string | undefined
+   */
+  output?: string
 }
+
+export const spreadsheetMetadata464300A2ContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  DATA: 'DATA',
+  FORMULAS: 'FORMULAS',
+  VISUAL: 'VISUAL',
+} as const
+
+export type SpreadsheetMetadata464300A2ContentLayersEnumKey =
+  (typeof spreadsheetMetadata464300A2ContentLayersEnum)[keyof typeof spreadsheetMetadata464300A2ContentLayersEnum]
+
+/**
+ * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+ * @type object
+ */
+export type SpreadsheetMetadata464300A2 = {
+  /**
+   * @description Optional. The range of cells to extract, in A1 notation (e.g. "A1:D10"). If not set, the full occupied area of the sheet is used.
+   * @type string | undefined
+   */
+  visibleCells?: string
+  /**
+   * @description Optional. Content layers to return. If empty, defaults to [DATA, FORMULAS] when SpreadsheetMetadata is set.
+   * @type array | undefined
+   */
+  contentLayers?: SpreadsheetMetadata464300A2ContentLayersEnumKey[]
+  /**
+   * @description Optional. The 1-indexed index of the sheet to extract, in workbook order. If not set, all sheets are extracted.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  sheetIndex?: number
+}
+
+export const videoMetadata1240C0D9ContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  FRAMES: 'FRAMES',
+  AUDIO: 'AUDIO',
+  TRANSCRIPT: 'TRANSCRIPT',
+} as const
+
+export type VideoMetadata1240C0D9ContentLayersEnumKey =
+  (typeof videoMetadata1240C0D9ContentLayersEnum)[keyof typeof videoMetadata1240C0D9ContentLayersEnum]
 
 /**
  * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
  * @type object
  */
-export type VideoMetadata2Be6312E = {
+export type VideoMetadata1240C0D9 = {
   /**
    * @description Optional. The end offset of the video.
    *
@@ -3850,12 +9893,10 @@ export type VideoMetadata2Be6312E = {
    */
   endOffset?: string
   /**
-   * @description Optional. The start offset of the video.
-   *
-   * Format: `google-duration`
-   * @type string | undefined
+   * @description Optional. Content layers to return. If empty, defaults to [FRAMES, AUDIO].
+   * @type array | undefined
    */
-  startOffset?: string
+  contentLayers?: VideoMetadata1240C0D9ContentLayersEnumKey[]
   /**
    * @description Optional. The frame rate of the video sent to the model. If not specified, the default value will be 1.0. The fps range is (0.0, 24.0].
    *
@@ -3863,185 +9904,82 @@ export type VideoMetadata2Be6312E = {
    * @type number | undefined
    */
   fps?: number
+  /**
+   * @description Optional. The start offset of the video.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
 }
 
 /**
- * @description Speech metadata for `text` parts.
+ * @description Raw media bytes for function response. Text should not be sent as raw bytes, use the 'FunctionResponse.response' field.
  * @type object
  */
-export type SpeechMetadata9Aa79E05 = {
+export type FunctionResponseBlobC3556B09 = {
   /**
-   * @description Optional. Optional style instruction for the speech synthesis.
-   * @type string | undefined
-   */
-  style?: string
-  /**
-   * @description Optional. Optional speaker name for multi-speaker synthesis.
-   * @type string | undefined
-   */
-  speaker?: string
-}
-
-export const executableCode914418D7LanguageEnum = {
-  LANGUAGE_UNSPECIFIED: 'LANGUAGE_UNSPECIFIED',
-  PYTHON: 'PYTHON',
-} as const
-
-export type ExecutableCode914418D7LanguageEnumKey =
-  (typeof executableCode914418D7LanguageEnum)[keyof typeof executableCode914418D7LanguageEnum]
-
-/**
- * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
- * @type object
- */
-export type ExecutableCode914418D7 = {
-  /**
-   * @description Required. Programming language of the `code`.
-   * @type string | undefined
-   */
-  language?: ExecutableCode914418D7LanguageEnumKey
-  /**
-   * @description Required. The code to be executed.
-   * @type string | undefined
-   */
-  code?: string
-  /**
-   * @description Optional. Unique identifier of the `ExecutableCode` part. The server returns the `CodeExecutionResult` with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-}
-
-export const toolCall59C7F294ToolTypeEnum = {
-  TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
-  GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
-  GOOGLE_SEARCH_IMAGE: 'GOOGLE_SEARCH_IMAGE',
-  URL_CONTEXT: 'URL_CONTEXT',
-  GOOGLE_MAPS: 'GOOGLE_MAPS',
-  FILE_SEARCH: 'FILE_SEARCH',
-  MEDIA_PROCESSING: 'MEDIA_PROCESSING',
-} as const
-
-export type ToolCall59C7F294ToolTypeEnumKey =
-  (typeof toolCall59C7F294ToolTypeEnum)[keyof typeof toolCall59C7F294ToolTypeEnum]
-
-/**
- * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
- * @type object
- */
-export type ToolCall59C7F294 = {
-  /**
-   * @description Optional. The tool call arguments. Example: {"arg1" : "value1", "arg2" : "value2" , ...}
-   * @type object | undefined
-   */
-  args?: {
-    [key: string]: unknown
-  }
-  /**
-   * @description Optional. Unique identifier of the tool call. The server returns the tool response with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Optional. The name of the tool that was called.
-   * @type string | undefined
-   */
-  toolName?: string
-  /**
-   * @description Required. The type of tool that was called.
-   * @type string | undefined
-   */
-  toolType?: ToolCall59C7F294ToolTypeEnumKey
-}
-
-export const toolResponse22C5F5FfToolTypeEnum = {
-  TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
-  GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
-  GOOGLE_SEARCH_IMAGE: 'GOOGLE_SEARCH_IMAGE',
-  URL_CONTEXT: 'URL_CONTEXT',
-  GOOGLE_MAPS: 'GOOGLE_MAPS',
-  FILE_SEARCH: 'FILE_SEARCH',
-  MEDIA_PROCESSING: 'MEDIA_PROCESSING',
-} as const
-
-export type ToolResponse22C5F5FfToolTypeEnumKey =
-  (typeof toolResponse22C5F5FfToolTypeEnum)[keyof typeof toolResponse22C5F5FfToolTypeEnum]
-
-/**
- * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
- * @type object
- */
-export type ToolResponse22C5F5Ff = {
-  /**
-   * @description Optional. The identifier of the tool call this response is for.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Required. The type of tool that was called, matching the `tool_type` in the corresponding `ToolCall`.
-   * @type string | undefined
-   */
-  toolType?: ToolResponse22C5F5FfToolTypeEnumKey
-  /**
-   * @description Optional. The tool response.
-   * @type object | undefined
-   */
-  response?: {
-    [key: string]: unknown
-  }
-}
-
-/**
- * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
- * @type object
- */
-export type FunctionCall9B5929Ba = {
-  /**
-   * @description Optional. Unique identifier of the function call. If populated, the client to execute the `function_call` and return the response with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Optional. The function parameters and values in JSON object format.
-   * @type object | undefined
-   */
-  args?: {
-    [key: string]: unknown
-  }
-  /**
-   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
-   * @type string | undefined
-   */
-  name?: string
-}
-
-/**
- * @description URI based data.
- * @type object
- */
-export type FileData033E9860 = {
-  /**
-   * @description Optional. Specifies the name used to refer to this file to the model (e.g. "my_file.pdf"). Used as the file reference identifier when `verbalization_mode` is set to `REFERENCE_ONLY`.
-   * @type string | undefined
-   */
-  displayName?: string
-  /**
-   * @description Required. URI.
-   * @type string | undefined
-   */
-  fileUri?: string
-  /**
-   * @description Optional. The IANA standard MIME type of the source data.
+   * @description The IANA standard MIME type of the source data. Examples: - image/png - image/jpeg If an unsupported MIME type is provided, an error will be returned. For a complete list of supported types, see [Supported file formats](https://aistudio.google.com/docs/file-input-methods#supported-content-types).
    * @type string | undefined
    */
   mimeType?: string
+  /**
+   * @description Raw bytes for media formats.
+   * @type string | undefined
+   */
+  data?: string
+  /**
+   * @description Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{"$ref": "DISPLAY_NAME"}`).
+   * @type string | undefined
+   */
+  displayName?: string
+}
+
+export const documentMetadata6124Ad91ContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  PAGE_IMAGE: 'PAGE_IMAGE',
+  PAGE_TEXT: 'PAGE_TEXT',
+} as const
+
+export type DocumentMetadata6124Ad91ContentLayersEnumKey =
+  (typeof documentMetadata6124Ad91ContentLayersEnum)[keyof typeof documentMetadata6124Ad91ContentLayersEnum]
+
+/**
+ * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+ * @type object
+ */
+export type DocumentMetadata6124Ad91 = {
+  /**
+   * @description Optional. Content layers to return. If empty, defaults to [PAGE_IMAGE] when DocumentMetadata is set. When DocumentMetadata is not set, default document processing is used (for example, page images for PDFs).
+   * @type array | undefined
+   */
+  contentLayers?: DocumentMetadata6124Ad91ContentLayersEnumKey[]
+  /**
+   * @description Optional. 1-indexed inclusive end page.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  endPage?: number
+  /**
+   * @description Optional. 1-indexed inclusive start page.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  startPage?: number
 }
 
 /**
  * @description URI based data for function response.
  * @type object
  */
-export type FunctionResponseFileData3944Bb27 = {
+export type FunctionResponseFileData0C003Ce2 = {
+  /**
+   * @description Optional. Display name of the file. Used to provide a label or filename to distinguish file data, and to reference the file from `FunctionResponse.response` (for example, via `{"$ref": "DISPLAY_NAME"}`).
+   * @type string | undefined
+   */
+  displayName?: string
   /**
    * @description The IANA standard MIME type of the source data. If an unsupported MIME type is provided, an error will be returned. For a complete list of supported types, see [Multimodal function responses](https://aistudio.google.com/docs/function-calling#multimodal) and [Supported file formats](https://aistudio.google.com/docs/file-input-methods#supported-content-types).
    * @type string | undefined
@@ -4052,69 +9990,79 @@ export type FunctionResponseFileData3944Bb27 = {
    * @type string | undefined
    */
   fileUri?: string
-  /**
-   * @description Optional. Display name of the file. Used to provide a label or filename to distinguish file data, and to reference the file from `FunctionResponse.response` (for example, via `{"$ref": "DISPLAY_NAME"}`).
-   * @type string | undefined
-   */
-  displayName?: string
 }
 
-export const functionResponsePart7B42F808MediaProcessingEnum = {
+export const functionResponsePart5A6C0477MediaProcessingEnum = {
   MEDIA_PROCESSING_UNSPECIFIED: 'MEDIA_PROCESSING_UNSPECIFIED',
   STATIC: 'STATIC',
   AGENTIC: 'AGENTIC',
 } as const
 
-export type FunctionResponsePart7B42F808MediaProcessingEnumKey =
-  (typeof functionResponsePart7B42F808MediaProcessingEnum)[keyof typeof functionResponsePart7B42F808MediaProcessingEnum]
+export type FunctionResponsePart5A6C0477MediaProcessingEnumKey =
+  (typeof functionResponsePart5A6C0477MediaProcessingEnum)[keyof typeof functionResponsePart5A6C0477MediaProcessingEnum]
 
 /**
  * @description A datatype containing media that is part of a `FunctionResponse` message. A `FunctionResponsePart` consists of data which has an associated datatype. A `FunctionResponsePart` can only contain one of the accepted types in `FunctionResponsePart.data`. Media can be passed as raw bytes (`inline_data`) or by URI (`file_data`) with an IANA MIME type identifying the type and subtype of the media.
  * @type object
  */
-export type FunctionResponsePart7B42F808 = {
+export type FunctionResponsePart5A6C0477 = {
   /**
-   * @description URI based data for function response.
+   * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
    * @type object | undefined
    */
-  fileData?: FunctionResponseFileData3944Bb27
+  videoMetadata?: VideoMetadata1240C0D9
   /**
    * @description Raw media bytes for function response. Text should not be sent as raw bytes, use the 'FunctionResponse.response' field.
    * @type object | undefined
    */
-  inlineData?: FunctionResponseBlob
+  inlineData?: FunctionResponseBlobC3556B09
   /**
    * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
    * @type string | undefined
    */
-  mediaProcessing?: FunctionResponsePart7B42F808MediaProcessingEnumKey
+  mediaProcessing?: FunctionResponsePart5A6C0477MediaProcessingEnumKey
+  /**
+   * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+   * @type object | undefined
+   */
+  documentMetadata?: DocumentMetadata6124Ad91
+  /**
+   * @description URI based data for function response.
+   * @type object | undefined
+   */
+  fileData?: FunctionResponseFileData0C003Ce2
+  /**
+   * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+   * @type object | undefined
+   */
+  spreadsheetMetadata?: SpreadsheetMetadata464300A2
+  /**
+   * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+   * @type object | undefined
+   */
+  audioMetadata?: AudioMetadata3Fc3E0E2
+  /**
+   * @description Media resolution for tokenization.
+   * @type object | undefined
+   */
+  mediaResolution?: V1MainMediaResolution
 }
 
-export const functionResponse481Af9CdSchedulingEnum = {
+export const functionResponse31B50A6CSchedulingEnum = {
   SCHEDULING_UNSPECIFIED: 'SCHEDULING_UNSPECIFIED',
   SILENT: 'SILENT',
   WHEN_IDLE: 'WHEN_IDLE',
   INTERRUPT: 'INTERRUPT',
 } as const
 
-export type FunctionResponse481Af9CdSchedulingEnumKey =
-  (typeof functionResponse481Af9CdSchedulingEnum)[keyof typeof functionResponse481Af9CdSchedulingEnum]
+export type FunctionResponse31B50A6CSchedulingEnumKey =
+  (typeof functionResponse31B50A6CSchedulingEnum)[keyof typeof functionResponse31B50A6CSchedulingEnum]
 
 /**
  * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
  * @type object
  */
-export type FunctionResponse481Af9Cd = {
-  /**
-   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
-   * @type string | undefined
-   */
-  name?: string
-  /**
-   * @description Optional. Specifies how the response should be scheduled in the conversation. Only applicable to NON_BLOCKING function calls, is ignored otherwise. Defaults to WHEN_IDLE.
-   * @type string | undefined
-   */
-  scheduling?: FunctionResponse481Af9CdSchedulingEnumKey
+export type FunctionResponse31B50A6C = {
   /**
    * @description Required. The function response in JSON object format. Callers can use any keys of their choice that fit the function's syntax to return the function output, e.g. "output", "result", etc. In particular, if the function call failed to execute, the response can have an "error" key to return error details to the model. Multimedia can be included by using a subobject containing a single "$ref" key whose value is the `inline_data.display_name` or `file_data.display_name` of a `FunctionResponsePart` holding the multimedia. See [Multimodal function responses](https://aistudio.google.com/docs/function-calling#multimodal).
    * @type object | undefined
@@ -4123,15 +10071,25 @@ export type FunctionResponse481Af9Cd = {
     [key: string]: unknown
   }
   /**
-   * @description Optional. Ordered `Parts` that constitute a function response. Parts may have different IANA MIME types.
-   * @type array | undefined
-   */
-  parts?: FunctionResponsePart7B42F808[]
-  /**
    * @description Optional. Signals that function call continues, and more responses will be returned, turning the function call into a generator. Is only applicable to NON_BLOCKING function calls, is ignored otherwise. If set to false, future responses will not be considered. It is allowed to return empty `response` with `will_continue=False` to signal that the function call is finished. This may still trigger the model generation. To avoid triggering the generation and finish the function call, additionally set `scheduling` to `SILENT`.
    * @type boolean | undefined
    */
   willContinue?: boolean
+  /**
+   * @description Optional. Specifies how the response should be scheduled in the conversation. Only applicable to NON_BLOCKING function calls, is ignored otherwise. Defaults to WHEN_IDLE.
+   * @type string | undefined
+   */
+  scheduling?: FunctionResponse31B50A6CSchedulingEnumKey
+  /**
+   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description Optional. Ordered `Parts` that constitute a function response. Parts may have different IANA MIME types.
+   * @type array | undefined
+   */
+  parts?: FunctionResponsePart5A6C0477[]
   /**
    * @description Optional. The identifier of the function call this response is for. Populated by the client to match the corresponding function call `id`.
    * @type string | undefined
@@ -4139,25 +10097,254 @@ export type FunctionResponse481Af9Cd = {
   id?: string
 }
 
-export const partD414Ae7FMediaProcessingEnum = {
+/**
+ * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
+ * @type object
+ */
+export type FunctionCallCc11A92D = {
+  /**
+   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description Optional. The function parameters and values in JSON object format.
+   * @type object | undefined
+   */
+  args?: {
+    [key: string]: unknown
+  }
+  /**
+   * @description Optional. Unique identifier of the function call. If populated, the client to execute the `function_call` and return the response with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+}
+
+/**
+ * @description Speech metadata for `text` parts.
+ * @type object
+ */
+export type SpeechMetadataDc854E64 = {
+  /**
+   * @description Optional. Optional speaker name for multi-speaker synthesis.
+   * @type string | undefined
+   */
+  speaker?: string
+  /**
+   * @description Optional. Optional style instruction for the speech synthesis.
+   * @type string | undefined
+   */
+  style?: string
+}
+
+export const imageMetadata3Fc49D43ReferenceTypeEnum = {
+  REFERENCE_TYPE_UNSPECIFIED: 'REFERENCE_TYPE_UNSPECIFIED',
+  BASE_IMAGE: 'BASE_IMAGE',
+  MASK: 'MASK',
+} as const
+
+export type ImageMetadata3Fc49D43ReferenceTypeEnumKey =
+  (typeof imageMetadata3Fc49D43ReferenceTypeEnum)[keyof typeof imageMetadata3Fc49D43ReferenceTypeEnum]
+
+/**
+ * @description Metadata describing how the model uses an input image.
+ * @type object
+ */
+export type ImageMetadata3Fc49D43 = {
+  /**
+   * @description Optional. How the model uses this image.
+   * @type string | undefined
+   */
+  referenceType?: ImageMetadata3Fc49D43ReferenceTypeEnumKey
+}
+
+export const toolCall647CaafbToolTypeEnum = {
+  TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
+  GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
+  GOOGLE_SEARCH_IMAGE: 'GOOGLE_SEARCH_IMAGE',
+  URL_CONTEXT: 'URL_CONTEXT',
+  GOOGLE_MAPS: 'GOOGLE_MAPS',
+  FILE_SEARCH: 'FILE_SEARCH',
+  MEDIA_PROCESSING: 'MEDIA_PROCESSING',
+} as const
+
+export type ToolCall647CaafbToolTypeEnumKey =
+  (typeof toolCall647CaafbToolTypeEnum)[keyof typeof toolCall647CaafbToolTypeEnum]
+
+/**
+ * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
+ * @type object
+ */
+export type ToolCall647Caafb = {
+  /**
+   * @description Required. The type of tool that was called.
+   * @type string | undefined
+   */
+  toolType?: ToolCall647CaafbToolTypeEnumKey
+  /**
+   * @description Optional. The tool call arguments. Example: {"arg1" : "value1", "arg2" : "value2" , ...}
+   * @type object | undefined
+   */
+  args?: {
+    [key: string]: unknown
+  }
+  /**
+   * @description Optional. The name of the tool that was called.
+   * @type string | undefined
+   */
+  toolName?: string
+  /**
+   * @description Optional. Unique identifier of the tool call. The server returns the tool response with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+}
+
+export const executableCode0D844Bf2LanguageEnum = {
+  LANGUAGE_UNSPECIFIED: 'LANGUAGE_UNSPECIFIED',
+  PYTHON: 'PYTHON',
+} as const
+
+export type ExecutableCode0D844Bf2LanguageEnumKey =
+  (typeof executableCode0D844Bf2LanguageEnum)[keyof typeof executableCode0D844Bf2LanguageEnum]
+
+/**
+ * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
+ * @type object
+ */
+export type ExecutableCode0D844Bf2 = {
+  /**
+   * @description Required. The code to be executed.
+   * @type string | undefined
+   */
+  code?: string
+  /**
+   * @description Optional. Unique identifier of the `ExecutableCode` part. The server returns the `CodeExecutionResult` with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+  /**
+   * @description Required. Programming language of the `code`.
+   * @type string | undefined
+   */
+  language?: ExecutableCode0D844Bf2LanguageEnumKey
+}
+
+export const partDeac923AMediaProcessingEnum = {
   MEDIA_PROCESSING_UNSPECIFIED: 'MEDIA_PROCESSING_UNSPECIFIED',
   STATIC: 'STATIC',
   AGENTIC: 'AGENTIC',
 } as const
 
-export type PartD414Ae7FMediaProcessingEnumKey =
-  (typeof partD414Ae7FMediaProcessingEnum)[keyof typeof partD414Ae7FMediaProcessingEnum]
+export type PartDeac923AMediaProcessingEnumKey =
+  (typeof partDeac923AMediaProcessingEnum)[keyof typeof partDeac923AMediaProcessingEnum]
 
 /**
  * @description A datatype containing media that is part of a multi-part `Content` message. A `Part` consists of data which has an associated datatype. A `Part` can only contain one of the accepted types in `Part.data`. A `Part` must have a fixed IANA MIME type identifying the type and subtype of the media if the `inline_data` field is filled with raw bytes.
  * @type object
  */
-export type PartD414Ae7F = {
+export type PartDeac923A = {
+  /**
+   * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+   * @type object | undefined
+   */
+  spreadsheetMetadata?: SpreadsheetMetadata464300A2
   /**
    * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
    * @type object | undefined
    */
-  videoMetadata?: VideoMetadata2Be6312E
+  videoMetadata?: VideoMetadata1240C0D9
+  /**
+   * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
+   * @type object | undefined
+   */
+  functionResponse?: FunctionResponse31B50A6C
+  /**
+   * @description Optional. An opaque signature for the thought so it can be reused in subsequent requests.
+   * @type string | undefined
+   */
+  thoughtSignature?: string
+  /**
+   * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+   * @type object | undefined
+   */
+  documentMetadata?: DocumentMetadata6124Ad91
+  /**
+   * @description Inline text.
+   * @type string | undefined
+   */
+  text?: string
+  /**
+   * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
+   * @type object | undefined
+   */
+  codeExecutionResult?: CodeExecutionResultB607476F
+  /**
+   * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
+   * @type object | undefined
+   */
+  toolResponse?: ToolResponse
+  /**
+   * @description Raw media bytes. Text should not be sent as raw bytes, use the 'text' field.
+   * @type object | undefined
+   */
+  inlineData?: Blob
+  /**
+   * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
+   * @type object | undefined
+   */
+  audioTranscription?: AudioTranscriptionD2B33A27
+  /**
+   * @description URI based data.
+   * @type object | undefined
+   */
+  fileData?: FileData
+  /**
+   * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+   * @type string | undefined
+   */
+  mediaProcessing?: PartDeac923AMediaProcessingEnumKey
+  /**
+   * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
+   * @type object | undefined
+   */
+  functionCall?: FunctionCallCc11A92D
+  /**
+   * @description Optional. Indicates if the part is thought from the model.
+   * @type boolean | undefined
+   */
+  thought?: boolean
+  /**
+   * @description Media resolution for tokenization.
+   * @type object | undefined
+   */
+  mediaResolution?: V1MainMediaResolution
+  /**
+   * @description Speech metadata for `text` parts.
+   * @type object | undefined
+   */
+  speechMetadata?: SpeechMetadataDc854E64
+  /**
+   * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+   * @type object | undefined
+   */
+  audioMetadata?: AudioMetadata3Fc3E0E2
+  /**
+   * @description Metadata describing how the model uses an input image.
+   * @type object | undefined
+   */
+  imageMetadata?: ImageMetadata3Fc49D43
+  /**
+   * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
+   * @type object | undefined
+   */
+  toolCall?: ToolCall647Caafb
+  /**
+   * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
+   * @type object | undefined
+   */
+  executableCode?: ExecutableCode0D844Bf2
   /**
    * @description Custom metadata associated with the Part. Agents using genai.Part as content representation may need to keep track of the additional information. For example it can be name of a file/source from which the Part originates or a way to multiplex multiple Part streams.
    * @type object | undefined
@@ -4165,88 +10352,13 @@ export type PartD414Ae7F = {
   partMetadata?: {
     [key: string]: unknown
   }
-  /**
-   * @description Speech metadata for `text` parts.
-   * @type object | undefined
-   */
-  speechMetadata?: SpeechMetadata9Aa79E05
-  /**
-   * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
-   * @type object | undefined
-   */
-  codeExecutionResult?: CodeExecutionResult53575300
-  /**
-   * @description Raw media bytes. Text should not be sent as raw bytes, use the 'text' field.
-   * @type object | undefined
-   */
-  inlineData?: Blob
-  /**
-   * @description Inline text.
-   * @type string | undefined
-   */
-  text?: string
-  /**
-   * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
-   * @type object | undefined
-   */
-  executableCode?: ExecutableCode914418D7
-  /**
-   * @description Optional. Indicates if the part is thought from the model.
-   * @type boolean | undefined
-   */
-  thought?: boolean
-  /**
-   * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
-   * @type string | undefined
-   */
-  mediaProcessing?: PartD414Ae7FMediaProcessingEnumKey
-  /**
-   * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
-   * @type object | undefined
-   */
-  toolCall?: ToolCall59C7F294
-  /**
-   * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
-   * @type object | undefined
-   */
-  toolResponse?: ToolResponse22C5F5Ff
-  /**
-   * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
-   * @type object | undefined
-   */
-  functionCall?: FunctionCall9B5929Ba
-  /**
-   * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
-   * @type object | undefined
-   */
-  audioTranscription?: AudioTranscription25410F58
-  /**
-   * @description URI based data.
-   * @type object | undefined
-   */
-  fileData?: FileData033E9860
-  /**
-   * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
-   * @type object | undefined
-   */
-  functionResponse?: FunctionResponse481Af9Cd
-  /**
-   * @description Media resolution for tokenization.
-   * @type object | undefined
-   */
-  mediaResolution?: V1MainMediaResolution
-  /**
-   * @description Optional. An opaque signature for the thought so it can be reused in subsequent requests.
-   * @type string | undefined
-   */
-  thoughtSignature?: string
 }
 
 /**
  * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
  * @type object
  */
-export type Content705Bb0Bd = {
+export type ContentE1D9F23C = {
   /**
    * @description Optional. The producer of the content. Must be either 'user' or 'model'. Useful to set for multi-turn conversations, otherwise can be left blank or unset.
    * @type string | undefined
@@ -4256,7 +10368,7 @@ export type Content705Bb0Bd = {
    * @description Ordered `Parts` that constitute a single message. Parts may have different MIME types.
    * @type array | undefined
    */
-  parts?: PartD414Ae7F[]
+  parts?: PartDeac923A[]
 }
 
 export const embedContentConfigTaskTypeEnum = {
@@ -4280,30 +10392,15 @@ export type EmbedContentConfigTaskTypeEnumKey =
  */
 export type EmbedContentConfig = {
   /**
-   * @description Optional. The title for the text.
-   * @type string | undefined
-   */
-  title?: string
-  /**
    * @description Optional. Whether to enable OCR for document content.
    * @type boolean | undefined
    */
   documentOcr?: boolean
   /**
-   * @description Optional. Whether to extract audio from video content.
-   * @type boolean | undefined
-   */
-  audioTrackExtraction?: boolean
-  /**
    * @description Optional. The task type of the embedding.
    * @type string | undefined
    */
   taskType?: EmbedContentConfigTaskTypeEnumKey
-  /**
-   * @description Optional. Whether to silently truncate the input content if it's longer than the maximum sequence length.
-   * @type boolean | undefined
-   */
-  autoTruncate?: boolean
   /**
    * @description Optional. Reduced dimension for the output embedding. If set, excessive values in the output embedding are truncated from the end.
    *
@@ -4311,6 +10408,21 @@ export type EmbedContentConfig = {
    * @type integer | undefined
    */
   outputDimensionality?: number
+  /**
+   * @description Optional. Whether to silently truncate the input content if it's longer than the maximum sequence length.
+   * @type boolean | undefined
+   */
+  autoTruncate?: boolean
+  /**
+   * @description Optional. The title for the text.
+   * @type string | undefined
+   */
+  title?: string
+  /**
+   * @description Optional. Whether to extract audio from video content.
+   * @type boolean | undefined
+   */
+  audioTrackExtraction?: boolean
 }
 
 export const embedContentRequestTaskTypeEnum = {
@@ -4341,15 +10453,20 @@ export type EmbedContentRequest = {
    */
   outputDimensionality?: number
   /**
+   * @description Required. The model's resource name. This serves as an ID for the Model to use. This name should match a model name returned by the `ListModels` method. Format: `models/{model}`
+   * @type string | undefined
+   */
+  model?: string
+  /**
    * @description Optional. Deprecated: Please use EmbedContentConfig.task_type instead. Optional task type for which the embeddings will be used. Not supported on earlier models (`models/embedding-001`).
    * @type string | undefined
    */
   taskType?: EmbedContentRequestTaskTypeEnumKey
   /**
-   * @description Required. The model's resource name. This serves as an ID for the Model to use. This name should match a model name returned by the `ListModels` method. Format: `models/{model}`
-   * @type string | undefined
+   * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
+   * @type object | undefined
    */
-  model?: string
+  content?: ContentE1D9F23C
   /**
    * @description Configurations for the EmbedContent request.
    * @type object | undefined
@@ -4360,11 +10477,6 @@ export type EmbedContentRequest = {
    * @type string | undefined
    */
   title?: string
-  /**
-   * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
-   * @type object | undefined
-   */
-  content?: Content705Bb0Bd
 }
 
 /**
@@ -4579,6 +10691,904 @@ export type TextPrompt = {
   text?: string
 }
 
+export const audioResponseFormat69A7452DMimeTypeEnum = {
+  MIME_TYPE_UNSPECIFIED: 'MIME_TYPE_UNSPECIFIED',
+  AUDIO_MP3: 'AUDIO_MP3',
+  AUDIO_OGG_OPUS: 'AUDIO_OGG_OPUS',
+  AUDIO_L16: 'AUDIO_L16',
+  AUDIO_WAV: 'AUDIO_WAV',
+  AUDIO_ALAW: 'AUDIO_ALAW',
+  AUDIO_MULAW: 'AUDIO_MULAW',
+} as const
+
+export type AudioResponseFormat69A7452DMimeTypeEnumKey =
+  (typeof audioResponseFormat69A7452DMimeTypeEnum)[keyof typeof audioResponseFormat69A7452DMimeTypeEnum]
+
+export const audioResponseFormat69A7452DDeliveryEnum = {
+  DELIVERY_UNSPECIFIED: 'DELIVERY_UNSPECIFIED',
+  INLINE: 'INLINE',
+  URI: 'URI',
+} as const
+
+export type AudioResponseFormat69A7452DDeliveryEnumKey =
+  (typeof audioResponseFormat69A7452DDeliveryEnum)[keyof typeof audioResponseFormat69A7452DDeliveryEnum]
+
+/**
+ * @description Configuration for audio output format.
+ * @type object
+ */
+export type AudioResponseFormat69A7452D = {
+  /**
+   * @description Optional. The MIME type of the audio output.
+   * @type string | undefined
+   */
+  mimeType?: AudioResponseFormat69A7452DMimeTypeEnumKey
+  /**
+   * @description Optional. Bit rate in bits per second (bps). Only applicable for compressed formats (MP3, Opus).
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  bitRate?: number
+  /**
+   * @description Optional. The delivery mode for the audio output.
+   * @type string | undefined
+   */
+  delivery?: AudioResponseFormat69A7452DDeliveryEnumKey
+  /**
+   * @description Optional. Sample rate in Hz.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  sampleRate?: number
+}
+
+/**
+ * @description Information about a single recognized word.
+ * @type object
+ */
+export type WordInfo6C0841B1 = {
+  /**
+   * @description Optional. Start offset in time of the word relative to the start of the audio.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
+  /**
+   * @description Optional. End offset in time of the word relative to the start of the audio.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  endOffset?: string
+  /**
+   * @description Required. Transcript of the word.
+   * @type string | undefined
+   */
+  word?: string
+}
+
+/**
+ * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
+ * @type object
+ */
+export type AudioTranscription3907B303 = {
+  /**
+   * @description Optional. Detailed word-level transcriptions and timing details. Present when word_timestamp is set.
+   * @type array | undefined
+   */
+  words?: WordInfo6C0841B1[]
+  /**
+   * @description Optional. Represents the [IETF BCP-47](https://en.wikipedia.org/wiki/IETF_language_tag) language code of the detected language for this audio segment (e.g. "en", "es"). Populated automatically in `VERBATIM` transcription mode.
+   * @type string | undefined
+   */
+  languageCode?: string
+  /**
+   * @description Required. The transcription text of this audio segment.
+   * @type string | undefined
+   */
+  text?: string
+  /**
+   * @description Optional. A label identifying the speaker of this audio segment (e.g. "spk_1", "spk_2"). Present when diarization is set.
+   * @type string | undefined
+   */
+  speakerLabel?: string
+}
+
+/**
+ * @description Tool that executes code generated by the model, and automatically returns the result to the model. See also `ExecutableCode` and `CodeExecutionResult` which are only generated when using this tool.
+ * @type object
+ */
+export type CodeExecutionD6695D32 = object
+
+export const computerUse8E879BdbDisabledSafetyPoliciesEnum = {
+  SAFETY_POLICY_UNSPECIFIED: 'SAFETY_POLICY_UNSPECIFIED',
+  FINANCIAL_TRANSACTIONS: 'FINANCIAL_TRANSACTIONS',
+  SENSITIVE_DATA_MODIFICATION: 'SENSITIVE_DATA_MODIFICATION',
+  COMMUNICATION_TOOL: 'COMMUNICATION_TOOL',
+  ACCOUNT_CREATION: 'ACCOUNT_CREATION',
+  DATA_MODIFICATION: 'DATA_MODIFICATION',
+  USER_CONSENT_MANAGEMENT: 'USER_CONSENT_MANAGEMENT',
+  LEGAL_TERMS_AND_AGREEMENTS: 'LEGAL_TERMS_AND_AGREEMENTS',
+} as const
+
+export type ComputerUse8E879BdbDisabledSafetyPoliciesEnumKey =
+  (typeof computerUse8E879BdbDisabledSafetyPoliciesEnum)[keyof typeof computerUse8E879BdbDisabledSafetyPoliciesEnum]
+
+export const computerUse8E879BdbEnvironmentEnum = {
+  ENVIRONMENT_UNSPECIFIED: 'ENVIRONMENT_UNSPECIFIED',
+  ENVIRONMENT_BROWSER: 'ENVIRONMENT_BROWSER',
+  ENVIRONMENT_MOBILE: 'ENVIRONMENT_MOBILE',
+  ENVIRONMENT_DESKTOP: 'ENVIRONMENT_DESKTOP',
+} as const
+
+export type ComputerUse8E879BdbEnvironmentEnumKey =
+  (typeof computerUse8E879BdbEnvironmentEnum)[keyof typeof computerUse8E879BdbEnvironmentEnum]
+
+/**
+ * @description Computer Use tool type.
+ * @type object
+ */
+export type ComputerUse8E879Bdb = {
+  /**
+   * @description Optional. Disabled safety policies for computer use.
+   * @type array | undefined
+   */
+  disabledSafetyPolicies?: ComputerUse8E879BdbDisabledSafetyPoliciesEnumKey[]
+  /**
+   * @description Optional. Whether enable the prompt injection detection check on computer-use request.
+   * @type boolean | undefined
+   */
+  enablePromptInjectionDetection?: boolean
+  /**
+   * @description Optional. By default, predefined functions are included in the final model call. Some of them can be explicitly excluded from being automatically included. This can serve two purposes: 1. Using a more restricted / different action space. 2. Improving the definitions / instructions of predefined functions.
+   * @type array | undefined
+   */
+  excludedPredefinedFunctions?: string[]
+  /**
+   * @description Required. The environment being operated.
+   * @type string | undefined
+   */
+  environment?: ComputerUse8E879BdbEnvironmentEnumKey
+}
+
+export const imageMetadataE19Fe797ReferenceTypeEnum = {
+  REFERENCE_TYPE_UNSPECIFIED: 'REFERENCE_TYPE_UNSPECIFIED',
+  BASE_IMAGE: 'BASE_IMAGE',
+  MASK: 'MASK',
+} as const
+
+export type ImageMetadataE19Fe797ReferenceTypeEnumKey =
+  (typeof imageMetadataE19Fe797ReferenceTypeEnum)[keyof typeof imageMetadataE19Fe797ReferenceTypeEnum]
+
+/**
+ * @description Metadata describing how the model uses an input image.
+ * @type object
+ */
+export type ImageMetadataE19Fe797 = {
+  /**
+   * @description Optional. How the model uses this image.
+   * @type string | undefined
+   */
+  referenceType?: ImageMetadataE19Fe797ReferenceTypeEnumKey
+}
+
+export const part4Cf52Ff8MediaProcessingEnum = {
+  MEDIA_PROCESSING_UNSPECIFIED: 'MEDIA_PROCESSING_UNSPECIFIED',
+  STATIC: 'STATIC',
+  AGENTIC: 'AGENTIC',
+} as const
+
+export type Part4Cf52Ff8MediaProcessingEnumKey =
+  (typeof part4Cf52Ff8MediaProcessingEnum)[keyof typeof part4Cf52Ff8MediaProcessingEnum]
+
+/**
+ * @description A datatype containing media that is part of a multi-part `Content` message. A `Part` consists of data which has an associated datatype. A `Part` can only contain one of the accepted types in `Part.data`. A `Part` must have a fixed IANA MIME type identifying the type and subtype of the media if the `inline_data` field is filled with raw bytes.
+ * @type object
+ */
+export type Part4Cf52Ff8 = {
+  /**
+   * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+   * @type object | undefined
+   */
+  spreadsheetMetadata?: SpreadsheetMetadata
+  /**
+   * @description Raw media bytes. Text should not be sent as raw bytes, use the 'text' field.
+   * @type object | undefined
+   */
+  inlineData?: Blob
+  /**
+   * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
+   * @type object | undefined
+   */
+  videoMetadata?: VideoMetadata
+  /**
+   * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
+   * @type object | undefined
+   */
+  toolCall?: ToolCall
+  /**
+   * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
+   * @type object | undefined
+   */
+  executableCode?: ExecutableCode
+  /**
+   * @description Optional. An opaque signature for the thought so it can be reused in subsequent requests.
+   * @type string | undefined
+   */
+  thoughtSignature?: string
+  /**
+   * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
+   * @type object | undefined
+   */
+  functionResponse?: FunctionResponse
+  /**
+   * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+   * @type string | undefined
+   */
+  mediaProcessing?: Part4Cf52Ff8MediaProcessingEnumKey
+  /**
+   * @description Media resolution for tokenization.
+   * @type object | undefined
+   */
+  mediaResolution?: V1MainMediaResolution
+  /**
+   * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
+   * @type object | undefined
+   */
+  audioTranscription?: AudioTranscription3907B303
+  /**
+   * @description Speech metadata for `text` parts.
+   * @type object | undefined
+   */
+  speechMetadata?: SpeechMetadata
+  /**
+   * @description URI based data.
+   * @type object | undefined
+   */
+  fileData?: FileData
+  /**
+   * @description Custom metadata associated with the Part. Agents using genai.Part as content representation may need to keep track of the additional information. For example it can be name of a file/source from which the Part originates or a way to multiplex multiple Part streams.
+   * @type object | undefined
+   */
+  partMetadata?: {
+    [key: string]: unknown
+  }
+  /**
+   * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+   * @type object | undefined
+   */
+  documentMetadata?: DocumentMetadata
+  /**
+   * @description Optional. Indicates if the part is thought from the model.
+   * @type boolean | undefined
+   */
+  thought?: boolean
+  /**
+   * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
+   * @type object | undefined
+   */
+  toolResponse?: ToolResponse
+  /**
+   * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
+   * @type object | undefined
+   */
+  codeExecutionResult?: CodeExecutionResult
+  /**
+   * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+   * @type object | undefined
+   */
+  audioMetadata?: AudioMetadata
+  /**
+   * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
+   * @type object | undefined
+   */
+  functionCall?: FunctionCall
+  /**
+   * @description Inline text.
+   * @type string | undefined
+   */
+  text?: string
+  /**
+   * @description Metadata describing how the model uses an input image.
+   * @type object | undefined
+   */
+  imageMetadata?: ImageMetadataE19Fe797
+}
+
+/**
+ * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
+ * @type object
+ */
+export type Content296C5F82 = {
+  /**
+   * @description Optional. The producer of the content. Must be either 'user' or 'model'. Useful to set for multi-turn conversations, otherwise can be left blank or unset.
+   * @type string | undefined
+   */
+  role?: string
+  /**
+   * @description Ordered `Parts` that constitute a single message. Parts may have different MIME types.
+   * @type array | undefined
+   */
+  parts?: Part4Cf52Ff8[]
+}
+
+/**
+ * @description The FileSearch tool that retrieves knowledge from Semantic Retrieval corpora. Files are imported to Semantic Retrieval corpora using the ImportFile API.
+ * @type object
+ */
+export type FileSearch1Ed135Cb = {
+  /**
+   * @description Required. The names of the file_search_stores to retrieve from. Example: `fileSearchStores/my-file-search-store-123`
+   * @type array | undefined
+   */
+  fileSearchStoreNames?: string[]
+  /**
+   * @description Optional. Metadata filter to apply to the semantic retrieval documents and chunks.
+   * @type string | undefined
+   */
+  metadataFilter?: string
+  /**
+   * @description Optional. The number of semantic retrieval chunks to retrieve.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  topK?: number
+}
+
+export const safetySettingEa55Ebd1CategoryEnum = {
+  HARM_CATEGORY_UNSPECIFIED: 'HARM_CATEGORY_UNSPECIFIED',
+  HARM_CATEGORY_DEROGATORY: 'HARM_CATEGORY_DEROGATORY',
+  HARM_CATEGORY_TOXICITY: 'HARM_CATEGORY_TOXICITY',
+  HARM_CATEGORY_VIOLENCE: 'HARM_CATEGORY_VIOLENCE',
+  HARM_CATEGORY_SEXUAL: 'HARM_CATEGORY_SEXUAL',
+  HARM_CATEGORY_MEDICAL: 'HARM_CATEGORY_MEDICAL',
+  HARM_CATEGORY_DANGEROUS: 'HARM_CATEGORY_DANGEROUS',
+  HARM_CATEGORY_HARASSMENT: 'HARM_CATEGORY_HARASSMENT',
+  HARM_CATEGORY_HATE_SPEECH: 'HARM_CATEGORY_HATE_SPEECH',
+  HARM_CATEGORY_SEXUALLY_EXPLICIT: 'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+  HARM_CATEGORY_DANGEROUS_CONTENT: 'HARM_CATEGORY_DANGEROUS_CONTENT',
+  HARM_CATEGORY_CIVIC_INTEGRITY: 'HARM_CATEGORY_CIVIC_INTEGRITY',
+  HARM_CATEGORY_JAILBREAK: 'HARM_CATEGORY_JAILBREAK',
+} as const
+
+export type SafetySettingEa55Ebd1CategoryEnumKey =
+  (typeof safetySettingEa55Ebd1CategoryEnum)[keyof typeof safetySettingEa55Ebd1CategoryEnum]
+
+export const safetySettingEa55Ebd1ThresholdEnum = {
+  HARM_BLOCK_THRESHOLD_UNSPECIFIED: 'HARM_BLOCK_THRESHOLD_UNSPECIFIED',
+  BLOCK_LOW_AND_ABOVE: 'BLOCK_LOW_AND_ABOVE',
+  BLOCK_MEDIUM_AND_ABOVE: 'BLOCK_MEDIUM_AND_ABOVE',
+  BLOCK_ONLY_HIGH: 'BLOCK_ONLY_HIGH',
+  BLOCK_NONE: 'BLOCK_NONE',
+  OFF: 'OFF',
+} as const
+
+export type SafetySettingEa55Ebd1ThresholdEnumKey =
+  (typeof safetySettingEa55Ebd1ThresholdEnum)[keyof typeof safetySettingEa55Ebd1ThresholdEnum]
+
+/**
+ * @description Safety setting, affecting the safety-blocking behavior. Passing a safety setting for a category changes the allowed probability that content is blocked.
+ * @type object
+ */
+export type SafetySettingEa55Ebd1 = {
+  /**
+   * @description Required. The category for this setting.
+   * @type string | undefined
+   */
+  category?: SafetySettingEa55Ebd1CategoryEnumKey
+  /**
+   * @description Required. Controls the probability threshold at which harm is blocked.
+   * @type string | undefined
+   */
+  threshold?: SafetySettingEa55Ebd1ThresholdEnumKey
+}
+
+/**
+ * @description Tool to support URL context retrieval.
+ * @type object
+ */
+export type UrlContext0F784Da5 = object
+
+/**
+ * @description GoogleSearch tool type. Tool to support Google Search in Model. Powered by Google.
+ * @type object
+ */
+export type GoogleSearch1374735E = {
+  /**
+   * @description Different types of search that can be enabled on the GoogleSearch tool.
+   * @type object | undefined
+   */
+  searchTypes?: SearchTypes
+  /**
+   * @description Represents a time interval, encoded as a Timestamp start (inclusive) and a Timestamp end (exclusive). The start must be less than or equal to the end. When the start equals the end, the interval is empty (matches no time). When both start and end are unspecified, the interval matches any time.
+   * @type object | undefined
+   */
+  timeRangeFilter?: Interval
+}
+
+/**
+ * @description The GoogleMaps Tool that provides geospatial context for the user's query.
+ * @type object
+ */
+export type GoogleMaps00563525 = {
+  /**
+   * @description Optional. Whether to return a widget context token in the GroundingMetadata of the response. Developers can use the widget context token to render a Google Maps widget with geospatial context related to the places that the model references in the response.
+   * @type boolean | undefined
+   */
+  enableWidget?: boolean
+}
+
+/**
+ * @description A MCPServer is a server that can be called by the model to perform actions. It is a server that implements the MCP protocol.
+ * @type object
+ */
+export type McpServer35F05A1C = {
+  /**
+   * @description A transport that can stream HTTP requests and responses.
+   * @type object | undefined
+   */
+  streamableHttpTransport?: StreamableHttpTransport
+  /**
+   * @description The name of the MCPServer.
+   * @type string | undefined
+   */
+  name?: string
+}
+
+/**
+ * @description Tool details that the model may use to generate response. A `Tool` is a piece of code that enables the system to interact with external systems to perform an action, or set of actions, outside of knowledge and scope of the model.
+ * @type object
+ */
+export type Tool82Ffca6F = {
+  /**
+   * @description The FileSearch tool that retrieves knowledge from Semantic Retrieval corpora. Files are imported to Semantic Retrieval corpora using the ImportFile API.
+   * @type object | undefined
+   */
+  fileSearch?: FileSearch1Ed135Cb
+  /**
+   * @description Computer Use tool type.
+   * @type object | undefined
+   */
+  computerUse?: ComputerUse8E879Bdb
+  /**
+   * @description Tool that executes code generated by the model, and automatically returns the result to the model. See also `ExecutableCode` and `CodeExecutionResult` which are only generated when using this tool.
+   * @type object | undefined
+   */
+  codeExecution?: CodeExecutionD6695D32
+  /**
+   * @description Optional. A list of `FunctionDeclarations` available to the model that can be used for function calling. The model or system does not execute the function. Instead the defined function may be returned as a FunctionCall with arguments to the client side for execution. The model may decide to call a subset of these functions by populating FunctionCall in the response. The next conversation turn may contain a FunctionResponse with the Content.role "function" generation context for the next model turn.
+   * @type array | undefined
+   */
+  functionDeclarations?: FunctionDeclaration[]
+  /**
+   * @description Tool to retrieve public web data for grounding, powered by Google.
+   * @type object | undefined
+   */
+  googleSearchRetrieval?: GoogleSearchRetrieval
+  /**
+   * @description Tool to support URL context retrieval.
+   * @type object | undefined
+   */
+  urlContext?: UrlContext0F784Da5
+  /**
+   * @description GoogleSearch tool type. Tool to support Google Search in Model. Powered by Google.
+   * @type object | undefined
+   */
+  googleSearch?: GoogleSearch1374735E
+  /**
+   * @description The GoogleMaps Tool that provides geospatial context for the user's query.
+   * @type object | undefined
+   */
+  googleMaps?: GoogleMaps00563525
+  /**
+   * @description Optional. MCP Servers to connect to.
+   * @type array | undefined
+   */
+  mcpServers?: McpServer35F05A1C[]
+}
+
+export const speechConfig35C11F49TextNormalizationEnum = {
+  TEXT_NORMALIZATION_UNSPECIFIED: 'TEXT_NORMALIZATION_UNSPECIFIED',
+  AUTO: 'AUTO',
+  ENABLED: 'ENABLED',
+  DISABLED: 'DISABLED',
+} as const
+
+export type SpeechConfig35C11F49TextNormalizationEnumKey =
+  (typeof speechConfig35C11F49TextNormalizationEnum)[keyof typeof speechConfig35C11F49TextNormalizationEnum]
+
+/**
+ * @description Config for speech generation and transcription.
+ * @type object
+ */
+export type SpeechConfig35C11F49 = {
+  /**
+   * @description Optional. The IETF [BCP-47](https://www.rfc-editor.org/rfc/bcp/bcp47.txt) language code that the user configured the app to use. Used for speech recognition and synthesis. Valid values are: `de-DE`, `en-AU`, `en-GB`, `en-IN`, `en-US`, `es-US`, `fr-FR`, `hi-IN`, `pt-BR`, `ar-XA`, `es-ES`, `fr-CA`, `id-ID`, `it-IT`, `ja-JP`, `tr-TR`, `vi-VN`, `bn-IN`, `gu-IN`, `kn-IN`, `ml-IN`, `mr-IN`, `ta-IN`, `te-IN`, `nl-NL`, `ko-KR`, `cmn-CN`, `pl-PL`, `ru-RU`, and `th-TH`.
+   * @type string | undefined
+   */
+  languageCode?: string
+  /**
+   * @description Optional. Controls text normalization before speech synthesis.
+   * @type string | undefined
+   */
+  textNormalization?: SpeechConfig35C11F49TextNormalizationEnumKey
+  /**
+   * @description The configuration for the voice to use.
+   * @type object | undefined
+   */
+  voiceConfig?: VoiceConfig
+  /**
+   * @description The configuration for the multi-speaker setup.
+   * @type object | undefined
+   */
+  multiSpeakerVoiceConfig?: MultiSpeakerVoiceConfig
+}
+
+export const textResponseFormatF0F66Fc6MimeTypeEnum = {
+  MIME_TYPE_UNSPECIFIED: 'MIME_TYPE_UNSPECIFIED',
+  APPLICATION_JSON: 'APPLICATION_JSON',
+  TEXT_PLAIN: 'TEXT_PLAIN',
+} as const
+
+export type TextResponseFormatF0F66Fc6MimeTypeEnumKey =
+  (typeof textResponseFormatF0F66Fc6MimeTypeEnum)[keyof typeof textResponseFormatF0F66Fc6MimeTypeEnum]
+
+/**
+ * @description Configuration for text output format.
+ * @type object
+ */
+export type TextResponseFormatF0F66Fc6 = {
+  /**
+   * @description Optional. The JSON schema that the output should conform to. Only applicable when mime_type is APPLICATION_JSON.
+   * @type unknown | undefined
+   */
+  schema?: unknown
+  /**
+   * @description Optional. The MIME type of the text output.
+   * @type string | undefined
+   */
+  mimeType?: TextResponseFormatF0F66Fc6MimeTypeEnumKey
+}
+
+export const imageResponseFormat2168Ad2AAspectRatioEnum = {
+  ASPECT_RATIO_UNSPECIFIED: 'ASPECT_RATIO_UNSPECIFIED',
+  ASPECT_RATIO_ONE_BY_ONE: 'ASPECT_RATIO_ONE_BY_ONE',
+  ASPECT_RATIO_TWO_BY_THREE: 'ASPECT_RATIO_TWO_BY_THREE',
+  ASPECT_RATIO_THREE_BY_TWO: 'ASPECT_RATIO_THREE_BY_TWO',
+  ASPECT_RATIO_THREE_BY_FOUR: 'ASPECT_RATIO_THREE_BY_FOUR',
+  ASPECT_RATIO_FOUR_BY_THREE: 'ASPECT_RATIO_FOUR_BY_THREE',
+  ASPECT_RATIO_FOUR_BY_FIVE: 'ASPECT_RATIO_FOUR_BY_FIVE',
+  ASPECT_RATIO_FIVE_BY_FOUR: 'ASPECT_RATIO_FIVE_BY_FOUR',
+  ASPECT_RATIO_NINE_BY_SIXTEEN: 'ASPECT_RATIO_NINE_BY_SIXTEEN',
+  ASPECT_RATIO_SIXTEEN_BY_NINE: 'ASPECT_RATIO_SIXTEEN_BY_NINE',
+  ASPECT_RATIO_TWENTY_ONE_BY_NINE: 'ASPECT_RATIO_TWENTY_ONE_BY_NINE',
+  ASPECT_RATIO_ONE_BY_EIGHT: 'ASPECT_RATIO_ONE_BY_EIGHT',
+  ASPECT_RATIO_EIGHT_BY_ONE: 'ASPECT_RATIO_EIGHT_BY_ONE',
+  ASPECT_RATIO_ONE_BY_FOUR: 'ASPECT_RATIO_ONE_BY_FOUR',
+  ASPECT_RATIO_FOUR_BY_ONE: 'ASPECT_RATIO_FOUR_BY_ONE',
+} as const
+
+export type ImageResponseFormat2168Ad2AAspectRatioEnumKey =
+  (typeof imageResponseFormat2168Ad2AAspectRatioEnum)[keyof typeof imageResponseFormat2168Ad2AAspectRatioEnum]
+
+export const imageResponseFormat2168Ad2AMimeTypeEnum = {
+  MIME_TYPE_UNSPECIFIED: 'MIME_TYPE_UNSPECIFIED',
+  IMAGE_JPEG: 'IMAGE_JPEG',
+  IMAGE_PNG: 'IMAGE_PNG',
+} as const
+
+export type ImageResponseFormat2168Ad2AMimeTypeEnumKey =
+  (typeof imageResponseFormat2168Ad2AMimeTypeEnum)[keyof typeof imageResponseFormat2168Ad2AMimeTypeEnum]
+
+export const imageResponseFormat2168Ad2AImageSizeEnum = {
+  IMAGE_SIZE_UNSPECIFIED: 'IMAGE_SIZE_UNSPECIFIED',
+  IMAGE_SIZE_FIVE_TWELVE: 'IMAGE_SIZE_FIVE_TWELVE',
+  IMAGE_SIZE_ONE_K: 'IMAGE_SIZE_ONE_K',
+  IMAGE_SIZE_TWO_K: 'IMAGE_SIZE_TWO_K',
+  IMAGE_SIZE_FOUR_K: 'IMAGE_SIZE_FOUR_K',
+} as const
+
+export type ImageResponseFormat2168Ad2AImageSizeEnumKey =
+  (typeof imageResponseFormat2168Ad2AImageSizeEnum)[keyof typeof imageResponseFormat2168Ad2AImageSizeEnum]
+
+export const imageResponseFormat2168Ad2ADeliveryEnum = {
+  DELIVERY_UNSPECIFIED: 'DELIVERY_UNSPECIFIED',
+  INLINE: 'INLINE',
+  URI: 'URI',
+} as const
+
+export type ImageResponseFormat2168Ad2ADeliveryEnumKey =
+  (typeof imageResponseFormat2168Ad2ADeliveryEnum)[keyof typeof imageResponseFormat2168Ad2ADeliveryEnum]
+
+/**
+ * @description Configuration for image output format.
+ * @type object
+ */
+export type ImageResponseFormat2168Ad2A = {
+  /**
+   * @description Optional. The aspect ratio for the image output.
+   * @type string | undefined
+   */
+  aspectRatio?: ImageResponseFormat2168Ad2AAspectRatioEnumKey
+  /**
+   * @description Optional. The MIME type of the image output.
+   * @type string | undefined
+   */
+  mimeType?: ImageResponseFormat2168Ad2AMimeTypeEnumKey
+  /**
+   * @description Optional. The size of the image output.
+   * @type string | undefined
+   */
+  imageSize?: ImageResponseFormat2168Ad2AImageSizeEnumKey
+  /**
+   * @description Optional. The delivery mode for the image output.
+   * @type string | undefined
+   */
+  delivery?: ImageResponseFormat2168Ad2ADeliveryEnumKey
+}
+
+/**
+ * @description Configuration for the response output format. This is a flat object where each optional sub-field configures a specific output modality.
+ * @type object
+ */
+export type ResponseFormatConfigFab79F97 = {
+  /**
+   * @description Configuration for text output format.
+   * @type object | undefined
+   */
+  text?: TextResponseFormatF0F66Fc6
+  /**
+   * @description Configuration for audio output format.
+   * @type object | undefined
+   */
+  audio?: AudioResponseFormat69A7452D
+  /**
+   * @description Configuration for image output format.
+   * @type object | undefined
+   */
+  image?: ImageResponseFormat2168Ad2A
+}
+
+export const imageConfig99198Ef8BackgroundEnum = {
+  BACKGROUND_UNSPECIFIED: 'BACKGROUND_UNSPECIFIED',
+  AUTO: 'AUTO',
+  TRANSPARENT: 'TRANSPARENT',
+  OPAQUE: 'OPAQUE',
+} as const
+
+export type ImageConfig99198Ef8BackgroundEnumKey =
+  (typeof imageConfig99198Ef8BackgroundEnum)[keyof typeof imageConfig99198Ef8BackgroundEnum]
+
+export const imageConfig99198Ef8TaskEnum = {
+  TASK_UNSPECIFIED: 'TASK_UNSPECIFIED',
+  UPSCALE: 'UPSCALE',
+  SVG_LAYERING: 'SVG_LAYERING',
+} as const
+
+export type ImageConfig99198Ef8TaskEnumKey =
+  (typeof imageConfig99198Ef8TaskEnum)[keyof typeof imageConfig99198Ef8TaskEnum]
+
+/**
+ * @description Config for image generation features.
+ * @type object
+ */
+export type ImageConfig99198Ef8 = {
+  /**
+   * @description Optional. Specifies the size of generated images. Supported values are `512`, `1K`, `2K`, `4K`. If not specified, the model will use default value `1K`.
+   * @type string | undefined
+   */
+  imageSize?: string
+  /**
+   * @description Optional. Background transparency mode for generated images.
+   * @type string | undefined
+   */
+  background?: ImageConfig99198Ef8BackgroundEnumKey
+  /**
+   * @description Optional. Optional image task. If not set, the model decides what to do from the prompt and input images.
+   * @type string | undefined
+   */
+  task?: ImageConfig99198Ef8TaskEnumKey
+  /**
+   * @description Optional. The aspect ratio of the image to generate. Supported aspect ratios: `1:1`, `1:4`, `4:1`, `1:8`, `8:1`, `2:3`, `3:2`, `3:4`, `4:3`, `4:5`, `5:4`, `9:16`, `16:9`, or `21:9`. If not specified, the model will choose a default aspect ratio based on any reference images provided.
+   * @type string | undefined
+   */
+  aspectRatio?: string
+}
+
+export const generationConfigFe9F3Be9ResponseModalitiesEnum = {
+  MODALITY_UNSPECIFIED: 'MODALITY_UNSPECIFIED',
+  TEXT: 'TEXT',
+  IMAGE: 'IMAGE',
+  AUDIO: 'AUDIO',
+} as const
+
+export type GenerationConfigFe9F3Be9ResponseModalitiesEnumKey =
+  (typeof generationConfigFe9F3Be9ResponseModalitiesEnum)[keyof typeof generationConfigFe9F3Be9ResponseModalitiesEnum]
+
+export const generationConfigFe9F3Be9MediaResolutionEnum = {
+  MEDIA_RESOLUTION_UNSPECIFIED: 'MEDIA_RESOLUTION_UNSPECIFIED',
+  MEDIA_RESOLUTION_LOW: 'MEDIA_RESOLUTION_LOW',
+  MEDIA_RESOLUTION_MEDIUM: 'MEDIA_RESOLUTION_MEDIUM',
+  MEDIA_RESOLUTION_HIGH: 'MEDIA_RESOLUTION_HIGH',
+} as const
+
+export type GenerationConfigFe9F3Be9MediaResolutionEnumKey =
+  (typeof generationConfigFe9F3Be9MediaResolutionEnum)[keyof typeof generationConfigFe9F3Be9MediaResolutionEnum]
+
+/**
+ * @description Configuration options for model generation and outputs. Not all parameters are configurable for every model.
+ * @type object
+ */
+export type GenerationConfigFe9F3Be9 = {
+  /**
+   * @description Optional. The maximum cumulative probability of tokens to consider when sampling. The model uses combined Top-k and Top-p (nucleus) sampling. Tokens are sorted based on their assigned probabilities so that only the most likely tokens are considered. Top-k sampling directly limits the maximum number of tokens to consider, while Nucleus sampling limits the number of tokens based on the cumulative probability. Note: The default value varies by `Model` and is specified by the`Model.top_p` attribute returned from the `getModel` function. An empty `top_k` attribute indicates that the model doesn't apply top-k sampling and doesn't allow setting `top_k` on requests. This field is no longer supported and is silently ignored on Gemini 3.6 Flash and newer models.
+   *
+   * Format: `float`
+   * @type number | undefined
+   */
+  topP?: number
+  /**
+   * @description Optional. Controls the randomness of the output. Note: The default value varies by model, see the `Model.temperature` attribute of the `Model` returned from the `getModel` function. Values can range from [0.0, 2.0]. This field is no longer supported and is silently ignored on Gemini 3.6 Flash and newer models.
+   *
+   * Format: `float`
+   * @type number | undefined
+   */
+  temperature?: number
+  /**
+   * @description Config for speech generation and transcription.
+   * @type object | undefined
+   */
+  speechConfig?: SpeechConfig35C11F49
+  /**
+   * @description Optional. Only valid if response_logprobs=True. This sets the number of top logprobs, including the chosen candidate, to return at each decoding step in the Candidate.logprobs_result. The number must be in the range of [0, 20].
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  logprobs?: number
+  /**
+   * @description Optional. The set of character sequences (up to 5) that will stop output generation. If specified, the API will stop at the first appearance of a `stop_sequence`. The stop sequence will not be included as part of the response.
+   * @type array | undefined
+   */
+  stopSequences?: string[]
+  /**
+   * @description Configuration for the response output format. This is a flat object where each optional sub-field configures a specific output modality.
+   * @type object | undefined
+   */
+  responseFormat?: ResponseFormatConfigFab79F97
+  /**
+   * @description Optional. The maximum number of tokens to consider when sampling. Gemini models use Top-p (nucleus) sampling or a combination of Top-k and nucleus sampling. Top-k sampling considers the set of `top_k` most probable tokens. Models running with nucleus sampling don't allow top_k setting. Note: The default value varies by `Model` and is specified by the`Model.top_p` attribute returned from the `getModel` function. An empty `top_k` attribute indicates that the model doesn't apply top-k sampling and doesn't allow setting `top_k` on requests. This field is no longer supported and is silently ignored on Gemini 3.6 Flash and newer models.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  topK?: number
+  /**
+   * @description Optional. Enables enhanced civic answers. It may not be available for all models.
+   * @type boolean | undefined
+   */
+  enableEnhancedCivicAnswers?: boolean
+  /**
+   * @description Optional. If enabled, the model will detect emotions and adapt its responses accordingly.
+   * @type boolean | undefined
+   */
+  enableAffectiveDialog?: boolean
+  /**
+   * @description Optional. An internal detail. Use `responseJsonSchema` rather than this field.
+   * @type unknown | undefined
+   */
+  responseJsonSchema?: unknown
+  /**
+   * @description Optional. The requested modalities of the response. Represents the set of modalities that the model can return, and should be expected in the response. This is an exact match to the modalities of the response. A model may have multiple combinations of supported modalities. If the requested modalities do not match any of the supported combinations, an error will be returned. An empty list is equivalent to requesting only text.
+   * @type array | undefined
+   */
+  responseModalities?: GenerationConfigFe9F3Be9ResponseModalitiesEnumKey[]
+  /**
+   * @description Optional. If true, export the logprobs results in response.
+   * @type boolean | undefined
+   */
+  responseLogprobs?: boolean
+  /**
+   * @description Optional. Number of generated responses to return. If unset, this will default to 1. Please note that this doesn't work for previous generation models (Gemini 1.0 family)
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  candidateCount?: number
+  /**
+   * @description Config for thinking features.
+   * @type object | undefined
+   */
+  thinkingConfig?: ThinkingConfig
+  /**
+   * @description Config for real-time speech-to-speech translation. Supported only by the Live API (`BidiGenerateContent` / `BidiGenerateContentConstrained` over WebSockets) with Live Translate models such as `gemini-4-live-translate`. Not supported by unary `generateContent`, `streamGenerateContent`, or the Batch API.
+   * @type object | undefined
+   */
+  translationConfig?: TranslationConfig
+  /**
+   * @description Optional. Seed used in decoding. If not set, the request uses a randomly generated seed.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  seed?: number
+  /**
+   * @description Config for image generation features.
+   * @type object | undefined
+   */
+  imageConfig?: ImageConfig99198Ef8
+  /**
+   * @description Optional. Output schema of the generated response. This is an alternative to `response_schema` that accepts [JSON Schema](https://json-schema.org/). If set, `response_schema` must be omitted, but `response_mime_type` is required. While the full JSON Schema may be sent, not all features are supported. Specifically, only the following properties are supported: - `$id` - `$defs` - `$ref` - `$anchor` - `type` - `format` - `title` - `description` - `enum` (for strings and numbers) - `items` - `prefixItems` - `minItems` - `maxItems` - `minimum` - `maximum` - `anyOf` - `oneOf` (interpreted the same as `anyOf`) - `properties` - `additionalProperties` - `required` The non-standard `propertyOrdering` property may also be set. Cyclic references are unrolled to a limited degree and, as such, may only be used within non-required properties. (Nullable properties are not sufficient.) If `$ref` is set on a sub-schema, no other properties, except for than those starting as a `$`, may be set. Deprecated. Use `response_format` instead.
+   * @type unknown | undefined
+   */
+  _responseJsonSchema?: unknown
+  /**
+   * @description The audio transcription configuration.
+   * @type object | undefined
+   */
+  audioTranscriptionConfig?: AudioTranscriptionConfig
+  /**
+   * @description Optional. Frequency penalty applied to the next token's logprobs, multiplied by the number of times each token has been seen in the respponse so far. A positive penalty will discourage the use of tokens that have already been used, proportional to the number of times the token has been used: The more a token is used, the more difficult it is for the model to use that token again increasing the vocabulary of responses. Caution: A _negative_ penalty will encourage the model to reuse tokens proportional to the number of times the token has been used. Small negative values will reduce the vocabulary of a response. Larger negative values will cause the model to start repeating a common token until it hits the max_output_tokens limit.
+   *
+   * Format: `float`
+   * @type number | undefined
+   */
+  frequencyPenalty?: number
+  /**
+   * @description Optional. If specified, the media resolution specified will be used.
+   * @type string | undefined
+   */
+  mediaResolution?: GenerationConfigFe9F3Be9MediaResolutionEnumKey
+  /**
+   * @description Optional. The maximum number of tokens to include in a response candidate. Note: The default value varies by model, see the `Model.output_token_limit` attribute of the `Model` returned from the `getModel` function.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  maxOutputTokens?: number
+  /**
+   * @description The `Schema` object allows the definition of input and output data types. These types can be objects, but also primitives and arrays. Represents a select subset of an [OpenAPI 3.0 schema object](https://spec.openapis.org/oas/v3.0.3#schema).
+   * @type object | undefined
+   */
+  responseSchema?: Schema
+  /**
+   * @description Optional. MIME type of the generated candidate text. Supported MIME types are: `text/plain`: (default) Text output. `application/json`: JSON response in the response candidates. `text/x.enum`: ENUM as a string response in the response candidates. Refer to the [docs](https://aistudio.google.com/docs/file-input-methods#text-file-types) for a list of all supported text MIME types.
+   * @type string | undefined
+   */
+  responseMimeType?: string
+  /**
+   * @description Optional. Presence penalty applied to the next token's logprobs if the token has already been seen in the response. This penalty is binary on/off and not dependant on the number of times the token is used (after the first). Use frequency_penalty for a penalty that increases with each use. A positive penalty will discourage the use of tokens that have already been used in the response, increasing the vocabulary. A negative penalty will encourage the use of tokens that have already been used in the response, decreasing the vocabulary.
+   *
+   * Format: `float`
+   * @type number | undefined
+   */
+  presencePenalty?: number
+}
+
+export const requestCacheControlC5Dddda9ModeEnum = {
+  MODE_UNSPECIFIED: 'MODE_UNSPECIFIED',
+  OFF: 'OFF',
+} as const
+
+export type RequestCacheControlC5Dddda9ModeEnumKey =
+  (typeof requestCacheControlC5Dddda9ModeEnum)[keyof typeof requestCacheControlC5Dddda9ModeEnum]
+
+/**
+ * @description Request-level prefix caching controls.
+ * @type object
+ */
+export type RequestCacheControlC5Dddda9 = {
+  /**
+   * @description Required. Request-level prefix caching mode. Omitting `cache_control` applies the project or platform default.
+   * @type string | undefined
+   */
+  mode?: RequestCacheControlC5Dddda9ModeEnumKey
+}
+
 export const generateContentRequestServiceTierEnum = {
   unspecified: 'unspecified',
   standard: 'standard',
@@ -4602,60 +11612,65 @@ export type GenerateContentRequest = {
     [key: string]: string
   }
   /**
+   * @description Optional. The name of the content [cached](https://aistudio.google.com/docs/caching) to use as context to serve the prediction. Format: `cachedContents/{cachedContent}`
+   * @type string | undefined
+   */
+  cachedContent?: string
+  /**
+   * @description Required. The content of the current conversation with the model. For single-turn queries, this is a single instance. For multi-turn queries like [chat](https://aistudio.google.com/docs/text-generation#multi-turn-conversations), this is a repeated field that contains the conversation history and the latest request.
+   * @type array | undefined
+   */
+  contents?: Content296C5F82[]
+  /**
+   * @description Optional. A list of unique `SafetySetting` instances for blocking unsafe content. This will be enforced on the `GenerateContentRequest.contents` and `GenerateContentResponse.candidates`. There should not be more than one setting for each `SafetyCategory` type. The API will block any contents and responses that fail to meet the thresholds set by these settings. This list overrides the default settings for each `SafetyCategory` specified in the safety_settings. If there is no `SafetySetting` for a given `SafetyCategory` provided in the list, the API will use the default safety setting for that category. Harm categories HARM_CATEGORY_HATE_SPEECH, HARM_CATEGORY_SEXUALLY_EXPLICIT, HARM_CATEGORY_DANGEROUS_CONTENT, HARM_CATEGORY_HARASSMENT, HARM_CATEGORY_CIVIC_INTEGRITY, HARM_CATEGORY_JAILBREAK are supported. Refer to the [guide](https://aistudio.google.com/docs/safety-settings) for detailed information on available safety settings. Also refer to the [Safety guidance](https://aistudio.google.com/docs/safety-guidance) to learn how to incorporate safety considerations in your AI applications.
+   * @type array | undefined
+   */
+  safetySettings?: SafetySettingEa55Ebd1[]
+  /**
+   * @description Optional. The service tier of the request.
+   * @type string | undefined
+   */
+  serviceTier?: GenerateContentRequestServiceTierEnumKey
+  /**
    * @description Optional. A list of `Tools` the `Model` may use to generate the next response. A `Tool` is a piece of code that enables the system to interact with external systems to perform an action, or set of actions, outside of knowledge and scope of the `Model`. Supported `Tool`s are `Function` and `code_execution`. Refer to the [Function calling](https://aistudio.google.com/docs/function-calling) and the [Code execution](https://aistudio.google.com/docs/code-execution) guides to learn more.
    * @type array | undefined
    */
-  tools?: Tool[]
+  tools?: Tool82Ffca6F[]
   /**
-   * @description Optional. An opaque continuation token used to resume generation from a previous `GenerateContent` or `StreamGenerateContent` response that stopped with `finish_reason` set to `CONTINUATION`. Note that `contents` is mandatory and must identically replicate the prompt and conversation history from the initial request when continuation token is provided in a request.
-   * @type string | undefined
+   * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
+   * @type object | undefined
    */
-  continuationToken?: string
+  systemInstruction?: Content296C5F82
+  /**
+   * @description Configuration options for model generation and outputs. Not all parameters are configurable for every model.
+   * @type object | undefined
+   */
+  generationConfig?: GenerationConfigFe9F3Be9
   /**
    * @description The Tool configuration containing parameters for specifying `Tool` use in the request.
    * @type object | undefined
    */
   toolConfig?: ToolConfig
   /**
-   * @description Required. The content of the current conversation with the model. For single-turn queries, this is a single instance. For multi-turn queries like [chat](https://aistudio.google.com/docs/text-generation#multi-turn-conversations), this is a repeated field that contains the conversation history and the latest request.
-   * @type array | undefined
-   */
-  contents?: Content[]
-  /**
-   * @description Configuration options for model generation and outputs. Not all parameters are configurable for every model.
-   * @type object | undefined
-   */
-  generationConfig?: GenerationConfig
-  /**
-   * @description Optional. Configures the logging behavior for a given request. If set, it takes precedence over the project-level logging config.
-   * @type boolean | undefined
-   */
-  store?: boolean
-  /**
-   * @description Optional. The name of the content [cached](https://aistudio.google.com/docs/caching) to use as context to serve the prediction. Format: `cachedContents/{cachedContent}`
-   * @type string | undefined
-   */
-  cachedContent?: string
-  /**
    * @description Required. The name of the `Model` to use for generating the completion. Format: `models/{model}`.
    * @type string | undefined
    */
   model?: string
   /**
-   * @description Optional. A list of unique `SafetySetting` instances for blocking unsafe content. This will be enforced on the `GenerateContentRequest.contents` and `GenerateContentResponse.candidates`. There should not be more than one setting for each `SafetyCategory` type. The API will block any contents and responses that fail to meet the thresholds set by these settings. This list overrides the default settings for each `SafetyCategory` specified in the safety_settings. If there is no `SafetySetting` for a given `SafetyCategory` provided in the list, the API will use the default safety setting for that category. Harm categories HARM_CATEGORY_HATE_SPEECH, HARM_CATEGORY_SEXUALLY_EXPLICIT, HARM_CATEGORY_DANGEROUS_CONTENT, HARM_CATEGORY_HARASSMENT, HARM_CATEGORY_CIVIC_INTEGRITY, HARM_CATEGORY_JAILBREAK are supported. Refer to the [guide](https://aistudio.google.com/docs/safety-settings) for detailed information on available safety settings. Also refer to the [Safety guidance](https://aistudio.google.com/docs/safety-guidance) to learn how to incorporate safety considerations in your AI applications.
-   * @type array | undefined
-   */
-  safetySettings?: SafetySetting[]
-  /**
-   * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
-   * @type object | undefined
-   */
-  systemInstruction?: Content
-  /**
-   * @description Optional. The service tier of the request.
+   * @description Optional. An opaque continuation token used to resume generation from a previous `GenerateContent` or `StreamGenerateContent` response that stopped with `finish_reason` set to `CONTINUATION`. Note that `contents` is mandatory and must identically replicate the prompt and conversation history from the initial request when continuation token is provided in a request.
    * @type string | undefined
    */
-  serviceTier?: GenerateContentRequestServiceTierEnumKey
+  continuationToken?: string
+  /**
+   * @description Request-level prefix caching controls.
+   * @type object | undefined
+   */
+  cacheControl?: RequestCacheControlC5Dddda9
+  /**
+   * @description Optional. Configures the logging behavior for a given request. If set, it takes precedence over the project-level logging config.
+   * @type boolean | undefined
+   */
+  store?: boolean
 }
 
 export const modalityTokenCountD02Ff80AModalityEnum = {
@@ -4690,64 +11705,160 @@ export type ModalityTokenCountD02Ff80A = {
 }
 
 /**
+ * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+ * @type object
+ */
+export type AudioMetadata2C8A7E69 = {
+  /**
+   * @description Optional. The start offset of the audio, relative to the start of the audio stream.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
+  /**
+   * @description Optional. The end offset of the audio, relative to the start of the audio stream.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  endOffset?: string
+}
+
+/**
+ * @description Information about a single recognized word.
+ * @type object
+ */
+export type WordInfo881Db97E = {
+  /**
+   * @description Required. Transcript of the word.
+   * @type string | undefined
+   */
+  word?: string
+  /**
+   * @description Optional. Start offset in time of the word relative to the start of the audio.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
+  /**
+   * @description Optional. End offset in time of the word relative to the start of the audio.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  endOffset?: string
+}
+
+/**
  * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
  * @type object
  */
-export type AudioTranscription5Cd194A3 = {
+export type AudioTranscriptionA2A5D564 = {
   /**
    * @description Optional. A label identifying the speaker of this audio segment (e.g. "spk_1", "spk_2"). Present when diarization is set.
    * @type string | undefined
    */
   speakerLabel?: string
   /**
-   * @description Optional. Detailed word-level transcriptions and timing details. Present when word_timestamp is set.
-   * @type array | undefined
-   */
-  words?: WordInfo[]
-  /**
    * @description Required. The transcription text of this audio segment.
    * @type string | undefined
    */
   text?: string
+  /**
+   * @description Optional. Represents the [IETF BCP-47](https://en.wikipedia.org/wiki/IETF_language_tag) language code of the detected language for this audio segment (e.g. "en", "es"). Populated automatically in `VERBATIM` transcription mode.
+   * @type string | undefined
+   */
+  languageCode?: string
+  /**
+   * @description Optional. Detailed word-level transcriptions and timing details. Present when word_timestamp is set.
+   * @type array | undefined
+   */
+  words?: WordInfo881Db97E[]
 }
 
-export const codeExecutionResult23Ca22BbOutcomeEnum = {
+export const codeExecutionResultB0B1Ca9COutcomeEnum = {
   OUTCOME_UNSPECIFIED: 'OUTCOME_UNSPECIFIED',
   OUTCOME_OK: 'OUTCOME_OK',
   OUTCOME_FAILED: 'OUTCOME_FAILED',
   OUTCOME_DEADLINE_EXCEEDED: 'OUTCOME_DEADLINE_EXCEEDED',
 } as const
 
-export type CodeExecutionResult23Ca22BbOutcomeEnumKey =
-  (typeof codeExecutionResult23Ca22BbOutcomeEnum)[keyof typeof codeExecutionResult23Ca22BbOutcomeEnum]
+export type CodeExecutionResultB0B1Ca9COutcomeEnumKey =
+  (typeof codeExecutionResultB0B1Ca9COutcomeEnum)[keyof typeof codeExecutionResultB0B1Ca9COutcomeEnum]
 
 /**
  * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
  * @type object
  */
-export type CodeExecutionResult23Ca22Bb = {
-  /**
-   * @description Optional. Contains stdout when code execution is successful, stderr or other description otherwise.
-   * @type string | undefined
-   */
-  output?: string
+export type CodeExecutionResultB0B1Ca9C = {
   /**
    * @description Required. Outcome of the code execution.
    * @type string | undefined
    */
-  outcome?: CodeExecutionResult23Ca22BbOutcomeEnumKey
+  outcome?: CodeExecutionResultB0B1Ca9COutcomeEnumKey
   /**
    * @description Optional. The identifier of the `ExecutableCode` part this result is for. Only populated if the corresponding `ExecutableCode` has an id.
    * @type string | undefined
    */
   id?: string
+  /**
+   * @description Optional. Contains stdout when code execution is successful, stderr or other description otherwise.
+   * @type string | undefined
+   */
+  output?: string
 }
+
+export const spreadsheetMetadata35F4Af29ContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  DATA: 'DATA',
+  FORMULAS: 'FORMULAS',
+  VISUAL: 'VISUAL',
+} as const
+
+export type SpreadsheetMetadata35F4Af29ContentLayersEnumKey =
+  (typeof spreadsheetMetadata35F4Af29ContentLayersEnum)[keyof typeof spreadsheetMetadata35F4Af29ContentLayersEnum]
+
+/**
+ * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+ * @type object
+ */
+export type SpreadsheetMetadata35F4Af29 = {
+  /**
+   * @description Optional. The range of cells to extract, in A1 notation (e.g. "A1:D10"). If not set, the full occupied area of the sheet is used.
+   * @type string | undefined
+   */
+  visibleCells?: string
+  /**
+   * @description Optional. Content layers to return. If empty, defaults to [DATA, FORMULAS] when SpreadsheetMetadata is set.
+   * @type array | undefined
+   */
+  contentLayers?: SpreadsheetMetadata35F4Af29ContentLayersEnumKey[]
+  /**
+   * @description Optional. The 1-indexed index of the sheet to extract, in workbook order. If not set, all sheets are extracted.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  sheetIndex?: number
+}
+
+export const videoMetadata304D0472ContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  FRAMES: 'FRAMES',
+  AUDIO: 'AUDIO',
+  TRANSCRIPT: 'TRANSCRIPT',
+} as const
+
+export type VideoMetadata304D0472ContentLayersEnumKey =
+  (typeof videoMetadata304D0472ContentLayersEnum)[keyof typeof videoMetadata304D0472ContentLayersEnum]
 
 /**
  * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
  * @type object
  */
-export type VideoMetadataD2A4F115 = {
+export type VideoMetadata304D0472 = {
   /**
    * @description Optional. The end offset of the video.
    *
@@ -4756,12 +11867,10 @@ export type VideoMetadataD2A4F115 = {
    */
   endOffset?: string
   /**
-   * @description Optional. The start offset of the video.
-   *
-   * Format: `google-duration`
-   * @type string | undefined
+   * @description Optional. Content layers to return. If empty, defaults to [FRAMES, AUDIO].
+   * @type array | undefined
    */
-  startOffset?: string
+  contentLayers?: VideoMetadata304D0472ContentLayersEnumKey[]
   /**
    * @description Optional. The frame rate of the video sent to the model. If not specified, the default value will be 1.0. The fps range is (0.0, 24.0].
    *
@@ -4769,185 +11878,82 @@ export type VideoMetadataD2A4F115 = {
    * @type number | undefined
    */
   fps?: number
+  /**
+   * @description Optional. The start offset of the video.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
 }
 
 /**
- * @description Speech metadata for `text` parts.
+ * @description Raw media bytes for function response. Text should not be sent as raw bytes, use the 'FunctionResponse.response' field.
  * @type object
  */
-export type SpeechMetadata3Af85356 = {
+export type FunctionResponseBlobEe30Cde2 = {
   /**
-   * @description Optional. Optional style instruction for the speech synthesis.
-   * @type string | undefined
-   */
-  style?: string
-  /**
-   * @description Optional. Optional speaker name for multi-speaker synthesis.
-   * @type string | undefined
-   */
-  speaker?: string
-}
-
-export const executableCode331D0604LanguageEnum = {
-  LANGUAGE_UNSPECIFIED: 'LANGUAGE_UNSPECIFIED',
-  PYTHON: 'PYTHON',
-} as const
-
-export type ExecutableCode331D0604LanguageEnumKey =
-  (typeof executableCode331D0604LanguageEnum)[keyof typeof executableCode331D0604LanguageEnum]
-
-/**
- * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
- * @type object
- */
-export type ExecutableCode331D0604 = {
-  /**
-   * @description Required. Programming language of the `code`.
-   * @type string | undefined
-   */
-  language?: ExecutableCode331D0604LanguageEnumKey
-  /**
-   * @description Required. The code to be executed.
-   * @type string | undefined
-   */
-  code?: string
-  /**
-   * @description Optional. Unique identifier of the `ExecutableCode` part. The server returns the `CodeExecutionResult` with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-}
-
-export const toolCall829Be9C7ToolTypeEnum = {
-  TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
-  GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
-  GOOGLE_SEARCH_IMAGE: 'GOOGLE_SEARCH_IMAGE',
-  URL_CONTEXT: 'URL_CONTEXT',
-  GOOGLE_MAPS: 'GOOGLE_MAPS',
-  FILE_SEARCH: 'FILE_SEARCH',
-  MEDIA_PROCESSING: 'MEDIA_PROCESSING',
-} as const
-
-export type ToolCall829Be9C7ToolTypeEnumKey =
-  (typeof toolCall829Be9C7ToolTypeEnum)[keyof typeof toolCall829Be9C7ToolTypeEnum]
-
-/**
- * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
- * @type object
- */
-export type ToolCall829Be9C7 = {
-  /**
-   * @description Optional. The tool call arguments. Example: {"arg1" : "value1", "arg2" : "value2" , ...}
-   * @type object | undefined
-   */
-  args?: {
-    [key: string]: unknown
-  }
-  /**
-   * @description Optional. Unique identifier of the tool call. The server returns the tool response with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Optional. The name of the tool that was called.
-   * @type string | undefined
-   */
-  toolName?: string
-  /**
-   * @description Required. The type of tool that was called.
-   * @type string | undefined
-   */
-  toolType?: ToolCall829Be9C7ToolTypeEnumKey
-}
-
-export const toolResponse9767A0BcToolTypeEnum = {
-  TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
-  GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
-  GOOGLE_SEARCH_IMAGE: 'GOOGLE_SEARCH_IMAGE',
-  URL_CONTEXT: 'URL_CONTEXT',
-  GOOGLE_MAPS: 'GOOGLE_MAPS',
-  FILE_SEARCH: 'FILE_SEARCH',
-  MEDIA_PROCESSING: 'MEDIA_PROCESSING',
-} as const
-
-export type ToolResponse9767A0BcToolTypeEnumKey =
-  (typeof toolResponse9767A0BcToolTypeEnum)[keyof typeof toolResponse9767A0BcToolTypeEnum]
-
-/**
- * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
- * @type object
- */
-export type ToolResponse9767A0Bc = {
-  /**
-   * @description Optional. The identifier of the tool call this response is for.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Required. The type of tool that was called, matching the `tool_type` in the corresponding `ToolCall`.
-   * @type string | undefined
-   */
-  toolType?: ToolResponse9767A0BcToolTypeEnumKey
-  /**
-   * @description Optional. The tool response.
-   * @type object | undefined
-   */
-  response?: {
-    [key: string]: unknown
-  }
-}
-
-/**
- * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
- * @type object
- */
-export type FunctionCall3A099089 = {
-  /**
-   * @description Optional. Unique identifier of the function call. If populated, the client to execute the `function_call` and return the response with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Optional. The function parameters and values in JSON object format.
-   * @type object | undefined
-   */
-  args?: {
-    [key: string]: unknown
-  }
-  /**
-   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
-   * @type string | undefined
-   */
-  name?: string
-}
-
-/**
- * @description URI based data.
- * @type object
- */
-export type FileData750A2E5B = {
-  /**
-   * @description Optional. Specifies the name used to refer to this file to the model (e.g. "my_file.pdf"). Used as the file reference identifier when `verbalization_mode` is set to `REFERENCE_ONLY`.
-   * @type string | undefined
-   */
-  displayName?: string
-  /**
-   * @description Required. URI.
-   * @type string | undefined
-   */
-  fileUri?: string
-  /**
-   * @description Optional. The IANA standard MIME type of the source data.
+   * @description The IANA standard MIME type of the source data. Examples: - image/png - image/jpeg If an unsupported MIME type is provided, an error will be returned. For a complete list of supported types, see [Supported file formats](https://aistudio.google.com/docs/file-input-methods#supported-content-types).
    * @type string | undefined
    */
   mimeType?: string
+  /**
+   * @description Raw bytes for media formats.
+   * @type string | undefined
+   */
+  data?: string
+  /**
+   * @description Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{"$ref": "DISPLAY_NAME"}`).
+   * @type string | undefined
+   */
+  displayName?: string
+}
+
+export const documentMetadata51F1Af7AContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  PAGE_IMAGE: 'PAGE_IMAGE',
+  PAGE_TEXT: 'PAGE_TEXT',
+} as const
+
+export type DocumentMetadata51F1Af7AContentLayersEnumKey =
+  (typeof documentMetadata51F1Af7AContentLayersEnum)[keyof typeof documentMetadata51F1Af7AContentLayersEnum]
+
+/**
+ * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+ * @type object
+ */
+export type DocumentMetadata51F1Af7A = {
+  /**
+   * @description Optional. Content layers to return. If empty, defaults to [PAGE_IMAGE] when DocumentMetadata is set. When DocumentMetadata is not set, default document processing is used (for example, page images for PDFs).
+   * @type array | undefined
+   */
+  contentLayers?: DocumentMetadata51F1Af7AContentLayersEnumKey[]
+  /**
+   * @description Optional. 1-indexed inclusive end page.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  endPage?: number
+  /**
+   * @description Optional. 1-indexed inclusive start page.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  startPage?: number
 }
 
 /**
  * @description URI based data for function response.
  * @type object
  */
-export type FunctionResponseFileData6D6D27D4 = {
+export type FunctionResponseFileData04989A69 = {
+  /**
+   * @description Optional. Display name of the file. Used to provide a label or filename to distinguish file data, and to reference the file from `FunctionResponse.response` (for example, via `{"$ref": "DISPLAY_NAME"}`).
+   * @type string | undefined
+   */
+  displayName?: string
   /**
    * @description The IANA standard MIME type of the source data. If an unsupported MIME type is provided, an error will be returned. For a complete list of supported types, see [Multimodal function responses](https://aistudio.google.com/docs/function-calling#multimodal) and [Supported file formats](https://aistudio.google.com/docs/file-input-methods#supported-content-types).
    * @type string | undefined
@@ -4958,69 +11964,79 @@ export type FunctionResponseFileData6D6D27D4 = {
    * @type string | undefined
    */
   fileUri?: string
-  /**
-   * @description Optional. Display name of the file. Used to provide a label or filename to distinguish file data, and to reference the file from `FunctionResponse.response` (for example, via `{"$ref": "DISPLAY_NAME"}`).
-   * @type string | undefined
-   */
-  displayName?: string
 }
 
-export const functionResponsePart4E247C13MediaProcessingEnum = {
+export const functionResponsePart9319A534MediaProcessingEnum = {
   MEDIA_PROCESSING_UNSPECIFIED: 'MEDIA_PROCESSING_UNSPECIFIED',
   STATIC: 'STATIC',
   AGENTIC: 'AGENTIC',
 } as const
 
-export type FunctionResponsePart4E247C13MediaProcessingEnumKey =
-  (typeof functionResponsePart4E247C13MediaProcessingEnum)[keyof typeof functionResponsePart4E247C13MediaProcessingEnum]
+export type FunctionResponsePart9319A534MediaProcessingEnumKey =
+  (typeof functionResponsePart9319A534MediaProcessingEnum)[keyof typeof functionResponsePart9319A534MediaProcessingEnum]
 
 /**
  * @description A datatype containing media that is part of a `FunctionResponse` message. A `FunctionResponsePart` consists of data which has an associated datatype. A `FunctionResponsePart` can only contain one of the accepted types in `FunctionResponsePart.data`. Media can be passed as raw bytes (`inline_data`) or by URI (`file_data`) with an IANA MIME type identifying the type and subtype of the media.
  * @type object
  */
-export type FunctionResponsePart4E247C13 = {
+export type FunctionResponsePart9319A534 = {
   /**
-   * @description URI based data for function response.
+   * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
    * @type object | undefined
    */
-  fileData?: FunctionResponseFileData6D6D27D4
+  videoMetadata?: VideoMetadata304D0472
   /**
    * @description Raw media bytes for function response. Text should not be sent as raw bytes, use the 'FunctionResponse.response' field.
    * @type object | undefined
    */
-  inlineData?: FunctionResponseBlob
+  inlineData?: FunctionResponseBlobEe30Cde2
   /**
    * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
    * @type string | undefined
    */
-  mediaProcessing?: FunctionResponsePart4E247C13MediaProcessingEnumKey
+  mediaProcessing?: FunctionResponsePart9319A534MediaProcessingEnumKey
+  /**
+   * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+   * @type object | undefined
+   */
+  documentMetadata?: DocumentMetadata51F1Af7A
+  /**
+   * @description URI based data for function response.
+   * @type object | undefined
+   */
+  fileData?: FunctionResponseFileData04989A69
+  /**
+   * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+   * @type object | undefined
+   */
+  spreadsheetMetadata?: SpreadsheetMetadata35F4Af29
+  /**
+   * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+   * @type object | undefined
+   */
+  audioMetadata?: AudioMetadata2C8A7E69
+  /**
+   * @description Media resolution for tokenization.
+   * @type object | undefined
+   */
+  mediaResolution?: V1MainMediaResolution
 }
 
-export const functionResponse3C71Bc0ESchedulingEnum = {
+export const functionResponse6403B39FSchedulingEnum = {
   SCHEDULING_UNSPECIFIED: 'SCHEDULING_UNSPECIFIED',
   SILENT: 'SILENT',
   WHEN_IDLE: 'WHEN_IDLE',
   INTERRUPT: 'INTERRUPT',
 } as const
 
-export type FunctionResponse3C71Bc0ESchedulingEnumKey =
-  (typeof functionResponse3C71Bc0ESchedulingEnum)[keyof typeof functionResponse3C71Bc0ESchedulingEnum]
+export type FunctionResponse6403B39FSchedulingEnumKey =
+  (typeof functionResponse6403B39FSchedulingEnum)[keyof typeof functionResponse6403B39FSchedulingEnum]
 
 /**
  * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
  * @type object
  */
-export type FunctionResponse3C71Bc0E = {
-  /**
-   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
-   * @type string | undefined
-   */
-  name?: string
-  /**
-   * @description Optional. Specifies how the response should be scheduled in the conversation. Only applicable to NON_BLOCKING function calls, is ignored otherwise. Defaults to WHEN_IDLE.
-   * @type string | undefined
-   */
-  scheduling?: FunctionResponse3C71Bc0ESchedulingEnumKey
+export type FunctionResponse6403B39F = {
   /**
    * @description Required. The function response in JSON object format. Callers can use any keys of their choice that fit the function's syntax to return the function output, e.g. "output", "result", etc. In particular, if the function call failed to execute, the response can have an "error" key to return error details to the model. Multimedia can be included by using a subobject containing a single "$ref" key whose value is the `inline_data.display_name` or `file_data.display_name` of a `FunctionResponsePart` holding the multimedia. See [Multimodal function responses](https://aistudio.google.com/docs/function-calling#multimodal).
    * @type object | undefined
@@ -5029,15 +12045,25 @@ export type FunctionResponse3C71Bc0E = {
     [key: string]: unknown
   }
   /**
-   * @description Optional. Ordered `Parts` that constitute a function response. Parts may have different IANA MIME types.
-   * @type array | undefined
-   */
-  parts?: FunctionResponsePart4E247C13[]
-  /**
    * @description Optional. Signals that function call continues, and more responses will be returned, turning the function call into a generator. Is only applicable to NON_BLOCKING function calls, is ignored otherwise. If set to false, future responses will not be considered. It is allowed to return empty `response` with `will_continue=False` to signal that the function call is finished. This may still trigger the model generation. To avoid triggering the generation and finish the function call, additionally set `scheduling` to `SILENT`.
    * @type boolean | undefined
    */
   willContinue?: boolean
+  /**
+   * @description Optional. Specifies how the response should be scheduled in the conversation. Only applicable to NON_BLOCKING function calls, is ignored otherwise. Defaults to WHEN_IDLE.
+   * @type string | undefined
+   */
+  scheduling?: FunctionResponse6403B39FSchedulingEnumKey
+  /**
+   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description Optional. Ordered `Parts` that constitute a function response. Parts may have different IANA MIME types.
+   * @type array | undefined
+   */
+  parts?: FunctionResponsePart9319A534[]
   /**
    * @description Optional. The identifier of the function call this response is for. Populated by the client to match the corresponding function call `id`.
    * @type string | undefined
@@ -5045,25 +12071,254 @@ export type FunctionResponse3C71Bc0E = {
   id?: string
 }
 
-export const partFfb4613CMediaProcessingEnum = {
+/**
+ * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
+ * @type object
+ */
+export type FunctionCall987522Be = {
+  /**
+   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description Optional. The function parameters and values in JSON object format.
+   * @type object | undefined
+   */
+  args?: {
+    [key: string]: unknown
+  }
+  /**
+   * @description Optional. Unique identifier of the function call. If populated, the client to execute the `function_call` and return the response with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+}
+
+/**
+ * @description Speech metadata for `text` parts.
+ * @type object
+ */
+export type SpeechMetadata5508C067 = {
+  /**
+   * @description Optional. Optional speaker name for multi-speaker synthesis.
+   * @type string | undefined
+   */
+  speaker?: string
+  /**
+   * @description Optional. Optional style instruction for the speech synthesis.
+   * @type string | undefined
+   */
+  style?: string
+}
+
+export const imageMetadata2Afc0A28ReferenceTypeEnum = {
+  REFERENCE_TYPE_UNSPECIFIED: 'REFERENCE_TYPE_UNSPECIFIED',
+  BASE_IMAGE: 'BASE_IMAGE',
+  MASK: 'MASK',
+} as const
+
+export type ImageMetadata2Afc0A28ReferenceTypeEnumKey =
+  (typeof imageMetadata2Afc0A28ReferenceTypeEnum)[keyof typeof imageMetadata2Afc0A28ReferenceTypeEnum]
+
+/**
+ * @description Metadata describing how the model uses an input image.
+ * @type object
+ */
+export type ImageMetadata2Afc0A28 = {
+  /**
+   * @description Optional. How the model uses this image.
+   * @type string | undefined
+   */
+  referenceType?: ImageMetadata2Afc0A28ReferenceTypeEnumKey
+}
+
+export const toolCall75Eb5Ed0ToolTypeEnum = {
+  TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
+  GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
+  GOOGLE_SEARCH_IMAGE: 'GOOGLE_SEARCH_IMAGE',
+  URL_CONTEXT: 'URL_CONTEXT',
+  GOOGLE_MAPS: 'GOOGLE_MAPS',
+  FILE_SEARCH: 'FILE_SEARCH',
+  MEDIA_PROCESSING: 'MEDIA_PROCESSING',
+} as const
+
+export type ToolCall75Eb5Ed0ToolTypeEnumKey =
+  (typeof toolCall75Eb5Ed0ToolTypeEnum)[keyof typeof toolCall75Eb5Ed0ToolTypeEnum]
+
+/**
+ * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
+ * @type object
+ */
+export type ToolCall75Eb5Ed0 = {
+  /**
+   * @description Required. The type of tool that was called.
+   * @type string | undefined
+   */
+  toolType?: ToolCall75Eb5Ed0ToolTypeEnumKey
+  /**
+   * @description Optional. The tool call arguments. Example: {"arg1" : "value1", "arg2" : "value2" , ...}
+   * @type object | undefined
+   */
+  args?: {
+    [key: string]: unknown
+  }
+  /**
+   * @description Optional. The name of the tool that was called.
+   * @type string | undefined
+   */
+  toolName?: string
+  /**
+   * @description Optional. Unique identifier of the tool call. The server returns the tool response with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+}
+
+export const executableCode5Dcfdbb9LanguageEnum = {
+  LANGUAGE_UNSPECIFIED: 'LANGUAGE_UNSPECIFIED',
+  PYTHON: 'PYTHON',
+} as const
+
+export type ExecutableCode5Dcfdbb9LanguageEnumKey =
+  (typeof executableCode5Dcfdbb9LanguageEnum)[keyof typeof executableCode5Dcfdbb9LanguageEnum]
+
+/**
+ * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
+ * @type object
+ */
+export type ExecutableCode5Dcfdbb9 = {
+  /**
+   * @description Required. The code to be executed.
+   * @type string | undefined
+   */
+  code?: string
+  /**
+   * @description Optional. Unique identifier of the `ExecutableCode` part. The server returns the `CodeExecutionResult` with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+  /**
+   * @description Required. Programming language of the `code`.
+   * @type string | undefined
+   */
+  language?: ExecutableCode5Dcfdbb9LanguageEnumKey
+}
+
+export const partA4Dcba31MediaProcessingEnum = {
   MEDIA_PROCESSING_UNSPECIFIED: 'MEDIA_PROCESSING_UNSPECIFIED',
   STATIC: 'STATIC',
   AGENTIC: 'AGENTIC',
 } as const
 
-export type PartFfb4613CMediaProcessingEnumKey =
-  (typeof partFfb4613CMediaProcessingEnum)[keyof typeof partFfb4613CMediaProcessingEnum]
+export type PartA4Dcba31MediaProcessingEnumKey =
+  (typeof partA4Dcba31MediaProcessingEnum)[keyof typeof partA4Dcba31MediaProcessingEnum]
 
 /**
  * @description A datatype containing media that is part of a multi-part `Content` message. A `Part` consists of data which has an associated datatype. A `Part` can only contain one of the accepted types in `Part.data`. A `Part` must have a fixed IANA MIME type identifying the type and subtype of the media if the `inline_data` field is filled with raw bytes.
  * @type object
  */
-export type PartFfb4613C = {
+export type PartA4Dcba31 = {
+  /**
+   * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+   * @type object | undefined
+   */
+  spreadsheetMetadata?: SpreadsheetMetadata35F4Af29
   /**
    * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
    * @type object | undefined
    */
-  videoMetadata?: VideoMetadataD2A4F115
+  videoMetadata?: VideoMetadata304D0472
+  /**
+   * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
+   * @type object | undefined
+   */
+  functionResponse?: FunctionResponse6403B39F
+  /**
+   * @description Optional. An opaque signature for the thought so it can be reused in subsequent requests.
+   * @type string | undefined
+   */
+  thoughtSignature?: string
+  /**
+   * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+   * @type object | undefined
+   */
+  documentMetadata?: DocumentMetadata51F1Af7A
+  /**
+   * @description Inline text.
+   * @type string | undefined
+   */
+  text?: string
+  /**
+   * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
+   * @type object | undefined
+   */
+  codeExecutionResult?: CodeExecutionResultB0B1Ca9C
+  /**
+   * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
+   * @type object | undefined
+   */
+  toolResponse?: ToolResponse
+  /**
+   * @description Raw media bytes. Text should not be sent as raw bytes, use the 'text' field.
+   * @type object | undefined
+   */
+  inlineData?: Blob
+  /**
+   * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
+   * @type object | undefined
+   */
+  audioTranscription?: AudioTranscriptionA2A5D564
+  /**
+   * @description URI based data.
+   * @type object | undefined
+   */
+  fileData?: FileData
+  /**
+   * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+   * @type string | undefined
+   */
+  mediaProcessing?: PartA4Dcba31MediaProcessingEnumKey
+  /**
+   * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
+   * @type object | undefined
+   */
+  functionCall?: FunctionCall987522Be
+  /**
+   * @description Optional. Indicates if the part is thought from the model.
+   * @type boolean | undefined
+   */
+  thought?: boolean
+  /**
+   * @description Media resolution for tokenization.
+   * @type object | undefined
+   */
+  mediaResolution?: V1MainMediaResolution
+  /**
+   * @description Speech metadata for `text` parts.
+   * @type object | undefined
+   */
+  speechMetadata?: SpeechMetadata5508C067
+  /**
+   * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+   * @type object | undefined
+   */
+  audioMetadata?: AudioMetadata2C8A7E69
+  /**
+   * @description Metadata describing how the model uses an input image.
+   * @type object | undefined
+   */
+  imageMetadata?: ImageMetadata2Afc0A28
+  /**
+   * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
+   * @type object | undefined
+   */
+  toolCall?: ToolCall75Eb5Ed0
+  /**
+   * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
+   * @type object | undefined
+   */
+  executableCode?: ExecutableCode5Dcfdbb9
   /**
    * @description Custom metadata associated with the Part. Agents using genai.Part as content representation may need to keep track of the additional information. For example it can be name of a file/source from which the Part originates or a way to multiplex multiple Part streams.
    * @type object | undefined
@@ -5071,88 +12326,13 @@ export type PartFfb4613C = {
   partMetadata?: {
     [key: string]: unknown
   }
-  /**
-   * @description Speech metadata for `text` parts.
-   * @type object | undefined
-   */
-  speechMetadata?: SpeechMetadata3Af85356
-  /**
-   * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
-   * @type object | undefined
-   */
-  codeExecutionResult?: CodeExecutionResult23Ca22Bb
-  /**
-   * @description Raw media bytes. Text should not be sent as raw bytes, use the 'text' field.
-   * @type object | undefined
-   */
-  inlineData?: Blob
-  /**
-   * @description Inline text.
-   * @type string | undefined
-   */
-  text?: string
-  /**
-   * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
-   * @type object | undefined
-   */
-  executableCode?: ExecutableCode331D0604
-  /**
-   * @description Optional. Indicates if the part is thought from the model.
-   * @type boolean | undefined
-   */
-  thought?: boolean
-  /**
-   * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
-   * @type string | undefined
-   */
-  mediaProcessing?: PartFfb4613CMediaProcessingEnumKey
-  /**
-   * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
-   * @type object | undefined
-   */
-  toolCall?: ToolCall829Be9C7
-  /**
-   * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
-   * @type object | undefined
-   */
-  toolResponse?: ToolResponse9767A0Bc
-  /**
-   * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
-   * @type object | undefined
-   */
-  functionCall?: FunctionCall3A099089
-  /**
-   * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
-   * @type object | undefined
-   */
-  audioTranscription?: AudioTranscription5Cd194A3
-  /**
-   * @description URI based data.
-   * @type object | undefined
-   */
-  fileData?: FileData750A2E5B
-  /**
-   * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
-   * @type object | undefined
-   */
-  functionResponse?: FunctionResponse3C71Bc0E
-  /**
-   * @description Media resolution for tokenization.
-   * @type object | undefined
-   */
-  mediaResolution?: V1MainMediaResolution
-  /**
-   * @description Optional. An opaque signature for the thought so it can be reused in subsequent requests.
-   * @type string | undefined
-   */
-  thoughtSignature?: string
 }
 
 /**
  * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
  * @type object
  */
-export type Content6E2Efbfe = {
+export type ContentEfadecef = {
   /**
    * @description Optional. The producer of the content. Must be either 'user' or 'model'. Useful to set for multi-turn conversations, otherwise can be left blank or unset.
    * @type string | undefined
@@ -5162,7 +12342,7 @@ export type Content6E2Efbfe = {
    * @description Ordered `Parts` that constitute a single message. Parts may have different MIME types.
    * @type array | undefined
    */
-  parts?: PartFfb4613C[]
+  parts?: PartA4Dcba31[]
 }
 
 export const modalityTokenCountC6Aa6738ModalityEnum = {
@@ -5216,57 +12396,109 @@ export type EmbeddingUsageMetadata6B789706 = {
 }
 
 /**
+ * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+ * @type object
+ */
+export type AudioMetadata8A4882D7 = {
+  /**
+   * @description Optional. The start offset of the audio, relative to the start of the audio stream.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
+  /**
+   * @description Optional. The end offset of the audio, relative to the start of the audio stream.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  endOffset?: string
+}
+
+/**
+ * @description Information about a single recognized word.
+ * @type object
+ */
+export type WordInfoA61E93E8 = {
+  /**
+   * @description Required. Transcript of the word.
+   * @type string | undefined
+   */
+  word?: string
+  /**
+   * @description Optional. Start offset in time of the word relative to the start of the audio.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
+  /**
+   * @description Optional. End offset in time of the word relative to the start of the audio.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  endOffset?: string
+}
+
+/**
  * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
  * @type object
  */
-export type AudioTranscription4D322D71 = {
+export type AudioTranscription864Bbd5E = {
   /**
    * @description Optional. A label identifying the speaker of this audio segment (e.g. "spk_1", "spk_2"). Present when diarization is set.
    * @type string | undefined
    */
   speakerLabel?: string
   /**
-   * @description Optional. Detailed word-level transcriptions and timing details. Present when word_timestamp is set.
-   * @type array | undefined
-   */
-  words?: WordInfo[]
-  /**
    * @description Required. The transcription text of this audio segment.
    * @type string | undefined
    */
   text?: string
+  /**
+   * @description Optional. Represents the [IETF BCP-47](https://en.wikipedia.org/wiki/IETF_language_tag) language code of the detected language for this audio segment (e.g. "en", "es"). Populated automatically in `VERBATIM` transcription mode.
+   * @type string | undefined
+   */
+  languageCode?: string
+  /**
+   * @description Optional. Detailed word-level transcriptions and timing details. Present when word_timestamp is set.
+   * @type array | undefined
+   */
+  words?: WordInfoA61E93E8[]
 }
 
-export const codeExecutionResultA33D7839OutcomeEnum = {
+export const codeExecutionResultFce291E6OutcomeEnum = {
   OUTCOME_UNSPECIFIED: 'OUTCOME_UNSPECIFIED',
   OUTCOME_OK: 'OUTCOME_OK',
   OUTCOME_FAILED: 'OUTCOME_FAILED',
   OUTCOME_DEADLINE_EXCEEDED: 'OUTCOME_DEADLINE_EXCEEDED',
 } as const
 
-export type CodeExecutionResultA33D7839OutcomeEnumKey =
-  (typeof codeExecutionResultA33D7839OutcomeEnum)[keyof typeof codeExecutionResultA33D7839OutcomeEnum]
+export type CodeExecutionResultFce291E6OutcomeEnumKey =
+  (typeof codeExecutionResultFce291E6OutcomeEnum)[keyof typeof codeExecutionResultFce291E6OutcomeEnum]
 
 /**
  * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
  * @type object
  */
-export type CodeExecutionResultA33D7839 = {
-  /**
-   * @description Optional. Contains stdout when code execution is successful, stderr or other description otherwise.
-   * @type string | undefined
-   */
-  output?: string
+export type CodeExecutionResultFce291E6 = {
   /**
    * @description Required. Outcome of the code execution.
    * @type string | undefined
    */
-  outcome?: CodeExecutionResultA33D7839OutcomeEnumKey
+  outcome?: CodeExecutionResultFce291E6OutcomeEnumKey
   /**
    * @description Optional. The identifier of the `ExecutableCode` part this result is for. Only populated if the corresponding `ExecutableCode` has an id.
    * @type string | undefined
    */
   id?: string
+  /**
+   * @description Optional. Contains stdout when code execution is successful, stderr or other description otherwise.
+   * @type string | undefined
+   */
+  output?: string
 }
 
 export const conditionOperationEnum = {
@@ -5290,6 +12522,11 @@ export type ConditionOperationEnumKey =
  */
 export type Condition = {
   /**
+   * @description Required. Operator applied to the given key-value pair to trigger the condition.
+   * @type string | undefined
+   */
+  operation?: ConditionOperationEnumKey
+  /**
    * @description The numeric value to filter the metadata on.
    *
    * Format: `float`
@@ -5301,18 +12538,57 @@ export type Condition = {
    * @type string | undefined
    */
   stringValue?: string
+}
+
+export const spreadsheetMetadata9C837E17ContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  DATA: 'DATA',
+  FORMULAS: 'FORMULAS',
+  VISUAL: 'VISUAL',
+} as const
+
+export type SpreadsheetMetadata9C837E17ContentLayersEnumKey =
+  (typeof spreadsheetMetadata9C837E17ContentLayersEnum)[keyof typeof spreadsheetMetadata9C837E17ContentLayersEnum]
+
+/**
+ * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+ * @type object
+ */
+export type SpreadsheetMetadata9C837E17 = {
   /**
-   * @description Required. Operator applied to the given key-value pair to trigger the condition.
+   * @description Optional. The range of cells to extract, in A1 notation (e.g. "A1:D10"). If not set, the full occupied area of the sheet is used.
    * @type string | undefined
    */
-  operation?: ConditionOperationEnumKey
+  visibleCells?: string
+  /**
+   * @description Optional. Content layers to return. If empty, defaults to [DATA, FORMULAS] when SpreadsheetMetadata is set.
+   * @type array | undefined
+   */
+  contentLayers?: SpreadsheetMetadata9C837E17ContentLayersEnumKey[]
+  /**
+   * @description Optional. The 1-indexed index of the sheet to extract, in workbook order. If not set, all sheets are extracted.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  sheetIndex?: number
 }
+
+export const videoMetadataD4C4686CContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  FRAMES: 'FRAMES',
+  AUDIO: 'AUDIO',
+  TRANSCRIPT: 'TRANSCRIPT',
+} as const
+
+export type VideoMetadataD4C4686CContentLayersEnumKey =
+  (typeof videoMetadataD4C4686CContentLayersEnum)[keyof typeof videoMetadataD4C4686CContentLayersEnum]
 
 /**
  * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
  * @type object
  */
-export type VideoMetadata13A7B003 = {
+export type VideoMetadataD4C4686C = {
   /**
    * @description Optional. The end offset of the video.
    *
@@ -5321,12 +12597,10 @@ export type VideoMetadata13A7B003 = {
    */
   endOffset?: string
   /**
-   * @description Optional. The start offset of the video.
-   *
-   * Format: `google-duration`
-   * @type string | undefined
+   * @description Optional. Content layers to return. If empty, defaults to [FRAMES, AUDIO].
+   * @type array | undefined
    */
-  startOffset?: string
+  contentLayers?: VideoMetadataD4C4686CContentLayersEnumKey[]
   /**
    * @description Optional. The frame rate of the video sent to the model. If not specified, the default value will be 1.0. The fps range is (0.0, 24.0].
    *
@@ -5334,185 +12608,82 @@ export type VideoMetadata13A7B003 = {
    * @type number | undefined
    */
   fps?: number
+  /**
+   * @description Optional. The start offset of the video.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
 }
 
 /**
- * @description Speech metadata for `text` parts.
+ * @description Raw media bytes for function response. Text should not be sent as raw bytes, use the 'FunctionResponse.response' field.
  * @type object
  */
-export type SpeechMetadata326C493C = {
+export type FunctionResponseBlob5Bfa877C = {
   /**
-   * @description Optional. Optional style instruction for the speech synthesis.
-   * @type string | undefined
-   */
-  style?: string
-  /**
-   * @description Optional. Optional speaker name for multi-speaker synthesis.
-   * @type string | undefined
-   */
-  speaker?: string
-}
-
-export const executableCode51Fe8B2ALanguageEnum = {
-  LANGUAGE_UNSPECIFIED: 'LANGUAGE_UNSPECIFIED',
-  PYTHON: 'PYTHON',
-} as const
-
-export type ExecutableCode51Fe8B2ALanguageEnumKey =
-  (typeof executableCode51Fe8B2ALanguageEnum)[keyof typeof executableCode51Fe8B2ALanguageEnum]
-
-/**
- * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
- * @type object
- */
-export type ExecutableCode51Fe8B2A = {
-  /**
-   * @description Required. Programming language of the `code`.
-   * @type string | undefined
-   */
-  language?: ExecutableCode51Fe8B2ALanguageEnumKey
-  /**
-   * @description Required. The code to be executed.
-   * @type string | undefined
-   */
-  code?: string
-  /**
-   * @description Optional. Unique identifier of the `ExecutableCode` part. The server returns the `CodeExecutionResult` with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-}
-
-export const toolCall4Aadbc35ToolTypeEnum = {
-  TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
-  GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
-  GOOGLE_SEARCH_IMAGE: 'GOOGLE_SEARCH_IMAGE',
-  URL_CONTEXT: 'URL_CONTEXT',
-  GOOGLE_MAPS: 'GOOGLE_MAPS',
-  FILE_SEARCH: 'FILE_SEARCH',
-  MEDIA_PROCESSING: 'MEDIA_PROCESSING',
-} as const
-
-export type ToolCall4Aadbc35ToolTypeEnumKey =
-  (typeof toolCall4Aadbc35ToolTypeEnum)[keyof typeof toolCall4Aadbc35ToolTypeEnum]
-
-/**
- * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
- * @type object
- */
-export type ToolCall4Aadbc35 = {
-  /**
-   * @description Optional. The tool call arguments. Example: {"arg1" : "value1", "arg2" : "value2" , ...}
-   * @type object | undefined
-   */
-  args?: {
-    [key: string]: unknown
-  }
-  /**
-   * @description Optional. Unique identifier of the tool call. The server returns the tool response with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Optional. The name of the tool that was called.
-   * @type string | undefined
-   */
-  toolName?: string
-  /**
-   * @description Required. The type of tool that was called.
-   * @type string | undefined
-   */
-  toolType?: ToolCall4Aadbc35ToolTypeEnumKey
-}
-
-export const toolResponseD0157Ed2ToolTypeEnum = {
-  TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
-  GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
-  GOOGLE_SEARCH_IMAGE: 'GOOGLE_SEARCH_IMAGE',
-  URL_CONTEXT: 'URL_CONTEXT',
-  GOOGLE_MAPS: 'GOOGLE_MAPS',
-  FILE_SEARCH: 'FILE_SEARCH',
-  MEDIA_PROCESSING: 'MEDIA_PROCESSING',
-} as const
-
-export type ToolResponseD0157Ed2ToolTypeEnumKey =
-  (typeof toolResponseD0157Ed2ToolTypeEnum)[keyof typeof toolResponseD0157Ed2ToolTypeEnum]
-
-/**
- * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
- * @type object
- */
-export type ToolResponseD0157Ed2 = {
-  /**
-   * @description Optional. The identifier of the tool call this response is for.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Required. The type of tool that was called, matching the `tool_type` in the corresponding `ToolCall`.
-   * @type string | undefined
-   */
-  toolType?: ToolResponseD0157Ed2ToolTypeEnumKey
-  /**
-   * @description Optional. The tool response.
-   * @type object | undefined
-   */
-  response?: {
-    [key: string]: unknown
-  }
-}
-
-/**
- * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
- * @type object
- */
-export type FunctionCall73Af82B7 = {
-  /**
-   * @description Optional. Unique identifier of the function call. If populated, the client to execute the `function_call` and return the response with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Optional. The function parameters and values in JSON object format.
-   * @type object | undefined
-   */
-  args?: {
-    [key: string]: unknown
-  }
-  /**
-   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
-   * @type string | undefined
-   */
-  name?: string
-}
-
-/**
- * @description URI based data.
- * @type object
- */
-export type FileData7Bf0E799 = {
-  /**
-   * @description Optional. Specifies the name used to refer to this file to the model (e.g. "my_file.pdf"). Used as the file reference identifier when `verbalization_mode` is set to `REFERENCE_ONLY`.
-   * @type string | undefined
-   */
-  displayName?: string
-  /**
-   * @description Required. URI.
-   * @type string | undefined
-   */
-  fileUri?: string
-  /**
-   * @description Optional. The IANA standard MIME type of the source data.
+   * @description The IANA standard MIME type of the source data. Examples: - image/png - image/jpeg If an unsupported MIME type is provided, an error will be returned. For a complete list of supported types, see [Supported file formats](https://aistudio.google.com/docs/file-input-methods#supported-content-types).
    * @type string | undefined
    */
   mimeType?: string
+  /**
+   * @description Raw bytes for media formats.
+   * @type string | undefined
+   */
+  data?: string
+  /**
+   * @description Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{"$ref": "DISPLAY_NAME"}`).
+   * @type string | undefined
+   */
+  displayName?: string
+}
+
+export const documentMetadata3E4F5064ContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  PAGE_IMAGE: 'PAGE_IMAGE',
+  PAGE_TEXT: 'PAGE_TEXT',
+} as const
+
+export type DocumentMetadata3E4F5064ContentLayersEnumKey =
+  (typeof documentMetadata3E4F5064ContentLayersEnum)[keyof typeof documentMetadata3E4F5064ContentLayersEnum]
+
+/**
+ * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+ * @type object
+ */
+export type DocumentMetadata3E4F5064 = {
+  /**
+   * @description Optional. Content layers to return. If empty, defaults to [PAGE_IMAGE] when DocumentMetadata is set. When DocumentMetadata is not set, default document processing is used (for example, page images for PDFs).
+   * @type array | undefined
+   */
+  contentLayers?: DocumentMetadata3E4F5064ContentLayersEnumKey[]
+  /**
+   * @description Optional. 1-indexed inclusive end page.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  endPage?: number
+  /**
+   * @description Optional. 1-indexed inclusive start page.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  startPage?: number
 }
 
 /**
  * @description URI based data for function response.
  * @type object
  */
-export type FunctionResponseFileData1A3Cc75A = {
+export type FunctionResponseFileData5Ec95Ed7 = {
+  /**
+   * @description Optional. Display name of the file. Used to provide a label or filename to distinguish file data, and to reference the file from `FunctionResponse.response` (for example, via `{"$ref": "DISPLAY_NAME"}`).
+   * @type string | undefined
+   */
+  displayName?: string
   /**
    * @description The IANA standard MIME type of the source data. If an unsupported MIME type is provided, an error will be returned. For a complete list of supported types, see [Multimodal function responses](https://aistudio.google.com/docs/function-calling#multimodal) and [Supported file formats](https://aistudio.google.com/docs/file-input-methods#supported-content-types).
    * @type string | undefined
@@ -5523,69 +12694,79 @@ export type FunctionResponseFileData1A3Cc75A = {
    * @type string | undefined
    */
   fileUri?: string
-  /**
-   * @description Optional. Display name of the file. Used to provide a label or filename to distinguish file data, and to reference the file from `FunctionResponse.response` (for example, via `{"$ref": "DISPLAY_NAME"}`).
-   * @type string | undefined
-   */
-  displayName?: string
 }
 
-export const functionResponsePart2010C541MediaProcessingEnum = {
+export const functionResponsePartDb6E30CeMediaProcessingEnum = {
   MEDIA_PROCESSING_UNSPECIFIED: 'MEDIA_PROCESSING_UNSPECIFIED',
   STATIC: 'STATIC',
   AGENTIC: 'AGENTIC',
 } as const
 
-export type FunctionResponsePart2010C541MediaProcessingEnumKey =
-  (typeof functionResponsePart2010C541MediaProcessingEnum)[keyof typeof functionResponsePart2010C541MediaProcessingEnum]
+export type FunctionResponsePartDb6E30CeMediaProcessingEnumKey =
+  (typeof functionResponsePartDb6E30CeMediaProcessingEnum)[keyof typeof functionResponsePartDb6E30CeMediaProcessingEnum]
 
 /**
  * @description A datatype containing media that is part of a `FunctionResponse` message. A `FunctionResponsePart` consists of data which has an associated datatype. A `FunctionResponsePart` can only contain one of the accepted types in `FunctionResponsePart.data`. Media can be passed as raw bytes (`inline_data`) or by URI (`file_data`) with an IANA MIME type identifying the type and subtype of the media.
  * @type object
  */
-export type FunctionResponsePart2010C541 = {
+export type FunctionResponsePartDb6E30Ce = {
   /**
-   * @description URI based data for function response.
+   * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
    * @type object | undefined
    */
-  fileData?: FunctionResponseFileData1A3Cc75A
+  videoMetadata?: VideoMetadataD4C4686C
   /**
    * @description Raw media bytes for function response. Text should not be sent as raw bytes, use the 'FunctionResponse.response' field.
    * @type object | undefined
    */
-  inlineData?: FunctionResponseBlob
+  inlineData?: FunctionResponseBlob5Bfa877C
   /**
    * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
    * @type string | undefined
    */
-  mediaProcessing?: FunctionResponsePart2010C541MediaProcessingEnumKey
+  mediaProcessing?: FunctionResponsePartDb6E30CeMediaProcessingEnumKey
+  /**
+   * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+   * @type object | undefined
+   */
+  documentMetadata?: DocumentMetadata3E4F5064
+  /**
+   * @description URI based data for function response.
+   * @type object | undefined
+   */
+  fileData?: FunctionResponseFileData5Ec95Ed7
+  /**
+   * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+   * @type object | undefined
+   */
+  spreadsheetMetadata?: SpreadsheetMetadata9C837E17
+  /**
+   * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+   * @type object | undefined
+   */
+  audioMetadata?: AudioMetadata8A4882D7
+  /**
+   * @description Media resolution for tokenization.
+   * @type object | undefined
+   */
+  mediaResolution?: V1MainMediaResolution
 }
 
-export const functionResponse878C4C24SchedulingEnum = {
+export const functionResponse026B9Fb5SchedulingEnum = {
   SCHEDULING_UNSPECIFIED: 'SCHEDULING_UNSPECIFIED',
   SILENT: 'SILENT',
   WHEN_IDLE: 'WHEN_IDLE',
   INTERRUPT: 'INTERRUPT',
 } as const
 
-export type FunctionResponse878C4C24SchedulingEnumKey =
-  (typeof functionResponse878C4C24SchedulingEnum)[keyof typeof functionResponse878C4C24SchedulingEnum]
+export type FunctionResponse026B9Fb5SchedulingEnumKey =
+  (typeof functionResponse026B9Fb5SchedulingEnum)[keyof typeof functionResponse026B9Fb5SchedulingEnum]
 
 /**
  * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
  * @type object
  */
-export type FunctionResponse878C4C24 = {
-  /**
-   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
-   * @type string | undefined
-   */
-  name?: string
-  /**
-   * @description Optional. Specifies how the response should be scheduled in the conversation. Only applicable to NON_BLOCKING function calls, is ignored otherwise. Defaults to WHEN_IDLE.
-   * @type string | undefined
-   */
-  scheduling?: FunctionResponse878C4C24SchedulingEnumKey
+export type FunctionResponse026B9Fb5 = {
   /**
    * @description Required. The function response in JSON object format. Callers can use any keys of their choice that fit the function's syntax to return the function output, e.g. "output", "result", etc. In particular, if the function call failed to execute, the response can have an "error" key to return error details to the model. Multimedia can be included by using a subobject containing a single "$ref" key whose value is the `inline_data.display_name` or `file_data.display_name` of a `FunctionResponsePart` holding the multimedia. See [Multimodal function responses](https://aistudio.google.com/docs/function-calling#multimodal).
    * @type object | undefined
@@ -5594,15 +12775,25 @@ export type FunctionResponse878C4C24 = {
     [key: string]: unknown
   }
   /**
-   * @description Optional. Ordered `Parts` that constitute a function response. Parts may have different IANA MIME types.
-   * @type array | undefined
-   */
-  parts?: FunctionResponsePart2010C541[]
-  /**
    * @description Optional. Signals that function call continues, and more responses will be returned, turning the function call into a generator. Is only applicable to NON_BLOCKING function calls, is ignored otherwise. If set to false, future responses will not be considered. It is allowed to return empty `response` with `will_continue=False` to signal that the function call is finished. This may still trigger the model generation. To avoid triggering the generation and finish the function call, additionally set `scheduling` to `SILENT`.
    * @type boolean | undefined
    */
   willContinue?: boolean
+  /**
+   * @description Optional. Specifies how the response should be scheduled in the conversation. Only applicable to NON_BLOCKING function calls, is ignored otherwise. Defaults to WHEN_IDLE.
+   * @type string | undefined
+   */
+  scheduling?: FunctionResponse026B9Fb5SchedulingEnumKey
+  /**
+   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description Optional. Ordered `Parts` that constitute a function response. Parts may have different IANA MIME types.
+   * @type array | undefined
+   */
+  parts?: FunctionResponsePartDb6E30Ce[]
   /**
    * @description Optional. The identifier of the function call this response is for. Populated by the client to match the corresponding function call `id`.
    * @type string | undefined
@@ -5610,25 +12801,254 @@ export type FunctionResponse878C4C24 = {
   id?: string
 }
 
-export const part49432752MediaProcessingEnum = {
+/**
+ * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
+ * @type object
+ */
+export type FunctionCall1Cc182A8 = {
+  /**
+   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description Optional. The function parameters and values in JSON object format.
+   * @type object | undefined
+   */
+  args?: {
+    [key: string]: unknown
+  }
+  /**
+   * @description Optional. Unique identifier of the function call. If populated, the client to execute the `function_call` and return the response with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+}
+
+/**
+ * @description Speech metadata for `text` parts.
+ * @type object
+ */
+export type SpeechMetadata8F798C8D = {
+  /**
+   * @description Optional. Optional speaker name for multi-speaker synthesis.
+   * @type string | undefined
+   */
+  speaker?: string
+  /**
+   * @description Optional. Optional style instruction for the speech synthesis.
+   * @type string | undefined
+   */
+  style?: string
+}
+
+export const imageMetadata85600B02ReferenceTypeEnum = {
+  REFERENCE_TYPE_UNSPECIFIED: 'REFERENCE_TYPE_UNSPECIFIED',
+  BASE_IMAGE: 'BASE_IMAGE',
+  MASK: 'MASK',
+} as const
+
+export type ImageMetadata85600B02ReferenceTypeEnumKey =
+  (typeof imageMetadata85600B02ReferenceTypeEnum)[keyof typeof imageMetadata85600B02ReferenceTypeEnum]
+
+/**
+ * @description Metadata describing how the model uses an input image.
+ * @type object
+ */
+export type ImageMetadata85600B02 = {
+  /**
+   * @description Optional. How the model uses this image.
+   * @type string | undefined
+   */
+  referenceType?: ImageMetadata85600B02ReferenceTypeEnumKey
+}
+
+export const toolCallBbc54CbaToolTypeEnum = {
+  TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
+  GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
+  GOOGLE_SEARCH_IMAGE: 'GOOGLE_SEARCH_IMAGE',
+  URL_CONTEXT: 'URL_CONTEXT',
+  GOOGLE_MAPS: 'GOOGLE_MAPS',
+  FILE_SEARCH: 'FILE_SEARCH',
+  MEDIA_PROCESSING: 'MEDIA_PROCESSING',
+} as const
+
+export type ToolCallBbc54CbaToolTypeEnumKey =
+  (typeof toolCallBbc54CbaToolTypeEnum)[keyof typeof toolCallBbc54CbaToolTypeEnum]
+
+/**
+ * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
+ * @type object
+ */
+export type ToolCallBbc54Cba = {
+  /**
+   * @description Required. The type of tool that was called.
+   * @type string | undefined
+   */
+  toolType?: ToolCallBbc54CbaToolTypeEnumKey
+  /**
+   * @description Optional. The tool call arguments. Example: {"arg1" : "value1", "arg2" : "value2" , ...}
+   * @type object | undefined
+   */
+  args?: {
+    [key: string]: unknown
+  }
+  /**
+   * @description Optional. The name of the tool that was called.
+   * @type string | undefined
+   */
+  toolName?: string
+  /**
+   * @description Optional. Unique identifier of the tool call. The server returns the tool response with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+}
+
+export const executableCodeA56B55C7LanguageEnum = {
+  LANGUAGE_UNSPECIFIED: 'LANGUAGE_UNSPECIFIED',
+  PYTHON: 'PYTHON',
+} as const
+
+export type ExecutableCodeA56B55C7LanguageEnumKey =
+  (typeof executableCodeA56B55C7LanguageEnum)[keyof typeof executableCodeA56B55C7LanguageEnum]
+
+/**
+ * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
+ * @type object
+ */
+export type ExecutableCodeA56B55C7 = {
+  /**
+   * @description Required. The code to be executed.
+   * @type string | undefined
+   */
+  code?: string
+  /**
+   * @description Optional. Unique identifier of the `ExecutableCode` part. The server returns the `CodeExecutionResult` with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+  /**
+   * @description Required. Programming language of the `code`.
+   * @type string | undefined
+   */
+  language?: ExecutableCodeA56B55C7LanguageEnumKey
+}
+
+export const part2E0Bd44FMediaProcessingEnum = {
   MEDIA_PROCESSING_UNSPECIFIED: 'MEDIA_PROCESSING_UNSPECIFIED',
   STATIC: 'STATIC',
   AGENTIC: 'AGENTIC',
 } as const
 
-export type Part49432752MediaProcessingEnumKey =
-  (typeof part49432752MediaProcessingEnum)[keyof typeof part49432752MediaProcessingEnum]
+export type Part2E0Bd44FMediaProcessingEnumKey =
+  (typeof part2E0Bd44FMediaProcessingEnum)[keyof typeof part2E0Bd44FMediaProcessingEnum]
 
 /**
  * @description A datatype containing media that is part of a multi-part `Content` message. A `Part` consists of data which has an associated datatype. A `Part` can only contain one of the accepted types in `Part.data`. A `Part` must have a fixed IANA MIME type identifying the type and subtype of the media if the `inline_data` field is filled with raw bytes.
  * @type object
  */
-export type Part49432752 = {
+export type Part2E0Bd44F = {
+  /**
+   * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+   * @type object | undefined
+   */
+  spreadsheetMetadata?: SpreadsheetMetadata9C837E17
   /**
    * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
    * @type object | undefined
    */
-  videoMetadata?: VideoMetadata13A7B003
+  videoMetadata?: VideoMetadataD4C4686C
+  /**
+   * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
+   * @type object | undefined
+   */
+  functionResponse?: FunctionResponse026B9Fb5
+  /**
+   * @description Optional. An opaque signature for the thought so it can be reused in subsequent requests.
+   * @type string | undefined
+   */
+  thoughtSignature?: string
+  /**
+   * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+   * @type object | undefined
+   */
+  documentMetadata?: DocumentMetadata3E4F5064
+  /**
+   * @description Inline text.
+   * @type string | undefined
+   */
+  text?: string
+  /**
+   * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
+   * @type object | undefined
+   */
+  codeExecutionResult?: CodeExecutionResultFce291E6
+  /**
+   * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
+   * @type object | undefined
+   */
+  toolResponse?: ToolResponse
+  /**
+   * @description Raw media bytes. Text should not be sent as raw bytes, use the 'text' field.
+   * @type object | undefined
+   */
+  inlineData?: Blob
+  /**
+   * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
+   * @type object | undefined
+   */
+  audioTranscription?: AudioTranscription864Bbd5E
+  /**
+   * @description URI based data.
+   * @type object | undefined
+   */
+  fileData?: FileData
+  /**
+   * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+   * @type string | undefined
+   */
+  mediaProcessing?: Part2E0Bd44FMediaProcessingEnumKey
+  /**
+   * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
+   * @type object | undefined
+   */
+  functionCall?: FunctionCall1Cc182A8
+  /**
+   * @description Optional. Indicates if the part is thought from the model.
+   * @type boolean | undefined
+   */
+  thought?: boolean
+  /**
+   * @description Media resolution for tokenization.
+   * @type object | undefined
+   */
+  mediaResolution?: V1MainMediaResolution
+  /**
+   * @description Speech metadata for `text` parts.
+   * @type object | undefined
+   */
+  speechMetadata?: SpeechMetadata8F798C8D
+  /**
+   * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+   * @type object | undefined
+   */
+  audioMetadata?: AudioMetadata8A4882D7
+  /**
+   * @description Metadata describing how the model uses an input image.
+   * @type object | undefined
+   */
+  imageMetadata?: ImageMetadata85600B02
+  /**
+   * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
+   * @type object | undefined
+   */
+  toolCall?: ToolCallBbc54Cba
+  /**
+   * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
+   * @type object | undefined
+   */
+  executableCode?: ExecutableCodeA56B55C7
   /**
    * @description Custom metadata associated with the Part. Agents using genai.Part as content representation may need to keep track of the additional information. For example it can be name of a file/source from which the Part originates or a way to multiplex multiple Part streams.
    * @type object | undefined
@@ -5636,88 +13056,13 @@ export type Part49432752 = {
   partMetadata?: {
     [key: string]: unknown
   }
-  /**
-   * @description Speech metadata for `text` parts.
-   * @type object | undefined
-   */
-  speechMetadata?: SpeechMetadata326C493C
-  /**
-   * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
-   * @type object | undefined
-   */
-  codeExecutionResult?: CodeExecutionResultA33D7839
-  /**
-   * @description Raw media bytes. Text should not be sent as raw bytes, use the 'text' field.
-   * @type object | undefined
-   */
-  inlineData?: Blob
-  /**
-   * @description Inline text.
-   * @type string | undefined
-   */
-  text?: string
-  /**
-   * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
-   * @type object | undefined
-   */
-  executableCode?: ExecutableCode51Fe8B2A
-  /**
-   * @description Optional. Indicates if the part is thought from the model.
-   * @type boolean | undefined
-   */
-  thought?: boolean
-  /**
-   * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
-   * @type string | undefined
-   */
-  mediaProcessing?: Part49432752MediaProcessingEnumKey
-  /**
-   * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
-   * @type object | undefined
-   */
-  toolCall?: ToolCall4Aadbc35
-  /**
-   * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
-   * @type object | undefined
-   */
-  toolResponse?: ToolResponseD0157Ed2
-  /**
-   * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
-   * @type object | undefined
-   */
-  functionCall?: FunctionCall73Af82B7
-  /**
-   * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
-   * @type object | undefined
-   */
-  audioTranscription?: AudioTranscription4D322D71
-  /**
-   * @description URI based data.
-   * @type object | undefined
-   */
-  fileData?: FileData7Bf0E799
-  /**
-   * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
-   * @type object | undefined
-   */
-  functionResponse?: FunctionResponse878C4C24
-  /**
-   * @description Media resolution for tokenization.
-   * @type object | undefined
-   */
-  mediaResolution?: V1MainMediaResolution
-  /**
-   * @description Optional. An opaque signature for the thought so it can be reused in subsequent requests.
-   * @type string | undefined
-   */
-  thoughtSignature?: string
 }
 
 /**
  * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
  * @type object
  */
-export type ContentDd551534 = {
+export type Content69B2D6A5 = {
   /**
    * @description Optional. The producer of the content. Must be either 'user' or 'model'. Useful to set for multi-turn conversations, otherwise can be left blank or unset.
    * @type string | undefined
@@ -5727,7 +13072,7 @@ export type ContentDd551534 = {
    * @description Ordered `Parts` that constitute a single message. Parts may have different MIME types.
    * @type array | undefined
    */
-  parts?: Part49432752[]
+  parts?: Part2E0Bd44F[]
 }
 
 /**
@@ -5739,7 +13084,7 @@ export type GroundingPassage = {
    * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
    * @type object | undefined
    */
-  content?: ContentDd551534
+  content?: Content69B2D6A5
   /**
    * @description Identifier for the passage for attributing this passage in grounded answers.
    * @type string | undefined
@@ -5776,7 +13121,19 @@ export type MetadataFilter = {
   conditions?: Condition[]
 }
 
-export const safetySetting695F0817CategoryEnum = {
+export const safetySetting7Dcbd5C8ThresholdEnum = {
+  HARM_BLOCK_THRESHOLD_UNSPECIFIED: 'HARM_BLOCK_THRESHOLD_UNSPECIFIED',
+  BLOCK_LOW_AND_ABOVE: 'BLOCK_LOW_AND_ABOVE',
+  BLOCK_MEDIUM_AND_ABOVE: 'BLOCK_MEDIUM_AND_ABOVE',
+  BLOCK_ONLY_HIGH: 'BLOCK_ONLY_HIGH',
+  BLOCK_NONE: 'BLOCK_NONE',
+  OFF: 'OFF',
+} as const
+
+export type SafetySetting7Dcbd5C8ThresholdEnumKey =
+  (typeof safetySetting7Dcbd5C8ThresholdEnum)[keyof typeof safetySetting7Dcbd5C8ThresholdEnum]
+
+export const safetySetting7Dcbd5C8CategoryEnum = {
   HARM_CATEGORY_UNSPECIFIED: 'HARM_CATEGORY_UNSPECIFIED',
   HARM_CATEGORY_DEROGATORY: 'HARM_CATEGORY_DEROGATORY',
   HARM_CATEGORY_TOXICITY: 'HARM_CATEGORY_TOXICITY',
@@ -5792,36 +13149,24 @@ export const safetySetting695F0817CategoryEnum = {
   HARM_CATEGORY_JAILBREAK: 'HARM_CATEGORY_JAILBREAK',
 } as const
 
-export type SafetySetting695F0817CategoryEnumKey =
-  (typeof safetySetting695F0817CategoryEnum)[keyof typeof safetySetting695F0817CategoryEnum]
-
-export const safetySetting695F0817ThresholdEnum = {
-  HARM_BLOCK_THRESHOLD_UNSPECIFIED: 'HARM_BLOCK_THRESHOLD_UNSPECIFIED',
-  BLOCK_LOW_AND_ABOVE: 'BLOCK_LOW_AND_ABOVE',
-  BLOCK_MEDIUM_AND_ABOVE: 'BLOCK_MEDIUM_AND_ABOVE',
-  BLOCK_ONLY_HIGH: 'BLOCK_ONLY_HIGH',
-  BLOCK_NONE: 'BLOCK_NONE',
-  OFF: 'OFF',
-} as const
-
-export type SafetySetting695F0817ThresholdEnumKey =
-  (typeof safetySetting695F0817ThresholdEnum)[keyof typeof safetySetting695F0817ThresholdEnum]
+export type SafetySetting7Dcbd5C8CategoryEnumKey =
+  (typeof safetySetting7Dcbd5C8CategoryEnum)[keyof typeof safetySetting7Dcbd5C8CategoryEnum]
 
 /**
  * @description Safety setting, affecting the safety-blocking behavior. Passing a safety setting for a category changes the allowed probability that content is blocked.
  * @type object
  */
-export type SafetySetting695F0817 = {
-  /**
-   * @description Required. The category for this setting.
-   * @type string | undefined
-   */
-  category?: SafetySetting695F0817CategoryEnumKey
+export type SafetySetting7Dcbd5C8 = {
   /**
    * @description Required. Controls the probability threshold at which harm is blocked.
    * @type string | undefined
    */
-  threshold?: SafetySetting695F0817ThresholdEnumKey
+  threshold?: SafetySetting7Dcbd5C8ThresholdEnumKey
+  /**
+   * @description Required. The category for this setting.
+   * @type string | undefined
+   */
+  category?: SafetySetting7Dcbd5C8CategoryEnumKey
 }
 
 /**
@@ -5829,6 +13174,13 @@ export type SafetySetting695F0817 = {
  * @type object
  */
 export type SemanticRetrieverConfig = {
+  /**
+   * @description Optional. Minimum relevance score for retrieved relevant `Chunk`s.
+   *
+   * Format: `float`
+   * @type number | undefined
+   */
+  minimumRelevanceScore?: number
   /**
    * @description Required. Name of the resource for retrieval. Example: `corpora/123` or `corpora/123/documents/abc`.
    * @type string | undefined
@@ -5838,7 +13190,7 @@ export type SemanticRetrieverConfig = {
    * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
    * @type object | undefined
    */
-  query?: ContentDd551534
+  query?: Content69B2D6A5
   /**
    * @description Optional. Filters for selecting `Document`s and/or `Chunk`s from the resource.
    * @type array | undefined
@@ -5851,42 +13203,131 @@ export type SemanticRetrieverConfig = {
    * @type integer | undefined
    */
   maxChunksCount?: number
+}
+
+/**
+ * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+ * @type object
+ */
+export type AudioMetadata73Cec313 = {
   /**
-   * @description Optional. Minimum relevance score for retrieved relevant `Chunk`s.
+   * @description Optional. The start offset of the audio, relative to the start of the audio stream.
    *
-   * Format: `float`
-   * @type number | undefined
+   * Format: `google-duration`
+   * @type string | undefined
    */
-  minimumRelevanceScore?: number
+  startOffset?: string
+  /**
+   * @description Optional. The end offset of the audio, relative to the start of the audio stream.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  endOffset?: string
+}
+
+/**
+ * @description Information about a single recognized word.
+ * @type object
+ */
+export type WordInfoBbc37808 = {
+  /**
+   * @description Required. Transcript of the word.
+   * @type string | undefined
+   */
+  word?: string
+  /**
+   * @description Optional. Start offset in time of the word relative to the start of the audio.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
+  /**
+   * @description Optional. End offset in time of the word relative to the start of the audio.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  endOffset?: string
 }
 
 /**
  * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
  * @type object
  */
-export type AudioTranscriptionE1C349E8 = {
+export type AudioTranscription1D5Bb5Fa = {
   /**
    * @description Optional. A label identifying the speaker of this audio segment (e.g. "spk_1", "spk_2"). Present when diarization is set.
    * @type string | undefined
    */
   speakerLabel?: string
   /**
-   * @description Optional. Detailed word-level transcriptions and timing details. Present when word_timestamp is set.
-   * @type array | undefined
-   */
-  words?: WordInfo[]
-  /**
    * @description Required. The transcription text of this audio segment.
    * @type string | undefined
    */
   text?: string
+  /**
+   * @description Optional. Represents the [IETF BCP-47](https://en.wikipedia.org/wiki/IETF_language_tag) language code of the detected language for this audio segment (e.g. "en", "es"). Populated automatically in `VERBATIM` transcription mode.
+   * @type string | undefined
+   */
+  languageCode?: string
+  /**
+   * @description Optional. Detailed word-level transcriptions and timing details. Present when word_timestamp is set.
+   * @type array | undefined
+   */
+  words?: WordInfoBbc37808[]
 }
+
+export const spreadsheetMetadata07Dcf353ContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  DATA: 'DATA',
+  FORMULAS: 'FORMULAS',
+  VISUAL: 'VISUAL',
+} as const
+
+export type SpreadsheetMetadata07Dcf353ContentLayersEnumKey =
+  (typeof spreadsheetMetadata07Dcf353ContentLayersEnum)[keyof typeof spreadsheetMetadata07Dcf353ContentLayersEnum]
+
+/**
+ * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+ * @type object
+ */
+export type SpreadsheetMetadata07Dcf353 = {
+  /**
+   * @description Optional. The range of cells to extract, in A1 notation (e.g. "A1:D10"). If not set, the full occupied area of the sheet is used.
+   * @type string | undefined
+   */
+  visibleCells?: string
+  /**
+   * @description Optional. Content layers to return. If empty, defaults to [DATA, FORMULAS] when SpreadsheetMetadata is set.
+   * @type array | undefined
+   */
+  contentLayers?: SpreadsheetMetadata07Dcf353ContentLayersEnumKey[]
+  /**
+   * @description Optional. The 1-indexed index of the sheet to extract, in workbook order. If not set, all sheets are extracted.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  sheetIndex?: number
+}
+
+export const videoMetadataAd572904ContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  FRAMES: 'FRAMES',
+  AUDIO: 'AUDIO',
+  TRANSCRIPT: 'TRANSCRIPT',
+} as const
+
+export type VideoMetadataAd572904ContentLayersEnumKey =
+  (typeof videoMetadataAd572904ContentLayersEnum)[keyof typeof videoMetadataAd572904ContentLayersEnum]
 
 /**
  * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
  * @type object
  */
-export type VideoMetadata392D534E = {
+export type VideoMetadataAd572904 = {
   /**
    * @description Optional. The end offset of the video.
    *
@@ -5895,12 +13336,10 @@ export type VideoMetadata392D534E = {
    */
   endOffset?: string
   /**
-   * @description Optional. The start offset of the video.
-   *
-   * Format: `google-duration`
-   * @type string | undefined
+   * @description Optional. Content layers to return. If empty, defaults to [FRAMES, AUDIO].
+   * @type array | undefined
    */
-  startOffset?: string
+  contentLayers?: VideoMetadataAd572904ContentLayersEnumKey[]
   /**
    * @description Optional. The frame rate of the video sent to the model. If not specified, the default value will be 1.0. The fps range is (0.0, 24.0].
    *
@@ -5908,217 +13347,82 @@ export type VideoMetadata392D534E = {
    * @type number | undefined
    */
   fps?: number
+  /**
+   * @description Optional. The start offset of the video.
+   *
+   * Format: `google-duration`
+   * @type string | undefined
+   */
+  startOffset?: string
 }
 
 /**
- * @description Speech metadata for `text` parts.
+ * @description Raw media bytes for function response. Text should not be sent as raw bytes, use the 'FunctionResponse.response' field.
  * @type object
  */
-export type SpeechMetadataCbdda107 = {
+export type FunctionResponseBlob34D52Cb4 = {
   /**
-   * @description Optional. Optional style instruction for the speech synthesis.
-   * @type string | undefined
-   */
-  style?: string
-  /**
-   * @description Optional. Optional speaker name for multi-speaker synthesis.
-   * @type string | undefined
-   */
-  speaker?: string
-}
-
-export const codeExecutionResult9E2Cb000OutcomeEnum = {
-  OUTCOME_UNSPECIFIED: 'OUTCOME_UNSPECIFIED',
-  OUTCOME_OK: 'OUTCOME_OK',
-  OUTCOME_FAILED: 'OUTCOME_FAILED',
-  OUTCOME_DEADLINE_EXCEEDED: 'OUTCOME_DEADLINE_EXCEEDED',
-} as const
-
-export type CodeExecutionResult9E2Cb000OutcomeEnumKey =
-  (typeof codeExecutionResult9E2Cb000OutcomeEnum)[keyof typeof codeExecutionResult9E2Cb000OutcomeEnum]
-
-/**
- * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
- * @type object
- */
-export type CodeExecutionResult9E2Cb000 = {
-  /**
-   * @description Optional. Contains stdout when code execution is successful, stderr or other description otherwise.
-   * @type string | undefined
-   */
-  output?: string
-  /**
-   * @description Required. Outcome of the code execution.
-   * @type string | undefined
-   */
-  outcome?: CodeExecutionResult9E2Cb000OutcomeEnumKey
-  /**
-   * @description Optional. The identifier of the `ExecutableCode` part this result is for. Only populated if the corresponding `ExecutableCode` has an id.
-   * @type string | undefined
-   */
-  id?: string
-}
-
-export const executableCodeA1148119LanguageEnum = {
-  LANGUAGE_UNSPECIFIED: 'LANGUAGE_UNSPECIFIED',
-  PYTHON: 'PYTHON',
-} as const
-
-export type ExecutableCodeA1148119LanguageEnumKey =
-  (typeof executableCodeA1148119LanguageEnum)[keyof typeof executableCodeA1148119LanguageEnum]
-
-/**
- * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
- * @type object
- */
-export type ExecutableCodeA1148119 = {
-  /**
-   * @description Required. Programming language of the `code`.
-   * @type string | undefined
-   */
-  language?: ExecutableCodeA1148119LanguageEnumKey
-  /**
-   * @description Required. The code to be executed.
-   * @type string | undefined
-   */
-  code?: string
-  /**
-   * @description Optional. Unique identifier of the `ExecutableCode` part. The server returns the `CodeExecutionResult` with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-}
-
-export const toolCall258E08DcToolTypeEnum = {
-  TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
-  GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
-  GOOGLE_SEARCH_IMAGE: 'GOOGLE_SEARCH_IMAGE',
-  URL_CONTEXT: 'URL_CONTEXT',
-  GOOGLE_MAPS: 'GOOGLE_MAPS',
-  FILE_SEARCH: 'FILE_SEARCH',
-  MEDIA_PROCESSING: 'MEDIA_PROCESSING',
-} as const
-
-export type ToolCall258E08DcToolTypeEnumKey =
-  (typeof toolCall258E08DcToolTypeEnum)[keyof typeof toolCall258E08DcToolTypeEnum]
-
-/**
- * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
- * @type object
- */
-export type ToolCall258E08Dc = {
-  /**
-   * @description Optional. The tool call arguments. Example: {"arg1" : "value1", "arg2" : "value2" , ...}
-   * @type object | undefined
-   */
-  args?: {
-    [key: string]: unknown
-  }
-  /**
-   * @description Optional. Unique identifier of the tool call. The server returns the tool response with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Optional. The name of the tool that was called.
-   * @type string | undefined
-   */
-  toolName?: string
-  /**
-   * @description Required. The type of tool that was called.
-   * @type string | undefined
-   */
-  toolType?: ToolCall258E08DcToolTypeEnumKey
-}
-
-export const toolResponse29B5E2D1ToolTypeEnum = {
-  TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
-  GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
-  GOOGLE_SEARCH_IMAGE: 'GOOGLE_SEARCH_IMAGE',
-  URL_CONTEXT: 'URL_CONTEXT',
-  GOOGLE_MAPS: 'GOOGLE_MAPS',
-  FILE_SEARCH: 'FILE_SEARCH',
-  MEDIA_PROCESSING: 'MEDIA_PROCESSING',
-} as const
-
-export type ToolResponse29B5E2D1ToolTypeEnumKey =
-  (typeof toolResponse29B5E2D1ToolTypeEnum)[keyof typeof toolResponse29B5E2D1ToolTypeEnum]
-
-/**
- * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
- * @type object
- */
-export type ToolResponse29B5E2D1 = {
-  /**
-   * @description Optional. The identifier of the tool call this response is for.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Required. The type of tool that was called, matching the `tool_type` in the corresponding `ToolCall`.
-   * @type string | undefined
-   */
-  toolType?: ToolResponse29B5E2D1ToolTypeEnumKey
-  /**
-   * @description Optional. The tool response.
-   * @type object | undefined
-   */
-  response?: {
-    [key: string]: unknown
-  }
-}
-
-/**
- * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
- * @type object
- */
-export type FunctionCall3D7474C2 = {
-  /**
-   * @description Optional. Unique identifier of the function call. If populated, the client to execute the `function_call` and return the response with the matching `id`.
-   * @type string | undefined
-   */
-  id?: string
-  /**
-   * @description Optional. The function parameters and values in JSON object format.
-   * @type object | undefined
-   */
-  args?: {
-    [key: string]: unknown
-  }
-  /**
-   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
-   * @type string | undefined
-   */
-  name?: string
-}
-
-/**
- * @description URI based data.
- * @type object
- */
-export type FileData83963A20 = {
-  /**
-   * @description Optional. Specifies the name used to refer to this file to the model (e.g. "my_file.pdf"). Used as the file reference identifier when `verbalization_mode` is set to `REFERENCE_ONLY`.
-   * @type string | undefined
-   */
-  displayName?: string
-  /**
-   * @description Required. URI.
-   * @type string | undefined
-   */
-  fileUri?: string
-  /**
-   * @description Optional. The IANA standard MIME type of the source data.
+   * @description The IANA standard MIME type of the source data. Examples: - image/png - image/jpeg If an unsupported MIME type is provided, an error will be returned. For a complete list of supported types, see [Supported file formats](https://aistudio.google.com/docs/file-input-methods#supported-content-types).
    * @type string | undefined
    */
   mimeType?: string
+  /**
+   * @description Raw bytes for media formats.
+   * @type string | undefined
+   */
+  data?: string
+  /**
+   * @description Optional. Display name of the blob. Used to provide a label or filename to distinguish blobs, and to reference the blob from `FunctionResponse.response` (for example, via `{"$ref": "DISPLAY_NAME"}`).
+   * @type string | undefined
+   */
+  displayName?: string
+}
+
+export const documentMetadata4C7A64FcContentLayersEnum = {
+  CONTENT_LAYER_UNSPECIFIED: 'CONTENT_LAYER_UNSPECIFIED',
+  PAGE_IMAGE: 'PAGE_IMAGE',
+  PAGE_TEXT: 'PAGE_TEXT',
+} as const
+
+export type DocumentMetadata4C7A64FcContentLayersEnumKey =
+  (typeof documentMetadata4C7A64FcContentLayersEnum)[keyof typeof documentMetadata4C7A64FcContentLayersEnum]
+
+/**
+ * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+ * @type object
+ */
+export type DocumentMetadata4C7A64Fc = {
+  /**
+   * @description Optional. Content layers to return. If empty, defaults to [PAGE_IMAGE] when DocumentMetadata is set. When DocumentMetadata is not set, default document processing is used (for example, page images for PDFs).
+   * @type array | undefined
+   */
+  contentLayers?: DocumentMetadata4C7A64FcContentLayersEnumKey[]
+  /**
+   * @description Optional. 1-indexed inclusive end page.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  endPage?: number
+  /**
+   * @description Optional. 1-indexed inclusive start page.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  startPage?: number
 }
 
 /**
  * @description URI based data for function response.
  * @type object
  */
-export type FunctionResponseFileDataDee472C9 = {
+export type FunctionResponseFileData56D9Df13 = {
+  /**
+   * @description Optional. Display name of the file. Used to provide a label or filename to distinguish file data, and to reference the file from `FunctionResponse.response` (for example, via `{"$ref": "DISPLAY_NAME"}`).
+   * @type string | undefined
+   */
+  displayName?: string
   /**
    * @description The IANA standard MIME type of the source data. If an unsupported MIME type is provided, an error will be returned. For a complete list of supported types, see [Multimodal function responses](https://aistudio.google.com/docs/function-calling#multimodal) and [Supported file formats](https://aistudio.google.com/docs/file-input-methods#supported-content-types).
    * @type string | undefined
@@ -6129,69 +13433,79 @@ export type FunctionResponseFileDataDee472C9 = {
    * @type string | undefined
    */
   fileUri?: string
-  /**
-   * @description Optional. Display name of the file. Used to provide a label or filename to distinguish file data, and to reference the file from `FunctionResponse.response` (for example, via `{"$ref": "DISPLAY_NAME"}`).
-   * @type string | undefined
-   */
-  displayName?: string
 }
 
-export const functionResponsePartD3879038MediaProcessingEnum = {
+export const functionResponsePartCd5F9A4AMediaProcessingEnum = {
   MEDIA_PROCESSING_UNSPECIFIED: 'MEDIA_PROCESSING_UNSPECIFIED',
   STATIC: 'STATIC',
   AGENTIC: 'AGENTIC',
 } as const
 
-export type FunctionResponsePartD3879038MediaProcessingEnumKey =
-  (typeof functionResponsePartD3879038MediaProcessingEnum)[keyof typeof functionResponsePartD3879038MediaProcessingEnum]
+export type FunctionResponsePartCd5F9A4AMediaProcessingEnumKey =
+  (typeof functionResponsePartCd5F9A4AMediaProcessingEnum)[keyof typeof functionResponsePartCd5F9A4AMediaProcessingEnum]
 
 /**
  * @description A datatype containing media that is part of a `FunctionResponse` message. A `FunctionResponsePart` consists of data which has an associated datatype. A `FunctionResponsePart` can only contain one of the accepted types in `FunctionResponsePart.data`. Media can be passed as raw bytes (`inline_data`) or by URI (`file_data`) with an IANA MIME type identifying the type and subtype of the media.
  * @type object
  */
-export type FunctionResponsePartD3879038 = {
+export type FunctionResponsePartCd5F9A4A = {
   /**
-   * @description URI based data for function response.
+   * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
    * @type object | undefined
    */
-  fileData?: FunctionResponseFileDataDee472C9
+  videoMetadata?: VideoMetadataAd572904
   /**
    * @description Raw media bytes for function response. Text should not be sent as raw bytes, use the 'FunctionResponse.response' field.
    * @type object | undefined
    */
-  inlineData?: FunctionResponseBlob
+  inlineData?: FunctionResponseBlob34D52Cb4
   /**
    * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
    * @type string | undefined
    */
-  mediaProcessing?: FunctionResponsePartD3879038MediaProcessingEnumKey
+  mediaProcessing?: FunctionResponsePartCd5F9A4AMediaProcessingEnumKey
+  /**
+   * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+   * @type object | undefined
+   */
+  documentMetadata?: DocumentMetadata4C7A64Fc
+  /**
+   * @description URI based data for function response.
+   * @type object | undefined
+   */
+  fileData?: FunctionResponseFileData56D9Df13
+  /**
+   * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+   * @type object | undefined
+   */
+  spreadsheetMetadata?: SpreadsheetMetadata07Dcf353
+  /**
+   * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+   * @type object | undefined
+   */
+  audioMetadata?: AudioMetadata73Cec313
+  /**
+   * @description Media resolution for tokenization.
+   * @type object | undefined
+   */
+  mediaResolution?: V1MainMediaResolution
 }
 
-export const functionResponse4042501FSchedulingEnum = {
+export const functionResponseA0331505SchedulingEnum = {
   SCHEDULING_UNSPECIFIED: 'SCHEDULING_UNSPECIFIED',
   SILENT: 'SILENT',
   WHEN_IDLE: 'WHEN_IDLE',
   INTERRUPT: 'INTERRUPT',
 } as const
 
-export type FunctionResponse4042501FSchedulingEnumKey =
-  (typeof functionResponse4042501FSchedulingEnum)[keyof typeof functionResponse4042501FSchedulingEnum]
+export type FunctionResponseA0331505SchedulingEnumKey =
+  (typeof functionResponseA0331505SchedulingEnum)[keyof typeof functionResponseA0331505SchedulingEnum]
 
 /**
  * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
  * @type object
  */
-export type FunctionResponse4042501F = {
-  /**
-   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
-   * @type string | undefined
-   */
-  name?: string
-  /**
-   * @description Optional. Specifies how the response should be scheduled in the conversation. Only applicable to NON_BLOCKING function calls, is ignored otherwise. Defaults to WHEN_IDLE.
-   * @type string | undefined
-   */
-  scheduling?: FunctionResponse4042501FSchedulingEnumKey
+export type FunctionResponseA0331505 = {
   /**
    * @description Required. The function response in JSON object format. Callers can use any keys of their choice that fit the function's syntax to return the function output, e.g. "output", "result", etc. In particular, if the function call failed to execute, the response can have an "error" key to return error details to the model. Multimedia can be included by using a subobject containing a single "$ref" key whose value is the `inline_data.display_name` or `file_data.display_name` of a `FunctionResponsePart` holding the multimedia. See [Multimodal function responses](https://aistudio.google.com/docs/function-calling#multimodal).
    * @type object | undefined
@@ -6200,15 +13514,25 @@ export type FunctionResponse4042501F = {
     [key: string]: unknown
   }
   /**
-   * @description Optional. Ordered `Parts` that constitute a function response. Parts may have different IANA MIME types.
-   * @type array | undefined
-   */
-  parts?: FunctionResponsePartD3879038[]
-  /**
    * @description Optional. Signals that function call continues, and more responses will be returned, turning the function call into a generator. Is only applicable to NON_BLOCKING function calls, is ignored otherwise. If set to false, future responses will not be considered. It is allowed to return empty `response` with `will_continue=False` to signal that the function call is finished. This may still trigger the model generation. To avoid triggering the generation and finish the function call, additionally set `scheduling` to `SILENT`.
    * @type boolean | undefined
    */
   willContinue?: boolean
+  /**
+   * @description Optional. Specifies how the response should be scheduled in the conversation. Only applicable to NON_BLOCKING function calls, is ignored otherwise. Defaults to WHEN_IDLE.
+   * @type string | undefined
+   */
+  scheduling?: FunctionResponseA0331505SchedulingEnumKey
+  /**
+   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description Optional. Ordered `Parts` that constitute a function response. Parts may have different IANA MIME types.
+   * @type array | undefined
+   */
+  parts?: FunctionResponsePartCd5F9A4A[]
   /**
    * @description Optional. The identifier of the function call this response is for. Populated by the client to match the corresponding function call `id`.
    * @type string | undefined
@@ -6216,25 +13540,286 @@ export type FunctionResponse4042501F = {
   id?: string
 }
 
-export const part9Edaf051MediaProcessingEnum = {
+export const codeExecutionResultAb8424A2OutcomeEnum = {
+  OUTCOME_UNSPECIFIED: 'OUTCOME_UNSPECIFIED',
+  OUTCOME_OK: 'OUTCOME_OK',
+  OUTCOME_FAILED: 'OUTCOME_FAILED',
+  OUTCOME_DEADLINE_EXCEEDED: 'OUTCOME_DEADLINE_EXCEEDED',
+} as const
+
+export type CodeExecutionResultAb8424A2OutcomeEnumKey =
+  (typeof codeExecutionResultAb8424A2OutcomeEnum)[keyof typeof codeExecutionResultAb8424A2OutcomeEnum]
+
+/**
+ * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
+ * @type object
+ */
+export type CodeExecutionResultAb8424A2 = {
+  /**
+   * @description Required. Outcome of the code execution.
+   * @type string | undefined
+   */
+  outcome?: CodeExecutionResultAb8424A2OutcomeEnumKey
+  /**
+   * @description Optional. The identifier of the `ExecutableCode` part this result is for. Only populated if the corresponding `ExecutableCode` has an id.
+   * @type string | undefined
+   */
+  id?: string
+  /**
+   * @description Optional. Contains stdout when code execution is successful, stderr or other description otherwise.
+   * @type string | undefined
+   */
+  output?: string
+}
+
+/**
+ * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
+ * @type object
+ */
+export type FunctionCall537321C8 = {
+  /**
+   * @description Required. The name of the function to call. Must be a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 128.
+   * @type string | undefined
+   */
+  name?: string
+  /**
+   * @description Optional. The function parameters and values in JSON object format.
+   * @type object | undefined
+   */
+  args?: {
+    [key: string]: unknown
+  }
+  /**
+   * @description Optional. Unique identifier of the function call. If populated, the client to execute the `function_call` and return the response with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+}
+
+/**
+ * @description Speech metadata for `text` parts.
+ * @type object
+ */
+export type SpeechMetadata40Add45D = {
+  /**
+   * @description Optional. Optional speaker name for multi-speaker synthesis.
+   * @type string | undefined
+   */
+  speaker?: string
+  /**
+   * @description Optional. Optional style instruction for the speech synthesis.
+   * @type string | undefined
+   */
+  style?: string
+}
+
+export const imageMetadata16484546ReferenceTypeEnum = {
+  REFERENCE_TYPE_UNSPECIFIED: 'REFERENCE_TYPE_UNSPECIFIED',
+  BASE_IMAGE: 'BASE_IMAGE',
+  MASK: 'MASK',
+} as const
+
+export type ImageMetadata16484546ReferenceTypeEnumKey =
+  (typeof imageMetadata16484546ReferenceTypeEnum)[keyof typeof imageMetadata16484546ReferenceTypeEnum]
+
+/**
+ * @description Metadata describing how the model uses an input image.
+ * @type object
+ */
+export type ImageMetadata16484546 = {
+  /**
+   * @description Optional. How the model uses this image.
+   * @type string | undefined
+   */
+  referenceType?: ImageMetadata16484546ReferenceTypeEnumKey
+}
+
+export const toolCall1909A65EToolTypeEnum = {
+  TOOL_TYPE_UNSPECIFIED: 'TOOL_TYPE_UNSPECIFIED',
+  GOOGLE_SEARCH_WEB: 'GOOGLE_SEARCH_WEB',
+  GOOGLE_SEARCH_IMAGE: 'GOOGLE_SEARCH_IMAGE',
+  URL_CONTEXT: 'URL_CONTEXT',
+  GOOGLE_MAPS: 'GOOGLE_MAPS',
+  FILE_SEARCH: 'FILE_SEARCH',
+  MEDIA_PROCESSING: 'MEDIA_PROCESSING',
+} as const
+
+export type ToolCall1909A65EToolTypeEnumKey =
+  (typeof toolCall1909A65EToolTypeEnum)[keyof typeof toolCall1909A65EToolTypeEnum]
+
+/**
+ * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
+ * @type object
+ */
+export type ToolCall1909A65E = {
+  /**
+   * @description Required. The type of tool that was called.
+   * @type string | undefined
+   */
+  toolType?: ToolCall1909A65EToolTypeEnumKey
+  /**
+   * @description Optional. The tool call arguments. Example: {"arg1" : "value1", "arg2" : "value2" , ...}
+   * @type object | undefined
+   */
+  args?: {
+    [key: string]: unknown
+  }
+  /**
+   * @description Optional. The name of the tool that was called.
+   * @type string | undefined
+   */
+  toolName?: string
+  /**
+   * @description Optional. Unique identifier of the tool call. The server returns the tool response with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+}
+
+export const executableCode1F467Be3LanguageEnum = {
+  LANGUAGE_UNSPECIFIED: 'LANGUAGE_UNSPECIFIED',
+  PYTHON: 'PYTHON',
+} as const
+
+export type ExecutableCode1F467Be3LanguageEnumKey =
+  (typeof executableCode1F467Be3LanguageEnum)[keyof typeof executableCode1F467Be3LanguageEnum]
+
+/**
+ * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
+ * @type object
+ */
+export type ExecutableCode1F467Be3 = {
+  /**
+   * @description Required. The code to be executed.
+   * @type string | undefined
+   */
+  code?: string
+  /**
+   * @description Optional. Unique identifier of the `ExecutableCode` part. The server returns the `CodeExecutionResult` with the matching `id`.
+   * @type string | undefined
+   */
+  id?: string
+  /**
+   * @description Required. Programming language of the `code`.
+   * @type string | undefined
+   */
+  language?: ExecutableCode1F467Be3LanguageEnumKey
+}
+
+export const partC3161C0BMediaProcessingEnum = {
   MEDIA_PROCESSING_UNSPECIFIED: 'MEDIA_PROCESSING_UNSPECIFIED',
   STATIC: 'STATIC',
   AGENTIC: 'AGENTIC',
 } as const
 
-export type Part9Edaf051MediaProcessingEnumKey =
-  (typeof part9Edaf051MediaProcessingEnum)[keyof typeof part9Edaf051MediaProcessingEnum]
+export type PartC3161C0BMediaProcessingEnumKey =
+  (typeof partC3161C0BMediaProcessingEnum)[keyof typeof partC3161C0BMediaProcessingEnum]
 
 /**
  * @description A datatype containing media that is part of a multi-part `Content` message. A `Part` consists of data which has an associated datatype. A `Part` can only contain one of the accepted types in `Part.data`. A `Part` must have a fixed IANA MIME type identifying the type and subtype of the media if the `inline_data` field is filled with raw bytes.
  * @type object
  */
-export type Part9Edaf051 = {
+export type PartC3161C0B = {
+  /**
+   * @description Metadata describes the input spreadsheet content. Set this in `Part.spreadsheet_metadata` or `FunctionResponsePart.spreadsheet_metadata` when `inline_data` or `file_data` contains a spreadsheet to configure static spreadsheet preprocessing.
+   * @type object | undefined
+   */
+  spreadsheetMetadata?: SpreadsheetMetadata07Dcf353
   /**
    * @description Metadata describes the input video content. Set this in `Part.video_metadata` or `FunctionResponsePart.video_metadata` when `inline_data` or `file_data` contains video to configure static video preprocessing (such as time clipping, frame rate, maximum frame count, or extracted content layers).
    * @type object | undefined
    */
-  videoMetadata?: VideoMetadata392D534E
+  videoMetadata?: VideoMetadataAd572904
+  /**
+   * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
+   * @type object | undefined
+   */
+  functionResponse?: FunctionResponseA0331505
+  /**
+   * @description Optional. An opaque signature for the thought so it can be reused in subsequent requests.
+   * @type string | undefined
+   */
+  thoughtSignature?: string
+  /**
+   * @description Metadata describes the input document content. Set this in `Part.document_metadata` or `FunctionResponsePart.document_metadata` when `inline_data` or `file_data` contains a document to configure static document preprocessing.
+   * @type object | undefined
+   */
+  documentMetadata?: DocumentMetadata4C7A64Fc
+  /**
+   * @description Inline text.
+   * @type string | undefined
+   */
+  text?: string
+  /**
+   * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
+   * @type object | undefined
+   */
+  codeExecutionResult?: CodeExecutionResultAb8424A2
+  /**
+   * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
+   * @type object | undefined
+   */
+  toolResponse?: ToolResponse
+  /**
+   * @description Raw media bytes. Text should not be sent as raw bytes, use the 'text' field.
+   * @type object | undefined
+   */
+  inlineData?: Blob
+  /**
+   * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
+   * @type object | undefined
+   */
+  audioTranscription?: AudioTranscription1D5Bb5Fa
+  /**
+   * @description URI based data.
+   * @type object | undefined
+   */
+  fileData?: FileData
+  /**
+   * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
+   * @type string | undefined
+   */
+  mediaProcessing?: PartC3161C0BMediaProcessingEnumKey
+  /**
+   * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
+   * @type object | undefined
+   */
+  functionCall?: FunctionCall537321C8
+  /**
+   * @description Optional. Indicates if the part is thought from the model.
+   * @type boolean | undefined
+   */
+  thought?: boolean
+  /**
+   * @description Media resolution for tokenization.
+   * @type object | undefined
+   */
+  mediaResolution?: V1MainMediaResolution
+  /**
+   * @description Speech metadata for `text` parts.
+   * @type object | undefined
+   */
+  speechMetadata?: SpeechMetadata40Add45D
+  /**
+   * @description Metadata describes the input audio content. Set this in `Part.audio_metadata` or `FunctionResponsePart.audio_metadata` when `inline_data` or `file_data` contains audio to configure static audio preprocessing.
+   * @type object | undefined
+   */
+  audioMetadata?: AudioMetadata73Cec313
+  /**
+   * @description Metadata describing how the model uses an input image.
+   * @type object | undefined
+   */
+  imageMetadata?: ImageMetadata16484546
+  /**
+   * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
+   * @type object | undefined
+   */
+  toolCall?: ToolCall1909A65E
+  /**
+   * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
+   * @type object | undefined
+   */
+  executableCode?: ExecutableCode1F467Be3
   /**
    * @description Custom metadata associated with the Part. Agents using genai.Part as content representation may need to keep track of the additional information. For example it can be name of a file/source from which the Part originates or a way to multiplex multiple Part streams.
    * @type object | undefined
@@ -6242,88 +13827,13 @@ export type Part9Edaf051 = {
   partMetadata?: {
     [key: string]: unknown
   }
-  /**
-   * @description Speech metadata for `text` parts.
-   * @type object | undefined
-   */
-  speechMetadata?: SpeechMetadataCbdda107
-  /**
-   * @description Result of executing the `ExecutableCode`. Generated only when the `CodeExecution` tool is used.
-   * @type object | undefined
-   */
-  codeExecutionResult?: CodeExecutionResult9E2Cb000
-  /**
-   * @description Raw media bytes. Text should not be sent as raw bytes, use the 'text' field.
-   * @type object | undefined
-   */
-  inlineData?: Blob
-  /**
-   * @description Inline text.
-   * @type string | undefined
-   */
-  text?: string
-  /**
-   * @description Code generated by the model that is meant to be executed, and the result returned to the model. Only generated when using the `CodeExecution` tool, in which the code will be automatically executed, and a corresponding `CodeExecutionResult` will also be generated.
-   * @type object | undefined
-   */
-  executableCode?: ExecutableCodeA1148119
-  /**
-   * @description Optional. Indicates if the part is thought from the model.
-   * @type boolean | undefined
-   */
-  thought?: boolean
-  /**
-   * @description Optional. How the model processes this part's media for understanding. Only meaningful for video parts (`inline_data` or `file_data` with video mime). Non-video parts ignore this field.
-   * @type string | undefined
-   */
-  mediaProcessing?: Part9Edaf051MediaProcessingEnumKey
-  /**
-   * @description A predicted server-side `ToolCall` returned from the model. This message contains information about a tool that the model wants to invoke. The client is NOT expected to execute this `ToolCall`. Instead, the client should pass this `ToolCall` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolResponse`.
-   * @type object | undefined
-   */
-  toolCall?: ToolCall258E08Dc
-  /**
-   * @description The output from a server-side `ToolCall` execution. This message contains the results of a tool invocation that was initiated by a `ToolCall` from the model. The client should pass this `ToolResponse` back to the API in a subsequent turn within a `Content` message, along with the corresponding `ToolCall`.
-   * @type object | undefined
-   */
-  toolResponse?: ToolResponse29B5E2D1
-  /**
-   * @description A predicted `FunctionCall` returned from the model that contains a string representing the `FunctionDeclaration.name` with the arguments and their values.
-   * @type object | undefined
-   */
-  functionCall?: FunctionCall3D7474C2
-  /**
-   * @description The transcription of an audio part. For multi-speaker audio, each speaker segment is a separate Part with its own AudioTranscription carrying the speaker_label.
-   * @type object | undefined
-   */
-  audioTranscription?: AudioTranscriptionE1C349E8
-  /**
-   * @description URI based data.
-   * @type object | undefined
-   */
-  fileData?: FileData83963A20
-  /**
-   * @description The result output from a `FunctionCall` that contains a string representing the `FunctionDeclaration.name` and a structured JSON object containing any output from the function is used as context to the model. This should contain the result of a`FunctionCall` made based on model prediction.
-   * @type object | undefined
-   */
-  functionResponse?: FunctionResponse4042501F
-  /**
-   * @description Media resolution for tokenization.
-   * @type object | undefined
-   */
-  mediaResolution?: V1MainMediaResolution
-  /**
-   * @description Optional. An opaque signature for the thought so it can be reused in subsequent requests.
-   * @type string | undefined
-   */
-  thoughtSignature?: string
 }
 
 /**
  * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
  * @type object
  */
-export type Content44Ca966F = {
+export type Content45Ab1255 = {
   /**
    * @description Optional. The producer of the content. Must be either 'user' or 'model'. Useful to set for multi-turn conversations, otherwise can be left blank or unset.
    * @type string | undefined
@@ -6333,14 +13843,14 @@ export type Content44Ca966F = {
    * @description Ordered `Parts` that constitute a single message. Parts may have different MIME types.
    * @type array | undefined
    */
-  parts?: Part9Edaf051[]
+  parts?: PartC3161C0B[]
 }
 
 /**
  * @description Attribution for a source that contributed to an answer.
  * @type object
  */
-export type GroundingAttribution6B491Ec0 = {
+export type GroundingAttribution6665A562 = {
   /**
    * @description Identifier for the source contributing to this attribution.
    * @type object | undefined
@@ -6350,10 +13860,145 @@ export type GroundingAttribution6B491Ec0 = {
    * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
    * @type object | undefined
    */
-  content?: Content44Ca966F
+  content?: Content45Ab1255
 }
 
-export const candidate1Bea1437FinishReasonEnum = {
+/**
+ * @description Encapsulates a snippet of a user review that answers a question about the features of a specific place in Google Maps.
+ * @type object
+ */
+export type ReviewSnippet956B208D = {
+  /**
+   * @description Title of the review.
+   * @type string | undefined
+   */
+  title?: string
+  /**
+   * @description The ID of the review snippet.
+   * @type string | undefined
+   */
+  reviewId?: string
+  /**
+   * @description A link that corresponds to the user review on Google Maps.
+   * @type string | undefined
+   */
+  googleMapsUri?: string
+}
+
+/**
+ * @description Collection of sources that provide answers about the features of a given place in Google Maps. Each PlaceAnswerSources message corresponds to a specific place in Google Maps. The Google Maps tool used these sources in order to answer questions about features of the place (e.g: "does Bar Foo have Wifi" or "is Foo Bar wheelchair accessible?"). Currently we only support review snippets as sources.
+ * @type object
+ */
+export type PlaceAnswerSources87Df4Fb7 = {
+  /**
+   * @description Snippets of reviews that are used to generate answers about the features of a given place in Google Maps.
+   * @type array | undefined
+   */
+  reviewSnippets?: ReviewSnippet956B208D[]
+}
+
+/**
+ * @description A grounding chunk from Google Maps. A Maps chunk corresponds to a single place.
+ * @type object
+ */
+export type Maps2996Ebe9 = {
+  /**
+   * @description Title of the place.
+   * @type string | undefined
+   */
+  title?: string
+  /**
+   * @description Collection of sources that provide answers about the features of a given place in Google Maps. Each PlaceAnswerSources message corresponds to a specific place in Google Maps. The Google Maps tool used these sources in order to answer questions about features of the place (e.g: "does Bar Foo have Wifi" or "is Foo Bar wheelchair accessible?"). Currently we only support review snippets as sources.
+   * @type object | undefined
+   */
+  placeAnswerSources?: PlaceAnswerSources87Df4Fb7
+  /**
+   * @description URI reference of the place.
+   * @type string | undefined
+   */
+  uri?: string
+  /**
+   * @description Text description of the place answer.
+   * @type string | undefined
+   */
+  text?: string
+  /**
+   * @description The ID of the place, in `places/{place_id}` format. A user can use this ID to look up that place.
+   * @type string | undefined
+   */
+  placeId?: string
+}
+
+/**
+ * @description A `GroundingChunk` represents a segment of supporting evidence that grounds the model's response. It can be a chunk from the web, a retrieved context from a file, or information from Google Maps.
+ * @type object
+ */
+export type GroundingChunkF4230Bfe = {
+  /**
+   * @description Chunk from context retrieved by the file search tool.
+   * @type object | undefined
+   */
+  retrievedContext?: RetrievedContext
+  /**
+   * @description Chunk from image search.
+   * @type object | undefined
+   */
+  image?: Image
+  /**
+   * @description A grounding chunk from Google Maps. A Maps chunk corresponds to a single place.
+   * @type object | undefined
+   */
+  maps?: Maps2996Ebe9
+  /**
+   * @description Chunk from the web.
+   * @type object | undefined
+   */
+  web?: Web
+}
+
+/**
+ * @description Metadata returned to client when grounding is enabled.
+ * @type object
+ */
+export type GroundingMetadata42F571Ce = {
+  /**
+   * @description Optional. Resource name of the Google Maps widget context token that can be used with the PlacesContextElement widget in order to render contextual data. Only populated in the case that grounding with Google Maps is enabled.
+   * @type string | undefined
+   */
+  googleMapsWidgetContextToken?: string
+  /**
+   * @description Metadata related to retrieval in the grounding flow.
+   * @type object | undefined
+   */
+  retrievalMetadata?: RetrievalMetadata
+  /**
+   * @description List of supporting references retrieved from specified grounding source. When streaming, this only contains the grounding chunks that have not been included in the grounding metadata of previous responses.
+   * @type array | undefined
+   */
+  groundingChunks?: GroundingChunkF4230Bfe[]
+  /**
+   * @description List of grounding support.
+   * @type array | undefined
+   */
+  groundingSupports?: GoogleAiGenerativelanguageV1BetaGroundingSupport[]
+  /**
+   * @description Image search queries used for grounding.
+   * @type array | undefined
+   */
+  imageSearchQueries?: string[]
+  /**
+   * @description Web search queries for the following-up web search.
+   * @type array | undefined
+   */
+  webSearchQueries?: string[]
+  /**
+   * @description Google search entry point.
+   * @type object | undefined
+   */
+  searchEntryPoint?: SearchEntryPoint
+}
+
+export const candidate7D96138DFinishReasonEnum = {
   FINISH_REASON_UNSPECIFIED: 'FINISH_REASON_UNSPECIFIED',
   STOP: 'STOP',
   MAX_TOKENS: 'MAX_TOKENS',
@@ -6379,43 +14024,29 @@ export const candidate1Bea1437FinishReasonEnum = {
   CONTINUATION: 'CONTINUATION',
 } as const
 
-export type Candidate1Bea1437FinishReasonEnumKey =
-  (typeof candidate1Bea1437FinishReasonEnum)[keyof typeof candidate1Bea1437FinishReasonEnum]
+export type Candidate7D96138DFinishReasonEnumKey =
+  (typeof candidate7D96138DFinishReasonEnum)[keyof typeof candidate7D96138DFinishReasonEnum]
 
 /**
  * @description A response candidate generated from the model.
  * @type object
  */
-export type Candidate1Bea1437 = {
+export type Candidate7D96138D = {
+  /**
+   * @description Optional. Output only. Details the reason why the model stopped generating tokens. This is populated only when `finish_reason` is set.
+   * @type string | undefined
+   */
+  finishMessage?: string
+  /**
+   * @description A collection of source attributions for a piece of content.
+   * @type object | undefined
+   */
+  citationMetadata?: CitationMetadata
   /**
    * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
    * @type object | undefined
    */
-  content?: Content44Ca966F
-  /**
-   * @description Metadata returned to client when grounding is enabled.
-   * @type object | undefined
-   */
-  groundingMetadata?: GroundingMetadata
-  /**
-   * @description Output only. Index of the candidate in the list of response candidates.
-   *
-   * Format: `int32`
-   * @type integer | undefined
-   */
-  index?: number
-  /**
-   * @description Optional. Output only. The reason why the model stopped generating tokens. If empty, the model has not stopped generating tokens.
-   * @type string | undefined
-   */
-  finishReason?: Candidate1Bea1437FinishReasonEnumKey
-  /**
-   * @description Output only. Token count for this candidate.
-   *
-   * Format: `int32`
-   * @type integer | undefined
-   */
-  tokenCount?: number
+  content?: Content45Ab1255
   /**
    * @description Output only. Average log probability score of the candidate.
    *
@@ -6424,40 +14055,54 @@ export type Candidate1Bea1437 = {
    */
   avgLogprobs?: number
   /**
-   * @description List of ratings for the safety of a response candidate. There is at most one rating per category.
+   * @description Output only. Attribution information for sources that contributed to a grounded answer. This field is populated for `GenerateAnswer` calls.
    * @type array | undefined
    */
-  safetyRatings?: SafetyRating[]
-  /**
-   * @description Optional. Output only. Details the reason why the model stopped generating tokens. This is populated only when `finish_reason` is set.
-   * @type string | undefined
-   */
-  finishMessage?: string
-  /**
-   * @description Metadata related to url context retrieval tool.
-   * @type object | undefined
-   */
-  urlContextMetadata?: UrlContextMetadata
-  /**
-   * @description A collection of source attributions for a piece of content.
-   * @type object | undefined
-   */
-  citationMetadata?: CitationMetadata
+  groundingAttributions?: GroundingAttribution6665A562[]
   /**
    * @description An optional opaque continuation token returned when `finish_reason` is `CONTINUATION`. Clients can pass this token in a subsequent `GenerateContentRequest` to continue generation.
    * @type string | undefined
    */
   continuationToken?: string
   /**
-   * @description Output only. Attribution information for sources that contributed to a grounded answer. This field is populated for `GenerateAnswer` calls.
-   * @type array | undefined
+   * @description Metadata related to url context retrieval tool.
+   * @type object | undefined
    */
-  groundingAttributions?: GroundingAttribution6B491Ec0[]
+  urlContextMetadata?: UrlContextMetadata
+  /**
+   * @description Metadata returned to client when grounding is enabled.
+   * @type object | undefined
+   */
+  groundingMetadata?: GroundingMetadata42F571Ce
+  /**
+   * @description Output only. Index of the candidate in the list of response candidates.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  index?: number
   /**
    * @description Logprobs Result
    * @type object | undefined
    */
   logprobsResult?: LogprobsResult
+  /**
+   * @description Output only. Token count for this candidate.
+   *
+   * Format: `int32`
+   * @type integer | undefined
+   */
+  tokenCount?: number
+  /**
+   * @description List of ratings for the safety of a response candidate. There is at most one rating per category.
+   * @type array | undefined
+   */
+  safetyRatings?: SafetyRating[]
+  /**
+   * @description Optional. Output only. The reason why the model stopped generating tokens. If empty, the model has not stopped generating tokens.
+   * @type string | undefined
+   */
+  finishReason?: Candidate7D96138DFinishReasonEnumKey
 }
 
 export const inputFeedbackBlockReasonEnum = {
@@ -6475,15 +14120,15 @@ export type InputFeedbackBlockReasonEnumKey =
  */
 export type InputFeedback = {
   /**
-   * @description Ratings for safety of the input. There is at most one rating per category.
-   * @type array | undefined
-   */
-  safetyRatings?: SafetyRating[]
-  /**
    * @description Optional. If set, the input was blocked and no candidates are returned. Rephrase the input.
    * @type string | undefined
    */
   blockReason?: InputFeedbackBlockReasonEnumKey
+  /**
+   * @description Ratings for safety of the input. There is at most one rating per category.
+   * @type array | undefined
+   */
+  safetyRatings?: SafetyRating[]
 }
 
 /**
@@ -6681,11 +14326,59 @@ export type MessageA5Ae2Bcf = {
   citationMetadata?: CitationMetadata2Bd91786
 }
 
+export const safetySetting46E68Be6ThresholdEnum = {
+  HARM_BLOCK_THRESHOLD_UNSPECIFIED: 'HARM_BLOCK_THRESHOLD_UNSPECIFIED',
+  BLOCK_LOW_AND_ABOVE: 'BLOCK_LOW_AND_ABOVE',
+  BLOCK_MEDIUM_AND_ABOVE: 'BLOCK_MEDIUM_AND_ABOVE',
+  BLOCK_ONLY_HIGH: 'BLOCK_ONLY_HIGH',
+  BLOCK_NONE: 'BLOCK_NONE',
+  OFF: 'OFF',
+} as const
+
+export type SafetySetting46E68Be6ThresholdEnumKey =
+  (typeof safetySetting46E68Be6ThresholdEnum)[keyof typeof safetySetting46E68Be6ThresholdEnum]
+
+export const safetySetting46E68Be6CategoryEnum = {
+  HARM_CATEGORY_UNSPECIFIED: 'HARM_CATEGORY_UNSPECIFIED',
+  HARM_CATEGORY_DEROGATORY: 'HARM_CATEGORY_DEROGATORY',
+  HARM_CATEGORY_TOXICITY: 'HARM_CATEGORY_TOXICITY',
+  HARM_CATEGORY_VIOLENCE: 'HARM_CATEGORY_VIOLENCE',
+  HARM_CATEGORY_SEXUAL: 'HARM_CATEGORY_SEXUAL',
+  HARM_CATEGORY_MEDICAL: 'HARM_CATEGORY_MEDICAL',
+  HARM_CATEGORY_DANGEROUS: 'HARM_CATEGORY_DANGEROUS',
+  HARM_CATEGORY_HARASSMENT: 'HARM_CATEGORY_HARASSMENT',
+  HARM_CATEGORY_HATE_SPEECH: 'HARM_CATEGORY_HATE_SPEECH',
+  HARM_CATEGORY_SEXUALLY_EXPLICIT: 'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+  HARM_CATEGORY_DANGEROUS_CONTENT: 'HARM_CATEGORY_DANGEROUS_CONTENT',
+  HARM_CATEGORY_CIVIC_INTEGRITY: 'HARM_CATEGORY_CIVIC_INTEGRITY',
+  HARM_CATEGORY_JAILBREAK: 'HARM_CATEGORY_JAILBREAK',
+} as const
+
+export type SafetySetting46E68Be6CategoryEnumKey =
+  (typeof safetySetting46E68Be6CategoryEnum)[keyof typeof safetySetting46E68Be6CategoryEnum]
+
+/**
+ * @description Safety setting, affecting the safety-blocking behavior. Passing a safety setting for a category changes the allowed probability that content is blocked.
+ * @type object
+ */
+export type SafetySetting46E68Be6 = {
+  /**
+   * @description Required. Controls the probability threshold at which harm is blocked.
+   * @type string | undefined
+   */
+  threshold?: SafetySetting46E68Be6ThresholdEnumKey
+  /**
+   * @description Required. The category for this setting.
+   * @type string | undefined
+   */
+  category?: SafetySetting46E68Be6CategoryEnumKey
+}
+
 /**
  * @description A citation to a source for a portion of a specific response.
  * @type object
  */
-export type CitationSource93A72032 = {
+export type CitationSource721F71E4 = {
   /**
    * @description Optional. Start of segment of the response that is attributed to this source. Index indicates the start of the segment, measured in bytes.
    *
@@ -6716,28 +14409,28 @@ export type CitationSource93A72032 = {
  * @description A collection of source attributions for a piece of content.
  * @type object
  */
-export type CitationMetadataF3Eaee22 = {
+export type CitationMetadata8B521C14 = {
   /**
    * @description Citations to sources for a specific response.
    * @type array | undefined
    */
-  citationSources?: CitationSource93A72032[]
+  citationSources?: CitationSource721F71E4[]
 }
 
-export const contentFilter6E50A105ReasonEnum = {
+export const contentFilterFeb8CeebReasonEnum = {
   BLOCKED_REASON_UNSPECIFIED: 'BLOCKED_REASON_UNSPECIFIED',
   SAFETY: 'SAFETY',
   OTHER: 'OTHER',
 } as const
 
-export type ContentFilter6E50A105ReasonEnumKey =
-  (typeof contentFilter6E50A105ReasonEnum)[keyof typeof contentFilter6E50A105ReasonEnum]
+export type ContentFilterFeb8CeebReasonEnumKey =
+  (typeof contentFilterFeb8CeebReasonEnum)[keyof typeof contentFilterFeb8CeebReasonEnum]
 
 /**
  * @description Content filtering metadata associated with processing a single request. ContentFilter contains a reason and an optional supporting string. The reason may be unspecified.
  * @type object
  */
-export type ContentFilter6E50A105 = {
+export type ContentFilterFeb8Ceeb = {
   /**
    * @description A string that describes the filtering behavior in more detail.
    * @type string | undefined
@@ -6747,10 +14440,10 @@ export type ContentFilter6E50A105 = {
    * @description The reason content was blocked during request processing.
    * @type string | undefined
    */
-  reason?: ContentFilter6E50A105ReasonEnumKey
+  reason?: ContentFilterFeb8CeebReasonEnumKey
 }
 
-export const safetyRating442Ea627CategoryEnum = {
+export const safetyRating4695Fab1CategoryEnum = {
   HARM_CATEGORY_UNSPECIFIED: 'HARM_CATEGORY_UNSPECIFIED',
   HARM_CATEGORY_DEROGATORY: 'HARM_CATEGORY_DEROGATORY',
   HARM_CATEGORY_TOXICITY: 'HARM_CATEGORY_TOXICITY',
@@ -6766,10 +14459,10 @@ export const safetyRating442Ea627CategoryEnum = {
   HARM_CATEGORY_JAILBREAK: 'HARM_CATEGORY_JAILBREAK',
 } as const
 
-export type SafetyRating442Ea627CategoryEnumKey =
-  (typeof safetyRating442Ea627CategoryEnum)[keyof typeof safetyRating442Ea627CategoryEnum]
+export type SafetyRating4695Fab1CategoryEnumKey =
+  (typeof safetyRating4695Fab1CategoryEnum)[keyof typeof safetyRating4695Fab1CategoryEnum]
 
-export const safetyRating442Ea627ProbabilityEnum = {
+export const safetyRating4695Fab1ProbabilityEnum = {
   HARM_PROBABILITY_UNSPECIFIED: 'HARM_PROBABILITY_UNSPECIFIED',
   NEGLIGIBLE: 'NEGLIGIBLE',
   LOW: 'LOW',
@@ -6777,29 +14470,77 @@ export const safetyRating442Ea627ProbabilityEnum = {
   HIGH: 'HIGH',
 } as const
 
-export type SafetyRating442Ea627ProbabilityEnumKey =
-  (typeof safetyRating442Ea627ProbabilityEnum)[keyof typeof safetyRating442Ea627ProbabilityEnum]
+export type SafetyRating4695Fab1ProbabilityEnumKey =
+  (typeof safetyRating4695Fab1ProbabilityEnum)[keyof typeof safetyRating4695Fab1ProbabilityEnum]
 
 /**
  * @description Safety rating for a piece of content. The safety rating contains the category of harm and the harm probability level in that category for a piece of content. Content is classified for safety across a number of harm categories and the probability of the harm classification is included here.
  * @type object
  */
-export type SafetyRating442Ea627 = {
+export type SafetyRating4695Fab1 = {
   /**
    * @description Required. The category for this rating.
    * @type string | undefined
    */
-  category?: SafetyRating442Ea627CategoryEnumKey
+  category?: SafetyRating4695Fab1CategoryEnumKey
   /**
    * @description Required. The probability of harm for this content.
    * @type string | undefined
    */
-  probability?: SafetyRating442Ea627ProbabilityEnumKey
+  probability?: SafetyRating4695Fab1ProbabilityEnumKey
   /**
    * @description Was this content blocked because of this rating?
    * @type boolean | undefined
    */
   blocked?: boolean
+}
+
+export const safetySetting5D7A9F80ThresholdEnum = {
+  HARM_BLOCK_THRESHOLD_UNSPECIFIED: 'HARM_BLOCK_THRESHOLD_UNSPECIFIED',
+  BLOCK_LOW_AND_ABOVE: 'BLOCK_LOW_AND_ABOVE',
+  BLOCK_MEDIUM_AND_ABOVE: 'BLOCK_MEDIUM_AND_ABOVE',
+  BLOCK_ONLY_HIGH: 'BLOCK_ONLY_HIGH',
+  BLOCK_NONE: 'BLOCK_NONE',
+  OFF: 'OFF',
+} as const
+
+export type SafetySetting5D7A9F80ThresholdEnumKey =
+  (typeof safetySetting5D7A9F80ThresholdEnum)[keyof typeof safetySetting5D7A9F80ThresholdEnum]
+
+export const safetySetting5D7A9F80CategoryEnum = {
+  HARM_CATEGORY_UNSPECIFIED: 'HARM_CATEGORY_UNSPECIFIED',
+  HARM_CATEGORY_DEROGATORY: 'HARM_CATEGORY_DEROGATORY',
+  HARM_CATEGORY_TOXICITY: 'HARM_CATEGORY_TOXICITY',
+  HARM_CATEGORY_VIOLENCE: 'HARM_CATEGORY_VIOLENCE',
+  HARM_CATEGORY_SEXUAL: 'HARM_CATEGORY_SEXUAL',
+  HARM_CATEGORY_MEDICAL: 'HARM_CATEGORY_MEDICAL',
+  HARM_CATEGORY_DANGEROUS: 'HARM_CATEGORY_DANGEROUS',
+  HARM_CATEGORY_HARASSMENT: 'HARM_CATEGORY_HARASSMENT',
+  HARM_CATEGORY_HATE_SPEECH: 'HARM_CATEGORY_HATE_SPEECH',
+  HARM_CATEGORY_SEXUALLY_EXPLICIT: 'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+  HARM_CATEGORY_DANGEROUS_CONTENT: 'HARM_CATEGORY_DANGEROUS_CONTENT',
+  HARM_CATEGORY_CIVIC_INTEGRITY: 'HARM_CATEGORY_CIVIC_INTEGRITY',
+  HARM_CATEGORY_JAILBREAK: 'HARM_CATEGORY_JAILBREAK',
+} as const
+
+export type SafetySetting5D7A9F80CategoryEnumKey =
+  (typeof safetySetting5D7A9F80CategoryEnum)[keyof typeof safetySetting5D7A9F80CategoryEnum]
+
+/**
+ * @description Safety setting, affecting the safety-blocking behavior. Passing a safety setting for a category changes the allowed probability that content is blocked.
+ * @type object
+ */
+export type SafetySetting5D7A9F80 = {
+  /**
+   * @description Required. Controls the probability threshold at which harm is blocked.
+   * @type string | undefined
+   */
+  threshold?: SafetySetting5D7A9F80ThresholdEnumKey
+  /**
+   * @description Required. The category for this setting.
+   * @type string | undefined
+   */
+  category?: SafetySetting5D7A9F80CategoryEnumKey
 }
 
 /**
@@ -6811,12 +14552,12 @@ export type SafetyFeedback = {
    * @description Safety rating for a piece of content. The safety rating contains the category of harm and the harm probability level in that category for a piece of content. Content is classified for safety across a number of harm categories and the probability of the harm classification is included here.
    * @type object | undefined
    */
-  rating?: SafetyRating442Ea627
+  rating?: SafetyRating4695Fab1
   /**
    * @description Safety setting, affecting the safety-blocking behavior. Passing a safety setting for a category changes the allowed probability that content is blocked.
    * @type object | undefined
    */
-  setting?: SafetySetting
+  setting?: SafetySetting5D7A9F80
 }
 
 /**
@@ -6828,7 +14569,7 @@ export type TextCompletion = {
    * @description A collection of source attributions for a piece of content.
    * @type object | undefined
    */
-  citationMetadata?: CitationMetadataF3Eaee22
+  citationMetadata?: CitationMetadata8B521C14
   /**
    * @description Output only. The generated text returned from the model.
    * @type string | undefined
@@ -6838,7 +14579,7 @@ export type TextCompletion = {
    * @description Ratings for the safety of a response. There is at most one rating per category.
    * @type array | undefined
    */
-  safetyRatings?: SafetyRating442Ea627[]
+  safetyRatings?: SafetyRating4695Fab1[]
 }
 
 /**
@@ -6871,7 +14612,7 @@ export type Status = {
  * @description A citation to a source for a portion of a specific response.
  * @type object
  */
-export type CitationSource098B3538 = {
+export type CitationSourceD38A370A = {
   /**
    * @description Optional. Start of segment of the response that is attributed to this source. Index indicates the start of the segment, measured in bytes.
    *
@@ -6902,28 +14643,28 @@ export type CitationSource098B3538 = {
  * @description A collection of source attributions for a piece of content.
  * @type object
  */
-export type CitationMetadata66804368 = {
+export type CitationMetadata85B92A3A = {
   /**
    * @description Citations to sources for a specific response.
    * @type array | undefined
    */
-  citationSources?: CitationSource098B3538[]
+  citationSources?: CitationSourceD38A370A[]
 }
 
-export const contentFilter82Ff6FbfReasonEnum = {
+export const contentFilterBe7A9899ReasonEnum = {
   BLOCKED_REASON_UNSPECIFIED: 'BLOCKED_REASON_UNSPECIFIED',
   SAFETY: 'SAFETY',
   OTHER: 'OTHER',
 } as const
 
-export type ContentFilter82Ff6FbfReasonEnumKey =
-  (typeof contentFilter82Ff6FbfReasonEnum)[keyof typeof contentFilter82Ff6FbfReasonEnum]
+export type ContentFilterBe7A9899ReasonEnumKey =
+  (typeof contentFilterBe7A9899ReasonEnum)[keyof typeof contentFilterBe7A9899ReasonEnum]
 
 /**
  * @description Content filtering metadata associated with processing a single request. ContentFilter contains a reason and an optional supporting string. The reason may be unspecified.
  * @type object
  */
-export type ContentFilter82Ff6Fbf = {
+export type ContentFilterBe7A9899 = {
   /**
    * @description A string that describes the filtering behavior in more detail.
    * @type string | undefined
@@ -6933,10 +14674,10 @@ export type ContentFilter82Ff6Fbf = {
    * @description The reason content was blocked during request processing.
    * @type string | undefined
    */
-  reason?: ContentFilter82Ff6FbfReasonEnumKey
+  reason?: ContentFilterBe7A9899ReasonEnumKey
 }
 
-export const safetyRating6581Ee49CategoryEnum = {
+export const safetyRatingA244De6FCategoryEnum = {
   HARM_CATEGORY_UNSPECIFIED: 'HARM_CATEGORY_UNSPECIFIED',
   HARM_CATEGORY_DEROGATORY: 'HARM_CATEGORY_DEROGATORY',
   HARM_CATEGORY_TOXICITY: 'HARM_CATEGORY_TOXICITY',
@@ -6952,10 +14693,10 @@ export const safetyRating6581Ee49CategoryEnum = {
   HARM_CATEGORY_JAILBREAK: 'HARM_CATEGORY_JAILBREAK',
 } as const
 
-export type SafetyRating6581Ee49CategoryEnumKey =
-  (typeof safetyRating6581Ee49CategoryEnum)[keyof typeof safetyRating6581Ee49CategoryEnum]
+export type SafetyRatingA244De6FCategoryEnumKey =
+  (typeof safetyRatingA244De6FCategoryEnum)[keyof typeof safetyRatingA244De6FCategoryEnum]
 
-export const safetyRating6581Ee49ProbabilityEnum = {
+export const safetyRatingA244De6FProbabilityEnum = {
   HARM_PROBABILITY_UNSPECIFIED: 'HARM_PROBABILITY_UNSPECIFIED',
   NEGLIGIBLE: 'NEGLIGIBLE',
   LOW: 'LOW',
@@ -6963,24 +14704,24 @@ export const safetyRating6581Ee49ProbabilityEnum = {
   HIGH: 'HIGH',
 } as const
 
-export type SafetyRating6581Ee49ProbabilityEnumKey =
-  (typeof safetyRating6581Ee49ProbabilityEnum)[keyof typeof safetyRating6581Ee49ProbabilityEnum]
+export type SafetyRatingA244De6FProbabilityEnumKey =
+  (typeof safetyRatingA244De6FProbabilityEnum)[keyof typeof safetyRatingA244De6FProbabilityEnum]
 
 /**
  * @description Safety rating for a piece of content. The safety rating contains the category of harm and the harm probability level in that category for a piece of content. Content is classified for safety across a number of harm categories and the probability of the harm classification is included here.
  * @type object
  */
-export type SafetyRating6581Ee49 = {
+export type SafetyRatingA244De6F = {
   /**
    * @description Required. The category for this rating.
    * @type string | undefined
    */
-  category?: SafetyRating6581Ee49CategoryEnumKey
+  category?: SafetyRatingA244De6FCategoryEnumKey
   /**
    * @description Required. The probability of harm for this content.
    * @type string | undefined
    */
-  probability?: SafetyRating6581Ee49ProbabilityEnumKey
+  probability?: SafetyRatingA244De6FProbabilityEnumKey
   /**
    * @description Was this content blocked because of this rating?
    * @type boolean | undefined
@@ -6988,33 +14729,81 @@ export type SafetyRating6581Ee49 = {
   blocked?: boolean
 }
 
+export const safetySetting5A8B93BeThresholdEnum = {
+  HARM_BLOCK_THRESHOLD_UNSPECIFIED: 'HARM_BLOCK_THRESHOLD_UNSPECIFIED',
+  BLOCK_LOW_AND_ABOVE: 'BLOCK_LOW_AND_ABOVE',
+  BLOCK_MEDIUM_AND_ABOVE: 'BLOCK_MEDIUM_AND_ABOVE',
+  BLOCK_ONLY_HIGH: 'BLOCK_ONLY_HIGH',
+  BLOCK_NONE: 'BLOCK_NONE',
+  OFF: 'OFF',
+} as const
+
+export type SafetySetting5A8B93BeThresholdEnumKey =
+  (typeof safetySetting5A8B93BeThresholdEnum)[keyof typeof safetySetting5A8B93BeThresholdEnum]
+
+export const safetySetting5A8B93BeCategoryEnum = {
+  HARM_CATEGORY_UNSPECIFIED: 'HARM_CATEGORY_UNSPECIFIED',
+  HARM_CATEGORY_DEROGATORY: 'HARM_CATEGORY_DEROGATORY',
+  HARM_CATEGORY_TOXICITY: 'HARM_CATEGORY_TOXICITY',
+  HARM_CATEGORY_VIOLENCE: 'HARM_CATEGORY_VIOLENCE',
+  HARM_CATEGORY_SEXUAL: 'HARM_CATEGORY_SEXUAL',
+  HARM_CATEGORY_MEDICAL: 'HARM_CATEGORY_MEDICAL',
+  HARM_CATEGORY_DANGEROUS: 'HARM_CATEGORY_DANGEROUS',
+  HARM_CATEGORY_HARASSMENT: 'HARM_CATEGORY_HARASSMENT',
+  HARM_CATEGORY_HATE_SPEECH: 'HARM_CATEGORY_HATE_SPEECH',
+  HARM_CATEGORY_SEXUALLY_EXPLICIT: 'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+  HARM_CATEGORY_DANGEROUS_CONTENT: 'HARM_CATEGORY_DANGEROUS_CONTENT',
+  HARM_CATEGORY_CIVIC_INTEGRITY: 'HARM_CATEGORY_CIVIC_INTEGRITY',
+  HARM_CATEGORY_JAILBREAK: 'HARM_CATEGORY_JAILBREAK',
+} as const
+
+export type SafetySetting5A8B93BeCategoryEnumKey =
+  (typeof safetySetting5A8B93BeCategoryEnum)[keyof typeof safetySetting5A8B93BeCategoryEnum]
+
+/**
+ * @description Safety setting, affecting the safety-blocking behavior. Passing a safety setting for a category changes the allowed probability that content is blocked.
+ * @type object
+ */
+export type SafetySetting5A8B93Be = {
+  /**
+   * @description Required. Controls the probability threshold at which harm is blocked.
+   * @type string | undefined
+   */
+  threshold?: SafetySetting5A8B93BeThresholdEnumKey
+  /**
+   * @description Required. The category for this setting.
+   * @type string | undefined
+   */
+  category?: SafetySetting5A8B93BeCategoryEnumKey
+}
+
 /**
  * @description Safety feedback for an entire request. This field is populated if content in the input and/or response is blocked due to safety settings. SafetyFeedback may not exist for every HarmCategory. Each SafetyFeedback will return the safety settings used by the request as well as the lowest HarmProbability that should be allowed in order to return a result.
  * @type object
  */
-export type SafetyFeedbackCc09F9Df = {
+export type SafetyFeedback430202B9 = {
   /**
    * @description Safety rating for a piece of content. The safety rating contains the category of harm and the harm probability level in that category for a piece of content. Content is classified for safety across a number of harm categories and the probability of the harm classification is included here.
    * @type object | undefined
    */
-  rating?: SafetyRating6581Ee49
+  rating?: SafetyRatingA244De6F
   /**
    * @description Safety setting, affecting the safety-blocking behavior. Passing a safety setting for a category changes the allowed probability that content is blocked.
    * @type object | undefined
    */
-  setting?: SafetySetting
+  setting?: SafetySetting5A8B93Be
 }
 
 /**
  * @description Output text returned from a model.
  * @type object
  */
-export type TextCompletionFa92Bb3F = {
+export type TextCompletionBdb7C419 = {
   /**
    * @description A collection of source attributions for a piece of content.
    * @type object | undefined
    */
-  citationMetadata?: CitationMetadata66804368
+  citationMetadata?: CitationMetadata85B92A3A
   /**
    * @description Output only. The generated text returned from the model.
    * @type string | undefined
@@ -7024,7 +14813,7 @@ export type TextCompletionFa92Bb3F = {
    * @description Ratings for the safety of a response. There is at most one rating per category.
    * @type array | undefined
    */
-  safetyRatings?: SafetyRating6581Ee49[]
+  safetyRatings?: SafetyRatingA244De6F[]
 }
 
 export type GeminiPostV1BetaDynamicDynamicidGeneratecontentPath = {
@@ -7037,36 +14826,47 @@ export type GeminiPostV1BetaDynamicDynamicidGeneratecontentPath = {
  */
 export type GeminiPostV1BetaDynamicDynamicidGeneratecontentStatus200 = {
   /**
-   * @description Output only. response_id is used to identify each response.
-   * @type string | undefined
+   * @description The status of the underlying model. This is used to indicate the stage of the underlying model and the retirement time if applicable.
+   * @type object | undefined
    */
-  responseId?: string
+  modelStatus?: ModelStatus
   /**
    * @description Metadata on the generation request's token usage.
    * @type object | undefined
    */
   usageMetadata?: UsageMetadata
   /**
+   * @description Output only. response_id is used to identify each response.
+   * @type string | undefined
+   */
+  responseId?: string
+  /**
    * @description Output only. The model version used to generate the response.
    * @type string | undefined
    */
   modelVersion?: string
   /**
-   * @description The status of the underlying model. This is used to indicate the stage of the underlying model and the retirement time if applicable.
+   * @description A set of the feedback metadata the prompt specified in `GenerateContentRequest.content`.
    * @type object | undefined
    */
-  modelStatus?: ModelStatus
+  promptFeedback?: PromptFeedback
   /**
    * @description Candidate responses from the model.
    * @type array | undefined
    */
   candidates?: Candidate[]
-  /**
-   * @description A set of the feedback metadata the prompt specified in `GenerateContentRequest.content`.
-   * @type object | undefined
-   */
-  promptFeedback?: PromptFeedback
 }
+
+export const geminiPostV1BetaDynamicDynamicidGeneratecontentRequestServiceTierEnum =
+  {
+    unspecified: 'unspecified',
+    standard: 'standard',
+    flex: 'flex',
+    priority: 'priority',
+  } as const
+
+export type GeminiPostV1BetaDynamicDynamicidGeneratecontentRequestServiceTierEnumKey =
+  (typeof geminiPostV1BetaDynamicDynamicidGeneratecontentRequestServiceTierEnum)[keyof typeof geminiPostV1BetaDynamicDynamicidGeneratecontentRequestServiceTierEnum]
 
 export const geminiPostV1BetaDynamicDynamicidGeneratecontentRequestModelEnum = {
   'antigravity-preview-05-2026': 'antigravity-preview-05-2026',
@@ -7075,7 +14875,6 @@ export const geminiPostV1BetaDynamicDynamicidGeneratecontentRequestModelEnum = {
   aqa: 'aqa',
   'deep-research-max-preview-04-2026': 'deep-research-max-preview-04-2026',
   'deep-research-preview-04-2026': 'deep-research-preview-04-2026',
-  'deep-research-pro-preview-12-2025': 'deep-research-pro-preview-12-2025',
   'gemini-2.5-computer-use-preview-10-2025':
     'gemini-2.5-computer-use-preview-10-2025',
   'gemini-2.5-flash': 'gemini-2.5-flash',
@@ -7117,6 +14916,9 @@ export const geminiPostV1BetaDynamicDynamicidGeneratecontentRequestModelEnum = {
   'gemini-4-argon': 'gemini-4-argon',
   'gemini-4-carbon': 'gemini-4-carbon',
   'gemini-4-hydrogen': 'gemini-4-hydrogen',
+  'gemini-4-live': 'gemini-4-live',
+  'gemini-4-live-translate': 'gemini-4-live-translate',
+  'gemini-4-neon': 'gemini-4-neon',
   'gemini-decision-1': 'gemini-decision-1',
   'gemini-embedding-001': 'gemini-embedding-001',
   'gemini-embedding-2': 'gemini-embedding-2',
@@ -7124,6 +14926,7 @@ export const geminiPostV1BetaDynamicDynamicidGeneratecontentRequestModelEnum = {
   'gemini-flash-latest': 'gemini-flash-latest',
   'gemini-flash-lite-latest': 'gemini-flash-lite-latest',
   'gemini-nano-banana-2.1': 'gemini-nano-banana-2.1',
+  'gemini-nano-banana-3': 'gemini-nano-banana-3',
   'gemini-omni-1.1-flash': 'gemini-omni-1.1-flash',
   'gemini-omni-1.2-flash': 'gemini-omni-1.2-flash',
   'gemini-omni-flash-preview': 'gemini-omni-flash-preview',
@@ -7131,8 +14934,11 @@ export const geminiPostV1BetaDynamicDynamicidGeneratecontentRequestModelEnum = {
   'gemini-robotics-er-2-preview': 'gemini-robotics-er-2-preview',
   'gemini-robotics-er-2-streaming-preview':
     'gemini-robotics-er-2-streaming-preview',
+  'gemini-transcribe-1': 'gemini-transcribe-1',
+  'gemini-transcribe-live-1': 'gemini-transcribe-live-1',
   'gemma-4-26b-a4b-it': 'gemma-4-26b-a4b-it',
   'gemma-4-31b-it': 'gemma-4-31b-it',
+  'genie-4': 'genie-4',
   'lyria-3.5': 'lyria-3.5',
   'lyria-3-clip-preview': 'lyria-3-clip-preview',
   'lyria-3-pro-preview': 'lyria-3-pro-preview',
@@ -7142,17 +14948,6 @@ export const geminiPostV1BetaDynamicDynamicidGeneratecontentRequestModelEnum = {
 
 export type GeminiPostV1BetaDynamicDynamicidGeneratecontentRequestModelEnumKey =
   (typeof geminiPostV1BetaDynamicDynamicidGeneratecontentRequestModelEnum)[keyof typeof geminiPostV1BetaDynamicDynamicidGeneratecontentRequestModelEnum]
-
-export const geminiPostV1BetaDynamicDynamicidGeneratecontentRequestServiceTierEnum =
-  {
-    unspecified: 'unspecified',
-    standard: 'standard',
-    flex: 'flex',
-    priority: 'priority',
-  } as const
-
-export type GeminiPostV1BetaDynamicDynamicidGeneratecontentRequestServiceTierEnumKey =
-  (typeof geminiPostV1BetaDynamicDynamicidGeneratecontentRequestServiceTierEnum)[keyof typeof geminiPostV1BetaDynamicDynamicidGeneratecontentRequestServiceTierEnum]
 
 /**
  * @description Request to generate a completion from the model.
@@ -7167,60 +14962,65 @@ export type GeminiPostV1BetaDynamicDynamicidGeneratecontentBody = {
     [key: string]: string
   }
   /**
+   * @description Optional. The name of the content [cached](https://aistudio.google.com/docs/caching) to use as context to serve the prediction. Format: `cachedContents/{cachedContent}`
+   * @type string | undefined
+   */
+  cachedContent?: string
+  /**
+   * @description Required. The content of the current conversation with the model. For single-turn queries, this is a single instance. For multi-turn queries like [chat](https://aistudio.google.com/docs/text-generation#multi-turn-conversations), this is a repeated field that contains the conversation history and the latest request.
+   * @type array | undefined
+   */
+  contents?: Content105E3D1C[]
+  /**
+   * @description Optional. A list of unique `SafetySetting` instances for blocking unsafe content. This will be enforced on the `GenerateContentRequest.contents` and `GenerateContentResponse.candidates`. There should not be more than one setting for each `SafetyCategory` type. The API will block any contents and responses that fail to meet the thresholds set by these settings. This list overrides the default settings for each `SafetyCategory` specified in the safety_settings. If there is no `SafetySetting` for a given `SafetyCategory` provided in the list, the API will use the default safety setting for that category. Harm categories HARM_CATEGORY_HATE_SPEECH, HARM_CATEGORY_SEXUALLY_EXPLICIT, HARM_CATEGORY_DANGEROUS_CONTENT, HARM_CATEGORY_HARASSMENT, HARM_CATEGORY_CIVIC_INTEGRITY, HARM_CATEGORY_JAILBREAK are supported. Refer to the [guide](https://aistudio.google.com/docs/safety-settings) for detailed information on available safety settings. Also refer to the [Safety guidance](https://aistudio.google.com/docs/safety-guidance) to learn how to incorporate safety considerations in your AI applications.
+   * @type array | undefined
+   */
+  safetySettings?: SafetySettingE9702F51[]
+  /**
+   * @description Optional. The service tier of the request.
+   * @type string | undefined
+   */
+  serviceTier?: GeminiPostV1BetaDynamicDynamicidGeneratecontentRequestServiceTierEnumKey
+  /**
    * @description Optional. A list of `Tools` the `Model` may use to generate the next response. A `Tool` is a piece of code that enables the system to interact with external systems to perform an action, or set of actions, outside of knowledge and scope of the `Model`. Supported `Tool`s are `Function` and `code_execution`. Refer to the [Function calling](https://aistudio.google.com/docs/function-calling) and the [Code execution](https://aistudio.google.com/docs/code-execution) guides to learn more.
    * @type array | undefined
    */
-  tools?: Tool[]
+  tools?: Tool90Cb8F47[]
   /**
-   * @description Optional. An opaque continuation token used to resume generation from a previous `GenerateContent` or `StreamGenerateContent` response that stopped with `finish_reason` set to `CONTINUATION`. Note that `contents` is mandatory and must identically replicate the prompt and conversation history from the initial request when continuation token is provided in a request.
-   * @type string | undefined
+   * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
+   * @type object | undefined
    */
-  continuationToken?: string
+  systemInstruction?: Content105E3D1C
+  /**
+   * @description Configuration options for model generation and outputs. Not all parameters are configurable for every model.
+   * @type object | undefined
+   */
+  generationConfig?: GenerationConfigCe9F78A9
   /**
    * @description The Tool configuration containing parameters for specifying `Tool` use in the request.
    * @type object | undefined
    */
   toolConfig?: ToolConfig
   /**
-   * @description Required. The content of the current conversation with the model. For single-turn queries, this is a single instance. For multi-turn queries like [chat](https://aistudio.google.com/docs/text-generation#multi-turn-conversations), this is a repeated field that contains the conversation history and the latest request.
-   * @type array | undefined
-   */
-  contents?: Content[]
-  /**
-   * @description Configuration options for model generation and outputs. Not all parameters are configurable for every model.
-   * @type object | undefined
-   */
-  generationConfig?: GenerationConfig
-  /**
-   * @description Optional. Configures the logging behavior for a given request. If set, it takes precedence over the project-level logging config.
-   * @type boolean | undefined
-   */
-  store?: boolean
-  /**
-   * @description Optional. The name of the content [cached](https://aistudio.google.com/docs/caching) to use as context to serve the prediction. Format: `cachedContents/{cachedContent}`
-   * @type string | undefined
-   */
-  cachedContent?: string
-  /**
    * @description Required. The name of the `Model` to use for generating the completion. Format: `models/{model}`.
    * @type string | undefined
    */
   model?: GeminiPostV1BetaDynamicDynamicidGeneratecontentRequestModelEnumKey
   /**
-   * @description Optional. A list of unique `SafetySetting` instances for blocking unsafe content. This will be enforced on the `GenerateContentRequest.contents` and `GenerateContentResponse.candidates`. There should not be more than one setting for each `SafetyCategory` type. The API will block any contents and responses that fail to meet the thresholds set by these settings. This list overrides the default settings for each `SafetyCategory` specified in the safety_settings. If there is no `SafetySetting` for a given `SafetyCategory` provided in the list, the API will use the default safety setting for that category. Harm categories HARM_CATEGORY_HATE_SPEECH, HARM_CATEGORY_SEXUALLY_EXPLICIT, HARM_CATEGORY_DANGEROUS_CONTENT, HARM_CATEGORY_HARASSMENT, HARM_CATEGORY_CIVIC_INTEGRITY, HARM_CATEGORY_JAILBREAK are supported. Refer to the [guide](https://aistudio.google.com/docs/safety-settings) for detailed information on available safety settings. Also refer to the [Safety guidance](https://aistudio.google.com/docs/safety-guidance) to learn how to incorporate safety considerations in your AI applications.
-   * @type array | undefined
-   */
-  safetySettings?: SafetySetting[]
-  /**
-   * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
-   * @type object | undefined
-   */
-  systemInstruction?: Content
-  /**
-   * @description Optional. The service tier of the request.
+   * @description Optional. An opaque continuation token used to resume generation from a previous `GenerateContent` or `StreamGenerateContent` response that stopped with `finish_reason` set to `CONTINUATION`. Note that `contents` is mandatory and must identically replicate the prompt and conversation history from the initial request when continuation token is provided in a request.
    * @type string | undefined
    */
-  serviceTier?: GeminiPostV1BetaDynamicDynamicidGeneratecontentRequestServiceTierEnumKey
+  continuationToken?: string
+  /**
+   * @description Request-level prefix caching controls.
+   * @type object | undefined
+   */
+  cacheControl?: RequestCacheControl2Ffb7De9
+  /**
+   * @description Optional. Configures the logging behavior for a given request. If set, it takes precedence over the project-level logging config.
+   * @type boolean | undefined
+   */
+  store?: boolean
 }
 
 export type GeminiPostV1BetaDynamicDynamicidGeneratecontentOptions = {
@@ -7250,36 +15050,47 @@ export type GeminiPostV1BetaDynamicDynamicidStreamgeneratecontentPath = {
  */
 export type GeminiPostV1BetaDynamicDynamicidStreamgeneratecontentStatus200 = {
   /**
-   * @description Output only. response_id is used to identify each response.
-   * @type string | undefined
+   * @description The status of the underlying model. This is used to indicate the stage of the underlying model and the retirement time if applicable.
+   * @type object | undefined
    */
-  responseId?: string
+  modelStatus?: ModelStatus
   /**
    * @description Metadata on the generation request's token usage.
    * @type object | undefined
    */
   usageMetadata?: UsageMetadata
   /**
+   * @description Output only. response_id is used to identify each response.
+   * @type string | undefined
+   */
+  responseId?: string
+  /**
    * @description Output only. The model version used to generate the response.
    * @type string | undefined
    */
   modelVersion?: string
   /**
-   * @description The status of the underlying model. This is used to indicate the stage of the underlying model and the retirement time if applicable.
-   * @type object | undefined
-   */
-  modelStatus?: ModelStatus
-  /**
-   * @description Candidate responses from the model.
-   * @type array | undefined
-   */
-  candidates?: CandidateC8Cd3123[]
-  /**
    * @description A set of the feedback metadata the prompt specified in `GenerateContentRequest.content`.
    * @type object | undefined
    */
   promptFeedback?: PromptFeedback
+  /**
+   * @description Candidate responses from the model.
+   * @type array | undefined
+   */
+  candidates?: Candidate503Feda7[]
 }
+
+export const geminiPostV1BetaDynamicDynamicidStreamgeneratecontentRequestServiceTierEnum =
+  {
+    unspecified: 'unspecified',
+    standard: 'standard',
+    flex: 'flex',
+    priority: 'priority',
+  } as const
+
+export type GeminiPostV1BetaDynamicDynamicidStreamgeneratecontentRequestServiceTierEnumKey =
+  (typeof geminiPostV1BetaDynamicDynamicidStreamgeneratecontentRequestServiceTierEnum)[keyof typeof geminiPostV1BetaDynamicDynamicidStreamgeneratecontentRequestServiceTierEnum]
 
 export const geminiPostV1BetaDynamicDynamicidStreamgeneratecontentRequestModelEnum =
   {
@@ -7289,7 +15100,6 @@ export const geminiPostV1BetaDynamicDynamicidStreamgeneratecontentRequestModelEn
     aqa: 'aqa',
     'deep-research-max-preview-04-2026': 'deep-research-max-preview-04-2026',
     'deep-research-preview-04-2026': 'deep-research-preview-04-2026',
-    'deep-research-pro-preview-12-2025': 'deep-research-pro-preview-12-2025',
     'gemini-2.5-computer-use-preview-10-2025':
       'gemini-2.5-computer-use-preview-10-2025',
     'gemini-2.5-flash': 'gemini-2.5-flash',
@@ -7331,6 +15141,9 @@ export const geminiPostV1BetaDynamicDynamicidStreamgeneratecontentRequestModelEn
     'gemini-4-argon': 'gemini-4-argon',
     'gemini-4-carbon': 'gemini-4-carbon',
     'gemini-4-hydrogen': 'gemini-4-hydrogen',
+    'gemini-4-live': 'gemini-4-live',
+    'gemini-4-live-translate': 'gemini-4-live-translate',
+    'gemini-4-neon': 'gemini-4-neon',
     'gemini-decision-1': 'gemini-decision-1',
     'gemini-embedding-001': 'gemini-embedding-001',
     'gemini-embedding-2': 'gemini-embedding-2',
@@ -7338,6 +15151,7 @@ export const geminiPostV1BetaDynamicDynamicidStreamgeneratecontentRequestModelEn
     'gemini-flash-latest': 'gemini-flash-latest',
     'gemini-flash-lite-latest': 'gemini-flash-lite-latest',
     'gemini-nano-banana-2.1': 'gemini-nano-banana-2.1',
+    'gemini-nano-banana-3': 'gemini-nano-banana-3',
     'gemini-omni-1.1-flash': 'gemini-omni-1.1-flash',
     'gemini-omni-1.2-flash': 'gemini-omni-1.2-flash',
     'gemini-omni-flash-preview': 'gemini-omni-flash-preview',
@@ -7345,8 +15159,11 @@ export const geminiPostV1BetaDynamicDynamicidStreamgeneratecontentRequestModelEn
     'gemini-robotics-er-2-preview': 'gemini-robotics-er-2-preview',
     'gemini-robotics-er-2-streaming-preview':
       'gemini-robotics-er-2-streaming-preview',
+    'gemini-transcribe-1': 'gemini-transcribe-1',
+    'gemini-transcribe-live-1': 'gemini-transcribe-live-1',
     'gemma-4-26b-a4b-it': 'gemma-4-26b-a4b-it',
     'gemma-4-31b-it': 'gemma-4-31b-it',
+    'genie-4': 'genie-4',
     'lyria-3.5': 'lyria-3.5',
     'lyria-3-clip-preview': 'lyria-3-clip-preview',
     'lyria-3-pro-preview': 'lyria-3-pro-preview',
@@ -7356,17 +15173,6 @@ export const geminiPostV1BetaDynamicDynamicidStreamgeneratecontentRequestModelEn
 
 export type GeminiPostV1BetaDynamicDynamicidStreamgeneratecontentRequestModelEnumKey =
   (typeof geminiPostV1BetaDynamicDynamicidStreamgeneratecontentRequestModelEnum)[keyof typeof geminiPostV1BetaDynamicDynamicidStreamgeneratecontentRequestModelEnum]
-
-export const geminiPostV1BetaDynamicDynamicidStreamgeneratecontentRequestServiceTierEnum =
-  {
-    unspecified: 'unspecified',
-    standard: 'standard',
-    flex: 'flex',
-    priority: 'priority',
-  } as const
-
-export type GeminiPostV1BetaDynamicDynamicidStreamgeneratecontentRequestServiceTierEnumKey =
-  (typeof geminiPostV1BetaDynamicDynamicidStreamgeneratecontentRequestServiceTierEnum)[keyof typeof geminiPostV1BetaDynamicDynamicidStreamgeneratecontentRequestServiceTierEnum]
 
 /**
  * @description Request to generate a completion from the model.
@@ -7381,60 +15187,65 @@ export type GeminiPostV1BetaDynamicDynamicidStreamgeneratecontentBody = {
     [key: string]: string
   }
   /**
+   * @description Optional. The name of the content [cached](https://aistudio.google.com/docs/caching) to use as context to serve the prediction. Format: `cachedContents/{cachedContent}`
+   * @type string | undefined
+   */
+  cachedContent?: string
+  /**
+   * @description Required. The content of the current conversation with the model. For single-turn queries, this is a single instance. For multi-turn queries like [chat](https://aistudio.google.com/docs/text-generation#multi-turn-conversations), this is a repeated field that contains the conversation history and the latest request.
+   * @type array | undefined
+   */
+  contents?: ContentD1Fd0609[]
+  /**
+   * @description Optional. A list of unique `SafetySetting` instances for blocking unsafe content. This will be enforced on the `GenerateContentRequest.contents` and `GenerateContentResponse.candidates`. There should not be more than one setting for each `SafetyCategory` type. The API will block any contents and responses that fail to meet the thresholds set by these settings. This list overrides the default settings for each `SafetyCategory` specified in the safety_settings. If there is no `SafetySetting` for a given `SafetyCategory` provided in the list, the API will use the default safety setting for that category. Harm categories HARM_CATEGORY_HATE_SPEECH, HARM_CATEGORY_SEXUALLY_EXPLICIT, HARM_CATEGORY_DANGEROUS_CONTENT, HARM_CATEGORY_HARASSMENT, HARM_CATEGORY_CIVIC_INTEGRITY, HARM_CATEGORY_JAILBREAK are supported. Refer to the [guide](https://aistudio.google.com/docs/safety-settings) for detailed information on available safety settings. Also refer to the [Safety guidance](https://aistudio.google.com/docs/safety-guidance) to learn how to incorporate safety considerations in your AI applications.
+   * @type array | undefined
+   */
+  safetySettings?: SafetySetting85C538F2[]
+  /**
+   * @description Optional. The service tier of the request.
+   * @type string | undefined
+   */
+  serviceTier?: GeminiPostV1BetaDynamicDynamicidStreamgeneratecontentRequestServiceTierEnumKey
+  /**
    * @description Optional. A list of `Tools` the `Model` may use to generate the next response. A `Tool` is a piece of code that enables the system to interact with external systems to perform an action, or set of actions, outside of knowledge and scope of the `Model`. Supported `Tool`s are `Function` and `code_execution`. Refer to the [Function calling](https://aistudio.google.com/docs/function-calling) and the [Code execution](https://aistudio.google.com/docs/code-execution) guides to learn more.
    * @type array | undefined
    */
-  tools?: Tool[]
+  tools?: Tool65Ea22D4[]
   /**
-   * @description Optional. An opaque continuation token used to resume generation from a previous `GenerateContent` or `StreamGenerateContent` response that stopped with `finish_reason` set to `CONTINUATION`. Note that `contents` is mandatory and must identically replicate the prompt and conversation history from the initial request when continuation token is provided in a request.
-   * @type string | undefined
+   * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
+   * @type object | undefined
    */
-  continuationToken?: string
+  systemInstruction?: ContentD1Fd0609
+  /**
+   * @description Configuration options for model generation and outputs. Not all parameters are configurable for every model.
+   * @type object | undefined
+   */
+  generationConfig?: GenerationConfig38Fd48Ca
   /**
    * @description The Tool configuration containing parameters for specifying `Tool` use in the request.
    * @type object | undefined
    */
   toolConfig?: ToolConfig
   /**
-   * @description Required. The content of the current conversation with the model. For single-turn queries, this is a single instance. For multi-turn queries like [chat](https://aistudio.google.com/docs/text-generation#multi-turn-conversations), this is a repeated field that contains the conversation history and the latest request.
-   * @type array | undefined
-   */
-  contents?: Content[]
-  /**
-   * @description Configuration options for model generation and outputs. Not all parameters are configurable for every model.
-   * @type object | undefined
-   */
-  generationConfig?: GenerationConfig
-  /**
-   * @description Optional. Configures the logging behavior for a given request. If set, it takes precedence over the project-level logging config.
-   * @type boolean | undefined
-   */
-  store?: boolean
-  /**
-   * @description Optional. The name of the content [cached](https://aistudio.google.com/docs/caching) to use as context to serve the prediction. Format: `cachedContents/{cachedContent}`
-   * @type string | undefined
-   */
-  cachedContent?: string
-  /**
    * @description Required. The name of the `Model` to use for generating the completion. Format: `models/{model}`.
    * @type string | undefined
    */
   model?: GeminiPostV1BetaDynamicDynamicidStreamgeneratecontentRequestModelEnumKey
   /**
-   * @description Optional. A list of unique `SafetySetting` instances for blocking unsafe content. This will be enforced on the `GenerateContentRequest.contents` and `GenerateContentResponse.candidates`. There should not be more than one setting for each `SafetyCategory` type. The API will block any contents and responses that fail to meet the thresholds set by these settings. This list overrides the default settings for each `SafetyCategory` specified in the safety_settings. If there is no `SafetySetting` for a given `SafetyCategory` provided in the list, the API will use the default safety setting for that category. Harm categories HARM_CATEGORY_HATE_SPEECH, HARM_CATEGORY_SEXUALLY_EXPLICIT, HARM_CATEGORY_DANGEROUS_CONTENT, HARM_CATEGORY_HARASSMENT, HARM_CATEGORY_CIVIC_INTEGRITY, HARM_CATEGORY_JAILBREAK are supported. Refer to the [guide](https://aistudio.google.com/docs/safety-settings) for detailed information on available safety settings. Also refer to the [Safety guidance](https://aistudio.google.com/docs/safety-guidance) to learn how to incorporate safety considerations in your AI applications.
-   * @type array | undefined
-   */
-  safetySettings?: SafetySetting[]
-  /**
-   * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
-   * @type object | undefined
-   */
-  systemInstruction?: Content
-  /**
-   * @description Optional. The service tier of the request.
+   * @description Optional. An opaque continuation token used to resume generation from a previous `GenerateContent` or `StreamGenerateContent` response that stopped with `finish_reason` set to `CONTINUATION`. Note that `contents` is mandatory and must identically replicate the prompt and conversation history from the initial request when continuation token is provided in a request.
    * @type string | undefined
    */
-  serviceTier?: GeminiPostV1BetaDynamicDynamicidStreamgeneratecontentRequestServiceTierEnumKey
+  continuationToken?: string
+  /**
+   * @description Request-level prefix caching controls.
+   * @type object | undefined
+   */
+  cacheControl?: RequestCacheControl96E2F28A
+  /**
+   * @description Optional. Configures the logging behavior for a given request. If set, it takes precedence over the project-level logging config.
+   * @type boolean | undefined
+   */
+  store?: boolean
 }
 
 export type GeminiPostV1BetaDynamicDynamicidStreamgeneratecontentOptions = {
@@ -7689,15 +15500,15 @@ export type GeminiPostV1BetaModelsModelsidCounttokensStatus200 = {
  */
 export type GeminiPostV1BetaModelsModelsidCounttokensBody = {
   /**
+   * @description Optional. The input given to the model as a prompt. This field is ignored when `generate_content_request` is set.
+   * @type array | undefined
+   */
+  contents?: Content296C5F82[]
+  /**
    * @description Request to generate a completion from the model.
    * @type object | undefined
    */
   generateContentRequest?: GenerateContentRequest
-  /**
-   * @description Optional. The input given to the model as a prompt. This field is ignored when `generate_content_request` is set.
-   * @type array | undefined
-   */
-  contents?: Content[]
 }
 
 export type GeminiPostV1BetaModelsModelsidCounttokensOptions = {
@@ -7738,21 +15549,6 @@ export type GeminiPostV1BetaModelsModelsidEmbedcontentStatus200 = {
   usageMetadata?: EmbeddingUsageMetadata6B789706
 }
 
-export const geminiPostV1BetaModelsModelsidEmbedcontentRequestTaskTypeEnum = {
-  TASK_TYPE_UNSPECIFIED: 'TASK_TYPE_UNSPECIFIED',
-  RETRIEVAL_QUERY: 'RETRIEVAL_QUERY',
-  RETRIEVAL_DOCUMENT: 'RETRIEVAL_DOCUMENT',
-  SEMANTIC_SIMILARITY: 'SEMANTIC_SIMILARITY',
-  CLASSIFICATION: 'CLASSIFICATION',
-  CLUSTERING: 'CLUSTERING',
-  QUESTION_ANSWERING: 'QUESTION_ANSWERING',
-  FACT_VERIFICATION: 'FACT_VERIFICATION',
-  CODE_RETRIEVAL_QUERY: 'CODE_RETRIEVAL_QUERY',
-} as const
-
-export type GeminiPostV1BetaModelsModelsidEmbedcontentRequestTaskTypeEnumKey =
-  (typeof geminiPostV1BetaModelsModelsidEmbedcontentRequestTaskTypeEnum)[keyof typeof geminiPostV1BetaModelsModelsidEmbedcontentRequestTaskTypeEnum]
-
 export const geminiPostV1BetaModelsModelsidEmbedcontentRequestModelEnum = {
   'antigravity-preview-05-2026': 'antigravity-preview-05-2026',
   'antigravity-preview-09-2026': 'antigravity-preview-09-2026',
@@ -7760,7 +15556,6 @@ export const geminiPostV1BetaModelsModelsidEmbedcontentRequestModelEnum = {
   aqa: 'aqa',
   'deep-research-max-preview-04-2026': 'deep-research-max-preview-04-2026',
   'deep-research-preview-04-2026': 'deep-research-preview-04-2026',
-  'deep-research-pro-preview-12-2025': 'deep-research-pro-preview-12-2025',
   'gemini-2.5-computer-use-preview-10-2025':
     'gemini-2.5-computer-use-preview-10-2025',
   'gemini-2.5-flash': 'gemini-2.5-flash',
@@ -7802,6 +15597,9 @@ export const geminiPostV1BetaModelsModelsidEmbedcontentRequestModelEnum = {
   'gemini-4-argon': 'gemini-4-argon',
   'gemini-4-carbon': 'gemini-4-carbon',
   'gemini-4-hydrogen': 'gemini-4-hydrogen',
+  'gemini-4-live': 'gemini-4-live',
+  'gemini-4-live-translate': 'gemini-4-live-translate',
+  'gemini-4-neon': 'gemini-4-neon',
   'gemini-decision-1': 'gemini-decision-1',
   'gemini-embedding-001': 'gemini-embedding-001',
   'gemini-embedding-2': 'gemini-embedding-2',
@@ -7809,6 +15607,7 @@ export const geminiPostV1BetaModelsModelsidEmbedcontentRequestModelEnum = {
   'gemini-flash-latest': 'gemini-flash-latest',
   'gemini-flash-lite-latest': 'gemini-flash-lite-latest',
   'gemini-nano-banana-2.1': 'gemini-nano-banana-2.1',
+  'gemini-nano-banana-3': 'gemini-nano-banana-3',
   'gemini-omni-1.1-flash': 'gemini-omni-1.1-flash',
   'gemini-omni-1.2-flash': 'gemini-omni-1.2-flash',
   'gemini-omni-flash-preview': 'gemini-omni-flash-preview',
@@ -7816,8 +15615,11 @@ export const geminiPostV1BetaModelsModelsidEmbedcontentRequestModelEnum = {
   'gemini-robotics-er-2-preview': 'gemini-robotics-er-2-preview',
   'gemini-robotics-er-2-streaming-preview':
     'gemini-robotics-er-2-streaming-preview',
+  'gemini-transcribe-1': 'gemini-transcribe-1',
+  'gemini-transcribe-live-1': 'gemini-transcribe-live-1',
   'gemma-4-26b-a4b-it': 'gemma-4-26b-a4b-it',
   'gemma-4-31b-it': 'gemma-4-31b-it',
+  'genie-4': 'genie-4',
   'lyria-3.5': 'lyria-3.5',
   'lyria-3-clip-preview': 'lyria-3-clip-preview',
   'lyria-3-pro-preview': 'lyria-3-pro-preview',
@@ -7827,6 +15629,21 @@ export const geminiPostV1BetaModelsModelsidEmbedcontentRequestModelEnum = {
 
 export type GeminiPostV1BetaModelsModelsidEmbedcontentRequestModelEnumKey =
   (typeof geminiPostV1BetaModelsModelsidEmbedcontentRequestModelEnum)[keyof typeof geminiPostV1BetaModelsModelsidEmbedcontentRequestModelEnum]
+
+export const geminiPostV1BetaModelsModelsidEmbedcontentRequestTaskTypeEnum = {
+  TASK_TYPE_UNSPECIFIED: 'TASK_TYPE_UNSPECIFIED',
+  RETRIEVAL_QUERY: 'RETRIEVAL_QUERY',
+  RETRIEVAL_DOCUMENT: 'RETRIEVAL_DOCUMENT',
+  SEMANTIC_SIMILARITY: 'SEMANTIC_SIMILARITY',
+  CLASSIFICATION: 'CLASSIFICATION',
+  CLUSTERING: 'CLUSTERING',
+  QUESTION_ANSWERING: 'QUESTION_ANSWERING',
+  FACT_VERIFICATION: 'FACT_VERIFICATION',
+  CODE_RETRIEVAL_QUERY: 'CODE_RETRIEVAL_QUERY',
+} as const
+
+export type GeminiPostV1BetaModelsModelsidEmbedcontentRequestTaskTypeEnumKey =
+  (typeof geminiPostV1BetaModelsModelsidEmbedcontentRequestTaskTypeEnum)[keyof typeof geminiPostV1BetaModelsModelsidEmbedcontentRequestTaskTypeEnum]
 
 /**
  * @description Request containing the `Content` for the model to embed.
@@ -7841,15 +15658,20 @@ export type GeminiPostV1BetaModelsModelsidEmbedcontentBody = {
    */
   outputDimensionality?: number
   /**
+   * @description Required. The model's resource name. This serves as an ID for the Model to use. This name should match a model name returned by the `ListModels` method. Format: `models/{model}`
+   * @type string | undefined
+   */
+  model?: GeminiPostV1BetaModelsModelsidEmbedcontentRequestModelEnumKey
+  /**
    * @description Optional. Deprecated: Please use EmbedContentConfig.task_type instead. Optional task type for which the embeddings will be used. Not supported on earlier models (`models/embedding-001`).
    * @type string | undefined
    */
   taskType?: GeminiPostV1BetaModelsModelsidEmbedcontentRequestTaskTypeEnumKey
   /**
-   * @description Required. The model's resource name. This serves as an ID for the Model to use. This name should match a model name returned by the `ListModels` method. Format: `models/{model}`
-   * @type string | undefined
+   * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
+   * @type object | undefined
    */
-  model?: GeminiPostV1BetaModelsModelsidEmbedcontentRequestModelEnumKey
+  content?: ContentEfadecef
   /**
    * @description Configurations for the EmbedContent request.
    * @type object | undefined
@@ -7860,11 +15682,6 @@ export type GeminiPostV1BetaModelsModelsidEmbedcontentBody = {
    * @type string | undefined
    */
   title?: string
-  /**
-   * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
-   * @type object | undefined
-   */
-  content?: Content6E2Efbfe
 }
 
 export type GeminiPostV1BetaModelsModelsidEmbedcontentOptions = {
@@ -7907,7 +15724,6 @@ export const geminiPostV1BetaModelsModelsidEmbedtextRequestModelEnum = {
   aqa: 'aqa',
   'deep-research-max-preview-04-2026': 'deep-research-max-preview-04-2026',
   'deep-research-preview-04-2026': 'deep-research-preview-04-2026',
-  'deep-research-pro-preview-12-2025': 'deep-research-pro-preview-12-2025',
   'gemini-2.5-computer-use-preview-10-2025':
     'gemini-2.5-computer-use-preview-10-2025',
   'gemini-2.5-flash': 'gemini-2.5-flash',
@@ -7949,6 +15765,9 @@ export const geminiPostV1BetaModelsModelsidEmbedtextRequestModelEnum = {
   'gemini-4-argon': 'gemini-4-argon',
   'gemini-4-carbon': 'gemini-4-carbon',
   'gemini-4-hydrogen': 'gemini-4-hydrogen',
+  'gemini-4-live': 'gemini-4-live',
+  'gemini-4-live-translate': 'gemini-4-live-translate',
+  'gemini-4-neon': 'gemini-4-neon',
   'gemini-decision-1': 'gemini-decision-1',
   'gemini-embedding-001': 'gemini-embedding-001',
   'gemini-embedding-2': 'gemini-embedding-2',
@@ -7956,6 +15775,7 @@ export const geminiPostV1BetaModelsModelsidEmbedtextRequestModelEnum = {
   'gemini-flash-latest': 'gemini-flash-latest',
   'gemini-flash-lite-latest': 'gemini-flash-lite-latest',
   'gemini-nano-banana-2.1': 'gemini-nano-banana-2.1',
+  'gemini-nano-banana-3': 'gemini-nano-banana-3',
   'gemini-omni-1.1-flash': 'gemini-omni-1.1-flash',
   'gemini-omni-1.2-flash': 'gemini-omni-1.2-flash',
   'gemini-omni-flash-preview': 'gemini-omni-flash-preview',
@@ -7963,8 +15783,11 @@ export const geminiPostV1BetaModelsModelsidEmbedtextRequestModelEnum = {
   'gemini-robotics-er-2-preview': 'gemini-robotics-er-2-preview',
   'gemini-robotics-er-2-streaming-preview':
     'gemini-robotics-er-2-streaming-preview',
+  'gemini-transcribe-1': 'gemini-transcribe-1',
+  'gemini-transcribe-live-1': 'gemini-transcribe-live-1',
   'gemma-4-26b-a4b-it': 'gemma-4-26b-a4b-it',
   'gemma-4-31b-it': 'gemma-4-31b-it',
+  'genie-4': 'genie-4',
   'lyria-3.5': 'lyria-3.5',
   'lyria-3-clip-preview': 'lyria-3-clip-preview',
   'lyria-3-pro-preview': 'lyria-3-pro-preview',
@@ -8019,22 +15842,22 @@ export type GeminiPostV1BetaModelsModelsidGenerateanswerPath = {
  */
 export type GeminiPostV1BetaModelsModelsidGenerateanswerStatus200 = {
   /**
-   * @description A response candidate generated from the model.
-   * @type object | undefined
-   */
-  answer?: Candidate1Bea1437
-  /**
-   * @description Feedback related to the input data used to answer the question, as opposed to the model-generated response to the question.
-   * @type object | undefined
-   */
-  inputFeedback?: InputFeedback
-  /**
    * @description Output only. The model's estimate of the probability that its answer is correct and grounded in the input passages. A low `answerable_probability` indicates that the answer might not be grounded in the sources. When `answerable_probability` is low, you may want to: * Display a message to the effect of "We couldn’t answer that question" to the user. * Fall back to a general-purpose LLM that answers the question from world knowledge. The threshold and nature of such fallbacks will depend on individual use cases. `0.5` is a good starting threshold.
    *
    * Format: `float`
    * @type number | undefined
    */
   answerableProbability?: number
+  /**
+   * @description Feedback related to the input data used to answer the question, as opposed to the model-generated response to the question.
+   * @type object | undefined
+   */
+  inputFeedback?: InputFeedback
+  /**
+   * @description A response candidate generated from the model.
+   * @type object | undefined
+   */
+  answer?: Candidate7D96138D
 }
 
 export const geminiPostV1BetaModelsModelsidGenerateanswerRequestAnswerStyleEnum =
@@ -8054,6 +15877,11 @@ export type GeminiPostV1BetaModelsModelsidGenerateanswerRequestAnswerStyleEnumKe
  */
 export type GeminiPostV1BetaModelsModelsidGenerateanswerBody = {
   /**
+   * @description Optional. A list of unique `SafetySetting` instances for blocking unsafe content. This will be enforced on the `GenerateAnswerRequest.contents` and `GenerateAnswerResponse.candidate`. There should not be more than one setting for each `SafetyCategory` type. The API will block any contents and responses that fail to meet the thresholds set by these settings. This list overrides the default settings for each `SafetyCategory` specified in the safety_settings. If there is no `SafetySetting` for a given `SafetyCategory` provided in the list, the API will use the default safety setting for that category. Harm categories HARM_CATEGORY_HATE_SPEECH, HARM_CATEGORY_SEXUALLY_EXPLICIT, HARM_CATEGORY_DANGEROUS_CONTENT, HARM_CATEGORY_HARASSMENT are supported. Refer to the [guide](https://aistudio.google.com/docs/safety-settings) for detailed information on available safety settings. Also refer to the [Safety guidance](https://aistudio.google.com/docs/safety-guidance) to learn how to incorporate safety considerations in your AI applications.
+   * @type array | undefined
+   */
+  safetySettings?: SafetySetting7Dcbd5C8[]
+  /**
    * @description Optional. Controls the randomness of the output. Values can range from [0.0,1.0], inclusive. A value closer to 1.0 will produce responses that are more varied and creative, while a value closer to 0.0 will typically result in more straightforward responses from the model. A low temperature (~0.2) is usually recommended for Attributed-Question-Answering use cases.
    *
    * Format: `float`
@@ -8061,25 +15889,20 @@ export type GeminiPostV1BetaModelsModelsidGenerateanswerBody = {
    */
   temperature?: number
   /**
-   * @description Optional. A list of unique `SafetySetting` instances for blocking unsafe content. This will be enforced on the `GenerateAnswerRequest.contents` and `GenerateAnswerResponse.candidate`. There should not be more than one setting for each `SafetyCategory` type. The API will block any contents and responses that fail to meet the thresholds set by these settings. This list overrides the default settings for each `SafetyCategory` specified in the safety_settings. If there is no `SafetySetting` for a given `SafetyCategory` provided in the list, the API will use the default safety setting for that category. Harm categories HARM_CATEGORY_HATE_SPEECH, HARM_CATEGORY_SEXUALLY_EXPLICIT, HARM_CATEGORY_DANGEROUS_CONTENT, HARM_CATEGORY_HARASSMENT are supported. Refer to the [guide](https://aistudio.google.com/docs/safety-settings) for detailed information on available safety settings. Also refer to the [Safety guidance](https://aistudio.google.com/docs/safety-guidance) to learn how to incorporate safety considerations in your AI applications.
-   * @type array | undefined
-   */
-  safetySettings?: SafetySetting695F0817[]
-  /**
    * @description Configuration for retrieving grounding content from a `Corpus` or `Document` created using the Semantic Retriever API.
    * @type object | undefined
    */
   semanticRetriever?: SemanticRetrieverConfig
   /**
+   * @description Required. The content of the current conversation with the `Model`. For single-turn queries, this is a single question to answer. For multi-turn queries, this is a repeated field that contains conversation history and the last `Content` in the list containing the question. Note: `GenerateAnswer` only supports queries in English.
+   * @type array | undefined
+   */
+  contents?: Content69B2D6A5[]
+  /**
    * @description A repeated list of passages.
    * @type object | undefined
    */
   inlinePassages?: GroundingPassages
-  /**
-   * @description Required. The content of the current conversation with the `Model`. For single-turn queries, this is a single question to answer. For multi-turn queries, this is a repeated field that contains conversation history and the last `Content` in the list containing the question. Note: `GenerateAnswer` only supports queries in English.
-   * @type array | undefined
-   */
-  contents?: ContentDd551534[]
   /**
    * @description Required. Style in which answers should be returned.
    * @type string | undefined
@@ -8114,36 +15937,47 @@ export type GeminiPostV1BetaModelsModelsidGeneratecontentPath = {
  */
 export type GeminiPostV1BetaModelsModelsidGeneratecontentStatus200 = {
   /**
-   * @description Output only. response_id is used to identify each response.
-   * @type string | undefined
+   * @description The status of the underlying model. This is used to indicate the stage of the underlying model and the retirement time if applicable.
+   * @type object | undefined
    */
-  responseId?: string
+  modelStatus?: ModelStatus
   /**
    * @description Metadata on the generation request's token usage.
    * @type object | undefined
    */
   usageMetadata?: UsageMetadata
   /**
+   * @description Output only. response_id is used to identify each response.
+   * @type string | undefined
+   */
+  responseId?: string
+  /**
    * @description Output only. The model version used to generate the response.
    * @type string | undefined
    */
   modelVersion?: string
   /**
-   * @description The status of the underlying model. This is used to indicate the stage of the underlying model and the retirement time if applicable.
-   * @type object | undefined
-   */
-  modelStatus?: ModelStatus
-  /**
-   * @description Candidate responses from the model.
-   * @type array | undefined
-   */
-  candidates?: CandidateC8Cd3123[]
-  /**
    * @description A set of the feedback metadata the prompt specified in `GenerateContentRequest.content`.
    * @type object | undefined
    */
   promptFeedback?: PromptFeedback
+  /**
+   * @description Candidate responses from the model.
+   * @type array | undefined
+   */
+  candidates?: Candidate503Feda7[]
 }
+
+export const geminiPostV1BetaModelsModelsidGeneratecontentRequestServiceTierEnum =
+  {
+    unspecified: 'unspecified',
+    standard: 'standard',
+    flex: 'flex',
+    priority: 'priority',
+  } as const
+
+export type GeminiPostV1BetaModelsModelsidGeneratecontentRequestServiceTierEnumKey =
+  (typeof geminiPostV1BetaModelsModelsidGeneratecontentRequestServiceTierEnum)[keyof typeof geminiPostV1BetaModelsModelsidGeneratecontentRequestServiceTierEnum]
 
 export const geminiPostV1BetaModelsModelsidGeneratecontentRequestModelEnum = {
   'antigravity-preview-05-2026': 'antigravity-preview-05-2026',
@@ -8152,7 +15986,6 @@ export const geminiPostV1BetaModelsModelsidGeneratecontentRequestModelEnum = {
   aqa: 'aqa',
   'deep-research-max-preview-04-2026': 'deep-research-max-preview-04-2026',
   'deep-research-preview-04-2026': 'deep-research-preview-04-2026',
-  'deep-research-pro-preview-12-2025': 'deep-research-pro-preview-12-2025',
   'gemini-2.5-computer-use-preview-10-2025':
     'gemini-2.5-computer-use-preview-10-2025',
   'gemini-2.5-flash': 'gemini-2.5-flash',
@@ -8194,6 +16027,9 @@ export const geminiPostV1BetaModelsModelsidGeneratecontentRequestModelEnum = {
   'gemini-4-argon': 'gemini-4-argon',
   'gemini-4-carbon': 'gemini-4-carbon',
   'gemini-4-hydrogen': 'gemini-4-hydrogen',
+  'gemini-4-live': 'gemini-4-live',
+  'gemini-4-live-translate': 'gemini-4-live-translate',
+  'gemini-4-neon': 'gemini-4-neon',
   'gemini-decision-1': 'gemini-decision-1',
   'gemini-embedding-001': 'gemini-embedding-001',
   'gemini-embedding-2': 'gemini-embedding-2',
@@ -8201,6 +16037,7 @@ export const geminiPostV1BetaModelsModelsidGeneratecontentRequestModelEnum = {
   'gemini-flash-latest': 'gemini-flash-latest',
   'gemini-flash-lite-latest': 'gemini-flash-lite-latest',
   'gemini-nano-banana-2.1': 'gemini-nano-banana-2.1',
+  'gemini-nano-banana-3': 'gemini-nano-banana-3',
   'gemini-omni-1.1-flash': 'gemini-omni-1.1-flash',
   'gemini-omni-1.2-flash': 'gemini-omni-1.2-flash',
   'gemini-omni-flash-preview': 'gemini-omni-flash-preview',
@@ -8208,8 +16045,11 @@ export const geminiPostV1BetaModelsModelsidGeneratecontentRequestModelEnum = {
   'gemini-robotics-er-2-preview': 'gemini-robotics-er-2-preview',
   'gemini-robotics-er-2-streaming-preview':
     'gemini-robotics-er-2-streaming-preview',
+  'gemini-transcribe-1': 'gemini-transcribe-1',
+  'gemini-transcribe-live-1': 'gemini-transcribe-live-1',
   'gemma-4-26b-a4b-it': 'gemma-4-26b-a4b-it',
   'gemma-4-31b-it': 'gemma-4-31b-it',
+  'genie-4': 'genie-4',
   'lyria-3.5': 'lyria-3.5',
   'lyria-3-clip-preview': 'lyria-3-clip-preview',
   'lyria-3-pro-preview': 'lyria-3-pro-preview',
@@ -8219,17 +16059,6 @@ export const geminiPostV1BetaModelsModelsidGeneratecontentRequestModelEnum = {
 
 export type GeminiPostV1BetaModelsModelsidGeneratecontentRequestModelEnumKey =
   (typeof geminiPostV1BetaModelsModelsidGeneratecontentRequestModelEnum)[keyof typeof geminiPostV1BetaModelsModelsidGeneratecontentRequestModelEnum]
-
-export const geminiPostV1BetaModelsModelsidGeneratecontentRequestServiceTierEnum =
-  {
-    unspecified: 'unspecified',
-    standard: 'standard',
-    flex: 'flex',
-    priority: 'priority',
-  } as const
-
-export type GeminiPostV1BetaModelsModelsidGeneratecontentRequestServiceTierEnumKey =
-  (typeof geminiPostV1BetaModelsModelsidGeneratecontentRequestServiceTierEnum)[keyof typeof geminiPostV1BetaModelsModelsidGeneratecontentRequestServiceTierEnum]
 
 /**
  * @description Request to generate a completion from the model.
@@ -8244,60 +16073,65 @@ export type GeminiPostV1BetaModelsModelsidGeneratecontentBody = {
     [key: string]: string
   }
   /**
+   * @description Optional. The name of the content [cached](https://aistudio.google.com/docs/caching) to use as context to serve the prediction. Format: `cachedContents/{cachedContent}`
+   * @type string | undefined
+   */
+  cachedContent?: string
+  /**
+   * @description Required. The content of the current conversation with the model. For single-turn queries, this is a single instance. For multi-turn queries like [chat](https://aistudio.google.com/docs/text-generation#multi-turn-conversations), this is a repeated field that contains the conversation history and the latest request.
+   * @type array | undefined
+   */
+  contents?: ContentD1Fd0609[]
+  /**
+   * @description Optional. A list of unique `SafetySetting` instances for blocking unsafe content. This will be enforced on the `GenerateContentRequest.contents` and `GenerateContentResponse.candidates`. There should not be more than one setting for each `SafetyCategory` type. The API will block any contents and responses that fail to meet the thresholds set by these settings. This list overrides the default settings for each `SafetyCategory` specified in the safety_settings. If there is no `SafetySetting` for a given `SafetyCategory` provided in the list, the API will use the default safety setting for that category. Harm categories HARM_CATEGORY_HATE_SPEECH, HARM_CATEGORY_SEXUALLY_EXPLICIT, HARM_CATEGORY_DANGEROUS_CONTENT, HARM_CATEGORY_HARASSMENT, HARM_CATEGORY_CIVIC_INTEGRITY, HARM_CATEGORY_JAILBREAK are supported. Refer to the [guide](https://aistudio.google.com/docs/safety-settings) for detailed information on available safety settings. Also refer to the [Safety guidance](https://aistudio.google.com/docs/safety-guidance) to learn how to incorporate safety considerations in your AI applications.
+   * @type array | undefined
+   */
+  safetySettings?: SafetySetting85C538F2[]
+  /**
+   * @description Optional. The service tier of the request.
+   * @type string | undefined
+   */
+  serviceTier?: GeminiPostV1BetaModelsModelsidGeneratecontentRequestServiceTierEnumKey
+  /**
    * @description Optional. A list of `Tools` the `Model` may use to generate the next response. A `Tool` is a piece of code that enables the system to interact with external systems to perform an action, or set of actions, outside of knowledge and scope of the `Model`. Supported `Tool`s are `Function` and `code_execution`. Refer to the [Function calling](https://aistudio.google.com/docs/function-calling) and the [Code execution](https://aistudio.google.com/docs/code-execution) guides to learn more.
    * @type array | undefined
    */
-  tools?: Tool[]
+  tools?: Tool65Ea22D4[]
   /**
-   * @description Optional. An opaque continuation token used to resume generation from a previous `GenerateContent` or `StreamGenerateContent` response that stopped with `finish_reason` set to `CONTINUATION`. Note that `contents` is mandatory and must identically replicate the prompt and conversation history from the initial request when continuation token is provided in a request.
-   * @type string | undefined
+   * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
+   * @type object | undefined
    */
-  continuationToken?: string
+  systemInstruction?: ContentD1Fd0609
+  /**
+   * @description Configuration options for model generation and outputs. Not all parameters are configurable for every model.
+   * @type object | undefined
+   */
+  generationConfig?: GenerationConfig38Fd48Ca
   /**
    * @description The Tool configuration containing parameters for specifying `Tool` use in the request.
    * @type object | undefined
    */
   toolConfig?: ToolConfig
   /**
-   * @description Required. The content of the current conversation with the model. For single-turn queries, this is a single instance. For multi-turn queries like [chat](https://aistudio.google.com/docs/text-generation#multi-turn-conversations), this is a repeated field that contains the conversation history and the latest request.
-   * @type array | undefined
-   */
-  contents?: Content[]
-  /**
-   * @description Configuration options for model generation and outputs. Not all parameters are configurable for every model.
-   * @type object | undefined
-   */
-  generationConfig?: GenerationConfig
-  /**
-   * @description Optional. Configures the logging behavior for a given request. If set, it takes precedence over the project-level logging config.
-   * @type boolean | undefined
-   */
-  store?: boolean
-  /**
-   * @description Optional. The name of the content [cached](https://aistudio.google.com/docs/caching) to use as context to serve the prediction. Format: `cachedContents/{cachedContent}`
-   * @type string | undefined
-   */
-  cachedContent?: string
-  /**
    * @description Required. The name of the `Model` to use for generating the completion. Format: `models/{model}`.
    * @type string | undefined
    */
   model?: GeminiPostV1BetaModelsModelsidGeneratecontentRequestModelEnumKey
   /**
-   * @description Optional. A list of unique `SafetySetting` instances for blocking unsafe content. This will be enforced on the `GenerateContentRequest.contents` and `GenerateContentResponse.candidates`. There should not be more than one setting for each `SafetyCategory` type. The API will block any contents and responses that fail to meet the thresholds set by these settings. This list overrides the default settings for each `SafetyCategory` specified in the safety_settings. If there is no `SafetySetting` for a given `SafetyCategory` provided in the list, the API will use the default safety setting for that category. Harm categories HARM_CATEGORY_HATE_SPEECH, HARM_CATEGORY_SEXUALLY_EXPLICIT, HARM_CATEGORY_DANGEROUS_CONTENT, HARM_CATEGORY_HARASSMENT, HARM_CATEGORY_CIVIC_INTEGRITY, HARM_CATEGORY_JAILBREAK are supported. Refer to the [guide](https://aistudio.google.com/docs/safety-settings) for detailed information on available safety settings. Also refer to the [Safety guidance](https://aistudio.google.com/docs/safety-guidance) to learn how to incorporate safety considerations in your AI applications.
-   * @type array | undefined
-   */
-  safetySettings?: SafetySetting[]
-  /**
-   * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
-   * @type object | undefined
-   */
-  systemInstruction?: Content
-  /**
-   * @description Optional. The service tier of the request.
+   * @description Optional. An opaque continuation token used to resume generation from a previous `GenerateContent` or `StreamGenerateContent` response that stopped with `finish_reason` set to `CONTINUATION`. Note that `contents` is mandatory and must identically replicate the prompt and conversation history from the initial request when continuation token is provided in a request.
    * @type string | undefined
    */
-  serviceTier?: GeminiPostV1BetaModelsModelsidGeneratecontentRequestServiceTierEnumKey
+  continuationToken?: string
+  /**
+   * @description Request-level prefix caching controls.
+   * @type object | undefined
+   */
+  cacheControl?: RequestCacheControl96E2F28A
+  /**
+   * @description Optional. Configures the logging behavior for a given request. If set, it takes precedence over the project-level logging config.
+   * @type boolean | undefined
+   */
+  store?: boolean
 }
 
 export type GeminiPostV1BetaModelsModelsidGeneratecontentOptions = {
@@ -8423,7 +16257,7 @@ export type GeminiPostV1BetaModelsModelsidGeneratetextStatus200 = {
    * @description A set of content filtering metadata for the prompt and response text. This indicates which `SafetyCategory`(s) blocked a candidate from this response, the lowest `HarmProbability` that triggered a block, and the HarmThreshold setting for that category. This indicates the smallest change to the `SafetySettings` that would be necessary to unblock at least 1 response. The blocking is configured by the `SafetySettings` in the request (or the default `SafetySettings` of the API).
    * @type array | undefined
    */
-  filters?: ContentFilter6E50A105[]
+  filters?: ContentFilterFeb8Ceeb[]
 }
 
 /**
@@ -8442,7 +16276,7 @@ export type GeminiPostV1BetaModelsModelsidGeneratetextBody = {
    * @description Optional. A list of unique `SafetySetting` instances for blocking unsafe content. that will be enforced on the `GenerateTextRequest.prompt` and `GenerateTextResponse.candidates`. There should not be more than one setting for each `SafetyCategory` type. The API will block any prompts and responses that fail to meet the thresholds set by these settings. This list overrides the default settings for each `SafetyCategory` specified in the safety_settings. If there is no `SafetySetting` for a given `SafetyCategory` provided in the list, the API will use the default safety setting for that category. Harm categories HARM_CATEGORY_DEROGATORY, HARM_CATEGORY_TOXICITY, HARM_CATEGORY_VIOLENCE, HARM_CATEGORY_SEXUAL, HARM_CATEGORY_MEDICAL, HARM_CATEGORY_DANGEROUS are supported in text service.
    * @type array | undefined
    */
-  safetySettings?: SafetySetting[]
+  safetySettings?: SafetySetting46E68Be6[]
   /**
    * @description The set of character sequences (up to 5) that will stop output generation. If specified, the API will stop at the first appearance of a stop sequence. The stop sequence will not be included as part of the response.
    * @type array | undefined
@@ -8648,36 +16482,47 @@ export type GeminiPostV1BetaModelsModelsidStreamgeneratecontentPath = {
  */
 export type GeminiPostV1BetaModelsModelsidStreamgeneratecontentStatus200 = {
   /**
-   * @description Output only. response_id is used to identify each response.
-   * @type string | undefined
+   * @description The status of the underlying model. This is used to indicate the stage of the underlying model and the retirement time if applicable.
+   * @type object | undefined
    */
-  responseId?: string
+  modelStatus?: ModelStatus
   /**
    * @description Metadata on the generation request's token usage.
    * @type object | undefined
    */
   usageMetadata?: UsageMetadata
   /**
+   * @description Output only. response_id is used to identify each response.
+   * @type string | undefined
+   */
+  responseId?: string
+  /**
    * @description Output only. The model version used to generate the response.
    * @type string | undefined
    */
   modelVersion?: string
   /**
-   * @description The status of the underlying model. This is used to indicate the stage of the underlying model and the retirement time if applicable.
-   * @type object | undefined
-   */
-  modelStatus?: ModelStatus
-  /**
-   * @description Candidate responses from the model.
-   * @type array | undefined
-   */
-  candidates?: CandidateC8Cd3123[]
-  /**
    * @description A set of the feedback metadata the prompt specified in `GenerateContentRequest.content`.
    * @type object | undefined
    */
   promptFeedback?: PromptFeedback
+  /**
+   * @description Candidate responses from the model.
+   * @type array | undefined
+   */
+  candidates?: Candidate503Feda7[]
 }
+
+export const geminiPostV1BetaModelsModelsidStreamgeneratecontentRequestServiceTierEnum =
+  {
+    unspecified: 'unspecified',
+    standard: 'standard',
+    flex: 'flex',
+    priority: 'priority',
+  } as const
+
+export type GeminiPostV1BetaModelsModelsidStreamgeneratecontentRequestServiceTierEnumKey =
+  (typeof geminiPostV1BetaModelsModelsidStreamgeneratecontentRequestServiceTierEnum)[keyof typeof geminiPostV1BetaModelsModelsidStreamgeneratecontentRequestServiceTierEnum]
 
 export const geminiPostV1BetaModelsModelsidStreamgeneratecontentRequestModelEnum =
   {
@@ -8687,7 +16532,6 @@ export const geminiPostV1BetaModelsModelsidStreamgeneratecontentRequestModelEnum
     aqa: 'aqa',
     'deep-research-max-preview-04-2026': 'deep-research-max-preview-04-2026',
     'deep-research-preview-04-2026': 'deep-research-preview-04-2026',
-    'deep-research-pro-preview-12-2025': 'deep-research-pro-preview-12-2025',
     'gemini-2.5-computer-use-preview-10-2025':
       'gemini-2.5-computer-use-preview-10-2025',
     'gemini-2.5-flash': 'gemini-2.5-flash',
@@ -8729,6 +16573,9 @@ export const geminiPostV1BetaModelsModelsidStreamgeneratecontentRequestModelEnum
     'gemini-4-argon': 'gemini-4-argon',
     'gemini-4-carbon': 'gemini-4-carbon',
     'gemini-4-hydrogen': 'gemini-4-hydrogen',
+    'gemini-4-live': 'gemini-4-live',
+    'gemini-4-live-translate': 'gemini-4-live-translate',
+    'gemini-4-neon': 'gemini-4-neon',
     'gemini-decision-1': 'gemini-decision-1',
     'gemini-embedding-001': 'gemini-embedding-001',
     'gemini-embedding-2': 'gemini-embedding-2',
@@ -8736,6 +16583,7 @@ export const geminiPostV1BetaModelsModelsidStreamgeneratecontentRequestModelEnum
     'gemini-flash-latest': 'gemini-flash-latest',
     'gemini-flash-lite-latest': 'gemini-flash-lite-latest',
     'gemini-nano-banana-2.1': 'gemini-nano-banana-2.1',
+    'gemini-nano-banana-3': 'gemini-nano-banana-3',
     'gemini-omni-1.1-flash': 'gemini-omni-1.1-flash',
     'gemini-omni-1.2-flash': 'gemini-omni-1.2-flash',
     'gemini-omni-flash-preview': 'gemini-omni-flash-preview',
@@ -8743,8 +16591,11 @@ export const geminiPostV1BetaModelsModelsidStreamgeneratecontentRequestModelEnum
     'gemini-robotics-er-2-preview': 'gemini-robotics-er-2-preview',
     'gemini-robotics-er-2-streaming-preview':
       'gemini-robotics-er-2-streaming-preview',
+    'gemini-transcribe-1': 'gemini-transcribe-1',
+    'gemini-transcribe-live-1': 'gemini-transcribe-live-1',
     'gemma-4-26b-a4b-it': 'gemma-4-26b-a4b-it',
     'gemma-4-31b-it': 'gemma-4-31b-it',
+    'genie-4': 'genie-4',
     'lyria-3.5': 'lyria-3.5',
     'lyria-3-clip-preview': 'lyria-3-clip-preview',
     'lyria-3-pro-preview': 'lyria-3-pro-preview',
@@ -8754,17 +16605,6 @@ export const geminiPostV1BetaModelsModelsidStreamgeneratecontentRequestModelEnum
 
 export type GeminiPostV1BetaModelsModelsidStreamgeneratecontentRequestModelEnumKey =
   (typeof geminiPostV1BetaModelsModelsidStreamgeneratecontentRequestModelEnum)[keyof typeof geminiPostV1BetaModelsModelsidStreamgeneratecontentRequestModelEnum]
-
-export const geminiPostV1BetaModelsModelsidStreamgeneratecontentRequestServiceTierEnum =
-  {
-    unspecified: 'unspecified',
-    standard: 'standard',
-    flex: 'flex',
-    priority: 'priority',
-  } as const
-
-export type GeminiPostV1BetaModelsModelsidStreamgeneratecontentRequestServiceTierEnumKey =
-  (typeof geminiPostV1BetaModelsModelsidStreamgeneratecontentRequestServiceTierEnum)[keyof typeof geminiPostV1BetaModelsModelsidStreamgeneratecontentRequestServiceTierEnum]
 
 /**
  * @description Request to generate a completion from the model.
@@ -8779,60 +16619,65 @@ export type GeminiPostV1BetaModelsModelsidStreamgeneratecontentBody = {
     [key: string]: string
   }
   /**
+   * @description Optional. The name of the content [cached](https://aistudio.google.com/docs/caching) to use as context to serve the prediction. Format: `cachedContents/{cachedContent}`
+   * @type string | undefined
+   */
+  cachedContent?: string
+  /**
+   * @description Required. The content of the current conversation with the model. For single-turn queries, this is a single instance. For multi-turn queries like [chat](https://aistudio.google.com/docs/text-generation#multi-turn-conversations), this is a repeated field that contains the conversation history and the latest request.
+   * @type array | undefined
+   */
+  contents?: ContentD1Fd0609[]
+  /**
+   * @description Optional. A list of unique `SafetySetting` instances for blocking unsafe content. This will be enforced on the `GenerateContentRequest.contents` and `GenerateContentResponse.candidates`. There should not be more than one setting for each `SafetyCategory` type. The API will block any contents and responses that fail to meet the thresholds set by these settings. This list overrides the default settings for each `SafetyCategory` specified in the safety_settings. If there is no `SafetySetting` for a given `SafetyCategory` provided in the list, the API will use the default safety setting for that category. Harm categories HARM_CATEGORY_HATE_SPEECH, HARM_CATEGORY_SEXUALLY_EXPLICIT, HARM_CATEGORY_DANGEROUS_CONTENT, HARM_CATEGORY_HARASSMENT, HARM_CATEGORY_CIVIC_INTEGRITY, HARM_CATEGORY_JAILBREAK are supported. Refer to the [guide](https://aistudio.google.com/docs/safety-settings) for detailed information on available safety settings. Also refer to the [Safety guidance](https://aistudio.google.com/docs/safety-guidance) to learn how to incorporate safety considerations in your AI applications.
+   * @type array | undefined
+   */
+  safetySettings?: SafetySetting85C538F2[]
+  /**
+   * @description Optional. The service tier of the request.
+   * @type string | undefined
+   */
+  serviceTier?: GeminiPostV1BetaModelsModelsidStreamgeneratecontentRequestServiceTierEnumKey
+  /**
    * @description Optional. A list of `Tools` the `Model` may use to generate the next response. A `Tool` is a piece of code that enables the system to interact with external systems to perform an action, or set of actions, outside of knowledge and scope of the `Model`. Supported `Tool`s are `Function` and `code_execution`. Refer to the [Function calling](https://aistudio.google.com/docs/function-calling) and the [Code execution](https://aistudio.google.com/docs/code-execution) guides to learn more.
    * @type array | undefined
    */
-  tools?: Tool[]
+  tools?: Tool65Ea22D4[]
   /**
-   * @description Optional. An opaque continuation token used to resume generation from a previous `GenerateContent` or `StreamGenerateContent` response that stopped with `finish_reason` set to `CONTINUATION`. Note that `contents` is mandatory and must identically replicate the prompt and conversation history from the initial request when continuation token is provided in a request.
-   * @type string | undefined
+   * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
+   * @type object | undefined
    */
-  continuationToken?: string
+  systemInstruction?: ContentD1Fd0609
+  /**
+   * @description Configuration options for model generation and outputs. Not all parameters are configurable for every model.
+   * @type object | undefined
+   */
+  generationConfig?: GenerationConfig38Fd48Ca
   /**
    * @description The Tool configuration containing parameters for specifying `Tool` use in the request.
    * @type object | undefined
    */
   toolConfig?: ToolConfig
   /**
-   * @description Required. The content of the current conversation with the model. For single-turn queries, this is a single instance. For multi-turn queries like [chat](https://aistudio.google.com/docs/text-generation#multi-turn-conversations), this is a repeated field that contains the conversation history and the latest request.
-   * @type array | undefined
-   */
-  contents?: Content[]
-  /**
-   * @description Configuration options for model generation and outputs. Not all parameters are configurable for every model.
-   * @type object | undefined
-   */
-  generationConfig?: GenerationConfig
-  /**
-   * @description Optional. Configures the logging behavior for a given request. If set, it takes precedence over the project-level logging config.
-   * @type boolean | undefined
-   */
-  store?: boolean
-  /**
-   * @description Optional. The name of the content [cached](https://aistudio.google.com/docs/caching) to use as context to serve the prediction. Format: `cachedContents/{cachedContent}`
-   * @type string | undefined
-   */
-  cachedContent?: string
-  /**
    * @description Required. The name of the `Model` to use for generating the completion. Format: `models/{model}`.
    * @type string | undefined
    */
   model?: GeminiPostV1BetaModelsModelsidStreamgeneratecontentRequestModelEnumKey
   /**
-   * @description Optional. A list of unique `SafetySetting` instances for blocking unsafe content. This will be enforced on the `GenerateContentRequest.contents` and `GenerateContentResponse.candidates`. There should not be more than one setting for each `SafetyCategory` type. The API will block any contents and responses that fail to meet the thresholds set by these settings. This list overrides the default settings for each `SafetyCategory` specified in the safety_settings. If there is no `SafetySetting` for a given `SafetyCategory` provided in the list, the API will use the default safety setting for that category. Harm categories HARM_CATEGORY_HATE_SPEECH, HARM_CATEGORY_SEXUALLY_EXPLICIT, HARM_CATEGORY_DANGEROUS_CONTENT, HARM_CATEGORY_HARASSMENT, HARM_CATEGORY_CIVIC_INTEGRITY, HARM_CATEGORY_JAILBREAK are supported. Refer to the [guide](https://aistudio.google.com/docs/safety-settings) for detailed information on available safety settings. Also refer to the [Safety guidance](https://aistudio.google.com/docs/safety-guidance) to learn how to incorporate safety considerations in your AI applications.
-   * @type array | undefined
-   */
-  safetySettings?: SafetySetting[]
-  /**
-   * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
-   * @type object | undefined
-   */
-  systemInstruction?: Content
-  /**
-   * @description Optional. The service tier of the request.
+   * @description Optional. An opaque continuation token used to resume generation from a previous `GenerateContent` or `StreamGenerateContent` response that stopped with `finish_reason` set to `CONTINUATION`. Note that `contents` is mandatory and must identically replicate the prompt and conversation history from the initial request when continuation token is provided in a request.
    * @type string | undefined
    */
-  serviceTier?: GeminiPostV1BetaModelsModelsidStreamgeneratecontentRequestServiceTierEnumKey
+  continuationToken?: string
+  /**
+   * @description Request-level prefix caching controls.
+   * @type object | undefined
+   */
+  cacheControl?: RequestCacheControl96E2F28A
+  /**
+   * @description Optional. Configures the logging behavior for a given request. If set, it takes precedence over the project-level logging config.
+   * @type boolean | undefined
+   */
+  store?: boolean
 }
 
 export type GeminiPostV1BetaModelsModelsidStreamgeneratecontentOptions = {
@@ -8862,36 +16707,47 @@ export type GeminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentPath = {
  */
 export type GeminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentStatus200 = {
   /**
-   * @description Output only. response_id is used to identify each response.
-   * @type string | undefined
+   * @description The status of the underlying model. This is used to indicate the stage of the underlying model and the retirement time if applicable.
+   * @type object | undefined
    */
-  responseId?: string
+  modelStatus?: ModelStatus
   /**
    * @description Metadata on the generation request's token usage.
    * @type object | undefined
    */
   usageMetadata?: UsageMetadata
   /**
+   * @description Output only. response_id is used to identify each response.
+   * @type string | undefined
+   */
+  responseId?: string
+  /**
    * @description Output only. The model version used to generate the response.
    * @type string | undefined
    */
   modelVersion?: string
   /**
-   * @description The status of the underlying model. This is used to indicate the stage of the underlying model and the retirement time if applicable.
-   * @type object | undefined
-   */
-  modelStatus?: ModelStatus
-  /**
-   * @description Candidate responses from the model.
-   * @type array | undefined
-   */
-  candidates?: CandidateC8Cd3123[]
-  /**
    * @description A set of the feedback metadata the prompt specified in `GenerateContentRequest.content`.
    * @type object | undefined
    */
   promptFeedback?: PromptFeedback
+  /**
+   * @description Candidate responses from the model.
+   * @type array | undefined
+   */
+  candidates?: Candidate503Feda7[]
 }
+
+export const geminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentRequestServiceTierEnum =
+  {
+    unspecified: 'unspecified',
+    standard: 'standard',
+    flex: 'flex',
+    priority: 'priority',
+  } as const
+
+export type GeminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentRequestServiceTierEnumKey =
+  (typeof geminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentRequestServiceTierEnum)[keyof typeof geminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentRequestServiceTierEnum]
 
 export const geminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentRequestModelEnum =
   {
@@ -8901,7 +16757,6 @@ export const geminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentRequestModel
     aqa: 'aqa',
     'deep-research-max-preview-04-2026': 'deep-research-max-preview-04-2026',
     'deep-research-preview-04-2026': 'deep-research-preview-04-2026',
-    'deep-research-pro-preview-12-2025': 'deep-research-pro-preview-12-2025',
     'gemini-2.5-computer-use-preview-10-2025':
       'gemini-2.5-computer-use-preview-10-2025',
     'gemini-2.5-flash': 'gemini-2.5-flash',
@@ -8943,6 +16798,9 @@ export const geminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentRequestModel
     'gemini-4-argon': 'gemini-4-argon',
     'gemini-4-carbon': 'gemini-4-carbon',
     'gemini-4-hydrogen': 'gemini-4-hydrogen',
+    'gemini-4-live': 'gemini-4-live',
+    'gemini-4-live-translate': 'gemini-4-live-translate',
+    'gemini-4-neon': 'gemini-4-neon',
     'gemini-decision-1': 'gemini-decision-1',
     'gemini-embedding-001': 'gemini-embedding-001',
     'gemini-embedding-2': 'gemini-embedding-2',
@@ -8950,6 +16808,7 @@ export const geminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentRequestModel
     'gemini-flash-latest': 'gemini-flash-latest',
     'gemini-flash-lite-latest': 'gemini-flash-lite-latest',
     'gemini-nano-banana-2.1': 'gemini-nano-banana-2.1',
+    'gemini-nano-banana-3': 'gemini-nano-banana-3',
     'gemini-omni-1.1-flash': 'gemini-omni-1.1-flash',
     'gemini-omni-1.2-flash': 'gemini-omni-1.2-flash',
     'gemini-omni-flash-preview': 'gemini-omni-flash-preview',
@@ -8957,8 +16816,11 @@ export const geminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentRequestModel
     'gemini-robotics-er-2-preview': 'gemini-robotics-er-2-preview',
     'gemini-robotics-er-2-streaming-preview':
       'gemini-robotics-er-2-streaming-preview',
+    'gemini-transcribe-1': 'gemini-transcribe-1',
+    'gemini-transcribe-live-1': 'gemini-transcribe-live-1',
     'gemma-4-26b-a4b-it': 'gemma-4-26b-a4b-it',
     'gemma-4-31b-it': 'gemma-4-31b-it',
+    'genie-4': 'genie-4',
     'lyria-3.5': 'lyria-3.5',
     'lyria-3-clip-preview': 'lyria-3-clip-preview',
     'lyria-3-pro-preview': 'lyria-3-pro-preview',
@@ -8968,17 +16830,6 @@ export const geminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentRequestModel
 
 export type GeminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentRequestModelEnumKey =
   (typeof geminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentRequestModelEnum)[keyof typeof geminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentRequestModelEnum]
-
-export const geminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentRequestServiceTierEnum =
-  {
-    unspecified: 'unspecified',
-    standard: 'standard',
-    flex: 'flex',
-    priority: 'priority',
-  } as const
-
-export type GeminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentRequestServiceTierEnumKey =
-  (typeof geminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentRequestServiceTierEnum)[keyof typeof geminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentRequestServiceTierEnum]
 
 /**
  * @description Request to generate a completion from the model.
@@ -8993,60 +16844,65 @@ export type GeminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentBody = {
     [key: string]: string
   }
   /**
+   * @description Optional. The name of the content [cached](https://aistudio.google.com/docs/caching) to use as context to serve the prediction. Format: `cachedContents/{cachedContent}`
+   * @type string | undefined
+   */
+  cachedContent?: string
+  /**
+   * @description Required. The content of the current conversation with the model. For single-turn queries, this is a single instance. For multi-turn queries like [chat](https://aistudio.google.com/docs/text-generation#multi-turn-conversations), this is a repeated field that contains the conversation history and the latest request.
+   * @type array | undefined
+   */
+  contents?: ContentD1Fd0609[]
+  /**
+   * @description Optional. A list of unique `SafetySetting` instances for blocking unsafe content. This will be enforced on the `GenerateContentRequest.contents` and `GenerateContentResponse.candidates`. There should not be more than one setting for each `SafetyCategory` type. The API will block any contents and responses that fail to meet the thresholds set by these settings. This list overrides the default settings for each `SafetyCategory` specified in the safety_settings. If there is no `SafetySetting` for a given `SafetyCategory` provided in the list, the API will use the default safety setting for that category. Harm categories HARM_CATEGORY_HATE_SPEECH, HARM_CATEGORY_SEXUALLY_EXPLICIT, HARM_CATEGORY_DANGEROUS_CONTENT, HARM_CATEGORY_HARASSMENT, HARM_CATEGORY_CIVIC_INTEGRITY, HARM_CATEGORY_JAILBREAK are supported. Refer to the [guide](https://aistudio.google.com/docs/safety-settings) for detailed information on available safety settings. Also refer to the [Safety guidance](https://aistudio.google.com/docs/safety-guidance) to learn how to incorporate safety considerations in your AI applications.
+   * @type array | undefined
+   */
+  safetySettings?: SafetySetting85C538F2[]
+  /**
+   * @description Optional. The service tier of the request.
+   * @type string | undefined
+   */
+  serviceTier?: GeminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentRequestServiceTierEnumKey
+  /**
    * @description Optional. A list of `Tools` the `Model` may use to generate the next response. A `Tool` is a piece of code that enables the system to interact with external systems to perform an action, or set of actions, outside of knowledge and scope of the `Model`. Supported `Tool`s are `Function` and `code_execution`. Refer to the [Function calling](https://aistudio.google.com/docs/function-calling) and the [Code execution](https://aistudio.google.com/docs/code-execution) guides to learn more.
    * @type array | undefined
    */
-  tools?: Tool[]
+  tools?: Tool65Ea22D4[]
   /**
-   * @description Optional. An opaque continuation token used to resume generation from a previous `GenerateContent` or `StreamGenerateContent` response that stopped with `finish_reason` set to `CONTINUATION`. Note that `contents` is mandatory and must identically replicate the prompt and conversation history from the initial request when continuation token is provided in a request.
-   * @type string | undefined
+   * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
+   * @type object | undefined
    */
-  continuationToken?: string
+  systemInstruction?: ContentD1Fd0609
+  /**
+   * @description Configuration options for model generation and outputs. Not all parameters are configurable for every model.
+   * @type object | undefined
+   */
+  generationConfig?: GenerationConfig38Fd48Ca
   /**
    * @description The Tool configuration containing parameters for specifying `Tool` use in the request.
    * @type object | undefined
    */
   toolConfig?: ToolConfig
   /**
-   * @description Required. The content of the current conversation with the model. For single-turn queries, this is a single instance. For multi-turn queries like [chat](https://aistudio.google.com/docs/text-generation#multi-turn-conversations), this is a repeated field that contains the conversation history and the latest request.
-   * @type array | undefined
-   */
-  contents?: Content[]
-  /**
-   * @description Configuration options for model generation and outputs. Not all parameters are configurable for every model.
-   * @type object | undefined
-   */
-  generationConfig?: GenerationConfig
-  /**
-   * @description Optional. Configures the logging behavior for a given request. If set, it takes precedence over the project-level logging config.
-   * @type boolean | undefined
-   */
-  store?: boolean
-  /**
-   * @description Optional. The name of the content [cached](https://aistudio.google.com/docs/caching) to use as context to serve the prediction. Format: `cachedContents/{cachedContent}`
-   * @type string | undefined
-   */
-  cachedContent?: string
-  /**
    * @description Required. The name of the `Model` to use for generating the completion. Format: `models/{model}`.
    * @type string | undefined
    */
   model?: GeminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentRequestModelEnumKey
   /**
-   * @description Optional. A list of unique `SafetySetting` instances for blocking unsafe content. This will be enforced on the `GenerateContentRequest.contents` and `GenerateContentResponse.candidates`. There should not be more than one setting for each `SafetyCategory` type. The API will block any contents and responses that fail to meet the thresholds set by these settings. This list overrides the default settings for each `SafetyCategory` specified in the safety_settings. If there is no `SafetySetting` for a given `SafetyCategory` provided in the list, the API will use the default safety setting for that category. Harm categories HARM_CATEGORY_HATE_SPEECH, HARM_CATEGORY_SEXUALLY_EXPLICIT, HARM_CATEGORY_DANGEROUS_CONTENT, HARM_CATEGORY_HARASSMENT, HARM_CATEGORY_CIVIC_INTEGRITY, HARM_CATEGORY_JAILBREAK are supported. Refer to the [guide](https://aistudio.google.com/docs/safety-settings) for detailed information on available safety settings. Also refer to the [Safety guidance](https://aistudio.google.com/docs/safety-guidance) to learn how to incorporate safety considerations in your AI applications.
-   * @type array | undefined
-   */
-  safetySettings?: SafetySetting[]
-  /**
-   * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
-   * @type object | undefined
-   */
-  systemInstruction?: Content
-  /**
-   * @description Optional. The service tier of the request.
+   * @description Optional. An opaque continuation token used to resume generation from a previous `GenerateContent` or `StreamGenerateContent` response that stopped with `finish_reason` set to `CONTINUATION`. Note that `contents` is mandatory and must identically replicate the prompt and conversation history from the initial request when continuation token is provided in a request.
    * @type string | undefined
    */
-  serviceTier?: GeminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentRequestServiceTierEnumKey
+  continuationToken?: string
+  /**
+   * @description Request-level prefix caching controls.
+   * @type object | undefined
+   */
+  cacheControl?: RequestCacheControl96E2F28A
+  /**
+   * @description Optional. Configures the logging behavior for a given request. If set, it takes precedence over the project-level logging config.
+   * @type boolean | undefined
+   */
+  store?: boolean
 }
 
 export type GeminiPostV1BetaTunedmodelsTunedmodelsidGeneratecontentOptions = {
@@ -9079,17 +16935,17 @@ export type GeminiPostV1BetaTunedmodelsTunedmodelsidGeneratetextStatus200 = {
    * @description Candidate responses from the model.
    * @type array | undefined
    */
-  candidates?: TextCompletionFa92Bb3F[]
+  candidates?: TextCompletionBdb7C419[]
   /**
    * @description Returns any safety feedback related to content filtering.
    * @type array | undefined
    */
-  safetyFeedback?: SafetyFeedbackCc09F9Df[]
+  safetyFeedback?: SafetyFeedback430202B9[]
   /**
    * @description A set of content filtering metadata for the prompt and response text. This indicates which `SafetyCategory`(s) blocked a candidate from this response, the lowest `HarmProbability` that triggered a block, and the HarmThreshold setting for that category. This indicates the smallest change to the `SafetySettings` that would be necessary to unblock at least 1 response. The blocking is configured by the `SafetySettings` in the request (or the default `SafetySettings` of the API).
    * @type array | undefined
    */
-  filters?: ContentFilter82Ff6Fbf[]
+  filters?: ContentFilterBe7A9899[]
 }
 
 /**
@@ -9108,7 +16964,7 @@ export type GeminiPostV1BetaTunedmodelsTunedmodelsidGeneratetextBody = {
    * @description Optional. A list of unique `SafetySetting` instances for blocking unsafe content. that will be enforced on the `GenerateTextRequest.prompt` and `GenerateTextResponse.candidates`. There should not be more than one setting for each `SafetyCategory` type. The API will block any prompts and responses that fail to meet the thresholds set by these settings. This list overrides the default settings for each `SafetyCategory` specified in the safety_settings. If there is no `SafetySetting` for a given `SafetyCategory` provided in the list, the API will use the default safety setting for that category. Harm categories HARM_CATEGORY_DEROGATORY, HARM_CATEGORY_TOXICITY, HARM_CATEGORY_VIOLENCE, HARM_CATEGORY_SEXUAL, HARM_CATEGORY_MEDICAL, HARM_CATEGORY_DANGEROUS are supported in text service.
    * @type array | undefined
    */
-  safetySettings?: SafetySetting[]
+  safetySettings?: SafetySetting46E68Be6[]
   /**
    * @description The set of character sequences (up to 5) that will stop output generation. If specified, the API will stop at the first appearance of a stop sequence. The stop sequence will not be included as part of the response.
    * @type array | undefined
@@ -9178,36 +17034,47 @@ export type GeminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentPath =
 export type GeminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentStatus200 =
   {
     /**
-     * @description Output only. response_id is used to identify each response.
-     * @type string | undefined
+     * @description The status of the underlying model. This is used to indicate the stage of the underlying model and the retirement time if applicable.
+     * @type object | undefined
      */
-    responseId?: string
+    modelStatus?: ModelStatus
     /**
      * @description Metadata on the generation request's token usage.
      * @type object | undefined
      */
     usageMetadata?: UsageMetadata
     /**
+     * @description Output only. response_id is used to identify each response.
+     * @type string | undefined
+     */
+    responseId?: string
+    /**
      * @description Output only. The model version used to generate the response.
      * @type string | undefined
      */
     modelVersion?: string
     /**
-     * @description The status of the underlying model. This is used to indicate the stage of the underlying model and the retirement time if applicable.
-     * @type object | undefined
-     */
-    modelStatus?: ModelStatus
-    /**
-     * @description Candidate responses from the model.
-     * @type array | undefined
-     */
-    candidates?: CandidateC8Cd3123[]
-    /**
      * @description A set of the feedback metadata the prompt specified in `GenerateContentRequest.content`.
      * @type object | undefined
      */
     promptFeedback?: PromptFeedback
+    /**
+     * @description Candidate responses from the model.
+     * @type array | undefined
+     */
+    candidates?: Candidate503Feda7[]
   }
+
+export const geminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentRequestServiceTierEnum =
+  {
+    unspecified: 'unspecified',
+    standard: 'standard',
+    flex: 'flex',
+    priority: 'priority',
+  } as const
+
+export type GeminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentRequestServiceTierEnumKey =
+  (typeof geminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentRequestServiceTierEnum)[keyof typeof geminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentRequestServiceTierEnum]
 
 export const geminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentRequestModelEnum =
   {
@@ -9217,7 +17084,6 @@ export const geminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentReques
     aqa: 'aqa',
     'deep-research-max-preview-04-2026': 'deep-research-max-preview-04-2026',
     'deep-research-preview-04-2026': 'deep-research-preview-04-2026',
-    'deep-research-pro-preview-12-2025': 'deep-research-pro-preview-12-2025',
     'gemini-2.5-computer-use-preview-10-2025':
       'gemini-2.5-computer-use-preview-10-2025',
     'gemini-2.5-flash': 'gemini-2.5-flash',
@@ -9259,6 +17125,9 @@ export const geminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentReques
     'gemini-4-argon': 'gemini-4-argon',
     'gemini-4-carbon': 'gemini-4-carbon',
     'gemini-4-hydrogen': 'gemini-4-hydrogen',
+    'gemini-4-live': 'gemini-4-live',
+    'gemini-4-live-translate': 'gemini-4-live-translate',
+    'gemini-4-neon': 'gemini-4-neon',
     'gemini-decision-1': 'gemini-decision-1',
     'gemini-embedding-001': 'gemini-embedding-001',
     'gemini-embedding-2': 'gemini-embedding-2',
@@ -9266,6 +17135,7 @@ export const geminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentReques
     'gemini-flash-latest': 'gemini-flash-latest',
     'gemini-flash-lite-latest': 'gemini-flash-lite-latest',
     'gemini-nano-banana-2.1': 'gemini-nano-banana-2.1',
+    'gemini-nano-banana-3': 'gemini-nano-banana-3',
     'gemini-omni-1.1-flash': 'gemini-omni-1.1-flash',
     'gemini-omni-1.2-flash': 'gemini-omni-1.2-flash',
     'gemini-omni-flash-preview': 'gemini-omni-flash-preview',
@@ -9273,8 +17143,11 @@ export const geminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentReques
     'gemini-robotics-er-2-preview': 'gemini-robotics-er-2-preview',
     'gemini-robotics-er-2-streaming-preview':
       'gemini-robotics-er-2-streaming-preview',
+    'gemini-transcribe-1': 'gemini-transcribe-1',
+    'gemini-transcribe-live-1': 'gemini-transcribe-live-1',
     'gemma-4-26b-a4b-it': 'gemma-4-26b-a4b-it',
     'gemma-4-31b-it': 'gemma-4-31b-it',
+    'genie-4': 'genie-4',
     'lyria-3.5': 'lyria-3.5',
     'lyria-3-clip-preview': 'lyria-3-clip-preview',
     'lyria-3-pro-preview': 'lyria-3-pro-preview',
@@ -9284,17 +17157,6 @@ export const geminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentReques
 
 export type GeminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentRequestModelEnumKey =
   (typeof geminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentRequestModelEnum)[keyof typeof geminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentRequestModelEnum]
-
-export const geminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentRequestServiceTierEnum =
-  {
-    unspecified: 'unspecified',
-    standard: 'standard',
-    flex: 'flex',
-    priority: 'priority',
-  } as const
-
-export type GeminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentRequestServiceTierEnumKey =
-  (typeof geminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentRequestServiceTierEnum)[keyof typeof geminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentRequestServiceTierEnum]
 
 /**
  * @description Request to generate a completion from the model.
@@ -9310,60 +17172,65 @@ export type GeminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentBody =
       [key: string]: string
     }
     /**
+     * @description Optional. The name of the content [cached](https://aistudio.google.com/docs/caching) to use as context to serve the prediction. Format: `cachedContents/{cachedContent}`
+     * @type string | undefined
+     */
+    cachedContent?: string
+    /**
+     * @description Required. The content of the current conversation with the model. For single-turn queries, this is a single instance. For multi-turn queries like [chat](https://aistudio.google.com/docs/text-generation#multi-turn-conversations), this is a repeated field that contains the conversation history and the latest request.
+     * @type array | undefined
+     */
+    contents?: ContentD1Fd0609[]
+    /**
+     * @description Optional. A list of unique `SafetySetting` instances for blocking unsafe content. This will be enforced on the `GenerateContentRequest.contents` and `GenerateContentResponse.candidates`. There should not be more than one setting for each `SafetyCategory` type. The API will block any contents and responses that fail to meet the thresholds set by these settings. This list overrides the default settings for each `SafetyCategory` specified in the safety_settings. If there is no `SafetySetting` for a given `SafetyCategory` provided in the list, the API will use the default safety setting for that category. Harm categories HARM_CATEGORY_HATE_SPEECH, HARM_CATEGORY_SEXUALLY_EXPLICIT, HARM_CATEGORY_DANGEROUS_CONTENT, HARM_CATEGORY_HARASSMENT, HARM_CATEGORY_CIVIC_INTEGRITY, HARM_CATEGORY_JAILBREAK are supported. Refer to the [guide](https://aistudio.google.com/docs/safety-settings) for detailed information on available safety settings. Also refer to the [Safety guidance](https://aistudio.google.com/docs/safety-guidance) to learn how to incorporate safety considerations in your AI applications.
+     * @type array | undefined
+     */
+    safetySettings?: SafetySetting85C538F2[]
+    /**
+     * @description Optional. The service tier of the request.
+     * @type string | undefined
+     */
+    serviceTier?: GeminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentRequestServiceTierEnumKey
+    /**
      * @description Optional. A list of `Tools` the `Model` may use to generate the next response. A `Tool` is a piece of code that enables the system to interact with external systems to perform an action, or set of actions, outside of knowledge and scope of the `Model`. Supported `Tool`s are `Function` and `code_execution`. Refer to the [Function calling](https://aistudio.google.com/docs/function-calling) and the [Code execution](https://aistudio.google.com/docs/code-execution) guides to learn more.
      * @type array | undefined
      */
-    tools?: Tool[]
+    tools?: Tool65Ea22D4[]
     /**
-     * @description Optional. An opaque continuation token used to resume generation from a previous `GenerateContent` or `StreamGenerateContent` response that stopped with `finish_reason` set to `CONTINUATION`. Note that `contents` is mandatory and must identically replicate the prompt and conversation history from the initial request when continuation token is provided in a request.
-     * @type string | undefined
+     * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
+     * @type object | undefined
      */
-    continuationToken?: string
+    systemInstruction?: ContentD1Fd0609
+    /**
+     * @description Configuration options for model generation and outputs. Not all parameters are configurable for every model.
+     * @type object | undefined
+     */
+    generationConfig?: GenerationConfig38Fd48Ca
     /**
      * @description The Tool configuration containing parameters for specifying `Tool` use in the request.
      * @type object | undefined
      */
     toolConfig?: ToolConfig
     /**
-     * @description Required. The content of the current conversation with the model. For single-turn queries, this is a single instance. For multi-turn queries like [chat](https://aistudio.google.com/docs/text-generation#multi-turn-conversations), this is a repeated field that contains the conversation history and the latest request.
-     * @type array | undefined
-     */
-    contents?: Content[]
-    /**
-     * @description Configuration options for model generation and outputs. Not all parameters are configurable for every model.
-     * @type object | undefined
-     */
-    generationConfig?: GenerationConfig
-    /**
-     * @description Optional. Configures the logging behavior for a given request. If set, it takes precedence over the project-level logging config.
-     * @type boolean | undefined
-     */
-    store?: boolean
-    /**
-     * @description Optional. The name of the content [cached](https://aistudio.google.com/docs/caching) to use as context to serve the prediction. Format: `cachedContents/{cachedContent}`
-     * @type string | undefined
-     */
-    cachedContent?: string
-    /**
      * @description Required. The name of the `Model` to use for generating the completion. Format: `models/{model}`.
      * @type string | undefined
      */
     model?: GeminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentRequestModelEnumKey
     /**
-     * @description Optional. A list of unique `SafetySetting` instances for blocking unsafe content. This will be enforced on the `GenerateContentRequest.contents` and `GenerateContentResponse.candidates`. There should not be more than one setting for each `SafetyCategory` type. The API will block any contents and responses that fail to meet the thresholds set by these settings. This list overrides the default settings for each `SafetyCategory` specified in the safety_settings. If there is no `SafetySetting` for a given `SafetyCategory` provided in the list, the API will use the default safety setting for that category. Harm categories HARM_CATEGORY_HATE_SPEECH, HARM_CATEGORY_SEXUALLY_EXPLICIT, HARM_CATEGORY_DANGEROUS_CONTENT, HARM_CATEGORY_HARASSMENT, HARM_CATEGORY_CIVIC_INTEGRITY, HARM_CATEGORY_JAILBREAK are supported. Refer to the [guide](https://aistudio.google.com/docs/safety-settings) for detailed information on available safety settings. Also refer to the [Safety guidance](https://aistudio.google.com/docs/safety-guidance) to learn how to incorporate safety considerations in your AI applications.
-     * @type array | undefined
-     */
-    safetySettings?: SafetySetting[]
-    /**
-     * @description The base structured datatype containing multi-part content of a message. A `Content` includes a `role` field designating the producer of the `Content` and a `parts` field containing multi-part data that contains the content of the message turn.
-     * @type object | undefined
-     */
-    systemInstruction?: Content
-    /**
-     * @description Optional. The service tier of the request.
+     * @description Optional. An opaque continuation token used to resume generation from a previous `GenerateContent` or `StreamGenerateContent` response that stopped with `finish_reason` set to `CONTINUATION`. Note that `contents` is mandatory and must identically replicate the prompt and conversation history from the initial request when continuation token is provided in a request.
      * @type string | undefined
      */
-    serviceTier?: GeminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentRequestServiceTierEnumKey
+    continuationToken?: string
+    /**
+     * @description Request-level prefix caching controls.
+     * @type object | undefined
+     */
+    cacheControl?: RequestCacheControl96E2F28A
+    /**
+     * @description Optional. Configures the logging behavior for a given request. If set, it takes precedence over the project-level logging config.
+     * @type boolean | undefined
+     */
+    store?: boolean
   }
 
 export type GeminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentOptions =
@@ -9384,3 +17251,28 @@ export type GeminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentRespons
  */
 export type GeminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentResponse =
   GeminiPostV1BetaTunedmodelsTunedmodelsidStreamgeneratecontentStatus200
+
+export type GeminiPostV1BetaInteractionsStatus200 =
+  | OutputGeminiOmni11Flash
+  | OutputGeminiOmni12Flash
+
+export type GeminiPostV1BetaInteractionsBody =
+  | InputGeminiOmni11Flash
+  | InputGeminiOmni12Flash
+
+export type GeminiPostV1BetaInteractionsOptions = {
+  body: GeminiPostV1BetaInteractionsBody
+  path?: never
+  query?: never
+  headers?: never
+}
+
+export type GeminiPostV1BetaInteractionsResponses = {
+  '200': GeminiPostV1BetaInteractionsStatus200
+}
+
+/**
+ * @description Union of all possible responses
+ */
+export type GeminiPostV1BetaInteractionsResponse =
+  GeminiPostV1BetaInteractionsStatus200

@@ -1346,6 +1346,13 @@ export type PerformanceConfiguration = {
 }
 
 /**
+ * @minLength 1
+ * @maxLength 2048
+ * @type string
+ */
+export type ProjectIdentifier = string
+
+/**
  * @description Contains a map of variables in a prompt from Prompt management to an object containing the values to fill in for them when running model invocation. For more information, see How Prompt management works .
  * @type object
  */
@@ -3433,6 +3440,13 @@ export type AmazonBedrockPostModelModelidConverseBody = {
    */
   guardrailConfig?: GuardrailConfiguration
   /**
+   * @description The ID or Amazon Resource Name (ARN) of the project to use for this invocation. The project must be active and belong to your AWS account and the AWS Region to which you send the request. Specify default or omit this field to use the default project for your account. For a non-default project, the inference target must resolve to a foundation model or system-defined inference profile. Application inference profiles don't support non-default projects.
+   * @minLength 1
+   * @maxLength 2048
+   * @type string | undefined
+   */
+  projectIdentifier?: ProjectIdentifier
+  /**
    * @description Additional inference parameters that the model supports, beyond the base set of inference parameters that Converse and ConverseStream support in the inferenceConfig field. For more information, see Model parameters .
    * @type unknown | undefined
    */
@@ -3578,6 +3592,13 @@ export type AmazonBedrockPostModelModelidConverseStreamBody = {
    * @type object | undefined
    */
   guardrailConfig?: GuardrailStreamConfiguration
+  /**
+   * @description The ID or Amazon Resource Name (ARN) of the project to use for this invocation. The project must be active and belong to your AWS account and the AWS Region to which you send the request. Specify default or omit this field to use the default project for your account. For a non-default project, the inference target must resolve to a foundation model or system-defined inference profile. Application inference profiles don't support non-default projects.
+   * @minLength 1
+   * @maxLength 2048
+   * @type string | undefined
+   */
+  projectIdentifier?: ProjectIdentifier
   /**
    * @description Additional inference parameters that the model supports, beyond the base set of inference parameters that Converse and ConverseStream support in the inferenceConfig field. For more information, see Model parameters .
    * @type unknown | undefined

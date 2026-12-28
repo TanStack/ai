@@ -28,22 +28,26 @@ import type {
 } from '@google/genai'
 import { schemaTypeEnum } from '../generated/client/types'
 import type {
-  Content as WireContent,
   EmbedContentRequest,
   FunctionDeclaration as WireFunctionDeclaration,
   GeminiPostV1BetaModelsModelsidBatchembedcontentsBody,
   GeminiPostV1BetaModelsModelsidGeneratecontentBody,
-  GenerationConfig,
-  GoogleMaps as WireGoogleMaps,
-  GoogleSearch as WireGoogleSearch,
-  ImageConfig as WireImageConfig,
   Part as WirePart,
-  SafetySetting as WireSafetySetting,
   Schema as WireSchema,
   SchemaTypeEnumKey,
-  Tool as WireTool,
   ToolConfig as WireToolConfig,
 } from '../generated/client/types'
+
+// Interactions and generateContent use different schemas with the same
+// names. Follow the operation instead of relying on Kubb's name suffixes.
+type GenerateBody = GeminiPostV1BetaModelsModelsidGeneratecontentBody
+type WireContent = NonNullable<GenerateBody['contents']>[number]
+type WireSafetySetting = NonNullable<GenerateBody['safetySettings']>[number]
+type WireTool = NonNullable<GenerateBody['tools']>[number]
+type WireGoogleMaps = NonNullable<WireTool['googleMaps']>
+type WireGoogleSearch = NonNullable<WireTool['googleSearch']>
+type GenerationConfig = NonNullable<GenerateBody['generationConfig']>
+type WireImageConfig = NonNullable<GenerationConfig['imageConfig']>
 
 /** A JSON object for the request body. */
 export type WireObject = Record<string, unknown>

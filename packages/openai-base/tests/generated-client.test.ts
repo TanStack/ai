@@ -13,6 +13,7 @@ function recordingFetch(response: () => Response) {
 
 const body = {
   model: 'gpt-5.5',
+  seed: 42,
   messages: [{ role: 'user' as const, content: 'Hi' }],
 }
 

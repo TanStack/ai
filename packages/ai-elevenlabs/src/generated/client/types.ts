@@ -453,6 +453,10 @@ export type LibraryVoiceResponseModel = {
    * @description Whether the voice is bookmarked by the current user. Only relevant when is_added_by_user is True.
    */
   is_bookmarked?: boolean | null
+  /**
+   * @description Set when a workspace setting stops the requesting workspace from adding this voice. Null does not guarantee that adding it succeeds. custom_rates_disabled_by_workspace: the voice has a custom rate and the workspace has turned off voices with custom rates.
+   */
+  add_blocked_reason?: 'custom_rates_disabled_by_workspace' | null
 }
 
 export const SFXModelId = {
@@ -829,6 +833,12 @@ export type SpeechToTextChunkResponseModel = {
           })
       )
     | null
+  /**
+   * @description Names inferred for diarized speakers, keyed by speaker_id. Only set when infer_speaker_names is true. If several speakers get the same name, later ones get a ' (2)', ' (3)', ... suffix.
+   */
+  speaker_names?: {
+    [key: string]: string
+  } | null
 }
 
 /**
@@ -2350,7 +2360,7 @@ export type ElevenlabsPostV1MusicBody = {
   finetune_id?: string | null
   /**
    * @description How strongly the finetune influences the generation. Defaults to 1.0 (full strength). Lower values soften the influence of the finetune, leaving more room for prompt-level steering. Only meaningful when `finetune_id` is also provided.
-   * @maximum 2
+   * @maximum 1
    * @default 1
    * @type number | undefined
    */
@@ -2455,7 +2465,7 @@ export type ElevenlabsPostV1MusicDetailedBody = {
   finetune_id?: string | null
   /**
    * @description How strongly the finetune influences the generation. Defaults to 1.0 (full strength). Lower values soften the influence of the finetune, leaving more room for prompt-level steering. Only meaningful when `finetune_id` is also provided.
-   * @maximum 2
+   * @maximum 1
    * @default 1
    * @type number | undefined
    */
@@ -2574,7 +2584,7 @@ export type ElevenlabsPostV1MusicDetailedStreamBody = {
   finetune_id?: string | null
   /**
    * @description How strongly the finetune influences the generation. Defaults to 1.0 (full strength). Lower values soften the influence of the finetune, leaving more room for prompt-level steering. Only meaningful when `finetune_id` is also provided.
-   * @maximum 2
+   * @maximum 1
    * @default 1
    * @type number | undefined
    */
@@ -2768,7 +2778,7 @@ export type ElevenlabsPostV1MusicStreamBody = {
   finetune_id?: string | null
   /**
    * @description How strongly the finetune influences the generation. Defaults to 1.0 (full strength). Lower values soften the influence of the finetune, leaving more room for prompt-level steering. Only meaningful when `finetune_id` is also provided.
-   * @maximum 2
+   * @maximum 1
    * @default 1
    * @type number | undefined
    */
@@ -2924,6 +2934,17 @@ export type ElevenlabsPostV1MusicVideoToMusicBody = {
    * @type boolean | undefined
    */
   use_audio_as_reference?: boolean
+  /**
+   * @description The ID of the finetune to use for the generation
+   */
+  finetune_id?: string | null
+  /**
+   * @description How strongly the finetune influences the generation, where 1 is the strongest..
+   * @maximum 1
+   * @default 1
+   * @type number | undefined
+   */
+  finetune_strength?: number
   /**
    * @description Whether to sign the generated song with C2PA. Applicable only for mp3 files.
    * @default false
@@ -3391,6 +3412,12 @@ export type ElevenlabsPostV1SpeechToTextBody = {
    * @type boolean | undefined
    */
   detect_speaker_roles?: boolean
+  /**
+   * @description Whether to infer the names of diarized speakers from the conversation (introductions, greetings, people addressed by name). Requires diarize=true. Cannot be used with detect_speaker_roles, use_speaker_library or entity_redaction. Not available in data residency environments. When enabled, speaker_names maps each named speaker_id to the inferred name, and additional_formats exports label named speakers by name.
+   * @default false
+   * @type boolean | undefined
+   */
+  infer_speaker_names?: boolean
   /**
    * @description Redact entities from the transcript text. Accepts the same format as entity_detection: 'all', a category ('pii', 'phi'), or specific entity types. Must be a subset of entity_detection. When redaction is enabled, the entities field will not be returned.
    */
@@ -4626,7 +4653,7 @@ export type ElevenlabsPostV1TextToVoiceCreatePreviewsBody = {
    */
   auto_generate_text?: boolean
   /**
-   * @description Controls the volume level of the generated voice. -1 is quietest, 1 is loudest, 0 corresponds to roughly -24 LUFS.
+   * @description Controls the volume level of the generated voice. -1 is quietest, 1 is loudest, 0 corresponds to roughly -24 LUFS. Not supported with eleven_ttv_v4; describe the loudness in the voice description instead, such as 'a soft, whispery voice'.
    * @minimum -1
    * @maximum 1
    * @default 0.5
@@ -4649,7 +4676,7 @@ export type ElevenlabsPostV1TextToVoiceCreatePreviewsBody = {
    */
   seed?: number | null
   /**
-   * @description Controls how closely the AI follows the prompt. Lower numbers give the AI more freedom to be creative, while higher numbers force it to stick more to the prompt. High numbers can cause voice to sound artificial or robotic. We recommend to use longer, more detailed prompts at lower Guidance Scale.
+   * @description Controls how closely the AI follows the prompt. Lower numbers give the AI more freedom to be creative, while higher numbers force it to stick more to the prompt. High numbers can cause voice to sound artificial or robotic. We recommend to use longer, more detailed prompts at lower Guidance Scale. With eleven_ttv_v4, values are limited to 2.5 to 7.5, and remixes don't use it.
    * @minimum 0
    * @maximum 100
    * @default 5
@@ -4699,8 +4726,6 @@ export type ElevenlabsPostV1TextToVoiceDesignStatus200 = {
 export const elevenlabsPostV1TextToVoiceDesignRequestModelIdEnum = {
   eleven_multilingual_ttv_v2: 'eleven_multilingual_ttv_v2',
   eleven_ttv_v3: 'eleven_ttv_v3',
-  // The published schema lags the SDK. `eleven_ttv_v4` is a voice-design model
-  // (@elevenlabs/elevenlabs-js 2.85, #2613) and the adapter sends it.
   eleven_ttv_v4: 'eleven_ttv_v4',
 } as const
 
@@ -4735,7 +4760,7 @@ export type ElevenlabsPostV1TextToVoiceDesignBody = {
    */
   auto_generate_text?: boolean
   /**
-   * @description Controls the volume level of the generated voice. -1 is quietest, 1 is loudest, 0 corresponds to roughly -24 LUFS.
+   * @description Controls the volume level of the generated voice. -1 is quietest, 1 is loudest, 0 corresponds to roughly -24 LUFS. Not supported with eleven_ttv_v4; describe the loudness in the voice description instead, such as 'a soft, whispery voice'.
    * @minimum -1
    * @maximum 1
    * @default 0.5
@@ -4749,7 +4774,7 @@ export type ElevenlabsPostV1TextToVoiceDesignBody = {
    */
   seed?: number | null
   /**
-   * @description Controls how closely the AI follows the prompt. Lower numbers give the AI more freedom to be creative, while higher numbers force it to stick more to the prompt. High numbers can cause voice to sound artificial or robotic. We recommend to use longer, more detailed prompts at lower Guidance Scale.
+   * @description Controls how closely the AI follows the prompt. Lower numbers give the AI more freedom to be creative, while higher numbers force it to stick more to the prompt. High numbers can cause voice to sound artificial or robotic. We recommend to use longer, more detailed prompts at lower Guidance Scale. With eleven_ttv_v4, values are limited to 2.5 to 7.5, and remixes don't use it.
    * @minimum 0
    * @maximum 100
    * @default 5
@@ -4787,11 +4812,11 @@ export type ElevenlabsPostV1TextToVoiceDesignBody = {
    */
   quality?: number | null
   /**
-   * @description Reference audio to use for the voice generation. The audio should be base64 encoded. Only supported when using the  eleven_ttv_v3 model.
+   * @description Reference audio to use for the voice generation. The audio should be base64 encoded. Not supported with eleven_multilingual_ttv_v2.
    */
   reference_audio_base64?: string | null
   /**
-   * @description Controls the balance of prompt versus reference audio when generating voice samples. 0 means almost no prompt influence, 1 means almost no reference audio influence. Only supported when using the eleven_ttv_v3 model.
+   * @description How strongly the prompt edits the voice, from 0 (subtle) to 1 (full edit). Higher values follow the prompt more closely but can sound less like the original voice. Defaults to 0.6 with eleven_ttv_v4.
    * @example 0.25
    */
   prompt_strength?: number | null
@@ -4831,9 +4856,17 @@ export type ElevenlabsPostV1TextToVoiceVoiceIdRemixStatus200 = {
   text: string
 }
 
+export const elevenlabsPostV1TextToVoiceVoiceIdRemixRequestModelIdEnum = {
+  eleven_ttv_v3: 'eleven_ttv_v3',
+  eleven_ttv_v4: 'eleven_ttv_v4',
+} as const
+
+export type ElevenlabsPostV1TextToVoiceVoiceIdRemixRequestModelIdEnumKey =
+  (typeof elevenlabsPostV1TextToVoiceVoiceIdRemixRequestModelIdEnum)[keyof typeof elevenlabsPostV1TextToVoiceVoiceIdRemixRequestModelIdEnum]
+
 export type ElevenlabsPostV1TextToVoiceVoiceIdRemixBody = {
   /**
-   * @description Description of the changes to make to the voice.
+   * @description The change to make to the voice, such as 'Make this sound older.'
    * @minLength 5
    * @maxLength 1000
    * @example Make the voice have a higher pitch.
@@ -4852,7 +4885,7 @@ export type ElevenlabsPostV1TextToVoiceVoiceIdRemixBody = {
    */
   auto_generate_text?: boolean
   /**
-   * @description Controls the volume level of the generated voice. -1 is quietest, 1 is loudest, 0 corresponds to roughly -24 LUFS.
+   * @description Controls the volume level of the generated voice. -1 is quietest, 1 is loudest, 0 corresponds to roughly -24 LUFS. Not supported with eleven_ttv_v4; describe the loudness in the voice description instead, such as 'a soft, whispery voice'.
    * @minimum -1
    * @maximum 1
    * @default 0.5
@@ -4866,7 +4899,7 @@ export type ElevenlabsPostV1TextToVoiceVoiceIdRemixBody = {
    */
   seed?: number | null
   /**
-   * @description Controls how closely the AI follows the prompt. Lower numbers give the AI more freedom to be creative, while higher numbers force it to stick more to the prompt. High numbers can cause voice to sound artificial or robotic. We recommend to use longer, more detailed prompts at lower Guidance Scale.
+   * @description Controls how closely the AI follows the prompt. Lower numbers give the AI more freedom to be creative, while higher numbers force it to stick more to the prompt. High numbers can cause voice to sound artificial or robotic. We recommend to use longer, more detailed prompts at lower Guidance Scale. With eleven_ttv_v4, values are limited to 2.5 to 7.5, and remixes don't use it.
    * @minimum 0
    * @maximum 100
    * @default 2
@@ -4892,10 +4925,17 @@ export type ElevenlabsPostV1TextToVoiceVoiceIdRemixBody = {
    */
   remixing_session_iteration_id?: string | null
   /**
-   * @description Controls the balance of prompt versus reference audio when generating voice samples. 0 means almost no prompt influence, 1 means almost no reference audio influence. Only supported when using the eleven_ttv_v3 model.
+   * @description How strongly the prompt edits the voice, from 0 (subtle) to 1 (full edit). Higher values follow the prompt more closely but can sound less like the original voice. Defaults to 0.6 with eleven_ttv_v4.
    * @example 0.25
    */
   prompt_strength?: number | null
+  /**
+   * @description Model to use for the remix. Possible values: eleven_ttv_v3, eleven_ttv_v4.
+   * @default 'eleven_ttv_v3'
+   * @example eleven_ttv_v3
+   * @type string | undefined
+   */
+  model_id?: ElevenlabsPostV1TextToVoiceVoiceIdRemixRequestModelIdEnumKey
 }
 
 export type ElevenlabsPostV1TextToVoiceVoiceIdRemixOptions = {
@@ -4914,6 +4954,289 @@ export type ElevenlabsPostV1TextToVoiceVoiceIdRemixResponses = {
  */
 export type ElevenlabsPostV1TextToVoiceVoiceIdRemixResponse =
   ElevenlabsPostV1TextToVoiceVoiceIdRemixStatus200
+
+export type ElevenlabsPostV1VoiceChangerVoiceIdPath = {
+  voice_id: string
+}
+
+/**
+ * @description
+ * Format: `binary`
+ * @type string
+ */
+export type ElevenlabsPostV1VoiceChangerVoiceIdStatus200 = Blob
+
+export const elevenlabsPostV1VoiceChangerVoiceIdRequestFileFormat = {
+  pcm_s16le_16: 'pcm_s16le_16',
+  other: 'other',
+} as const
+
+export type ElevenlabsPostV1VoiceChangerVoiceIdRequestFileFormatKey =
+  (typeof elevenlabsPostV1VoiceChangerVoiceIdRequestFileFormat)[keyof typeof elevenlabsPostV1VoiceChangerVoiceIdRequestFileFormat]
+
+export const elevenlabsPostV1VoiceChangerVoiceIdRequestVoiceChangerModeEnum = {
+  speech: 'speech',
+  singing: 'singing',
+} as const
+
+export type ElevenlabsPostV1VoiceChangerVoiceIdRequestVoiceChangerModeEnumKey =
+  (typeof elevenlabsPostV1VoiceChangerVoiceIdRequestVoiceChangerModeEnum)[keyof typeof elevenlabsPostV1VoiceChangerVoiceIdRequestVoiceChangerModeEnum]
+
+export const elevenlabsPostV1VoiceChangerVoiceIdRequestTargetAccent = {
+  american: 'american',
+  british: 'british',
+  australian: 'australian',
+  canadian: 'canadian',
+  indian: 'indian',
+  nigerian: 'nigerian',
+  scottish: 'scottish',
+  south_african: 'south_african',
+} as const
+
+export type ElevenlabsPostV1VoiceChangerVoiceIdRequestTargetAccentKey =
+  (typeof elevenlabsPostV1VoiceChangerVoiceIdRequestTargetAccent)[keyof typeof elevenlabsPostV1VoiceChangerVoiceIdRequestTargetAccent]
+
+export type ElevenlabsPostV1VoiceChangerVoiceIdBody = {
+  /**
+   * @description The audio file which holds the content and emotion that will control the generated speech.
+   *
+   * Format: `binary`
+   * @type string
+   */
+  audio: Blob
+  /**
+   * @description Identifier of the model that will be used, you can query them using GET /v1/models. The model needs to have support for speech to speech, you can check this using the can_do_voice_conversion property.
+   * @default 'eleven_english_sts_v2'
+   * @type string | undefined
+   */
+  model_id?: string
+  /**
+   * @description Voice settings overriding stored settings for the given voice. They are applied only on the given request. Needs to be send as a JSON encoded string.
+   */
+  voice_settings?: string | null
+  /**
+   * @description If specified, our system will make a best effort to sample deterministically, such that repeated requests with the same seed and parameters should return the same result. Determinism is not guaranteed. Must be integer between 0 and 4294967295.
+   * @example 12345
+   */
+  seed?: number | null
+  /**
+   * @description If set, will remove the background noise from your audio input using our audio isolation model. Only applies to Voice Changer.
+   * @default false
+   * @example true
+   * @type boolean | undefined
+   */
+  remove_background_noise?: boolean
+  /**
+   * @description The format of input audio. Options are 'pcm_s16le_16' or 'other' For `pcm_s16le_16`, the input audio must be 16-bit PCM at a 16kHz sample rate, single channel (mono), and little-endian byte order. Latency will be lower than with passing an encoded waveform.
+   * @default other
+   * @example pcm_s16le_16
+   * @example other
+   */
+  file_format?: ElevenlabsPostV1VoiceChangerVoiceIdRequestFileFormatKey | null
+  /**
+   * @description Only usable with Voice Changer v2 models. "speech" matches the source register to the voice; "singing" keeps the sung key (octave lock) and renders with the singing model.
+   * @default 'speech'
+   * @example singing
+   * @type string | undefined
+   */
+  voice_changer_mode?: ElevenlabsPostV1VoiceChangerVoiceIdRequestVoiceChangerModeEnumKey
+  /**
+   * @description Only usable with Voice Changer v2 models. Transposes the converted performance by this many semitones, on top of voice_changer_mode.
+   * @minimum -24
+   * @maximum 24
+   * @default 0
+   * @example 0
+   * @type number | undefined
+   */
+  pitch_shift_semitones?: number
+  /**
+   * @description Only usable with Voice Changer v2 models. How far the output takes on an accent, from 0 (the speaker's accent, unchanged) to 1 (full): the target voice's own, or target_accent when set.
+   * @minimum 0
+   * @maximum 1
+   * @default 0
+   * @example 1
+   * @type number | undefined
+   */
+  accent_strength?: number
+  /**
+   * @description Only usable with Voice Changer v2 models, in speech. Where the melody comes from, from 0 (the speaker's contour, in the voice's register) to 1 (a melody in the voice's own intonation). Unset uses the model's default, the speaker's contour.
+   * @example 1
+   */
+  melody_strength?: number | null
+  /**
+   * @description Only usable with Voice Changer v2 models. How far the timing takes on the voice's own, from 0 (the speaker's timing) to 1 (the voice's speaking rate and pause length). Changes the output's duration. Speech only; singing keeps the song's timing.
+   * @minimum 0
+   * @maximum 1
+   * @default 0
+   * @example 0
+   * @type number | undefined
+   */
+  cadence_strength?: number
+  /**
+   * @description Only usable with Voice Changer v2 models. An accent to apply instead of the target voice's own, at accent_strength: one of american, british, australian, canadian, indian, nigerian, scottish, south_african.
+   * @example british
+   */
+  target_accent?: ElevenlabsPostV1VoiceChangerVoiceIdRequestTargetAccentKey | null
+}
+
+export type ElevenlabsPostV1VoiceChangerVoiceIdOptions = {
+  body: ElevenlabsPostV1VoiceChangerVoiceIdBody
+  path: ElevenlabsPostV1VoiceChangerVoiceIdPath
+  query?: never
+  headers?: never
+}
+
+export type ElevenlabsPostV1VoiceChangerVoiceIdResponses = {
+  '200': ElevenlabsPostV1VoiceChangerVoiceIdStatus200
+}
+
+/**
+ * @description Union of all possible responses
+ */
+export type ElevenlabsPostV1VoiceChangerVoiceIdResponse =
+  ElevenlabsPostV1VoiceChangerVoiceIdStatus200
+
+export type ElevenlabsPostV1VoiceChangerVoiceIdStreamPath = {
+  voice_id: string
+}
+
+/**
+ * @description
+ * Format: `binary`
+ * @type string
+ */
+export type ElevenlabsPostV1VoiceChangerVoiceIdStreamStatus200 = Blob
+
+export const elevenlabsPostV1VoiceChangerVoiceIdStreamRequestFileFormat = {
+  pcm_s16le_16: 'pcm_s16le_16',
+  other: 'other',
+} as const
+
+export type ElevenlabsPostV1VoiceChangerVoiceIdStreamRequestFileFormatKey =
+  (typeof elevenlabsPostV1VoiceChangerVoiceIdStreamRequestFileFormat)[keyof typeof elevenlabsPostV1VoiceChangerVoiceIdStreamRequestFileFormat]
+
+export const elevenlabsPostV1VoiceChangerVoiceIdStreamRequestVoiceChangerModeEnum =
+  {
+    speech: 'speech',
+    singing: 'singing',
+  } as const
+
+export type ElevenlabsPostV1VoiceChangerVoiceIdStreamRequestVoiceChangerModeEnumKey =
+  (typeof elevenlabsPostV1VoiceChangerVoiceIdStreamRequestVoiceChangerModeEnum)[keyof typeof elevenlabsPostV1VoiceChangerVoiceIdStreamRequestVoiceChangerModeEnum]
+
+export const elevenlabsPostV1VoiceChangerVoiceIdStreamRequestTargetAccent = {
+  american: 'american',
+  british: 'british',
+  australian: 'australian',
+  canadian: 'canadian',
+  indian: 'indian',
+  nigerian: 'nigerian',
+  scottish: 'scottish',
+  south_african: 'south_african',
+} as const
+
+export type ElevenlabsPostV1VoiceChangerVoiceIdStreamRequestTargetAccentKey =
+  (typeof elevenlabsPostV1VoiceChangerVoiceIdStreamRequestTargetAccent)[keyof typeof elevenlabsPostV1VoiceChangerVoiceIdStreamRequestTargetAccent]
+
+export type ElevenlabsPostV1VoiceChangerVoiceIdStreamBody = {
+  /**
+   * @description The audio file which holds the content and emotion that will control the generated speech.
+   *
+   * Format: `binary`
+   * @type string
+   */
+  audio: Blob
+  /**
+   * @description Identifier of the model that will be used, you can query them using GET /v1/models. The model needs to have support for speech to speech, you can check this using the can_do_voice_conversion property.
+   * @default 'eleven_english_sts_v2'
+   * @type string | undefined
+   */
+  model_id?: string
+  /**
+   * @description Voice settings overriding stored settings for the given voice. They are applied only on the given request. Needs to be send as a JSON encoded string.
+   */
+  voice_settings?: string | null
+  /**
+   * @description If specified, our system will make a best effort to sample deterministically, such that repeated requests with the same seed and parameters should return the same result. Determinism is not guaranteed. Must be integer between 0 and 4294967295.
+   * @example 12345
+   */
+  seed?: number | null
+  /**
+   * @description If set, will remove the background noise from your audio input using our audio isolation model. Only applies to Voice Changer.
+   * @default false
+   * @example true
+   * @type boolean | undefined
+   */
+  remove_background_noise?: boolean
+  /**
+   * @description The format of input audio. Options are 'pcm_s16le_16' or 'other' For `pcm_s16le_16`, the input audio must be 16-bit PCM at a 16kHz sample rate, single channel (mono), and little-endian byte order. Latency will be lower than with passing an encoded waveform.
+   * @default other
+   * @example pcm_s16le_16
+   * @example other
+   */
+  file_format?: ElevenlabsPostV1VoiceChangerVoiceIdStreamRequestFileFormatKey | null
+  /**
+   * @description Only usable with Voice Changer v2 models. "speech" matches the source register to the voice; "singing" keeps the sung key (octave lock) and renders with the singing model.
+   * @default 'speech'
+   * @example singing
+   * @type string | undefined
+   */
+  voice_changer_mode?: ElevenlabsPostV1VoiceChangerVoiceIdStreamRequestVoiceChangerModeEnumKey
+  /**
+   * @description Only usable with Voice Changer v2 models. Transposes the converted performance by this many semitones, on top of voice_changer_mode.
+   * @minimum -24
+   * @maximum 24
+   * @default 0
+   * @example 0
+   * @type number | undefined
+   */
+  pitch_shift_semitones?: number
+  /**
+   * @description Only usable with Voice Changer v2 models. How far the output takes on an accent, from 0 (the speaker's accent, unchanged) to 1 (full): the target voice's own, or target_accent when set.
+   * @minimum 0
+   * @maximum 1
+   * @default 0
+   * @example 1
+   * @type number | undefined
+   */
+  accent_strength?: number
+  /**
+   * @description Only usable with Voice Changer v2 models, in speech. Where the melody comes from, from 0 (the speaker's contour, in the voice's register) to 1 (a melody in the voice's own intonation). Unset uses the model's default, the speaker's contour.
+   * @example 1
+   */
+  melody_strength?: number | null
+  /**
+   * @description Only usable with Voice Changer v2 models. How far the timing takes on the voice's own, from 0 (the speaker's timing) to 1 (the voice's speaking rate and pause length). Changes the output's duration. Speech only; singing keeps the song's timing.
+   * @minimum 0
+   * @maximum 1
+   * @default 0
+   * @example 0
+   * @type number | undefined
+   */
+  cadence_strength?: number
+  /**
+   * @description Only usable with Voice Changer v2 models. An accent to apply instead of the target voice's own, at accent_strength: one of american, british, australian, canadian, indian, nigerian, scottish, south_african.
+   * @example british
+   */
+  target_accent?: ElevenlabsPostV1VoiceChangerVoiceIdStreamRequestTargetAccentKey | null
+}
+
+export type ElevenlabsPostV1VoiceChangerVoiceIdStreamOptions = {
+  body: ElevenlabsPostV1VoiceChangerVoiceIdStreamBody
+  path: ElevenlabsPostV1VoiceChangerVoiceIdStreamPath
+  query?: never
+  headers?: never
+}
+
+export type ElevenlabsPostV1VoiceChangerVoiceIdStreamResponses = {
+  '200': ElevenlabsPostV1VoiceChangerVoiceIdStreamStatus200
+}
+
+/**
+ * @description Union of all possible responses
+ */
+export type ElevenlabsPostV1VoiceChangerVoiceIdStreamResponse =
+  ElevenlabsPostV1VoiceChangerVoiceIdStreamStatus200
 
 /**
  * @example {"requires_verification":false,"voice_id":"c38kUX8pkfYO2kHyqfFy"}
