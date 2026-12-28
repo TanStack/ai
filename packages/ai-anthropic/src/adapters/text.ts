@@ -1202,15 +1202,16 @@ export class AnthropicTextAdapter<
       options.wrapFetch,
     ).beta.messages.create(
       {
-        model: options.model,
-        max_tokens: maxTokens,
-        // @ts-expect-error public type mismatch: BetaMessageParam vs BetaInputMessageUnion, messages
-        messages,
+        ...messagesBody({
+          model: options.model,
+          max_tokens: maxTokens,
+          messages,
+          ...(system !== undefined && { system }),
+          ...(anthropicTools !== undefined && { tools: anthropicTools }),
+          ...thinkingFields,
+        }),
         stream: false,
         compaction: { type: 'summarize' },
-        ...(system !== undefined && { system }),
-        ...(anthropicTools !== undefined && { tools: anthropicTools }),
-        ...thinkingFields,
         ...(betas && { betas }),
       },
       {

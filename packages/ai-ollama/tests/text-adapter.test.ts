@@ -382,7 +382,7 @@ describe('OllamaTextAdapter.chatStream (truncated responses)', () => {
     )
 
     const chunks = await collectStream(
-      createOllamaChat('llama3.2').chatStream({
+      new OllamaTextAdapter(new Ollama(), 'llama3.2').chatStream({
         threadId: 'thread-1',
         runId: 'run-1',
         logger: testLogger,
@@ -420,7 +420,7 @@ describe('OllamaTextAdapter.chatStream (truncated responses)', () => {
     )
 
     const chunks = await collectStream(
-      createOllamaChat('llama3.2').chatStream({
+      new OllamaTextAdapter(new Ollama(), 'llama3.2').chatStream({
         threadId: 'thread-1',
         logger: testLogger,
         model: 'llama3.2',
@@ -449,7 +449,7 @@ describe('OllamaTextAdapter.chatStream (truncated responses)', () => {
     )
 
     const chunks = await collectStream(
-      createOllamaChat('llama3.2').chatStream({
+      new OllamaTextAdapter(new Ollama(), 'llama3.2').chatStream({
         threadId: 'thread-1',
         logger: testLogger,
         model: 'llama3.2',
@@ -511,7 +511,7 @@ describe('OllamaTextAdapter.chatStream (truncated responses)', () => {
 
       const chunks: Array<StreamChunk> = []
       for await (const chunk of chat({
-        adapter: createOllamaChat('llama3.2'),
+        adapter: new OllamaTextAdapter(new Ollama(), 'llama3.2'),
         threadId: 'thread-1',
         messages: [{ role: 'user', content: 'hi' }],
         tools: [{ ...searchTool, execute: () => Promise.resolve('found') }],
@@ -544,7 +544,7 @@ describe('OllamaTextAdapter.chatStream (truncated responses)', () => {
     )
 
     const chunks = await collectStream(
-      createOllamaChat('qwen3').chatStream({
+      new OllamaTextAdapter(new Ollama(), 'qwen3').chatStream({
         threadId: 'thread-1',
         logger: testLogger,
         model: 'qwen3',
@@ -574,7 +574,7 @@ describe('OllamaTextAdapter.chatStream (truncated responses)', () => {
     )
 
     const chunks = await collectStream(
-      createOllamaChat('llama3.2').chatStream({
+      new OllamaTextAdapter(new Ollama(), 'llama3.2').chatStream({
         threadId: 'thread-1',
         logger: testLogger,
         model: 'llama3.2',
@@ -991,7 +991,7 @@ describe('OllamaTextAdapter.chatStream (image sources)', () => {
       ]),
     )
     return collectStream(
-      createOllamaChat('llama3.2-vision').chatStream({
+      new OllamaTextAdapter(new Ollama(), 'llama3.2-vision').chatStream({
         threadId: 'thread-1',
         logger: testLogger,
         model: 'llama3.2-vision',
@@ -1081,7 +1081,7 @@ describe('OllamaTextAdapter.chatStream (image sources)', () => {
   it('sends the image of a tool result only in images, not in the text', async () => {
     chatMock.mockResolvedValueOnce(asyncIterable([]))
     await collectStream(
-      createOllamaChat('llama3.2-vision').chatStream({
+      new OllamaTextAdapter(new Ollama(), 'llama3.2-vision').chatStream({
         threadId: 'thread-1',
         logger: testLogger,
         model: 'llama3.2-vision',

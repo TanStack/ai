@@ -57,6 +57,65 @@ describe('generated Ollama client', () => {
     expect(text).toBe('Hello')
   })
 
+  it.each(['stream', 'structured'])(
+    'sends base64 images through %s chat',
+    async (mode) => {
+      const adapter = createOllamaChat(model)
+      const fetcher = vi
+        .fn<(...args: Call) => Promise<Response>>()
+        .mockResolvedValue(
+          Response.json({
+            model,
+            message: { role: 'assistant', content: '{}' },
+            done: true,
+          }),
+        )
+      const chatOptions = {
+        threadId: 'thread-1',
+        logger: resolveDebugOption(false),
+        model,
+        messages: [
+          {
+            role: 'user' as const,
+            content: [
+              {
+                type: 'image' as const,
+                source: {
+                  type: 'data' as const,
+                  value: 'YQ==',
+                  mimeType: 'image/png',
+                },
+              },
+              {
+                type: 'image' as const,
+                source: {
+                  type: 'url' as const,
+                  value: 'data:image/png;base64,%2Fw%3D%3D',
+                },
+              },
+            ],
+          },
+        ],
+        wrapFetch: () => fetcher,
+      }
+      if (mode === 'stream') {
+        for await (const _ of adapter.chatStream(chatOptions)) {
+          /* drain */
+        }
+      } else {
+        await adapter.structuredOutput({
+          chatOptions,
+          outputSchema: { type: 'object', properties: {} },
+        })
+      }
+      const [, init] = fetcher.mock.calls[0]!
+      expect(JSON.parse(String(init?.body)).messages[0].images).toEqual([
+        'YQ==',
+        '/w==',
+      ])
+    },
+  )
+
   it('sends an embed request and throws the SDK error message', async () => {
     const fetcher = vi
       .fn<(...args: Call) => Promise<Response>>()

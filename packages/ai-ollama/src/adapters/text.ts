@@ -12,6 +12,7 @@ import {
   toRunErrorRawEvent,
   transformMessagesForReplay,
 } from '@tanstack/ai/adapter-internals'
+import { arrayBufferToBase64 } from '@tanstack/ai-utils'
 import { BaseTextAdapter } from '@tanstack/ai/adapters'
 import { buildOllamaUsage } from '../usage'
 import {
@@ -53,6 +54,14 @@ import type {
   TextOptions,
   Tool,
 } from '@tanstack/ai'
+
+// The SDK treats strings as possible file paths. Keep bytes until we know
+// that the generated HTTP client will send the request.
+type ImageBytes = Uint8Array<ArrayBuffer>
+type LocalMessage = Omit<ChatMessage, 'images'> & { images?: Array<ImageBytes> }
+type ChatBody = Omit<OllamaPostApiChatBody, 'messages'> & {
+  messages: Array<LocalMessage>
+}
 
 export type OllamaTextModel =
   | (typeof OLLAMA_TEXT_MODELS)[number]
@@ -123,7 +132,7 @@ function ollamaThink(
  * Decodes an image source to bytes. ollama-js reads any image string that
  * names an existing local file from disk, so strings never reach it.
  */
-function ollamaImageBytes(base64: string): Uint8Array {
+function ollamaImageBytes(base64: string): ImageBytes {
   let binary: string
   try {
     binary = atob(base64)
@@ -137,7 +146,7 @@ function ollamaImageBytes(base64: string): Uint8Array {
  * The bytes Ollama's `images` field takes, for a `url` image source. Ollama
  * does not fetch URLs, so only a base64 `data:` URL can be sent.
  */
-function ollamaImageFromUrl(url: string): Uint8Array {
+function ollamaImageFromUrl(url: string): ImageBytes {
   // A URL fragment is not part of the data, so drop it before decoding.
   const hash = url.indexOf('#')
   const withoutFragment = hash === -1 ? url : url.slice(0, hash)
@@ -267,7 +276,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
   /** Sends one chat request with the generated client. */
   private async postChat(
     options: TextOptions,
-    body: OllamaPostApiChatBody,
+    body: ChatBody,
     signal: AbortSignal | undefined = options.request?.signal ?? undefined,
   ) {
     const { wrapFetch } = options
@@ -282,7 +291,15 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
       })
     const { response } = await ollamaPostApiChat({
       client: createOllamaFetchClient(this.clientConfig, fetchWithSignal),
-      body,
+      body: {
+        ...body,
+        messages: body.messages.map(({ images, ...message }) => ({
+          ...message,
+          ...(images && {
+            images: images.map((image) => arrayBufferToBase64(image.buffer)),
+          }),
+        })),
+      },
       signal,
     })
     return response
@@ -299,7 +316,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         `activity=chat provider=ollama model=${this.model} messages=${options.messages.length} tools=${options.tools?.length ?? 0} stream=true`,
         { provider: 'ollama', model: this.model },
       )
-      const body: OllamaPostApiChatBody = { ...mappedOptions, stream: true }
+      const body: ChatBody = { ...mappedOptions, stream: true }
       // Cancelling the response body does not abort the fetch signal. This
       // controller does, including when the consumer stops early. Aborting it
       // leaves the caller's signal alone: chat() reuses that for the next step.
@@ -395,7 +412,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         { provider: 'ollama', model: this.model },
       )
       // Make non-streaming request with JSON format
-      const body: OllamaPostApiChatBody = {
+      const body: ChatBody = {
         ...mappedOptions,
         stream: false,
         format: outputSchema,
@@ -720,10 +737,10 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
 
   private formatMessages(
     messages: TextOptions['messages'],
-  ): Array<ChatMessage> {
-    return messages.map((msg): ChatMessage => {
+  ): Array<LocalMessage> {
+    return messages.map((msg): LocalMessage => {
       let textContent = ''
-      const images: Array<Uint8Array> = []
+      const images: Array<ImageBytes> = []
 
       if (Array.isArray(msg.content)) {
         for (const part of msg.content) {
@@ -799,7 +816,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
 
   private mapCommonOptionsToOllama(
     options: TextOptions<ResolveModelOptions<TModel>>,
-  ): OllamaPostApiChatBody {
+  ): ChatBody {
     const model = options.model
     const modelOptions = options.modelOptions
 
@@ -821,7 +838,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
 
     const convertedTools = this.convertToolsToOllamaFormat(options.tools)
 
-    const body: OllamaPostApiChatBody = {
+    const body: ChatBody = {
       model,
       messages: formattedMessages,
       // Sampling and runner params (temperature, top_p, num_predict, top_k,
