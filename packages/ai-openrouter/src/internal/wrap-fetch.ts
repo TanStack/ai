@@ -15,7 +15,9 @@ export function clientForCall<TClient>(
   if (!wrapFetch) return client
   const base = options.httpClient
   const wrapped = wrapFetch((input, init) =>
-    base ? base.request(new Request(input, init), init) : fetch(input, init),
+    base
+      ? base.request(new Request(input, init), { signal: init?.signal })
+      : fetch(input, init),
   )
   return create({
     ...options,
