@@ -371,6 +371,15 @@ export class BedrockConverseTextAdapter<
           usage && { usage },
         )
       }
+      if (res.stopReason === 'model_context_window_exceeded') {
+        throw Object.assign(
+          new Error(
+            `${this.name}.structuredOutput: the response was cut off because the model reached the end of its context window (stopReason=model_context_window_exceeded)`,
+          ),
+          { code: CONTEXT_OVERFLOW_CODE },
+          usage && { usage },
+        )
+      }
       const structured = extractStructuredToolInput(res)
       if (structured === undefined) {
         throw Object.assign(
@@ -414,6 +423,7 @@ export class BedrockConverseTextAdapter<
     let accumulatedRaw = ''
     // Set only by `messageStop`, so `undefined` means the stream was cut off.
     let finishReason: 'stop' | 'length' | 'content_filter' | undefined
+    let contextWindowExceeded = false
     // Usage arrives on the trailing `metadata` event, after the finish signal,
     // so it is captured during iteration and folded into RUN_FINISHED below.
     let usage: TokenUsage | undefined
@@ -484,6 +494,7 @@ export class BedrockConverseTextAdapter<
 
         if ('messageStop' in ev) {
           const stopReason = ev.messageStop?.stopReason
+          contextWindowExceeded = stopReason === 'model_context_window_exceeded'
           // The forced structured-output tool produces stopReason 'tool_use' on
           // success, but that's an implementation detail — a cleanly-completed
           // structured run reports 'stop', matching openai-base's contract.
@@ -526,6 +537,22 @@ export class BedrockConverseTextAdapter<
           model: chatOptions.model,
           timestamp: Date.now(),
         }
+      }
+
+      if (contextWindowExceeded) {
+        const message = `${this.name}.structuredOutputStream: the response was cut off because the model reached the end of its context window (stopReason=model_context_window_exceeded)`
+        yield {
+          type: EventType.RUN_ERROR,
+          metadata: this.sourceMetadata(chatOptions.model),
+          runId,
+          model: chatOptions.model,
+          timestamp: Date.now(),
+          message,
+          code: CONTEXT_OVERFLOW_CODE,
+          error: { message, code: CONTEXT_OVERFLOW_CODE },
+          ...(usage && { usage }),
+        }
+        return
       }
 
       if (finishReason === undefined) {
@@ -902,19 +929,24 @@ function restoreDocuments(request: unknown, input: ConverseDocuments): void {
   // Skip the parse and re-serialize of the body, which can be large (for
   // example with image bytes), unless a document has the key.
   if (!documents.some(hasProtoKey)) return
+  // Older AWS SDK versions serialize to a string, newer ones to bytes.
   if (
     typeof request !== 'object' ||
     request === null ||
     !('body' in request) ||
-    typeof request.body !== 'string'
+    !(typeof request.body === 'string' || request.body instanceof Uint8Array)
   ) {
     throw new Error(
-      'Bedrock Converse: cannot keep a `__proto__` key because the request body is not a JSON string',
+      'Bedrock Converse: cannot keep a `__proto__` key because the request body is not JSON text or bytes',
     )
   }
+  const json =
+    typeof request.body === 'string'
+      ? request.body
+      : new TextDecoder().decode(request.body)
   // The SDK serialized this body from `input` one step earlier, so the two
   // line up by position.
-  const body: ConverseDocuments = JSON.parse(request.body)
+  const body: ConverseDocuments = JSON.parse(json)
   body.messages?.forEach((message, i) =>
     message.content?.forEach((block, j) => {
       const source = input.messages?.[i]?.content?.[j]?.toolUse?.input

@@ -595,6 +595,11 @@ export class RealtimeClient {
       on('status_change', ({ status }) => {
         if (status === 'idle' && !this.endingLocally) {
           this.connection = null
+          this.token = null
+          if (this.tokenRefreshTimeout) {
+            clearTimeout(this.tokenRefreshTimeout)
+            this.tokenRefreshTimeout = null
+          }
           for (const unsub of this.unsubscribers) unsub()
           this.unsubscribers = []
           this.updateState({ status })
@@ -705,12 +710,17 @@ export class RealtimeClient {
           const newMessages = this.state.messages.map((m) =>
             m.id === messageId ? { ...m, interrupted: true } : m,
           )
-          this.updateState({ messages: newMessages })
+          this.updateState({
+            messages: newMessages,
+            mode: 'listening',
+            pendingAssistantTranscript: null,
+          })
+        } else {
+          this.updateState({
+            mode: 'listening',
+            pendingAssistantTranscript: null,
+          })
         }
-        this.updateState({
-          mode: 'listening',
-          pendingAssistantTranscript: null,
-        })
         this.options.onInterrupted?.()
       }),
     )

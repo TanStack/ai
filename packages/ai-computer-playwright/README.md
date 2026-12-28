@@ -50,6 +50,7 @@ Each thread gets its own browser context, with its own cookies and storage, and 
 
 `playwrightComputer()` takes these options. All of them are optional:
 
+- `controls` maps accessible names to roles for [typed steps](https://tanstack.com/ai/latest/docs/computer-use/drivers#use-named-browser-controls). For example, `{ Post: 'textbox' }` lets a plan fill the Post field.
 - `startUrl`: the URL that each new page opens.
 - `display`: the viewport of each page in pixels. The default is 1280 x 800.
 - `browser`: a Playwright `Browser` that makes the pages. `createComputerUse` never closes it.
@@ -73,7 +74,7 @@ const computerUse = createComputerUse({
 
 - The driver accepts any object with the shape of a Playwright `Page`. A page from `playwright`, `playwright-core`, or `@playwright/test` works.
 - The driver reads the viewport size once, when you create it. A page with no viewport size throws an error.
-- Your app owns this page. `createComputerUse` never closes it.
+- Your app owns this page. `createComputerUse` never closes it. If you pass `controls`, call `driver.controls?.close()` when you finish using the session.
 
 ## What the driver does
 

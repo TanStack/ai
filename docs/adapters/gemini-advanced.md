@@ -212,7 +212,7 @@ function GeminiChat() {
 }
 ```
 
-The full example is in [`examples/ts-react-chat`](https://github.com/TanStack/ai/tree/main/examples/ts-react-chat). See `src/routes/index.tsx` for the client and `src/routes/api.tanchat.ts` for the route.
+The full example is in [`examples/ts-react-chat`](https://github.com/TanStack/ai/tree/main/examples/ts-react-chat). See `src/routes/chat.tsx` for the client and `src/lib/tanchat.server.ts` for the shared chat handler.
 
 ### How it differs from `geminiText`
 
@@ -613,26 +613,11 @@ const stream = chat({
 
 ### `computerUseTool`
 
-Gemini sees a virtual desktop through screenshots. It acts on the desktop with predefined computer-use functions. Give the `environment`. You can limit the functions with `excludedPredefinedFunctions`.
+Use [`createComputerUse` with `geminiText`](./gemini#computer-use) to let TanStack AI run the actions, ask for approval and return screenshots.
 
-```typescript ignore
-import { chat } from "@tanstack/ai";
-import { geminiText } from "@tanstack/ai-gemini";
-import { computerUseTool } from "@tanstack/ai-gemini/tools";
+If you run your own loop, `computerUseTool` from `@tanstack/ai-gemini/tools` declares [Google's computer tool](https://docs.cloud.google.com/gemini/platform/models/tools/computer-use). Set `environment` to `ENVIRONMENT_BROWSER` or `ENVIRONMENT_DESKTOP`. To leave out actions, list their names in `excludedPredefinedFunctions`. Your code handles the calls and returns the screenshots.
 
-const stream = chat({
-  adapter: geminiText("gemini-3.1-pro-preview"),
-  messages: [{ role: "user", content: "Navigate to example.com in the browser" }],
-  threadId: "thread-1",
-  tools: [
-    computerUseTool({
-      environment: "browser",
-    }),
-  ],
-});
-```
-
-**Supported models:** Gemini 2.5 and later. See [Provider Tools](../tools/provider-tools.md#which-models-support-which-tools).
+Choose one of these options. Combining both declares the computer tool twice.
 
 ## API reference
 

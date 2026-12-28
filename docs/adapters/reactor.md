@@ -121,7 +121,7 @@ await reactor.sendCommand('start', {})
 
 The video element now plays a live world. To steer it, send a new `set_prompt`. For a version that attaches the stream again when a track unmutes, see [World Generation](../media/world-generation).
 
-A full working app is in [`examples/ts-react-media`](https://github.com/TanStack/ai/tree/main/examples/ts-react-media). Open the World or Live tab.
+A full working app is in [`examples/ts-react-chat`](https://github.com/TanStack/ai/tree/main/examples/ts-react-chat). Open **Media** and select the World or Live tab.
 
 ## Live video
 

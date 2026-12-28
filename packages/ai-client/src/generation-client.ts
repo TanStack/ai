@@ -1,6 +1,6 @@
 import { ByokBlockedError, ByokMissingError } from '@tanstack/ai/byok'
-import { byokFallbackProviderId } from './byok/client'
 import {
+  byokFallbackProviderId,
   prepareResolvedByokHeaders,
   resolveByokProviderId,
 } from './byok/resolve'
@@ -8,6 +8,7 @@ import {
   GENERATION_EVENTS,
   GENERATION_STREAM_TRUNCATED_MESSAGE,
   GENERATION_UNRESTORABLE_RESULT_MESSAGE,
+  areGenerationResumeStatesEqual,
   clientStateFromResumeStatus,
   createGenerationHydrationError,
   createGenerationResultSnapshot,
@@ -155,7 +156,10 @@ export class GenerationClient<
       }),
     )
   private resumeSnapshot: GenerationResumeSnapshot | undefined
-  private lastEmittedResumeState: string | undefined
+  private lastEmittedResumeState:
+    | ReturnType<typeof updateGenerationResumeSnapshot>['resumeState']
+    | null
+    | undefined
   private abortController: AbortController | null = null
   private rejoinedRunId: string | undefined
   private readonly callbacksRef: GenerationCallbacks<TResult, TOutput>
@@ -841,11 +845,12 @@ export class GenerationClient<
             : {}),
         }
       : null
-    const signature = JSON.stringify(resumeState)
-    if (signature === this.lastEmittedResumeState) {
+    if (
+      areGenerationResumeStatesEqual(this.lastEmittedResumeState, resumeState)
+    ) {
       return
     }
-    this.lastEmittedResumeState = signature
+    this.lastEmittedResumeState = resumeState
     if (resumeState?.runId) {
       patchAtom(this.snapshotAtom, { runId: resumeState.runId })
     } else if (!this.isLoading) {

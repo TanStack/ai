@@ -1,7 +1,7 @@
 {
   "name": "@tanstack/ai-cohere",
   "version": "1.2.0",
-  "description": "Cohere adapter for TanStack AI — multimodal embeddings and document reranking.",
+  "description": "Cohere adapter for TanStack AI with embeddings, reranking, and audio transcription.",
   "author": "Tanner Linsley",
   "license": "MIT",
   "homepage": "https://tanstack.com/ai",
@@ -28,6 +28,10 @@
     "./byok": {
       "types": "./dist/esm/byok.d.ts",
       "import": "./dist/esm/byok.js"
+    },
+    "./adapters/transcription": {
+      "types": "./dist/esm/adapters/transcription.d.ts",
+      "import": "./dist/esm/adapters/transcription.js"
     },
     "./adapters/embedding": {
       "types": "./dist/esm/adapters/embedding.d.ts",
@@ -69,7 +73,7 @@
   "devDependencies": {
     "@tanstack/ai": "workspace:*",
     "@vitest/coverage-v8": "4.1.12",
-    "vite": "^8.4.0"
+    "vite": "^8.4.6"
   },
   "dependencies": {
     "@tanstack/ai-utils": "workspace:^"

@@ -263,6 +263,8 @@ export function Chat() {
 
 A plain array in `tools` is enough for this type inference. You do not need `as const` or a wrapper. For every state that a tool call goes through, see [Tool Architecture](./tool-architecture#call-states). For typed tool events, see [Type-safe tool call events](../chat/stream-events#type-safe-tool-call-events).
 
+If the `.client()` function throws, or its result fails the output schema, the call ends with `state: 'error'`. Then `part.output` is `{ error }`, with the error message. A reload shows the same output, because the stored tool row keeps that object.
+
 ## Advanced
 
 ### Ask the user before a client tool runs

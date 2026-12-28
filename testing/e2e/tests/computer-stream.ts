@@ -9,8 +9,8 @@ export function sse(lines: Array<string>) {
 }
 
 /** An OpenAI Responses stream that completes with `output`. */
-export function openaiStream(id: string, output: Array<unknown>) {
-  const events = [
+export function openaiEvents<T>(id: string, output: Array<T>) {
+  return [
     {
       type: 'response.created',
       response: { id, object: 'response', status: 'in_progress', output: [] },
@@ -26,11 +26,18 @@ export function openaiStream(id: string, output: Array<unknown>) {
       },
     },
   ]
-  return () =>
-    sse([
-      ...events.map((event) => `data: ${JSON.stringify(event)}\n\n`),
-      'data: [DONE]\n\n',
-    ])
+}
+
+export function openaiStream(id: string, output: Array<unknown>) {
+  const events = openaiEvents(id, output)
+  return () => eventStream(events)
+}
+
+export function eventStream(events: ReturnType<typeof openaiEvents>) {
+  return sse([
+    ...events.map((event) => `data: ${JSON.stringify(event)}\n\n`),
+    'data: [DONE]\n\n',
+  ])
 }
 
 export const OPENAI_ANSWER = {

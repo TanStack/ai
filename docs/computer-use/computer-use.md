@@ -2,7 +2,7 @@
 title: Computer Use
 id: computer-use
 order: 1
-description: "Let the model use a web page for the user. It sees screenshots and sends clicks and key presses. Each conversation gets its own browser page, and the same code runs on OpenAI and Anthropic."
+description: "Run typed steps in a browser or desktop app. Add a streaming text model to plan actions, or let a model with a computer tool use screenshots."
 keywords:
   - tanstack ai
   - computer use
@@ -10,28 +10,28 @@ keywords:
   - playwrightComputer
   - browser agent
   - playwright
-  - openai
-  - anthropic
 ---
 
-`createComputerUse` gives `chat()` tools that click, type, and read a web page. The driver runs those actions in a browser.
+Use `createComputerUse` to run a task in a browser or a desktop app. Choose how much the model decides.
 
-Computer use gives the model a screen, a mouse, and a keyboard. The model reads screenshots and sends clicks and key presses. Each conversation gets its own browser page, and the same code runs on OpenAI and on Anthropic.
+- **You know the steps.** [Name the controls](./drivers#use-named-browser-controls) and pass `steps` to `computer.runPlan()`.
+- **You want a model to plan.** Give a [streaming text adapter](./action-resolver#choose-a-planner) the task and the controls it can use. Your app checks each action.
+- **You need the model to explore.** Give `chat()` a browser and a model with a native computer tool. It sees screenshots and chooses where to click or type. To use your own desktop from a chat, [build TanDive](../tutorials/tandive).
 
-To build a full app step by step, with the screenshots in the chat, open the [Computer Use tutorial](../tutorials/computer-use).
+This guide sets up the third option. Each chat thread gets its own browser page. For the full React app, follow the [Computer Use tutorial](../tutorials/computer-use).
 
 ## 1. Install
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai @tanstack/ai-react @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-vue: @tanstack/ai @tanstack/ai-vue @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-solid: @tanstack/ai @tanstack/ai-solid @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-svelte: @tanstack/ai @tanstack/ai-svelte @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-preact: @tanstack/ai @tanstack/ai-preact @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-angular: @tanstack/ai @tanstack/ai-angular @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-vanilla: @tanstack/ai @tanstack/ai-client @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
-octane: @tanstack/ai @tanstack/ai-octane @tanstack/ai-openai @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod octane
+react: @tanstack/ai @tanstack/ai-openai @tanstack/ai-react @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+vue: @tanstack/ai @tanstack/ai-openai @tanstack/ai-vue @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+solid: @tanstack/ai @tanstack/ai-openai @tanstack/ai-solid @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+svelte: @tanstack/ai @tanstack/ai-openai @tanstack/ai-svelte @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+preact: @tanstack/ai @tanstack/ai-openai @tanstack/ai-preact @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+angular: @tanstack/ai @tanstack/ai-openai @tanstack/ai-angular @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+vanilla: @tanstack/ai @tanstack/ai-openai @tanstack/ai-client @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod
+octane: @tanstack/ai @tanstack/ai-openai @tanstack/ai-octane @tanstack/ai-computer-use @tanstack/ai-computer-playwright playwright-core zod octane
 
 <!-- ::end:tabs -->
 
@@ -43,7 +43,15 @@ npx playwright-core install chromium
 
 ## 2. Give the model a browser
 
-Create the computer one time, at module scope. Then give its `tools`, `middleware`, and `interrupt` to `chat()`, together with the `threadId` of the request:
+Set `OPENAI_API_KEY` on the server for the example below. To change providers, swap the adapter and keep the same computer.
+
+| Install | Pass to `adapter` | Set on the server |
+| --- | --- | --- |
+| `@tanstack/ai-openai` | `openaiText('gpt-6.3-astra')` | `OPENAI_API_KEY` |
+| `@tanstack/ai-anthropic` | `anthropicText('claude-opus-5-5')` | `ANTHROPIC_API_KEY` |
+| `@tanstack/ai-gemini` | `geminiText('gemini-4-hydrogen')` | `GEMINI_API_KEY` |
+
+Create the computer once at module scope. Pass its `tools`, `middleware` and `interrupt` to `chat()` with each request's `threadId`.
 
 ```ts
 // app/api/chat/route.ts
@@ -59,7 +67,7 @@ const computerUse = createComputerUse({
 export async function POST(request: Request) {
   const params = await chatParamsFromRequest(request)
   const stream = chat({
-    adapter: openaiText('gpt-6.1-sol'),
+    adapter: openaiText('gpt-6.3-astra'),
     messages: params.messages,
     threadId: params.threadId,
     runId: params.runId,
@@ -132,20 +140,14 @@ Go to https://tanstack.com/ai and tell me the title of the page.
 
 The model calls `navigate`, reads the screenshot, and answers in the chat. You now have a browser agent.
 
-To use Anthropic, change only the adapter:
-
-```ts
-import { anthropicText } from '@tanstack/ai-anthropic'
-
-const adapter = anthropicText('claude-opus-5-5')
-```
-
 ## How it works
 
-`createComputerUse` gives you three things:
+For a single task, [call `computer.run({ adapter, task })`](./drivers#run-desktop-and-browser-tasks). It calls `chat` and returns the text and chunks. Set `maxIterations` to change the default limit of 15.
+
+For streaming or [approval and resume](./safety-checks), pass these parts of `createComputerUse` to `chat`.
 
 - `tools`: the `computer` tool and the `navigate` tool. With `computer`, the model clicks, types, and takes screenshots. With `navigate`, it opens a URL.
-- `middleware`: stops the rest of a turn after a failed action. It also runs the OpenAI safety checks.
+- `middleware`: stops the rest of a turn after a failed action. It also handles [safety checks](./safety-checks) when the provider sends them.
 - `interrupt`: asks a person to approve an action that has a safety check.
 
 Chromium starts on the first action. Each thread gets a new page on its own first action, and that page opens `startUrl`. After each action, the model gets a new screenshot.
@@ -225,6 +227,42 @@ const computerUse = createComputerUse({
 })
 ```
 
+### Wait for a stable screen
+
+Give `screenshotDelay` a time limit and a polling interval. The driver takes the first screenshot immediately.
+
+```ts
+import { createComputerUse } from '@tanstack/ai-computer-use'
+import { playwrightComputer } from '@tanstack/ai-computer-playwright'
+
+const computer = createComputerUse({
+  driver: playwrightComputer({ startUrl: 'https://tanstack.com' }),
+  screenshotDelay: { quietMs: 60, pollMs: 20, maxMs: 400 },
+  guardScreenshots: true,
+})
+```
+
+1. The driver checks the screen every `pollMs` milliseconds.
+2. After a change, the driver waits for `quietMs` milliseconds with identical PNG bytes. The first screenshot and calls that only request screenshots need just the quiet period. They can return the same image as the previous call.
+3. At `maxMs`, the driver returns the last complete frame. If the first capture still has no result, the call fails with a timeout.
+
+Use `settleScreenshot(capture, options)` for the same timing outside chat. Pass the previous frame as `options.seen`. The result includes the `frame` and an `idle` flag for an unchanged screen.
+
+**With `guardScreenshots: true`, start with a full screenshot.** Before each mouse or keyboard call, the driver compares the live screen with the last full screenshot for that thread. If the screen changed, the action does not run. The model gets the screen as it is now and a note that the action did not run, so it can act again on what it sees.
+
+- A color change of 2 levels or less per channel does not count as a change.
+- `localComputer()` ignores changes in the macOS menu bar and the Windows taskbar, such as the clock. A click there gets the new screen and does not run.
+
+**On a real desktop, use `guardScreenshots: 'target'`.** A desktop always has something that moves, such as a spinner or a text cursor. With `'target'`, a small change does not stop the call:
+
+- A click, move or scroll does not run if the screen changed within 24 pixels of its point.
+- No action runs if more than half of the screen changed, for example after a switch to another window.
+- Keys and text run after a smaller change. The guard does not detect a small dialog that takes the keyboard focus.
+
+[Predictive execution](./action-resolver#draft-from-one-command) uses `'target'` by default.
+
+The check runs once per provider call. An OpenAI batch counts as one call. This option disables screenshot batching across Anthropic calls. For checks on each action, use a [control plan](./action-resolver#stream-a-plan-to-native-controls).
+
 ### One screenshot per turn
 
 Claude can send several computer calls in one turn, for example a click on a field and then the text to type. Claude picks all of these actions before it sees a screenshot. A screenshot after each call adds time and input tokens, but the model does not use it in that turn.
@@ -240,7 +278,7 @@ Done. A later action of this turn returns the screenshot. If that action fails, 
 
 In the computer-use benchmark, a form with three actions in one turn takes 1.7 s. With `batchScreenshots: false`, it takes 2.7 s.
 
-This needs `computerUse.middleware` in `chat({ middleware })`. OpenAI calls always return a screenshot, because OpenAI needs one in each computer result.
+This needs `computerUse.middleware` in `chat({ middleware })`. OpenAI and Gemini each get a screenshot for every successful computer call.
 
 The calls of a turn run with no wait between them. If your page changes after each action, for example a click that loads a new view, turn this off. Then each call waits and returns its own screenshot:
 
@@ -278,6 +316,9 @@ The next model turn starts clean. The model sees the error and can try again.
 
 ### Model support
 
-- A model with no computer use is a type error at `chat()`.
-- The Anthropic adapter picks the newest computer tool version that the model supports. If the model supports no version, the adapter throws an error.
-- `openaiText` uses the Responses API, which has the computer tool. The Chat Completions adapters throw an error, because that API has no computer tool.
+The screenshot examples require a model with a native computer tool. The following limits apply to that tool. A [text planner](./action-resolver#choose-a-planner) can use any adapter that streams the required JSON as text.
+
+- With a typed adapter, `chat()` rejects models that lack the computer tool.
+- The [Anthropic adapter](../adapters/anthropic) picks the newest computer tool version that the model supports. If the model supports no version, the adapter throws an error.
+- The [Gemini adapter](../adapters/gemini#computer-use) uses `geminiText`. It tells Gemini which screen is active and maps Gemini's coordinates to that screen.
+- The [OpenAI adapter](../adapters/openai) uses the Responses API with `openaiText` to call the computer tool. The Chat Completions adapters throw an error, because that API has no computer tool.
