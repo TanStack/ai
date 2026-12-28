@@ -83,6 +83,47 @@ test.describe('Middleware Lifecycle', () => {
     })
   }
 
+  test('toolCacheMiddleware does not serve a guard denial to the next call', async ({
+    page,
+    testId,
+    aimockPort,
+  }) => {
+    const response = await page.request.post('/api/middleware-test', {
+      data: {
+        threadId: testId,
+        runId: `${testId}-tool-cache-guard`,
+        messages: [
+          {
+            id: 'user-1',
+            role: 'user',
+            content: '[with-tool] run the same call twice',
+          },
+        ],
+        tools: [],
+        context: [],
+        forwardedProps: {
+          scenario: 'with-tool',
+          middlewareMode: 'tool-cache-guard',
+          testId,
+          aimockPort,
+        },
+      },
+    })
+    const results = (await response.text())
+      .split('\n')
+      .filter((line) => line.startsWith('data: '))
+      .map(
+        (line) =>
+          JSON.parse(line.slice(6)) as { type: string; content?: string },
+      )
+      .filter((event) => event.type === 'TOOL_CALL_RESULT')
+
+    // The guard denies only the first call, so the second call runs the tool.
+    expect(results).toHaveLength(2)
+    expect(results[0]?.content).toBe('denied')
+    expect(results[1]?.content).toContain('temperature')
+  })
+
   test('adapter RUN_ERROR calls onError once', async ({
     page,
     testId,
@@ -968,5 +1009,35 @@ test.describe('Middleware Lifecycle', () => {
 
     // The finished turn deferred a save through the adapter.
     expect(capture.saveCount).toBeGreaterThanOrEqual(1)
+  })
+  test('inMemory recalls a Russian memory that shares words with the message', async ({
+    request,
+    testId,
+    aimockPort,
+  }) => {
+    const response = await request.post('/api/middleware-test', {
+      data: {
+        threadId: testId,
+        runId: `${testId}-memory-words`,
+        messages: [
+          {
+            id: 'user-1',
+            role: 'user',
+            content: '[memory-words] Где мой паспорт?',
+          },
+        ],
+        tools: [],
+        context: [],
+        forwardedProps: { middlewareMode: 'memory-words', testId, aimockPort },
+      },
+    })
+    expect(await response.text()).toContain('RUN_FINISHED')
+
+    const capture = await request.get('/api/middleware-test', {
+      params: { kind: 'memory', testId },
+    })
+    expect(JSON.stringify(await capture.json())).toContain(
+      'Мой паспорт в сейфе',
+    )
   })
 })

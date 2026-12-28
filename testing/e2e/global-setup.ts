@@ -1295,22 +1295,35 @@ function ollamaEmbedMount(): Mountable {
       const bodyText = await readBody(req)
       let model = 'nomic-embed-text'
       let inputs: Array<string> = ['']
+      let dimensions: number | undefined
       try {
         const body = JSON.parse(bodyText) as {
           model?: string
           input?: string | Array<string>
+          dimensions?: number
         }
         if (body.model) model = body.model
         inputs = Array.isArray(body.input) ? body.input : [body.input ?? '']
+        if (
+          typeof body.dimensions === 'number' &&
+          Number.isInteger(body.dimensions) &&
+          body.dimensions > 0
+        ) {
+          dimensions = body.dimensions
+        }
       } catch {
         // Malformed body — respond with a single vector anyway.
       }
+      const vector =
+        dimensions !== undefined
+          ? EMBED_VECTOR.slice(0, dimensions)
+          : [...EMBED_VECTOR]
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/json')
       res.end(
         JSON.stringify({
           model,
-          embeddings: inputs.map(() => [...EMBED_VECTOR]),
+          embeddings: inputs.map(() => [...vector]),
           prompt_eval_count: inputs.length * 3,
         }),
       )
@@ -3400,9 +3413,9 @@ function bedrockConverseStructuredOverflowMount(): Mountable {
 /**
  * Answers `POST /model/{modelId}/converse-stream` with a fixed Converse event
  * stream. The text block carries a JSON report of where the request placed
- * `cachePoint` blocks (tools, system, last message), and the trailing
- * `metadata` event carries cache read/write counters as Bedrock returns them
- * on a cache hit.
+ * `cachePoint` blocks (tools, system, last message) and of every message text
+ * block, and the trailing `metadata` event carries cache read/write counters as
+ * Bedrock returns them on a cache hit.
  */
 function bedrockConverseCacheMount(): Mountable {
   const endsWithCachePoint = (blocks: unknown): boolean => {
@@ -3434,6 +3447,11 @@ function bedrockConverseCacheMount(): Mountable {
         system: endsWithCachePoint(body.system),
         lastMessage: endsWithCachePoint(
           messages?.[messages.length - 1]?.content,
+        ),
+        texts: messages?.flatMap(({ content }) =>
+          Array.isArray(content)
+            ? content.flatMap((block) => asRecord(block)?.text ?? [])
+            : [],
         ),
       }
 

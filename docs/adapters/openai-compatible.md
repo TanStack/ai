@@ -373,6 +373,7 @@ Any provider with the OpenAI Chat Completions API works. Common ones are below. 
 | DeepInfra | `https://api.deepinfra.com/v1/openai` | `meta-llama/Llama-3.3-70B-Instruct` |
 | Perplexity | `https://api.perplexity.ai` | `sonar`, `sonar-pro` |
 | Mistral | `https://api.mistral.ai/v1` | `mistral-large-latest` |
+| GreenPT (EU) | `https://api.greenpt.ai/v1` | `deepseek-v4.1-flash-1214`, `glm-5.4` |
 | Nebius | `https://api.studio.nebius.ai/v1` | `meta-llama/Llama-3.3-70B-Instruct` |
 | Z.AI (GLM) | `https://api.z.ai/api/paas/v4` | `glm-4.6` |
 | Baseten | `https://inference.baseten.co/v1` | depends on the model |

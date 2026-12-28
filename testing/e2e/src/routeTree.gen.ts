@@ -136,6 +136,7 @@ import { Route as ApiForeignClientToolRouteImport } from './routes/api.foreign-c
 import { Route as ApiForeignInterruptRouteImport } from './routes/api.foreign-interrupt'
 import { Route as ApiGatewayInterleavedReasoningRouteImport } from './routes/api.gateway-interleaved-reasoning'
 import { Route as ApiGeminiCustomFetchWireRouteImport } from './routes/api.gemini-custom-fetch-wire'
+import { Route as ApiGeminiEarlyStopRouteImport } from './routes/api.gemini-early-stop'
 import { Route as ApiGeminiImageGaModelsRouteImport } from './routes/api.gemini-image-ga-models'
 import { Route as ApiGeminiInteractionsSystemPromptsWireRouteImport } from './routes/api.gemini-interactions-system-prompts-wire'
 import { Route as ApiGeminiNanoBanana3RouteImport } from './routes/api.gemini-nano-banana-3'
@@ -214,8 +215,10 @@ import { Route as ApiNullableOutputWireRouteImport } from './routes/api.nullable
 import { Route as ApiOllamaDoneChunkContentRouteImport } from './routes/api.ollama-done-chunk-content'
 import { Route as ApiOllamaEarlyStopRouteImport } from './routes/api.ollama-early-stop'
 import { Route as ApiOllamaImageUrlRouteImport } from './routes/api.ollama-image-url'
+import { Route as ApiOllamaIncompleteStreamRouteImport } from './routes/api.ollama-incomplete-stream'
 import { Route as ApiOllamaLengthTruncationRouteImport } from './routes/api.ollama-length-truncation'
 import { Route as ApiOllamaSummarizeHostRouteImport } from './routes/api.ollama-summarize-host'
+import { Route as ApiOllamaThinkingReplayWireRouteImport } from './routes/api.ollama-thinking-replay-wire'
 import { Route as ApiOpenaiApplyPatchWireRouteImport } from './routes/api.openai-apply-patch-wire'
 import { Route as ApiOpenaiCompletedResponseTextRouteImport } from './routes/api.openai-completed-response-text'
 import { Route as ApiOpenaiComputerUseWireRouteImport } from './routes/api.openai-computer-use-wire'
@@ -975,6 +978,11 @@ const ApiGeminiCustomFetchWireRoute =
     path: '/api/gemini-custom-fetch-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiGeminiEarlyStopRoute = ApiGeminiEarlyStopRouteImport.update({
+  id: '/api/gemini-early-stop',
+  path: '/api/gemini-early-stop',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiGeminiImageGaModelsRoute = ApiGeminiImageGaModelsRouteImport.update({
   id: '/api/gemini-image-ga-models',
   path: '/api/gemini-image-ga-models',
@@ -1382,6 +1390,12 @@ const ApiOllamaImageUrlRoute = ApiOllamaImageUrlRouteImport.update({
   path: '/api/ollama-image-url',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOllamaIncompleteStreamRoute =
+  ApiOllamaIncompleteStreamRouteImport.update({
+    id: '/api/ollama-incomplete-stream',
+    path: '/api/ollama-incomplete-stream',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiOllamaLengthTruncationRoute =
   ApiOllamaLengthTruncationRouteImport.update({
     id: '/api/ollama-length-truncation',
@@ -1393,6 +1407,12 @@ const ApiOllamaSummarizeHostRoute = ApiOllamaSummarizeHostRouteImport.update({
   path: '/api/ollama-summarize-host',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOllamaThinkingReplayWireRoute =
+  ApiOllamaThinkingReplayWireRouteImport.update({
+    id: '/api/ollama-thinking-replay-wire',
+    path: '/api/ollama-thinking-replay-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiOpenaiApplyPatchWireRoute = ApiOpenaiApplyPatchWireRouteImport.update({
   id: '/api/openai-apply-patch-wire',
   path: '/api/openai-apply-patch-wire',
@@ -2000,6 +2020,7 @@ export interface FileRoutesByFullPath {
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
   '/api/gateway-interleaved-reasoning': typeof ApiGatewayInterleavedReasoningRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
+  '/api/gemini-early-stop': typeof ApiGeminiEarlyStopRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
@@ -2078,8 +2099,10 @@ export interface FileRoutesByFullPath {
   '/api/ollama-done-chunk-content': typeof ApiOllamaDoneChunkContentRoute
   '/api/ollama-early-stop': typeof ApiOllamaEarlyStopRoute
   '/api/ollama-image-url': typeof ApiOllamaImageUrlRoute
+  '/api/ollama-incomplete-stream': typeof ApiOllamaIncompleteStreamRoute
   '/api/ollama-length-truncation': typeof ApiOllamaLengthTruncationRoute
   '/api/ollama-summarize-host': typeof ApiOllamaSummarizeHostRoute
+  '/api/ollama-thinking-replay-wire': typeof ApiOllamaThinkingReplayWireRoute
   '/api/openai-apply-patch-wire': typeof ApiOpenaiApplyPatchWireRoute
   '/api/openai-completed-response-text': typeof ApiOpenaiCompletedResponseTextRoute
   '/api/openai-computer-use-wire': typeof ApiOpenaiComputerUseWireRoute
@@ -2297,6 +2320,7 @@ export interface FileRoutesByTo {
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
   '/api/gateway-interleaved-reasoning': typeof ApiGatewayInterleavedReasoningRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
+  '/api/gemini-early-stop': typeof ApiGeminiEarlyStopRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
@@ -2375,8 +2399,10 @@ export interface FileRoutesByTo {
   '/api/ollama-done-chunk-content': typeof ApiOllamaDoneChunkContentRoute
   '/api/ollama-early-stop': typeof ApiOllamaEarlyStopRoute
   '/api/ollama-image-url': typeof ApiOllamaImageUrlRoute
+  '/api/ollama-incomplete-stream': typeof ApiOllamaIncompleteStreamRoute
   '/api/ollama-length-truncation': typeof ApiOllamaLengthTruncationRoute
   '/api/ollama-summarize-host': typeof ApiOllamaSummarizeHostRoute
+  '/api/ollama-thinking-replay-wire': typeof ApiOllamaThinkingReplayWireRoute
   '/api/openai-apply-patch-wire': typeof ApiOpenaiApplyPatchWireRoute
   '/api/openai-completed-response-text': typeof ApiOpenaiCompletedResponseTextRoute
   '/api/openai-computer-use-wire': typeof ApiOpenaiComputerUseWireRoute
@@ -2595,6 +2621,7 @@ export interface FileRoutesById {
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
   '/api/gateway-interleaved-reasoning': typeof ApiGatewayInterleavedReasoningRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
+  '/api/gemini-early-stop': typeof ApiGeminiEarlyStopRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
@@ -2673,8 +2700,10 @@ export interface FileRoutesById {
   '/api/ollama-done-chunk-content': typeof ApiOllamaDoneChunkContentRoute
   '/api/ollama-early-stop': typeof ApiOllamaEarlyStopRoute
   '/api/ollama-image-url': typeof ApiOllamaImageUrlRoute
+  '/api/ollama-incomplete-stream': typeof ApiOllamaIncompleteStreamRoute
   '/api/ollama-length-truncation': typeof ApiOllamaLengthTruncationRoute
   '/api/ollama-summarize-host': typeof ApiOllamaSummarizeHostRoute
+  '/api/ollama-thinking-replay-wire': typeof ApiOllamaThinkingReplayWireRoute
   '/api/openai-apply-patch-wire': typeof ApiOpenaiApplyPatchWireRoute
   '/api/openai-completed-response-text': typeof ApiOpenaiCompletedResponseTextRoute
   '/api/openai-computer-use-wire': typeof ApiOpenaiComputerUseWireRoute
@@ -2894,6 +2923,7 @@ export interface FileRouteTypes {
     | '/api/foreign-interrupt'
     | '/api/gateway-interleaved-reasoning'
     | '/api/gemini-custom-fetch-wire'
+    | '/api/gemini-early-stop'
     | '/api/gemini-image-ga-models'
     | '/api/gemini-interactions-system-prompts-wire'
     | '/api/gemini-nano-banana-3'
@@ -2972,8 +3002,10 @@ export interface FileRouteTypes {
     | '/api/ollama-done-chunk-content'
     | '/api/ollama-early-stop'
     | '/api/ollama-image-url'
+    | '/api/ollama-incomplete-stream'
     | '/api/ollama-length-truncation'
     | '/api/ollama-summarize-host'
+    | '/api/ollama-thinking-replay-wire'
     | '/api/openai-apply-patch-wire'
     | '/api/openai-completed-response-text'
     | '/api/openai-computer-use-wire'
@@ -3191,6 +3223,7 @@ export interface FileRouteTypes {
     | '/api/foreign-interrupt'
     | '/api/gateway-interleaved-reasoning'
     | '/api/gemini-custom-fetch-wire'
+    | '/api/gemini-early-stop'
     | '/api/gemini-image-ga-models'
     | '/api/gemini-interactions-system-prompts-wire'
     | '/api/gemini-nano-banana-3'
@@ -3269,8 +3302,10 @@ export interface FileRouteTypes {
     | '/api/ollama-done-chunk-content'
     | '/api/ollama-early-stop'
     | '/api/ollama-image-url'
+    | '/api/ollama-incomplete-stream'
     | '/api/ollama-length-truncation'
     | '/api/ollama-summarize-host'
+    | '/api/ollama-thinking-replay-wire'
     | '/api/openai-apply-patch-wire'
     | '/api/openai-completed-response-text'
     | '/api/openai-computer-use-wire'
@@ -3488,6 +3523,7 @@ export interface FileRouteTypes {
     | '/api/foreign-interrupt'
     | '/api/gateway-interleaved-reasoning'
     | '/api/gemini-custom-fetch-wire'
+    | '/api/gemini-early-stop'
     | '/api/gemini-image-ga-models'
     | '/api/gemini-interactions-system-prompts-wire'
     | '/api/gemini-nano-banana-3'
@@ -3566,8 +3602,10 @@ export interface FileRouteTypes {
     | '/api/ollama-done-chunk-content'
     | '/api/ollama-early-stop'
     | '/api/ollama-image-url'
+    | '/api/ollama-incomplete-stream'
     | '/api/ollama-length-truncation'
     | '/api/ollama-summarize-host'
+    | '/api/ollama-thinking-replay-wire'
     | '/api/openai-apply-patch-wire'
     | '/api/openai-completed-response-text'
     | '/api/openai-computer-use-wire'
@@ -3786,6 +3824,7 @@ export interface RootRouteChildren {
   ApiForeignInterruptRoute: typeof ApiForeignInterruptRoute
   ApiGatewayInterleavedReasoningRoute: typeof ApiGatewayInterleavedReasoningRoute
   ApiGeminiCustomFetchWireRoute: typeof ApiGeminiCustomFetchWireRoute
+  ApiGeminiEarlyStopRoute: typeof ApiGeminiEarlyStopRoute
   ApiGeminiImageGaModelsRoute: typeof ApiGeminiImageGaModelsRoute
   ApiGeminiInteractionsSystemPromptsWireRoute: typeof ApiGeminiInteractionsSystemPromptsWireRoute
   ApiGeminiNanoBanana3Route: typeof ApiGeminiNanoBanana3Route
@@ -3864,8 +3903,10 @@ export interface RootRouteChildren {
   ApiOllamaDoneChunkContentRoute: typeof ApiOllamaDoneChunkContentRoute
   ApiOllamaEarlyStopRoute: typeof ApiOllamaEarlyStopRoute
   ApiOllamaImageUrlRoute: typeof ApiOllamaImageUrlRoute
+  ApiOllamaIncompleteStreamRoute: typeof ApiOllamaIncompleteStreamRoute
   ApiOllamaLengthTruncationRoute: typeof ApiOllamaLengthTruncationRoute
   ApiOllamaSummarizeHostRoute: typeof ApiOllamaSummarizeHostRoute
+  ApiOllamaThinkingReplayWireRoute: typeof ApiOllamaThinkingReplayWireRoute
   ApiOpenaiApplyPatchWireRoute: typeof ApiOpenaiApplyPatchWireRoute
   ApiOpenaiCompletedResponseTextRoute: typeof ApiOpenaiCompletedResponseTextRoute
   ApiOpenaiComputerUseWireRoute: typeof ApiOpenaiComputerUseWireRoute
@@ -4843,6 +4884,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiGeminiCustomFetchWireRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gemini-early-stop': {
+      id: '/api/gemini-early-stop'
+      path: '/api/gemini-early-stop'
+      fullPath: '/api/gemini-early-stop'
+      preLoaderRoute: typeof ApiGeminiEarlyStopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/gemini-image-ga-models': {
       id: '/api/gemini-image-ga-models'
       path: '/api/gemini-image-ga-models'
@@ -5389,6 +5437,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOllamaImageUrlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ollama-incomplete-stream': {
+      id: '/api/ollama-incomplete-stream'
+      path: '/api/ollama-incomplete-stream'
+      fullPath: '/api/ollama-incomplete-stream'
+      preLoaderRoute: typeof ApiOllamaIncompleteStreamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ollama-length-truncation': {
       id: '/api/ollama-length-truncation'
       path: '/api/ollama-length-truncation'
@@ -5401,6 +5456,13 @@ declare module '@tanstack/react-router' {
       path: '/api/ollama-summarize-host'
       fullPath: '/api/ollama-summarize-host'
       preLoaderRoute: typeof ApiOllamaSummarizeHostRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ollama-thinking-replay-wire': {
+      id: '/api/ollama-thinking-replay-wire'
+      path: '/api/ollama-thinking-replay-wire'
+      fullPath: '/api/ollama-thinking-replay-wire'
+      preLoaderRoute: typeof ApiOllamaThinkingReplayWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/openai-apply-patch-wire': {
@@ -6216,6 +6278,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiForeignInterruptRoute: ApiForeignInterruptRoute,
   ApiGatewayInterleavedReasoningRoute: ApiGatewayInterleavedReasoningRoute,
   ApiGeminiCustomFetchWireRoute: ApiGeminiCustomFetchWireRoute,
+  ApiGeminiEarlyStopRoute: ApiGeminiEarlyStopRoute,
   ApiGeminiImageGaModelsRoute: ApiGeminiImageGaModelsRoute,
   ApiGeminiInteractionsSystemPromptsWireRoute:
     ApiGeminiInteractionsSystemPromptsWireRoute,
@@ -6296,8 +6359,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOllamaDoneChunkContentRoute: ApiOllamaDoneChunkContentRoute,
   ApiOllamaEarlyStopRoute: ApiOllamaEarlyStopRoute,
   ApiOllamaImageUrlRoute: ApiOllamaImageUrlRoute,
+  ApiOllamaIncompleteStreamRoute: ApiOllamaIncompleteStreamRoute,
   ApiOllamaLengthTruncationRoute: ApiOllamaLengthTruncationRoute,
   ApiOllamaSummarizeHostRoute: ApiOllamaSummarizeHostRoute,
+  ApiOllamaThinkingReplayWireRoute: ApiOllamaThinkingReplayWireRoute,
   ApiOpenaiApplyPatchWireRoute: ApiOpenaiApplyPatchWireRoute,
   ApiOpenaiCompletedResponseTextRoute: ApiOpenaiCompletedResponseTextRoute,
   ApiOpenaiComputerUseWireRoute: ApiOpenaiComputerUseWireRoute,
