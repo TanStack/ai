@@ -14,6 +14,28 @@ export const Route = createFileRoute('/api/embedding-abort')({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        if (new URL(request.url).searchParams.has('preAborted')) {
+          const adapter = createOpenaiEmbedding(
+            'text-embedding-3-small',
+            DUMMY_KEY,
+          )
+          let calls = 0
+          adapter.createEmbeddings = async () => {
+            calls++
+            throw new Error('Unexpected embedding request')
+          }
+          const reason = new Error('Canceled before embed')
+          try {
+            await embed({
+              adapter,
+              input: 'test',
+              abortSignal: AbortSignal.abort(reason),
+            })
+          } catch (error) {
+            return Response.json({ canceled: error === reason, calls })
+          }
+          return Response.json({ canceled: false, calls })
+        }
         const testId = new URL(request.url).searchParams.get('testId') ?? ''
         const base = `${LLMOCK_BASE}/embedding-abort`
         let errorName: string | undefined
