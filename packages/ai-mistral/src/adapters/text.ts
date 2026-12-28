@@ -133,7 +133,7 @@ type ResolveReasoning<TModel extends string> =
 
 /**
  * The Mistral reasoning fields for `chat({ reasoning })`, by pi's rule:
- * - a model with effort levels (Mistral Small, Mistral Medium):
+ * - a model with effort levels (Mistral 5, Mistral Small, Mistral Medium):
  *   `reasoningEffort` with the level's value, `none` for `off`.
  * - Magistral: `promptMode: 'reasoning'`, and nothing for `off`.
  */
