@@ -14,6 +14,7 @@ import {
   harnessClientOptions,
   trackCaller,
 } from './harness-plugin'
+import { shareRefreshes } from './oauth-refresh'
 import type { Caller } from './harness-plugin'
 import type {
   OAuthClientProvider,
@@ -72,6 +73,7 @@ function credentialProvider(
     clientName: string
     scopes: ReadonlyArray<string> | undefined
     state?: string
+    refreshes?: ReturnType<typeof shareRefreshes>
     onRedirect?: (url: URL) => void
   },
 ) {
@@ -83,7 +85,10 @@ function credentialProvider(
   let seenToken: string | undefined
   const stored = async () => {
     const credential = await credentials.get(id)
-    return credential?.type === 'oauth' ? credential : undefined
+    return credential?.type === 'oauth' &&
+      !options.refreshes?.hasFailed(credential.refreshToken)
+      ? credential
+      : undefined
   }
   return {
     get redirectUrl() {
@@ -192,20 +197,13 @@ function credentialProvider(
       if (!saved) throw new AuthRequiredError(id)
       // The token this connection uses, also when another one was saved.
       seenToken = credential.accessToken
+      options.refreshes?.saved()
     },
-    // The SDK calls this with 'client' or 'tokens' when the server refuses
-    // the saved client or refresh token, for example a revoked refresh token.
-    // Both are in one saved credential, so either scope deletes it, and the
-    // user signs in again. A new sign-in keeps the old one until it works.
-    // Another session can save a new token after this one read its token,
-    // for example after a refresh. Then the saved token is not the one the
-    // server refused, so it stays.
-    invalidateCredentials: async () => {
-      if (options.onRedirect) return
-      const saved = await stored()
-      if (saved && seenToken !== undefined && saved.accessToken !== seenToken)
-        return
-      await credentials.delete(id)
+    // The store has no conditional delete. A read followed by delete can
+    // erase another session's rotated token. Ignore the refused grant on
+    // this connection and let a new sign-in replace it.
+    invalidateCredentials: () => {
+      if (!options.onRedirect) client = undefined
     },
     redirectToAuthorization: (url) => {
       // Outside `/connect`, a missing or revoked sign-in stops the tool.
@@ -318,6 +316,7 @@ export function mcpConnector(options: McpConnectorOptions) {
             // The tool calls of this client that run now, newest last.
             const calling: Array<Caller> = []
             const current = connection
+            const refreshes = shareRefreshes(options.fetch)
             let opened: MCPClient | undefined
             try {
               opened = await connectTransport(
@@ -329,8 +328,9 @@ export function mcpConnector(options: McpConnectorOptions) {
                       redirectUri,
                       clientName,
                       scopes: options.scopes,
+                      refreshes,
                     }),
-                    ...(options.fetch ? { fetch: options.fetch } : {}),
+                    fetch: refreshes.fetch,
                   },
                   prefix,
                   toolName: options.toolName,

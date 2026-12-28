@@ -96,6 +96,36 @@ export function recorder(
   return { adapter, calls, toolNames }
 }
 
+/** A model that calls `tool` `count` times in its first answer, then stops. */
+export function parallelCalls(tool: string, count: number, onCall: () => void) {
+  let calls = 0
+  return mockTextAdapter(() => {
+    const first = ++calls === 1
+    if (first) onCall()
+    return (async function* (): AsyncGenerator<StreamChunk> {
+      const base = { runId: 'r', threadId: 't', timestamp: Date.now() }
+      yield { type: EventType.RUN_STARTED, ...base }
+      for (let index = 0; first && index < count; index++) {
+        const call = { toolCallId: `c${index}`, timestamp: Date.now() }
+        yield { type: EventType.TOOL_CALL_START, toolCallName: tool, ...call }
+        yield {
+          type: EventType.TOOL_CALL_ARGS,
+          delta: '{"text":"hi"}',
+          ...call,
+        }
+        yield { type: EventType.TOOL_CALL_END, ...call }
+      }
+      yield {
+        type: EventType.RUN_FINISHED,
+        ...base,
+        metadata: {
+          tanstack: { finishReason: first ? 'tool_calls' : 'stop' },
+        },
+      }
+    })()
+  })
+}
+
 /** The sign-in URL of a `harness.auth_required` event, or `undefined`. */
 export function authorizationUrlOf(event: StreamChunk) {
   if (
