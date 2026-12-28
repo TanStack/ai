@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-mcp",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "Host-side Model Context Protocol client for TanStack AI: discover and run MCP server tools, resources, and prompts in any adapter's chat() loop, with generated end-to-end types.",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -103,7 +103,7 @@
     "@vitest/coverage-v8": "5.1.2",
     "json-schema-to-typescript": "^16.0.0",
     "tsup": "^9.0.0",
-    "vite": "^8.4.2",
+    "vite": "^8.4.6",
     "zod": "^4.6.7"
   }
 }

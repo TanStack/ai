@@ -1,5 +1,6 @@
 import type {
   ActivityHandling as SdkActivityHandling,
+  Environment as SdkEnvironment,
   EndSensitivity as SdkEndSensitivity,
   FileState as SdkFileState,
   FinishReason as SdkFinishReason,
@@ -23,6 +24,11 @@ function sdkEnum<T>(keys: Array<keyof T & string>) {
   // ponytail: an object literal cannot have an SDK enum type, so one cast.
   return Object.fromEntries(keys.map((key) => [key, key])) as T
 }
+
+export const Environment = /* @__PURE__ */ sdkEnum<typeof SdkEnvironment>([
+  'ENVIRONMENT_BROWSER',
+  'ENVIRONMENT_DESKTOP',
+])
 
 export type HarmBlockThreshold = SdkHarmBlockThreshold
 // The member types, so `HarmBlockThreshold.X` still works as a type.

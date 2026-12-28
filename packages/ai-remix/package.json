@@ -67,7 +67,7 @@
     "@vitest/coverage-v8": "5.1.2",
     "happy-dom": "^21.0.4",
     "remix": "^3.4.0",
-    "vite": "^8.4.2",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
 }

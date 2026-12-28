@@ -63,7 +63,7 @@
   ],
   "dependencies": {
     "@tanstack/ai-client": "workspace:^",
-    "@tanstack/markdown": "^1.2.1"
+    "@tanstack/markdown": "^1.2.4"
   },
   "peerDependencies": {
     "@tanstack/ai": "workspace:^",
@@ -73,13 +73,13 @@
     "@standard-schema/spec": "^1.1.0",
     "@tanstack/ai": "workspace:*",
     "@types/node": "^24.19.5",
-    "@vitejs/plugin-vue": "^6.1.1",
+    "@vitejs/plugin-vue": "^6.1.2",
     "@vitest/coverage-v8": "5.1.2",
     "@vue/test-utils": "^2.6.0",
     "jsdom": "^31.3.0",
-    "tsdown": "^0.23.10",
+    "tsdown": "^0.23.12",
     "typescript": "5.9.3",
-    "vite": "^8.4.2",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2",
     "vue": "^3.5.47",
     "vue-tsc": "^3.4.1"

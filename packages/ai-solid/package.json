@@ -64,7 +64,7 @@
   ],
   "dependencies": {
     "@tanstack/ai-client": "workspace:^",
-    "@tanstack/markdown": "^1.2.1"
+    "@tanstack/markdown": "^1.2.4"
   },
   "peerDependencies": {
     "@tanstack/ai": "workspace:^",
@@ -78,9 +78,9 @@
     "@vitest/coverage-v8": "5.1.2",
     "jsdom": "^31.3.0",
     "solid-js": "^1.9.21",
-    "tsdown": "^0.23.10",
+    "tsdown": "^0.23.12",
     "typescript": "5.9.3",
-    "vite": "^8.4.2",
+    "vite": "^8.4.6",
     "vite-plugin-solid": "^2.11.17",
     "vitest": "^5.1.2"
   }

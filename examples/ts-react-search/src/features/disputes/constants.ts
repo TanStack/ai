@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { fallback } from '@tanstack/zod-adapter'
 import type { DisputeReason, DisputeStatus } from './types'
 
 export const DISPUTE_STATUSES = [
@@ -43,8 +42,8 @@ export const disputeSchema = z.object({
 })
 
 export const disputesSearchSchema = z.object({
-  status: fallback(z.enum(DISPUTE_STATUSES).optional(), undefined),
-  reason: fallback(z.enum(DISPUTE_REASONS).optional(), undefined),
-  from: fallback(z.string().optional(), undefined),
-  to: fallback(z.string().optional(), undefined),
+  status: z.enum(DISPUTE_STATUSES).optional().catch(undefined),
+  reason: z.enum(DISPUTE_REASONS).optional().catch(undefined),
+  from: z.string().optional().catch(undefined),
+  to: z.string().optional().catch(undefined),
 })

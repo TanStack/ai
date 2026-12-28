@@ -42,7 +42,7 @@ export interface ElevenLabsVoiceProviderOptions {
   shouldEnhance?: boolean
   /**
    * Balance of description against reference audio, 0 (almost all reference)
-   * to 1 (almost all description). `eleven_ttv_v3` only.
+   * to 1 (almost all description). Not on `eleven_multilingual_ttv_v2`.
    */
   promptStrength?: number
   /** Metadata stored on the voice. Only used when the voice is saved. */
@@ -115,9 +115,9 @@ export class ElevenLabsVoiceAdapter<
       const referenceAudioBase64 = await toReferenceAudioBase64(
         options.referenceAudio,
       )
-      if (referenceAudioBase64 && this.model !== 'eleven_ttv_v3') {
+      if (referenceAudioBase64 && this.model === 'eleven_multilingual_ttv_v2') {
         throw new Error(
-          `ElevenLabs only accepts reference audio on eleven_ttv_v3, but this adapter is using "${this.model}".`,
+          `ElevenLabs does not accept reference audio on ${this.model}. Use eleven_ttv_v4 or eleven_ttv_v3.`,
         )
       }
 

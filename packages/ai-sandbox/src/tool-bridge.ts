@@ -24,9 +24,11 @@ import { once } from 'node:events'
 import {
   McpServer,
   WebStandardStreamableHTTPServerTransport,
+  isSpecType,
 } from '@modelcontextprotocol/server'
 import { readRawBody, sendWebResponse, toWebRequest } from './node-web'
 import type { AddressInfo } from 'node:net'
+import type { ToolAnnotations } from '@modelcontextprotocol/server'
 import type {
   AnyTool,
   EmitCustomEventOptions,
@@ -104,6 +106,8 @@ export interface ToolDescriptor {
   name: string
   description?: string
   inputSchema: { type: 'object'; [key: string]: unknown }
+  /** `metadata.annotations` of the tool, for example `readOnlyHint`. */
+  annotations?: ToolAnnotations
 }
 
 /**
@@ -184,6 +188,10 @@ export function createToolBridgeCore(
           name: tool.name,
           description: tool.description,
           inputSchema: toObjectSchema(tool.inputSchema),
+          // An MCP client rejects the whole list for one bad hint.
+          annotations: isSpecType.ToolAnnotations(tool.metadata?.annotations)
+            ? tool.metadata?.annotations
+            : undefined,
         })),
         ...(permissionDescriptor ? [permissionDescriptor] : []),
       ]

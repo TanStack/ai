@@ -77,7 +77,7 @@
     "@tanstack/ai": "workspace:*",
     "@vitest/coverage-v8": "5.1.2",
     "google-auth-library": "^10.9.1",
-    "vite": "^8.4.2"
+    "vite": "^8.4.6"
   },
   "peerDependencies": {
     "@tanstack/ai": "workspace:^",

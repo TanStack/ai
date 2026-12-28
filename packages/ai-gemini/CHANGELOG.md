@@ -1,5 +1,15 @@
 # @tanstack/ai-gemini
 
+## 1.8.0
+
+### Minor Changes
+
+- [#2594](https://github.com/TanStack/ai/pull/2594) [`38bee2e`](https://github.com/TanStack/ai/commit/38bee2ee559f24c8bc527b29d1b2725438acf08f) - Expose the Gemini candidate's original finish reason in `metadata.providerStopReason` alongside the normalized finish reason or error code.
+
+### Patch Changes
+
+- [#2593](https://github.com/TanStack/ai/pull/2593) [`59066f1`](https://github.com/TanStack/ai/commit/59066f19b3551a0128ba7e0eab27528d301c202a) - Keep the original error when Gemini `structuredOutput()` fails so callers can read its HTTP status and cause.
+
 ## 1.7.0
 
 ### Minor Changes

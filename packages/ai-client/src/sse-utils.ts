@@ -3,6 +3,5 @@ export function parseSseDataLine(line: string): string {
     return line
   }
 
-  const data = line.slice(5)
-  return data.startsWith(' ') ? data.slice(1) : data
+  return line.charCodeAt(5) === 32 ? line.slice(6) : line.slice(5)
 }

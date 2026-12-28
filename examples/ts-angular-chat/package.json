@@ -10,11 +10,11 @@
     "test:types": "node scripts/typecheck.mjs"
   },
   "dependencies": {
-    "@angular/common": "^22.3.3",
-    "@angular/compiler": "^22.3.3",
-    "@angular/core": "^22.3.3",
-    "@angular/forms": "^22.3.3",
-    "@angular/platform-browser": "^22.3.3",
+    "@angular/common": "^22.3.4",
+    "@angular/compiler": "^22.3.4",
+    "@angular/core": "^22.3.4",
+    "@angular/forms": "^22.3.4",
+    "@angular/platform-browser": "^22.3.4",
     "@tanstack/ai": "workspace:*",
     "@tanstack/ai-angular": "workspace:*",
     "@tanstack/ai-client": "workspace:*",
@@ -31,6 +31,6 @@
     "@types/node": "^24.19.5",
     "dotenv": "^18.0.10",
     "typescript": "6.0.2",
-    "vite": "^8.4.2"
+    "vite": "^8.4.6"
   }
 }

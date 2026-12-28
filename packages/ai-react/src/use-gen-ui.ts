@@ -15,6 +15,8 @@ export interface UseGenUiOptions<
   readonly messages: ReadonlyArray<GenUIMessageLike>
 }
 
+const EMPTY_SURFACES: Array<any> = []
+
 /**
  * Memoized React hook that extracts surfaces emitted by `genUI({ adapter })`
  * from `useChat().messages`.
@@ -34,9 +36,13 @@ export function useGenUi<TAdapter extends GenUIAdapter<any, any>>(
   const key = options.adapter.key ?? options.adapter.name
   const { messages } = options
 
-  return useMemo(
-    () => genUiSurfaces({ adapter: adapterRef.current, messages }),
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `adapter` is read through `adapterRef`; `key` tracks its identity
-    [messages, key],
-  )
+  return useMemo(() => {
+    // `sendActivityTypes` is the list the server must send. Extraction is the
+    // adapter's `extractSurfaces`, which can read any part.
+    const extracted = genUiSurfaces({ adapter: adapterRef.current, messages })
+    return extracted.length === 0
+      ? (EMPTY_SURFACES as Array<InferGenUISurface<TAdapter>>)
+      : extracted
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `adapter` is read through `adapterRef`; `key` tracks its identity
+  }, [messages, key])
 }

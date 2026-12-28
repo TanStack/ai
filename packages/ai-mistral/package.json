@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-mistral",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "type": "module",
   "description": "Mistral adapter for TanStack AI",
   "author": "",
@@ -60,7 +60,7 @@
     "@tanstack/ai": "workspace:*",
     "@vitest/coverage-v8": "5.1.2",
     "google-auth-library": "^10.9.1",
-    "vite": "^8.4.2"
+    "vite": "^8.4.6"
   },
   "peerDependencies": {
     "@tanstack/ai": "workspace:^",

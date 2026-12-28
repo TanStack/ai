@@ -10,8 +10,11 @@ import type { ModelReasoningCapability } from '@tanstack/ai/adapter-internals'
 import type { LLMGatewayTextProviderOptions } from './text/text-provider-options'
 
 export const LLMGATEWAY_CHAT_MODELS = [
+  'arrow-2',
+  'arrow-2-telos',
+  'arrow-2.5',
+  'arrow-2.5-telos',
   'auto',
-  'beam-1.0-501b-a23b',
   'claude-fable-5',
   'claude-fable-5-1',
   'claude-fable-5-2',
@@ -24,11 +27,13 @@ export const LLMGATEWAY_CHAT_MODELS = [
   'claude-opus-4-8',
   'claude-opus-5',
   'claude-opus-5-5',
+  'claude-opus-5-6',
   'claude-sonnet-4-5',
   'claude-sonnet-4-5-20250929',
   'claude-sonnet-4-6',
   'claude-sonnet-5',
   'claude-sonnet-5-5',
+  'claude-sonnet-5-6',
   'codestral-2508',
   'cogview-4',
   'deepseek-v3.2',
@@ -40,6 +45,8 @@ export const LLMGATEWAY_CHAT_MODELS = [
   'deepseek-v4.1-flash',
   'deepseek-v4.1-flash-1017',
   'deepseek-v4.1-flash-1017-ultrafast',
+  'deepseek-v4.1-flash-1214',
+  'deepseek-v4.1-flash-1214-abliterated',
   'deepseek-v4.1-flash-abliterated',
   'deepseek-v4.1-flash-cyber',
   'deepseek-v4.1-flash-latest',
@@ -72,6 +79,7 @@ export const LLMGATEWAY_CHAT_MODELS = [
   'gemini-4-carbon',
   'gemini-4-hydrogen',
   'gemini-4-neon',
+  'gemini-helium',
   'gemini-nano-banana-2.1',
   'gemini-nano-banana-3',
   'gemini-pro-latest',
@@ -96,6 +104,7 @@ export const LLMGATEWAY_CHAT_MODELS = [
   'glm-5.3',
   'glm-5.3-fast',
   'glm-5.3-flash',
+  'glm-5.3-flash-cybersecurity',
   'glm-5.3-flashx',
   'glm-5.3-prime',
   'glm-5.4',
@@ -134,6 +143,7 @@ export const LLMGATEWAY_CHAT_MODELS = [
   'gpt-6.2-astra',
   'gpt-6.2-sol',
   'gpt-6.3-astra',
+  'gpt-live-1.2',
   'gpt-oss-120b',
   'gpt-oss-20b',
   'gpt-realtime',
@@ -159,6 +169,7 @@ export const LLMGATEWAY_CHAT_MODELS = [
   'hy4-preview',
   'inkling-2-mini',
   'inkling-2-small',
+  'intellect-4',
   'kimi-k2',
   'kimi-k2.5',
   'kimi-k2.6',
@@ -174,7 +185,6 @@ export const LLMGATEWAY_CHAT_MODELS = [
   'kimi-k3.1-pro-prime',
   'kolibri-1',
   'ling-3.0-flash',
-  'ling-3.0-flash-vl',
   'ling-3.1-flash',
   'ling-3.2-flash',
   'mimo-v2.6-flash',
@@ -189,22 +199,26 @@ export const LLMGATEWAY_CHAT_MODELS = [
   'minimax-m2.7-highspeed',
   'minimax-m3',
   'minimax-m3.1-flash',
+  'minimax-m4',
   'ministral-14b-2512',
   'ministral-3b-2512',
   'ministral-8b-2512',
+  'mistral-5-flash',
+  'mistral-5-nano',
   'mistral-large-2512',
   'mistral-large-4',
   'mistral-large-latest',
   'mistral-medium-3-5',
+  'mistral-nemo',
   'mistral-small-2506',
   'mistral-small-2603',
   'muse-ember-1.0',
+  'muse-ember-1.1',
+  'muse-glimmer-1.5',
   'muse-glimmer-30b',
   'muse-spark-1.1',
   'muse-spark-1.2',
-  'muse-spark-1.2-contributor',
   'muse-spark-1.3',
-  'muse-spark-1.3-contributor',
   'muse-spark-open',
   'muse-wonder-1.0',
   'nemotron-3-ultra-550b',
@@ -274,8 +288,11 @@ export type LLMGatewayChatModels = (typeof LLMGATEWAY_CHAT_MODELS)[number]
 export type LLMGatewayModelId = LLMGatewayChatModels | (string & {})
 
 export type LLMGatewayModelInputModalitiesByName = {
+  'arrow-2': readonly ['text', 'image']
+  'arrow-2-telos': readonly ['text', 'image']
+  'arrow-2.5': readonly ['text', 'image']
+  'arrow-2.5-telos': readonly ['text', 'image']
   auto: readonly ['text', 'image']
-  'beam-1.0-501b-a23b': readonly ['text']
   'claude-fable-5': readonly ['text', 'image']
   'claude-fable-5-1': readonly ['text', 'image']
   'claude-fable-5-2': readonly ['text', 'image']
@@ -288,11 +305,13 @@ export type LLMGatewayModelInputModalitiesByName = {
   'claude-opus-4-8': readonly ['text', 'image']
   'claude-opus-5': readonly ['text', 'image']
   'claude-opus-5-5': readonly ['text', 'image']
+  'claude-opus-5-6': readonly ['text', 'image']
   'claude-sonnet-4-5': readonly ['text', 'image']
   'claude-sonnet-4-5-20250929': readonly ['text', 'image']
   'claude-sonnet-4-6': readonly ['text', 'image']
   'claude-sonnet-5': readonly ['text', 'image']
   'claude-sonnet-5-5': readonly ['text', 'image']
+  'claude-sonnet-5-6': readonly ['text', 'image']
   'codestral-2508': readonly ['text']
   'cogview-4': readonly ['text']
   'deepseek-v3.2': readonly ['text']
@@ -304,6 +323,8 @@ export type LLMGatewayModelInputModalitiesByName = {
   'deepseek-v4.1-flash': readonly ['text', 'image']
   'deepseek-v4.1-flash-1017': readonly ['text', 'image']
   'deepseek-v4.1-flash-1017-ultrafast': readonly ['text', 'image']
+  'deepseek-v4.1-flash-1214': readonly ['text', 'image']
+  'deepseek-v4.1-flash-1214-abliterated': readonly ['text', 'image']
   'deepseek-v4.1-flash-abliterated': readonly ['text', 'image']
   'deepseek-v4.1-flash-cyber': readonly ['text', 'image']
   'deepseek-v4.1-flash-latest': readonly ['text', 'image']
@@ -336,6 +357,7 @@ export type LLMGatewayModelInputModalitiesByName = {
   'gemini-4-carbon': readonly ['text', 'image', 'audio']
   'gemini-4-hydrogen': readonly ['text', 'image', 'audio']
   'gemini-4-neon': readonly ['text', 'image', 'audio']
+  'gemini-helium': readonly ['text', 'image', 'audio']
   'gemini-nano-banana-2.1': readonly ['text', 'image']
   'gemini-nano-banana-3': readonly ['text', 'image']
   'gemini-pro-latest': readonly ['text', 'image', 'audio']
@@ -360,6 +382,7 @@ export type LLMGatewayModelInputModalitiesByName = {
   'glm-5.3': readonly ['text']
   'glm-5.3-fast': readonly ['text']
   'glm-5.3-flash': readonly ['text', 'image']
+  'glm-5.3-flash-cybersecurity': readonly ['text']
   'glm-5.3-flashx': readonly ['text', 'image']
   'glm-5.3-prime': readonly ['text']
   'glm-5.4': readonly ['text', 'image']
@@ -398,6 +421,7 @@ export type LLMGatewayModelInputModalitiesByName = {
   'gpt-6.2-astra': readonly ['text', 'image']
   'gpt-6.2-sol': readonly ['text', 'image']
   'gpt-6.3-astra': readonly ['text', 'image']
+  'gpt-live-1.2': readonly ['text', 'audio']
   'gpt-oss-120b': readonly ['text']
   'gpt-oss-20b': readonly ['text']
   'gpt-realtime': readonly ['text', 'image', 'audio']
@@ -423,6 +447,7 @@ export type LLMGatewayModelInputModalitiesByName = {
   'hy4-preview': readonly ['text']
   'inkling-2-mini': readonly ['text', 'image']
   'inkling-2-small': readonly ['text', 'image']
+  'intellect-4': readonly ['text']
   'kimi-k2': readonly ['text']
   'kimi-k2.5': readonly ['text', 'image']
   'kimi-k2.6': readonly ['text', 'image']
@@ -438,7 +463,6 @@ export type LLMGatewayModelInputModalitiesByName = {
   'kimi-k3.1-pro-prime': readonly ['text', 'image']
   'kolibri-1': readonly ['text']
   'ling-3.0-flash': readonly ['text']
-  'ling-3.0-flash-vl': readonly ['text', 'image']
   'ling-3.1-flash': readonly ['text']
   'ling-3.2-flash': readonly ['text', 'image']
   'mimo-v2.6-flash': readonly ['text', 'image', 'audio']
@@ -453,22 +477,26 @@ export type LLMGatewayModelInputModalitiesByName = {
   'minimax-m2.7-highspeed': readonly ['text']
   'minimax-m3': readonly ['text', 'image']
   'minimax-m3.1-flash': readonly ['text', 'image']
+  'minimax-m4': readonly ['text', 'image']
   'ministral-14b-2512': readonly ['text', 'image']
   'ministral-3b-2512': readonly ['text', 'image']
   'ministral-8b-2512': readonly ['text', 'image']
+  'mistral-5-flash': readonly ['text', 'image']
+  'mistral-5-nano': readonly ['text', 'image']
   'mistral-large-2512': readonly ['text', 'image']
   'mistral-large-4': readonly ['text', 'image']
   'mistral-large-latest': readonly ['text', 'image']
   'mistral-medium-3-5': readonly ['text', 'image']
+  'mistral-nemo': readonly ['text']
   'mistral-small-2506': readonly ['text', 'image']
   'mistral-small-2603': readonly ['text', 'image']
   'muse-ember-1.0': readonly ['text', 'image']
+  'muse-ember-1.1': readonly ['text', 'image', 'audio']
+  'muse-glimmer-1.5': readonly ['text', 'image']
   'muse-glimmer-30b': readonly ['text', 'image']
   'muse-spark-1.1': readonly ['text', 'image']
   'muse-spark-1.2': readonly ['text', 'image']
-  'muse-spark-1.2-contributor': readonly ['text', 'image']
   'muse-spark-1.3': readonly ['text', 'image']
-  'muse-spark-1.3-contributor': readonly ['text', 'image']
   'muse-spark-open': readonly ['text', 'image']
   'muse-wonder-1.0': readonly ['text', 'image']
   'nemotron-3-ultra-550b': readonly ['text']
@@ -532,8 +560,11 @@ export type LLMGatewayModelInputModalitiesByName = {
 export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   Record<string, ReadonlyArray<Modality>>
 > = {
+  'arrow-2': ['text', 'image'] as const,
+  'arrow-2-telos': ['text', 'image'] as const,
+  'arrow-2.5': ['text', 'image'] as const,
+  'arrow-2.5-telos': ['text', 'image'] as const,
   auto: ['text', 'image'] as const,
-  'beam-1.0-501b-a23b': ['text'] as const,
   'claude-fable-5': ['text', 'image'] as const,
   'claude-fable-5-1': ['text', 'image'] as const,
   'claude-fable-5-2': ['text', 'image'] as const,
@@ -546,11 +577,13 @@ export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   'claude-opus-4-8': ['text', 'image'] as const,
   'claude-opus-5': ['text', 'image'] as const,
   'claude-opus-5-5': ['text', 'image'] as const,
+  'claude-opus-5-6': ['text', 'image'] as const,
   'claude-sonnet-4-5': ['text', 'image'] as const,
   'claude-sonnet-4-5-20250929': ['text', 'image'] as const,
   'claude-sonnet-4-6': ['text', 'image'] as const,
   'claude-sonnet-5': ['text', 'image'] as const,
   'claude-sonnet-5-5': ['text', 'image'] as const,
+  'claude-sonnet-5-6': ['text', 'image'] as const,
   'codestral-2508': ['text'] as const,
   'cogview-4': ['text'] as const,
   'deepseek-v3.2': ['text'] as const,
@@ -562,6 +595,8 @@ export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   'deepseek-v4.1-flash': ['text', 'image'] as const,
   'deepseek-v4.1-flash-1017': ['text', 'image'] as const,
   'deepseek-v4.1-flash-1017-ultrafast': ['text', 'image'] as const,
+  'deepseek-v4.1-flash-1214': ['text', 'image'] as const,
+  'deepseek-v4.1-flash-1214-abliterated': ['text', 'image'] as const,
   'deepseek-v4.1-flash-abliterated': ['text', 'image'] as const,
   'deepseek-v4.1-flash-cyber': ['text', 'image'] as const,
   'deepseek-v4.1-flash-latest': ['text', 'image'] as const,
@@ -594,6 +629,7 @@ export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   'gemini-4-carbon': ['text', 'image', 'audio'] as const,
   'gemini-4-hydrogen': ['text', 'image', 'audio'] as const,
   'gemini-4-neon': ['text', 'image', 'audio'] as const,
+  'gemini-helium': ['text', 'image', 'audio'] as const,
   'gemini-nano-banana-2.1': ['text', 'image'] as const,
   'gemini-nano-banana-3': ['text', 'image'] as const,
   'gemini-pro-latest': ['text', 'image', 'audio'] as const,
@@ -618,6 +654,7 @@ export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   'glm-5.3': ['text'] as const,
   'glm-5.3-fast': ['text'] as const,
   'glm-5.3-flash': ['text', 'image'] as const,
+  'glm-5.3-flash-cybersecurity': ['text'] as const,
   'glm-5.3-flashx': ['text', 'image'] as const,
   'glm-5.3-prime': ['text'] as const,
   'glm-5.4': ['text', 'image'] as const,
@@ -656,6 +693,7 @@ export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   'gpt-6.2-astra': ['text', 'image'] as const,
   'gpt-6.2-sol': ['text', 'image'] as const,
   'gpt-6.3-astra': ['text', 'image'] as const,
+  'gpt-live-1.2': ['text', 'audio'] as const,
   'gpt-oss-120b': ['text'] as const,
   'gpt-oss-20b': ['text'] as const,
   'gpt-realtime': ['text', 'image', 'audio'] as const,
@@ -681,6 +719,7 @@ export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   'hy4-preview': ['text'] as const,
   'inkling-2-mini': ['text', 'image'] as const,
   'inkling-2-small': ['text', 'image'] as const,
+  'intellect-4': ['text'] as const,
   'kimi-k2': ['text'] as const,
   'kimi-k2.5': ['text', 'image'] as const,
   'kimi-k2.6': ['text', 'image'] as const,
@@ -696,7 +735,6 @@ export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   'kimi-k3.1-pro-prime': ['text', 'image'] as const,
   'kolibri-1': ['text'] as const,
   'ling-3.0-flash': ['text'] as const,
-  'ling-3.0-flash-vl': ['text', 'image'] as const,
   'ling-3.1-flash': ['text'] as const,
   'ling-3.2-flash': ['text', 'image'] as const,
   'mimo-v2.6-flash': ['text', 'image', 'audio'] as const,
@@ -711,22 +749,26 @@ export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   'minimax-m2.7-highspeed': ['text'] as const,
   'minimax-m3': ['text', 'image'] as const,
   'minimax-m3.1-flash': ['text', 'image'] as const,
+  'minimax-m4': ['text', 'image'] as const,
   'ministral-14b-2512': ['text', 'image'] as const,
   'ministral-3b-2512': ['text', 'image'] as const,
   'ministral-8b-2512': ['text', 'image'] as const,
+  'mistral-5-flash': ['text', 'image'] as const,
+  'mistral-5-nano': ['text', 'image'] as const,
   'mistral-large-2512': ['text', 'image'] as const,
   'mistral-large-4': ['text', 'image'] as const,
   'mistral-large-latest': ['text', 'image'] as const,
   'mistral-medium-3-5': ['text', 'image'] as const,
+  'mistral-nemo': ['text'] as const,
   'mistral-small-2506': ['text', 'image'] as const,
   'mistral-small-2603': ['text', 'image'] as const,
   'muse-ember-1.0': ['text', 'image'] as const,
+  'muse-ember-1.1': ['text', 'image', 'audio'] as const,
+  'muse-glimmer-1.5': ['text', 'image'] as const,
   'muse-glimmer-30b': ['text', 'image'] as const,
   'muse-spark-1.1': ['text', 'image'] as const,
   'muse-spark-1.2': ['text', 'image'] as const,
-  'muse-spark-1.2-contributor': ['text', 'image'] as const,
   'muse-spark-1.3': ['text', 'image'] as const,
-  'muse-spark-1.3-contributor': ['text', 'image'] as const,
   'muse-spark-open': ['text', 'image'] as const,
   'muse-wonder-1.0': ['text', 'image'] as const,
   'nemotron-3-ultra-550b': ['text'] as const,
@@ -949,7 +991,10 @@ const EFFORT_XHIGH_MAX = {
 } as const
 
 const LLMGATEWAY_REASONING = {
-  'beam-1.0-501b-a23b': EFFORT_LOW_TO_HIGH,
+  'arrow-2': EFFORT_LOW_TO_MAX,
+  'arrow-2-telos': EFFORT_LOW_TO_MAX,
+  'arrow-2.5': EFFORT_LOW_TO_MAX,
+  'arrow-2.5-telos': EFFORT_LOW_TO_MAX,
   'claude-fable-5': EFFORT_LOW_TO_MAX,
   'claude-fable-5-1': EFFORT_LOW_TO_MAX,
   'claude-fable-5-2': EFFORT_LOW_TO_MAX,
@@ -962,11 +1007,13 @@ const LLMGATEWAY_REASONING = {
   'claude-opus-4-8': EFFORT_NONE_LOW_TO_MAX,
   'claude-opus-5': EFFORT_NONE_LOW_TO_MAX,
   'claude-opus-5-5': EFFORT_LOW_TO_MAX,
+  'claude-opus-5-6': EFFORT_LOW_TO_MAX,
   'claude-sonnet-4-5': EFFORT_LOW_TO_MAX,
   'claude-sonnet-4-5-20250929': EFFORT_LOW_TO_MAX,
   'claude-sonnet-4-6': EFFORT_LOW_TO_MAX,
   'claude-sonnet-5': EFFORT_NONE_LOW_TO_MAX,
   'claude-sonnet-5-5': EFFORT_LOW_TO_MAX,
+  'claude-sonnet-5-6': EFFORT_LOW_TO_MAX,
   'deepseek-v4-flash': EFFORT_NONE_LOW_HIGH_MAX,
   'deepseek-v4-flash-0731': EFFORT_NONE_MINIMAL_TO_MAX,
   'deepseek-v4-flash-vision-exp': EFFORT_NONE_LOW_HIGH_MAX,
@@ -974,8 +1021,10 @@ const LLMGATEWAY_REASONING = {
   'deepseek-v4.1-flash': EFFORT_NONE_MINIMAL_TO_MAX,
   'deepseek-v4.1-flash-1017': EFFORT_NONE_MINIMAL_TO_MAX,
   'deepseek-v4.1-flash-1017-ultrafast': EFFORT_NONE_MINIMAL_TO_MAX,
+  'deepseek-v4.1-flash-1214': EFFORT_NONE_LOW_HIGH_MAX,
+  'deepseek-v4.1-flash-1214-abliterated': EFFORT_NONE_MINIMAL_TO_MAX,
   'deepseek-v4.1-flash-cyber': EFFORT_NONE_LOW_HIGH_TO_MAX,
-  'deepseek-v4.1-flash-latest': EFFORT_NONE_MINIMAL_TO_MAX,
+  'deepseek-v4.1-flash-latest': EFFORT_NONE_LOW_HIGH_MAX,
   'deepseek-v4.1-flash-uncensored': EFFORT_LOW_HIGH_TO_MAX,
   'ergo-1.0': EFFORT_LOW_TO_MAX,
   'ernie-5.5-flash-preview': EFFORT_NONE_LOW_TO_HIGH,
@@ -995,6 +1044,7 @@ const LLMGATEWAY_REASONING = {
   'gemini-4-carbon': EFFORT_MEDIUM_HIGH,
   'gemini-4-hydrogen': EFFORT_LOW_TO_XHIGH,
   'gemini-4-neon': EFFORT_LOW_TO_XHIGH,
+  'gemini-helium': EFFORT_MINIMAL_TO_XHIGH,
   'gemini-pro-latest': EFFORT_LOW_TO_HIGH,
   'gemma-4-26b-a4b-it': EFFORT_NONE_MINIMAL_TO_MAX,
   'gemma-4-31b-it': EFFORT_NONE_LOW_TO_HIGH,
@@ -1046,6 +1096,7 @@ const LLMGATEWAY_REASONING = {
   'hy4-preview': EFFORT_NONE_MINIMAL_TO_MAX,
   'inkling-2-mini': EFFORT_NONE_MINIMAL_TO_MAX,
   'inkling-2-small': EFFORT_NONE_MINIMAL_TO_MAX,
+  'intellect-4': EFFORT_LOW_HIGH_MAX,
   'kimi-k2.5': EFFORT_NONE_MINIMAL_TO_MAX,
   'kimi-k2.6': EFFORT_NONE_MINIMAL_TO_MAX,
   'kimi-k2.7-code': EFFORT_LOW_TO_MAX,
@@ -1059,7 +1110,6 @@ const LLMGATEWAY_REASONING = {
   'kimi-k3.1-pro-prime': EFFORT_NONE_MINIMAL_TO_MAX,
   'kolibri-1': EFFORT_NONE_MINIMAL_TO_MAX,
   'ling-3.0-flash': EFFORT_NONE,
-  'ling-3.0-flash-vl': EFFORT_NONE_LOW_TO_HIGH,
   'ling-3.1-flash': EFFORT_NONE_LOW_TO_HIGH,
   'ling-3.2-flash': EFFORT_NONE_LOW_TO_HIGH,
   'mimo-v2.6-flash': EFFORT_NONE_LOW_TO_HIGH,
@@ -1074,14 +1124,17 @@ const LLMGATEWAY_REASONING = {
   'minimax-m2.7-highspeed': EFFORT_LOW_TO_MAX,
   'minimax-m3': EFFORT_NONE_MINIMAL_TO_MAX,
   'minimax-m3.1-flash': EFFORT_LOW_TO_MAX,
+  'minimax-m4': EFFORT_LOW_TO_MAX,
+  'mistral-5-flash': EFFORT_LOW_HIGH_MAX,
+  'mistral-5-nano': EFFORT_LOW_HIGH_MAX,
   'mistral-large-latest': EFFORT_LOW_TO_HIGH,
   'muse-ember-1.0': EFFORT_MINIMAL_TO_MAX,
+  'muse-ember-1.1': EFFORT_MINIMAL_TO_MAX,
+  'muse-glimmer-1.5': EFFORT_MINIMAL_TO_MAX,
   'muse-glimmer-30b': EFFORT_MINIMAL_TO_MAX,
   'muse-spark-1.1': EFFORT_MINIMAL_TO_XHIGH,
   'muse-spark-1.2': EFFORT_MINIMAL_TO_XHIGH,
-  'muse-spark-1.2-contributor': EFFORT_MINIMAL_TO_XHIGH,
   'muse-spark-1.3': EFFORT_MINIMAL_TO_MAX,
-  'muse-spark-1.3-contributor': EFFORT_MINIMAL_TO_XHIGH,
   'muse-spark-open': EFFORT_LOW_TO_XHIGH,
   'muse-wonder-1.0': EFFORT_MINIMAL_TO_XHIGH,
   'nemotron-3.5-super-vl': EFFORT_NONE_MINIMAL_TO_MAX,

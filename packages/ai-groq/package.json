@@ -65,7 +65,7 @@
   ],
   "devDependencies": {
     "@vitest/coverage-v8": "5.1.2",
-    "vite": "^8.4.2"
+    "vite": "^8.4.6"
   },
   "peerDependencies": {
     "@tanstack/ai": "workspace:^"

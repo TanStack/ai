@@ -7,8 +7,10 @@ import {
 import {
   resolveReasoning,
   tanstackMetadata,
+  toRunErrorDetails,
   toRunErrorPayload,
   toRunErrorRawEvent,
+  transformMessagesForReplay,
 } from '@tanstack/ai/adapter-internals'
 import { BaseTextAdapter } from '@tanstack/ai/adapters'
 import { buildOllamaUsage } from '../usage'
@@ -46,6 +48,18 @@ import type {
 export type OllamaTextModel =
   | (typeof OLLAMA_TEXT_MODELS)[number]
   | (string & {})
+
+/**
+ * The HTTP `status` of a failed request. The `ollama` SDK keeps it in
+ * `status_code`, which `toRunErrorDetails` does not read.
+ */
+function ollamaRunErrorDetails(
+  error: unknown,
+): ReturnType<typeof toRunErrorDetails> {
+  return error instanceof Error && 'status_code' in error
+    ? toRunErrorDetails({ status: error.status_code })
+    : {}
+}
 
 /**
  * Resolve model options for a specific model.
@@ -96,6 +110,44 @@ function ollamaThink(
   return {}
 }
 
+/**
+ * Decodes an image source to bytes. ollama-js reads any image string that
+ * names an existing local file from disk, so strings never reach it.
+ */
+function ollamaImageBytes(base64: string): Uint8Array {
+  let binary: string
+  try {
+    binary = atob(base64)
+  } catch {
+    throw new Error('ollama image source is not valid base64.')
+  }
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0))
+}
+
+/**
+ * The bytes Ollama's `images` field takes, for a `url` image source. Ollama
+ * does not fetch URLs, so only a base64 `data:` URL can be sent.
+ */
+function ollamaImageFromUrl(url: string): Uint8Array {
+  // A URL fragment is not part of the data, so drop it before decoding.
+  const hash = url.indexOf('#')
+  const withoutFragment = hash === -1 ? url : url.slice(0, hash)
+  const payload = /^data:[^,]*;base64,(.*)$/is.exec(withoutFragment)?.[1]
+  if (payload === undefined) {
+    throw new Error(
+      'ollama does not fetch image URLs; pass a data source with the base64 ' +
+        'bytes, or a base64 data: URL.',
+    )
+  }
+  let base64: string
+  try {
+    base64 = decodeURIComponent(payload)
+  } catch {
+    throw new Error('ollama image data: URL has malformed percent-encoding.')
+  }
+  return ollamaImageBytes(base64)
+}
+
 /** Configuration for the Ollama text adapter. */
 export interface OllamaTextConfig<
   TModel extends string = string,
@@ -127,6 +179,24 @@ type OllamaMessageMetadataByModality = {
   audio: unknown
   video: unknown
   document: unknown
+}
+
+/** What the `ollama` stream throws when the body ends before `done: true`. */
+const MISSING_DONE_MESSAGE =
+  'Did not receive done or success response in stream.'
+
+/**
+ * Reads `stream` to its end. A body cut before `done: true` also just ends it;
+ * other errors are rethrown.
+ */
+async function* untilDone<T>(stream: AsyncIterable<T>): AsyncIterable<T> {
+  try {
+    yield* stream
+  } catch (error: unknown) {
+    if (!(error instanceof Error && error.message === MISSING_DONE_MESSAGE)) {
+      throw error
+    }
+  }
 }
 
 /**
@@ -261,6 +331,9 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         'An unknown error occurred during the chat stream.',
       )
       const rawEvent = toRunErrorRawEvent(error)
+      const details = ollamaRunErrorDetails(error)
+      // The same `code` as a failed structured output call: the HTTP status.
+      const code = errorPayload.code ?? details.status?.toString()
       logger.errors('ollama.chatStream fatal', {
         error,
         source: 'ollama.chatStream',
@@ -268,14 +341,19 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
       yield {
         type: EventType.RUN_ERROR,
         metadata: { tanstack: { source } },
+        // Only the caller's id: chat() publishes its own start, not this
+        // call's generated one.
+        ...(options.runId !== undefined && { runId: options.runId }),
+        threadId: options.threadId,
         model: options.model,
         timestamp: Date.now(),
         message: errorPayload.message,
-        code: errorPayload.code,
+        code,
         ...(rawEvent !== undefined && { rawEvent }),
+        ...details,
         error: {
           message: errorPayload.message,
-          code: errorPayload.code,
+          code,
         },
       }
     }
@@ -344,6 +422,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         new Error(
           `Structured output generation failed: ${err.message || 'Unknown error occurred'}`,
         ),
+        ollamaRunErrorDetails(error),
         usage && { usage },
       )
     }
@@ -365,8 +444,11 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
     let hasClosedReasoning = false
     let hasEmittedRunStarted = false
     let hasEmittedTextMessageStart = false
+    let hasSeenDone = false
+    let lastModel = options.model
 
-    for await (const chunk of stream) {
+    for await (const chunk of untilDone(stream)) {
+      lastModel = chunk.model || lastModel
       logger.provider(`provider=ollama`, { chunk })
       // Emit RUN_STARTED on first chunk
       if (!hasEmittedRunStarted) {
@@ -440,63 +522,6 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         })
 
         return events
-      }
-
-      if (chunk.done) {
-        if (chunk.message.tool_calls && chunk.message.tool_calls.length > 0) {
-          for (const toolCall of chunk.message.tool_calls) {
-            const events = handleToolCall(toolCall)
-            for (const event of events) {
-              yield event
-            }
-          }
-        }
-
-        // Close reasoning events if still open
-        if (reasoningMessageId && !hasClosedReasoning) {
-          hasClosedReasoning = true
-          yield {
-            type: EventType.REASONING_MESSAGE_END,
-            messageId: reasoningMessageId,
-            model: chunk.model,
-            timestamp: Date.now(),
-          }
-          yield {
-            type: EventType.REASONING_END,
-            messageId: reasoningMessageId,
-            model: chunk.model,
-            timestamp: Date.now(),
-          }
-        }
-
-        // Emit TEXT_MESSAGE_END if we had text content
-        if (hasEmittedTextMessageStart) {
-          yield {
-            type: EventType.TEXT_MESSAGE_END,
-            messageId,
-            model: chunk.model,
-            timestamp: Date.now(),
-          }
-        }
-
-        const finishUsage = buildOllamaUsage(chunk)
-        yield {
-          type: EventType.RUN_FINISHED,
-          runId,
-          threadId,
-          model: chunk.model,
-          timestamp: Date.now(),
-          finishReason:
-            chunk.done_reason === 'length'
-              ? 'length'
-              : toolCallsEmitted.size > 0
-                ? 'tool_calls'
-                : 'stop',
-          // usage is optional under exactOptionalPropertyTypes; omit the key
-          // entirely when Ollama reported no token counts.
-          ...(finishUsage && { usage: finishUsage }),
-        }
-        continue
       }
 
       if (chunk.message.content) {
@@ -579,6 +604,91 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
           timestamp: Date.now(),
         }
       }
+
+      // Ollama sends the text its parsers still buffer (held back while it looked
+      // like a tool call or think tag) on the final `done` chunk, so that chunk
+      // is handled like any other before the run is closed
+      if (chunk.done) {
+        hasSeenDone = true
+        // Close reasoning events if still open
+        if (reasoningMessageId && !hasClosedReasoning) {
+          hasClosedReasoning = true
+          yield {
+            type: EventType.REASONING_MESSAGE_END,
+            messageId: reasoningMessageId,
+            model: chunk.model,
+            timestamp: Date.now(),
+          }
+          yield {
+            type: EventType.REASONING_END,
+            messageId: reasoningMessageId,
+            model: chunk.model,
+            timestamp: Date.now(),
+          }
+        }
+
+        // Emit TEXT_MESSAGE_END if we had text content
+        if (hasEmittedTextMessageStart) {
+          yield {
+            type: EventType.TEXT_MESSAGE_END,
+            messageId,
+            model: chunk.model,
+            timestamp: Date.now(),
+          }
+        }
+
+        const finishUsage = buildOllamaUsage(chunk)
+        yield {
+          type: EventType.RUN_FINISHED,
+          runId,
+          threadId,
+          model: chunk.model,
+          timestamp: Date.now(),
+          finishReason:
+            chunk.done_reason === 'length'
+              ? 'length'
+              : toolCallsEmitted.size > 0
+                ? 'tool_calls'
+                : 'stop',
+          // usage is optional under exactOptionalPropertyTypes; omit the key
+          // entirely when Ollama reported no token counts.
+          ...(finishUsage && { usage: finishUsage }),
+        }
+      }
+    }
+
+    // Cut off before `done: true`: close open reasoning and text;
+    // chatStream then reports RUN_ERROR.
+    if (!hasSeenDone && !options.request?.signal?.aborted) {
+      if (reasoningMessageId && !hasClosedReasoning) {
+        hasClosedReasoning = true
+        yield {
+          type: EventType.REASONING_MESSAGE_END,
+          messageId: reasoningMessageId,
+          model: lastModel,
+          timestamp: Date.now(),
+        }
+        yield {
+          type: EventType.REASONING_END,
+          messageId: reasoningMessageId,
+          model: lastModel,
+          timestamp: Date.now(),
+        }
+      }
+      if (hasEmittedTextMessageStart) {
+        yield {
+          type: EventType.TEXT_MESSAGE_END,
+          messageId,
+          model: lastModel,
+          timestamp: Date.now(),
+        }
+      }
+      throw Object.assign(
+        new Error('Ollama stream ended before a done chunk'),
+        {
+          code: 'incomplete-stream',
+        },
+      )
     }
   }
 
@@ -591,7 +701,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
   private formatMessages(messages: TextOptions['messages']): Array<Message> {
     return messages.map((msg) => {
       let textContent = ''
-      const images: Array<string> = []
+      const images: Array<Uint8Array> = []
 
       if (Array.isArray(msg.content)) {
         for (const part of msg.content) {
@@ -601,7 +711,11 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
             if (isFileSource(part.source)) {
               throw unsupportedFileSourceError(this.name)
             }
-            images.push(part.source.value)
+            images.push(
+              part.source.type === 'url'
+                ? ollamaImageFromUrl(part.source.value)
+                : ollamaImageBytes(part.source.value),
+            )
           }
         }
       } else {
@@ -609,13 +723,19 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
       }
 
       const hasToolCallId = msg.role === 'tool' && msg.toolCallId
+      // Redacted thinking has no text, so it adds nothing here.
+      const thinking = msg.thinking?.map((block) => block.content).join('')
       return {
         role: hasToolCallId ? 'tool' : msg.role,
-        content: hasToolCallId
-          ? typeof msg.content === 'string'
-            ? msg.content
-            : JSON.stringify(msg.content)
-          : textContent,
+        // The images of a tool result go in `images`, so its content is only
+        // the text parts.
+        content:
+          hasToolCallId &&
+          typeof msg.content !== 'string' &&
+          images.length === 0
+            ? JSON.stringify(msg.content)
+            : textContent,
+        ...(thinking ? { thinking } : {}),
         ...(images.length > 0 ? { images } : {}),
         ...(msg.role === 'assistant' &&
         msg.toolCalls &&
@@ -660,7 +780,13 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
     const model = options.model
     const modelOptions = options.modelOptions
 
-    const formattedMessages = this.formatMessages(options.messages)
+    // Thinking from another model goes out as text.
+    const replay = transformMessagesForReplay(options.messages, {
+      provider: 'ollama',
+      api: this.api,
+      model,
+    })
+    const formattedMessages = this.formatMessages(replay.messages)
 
     const prompts = normalizeSystemPrompts(options.systemPrompts)
     if (prompts.length > 0) {
