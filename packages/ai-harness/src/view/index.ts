@@ -10,7 +10,6 @@ import { createStore } from '@tanstack/store'
 import { mediaPart } from '../media-ref'
 import { HARNESS_EVENTS } from '../types'
 import { isRecord } from '../utils'
-import { validToolOutput } from '../waits'
 import {
   activitiesOf,
   agentPartsFrom,
@@ -565,6 +564,7 @@ export function createSessionView(source: SessionViewSource) {
   let resolving = false
   let continuation: Promise<Receipt> | undefined
   // A failed resolve reopens the controls. Stop still needs the results.
+  let completedRunId: string | undefined
   const completed = new Map<string, ClientToolResult>()
   let disposed = false
 
@@ -786,11 +786,14 @@ export function createSessionView(source: SessionViewSource) {
       clientTools.some((tool) => tool.id === id)
     ) {
       const { payload, metadata } = entry
+      completedRunId = waitingRunId
       completed.set(
         id,
         metadata && isRecord(payload) && typeof payload.error === 'string'
           ? { interruptId: id, error: payload.error }
-          : { interruptId: id, output: payload },
+          : payload === undefined
+            ? { interruptId: id }
+            : { interruptId: id, output: payload },
       )
     }
     const waiting = [...approvals, ...clientTools, ...interrupts].filter(
@@ -813,19 +816,7 @@ export function createSessionView(source: SessionViewSource) {
       (options?.operationId && options.operationId !== waitingRunId)
     )
       return options
-    // A bad browser output must not block Stop or discard other results.
-    const results = [...completed.values()].map((result) => {
-      const schema = get().waits.find(
-        (wait) => wait.waitId === result.interruptId,
-      )?.schema
-      return result.error === undefined &&
-        !validToolOutput(schema, result.output)
-        ? {
-            interruptId: result.interruptId,
-            error: 'Invalid client tool output',
-          }
-        : result
-    })
+    const results = [...completed.values()]
     return {
       ...(results.length > 0 ? { results } : {}),
       ...options,
@@ -969,7 +960,6 @@ export function createSessionView(source: SessionViewSource) {
     const runId = snapshot.pendingWaits.find((wait) => wait.turn)?.runId
     if (waitingRunId !== runId) {
       continuation = undefined
-      completed.clear()
       decisions.clear()
       waitingRunId = runId
     }
@@ -984,8 +974,12 @@ export function createSessionView(source: SessionViewSource) {
     for (const id of decisions.keys()) {
       if (!openTurnIds.has(id)) decisions.delete(id)
     }
-    for (const id of completed.keys()) {
-      if (!openTurnIds.has(id)) completed.delete(id)
+    // A resume hides the waits while it validates the answers.
+    if (runId || snapshot.status !== 'running') {
+      for (const id of completed.keys()) {
+        if (completedRunId !== runId || !openTurnIds.has(id))
+          completed.delete(id)
+      }
     }
     commit(next)
     for (const approval of next.approvals)
@@ -1151,15 +1145,20 @@ export function createSessionView(source: SessionViewSource) {
         value.kind === 'chat'
       )
         chatTurns.add(operationId)
-      const isTurnEnd =
-        event.name === HARNESS_EVENTS.operationFinished &&
-        chatTurns.delete(operationId)
-      // The resolve of an interrupt runs as a new chat turn.
       if (
-        (isTurnEnd && value.status !== 'interrupted') ||
-        (event.name === HARNESS_EVENTS.inputApplied && value.endedTurn === true)
-      )
+        event.name === HARNESS_EVENTS.inputApplied &&
+        value.endedTurn === true
+      ) {
+        // Stop may arrive before the operation finishes.
+        chatTurns.delete(operationId)
         emit('turnEnd', { operationId })
+      } else if (
+        event.name === HARNESS_EVENTS.operationFinished &&
+        chatTurns.delete(operationId) &&
+        value.status !== 'interrupted'
+      ) {
+        emit('turnEnd', { operationId })
+      }
       const isDescriptionChange =
         event.name === HARNESS_EVENTS.configChanged ||
         event.name === HARNESS_EVENTS.settingsChanged ||

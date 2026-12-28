@@ -5,6 +5,7 @@ import { fakeText } from '@tanstack/ai/testing'
 import { memoryPersistence } from '@tanstack/ai-persistence'
 import {
   createHarnessHost,
+  HARNESS_EVENTS,
   defineHarness,
   definePlugin,
   membersOnly,
@@ -29,6 +30,7 @@ function setup(
   names: Array<string>,
   sequential = false,
   onServer?: () => Promise<void>,
+  onValidate?: () => Promise<void>,
 ) {
   const effects: Array<string> = []
   const adapter = fakeText()
@@ -38,11 +40,17 @@ function setup(
     adapter,
     toolExecution: sequential ? 'sequential' : 'parallel',
     tools: names.map((name) => {
-      if (name === 'typed')
+      if (name === 'typed' || name === 'optional')
         return toolDefinition({
           name,
           description: name,
-          outputSchema: z.string(),
+          outputSchema:
+            name === 'optional'
+              ? z.string().optional()
+              : z.string().refine(async (value) => {
+                  await onValidate?.()
+                  return value === 'ok'
+                }),
         }).client()
       const tool = toolDefinition({
         name,
@@ -95,6 +103,15 @@ it('keeps finished browser results and closes the whole batch in one write', asy
       'harness.input.applied',
     ]),
   )
+  expect(
+    stop?.filter((r) => r.type === 'harness.event').map((r) => r.event),
+  ).toMatchObject([
+    ...names.map((toolCallId) => ({
+      type: EventType.TOOL_CALL_RESULT,
+      toolCallId,
+    })),
+    { name: HARNESS_EVENTS.inputApplied, value: { endedTurn: true } },
+  ])
   await vi.waitFor(() => expect(view.store.get().status).toBe('idle'))
   await vi.waitFor(() =>
     expect(ended).toHaveBeenCalledWith({ operationId: turn.id }),
@@ -164,10 +181,13 @@ it('sends staged results while a turn with visible waits still reports running',
   const view = createSessionView(session)
   await view.ready
   expect(view.store.get().status).toBe('running')
+  const ended = vi.fn()
+  view.on('turnEnd', ended)
   view.store.get().clientTools[0]!.resolve('done')
   await view.cancel()
   finish.open()
   await Promise.allSettled([turn])
+  await vi.waitFor(() => expect(ended).toHaveBeenCalledOnce())
   const messages = await session.transcript()
   expect(
     messages.filter((m) => m.role === 'assistant').map((m) => m.content),
@@ -179,26 +199,35 @@ it('sends staged results while a turn with visible waits still reports running',
   await host.close()
 })
 
-it('closes waits that appear while a running turn is being cancelled', async () => {
-  const { open, persistence } = setup(['publish'])
-  const { host, session } = await open()
-  const log = persistence.stores.log
-  const append = log.append.bind(log)
-  const turn = session.send('Go')
-  let stop: ReturnType<typeof session.cancel> | undefined
-  vi.spyOn(log, 'append').mockImplementation(async (write) => {
-    if (write.records.some((record) => record.type === 'harness.interrupt')) {
-      stop ??= session.cancel({ operationId: turn.id })
-    }
-    await new Promise<void>((resolve) => setImmediate(resolve))
-    return append(write)
-  })
-  await Promise.allSettled([turn])
-  expect(await stop).toMatchObject({ status: 'accepted' })
-  await session.whenIdle()
-  expect(session.snapshot().pendingWaits).toEqual([])
-  await host.close()
-})
+it.each(['harness.interrupt', 'harness.interrupted'])(
+  'ends the turn once when Stop arrives during %s',
+  async (point) => {
+    const { open, persistence } = setup(['publish'])
+    const { host, session } = await open()
+    const log = persistence.stores.log
+    const append = log.append.bind(log)
+    const view = createSessionView(session)
+    await view.ready
+    const ended = vi.fn()
+    view.on('turnEnd', ended)
+    const turn = session.send('Go')
+    let stop: ReturnType<typeof session.cancel> | undefined
+    vi.spyOn(log, 'append').mockImplementation(async (write) => {
+      if (write.records.some((record) => record.type === point)) {
+        stop ??= session.cancel({ operationId: turn.id })
+      }
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      return append(write)
+    })
+    await Promise.allSettled([turn])
+    expect(await stop).toMatchObject({ status: 'accepted' })
+    await session.whenIdle()
+    expect(session.snapshot().pendingWaits).toEqual([])
+    await vi.waitFor(() => expect(ended).toHaveBeenCalledOnce())
+    view.dispose()
+    await host.close()
+  },
+)
 
 it('releases the next prompt in the queue without resuming the stopped turn', async () => {
   const { open, effects } = setup(['publish'])
@@ -402,12 +431,20 @@ it.each(['harness.input.applied', 'server', 'harness.interrupted'] as const)(
     const resume = gate()
     const started = gate()
     const finish = gate()
+    const validating = gate()
+    const checked = gate()
+    const names = [point === 'server' ? 'publish' : 'gated', 'tab']
+    if (point === 'harness.input.applied') names.push('typed')
     const { open, persistence, adapter, harness } = setup(
-      [point === 'server' ? 'publish' : 'gated', 'tab'],
+      names,
       false,
       async () => {
         started.open()
         await finish.opened
+      },
+      async () => {
+        validating.open()
+        await checked.opened
       },
     )
     const owner = createHarnessHost({
@@ -456,8 +493,23 @@ it.each(['harness.input.applied', 'server', 'harness.interrupted'] as const)(
       await ownershipExpired()
       const recovery = next.recoverPendingWork()
       await recovering.opened
-      const stopped = await next.cancel({ operationId: waits[0]!.runId })
-      expect(stopped.status).toBe('accepted')
+      const tab = waits.find(
+        (wait) => wait.interrupt?.metadata?.toolName === 'tab',
+      )!
+      const stopping = next.cancel({
+        operationId: waits[0]!.runId,
+        results:
+          point === 'harness.input.applied'
+            ? [{ interruptId: tab.waitId, output: 'new' }]
+            : [],
+      })
+      if (point === 'harness.input.applied') {
+        await validating.opened
+        resume.open()
+        await vi.waitFor(() => expect(next.snapshot().queuedTurns).toBe(1))
+        checked.open()
+      }
+      expect((await stopping).status).toBe('accepted')
       resume.open()
       await recovery
       await next.whenIdle()
@@ -468,9 +520,15 @@ it.each(['harness.input.applied', 'server', 'harness.interrupted'] as const)(
       // Only the server action started on the old host has an unknown outcome.
       const transcript = await next.transcript()
       expect(transcript.find((m) => m.toolCallId === 'tab')).toMatchObject({
-        content: 'saved',
+        content: point === 'harness.input.applied' ? 'new' : 'saved',
       })
-      expect(transcript.filter((m) => m.role === 'tool')).toHaveLength(2)
+      expect(transcript.filter((m) => m.role === 'tool')).toHaveLength(
+        names.length,
+      )
+      if (names.includes('typed'))
+        expect(transcript.find((m) => m.toolCallId === 'typed')?.error).toBe(
+          'Invalid client tool output',
+        )
       expect(
         transcript.find(
           (m) => m.toolCallId === (point === 'server' ? 'publish' : 'gated'),
@@ -480,6 +538,7 @@ it.each(['harness.input.applied', 'server', 'harness.interrupted'] as const)(
     } finally {
       finish.open()
       resume.open()
+      checked.open()
       await owner.close()
       await other.close()
     }
@@ -738,26 +797,84 @@ it('keeps the browser result when cancelling an approval reopens the wait', asyn
   await host.close()
 })
 
-it('stops with the valid results when another browser output is invalid', async () => {
-  const { open } = setup(['typed', 'tab', 'publish'])
+it('uses the latest browser answer when two cancelled resumes reopen a wait', async () => {
+  const { open } = setup(['tab', 'publish'])
   const { host, session } = await open()
-  await session.send('Go')
-  const view = createSessionView(session)
-  await view.ready
-  for (const tool of view.store.get().clientTools)
-    tool.resolve(tool.tool === 'typed' ? 42 : 'valid')
-  await view.cancel()
-  expect(session.snapshot().pendingWaits).toEqual([])
-  const messages = await session.transcript()
-  expect(messages).toContainEqual(
-    expect.objectContaining({ toolCallId: 'tab', content: 'valid' }),
+  const turn = session.send('Go')
+  await turn
+  for (const title of ['old', 'new']) {
+    const { operationId } = await session.resolve({
+      resume: session.snapshot().pendingWaits.map(({ waitId, kind }) => ({
+        interruptId: waitId,
+        status: 'resolved',
+        payload: kind === 'approval' ? true : title,
+      })),
+    })
+    await session.cancel({ operationId })
+    await session.whenIdle()
+  }
+  await session.cancel({ operationId: turn.id })
+  expect(await session.transcript()).toContainEqual(
+    expect.objectContaining({ toolCallId: 'tab', content: 'new' }),
   )
-  expect(messages).toContainEqual(
-    expect.objectContaining({
-      toolCallId: 'typed',
-      error: 'Invalid client tool output',
-    }),
-  )
-  view.dispose()
+  await host.close()
+})
+
+it.each([false, true])(
+  'keeps valid browser results on Stop (after failed resume: %s)',
+  async (resume) => {
+    const { open } = setup(['typed', 'tab', 'publish'])
+    const { host, session } = await open()
+    await session.send('Go')
+    const view = createSessionView(session)
+    await view.ready
+    const { clientTools, approvals } = view.store.get()
+    for (const tool of clientTools)
+      tool.resolve(tool.tool === 'typed' ? 'wrong' : 'valid')
+    if (resume) {
+      let running = false
+      const off = view.store.subscribe(() => {
+        if (view.store.get().status === 'running') running = true
+      })
+      approvals[0]!.approve()
+      await vi.waitFor(() => {
+        expect(running).toBe(true)
+        expect(view.store.get().clientTools).toHaveLength(2)
+      })
+      off.unsubscribe()
+    }
+    await view.cancel()
+    expect(session.snapshot().pendingWaits).toEqual([])
+    const messages = await session.transcript()
+    expect(messages).toContainEqual(
+      expect.objectContaining({ toolCallId: 'tab', content: 'valid' }),
+    )
+    expect(messages).toContainEqual(
+      expect.objectContaining({
+        toolCallId: 'typed',
+        error: 'Invalid client tool output',
+      }),
+    )
+    view.dispose()
+    await host.close()
+  },
+)
+
+it('checks omitted outputs against the original tool schemas on Stop', async () => {
+  const { open } = setup(['optional', 'typed'])
+  const { host, session } = await open()
+  const turn = session.send('Go')
+  await turn
+  await session.cancel({
+    operationId: turn.id,
+    results: session
+      .snapshot()
+      .pendingWaits.map((wait) => ({ interruptId: wait.waitId })),
+  })
+  const results = (await session.transcript()).filter((m) => m.role === 'tool')
+  expect(results.map((m) => [m.toolCallId, m.content, m.error])).toEqual([
+    ['optional', 'null', undefined],
+    ['typed', expect.any(String), 'Invalid client tool output'],
+  ])
   await host.close()
 })

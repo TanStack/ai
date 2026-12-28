@@ -82,7 +82,9 @@ interface AcceptOptions {
    * `harness.input.rejected` in that same append and returns
    * `{ rejected: reason }`. Turn records are left out.
    */
-  rejectIf?: (input: HarnessInput) => string | undefined
+  rejectIf?: (
+    input: HarnessInput,
+  ) => string | undefined | Promise<string | undefined>
 }
 
 /** The offer that the next `accept` applies. See `applyOffer`. */
@@ -794,7 +796,8 @@ export abstract class SessionInputs<
       ) {
         throw new LogOwnedElsewhereError(this.storeLogId)
       }
-      reason = options.rejectIf?.(input)
+      const decision = options.rejectIf?.(input)
+      reason = decision instanceof Promise ? await decision : decision
       const records =
         reason !== undefined
           ? [{ type: 'harness.input.rejected' as const, inputId, reason }]

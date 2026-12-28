@@ -127,7 +127,7 @@ Both are inputs. An answer that reaches another instance waits in the log until 
 
 Call `view.cancel()` to end the whole answer. To skip one tool and let the model answer, decline its approval.
 
-The view automatically sends any [client tool results](./custom-ui#run-a-tool-in-the-browser) it already has. If a result fails the tool's output schema, the view reports an error for that tool and keeps the other results.
+The view automatically sends any [client tool results](./custom-ui#run-a-tool-in-the-browser) it already has. If a result fails the tool's output schema, the session records an error for that tool and keeps the other results.
 
 For a wait with `turn: true`, call `session.cancel({ operationId: wait.runId })` on the server or `client.cancel({ operationId: wait.runId })` in the browser. Without an id, `cancel()` only stops a running turn.
 
@@ -136,6 +136,8 @@ Once the session accepts the stop, it keeps the text and finished results. It ca
 You can stop a waiting turn this way when all its waits are approvals or client tools on the main turn. The session refuses other waits, including a child agent's wait or a handoff, with `unsupported_wait`.
 
 If the session accepts an approval first, `resolve` starts a new operation. While the view still shows the old wait, `view.cancel()` can stop the new operation if that view sent the approval. Cancelling that operation before the tool runs can leave the approval open. To end the answer, use the `runId` of the remaining wait.
+
+Upgrade every host and worker that shares the session log before you call `cancel` on a waiting turn. An older worker can take a queued request without closing the waits or saving the results. Before you roll back, stop sending these requests and drain any queued or scheduled ones.
 
 ### Keep a browser result with `client.cancel()`
 
