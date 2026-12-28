@@ -5,7 +5,7 @@
  * descriptions — so the default is lenient. We hand-roll a tiny parser rather
  * than pull in a YAML dependency: SKILL.md frontmatter is a flat key/value
  * block (plus block scalars for `description` and simple lists for
- * `allowedTools`), and taking `value = rest-of-line-after-first-colon` handles
+ * `allowed-tools`), and taking `value = rest-of-line-after-first-colon` handles
  * the unquoted-colon case in a single pass — no quote-and-retry needed.
  *
  * | Condition            | Behavior                        |
@@ -206,6 +206,19 @@ function asStringMap(value: unknown): Record<string, string> | undefined {
 }
 
 /**
+ * Read `allowed-tools`: a list, or text with spaces or commas between the tools.
+ * A tool can have spaces in its parentheses, for example `Bash(git add:*)`.
+ */
+function asToolList(value: unknown): Array<string> | undefined {
+  const tools =
+    typeof value === 'string' && value !== ''
+      ? value.split(/[\s,]+(?![^(]*\))/)
+      : value
+  if (!Array.isArray(tools)) return undefined
+  return tools.filter((t): t is string => typeof t === 'string' && t !== '')
+}
+
+/**
  * Parse a `SKILL.md`. Throws {@link SkillParseError} for cases the spec says to
  * skip (no frontmatter, missing description). Non-fatal issues are returned as
  * `warnings`; `strict` turns them into throws.
@@ -254,6 +267,7 @@ export function parseSkill(
     throw new SkillParseError(warnings.map((w) => w.message).join('; '))
   }
 
+  const allowedTools = asToolList(block['allowed-tools'] ?? block.allowedTools)
   const metadata: SkillMetadata = {
     name: effectiveName,
     description,
@@ -261,11 +275,7 @@ export function parseSkill(
     ...(typeof block.compatibility === 'string' && {
       compatibility: block.compatibility,
     }),
-    ...(Array.isArray(block.allowedTools) && {
-      allowedTools: block.allowedTools.filter(
-        (t): t is string => typeof t === 'string',
-      ),
-    }),
+    ...(allowedTools && { allowedTools }),
     ...((): { metadata?: Record<string, string> } => {
       const m = asStringMap(block.metadata)
       return m ? { metadata: m } : {}

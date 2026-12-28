@@ -70,6 +70,19 @@ test.describe('portable skills — withSkills wire format', () => {
     )
   })
 
+  test('filter: allowed-tools from SKILL.md reaches the predicate', async ({
+    request,
+  }) => {
+    const { ok, error, capturedRequest } = await post(
+      request,
+      '?provider=anthropic&mode=filter',
+    )
+    if (!ok) throw new Error(`Route failed: ${error}`)
+    const system = JSON.stringify(capturedRequest?.body?.system)
+    expect(system).toContain('report-helper')
+    expect(system).not.toContain('commit-helper')
+  })
+
   test('refuses to combine portable withSkills with hosted native skills', async ({
     request,
   }) => {

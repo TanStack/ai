@@ -5,6 +5,7 @@ import { codeExecutionTool } from '@tanstack/ai-anthropic/tools'
 import { createOpenaiChat } from '@tanstack/ai-openai'
 import {
   createResourceTool,
+  filter,
   inlineSkill,
   withSkills,
 } from '@tanstack/ai-skills'
@@ -24,7 +25,8 @@ const DUMMY_KEY = 'sk-e2e-test-dummy-key'
  * `?provider=anthropic|openai` selects the family. `?mode=coexist` instead
  * combines `withSkills` with a hosted-skills `code_execution` tool to prove the
  * portable/native co-existence refusal fires. `?mode=directory` reads the skills
- * from the `skills/` folder with `skillDirectory`.
+ * from the `skills/` folder with `skillDirectory`. `?mode=filter` also hides the
+ * skills whose `allowed-tools` has a `Bash` rule.
  */
 
 const skillSource = inlineSkill({
@@ -139,7 +141,17 @@ export const Route = createFileRoute('/api/portable-skills-wire')({
         const mode = url.searchParams.get('mode') ?? 'portable'
         const isOpenai = provider === 'openai'
         const source =
-          mode === 'directory' ? skillDirectory('./skills') : skillSource
+          mode === 'directory'
+            ? skillDirectory('./skills')
+            : mode === 'filter'
+              ? filter(
+                  skillDirectory('./skills'),
+                  (skill) =>
+                    !skill.allowedTools?.some((tool) =>
+                      tool.startsWith('Bash('),
+                    ),
+                )
+              : skillSource
 
         let capturedRequest: {
           headers: Record<string, string>

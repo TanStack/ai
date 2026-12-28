@@ -91,6 +91,28 @@ describe('parseSkill', () => {
     expect(r.metadata.metadata).toEqual({ team: 'core' })
   })
 
+  it.each([
+    ['spaces', 'allowed-tools: Bash(git add:*) Bash(jq:*) Read'],
+    ['commas', 'allowed-tools: Bash(git add:*), Bash(jq:*), Read'],
+    ['an inline list', 'allowed-tools: [Bash(git add:*), Bash(jq:*), Read]'],
+    [
+      'a block list',
+      'allowed-tools:\n  - Bash(git add:*)\n  - Bash(jq:*)\n  - Read',
+    ],
+  ])('reads allowed-tools from the spec, with %s', (_, allowedTools) => {
+    const r = parseSkill(md(`name: a\ndescription: d\n${allowedTools}`))
+    expect(r.metadata.allowedTools).toEqual([
+      'Bash(git add:*)',
+      'Bash(jq:*)',
+      'Read',
+    ])
+  })
+
+  it('leaves out an allowed-tools field with no value', () => {
+    const r = parseSkill(md('name: a\ndescription: d\nallowed-tools:'))
+    expect(r.metadata).not.toHaveProperty('allowedTools')
+  })
+
   it('warns (but loads) on name/dir mismatch and >64 char names', () => {
     const r = parseSkill(md('name: alpha\ndescription: d'), { dirName: 'beta' })
     expect(r.metadata.name).toBe('alpha')
