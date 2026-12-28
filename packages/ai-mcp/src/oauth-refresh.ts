@@ -1,4 +1,23 @@
+import { OAuthErrorCode } from '@modelcontextprotocol/client'
 import { isRecord } from './events/value'
+
+// The SDK only calls saveTokens after validating the response. Never
+// keep a response in the shared cache if that callback cannot run.
+function canSaveTokens(body: unknown) {
+  return (
+    isRecord(body) &&
+    typeof body.access_token === 'string' &&
+    body.access_token.length > 0 &&
+    typeof body.token_type === 'string' &&
+    (body.expires_in === undefined ||
+      ((typeof body.expires_in === 'number' ||
+        typeof body.expires_in === 'string') &&
+        Number.isFinite(Number(body.expires_in)))) &&
+    ['refresh_token', 'id_token', 'scope'].every(
+      (key) => body[key] === undefined || typeof body[key] === 'string',
+    )
+  )
+}
 
 /**
  * One token refresh for parallel requests.
@@ -28,18 +47,15 @@ export function shareRefreshes(baseFetch: typeof fetch | undefined) {
           .clone()
           .json()
           .catch(() => undefined)
-        if (
-          response.ok &&
-          isRecord(body) &&
-          typeof body.access_token === 'string' &&
-          body.access_token.length > 0
-        ) {
+        if (response.ok && canSaveTokens(body)) {
           failed.delete(token)
           accepted.add(token)
         } else {
           if (
             isRecord(body) &&
-            (body.error === 'invalid_grant' || body.error === 'invalid_client')
+            (body.error === OAuthErrorCode.InvalidGrant ||
+              body.error === OAuthErrorCode.InvalidClient ||
+              body.error === OAuthErrorCode.UnauthorizedClient)
           )
             failed.add(token)
           running.delete(token)

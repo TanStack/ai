@@ -46,15 +46,44 @@ const isTokenRequest = (input: RequestInfo | URL) =>
   new URL(input instanceof Request ? input.url : input).pathname === '/token'
 
 describe('OAuth refresh of the redirect helper', () => {
-  it('retries a malformed success instead of sharing it indefinitely', async () => {
-    let calls = 0
-    const shared = shareRefreshes(async () =>
-      Response.json({ access_token: ++calls === 1 ? 42 : 'valid' }),
-    )
-    const init = { body: new URLSearchParams({ refresh_token: 'same' }) }
-    await shared.fetch('https://example.test/token', init)
-    const next = await shared.fetch('https://example.test/token', init)
-    expect(await next.json()).toEqual({ access_token: 'valid' })
+  it.each([
+    { access_token: 42, token_type: 'Bearer' },
+    { access_token: 'not-enough' },
+    { access_token: 'invalid', token_type: 'Bearer', refresh_token: 42 },
+    { access_token: 'invalid', token_type: 'Bearer', expires_in: 'later' },
+  ])(
+    'retries a malformed success instead of sharing it indefinitely (%j)',
+    async (bad) => {
+      let calls = 0
+      const good = { access_token: 'valid', token_type: 'Bearer' }
+      const shared = shareRefreshes(async () =>
+        Response.json(++calls === 1 ? bad : good),
+      )
+      const init = { body: new URLSearchParams({ refresh_token: 'same' }) }
+      await shared.fetch('https://example.test/token', init)
+      const next = await shared.fetch('https://example.test/token', init)
+      expect(await next.json()).toEqual(good)
+    },
+  )
+
+  it('starts a new sign-in when the client is no longer authorized', async () => {
+    const { server, store } = await setup({
+      accessToken: 'stale',
+      refreshToken: 'revoked',
+    })
+    let requests = 0
+    const result = await createMCPClientWithOAuthRedirect({
+      url: server.url,
+      callbackUrl,
+      tokenStore: store,
+      fetch: async (input, init) => {
+        if (!isTokenRequest(input)) return fetch(input, init)
+        requests++
+        return Response.json({ error: 'unauthorized_client' }, { status: 400 })
+      },
+    })
+    expect(result.status).toBe('redirect')
+    expect(requests).toBe(1)
   })
 
   it('sends one refresh for parallel calls that all get a 401', async () => {
