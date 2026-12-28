@@ -14,21 +14,20 @@ export function clientForCall<TClient>(
 ) {
   if (!wrapFetch) return client
   const base = options.httpClient
-  const wrapped = wrapFetch((input, init) => {
-    const request = new Request(input, init)
-    return base ? base.request(request) : fetch(request)
-  })
+  const wrapped = wrapFetch((input, init) =>
+    base ? base.request(new Request(input, init), init) : fetch(input, init),
+  )
   return create({
     ...options,
     httpClient: {
       // The client sends a Request. Send a URL and an init, as a plain fetch
       // call does, so a wrapper that reads `init.headers` keeps them.
-      request: async (request) =>
+      request: async (request, init) =>
         wrapped(request.url, {
           method: request.method,
           headers: request.headers,
           body: request.body && (await request.arrayBuffer()),
-          signal: request.signal,
+          signal: init?.signal ?? request.signal,
         }),
     },
   })
