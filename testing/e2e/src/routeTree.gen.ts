@@ -209,6 +209,7 @@ import { Route as ApiMistralSystemPromptsWireRouteImport } from './routes/api.mi
 import { Route as ApiMistralTruncatedToolCallRouteImport } from './routes/api.mistral-truncated-tool-call'
 import { Route as ApiMoonshotUsageDetailsRouteImport } from './routes/api.moonshot-usage-details'
 import { Route as ApiMotionRouteImport } from './routes/api.motion'
+import { Route as ApiMultiClientToolRouteImport } from './routes/api.multi-client-tool'
 import { Route as ApiMultimodalToolResultWireRouteImport } from './routes/api.multimodal-tool-result-wire'
 import { Route as ApiNeonWireRouteImport } from './routes/api.neon-wire'
 import { Route as ApiNonStreamingRunErrorRouteImport } from './routes/api.non-streaming-run-error'
@@ -1362,6 +1363,11 @@ const ApiMotionRoute = ApiMotionRouteImport.update({
   path: '/api/motion',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMultiClientToolRoute = ApiMultiClientToolRouteImport.update({
+  id: '/api/multi-client-tool',
+  path: '/api/multi-client-tool',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMultimodalToolResultWireRoute =
   ApiMultimodalToolResultWireRouteImport.update({
     id: '/api/multimodal-tool-result-wire',
@@ -2114,6 +2120,7 @@ export interface FileRoutesByFullPath {
   '/api/mistral-truncated-tool-call': typeof ApiMistralTruncatedToolCallRoute
   '/api/moonshot-usage-details': typeof ApiMoonshotUsageDetailsRoute
   '/api/motion': typeof ApiMotionRoute
+  '/api/multi-client-tool': typeof ApiMultiClientToolRoute
   '/api/multimodal-tool-result-wire': typeof ApiMultimodalToolResultWireRoute
   '/api/neon-wire': typeof ApiNeonWireRoute
   '/api/non-streaming-run-error': typeof ApiNonStreamingRunErrorRoute
@@ -2417,6 +2424,7 @@ export interface FileRoutesByTo {
   '/api/mistral-truncated-tool-call': typeof ApiMistralTruncatedToolCallRoute
   '/api/moonshot-usage-details': typeof ApiMoonshotUsageDetailsRoute
   '/api/motion': typeof ApiMotionRoute
+  '/api/multi-client-tool': typeof ApiMultiClientToolRoute
   '/api/multimodal-tool-result-wire': typeof ApiMultimodalToolResultWireRoute
   '/api/neon-wire': typeof ApiNeonWireRoute
   '/api/non-streaming-run-error': typeof ApiNonStreamingRunErrorRoute
@@ -2721,6 +2729,7 @@ export interface FileRoutesById {
   '/api/mistral-truncated-tool-call': typeof ApiMistralTruncatedToolCallRoute
   '/api/moonshot-usage-details': typeof ApiMoonshotUsageDetailsRoute
   '/api/motion': typeof ApiMotionRoute
+  '/api/multi-client-tool': typeof ApiMultiClientToolRoute
   '/api/multimodal-tool-result-wire': typeof ApiMultimodalToolResultWireRoute
   '/api/neon-wire': typeof ApiNeonWireRoute
   '/api/non-streaming-run-error': typeof ApiNonStreamingRunErrorRoute
@@ -3026,6 +3035,7 @@ export interface FileRouteTypes {
     | '/api/mistral-truncated-tool-call'
     | '/api/moonshot-usage-details'
     | '/api/motion'
+    | '/api/multi-client-tool'
     | '/api/multimodal-tool-result-wire'
     | '/api/neon-wire'
     | '/api/non-streaming-run-error'
@@ -3329,6 +3339,7 @@ export interface FileRouteTypes {
     | '/api/mistral-truncated-tool-call'
     | '/api/moonshot-usage-details'
     | '/api/motion'
+    | '/api/multi-client-tool'
     | '/api/multimodal-tool-result-wire'
     | '/api/neon-wire'
     | '/api/non-streaming-run-error'
@@ -3632,6 +3643,7 @@ export interface FileRouteTypes {
     | '/api/mistral-truncated-tool-call'
     | '/api/moonshot-usage-details'
     | '/api/motion'
+    | '/api/multi-client-tool'
     | '/api/multimodal-tool-result-wire'
     | '/api/neon-wire'
     | '/api/non-streaming-run-error'
@@ -3936,6 +3948,7 @@ export interface RootRouteChildren {
   ApiMistralTruncatedToolCallRoute: typeof ApiMistralTruncatedToolCallRoute
   ApiMoonshotUsageDetailsRoute: typeof ApiMoonshotUsageDetailsRoute
   ApiMotionRoute: typeof ApiMotionRoute
+  ApiMultiClientToolRoute: typeof ApiMultiClientToolRoute
   ApiMultimodalToolResultWireRoute: typeof ApiMultimodalToolResultWireRoute
   ApiNeonWireRoute: typeof ApiNeonWireRoute
   ApiNonStreamingRunErrorRoute: typeof ApiNonStreamingRunErrorRoute
@@ -5437,6 +5450,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMotionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/multi-client-tool': {
+      id: '/api/multi-client-tool'
+      path: '/api/multi-client-tool'
+      fullPath: '/api/multi-client-tool'
+      preLoaderRoute: typeof ApiMultiClientToolRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/multimodal-tool-result-wire': {
       id: '/api/multimodal-tool-result-wire'
       path: '/api/multimodal-tool-result-wire'
@@ -6416,6 +6436,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMistralTruncatedToolCallRoute: ApiMistralTruncatedToolCallRoute,
   ApiMoonshotUsageDetailsRoute: ApiMoonshotUsageDetailsRoute,
   ApiMotionRoute: ApiMotionRoute,
+  ApiMultiClientToolRoute: ApiMultiClientToolRoute,
   ApiMultimodalToolResultWireRoute: ApiMultimodalToolResultWireRoute,
   ApiNeonWireRoute: ApiNeonWireRoute,
   ApiNonStreamingRunErrorRoute: ApiNonStreamingRunErrorRoute,
