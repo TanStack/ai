@@ -29,6 +29,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: true # sync job pushes regenerated clients
 
+      - name: Continue the sync branch if it exists
+        run: |
+          branch=refs/remotes/origin/automated/sync-provider-clients
+          if git show-ref --verify --quiet "$branch" && ! git merge-base --is-ancestor "$branch" HEAD; then
+            git switch --detach "$branch"
+          fi
+
       - name: Setup Tools
         uses: TanStack/config/.github/setup@e3cc8e6ec57318842dd54ffba909c99357530f67 # v1.0.0
 
@@ -50,7 +57,7 @@ jobs:
             echo "changed=true" >> $GITHUB_OUTPUT
           fi
 
-      - name: Commit and force-push
+      - name: Commit and push
         if: steps.changes.outputs.changed == 'true'
         run: |
           git config user.name "github-actions[bot]"
@@ -60,7 +67,8 @@ jobs:
           # GITHUB_TOKEN pushes do not start the PR Test / E2E workflows.
           # After this job, a maintainer must run those checks from the
           # Actions tab or push an empty commit to automated/sync-provider-clients.
-          git push --force origin HEAD:automated/sync-provider-clients
+          # Reject the push if a maintainer committed during generation.
+          git push origin HEAD:refs/heads/automated/sync-provider-clients
 
       - name: Create PR
         if: steps.changes.outputs.changed == 'true'

@@ -44,6 +44,28 @@ export async function writeTree(dir: string, files: Record<string, string>) {
   }
 }
 
+// A JSON-only run omits sse.ts. A types-only run emits no runtime at all.
+// The shared entry point still exports both clients for skipped providers.
+export function completeRuntime(
+  generated: Record<string, string>,
+  committed: Record<string, string>,
+) {
+  const runtime = { ...generated }
+  for (const file of [
+    'client.ts',
+    'core.ts',
+    'serializers.ts',
+    'standardSchema.ts',
+    'sse.ts',
+  ]) {
+    const content = generated[file] ?? committed[file]
+    if (content === undefined)
+      throw new Error(`Missing Kubb runtime file: ${file}`)
+    runtime[file] = content
+  }
+  return runtime
+}
+
 /** The files that differ between the expected and the committed tree. */
 export function diffFiles(
   expected: Record<string, string>,

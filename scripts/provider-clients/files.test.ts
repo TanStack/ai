@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  completeRuntime,
   diffFiles,
   docSkipReason,
   parseDoc,
@@ -10,6 +11,33 @@ import {
   withEndpointMap,
   writeTree,
 } from './files'
+
+describe('completeRuntime', () => {
+  const committed = {
+    'client.ts': 'client',
+    'core.ts': 'core',
+    'serializers.ts': 'serializers',
+    'standardSchema.ts': 'schema',
+    'sse.ts': 'stream',
+  }
+  it('preserves SSE on JSON-only runs and still detects drift', () => {
+    const { 'sse.ts': _, ...json } = committed
+    const next = completeRuntime(
+      { ...json, 'client.ts': 'new' },
+      { ...committed, 'obsolete.ts': 'old' },
+    )
+    expect(next).toEqual({ ...committed, 'client.ts': 'new' })
+    expect(diffFiles(next, committed)).toEqual([
+      { kind: 'changed', path: 'client.ts' },
+    ])
+  })
+  it('keeps the runtime when only type definitions were generated', () => {
+    expect(completeRuntime({}, committed)).toEqual(committed)
+  })
+  it('fails before writing if a required export cannot be recovered', () => {
+    expect(() => completeRuntime({}, {})).toThrow('client.ts')
+  })
+})
 
 describe('diffFiles', () => {
   it('finds no drift when the trees match', () => {

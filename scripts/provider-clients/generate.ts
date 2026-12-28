@@ -39,6 +39,7 @@ import {
 } from './video-durations.ts'
 import type { Duration } from './video-durations.ts'
 import {
+  completeRuntime,
   diffFiles,
   docSkipReason,
   parseDoc,
@@ -232,7 +233,10 @@ async function main() {
     for (const { id } of generated) {
       Object.assign(runtime, await readTree(join(out, '_runtime', id, '.kubb')))
     }
-    targets.set(RUNTIME_DIR, runtime)
+    targets.set(
+      RUNTIME_DIR,
+      completeRuntime(runtime, await readTree(join(ROOT, RUNTIME_DIR))),
+    )
 
     let stale = false
     for (const [dir, expected] of targets) {
