@@ -235,6 +235,7 @@ import { Route as ApiOpenaiShellSkillsWireRouteImport } from './routes/api.opena
 import { Route as ApiOpenaiStrictToolNullWireRouteImport } from './routes/api.openai-strict-tool-null-wire'
 import { Route as ApiOpenaiUsageDetailsRouteImport } from './routes/api.openai-usage-details'
 import { Route as ApiOpencodeEventsRouteImport } from './routes/api.opencode-events'
+import { Route as ApiOpenrouterAbortAfterGcRouteImport } from './routes/api.openrouter-abort-after-gc'
 import { Route as ApiOpenrouterChatRefusalWireRouteImport } from './routes/api.openrouter-chat-refusal-wire'
 import { Route as ApiOpenrouterCostRouteImport } from './routes/api.openrouter-cost'
 import { Route as ApiOpenrouterDefaultModelOptionsWireRouteImport } from './routes/api.openrouter-default-model-options-wire'
@@ -1508,6 +1509,12 @@ const ApiOpencodeEventsRoute = ApiOpencodeEventsRouteImport.update({
   path: '/api/opencode-events',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOpenrouterAbortAfterGcRoute =
+  ApiOpenrouterAbortAfterGcRouteImport.update({
+    id: '/api/openrouter-abort-after-gc',
+    path: '/api/openrouter-abort-after-gc',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiOpenrouterChatRefusalWireRoute =
   ApiOpenrouterChatRefusalWireRouteImport.update({
     id: '/api/openrouter-chat-refusal-wire',
@@ -2158,6 +2165,7 @@ export interface FileRoutesByFullPath {
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
   '/api/openai-usage-details': typeof ApiOpenaiUsageDetailsRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
+  '/api/openrouter-abort-after-gc': typeof ApiOpenrouterAbortAfterGcRoute
   '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
@@ -2464,6 +2472,7 @@ export interface FileRoutesByTo {
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
   '/api/openai-usage-details': typeof ApiOpenaiUsageDetailsRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
+  '/api/openrouter-abort-after-gc': typeof ApiOpenrouterAbortAfterGcRoute
   '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
@@ -2771,6 +2780,7 @@ export interface FileRoutesById {
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
   '/api/openai-usage-details': typeof ApiOpenaiUsageDetailsRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
+  '/api/openrouter-abort-after-gc': typeof ApiOpenrouterAbortAfterGcRoute
   '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
@@ -3079,6 +3089,7 @@ export interface FileRouteTypes {
     | '/api/openai-strict-tool-null-wire'
     | '/api/openai-usage-details'
     | '/api/opencode-events'
+    | '/api/openrouter-abort-after-gc'
     | '/api/openrouter-chat-refusal-wire'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
@@ -3385,6 +3396,7 @@ export interface FileRouteTypes {
     | '/api/openai-strict-tool-null-wire'
     | '/api/openai-usage-details'
     | '/api/opencode-events'
+    | '/api/openrouter-abort-after-gc'
     | '/api/openrouter-chat-refusal-wire'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
@@ -3691,6 +3703,7 @@ export interface FileRouteTypes {
     | '/api/openai-strict-tool-null-wire'
     | '/api/openai-usage-details'
     | '/api/opencode-events'
+    | '/api/openrouter-abort-after-gc'
     | '/api/openrouter-chat-refusal-wire'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
@@ -3998,6 +4011,7 @@ export interface RootRouteChildren {
   ApiOpenaiStrictToolNullWireRoute: typeof ApiOpenaiStrictToolNullWireRoute
   ApiOpenaiUsageDetailsRoute: typeof ApiOpenaiUsageDetailsRoute
   ApiOpencodeEventsRoute: typeof ApiOpencodeEventsRoute
+  ApiOpenrouterAbortAfterGcRoute: typeof ApiOpenrouterAbortAfterGcRoute
   ApiOpenrouterChatRefusalWireRoute: typeof ApiOpenrouterChatRefusalWireRoute
   ApiOpenrouterCostRoute: typeof ApiOpenrouterCostRoute
   ApiOpenrouterDefaultModelOptionsWireRoute: typeof ApiOpenrouterDefaultModelOptionsWireRoute
@@ -5658,6 +5672,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOpencodeEventsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/openrouter-abort-after-gc': {
+      id: '/api/openrouter-abort-after-gc'
+      path: '/api/openrouter-abort-after-gc'
+      fullPath: '/api/openrouter-abort-after-gc'
+      preLoaderRoute: typeof ApiOpenrouterAbortAfterGcRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/openrouter-chat-refusal-wire': {
       id: '/api/openrouter-chat-refusal-wire'
       path: '/api/openrouter-chat-refusal-wire'
@@ -6503,6 +6524,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOpenaiStrictToolNullWireRoute: ApiOpenaiStrictToolNullWireRoute,
   ApiOpenaiUsageDetailsRoute: ApiOpenaiUsageDetailsRoute,
   ApiOpencodeEventsRoute: ApiOpencodeEventsRoute,
+  ApiOpenrouterAbortAfterGcRoute: ApiOpenrouterAbortAfterGcRoute,
   ApiOpenrouterChatRefusalWireRoute: ApiOpenrouterChatRefusalWireRoute,
   ApiOpenrouterCostRoute: ApiOpenrouterCostRoute,
   ApiOpenrouterDefaultModelOptionsWireRoute:
