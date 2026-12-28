@@ -104,12 +104,11 @@ function losingClient(
     async *joinRun() {},
     hydrate: () => {
       server.hydrates++
-      if (server.hydrates === 2 && firstConflictRead) server.state = answered
-      return Promise.resolve(
-        server.hydrates === 2 && firstConflictRead
-          ? firstConflictRead
-          : server.state,
-      )
+      if (server.hydrates === 2 && firstConflictRead) {
+        server.state = answered
+        return Promise.resolve(firstConflictRead)
+      }
+      return Promise.resolve(server.state)
     },
   }
   const onHydratingChange = vi.fn()
