@@ -156,6 +156,7 @@ describe('text adapter (binding)', () => {
     expect(options).toEqual({
       returnRawResponse: true,
       gateway: { id: 'g1', cacheTtl: 60 },
+      signal: expect.any(AbortSignal),
     })
 
     const text = chunks
@@ -192,6 +193,7 @@ describe('text adapter (binding)', () => {
       returnRawResponse: true,
       gateway: { id: 'g1' },
       extraHeaders: { 'x-session-affinity': 'ses_abc' },
+      signal: expect.any(AbortSignal),
     })
   })
 
@@ -854,5 +856,20 @@ describe('cloudflareBindingFetch', () => {
     expect(await response.json()).toEqual({
       error: { message: 'No such model', type: 'cloudflare_error', code: 5007 },
     })
+  })
+
+  it('does not start a run when the signal is already aborted', async () => {
+    const { binding, run } = fakeBinding(() => new Response('{}'))
+    const fetchImpl = cloudflareBindingFetch({ binding, vendor: 'openai' })
+    const reason = new Error('stopped')
+
+    await expect(
+      fetchImpl('https://api.openai.com/v1/responses', {
+        ...sdkRequest('gpt-5'),
+        signal: AbortSignal.abort(reason),
+      }),
+    ).rejects.toBe(reason)
+
+    expect(run).not.toHaveBeenCalled()
   })
 })

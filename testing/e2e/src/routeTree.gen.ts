@@ -105,6 +105,7 @@ import { Route as ApiChatCompletionsRefusalWireRouteImport } from './routes/api.
 import { Route as ApiChatConsumerStopRouteImport } from './routes/api.chat-consumer-stop'
 import { Route as ApiClientToolAnswerRollbackRouteImport } from './routes/api.client-tool-answer-rollback'
 import { Route as ApiClientToolResumeStoreRouteImport } from './routes/api.client-tool-resume-store'
+import { Route as ApiCloudflareBindingAbortWireRouteImport } from './routes/api.cloudflare-binding-abort-wire'
 import { Route as ApiCloudflareBindingHeadersWireRouteImport } from './routes/api.cloudflare-binding-headers-wire'
 import { Route as ApiCloudflareBindingWireRouteImport } from './routes/api.cloudflare-binding-wire'
 import { Route as ApiCloudflareEvaluateWireRouteImport } from './routes/api.cloudflare-evaluate-wire'
@@ -811,6 +812,12 @@ const ApiClientToolResumeStoreRoute =
   ApiClientToolResumeStoreRouteImport.update({
     id: '/api/client-tool-resume-store',
     path: '/api/client-tool-resume-store',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiCloudflareBindingAbortWireRoute =
+  ApiCloudflareBindingAbortWireRouteImport.update({
+    id: '/api/cloudflare-binding-abort-wire',
+    path: '/api/cloudflare-binding-abort-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiCloudflareBindingHeadersWireRoute =
@@ -1982,6 +1989,7 @@ export interface FileRoutesByFullPath {
   '/api/chat-consumer-stop': typeof ApiChatConsumerStopRoute
   '/api/client-tool-answer-rollback': typeof ApiClientToolAnswerRollbackRoute
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
+  '/api/cloudflare-binding-abort-wire': typeof ApiCloudflareBindingAbortWireRoute
   '/api/cloudflare-binding-headers-wire': typeof ApiCloudflareBindingHeadersWireRoute
   '/api/cloudflare-binding-wire': typeof ApiCloudflareBindingWireRoute
   '/api/cloudflare-evaluate-wire': typeof ApiCloudflareEvaluateWireRoute
@@ -2281,6 +2289,7 @@ export interface FileRoutesByTo {
   '/api/chat-consumer-stop': typeof ApiChatConsumerStopRoute
   '/api/client-tool-answer-rollback': typeof ApiClientToolAnswerRollbackRoute
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
+  '/api/cloudflare-binding-abort-wire': typeof ApiCloudflareBindingAbortWireRoute
   '/api/cloudflare-binding-headers-wire': typeof ApiCloudflareBindingHeadersWireRoute
   '/api/cloudflare-binding-wire': typeof ApiCloudflareBindingWireRoute
   '/api/cloudflare-evaluate-wire': typeof ApiCloudflareEvaluateWireRoute
@@ -2581,6 +2590,7 @@ export interface FileRoutesById {
   '/api/chat-consumer-stop': typeof ApiChatConsumerStopRoute
   '/api/client-tool-answer-rollback': typeof ApiClientToolAnswerRollbackRoute
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
+  '/api/cloudflare-binding-abort-wire': typeof ApiCloudflareBindingAbortWireRoute
   '/api/cloudflare-binding-headers-wire': typeof ApiCloudflareBindingHeadersWireRoute
   '/api/cloudflare-binding-wire': typeof ApiCloudflareBindingWireRoute
   '/api/cloudflare-evaluate-wire': typeof ApiCloudflareEvaluateWireRoute
@@ -2882,6 +2892,7 @@ export interface FileRouteTypes {
     | '/api/chat-consumer-stop'
     | '/api/client-tool-answer-rollback'
     | '/api/client-tool-resume-store'
+    | '/api/cloudflare-binding-abort-wire'
     | '/api/cloudflare-binding-headers-wire'
     | '/api/cloudflare-binding-wire'
     | '/api/cloudflare-evaluate-wire'
@@ -3181,6 +3192,7 @@ export interface FileRouteTypes {
     | '/api/chat-consumer-stop'
     | '/api/client-tool-answer-rollback'
     | '/api/client-tool-resume-store'
+    | '/api/cloudflare-binding-abort-wire'
     | '/api/cloudflare-binding-headers-wire'
     | '/api/cloudflare-binding-wire'
     | '/api/cloudflare-evaluate-wire'
@@ -3480,6 +3492,7 @@ export interface FileRouteTypes {
     | '/api/chat-consumer-stop'
     | '/api/client-tool-answer-rollback'
     | '/api/client-tool-resume-store'
+    | '/api/cloudflare-binding-abort-wire'
     | '/api/cloudflare-binding-headers-wire'
     | '/api/cloudflare-binding-wire'
     | '/api/cloudflare-evaluate-wire'
@@ -3780,6 +3793,7 @@ export interface RootRouteChildren {
   ApiChatConsumerStopRoute: typeof ApiChatConsumerStopRoute
   ApiClientToolAnswerRollbackRoute: typeof ApiClientToolAnswerRollbackRoute
   ApiClientToolResumeStoreRoute: typeof ApiClientToolResumeStoreRoute
+  ApiCloudflareBindingAbortWireRoute: typeof ApiCloudflareBindingAbortWireRoute
   ApiCloudflareBindingHeadersWireRoute: typeof ApiCloudflareBindingHeadersWireRoute
   ApiCloudflareBindingWireRoute: typeof ApiCloudflareBindingWireRoute
   ApiCloudflareEvaluateWireRoute: typeof ApiCloudflareEvaluateWireRoute
@@ -4651,6 +4665,13 @@ declare module '@tanstack/react-router' {
       path: '/api/client-tool-resume-store'
       fullPath: '/api/client-tool-resume-store'
       preLoaderRoute: typeof ApiClientToolResumeStoreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cloudflare-binding-abort-wire': {
+      id: '/api/cloudflare-binding-abort-wire'
+      path: '/api/cloudflare-binding-abort-wire'
+      fullPath: '/api/cloudflare-binding-abort-wire'
+      preLoaderRoute: typeof ApiCloudflareBindingAbortWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/cloudflare-binding-headers-wire': {
@@ -6226,6 +6247,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatConsumerStopRoute: ApiChatConsumerStopRoute,
   ApiClientToolAnswerRollbackRoute: ApiClientToolAnswerRollbackRoute,
   ApiClientToolResumeStoreRoute: ApiClientToolResumeStoreRoute,
+  ApiCloudflareBindingAbortWireRoute: ApiCloudflareBindingAbortWireRoute,
   ApiCloudflareBindingHeadersWireRoute: ApiCloudflareBindingHeadersWireRoute,
   ApiCloudflareBindingWireRoute: ApiCloudflareBindingWireRoute,
   ApiCloudflareEvaluateWireRoute: ApiCloudflareEvaluateWireRoute,

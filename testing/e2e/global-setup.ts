@@ -3008,7 +3008,8 @@ function openaiLiveMount(): Mountable {
 
 /**
  * Never answers `POST /v1/embeddings`, and records per `X-Test-Id` whether the
- * client closed that request before a reply. `GET /status?testId=` reads it.
+ * client closed that request before a reply. `GET /status?testId=` reads it,
+ * and says whether the mount is `watching` the request yet.
  */
 function embeddingAbortMount(): Mountable {
   const closedByClient = new Map<string, boolean>()
@@ -3025,6 +3026,7 @@ function embeddingAbortMount(): Mountable {
         res.setHeader('Content-Type', 'application/json')
         res.end(
           JSON.stringify({
+            watching: closedByClient.has(testId ?? ''),
             closedByClient: closedByClient.get(testId ?? '') ?? false,
           }),
         )
@@ -3032,11 +3034,11 @@ function embeddingAbortMount(): Mountable {
       }
       if (req.method !== 'POST' || pathname !== '/v1/embeddings') return false
       const testId = String(req.headers['x-test-id'] ?? '')
-      closedByClient.set(testId, false)
       await drainBody(req)
       res.on('close', () => {
         if (!res.writableEnded) closedByClient.set(testId, true)
       })
+      closedByClient.set(testId, false)
       // Safety net so a broken client cannot hold the socket forever.
       setTimeout(() => {
         if (!res.writableEnded) res.end()
