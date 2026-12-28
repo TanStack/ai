@@ -13,14 +13,14 @@ import { test, expect } from './fixtures'
 const events = [
   {
     type: 'response.created',
-    response: { id: 'resp_1916', model: 'gpt-4.1-nano', status: 'in_progress' },
+    response: { id: 'resp_1916', model: 'gpt-4.1-mini', status: 'in_progress' },
   },
   { type: 'response.output_text.delta', delta: '1, 2, 3, 4, 5, 6, 7, 8' },
   {
     type: 'response.incomplete',
     response: {
       id: 'resp_1916',
-      model: 'gpt-4.1-nano',
+      model: 'gpt-4.1-mini',
       status: 'incomplete',
       incomplete_details: { reason: 'max_output_tokens' },
       output: [],

@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-anthropic",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Anthropic Claude adapter for TanStack AI chat, tool calling, thinking, and structured outputs.",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -81,9 +81,9 @@
     }
   },
   "devDependencies": {
-    "@anthropic-ai/vertex-sdk": "^0.19.0",
+    "@anthropic-ai/vertex-sdk": "^0.19.11",
     "@tanstack/ai": "workspace:*",
     "@vitest/coverage-v8": "4.1.12",
-    "zod": "^4.2.0"
+    "zod": "^4.6.7"
   }
 }

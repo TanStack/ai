@@ -194,7 +194,7 @@ export interface GenerationErrorInfo {
  * import { trace } from '@opentelemetry/api'
  *
  * await generateImage({
- *   adapter: openaiImage('gpt-image-1'),
+ *   adapter: openaiImage('gpt-image-2.5-flare'),
  *   prompt: 'A serene mountain landscape at sunset',
  *   middleware: [otelMiddleware({ tracer: trace.getTracer('my-app') })],
  * })

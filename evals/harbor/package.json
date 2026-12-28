@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-optimize-evals",
-  "version": "0.0.12",
+  "version": "0.0.13",
   "private": true,
   "description": "Context-optimization eval harness (Harbor adapter + Node runner). Not published.",
   "type": "module",
@@ -18,6 +18,6 @@
     "@tanstack/ai-optimize": "workspace:*"
   },
   "devDependencies": {
-    "playwright-core": "^1.65.1"
+    "playwright-core": "^1.66.1"
   }
 }

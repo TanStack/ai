@@ -811,8 +811,8 @@ export function withCompaction(
   const native = options.native
   const nativeCompact = native?.compact?.bind(native)
   /**
-   * The chat fields of the last `onConfig`, so a compact after the turn
-   * (no config argument) still sends the tools and the system prompts.
+   * The chat fields of this run's last `onConfig`, so a compact after the
+   * turn (no config argument) still sends the tools and the system prompts.
    */
   const nativeInputs = new WeakMap<
     ChatMiddlewareContext,

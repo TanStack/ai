@@ -826,48 +826,47 @@ export function otelMiddleware(
                 JSON.stringify(systemPromptMetadata),
               )
             }
-            // Span events follow the original GenAI semconv (one event per
-            // message). Backends that read events get content this way.
-            for (const sys of systemPromptContents) {
-              iterSpan.addEvent('gen_ai.system.message', {
-                content: redactContent(sys),
-              })
-            }
-            for (const m of config.messages) {
-              const body = serializeContent(m.content)
-              if (body.length === 0) continue
-              iterSpan.addEvent(messageEventName(m.role), {
-                content: redactContent(body),
-              })
-            }
 
-            // Also emit the current GenAI-semconv attribute form
-            // (`gen_ai.input.messages`) — backends like PostHog read prompt
-            // content from this attribute, not from span events.
-            // Multimodal messages keep their parts structured so image / audio /
-            // video / document references survive into the trace (#1525).
+            // Build span events (older semconv) and `gen_ai.input.messages`
+            // (current semconv, #1525) in a single pass so serializeContent and
+            // redactContent execute once per message.
             const inputMessages: Array<{
               role: string
               content: string | Array<InputPart>
             }> = []
             for (const sys of systemPromptContents) {
+              const redacted = redactContent(sys)
+              iterSpan.addEvent('gen_ai.system.message', {
+                content: redacted,
+              })
               inputMessages.push({
                 role: 'system',
-                content: redactContent(sys),
+                content: redacted,
               })
             }
             for (const m of config.messages) {
               if (Array.isArray(m.content)) {
+                const body = serializeContent(m.content)
+                if (body.length > 0) {
+                  iterSpan.addEvent(messageEventName(m.role), {
+                    content: redactContent(body),
+                  })
+                }
                 const parts = serializeParts(m.content, redactContent)
-                if (parts.length === 0) continue
-                inputMessages.push({ role: m.role, content: parts })
+                if (parts.length > 0) {
+                  inputMessages.push({ role: m.role, content: parts })
+                }
                 continue
               }
               const body = serializeContent(m.content)
               if (body.length === 0) continue
+              const redacted = redactContent(body)
+              iterSpan.addEvent(messageEventName(m.role), {
+                content: redacted,
+              })
               inputMessages.push({
                 role: m.role,
-                content: redactContent(body),
+                content: redacted,
               })
             }
             if (inputMessages.length > 0) {
@@ -902,6 +901,12 @@ export function otelMiddleware(
       },
 
       onChunk(ctx, chunk) {
+        if (
+          chunk.type !== 'RUN_FINISHED' &&
+          (!captureContent || chunk.type !== 'TEXT_MESSAGE_CONTENT')
+        ) {
+          return undefined
+        }
         safeCall('otel.onChunk', () => {
           const state = stateByCtx.get(ctx)
           if (!state) return

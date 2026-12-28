@@ -61,11 +61,11 @@
   ],
   "dependencies": {
     "@tanstack/ai-isolate": "workspace:^",
-    "quickjs-bun": "0.2.0"
+    "quickjs-bun": "0.2.1"
   },
   "devDependencies": {
     "@tanstack/ai-isolate-quickjs": "workspace:*",
-    "@types/bun": "^1.4.4",
+    "@types/bun": "^1.5.0",
     "@vitest/coverage-v8": "4.1.12"
   }
 }

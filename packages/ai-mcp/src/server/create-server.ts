@@ -135,6 +135,17 @@ export type MCPServerOptions = {
    * not change the response.
    */
   onerror?: (error: Error) => void
+  /**
+   * Set to `true` to record one span for each MCP request and each
+   * notification, except `notifications/message`, through the global
+   * OpenTelemetry API. The SDK also records
+   * `mcp.server.operation.duration`. It is passed to each SDK
+   * `McpServer` this server builds. Nothing is recorded until the app
+   * registers an OpenTelemetry SDK. If the app registers a propagator,
+   * outgoing messages include trace context in `params._meta`. Needs
+   * `@modelcontextprotocol/server` 2.5 or later. Older versions ignore it.
+   */
+  openTelemetry?: boolean
   sample?: (request: SampleRequest) => Promise<unknown>
   waitUntil?: (promise: Promise<unknown>) => void
   /**
@@ -494,7 +505,7 @@ function buildMcpServer(input: {
 }) {
   const server = new McpServer(
     { name: input.options.name, version: input.options.version },
-    serverOptions(input.era, input.hasTaskTool),
+    serverOptions(input.era, input.hasTaskTool, input.options.openTelemetry),
   )
   if (input.options.onerror !== undefined) {
     server.server.onerror = input.options.onerror
@@ -519,8 +530,13 @@ function buildMcpServer(input: {
 }
 
 // Tasks exist on spec 2025-11-25 only. Spec 2026-07-28 has no tasks yet.
-function serverOptions(era: ProtocolYear, hasTaskTool: boolean) {
+function serverOptions(
+  era: ProtocolYear,
+  hasTaskTool: boolean,
+  openTelemetry: boolean | undefined,
+) {
   return {
+    openTelemetry,
     capabilities: {
       tools: { listChanged: false },
       resources: { listChanged: false },

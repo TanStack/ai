@@ -1,6 +1,6 @@
 import { ByokBlockedError, ByokMissingError } from '@tanstack/ai/byok'
-import { byokFallbackProviderId } from './byok/client'
 import {
+  byokFallbackProviderId,
   prepareResolvedByokHeaders,
   resolveByokProviderId,
 } from './byok/resolve'
@@ -8,6 +8,7 @@ import {
   GENERATION_EVENTS,
   GENERATION_STREAM_TRUNCATED_MESSAGE,
   GENERATION_UNRESTORABLE_RESULT_MESSAGE,
+  areGenerationResumeStatesEqual,
   clientStateFromResumeStatus,
   createGenerationHydrationError,
   createGenerationResultSnapshot,
@@ -163,6 +164,7 @@ export class VideoGenerationClient<TOutput = VideoGenerateResult> {
       }),
     )
   private resumeSnapshot: GenerationResumeSnapshot | undefined
+  private lastEmittedResumeState: GenerationResumeState | null | undefined
   private abortController: AbortController | null = null
   private rejoinedRunId: string | undefined
   private readonly callbacksRef: VideoCallbacks<TOutput>
@@ -943,6 +945,12 @@ export class VideoGenerationClient<TOutput = VideoGenerateResult> {
             : {}),
         }
       : null
+    if (
+      areGenerationResumeStatesEqual(this.lastEmittedResumeState, resumeState)
+    ) {
+      return
+    }
+    this.lastEmittedResumeState = resumeState
     if (resumeState?.runId) {
       patchAtom(this.snapshotAtom, { runId: resumeState.runId })
     } else if (!this.isLoading) {
@@ -1127,6 +1135,7 @@ export class VideoGenerationClient<TOutput = VideoGenerateResult> {
    */
   private clearResumeSnapshot(): void {
     this.resumeSnapshot = undefined
+    this.lastEmittedResumeState = undefined
     this.notifyResumeSnapshotChanged()
   }
 

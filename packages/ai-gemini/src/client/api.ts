@@ -331,6 +331,9 @@ export async function* readSdkStream(response: Response) {
       }
     }
   } finally {
+    // A consumer that stops early leaves the body open. Cancel it so the
+    // request closes and Gemini stops generating.
+    void reader.cancel().catch(() => {})
     reader.releaseLock()
   }
 }

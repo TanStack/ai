@@ -6,7 +6,7 @@ import { createAlwaysTrustedStrategy } from '@tanstack/ai-code-mode-snippets'
 import { createFileSnippetStorage } from '@tanstack/ai-code-mode-snippets/storage'
 import { anthropicText } from '@tanstack/ai-anthropic'
 import { openaiText } from '@tanstack/ai-openai'
-import { geminiText } from '@tanstack/ai-gemini'
+import { demoGeminiText } from '@/lib/gemini.server'
 import { zaiText } from '@tanstack/ai-zai'
 import { z } from 'zod'
 
@@ -45,7 +45,7 @@ function getAdapter(provider: Provider, model?: string): AnyTextAdapter {
     case 'openai':
       return openaiText((model || 'gpt-4o') as 'gpt-4o')
     case 'gemini':
-      return geminiText((model || 'gemini-2.5-flash') as 'gemini-2.5-flash')
+      return demoGeminiText(model)
     case 'zai':
       return zaiText((model || 'glm-4.7') as 'glm-4.7')
     case 'anthropic':

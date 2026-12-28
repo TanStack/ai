@@ -59,9 +59,7 @@ test.describe('openai strict tool optional fields', () => {
             enum: ['canary', null],
           },
           options: { type: ['array', 'null'] },
-          nullableNote: {
-            anyOf: [{ type: 'string' }, { type: 'null' }],
-          },
+          nullableNote: { type: ['string', 'null'] },
           labels: {
             type: 'array',
             items: {

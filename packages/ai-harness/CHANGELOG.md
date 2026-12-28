@@ -1,5 +1,17 @@
 # @tanstack/ai-harness
 
+## 0.10.0
+
+### Minor Changes
+
+- [#2512](https://github.com/TanStack/ai/pull/2512) [`cb1c380`](https://github.com/TanStack/ai/commit/cb1c380a87f09853e616e90ad5d2557e2b37684a) - `createHarnessHandler` takes a new option, `refusedThread: 'not_found'`. With it, a user who cannot read a thread gets the same answer as for a thread that does not exist. A read of such a thread answers as a read of a missing thread, and another refused action answers `404`. A user who can read the thread still gets `403` for a refused action. A write to a missing thread still creates it for the user, so the option hides threads from reads and refused actions, not from writes. The default stays `'forbidden'` (`403`).
+
+### Patch Changes
+
+- [#2591](https://github.com/TanStack/ai/pull/2591) [`995830b`](https://github.com/TanStack/ai/commit/995830b8636bb926f98823c7c8fc71a5aad76ee3) - A background agent's result no longer gets lost when its host stops at the wrong moment. The agent run's end (`completed`, `aborted` or `failed`) is now written in the same append as its result and the settlement of its input, so a host that stops between the two can no longer leave an ended run on an applied input, which recovery skipped. Recovery also continues an agent run that it had marked as continued when the host stopped before the new run started. Fixes [#2393](https://github.com/TanStack/ai/issues/2393).
+
+- [#2587](https://github.com/TanStack/ai/pull/2587) [`829b0ef`](https://github.com/TanStack/ai/commit/829b0ef5d7c2c6bc9607cfbbbcef9a9ef5c6caf3) - Tag the run's assistant messages with the run id in harness checkpoint saves so a tool-calling turn is stored once in the thread log.
+
 ## 0.9.0
 
 ### Minor Changes

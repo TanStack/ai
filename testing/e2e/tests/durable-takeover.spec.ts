@@ -467,9 +467,14 @@ async function stateUntil(
   }
 }
 
-/** The full, correct chunk sequence for a six-line run. */
+/**
+ * The full, correct chunk sequence for a six-line run. `chat()` wraps the
+ * model call in one step: `STEP_STARTED` before its first output, and
+ * `STEP_FINISHED` when the call's own `RUN_FINISHED` arrives.
+ */
 const FULL_SEQUENCE = [
   'RUN_STARTED',
+  'STEP_STARTED',
   'TEXT_MESSAGE_START',
   'TEXT_MESSAGE_CONTENT',
   'TEXT_MESSAGE_CONTENT',
@@ -478,16 +483,19 @@ const FULL_SEQUENCE = [
   'TEXT_MESSAGE_CONTENT',
   'TEXT_MESSAGE_CONTENT',
   'TEXT_MESSAGE_END',
+  'STEP_FINISHED',
   'RUN_FINISHED',
 ]
 
 /** The full, correct chunk sequence for a TWO-line run. */
 const TWO_LINE_SEQUENCE = [
   'RUN_STARTED',
+  'STEP_STARTED',
   'TEXT_MESSAGE_START',
   'TEXT_MESSAGE_CONTENT',
   'TEXT_MESSAGE_CONTENT',
   'TEXT_MESSAGE_END',
+  'STEP_FINISHED',
   'RUN_FINISHED',
 ]
 
@@ -510,9 +518,13 @@ const FRESH_HEAD = [
 /** A fresh six-line run, as the log stores it. */
 const FRESH_FULL_SEQUENCE = [...FRESH_HEAD, ...FULL_SEQUENCE.slice(1)]
 
-/** What a previous host had already delivered when it went away: two lines. */
+/**
+ * What a previous host had already delivered when it went away: two lines,
+ * inside the step that `chat()` opened before the first output.
+ */
 const DELIVERED_PREFIX = [
   'RUN_STARTED',
+  'STEP_STARTED',
   'TEXT_MESSAGE_START',
   'TEXT_MESSAGE_CONTENT',
   'TEXT_MESSAGE_CONTENT',
@@ -624,7 +636,7 @@ test.describe('durable runs — takeover', () => {
   test('an attach takes the detached run over and delivers the remainder exactly once', async () => {
     const runId = uniqueRunId('takeover')
     // The takeover precondition: a running record, a detached marker, an agent
-    // that has written 2 of 6 lines, and an OPEN log holding the 4 chunks a
+    // that has written 2 of 6 lines, and an OPEN log holding the 5 chunks a
     // previous host already delivered.
     await seed({ runId, total: 6, lines: 2 })
 
@@ -633,13 +645,8 @@ test.describe('durable runs — takeover', () => {
     })
 
     // The replayed prefix arrives first, from the log.
-    const prefix = await attach.take(4)
-    expect(prefix.map(eventType)).toEqual([
-      'RUN_STARTED',
-      'TEXT_MESSAGE_START',
-      'TEXT_MESSAGE_CONTENT',
-      'TEXT_MESSAGE_CONTENT',
-    ])
+    const prefix = await attach.take(DELIVERED_PREFIX.length)
+    expect(prefix.map(eventType)).toEqual(DELIVERED_PREFIX)
     expect(contentDeltas(prefix)).toEqual(['1', '2'])
 
     // The driver has claimed the run and is tailing the journal. Let the agent
@@ -697,8 +704,8 @@ test.describe('durable runs — takeover', () => {
     const runId = uniqueRunId('disconnect-takeover')
     const run = await SseStream.open(routeUrl({ runId, total: '6' }))
     await tick(runId, 2)
-    // FRESH_HEAD, then TEXT_MESSAGE_START, '1', '2'.
-    const before = await run.take(9)
+    // FRESH_HEAD, then STEP_STARTED, TEXT_MESSAGE_START, '1', '2'.
+    const before = await run.take(10)
     expect(contentDeltas(before)).toEqual(['1', '2'])
     await drop(runId, run)
 
@@ -742,7 +749,7 @@ test.describe('durable runs — takeover', () => {
     const runId = uniqueRunId('quiet-reconnect')
     const run = await SseStream.open(routeUrl({ runId, total: '6' }))
     await tick(runId, 2)
-    expect(contentDeltas(await run.take(9))).toEqual(['1', '2'])
+    expect(contentDeltas(await run.take(10))).toEqual(['1', '2'])
     // Close the client only. `drop()` aborts the producer, which hides the
     // bug: the producer must keep the claim while the journal is quiet.
     run.close()
@@ -754,7 +761,7 @@ test.describe('durable runs — takeover', () => {
     // The replay proves the GET handler is up. The driver starts beside it.
     // One quiet window is 50ms, so 300ms is long enough for a second driver
     // to claim the run when the first host does not hold the lock.
-    expect(contentDeltas(await attach.take(9))).toEqual(['1', '2'])
+    expect(contentDeltas(await attach.take(10))).toEqual(['1', '2'])
     await new Promise((resolve) => setTimeout(resolve, 300))
     const mid = await state(runId)
     expect(mid.record?.status).toBe('running')
@@ -788,7 +795,7 @@ test.describe('durable runs — disconnect', () => {
     const runId = uniqueRunId('detach')
     const run = await SseStream.open(routeUrl({ runId, total: '6' }))
     await tick(runId, 2)
-    expect(contentDeltas(await run.take(9))).toEqual(['1', '2'])
+    expect(contentDeltas(await run.take(10))).toEqual(['1', '2'])
 
     await drop(runId, run)
 
@@ -826,7 +833,7 @@ test.describe('durable runs — cancel', () => {
       const runId = uniqueRunId(`cancel-${band}`)
       const run = await SseStream.open(routeUrl({ runId, total: '6' }))
       await tick(runId, 2)
-      expect(contentDeltas(await run.take(9))).toEqual(['1', '2'])
+      expect(contentDeltas(await run.take(10))).toEqual(['1', '2'])
 
       await cancel(runId, band)
       if (band === 'durable') {
@@ -872,9 +879,9 @@ test.describe('durable runs — cancel', () => {
     const cancelledRun = await SseStream.open(routeUrl({ runId: cancelled }))
     await tick(dropped, 2)
     await tick(cancelled, 2)
-    // FRESH_HEAD, TEXT_MESSAGE_START, '1'.
-    await droppedRun.take(8)
-    await cancelledRun.take(8)
+    // FRESH_HEAD, STEP_STARTED, TEXT_MESSAGE_START, '1'.
+    await droppedRun.take(9)
+    await cancelledRun.take(9)
 
     // Out of band, and only for one of them.
     await cancel(cancelled, 'durable')
@@ -1253,7 +1260,8 @@ test.describe('durable runs — replay divergence', () => {
     const failure = delivered.at(-1)
     expect(typeof failure?.data.message).toBe('string')
     expect(String(failure?.data.message)).toContain(
-      'journal replay diverged at index 1',
+      // Index 1 is the stored STEP_STARTED, which alignment skips.
+      'journal replay diverged at index 2',
     )
 
     const after = await stateUntil(
