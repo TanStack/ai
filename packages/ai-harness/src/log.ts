@@ -1614,11 +1614,17 @@ export async function loggedTargetOf({
       }
       return { run: startedBy(wait.runId), wait: answered }
     }
-    case 'cancel':
+    case 'cancel': {
+      const { operationId } = input
+      if (operationId === undefined) return { run: null }
+      const turn = root.thread.tree.get(operationId)
       return {
         run:
-          input.operationId === undefined ? null : startedBy(input.operationId),
+          turn?.kind === 'turn'
+            ? { runId: operationId, ...by(turn.user) }
+            : startedBy(operationId),
       }
+    }
     case 'cancelInput': {
       const logged = inputs.find((item) => item.inputId === input.inputId)
       return {

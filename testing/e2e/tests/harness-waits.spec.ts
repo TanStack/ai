@@ -92,6 +92,44 @@ async function approve(
 }
 
 test.describe('harness: durable waits', () => {
+  test('a second server can stop a turn waiting for approval', async ({
+    request,
+  }) => {
+    const started = await start(request, 'approval')
+    try {
+      const asked = await readUntil(
+        request,
+        started.runId,
+        (read) => read.pendingWaits.length > 0 && read.turn.interrupts === 1,
+      )
+      const res = await request.post(
+        `${ROUTE}/control?runId=${started.runId}`,
+        {
+          data: {
+            threadId: started.threadId,
+            input: { op: 'cancel', operationId: asked.pendingWaits[0]!.runId },
+          },
+        },
+      )
+      expect(res.ok()).toBe(true)
+      expect(await res.json()).toMatchObject({ status: 'accepted' })
+      const stopped = await readUntil(
+        request,
+        started.runId,
+        (read) => read.status === 'idle',
+      )
+      expect(stopped.pendingWaits).toEqual([])
+      expect(stopped.transcript.at(-1)).toMatchObject({
+        role: 'tool',
+        text: expect.stringContaining('cancelled'),
+      })
+      expect(stopped.modelCallsA).toBe(1)
+      expect(stopped.modelCallsB).toBe(0)
+    } finally {
+      await stop(request, started.runId)
+    }
+  })
+
   test('an approval asked on one server is answered on another', async ({
     request,
   }) => {

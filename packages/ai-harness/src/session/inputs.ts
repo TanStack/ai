@@ -194,8 +194,11 @@ export abstract class SessionInputs<
       }
       case 'cancel': {
         const operationId = input.operationId ?? this.activeTurn?.id
-        return operationId === undefined
-          ? undefined
+        if (operationId === undefined) return undefined
+        // The sender owns the turn even when someone else answered a wait.
+        const turn = this.logWriter?.state.thread.tree.get(operationId)
+        return turn?.kind === 'turn'
+          ? { runId: operationId, ...idOf(turn.user) }
           : this.startedBy(operationId)
       }
       case 'cancelInput':
@@ -761,6 +764,8 @@ export abstract class SessionInputs<
       options.traceparent === undefined
         ? {}
         : { traceparent: options.traceparent }
+    // A faster access check must not let a retry claim the original cancel's id.
+    if (previous && input.op === 'cancel') await previous
     const known = this.knownAdmission(inputId, inputKey(input, sender.user))
     const consumes = offer ? [inputId] : []
     if (known) {
@@ -776,11 +781,20 @@ export abstract class SessionInputs<
     this.admitted.set(inputId, inputKey(input, sender.user))
     // The previous input with `rejectIf` is stored and applied first. See
     // `accept`.
-    if (previous) await previous
+    if (previous && input.op !== 'cancel') await previous
     // Before the append, so the decision and the record are one batch.
     // A crash then leaves the input absent, or rejected, never pending.
-    const reason = options.rejectIf?.(input)
+    let reason: string | undefined
     try {
+      // The previous owner may have saved more results since our last read.
+      if (
+        input.op === 'cancel' &&
+        options.rejectIf &&
+        !(await this.writer.own())
+      ) {
+        throw new LogOwnedElsewhereError(this.storeLogId)
+      }
+      reason = options.rejectIf?.(input)
       const records =
         reason !== undefined
           ? [{ type: 'harness.input.rejected' as const, inputId, reason }]
@@ -1119,6 +1133,7 @@ export abstract class SessionInputs<
           ignore(
             session.cancel({
               operationId: input.operationId,
+              results: input.results,
               inputId,
               ...asUser,
             }),
@@ -1464,7 +1479,10 @@ export abstract class SessionInputs<
     if (admission === 'offered') return { inputId, status: 'queued' }
     const kept = this.inputRecords.receipt(inputId)
     if (kept) return kept
-    const operationId = this.writer.state.inputs.get(inputId)?.operationId
+    const logged = this.writer.state.inputs.get(inputId)
+    if (logged?.status === 'rejected')
+      return { inputId, status: 'rejected', reason: rejectedReason(logged) }
+    const operationId = logged?.operationId
     return {
       inputId,
       status: 'accepted',

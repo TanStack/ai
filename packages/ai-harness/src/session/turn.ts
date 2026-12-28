@@ -1,5 +1,6 @@
 import {
   EventType,
+  RUN_CANCEL_REASON,
   StreamProcessor,
   SubagentBudget,
   chat,
@@ -628,6 +629,21 @@ export abstract class SessionTurn<
       this.publishFinished(operation)
       this.requeueWaitingSteers()
     }
+    // Stop can arrive after recovery queues this turn.
+    if (turn.inputId && this.isAbortRequested(turn.inputId)) {
+      const joined = this.joinedInputs(operation.id, turn.inputId)
+      await this.settle(
+        ...[turn.inputId, ...joined].map((inputId) => ({
+          inputId,
+          operationId: operation.id,
+          outcome: 'aborted' as const,
+        })),
+      )
+      operation.fail('cancelled', new Error('Cancelled before it started.'))
+      this.publishFinished(operation)
+      this.requeueWaitingSteers()
+      return
+    }
     // The next turn drops the messages that a revert hides.
     try {
       await this.commitRevert()
@@ -748,7 +764,8 @@ export abstract class SessionTurn<
           `A harnessAgent that is a root agent cannot have its own routing. Remove routing from "${this.harness.name}".`,
         )
       }
-      await this.flushNotes()
+      // A note must not separate tool calls from their results.
+      if (!turn.resume) await this.flushNotes()
       // The stored settings of the thread, as they are when the turn starts.
       const stored = this.currentSettings
       // A removed session plugin stays mounted, but gives this turn nothing:
@@ -1872,6 +1889,7 @@ export abstract class SessionTurn<
     if (
       operation.abortController.signal.aborted &&
       !this.logFailure &&
+      !interrupts?.length &&
       cutText !== ''
     ) {
       try {
@@ -2048,6 +2066,12 @@ export abstract class SessionTurn<
     // A failed log write can keep their records pending. Here they are used
     // up all the same.
     if (consumedResumed.length > 0) this.dropInterrupts(consumedResumed)
+    if (
+      !this.logFailure &&
+      operation.abortController.signal.reason === RUN_CANCEL_REASON
+    ) {
+      await this.closeAbortedWaits(operation.id)
+    }
     if (this.logFailure) {
       operation.fail('failed', this.logFailure)
     } else if (timedOut) {

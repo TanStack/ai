@@ -1354,7 +1354,7 @@
           "label": "Wait for a person",
           "to": "harness/waits",
           "addedAt": "2026-10-18",
-          "updatedAt": "2026-10-21"
+          "updatedAt": "2026-12-28"
         },
         {
           "label": "Build on the session log",
@@ -1479,7 +1479,7 @@
           "label": "Build your own UI",
           "to": "harness/custom-ui",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-12-01"
+          "updatedAt": "2026-12-28"
         },
         {
           "label": "Code mode in a harness",

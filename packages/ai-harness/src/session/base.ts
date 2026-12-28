@@ -1483,7 +1483,12 @@ export abstract class SessionBase<THarness extends AnyHarness = AnyHarness> {
    * queued turn continues.
    */
   protected canFlushNotes(): boolean {
-    return !this.activeTurn && !this.reverted && this.queue.length === 0
+    return (
+      !this.activeTurn &&
+      !this.interrupted &&
+      !this.reverted &&
+      this.queue.length === 0
+    )
   }
 
   /** Write queued notes to the transcript while no turn is writing it. */

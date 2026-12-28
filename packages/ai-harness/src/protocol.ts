@@ -166,6 +166,22 @@ export function parseHarnessInput(value: unknown): HarnessInput {
   if (value.op === 'resolve' && !Array.isArray(value.resume)) {
     throw new BadRequestError('Invalid input: resolve needs a resume array.')
   }
+  if (
+    value.op === 'cancel' &&
+    value.results !== undefined &&
+    (!Array.isArray(value.results) ||
+      value.results.some(
+        (result) =>
+          !isRecord(result) ||
+          typeof result.interruptId !== 'string' ||
+          (result.error !== undefined &&
+            (typeof result.error !== 'string' || result.output !== undefined)),
+      ))
+  ) {
+    throw new BadRequestError(
+      'Invalid input: the results of cancel need an interruptId each, and a string error if any.',
+    )
+  }
   if (value.op === 'agent' && typeof value.agent !== 'string') {
     throw new BadRequestError('Invalid input: agent needs an agent name.')
   }
@@ -418,7 +434,11 @@ export async function applyInput({
     case 'resolve':
       return session.resolve({ resume: input.resume, ...id })
     case 'cancel':
-      return session.cancel({ operationId: input.operationId, ...asUser })
+      return session.cancel({
+        operationId: input.operationId,
+        ...(input.results ? { results: input.results } : {}),
+        ...id,
+      })
     // It runs no new code, so it needs no `expose` entry, like `cancel`. It
     // stores no input, so there is no sender to keep.
     case 'background':

@@ -208,6 +208,7 @@ export type {
   AuthRequest,
   BusyPolicy,
   ChatTurnResult,
+  ClientToolResult,
   Cursor,
   EventGap,
   ForkPoint,

@@ -1,6 +1,7 @@
 import {
   INTERRUPT_PAYLOAD_METADATA_KEY,
   readUnopenedInterruptBinding,
+  validateJsonSchema,
 } from '@tanstack/ai'
 import { isRecord } from './utils'
 import { APPROVAL_INTERRUPT_ID, QUESTION_INTERRUPT_ID } from './boundary-waits'
@@ -8,6 +9,13 @@ import type { Interrupt, UIMessage } from '@tanstack/ai'
 import type { InterruptRecord } from '@tanstack/ai-persistence'
 import type { WaitState } from './log-records'
 import type { PendingQuestion } from './types'
+
+export function validToolOutput(responseSchema: unknown, output: unknown) {
+  return (
+    !(isRecord(responseSchema) || typeof responseSchema === 'boolean') ||
+    !validateJsonSchema(responseSchema, output ?? null).issues
+  )
+}
 
 /**
  * What a wait waits for.
