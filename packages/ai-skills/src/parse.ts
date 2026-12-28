@@ -205,15 +205,31 @@ function asStringMap(value: unknown): Record<string, string> | undefined {
   return Object.keys(out).length ? out : undefined
 }
 
+/** Split text at the spaces and commas that are not inside parentheses. */
+function splitTools(text: string): Array<string> {
+  const tools: Array<string> = []
+  let tool = ''
+  let depth = 0
+  for (const char of text) {
+    if (depth === 0 && /[\s,]/.test(char)) {
+      tools.push(tool)
+      tool = ''
+      continue
+    }
+    if (char === '(') depth++
+    else if (char === ')' && depth > 0) depth--
+    tool += char
+  }
+  return [...tools, tool]
+}
+
 /**
  * Read `allowed-tools`: a list, or text with spaces or commas between the tools.
  * A tool can have spaces in its parentheses, for example `Bash(git add:*)`.
  */
 function asToolList(value: unknown): Array<string> | undefined {
   const tools =
-    typeof value === 'string' && value !== ''
-      ? value.split(/[\s,]+(?![^(]*\))/)
-      : value
+    typeof value === 'string' && value !== '' ? splitTools(value) : value
   if (!Array.isArray(tools)) return undefined
   return tools.filter((t): t is string => typeof t === 'string' && t !== '')
 }

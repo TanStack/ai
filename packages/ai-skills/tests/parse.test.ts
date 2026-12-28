@@ -108,6 +108,18 @@ describe('parseSkill', () => {
     ])
   })
 
+  it('does not split a tool at its nested parentheses', () => {
+    const r = parseSkill(
+      md(
+        'name: a\ndescription: d\nallowed-tools: Bash(echo $(git status) end) Read',
+      ),
+    )
+    expect(r.metadata.allowedTools).toEqual([
+      'Bash(echo $(git status) end)',
+      'Read',
+    ])
+  })
+
   it('leaves out an allowed-tools field with no value', () => {
     const r = parseSkill(md('name: a\ndescription: d\nallowed-tools:'))
     expect(r.metadata).not.toHaveProperty('allowedTools')
