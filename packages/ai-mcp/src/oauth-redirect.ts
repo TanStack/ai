@@ -297,6 +297,19 @@ async function persistPending(
   })
 }
 
+// The SDK validates the initial token endpoint. A redirect could replay
+// the form (including a client secret) at a different destination.
+function oauthFetch(
+  options: CreateMCPClientWithOAuthRedirectOptions,
+): typeof fetch {
+  const send = options.fetch ?? fetch
+  if (!options.registeredClient?.clientSecret) return send
+  return (input, init) =>
+    init?.body instanceof URLSearchParams && init.body.has('grant_type')
+      ? send(input, { ...init, redirect: 'error' })
+      : send(input, init)
+}
+
 /**
  * Connect to an OAuth-protected MCP server.
  *
@@ -337,7 +350,7 @@ export async function createMCPClientWithOAuthRedirect(
         type: 'http',
         url: options.url,
         authProvider: provider,
-        ...(options.fetch ? { fetch: options.fetch } : {}),
+        fetch: oauthFetch(options),
       },
     })
     return { status: 'connected', client }
@@ -378,7 +391,7 @@ export async function finishMCPOAuthRedirect(
   )
   const transport = new StreamableHTTPClientTransport(new URL(options.url), {
     authProvider: provider,
-    fetch: options.fetch,
+    fetch: oauthFetch(options),
   })
   if ('callbackParams' in options && options.callbackParams) {
     await transport.finishAuth(options.callbackParams)

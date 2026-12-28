@@ -42,6 +42,31 @@ async function setup(issuer?: string) {
 }
 
 describe('registeredClient', () => {
+  it('blocks redirects for both code exchange and refresh requests with a secret', async () => {
+    const { server, options } = await setup()
+    const modes: Array<RequestRedirect | undefined> = []
+    const guarded = {
+      ...options,
+      fetch: (input: RequestInfo | URL, init?: RequestInit) => {
+        if (
+          init?.body instanceof URLSearchParams &&
+          init.body.has('client_secret')
+        ) {
+          modes.push(init.redirect)
+        }
+        return fetch(input, init)
+      },
+    }
+    await createMCPClientWithOAuthRedirect(guarded)
+    const client = await finishMCPOAuthRedirect({ ...guarded, code: 'code-1' })
+    await client.close()
+    server.revoke('access-1')
+    const again = await createMCPClientWithOAuthRedirect(guarded)
+    if (again.status !== 'connected') throw new Error('Expected a refresh')
+    cleanups.push(() => again.client.close())
+    expect(modes).toEqual(['error', 'error'])
+  })
+
   it('signs in and refreshes with the registered client', async () => {
     const { server, options, stored } = await setup()
     const started = await createMCPClientWithOAuthRedirect(options)
