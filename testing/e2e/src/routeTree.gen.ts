@@ -149,7 +149,6 @@ import { Route as ApiGenerationPersistenceResumeRouteImport } from './routes/api
 import { Route as ApiGenerationPersistenceServerRouteImport } from './routes/api.generation-persistence-server'
 import { Route as ApiGrokImage2OptionsRouteImport } from './routes/api.grok-image-2-options'
 import { Route as ApiGrokProviderToolsWireRouteImport } from './routes/api.grok-provider-tools-wire'
-import { Route as ApiGroqTranscriptionFetchRouteImport } from './routes/api.groq-transcription-fetch'
 import { Route as ApiHarnessAgentTreeRouteImport } from './routes/api.harness-agent-tree'
 import { Route as ApiHarnessClientEventsRouteImport } from './routes/api.harness-client-events'
 import { Route as ApiHarnessCloseReleaseRouteImport } from './routes/api.harness-close-release'
@@ -1055,12 +1054,6 @@ const ApiGrokProviderToolsWireRoute =
   ApiGrokProviderToolsWireRouteImport.update({
     id: '/api/grok-provider-tools-wire',
     path: '/api/grok-provider-tools-wire',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiGroqTranscriptionFetchRoute =
-  ApiGroqTranscriptionFetchRouteImport.update({
-    id: '/api/groq-transcription-fetch',
-    path: '/api/groq-transcription-fetch',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiHarnessAgentTreeRoute = ApiHarnessAgentTreeRouteImport.update({
@@ -2086,7 +2079,6 @@ export interface FileRoutesByFullPath {
   '/api/generation-persistence-server': typeof ApiGenerationPersistenceServerRoute
   '/api/grok-image-2-options': typeof ApiGrokImage2OptionsRoute
   '/api/grok-provider-tools-wire': typeof ApiGrokProviderToolsWireRoute
-  '/api/groq-transcription-fetch': typeof ApiGroqTranscriptionFetchRoute
   '/api/harness-agent-tree': typeof ApiHarnessAgentTreeRoute
   '/api/harness-client-events': typeof ApiHarnessClientEventsRoute
   '/api/harness-close-release': typeof ApiHarnessCloseReleaseRoute
@@ -2394,7 +2386,6 @@ export interface FileRoutesByTo {
   '/api/generation-persistence-server': typeof ApiGenerationPersistenceServerRoute
   '/api/grok-image-2-options': typeof ApiGrokImage2OptionsRoute
   '/api/grok-provider-tools-wire': typeof ApiGrokProviderToolsWireRoute
-  '/api/groq-transcription-fetch': typeof ApiGroqTranscriptionFetchRoute
   '/api/harness-agent-tree': typeof ApiHarnessAgentTreeRoute
   '/api/harness-client-events': typeof ApiHarnessClientEventsRoute
   '/api/harness-close-release': typeof ApiHarnessCloseReleaseRoute
@@ -2703,7 +2694,6 @@ export interface FileRoutesById {
   '/api/generation-persistence-server': typeof ApiGenerationPersistenceServerRoute
   '/api/grok-image-2-options': typeof ApiGrokImage2OptionsRoute
   '/api/grok-provider-tools-wire': typeof ApiGrokProviderToolsWireRoute
-  '/api/groq-transcription-fetch': typeof ApiGroqTranscriptionFetchRoute
   '/api/harness-agent-tree': typeof ApiHarnessAgentTreeRoute
   '/api/harness-client-events': typeof ApiHarnessClientEventsRoute
   '/api/harness-close-release': typeof ApiHarnessCloseReleaseRoute
@@ -3013,7 +3003,6 @@ export interface FileRouteTypes {
     | '/api/generation-persistence-server'
     | '/api/grok-image-2-options'
     | '/api/grok-provider-tools-wire'
-    | '/api/groq-transcription-fetch'
     | '/api/harness-agent-tree'
     | '/api/harness-client-events'
     | '/api/harness-close-release'
@@ -3321,7 +3310,6 @@ export interface FileRouteTypes {
     | '/api/generation-persistence-server'
     | '/api/grok-image-2-options'
     | '/api/grok-provider-tools-wire'
-    | '/api/groq-transcription-fetch'
     | '/api/harness-agent-tree'
     | '/api/harness-client-events'
     | '/api/harness-close-release'
@@ -3629,7 +3617,6 @@ export interface FileRouteTypes {
     | '/api/generation-persistence-server'
     | '/api/grok-image-2-options'
     | '/api/grok-provider-tools-wire'
-    | '/api/groq-transcription-fetch'
     | '/api/harness-agent-tree'
     | '/api/harness-client-events'
     | '/api/harness-close-release'
@@ -3938,7 +3925,6 @@ export interface RootRouteChildren {
   ApiGenerationPersistenceServerRoute: typeof ApiGenerationPersistenceServerRoute
   ApiGrokImage2OptionsRoute: typeof ApiGrokImage2OptionsRoute
   ApiGrokProviderToolsWireRoute: typeof ApiGrokProviderToolsWireRoute
-  ApiGroqTranscriptionFetchRoute: typeof ApiGroqTranscriptionFetchRoute
   ApiHarnessAgentTreeRoute: typeof ApiHarnessAgentTreeRoute
   ApiHarnessClientEventsRoute: typeof ApiHarnessClientEventsRoute
   ApiHarnessCloseReleaseRoute: typeof ApiHarnessCloseReleaseRoute
@@ -5082,13 +5068,6 @@ declare module '@tanstack/react-router' {
       path: '/api/grok-provider-tools-wire'
       fullPath: '/api/grok-provider-tools-wire'
       preLoaderRoute: typeof ApiGrokProviderToolsWireRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/groq-transcription-fetch': {
-      id: '/api/groq-transcription-fetch'
-      path: '/api/groq-transcription-fetch'
-      fullPath: '/api/groq-transcription-fetch'
-      preLoaderRoute: typeof ApiGroqTranscriptionFetchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/harness-agent-tree': {
@@ -6457,7 +6436,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGenerationPersistenceServerRoute: ApiGenerationPersistenceServerRoute,
   ApiGrokImage2OptionsRoute: ApiGrokImage2OptionsRoute,
   ApiGrokProviderToolsWireRoute: ApiGrokProviderToolsWireRoute,
-  ApiGroqTranscriptionFetchRoute: ApiGroqTranscriptionFetchRoute,
   ApiHarnessAgentTreeRoute: ApiHarnessAgentTreeRoute,
   ApiHarnessClientEventsRoute: ApiHarnessClientEventsRoute,
   ApiHarnessCloseReleaseRoute: ApiHarnessCloseReleaseRoute,
