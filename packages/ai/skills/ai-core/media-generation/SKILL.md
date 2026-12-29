@@ -62,7 +62,7 @@ export async function POST(req: Request) {
   }
 
   const stream = generateImage({
-    adapter: openaiImage('gpt-image-1'),
+    adapter: openaiImage('gpt-image-2.5-flare'),
     threadId,
     runId,
     prompt: input.prompt,
@@ -139,7 +139,7 @@ export const generateImageStreamFn = createServerFn({ method: 'POST' })
   .handler(({ data }) => {
     return toServerSentEventsResponse(
       generateImage({
-        adapter: openaiImage(data.model ?? 'gpt-image-1'),
+        adapter: openaiImage(data.model ?? 'gpt-image-2.5-flare'),
         threadId: data.threadId,
         prompt: data.prompt,
         stream: true,
@@ -176,8 +176,8 @@ function ImageGenerator() {
 
 ### 1. Image Generation
 
-Supported adapters: `openaiImage` (gpt-image-2.5-flare, gpt-image-2.5-sunburst,
-gpt-image-2, gpt-image-1, gpt-image-1-mini), `geminiImage` (gemini-nano-banana-2.1,
+Supported adapters: `openaiImage` (gpt-image-2.6-flare, gpt-image-2.6-sunburst,
+gpt-image-2.5-flare, gpt-image-2.5-sunburst, gpt-image-2), `geminiImage` (gemini-nano-banana-2.1,
 gemini-3.1-flash-image, gemini-3.1-flash-lite-image, gemini-3-pro-image)
 and `byteplusImage` (Seedream — `seedream-4-0-250828`, `seedream-4-5-251128`,
 the 5.0 family).
@@ -200,7 +200,7 @@ import { geminiImage } from '@tanstack/ai-gemini'
 
 // OpenAI with quality/background options
 const openaiResult = await generateImage({
-  adapter: openaiImage('gpt-image-1'),
+  adapter: openaiImage('gpt-image-2.5-flare'),
   threadId: 'thread-1',
   prompt: 'A cat wearing a hat',
   size: '1024x1024',
@@ -356,7 +356,7 @@ with `allowUrlFetch: true` on the adapter config
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | OpenAI     | Every gpt-image model → `images.edit()` (up to 16).                                                                                                                                                      | Sora-2 / -pro → `input_reference` (single). Throws if >1.                                                                                                                                                                                                                                                                                     |
 | Gemini     | Native image models send prompt parts as Interactions content blocks. Pass the previous `result.id` as `modelOptions.previous_interaction_id` to edit without resending that image.                      | Veo → first un-roled / `'start_frame'` image is the input image; `'end_frame'` → `lastFrame`; `'reference'` / `'character'` → `referenceImages`. Omni Flash sends image/video parts as interaction content blocks (no role routing).                                                                                                          |
-| fal        | Per-endpoint field names from a generated map (`pnpm generate:fal-image-fields`). Defaults: 1 input → `image_url`; >1 → `image_urls`; roles → `mask_url` / `control_image_url` / `reference_image_urls`. | Per-endpoint map (e.g. Kling i2v start frame → `image_url`). Defaults: 1 input → `image_url`; `start_frame`/`end_frame` → `start_image_url`/`end_image_url`; `reference` → `reference_image_urls`.                                                                                                                                            |
+| fal        | Per-endpoint field names from a generated map (`pnpm generate:provider-clients`). Defaults: 1 input → `image_url`; >1 → `image_urls`; roles → `mask_url` / `control_image_url` / `reference_image_urls`. | Per-endpoint map (e.g. Kling i2v start frame → `image_url`). Defaults: 1 input → `image_url`; `start_frame`/`end_frame` → `start_image_url`/`end_image_url`; `reference` → `reference_image_urls`.                                                                                                                                            |
 | Grok       | grok-imagine models → `/v1/images/edits` JSON endpoint (≤3 sources, addressed by xAI in request order; prompt sent verbatim; mask/control throw).                                                        | Un-roled / `'start_frame'` image → starting frame; `'reference'` / `'character'` → `reference_images` (1.5). On 1.5 a starting frame can be combined with reference inputs (it pins the first frame). A `video` part + `modelOptions.mode: 'edit' \| 'extend'` routes to `/videos/edits` / `/videos/extensions` on `grok-imagine-video` only. |
 | OpenRouter | Prompt parts map 1:1 onto multimodal `text` / `image_url` content parts, preserving interleaved order.                                                                                                   | Dedicated async API (`openRouterVideo`): `start_frame`/`end_frame` → `frame_images[]` (`first_frame`/`last_frame`); `reference`/`character` → `input_references[]`; an unroled image defaults to the start frame. Frame roles validated against the model's `supported_frame_images` metadata.                                                |
 | Anthropic  | n/a (no image generation API).                                                                                                                                                                           | n/a                                                                                                                                                                                                                                                                                                                                           |
@@ -859,7 +859,7 @@ aspect-ratio size template like `'16:9_720p'`, durations 4-30s on the 2.5 series
 (`dreamina-seedance-2-5-260628` up to `4k`, `dreamina-seedance-2-5-flash-261115` up to `720p`), 4-15s on the 2.0 family,
 4-12s on 1.5-pro, 2-12s on the 1.0-pro models; reads `ARK_API_KEY`),
 `openRouterVideo(...)` (OpenRouter's dedicated `POST /api/v1/videos` gateway),
-and `falVideo(...)` (hosted models; `duration` typed from `@fal-ai/client`'s
+and `falVideo(...)` (hosted models; `duration` typed from the fal activity schemas'
 `EndpointTypeMap` — `'5' | '10'` on Kling 2.6, `'3'`…`'15'` on Kling 3,
 `'4s' | '6s' | '8s'` on Veo 3.1, `'5s' | '9s'` on Luma; `availableDurations()` /
 `snapDuration()` on the curated set; see cost tracking below).
@@ -988,7 +988,7 @@ export async function POST(req: Request) {
   }
   return toServerSentEventsResponse(
     generateImage({
-      adapter: openaiImage('gpt-image-1'),
+      adapter: openaiImage('gpt-image-2.5-flare'),
       prompt: input.prompt,
       threadId, // the slot recorded on the job + artifacts
       runId,
@@ -1149,7 +1149,7 @@ export const generateImageStreamFn = createServerFn({ method: 'POST' })
     // BUG: returning raw stream -- client cannot parse this
     // (also a type error: an AsyncIterable is not a valid server-function return)
     return generateImage({
-      adapter: openaiImage('gpt-image-1'),
+      adapter: openaiImage('gpt-image-2.5-flare'),
       threadId: 'thread-1',
       prompt: data.prompt,
       stream: true,
@@ -1169,7 +1169,7 @@ export const generateImageStreamFn = createServerFn({ method: 'POST' })
   .handler(({ data }) => {
     return toServerSentEventsResponse(
       generateImage({
-        adapter: openaiImage('gpt-image-1'),
+        adapter: openaiImage('gpt-image-2.5-flare'),
         threadId: 'thread-1',
         prompt: data.prompt,
         stream: true,

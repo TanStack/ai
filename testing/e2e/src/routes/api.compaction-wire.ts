@@ -221,7 +221,7 @@ export const Route = createFileRoute('/api/compaction-wire')({
     handlers: {
       POST: async ({ request }) => {
         const strategyParam = new URL(request.url).searchParams.get('strategy')
-        const clear = strategyParam === 'clear'
+        const clear = strategyParam === 'clear' || strategyParam === 'clear-zero'
         const anthropic = strategyParam?.startsWith('anthropic-native') ?? false
 
         const requestBodies: Array<unknown> = []
@@ -278,7 +278,9 @@ export const Route = createFileRoute('/api/compaction-wire')({
 
         const messages = clear ? clearMessages : evictMessages
         const strategy: CompactionStrategy = clear
-          ? clearToolResults({ keepRecentToolResults: 1 })
+          ? clearToolResults({
+              keepRecentToolResults: strategyParam === 'clear-zero' ? 0 : 1,
+            })
           : strategyParam === 'empty-summary'
             ? summarizeOldest({
                 summarize: async () => '',

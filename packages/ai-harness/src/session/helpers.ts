@@ -960,6 +960,10 @@ export function referenceNote(
 /** Why recovery fails an agent run whose host stopped. */
 export const AGENT_STOPPED = 'The host stopped during this agent run.'
 
+/** Why recovery fails an agent run that it continues in a new run. */
+export const AGENT_CONTINUED =
+  'The host stopped. The session continued this agent run in a new run.'
+
 /**
  * The kinds a model reads: the adapter's input list, narrowed by
  * `media.accepts`. Either one alone when only one is known, and `undefined`

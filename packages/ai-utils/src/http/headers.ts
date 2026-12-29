@@ -79,6 +79,24 @@ export function toHeaderRecord(headers: HeadersLike) {
   return record
 }
 
+// The SDK merges its own defaults after this step. Keep explicit removals
+// so those defaults cannot restore headers the caller cleared.
+export function mergeSdkHeaders(...sources: Array<HeadersLike>) {
+  const result = new Map<string, Array<string> | null>()
+  for (const source of sources) {
+    const seen = new Set<string>()
+    for (const [name, value] of headerEntries(source)) {
+      const key = name.toLowerCase()
+      const previous = seen.has(key) ? result.get(key) : null
+      if (value === null) result.set(key, null)
+      else if (previous) previous.push(value)
+      else result.set(key, [value])
+      seen.add(key)
+    }
+  }
+  return Object.fromEntries(result)
+}
+
 /**
  * Merges header sources into one `Headers`, with the same rules as the
  * Stainless SDKs:

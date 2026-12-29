@@ -136,6 +136,7 @@ const defaultModels: Record<Provider, string> = {
   // Record<Provider, …> constraint.
   elevenlabs: '',
   cartesia: '',
+  cohere: '',
   llmgateway: 'gpt-5.6-terra',
   cloudflare: '@cf/zai-org/glm-5.3-flash',
   neon: 'gemini-3-8-flash',
@@ -278,11 +279,10 @@ export function createTextAdapter(
           defaultHeaders: testHeaders,
         }),
       }),
-    // NOTE: Only the OpenAI-compatible Bedrock paths are E2E-covered here.
-    // The default `bedrock-converse` adapter uses the AWS binary event-stream
-    // (vnd.amazon.eventstream) Converse protocol, which aimock cannot replay —
-    // that path is covered by unit tests in packages/ai-bedrock/tests/converse/
-    // instead. See testing/e2e/README.md § "Bedrock Converse coverage gap".
+    // NOTE: Only the OpenAI-compatible Bedrock paths are in the provider matrix
+    // here. The default `BedrockConverseTextAdapter` is covered by targeted
+    // specs and unit tests in packages/ai-bedrock/tests/converse/ instead.
+    // See testing/e2e/README.md § "Bedrock Converse coverage gap".
     bedrock: () =>
       createChatOptions({
         adapter: createBedrockText(
@@ -422,6 +422,9 @@ export function createTextAdapter(
       throw new Error(
         'ElevenLabs has no text/chat adapter — use createTTSAdapter or createTranscriptionAdapter.',
       )
+    },
+    cohere: () => {
+      throw new Error('Use createTranscriptionAdapter for Cohere transcription')
     },
     cartesia: () => {
       throw new Error(

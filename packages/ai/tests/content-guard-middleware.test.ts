@@ -535,6 +535,38 @@ describe('contentGuardMiddleware', () => {
       expect(text).not.toMatch(/\d{3}-\d{2}-\d{4}/)
     })
 
+    it('applies a later rule to the original text across deltas', async () => {
+      const { adapter } = createMockAdapter({
+        iterations: [
+          [
+            ev.runStarted(),
+            ev.textContent('hello token', 'msg-1'),
+            ev.textContent('s', 'msg-1'),
+            ev.runFinished('stop'),
+          ],
+        ],
+      })
+
+      const stream = chat({
+        threadId: 'thread-1',
+        adapter,
+        messages: [{ role: 'user', content: 'Hi' }],
+        middleware: [
+          contentGuardMiddleware({
+            rules: [
+              { pattern: /token(?!s)/g, replacement: 'XXXXX' },
+              { pattern: /tokens/g, replacement: '[REDACTED]' },
+            ],
+            strategy: 'buffered',
+            bufferSize: 6,
+          }),
+        ],
+      })
+
+      const chunks = await collectChunks(stream as AsyncIterable<StreamChunk>)
+      expect(getDeltas(chunks).join('')).toBe('hello [REDACTED]')
+    })
+
     it('should flush remaining buffer on stream end', async () => {
       const { adapter } = createMockAdapter({
         iterations: [

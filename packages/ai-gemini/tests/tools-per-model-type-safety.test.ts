@@ -7,7 +7,7 @@
 import { beforeAll, describe, it } from 'vitest'
 import { z } from 'zod'
 import { Environment } from '@google/genai'
-import { toolDefinition } from '@tanstack/ai'
+import { brandProviderTool, toolDefinition } from '@tanstack/ai'
 import { geminiText } from '../src'
 import {
   codeExecutionTool,
@@ -18,6 +18,7 @@ import {
   googleSearchTool,
   urlContextTool,
 } from '../src/tools'
+import type { ProviderTool } from '@tanstack/ai'
 import type { TextActivityOptions } from '@tanstack/ai/adapters'
 
 // Helper — keeps each `it` body to one call (test-hygiene Rule 1).
@@ -42,6 +43,18 @@ const userTool = toolDefinition({
 }).server(async ({ msg }) => msg)
 
 describe('Gemini per-model tool gating', () => {
+  it('checks portable computer use against the same model capability', () => {
+    const computer = brandProviderTool<ProviderTool<string, 'computer'>>({
+      name: 'computer',
+      description: 'Control the page',
+    })
+    typedTools(geminiText('gemini-4-hydrogen'), [computer])
+    typedTools(geminiText('gemini-2.5-flash'), [
+      // @ts-expect-error - this model does not offer computer use
+      computer,
+    ])
+  })
+
   it('gemini-3.8-flash accepts the Gemini 3.7 Flash tool set', () => {
     const adapter = geminiText('gemini-3.8-flash')
     typedTools(adapter, [

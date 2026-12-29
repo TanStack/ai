@@ -2,6 +2,7 @@ import { EventType } from '@ag-ui/core'
 import { toRunErrorPayload } from '../error-payload'
 import { MAX_TOKENS_KEYS } from '../../utilities/sampling-keys'
 import { rebuildTokenUsage } from '../../utilities/ag-ui-usage'
+import { runErrorEventToError } from '../../utilities/errors'
 import type { AdapterYieldChunk } from '../../utilities/adapter-yield-chunk'
 import { tanstackMetadata } from '../../utilities/merge-metadata'
 import { normalizeStreamChunk } from '../../utilities/normalize-stream-chunk'
@@ -46,10 +47,7 @@ function throwRunError(
     typeof chunk.message === 'string' && chunk.message.length > 0
       ? chunk.message
       : 'Summarization failed'
-  const err = new Error(message)
-  if (typeof chunk.code === 'string') {
-    ;(err as Error & { code?: string }).code = chunk.code
-  }
+  const err = runErrorEventToError({ ...chunk, message })
   // A run cut off at `maxLength` still bills its tokens.
   const usage = rebuildTokenUsage(chunk.usage, tanstackMetadata(chunk)?.usage)
   if (usage) Object.assign(err, { usage })

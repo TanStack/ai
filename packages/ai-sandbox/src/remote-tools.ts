@@ -72,6 +72,7 @@ export function remoteToolStubs(
     name: descriptor.name,
     description: descriptor.description ?? '',
     inputSchema: descriptor.inputSchema,
+    metadata: { annotations: descriptor.annotations },
     execute: (args: unknown, options?: { abortSignal?: AbortSignal }) =>
       executor.execute(
         descriptor.name,
@@ -95,6 +96,7 @@ export function toolDescriptors(tools: Array<AnyTool>): Array<ToolDescriptor> {
     inputSchema: isJsonSchemaObject(tool.inputSchema)
       ? tool.inputSchema
       : { type: 'object', properties: {} },
+    annotations: tool.metadata?.annotations,
   }))
 }
 

@@ -17,13 +17,9 @@ import { test, expect } from './fixtures'
  * rejection path IS asserted end-to-end, for both a RUN_ERROR-yielding
  * adapter (OpenAI) and a throwing one (Gemini).
  */
-// Serial mode: each test clears then re-populates the aimock journal.
-test.describe.configure({ mode: 'serial' })
-
 test.describe('file content source — wire format', () => {
-  test.beforeEach(async ({ request, aimockPort }) => {
-    await request.delete(`http://127.0.0.1:${aimockPort}/v1/_requests`)
-  })
+  // No journal reset here: parallel tests share the journal, so each test
+  // filters it by `testId`.
 
   test('openai: an own-provider handle completes the round-trip (input_image.file_id covered by unit test)', async ({
     request,
@@ -40,8 +36,10 @@ test.describe('file content source — wire format', () => {
     const journal = await request.get(
       `http://127.0.0.1:${aimockPort}/v1/_requests`,
     )
-    const entries = (await journal.json()) as Array<{ body: any }>
-    expect(entries.length).toBeGreaterThan(0)
+    const entries = (await journal.json()) as Array<{
+      headers?: Record<string, string>
+    }>
+    expect(entries.some((e) => e.headers?.['x-test-id'] === testId)).toBe(true)
   })
 
   test('openai: a gemini-only reference is rejected — no openai entry in the record', async ({

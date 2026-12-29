@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { AppRenderer } from '@mcp-ui/client'
 import type { UIResourcePart } from '@tanstack/ai'
 import type { McpAppBridge } from '@tanstack/ai-client'
@@ -36,7 +37,21 @@ function resultToText(result: unknown): string {
   return stringify(result) ?? 'null'
 }
 
-export function MCPAppResource(props: MCPAppResourceProps): JSX.Element {
+function mcpAppResourceEqual(
+  prev: MCPAppResourceProps,
+  next: MCPAppResourceProps,
+): boolean {
+  return (
+    prev.part === next.part &&
+    prev.bridge === next.bridge &&
+    prev.toolInput === next.toolInput &&
+    prev.sandbox.url.href === next.sandbox.url.href
+  )
+}
+
+export const MCPAppResource = memo(function MCPAppResource(
+  props: MCPAppResourceProps,
+): JSX.Element {
   const { bridge } = props
   return (
     <AppRenderer
@@ -85,4 +100,4 @@ export function MCPAppResource(props: MCPAppResourceProps): JSX.Element {
       }
     />
   )
-}
+}, mcpAppResourceEqual)

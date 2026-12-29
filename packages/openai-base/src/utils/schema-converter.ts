@@ -22,6 +22,28 @@ const SUPPORTED_STRING_FORMATS = new Set([
   'uuid',
 ])
 
+const LITERAL_KEYWORDS = new Set(['const', 'enum', 'default', 'examples'])
+// The keys under these keywords are names (a property named `const`), not
+// keywords, so each value is a schema.
+const SCHEMA_MAP_KEYWORDS = new Set([
+  'properties',
+  'patternProperties',
+  'dependentSchemas',
+  // Draft-04/07: a property name maps to a schema (or a list of names).
+  'dependencies',
+  '$defs',
+  'definitions',
+])
+
+/** Clone JSON data without interpreting any of its keys as schema keywords. */
+function cloneDataValue(node: any): any {
+  if (Array.isArray(node)) return node.map(cloneDataValue)
+  if (node === null || typeof node !== 'object') return node
+  return Object.fromEntries(
+    Object.entries(node).map(([key, value]) => [key, cloneDataValue(value)]),
+  )
+}
+
 /**
  * Recursively drop JSON-Schema `format` keywords whose value isn't in OpenAI's
  * strict-mode allowlist. Pure — returns a fresh tree and never mutates `node`,
@@ -30,9 +52,18 @@ const SUPPORTED_STRING_FORMATS = new Set([
  * A property *named* `format` always has a schema (object/boolean) value, never
  * a bare string, so it is preserved and recursed into; only the `format`
  * *keyword* (whose value is a string) is subject to removal.
+ *
+ * Data-value keywords (`default`, `examples`, `const`, `enum`) are cloned
+ * verbatim: objects inside them may legitimately have a `format` string field.
  */
 export function stripUnsupportedFormats(node: any): any {
-  if (Array.isArray(node)) return node.map(stripUnsupportedFormats)
+  return stripFormatsInSchemaNode(node, false)
+}
+
+function stripFormatsInSchemaNode(node: any, isSchemaMap: boolean): any {
+  if (Array.isArray(node)) {
+    return node.map((item) => stripFormatsInSchemaNode(item, false))
+  }
   if (node === null || typeof node !== 'object') return node
 
   // `Object.fromEntries` keeps an own key named `__proto__`. An assignment
@@ -45,7 +76,15 @@ export function stripUnsupportedFormats(node: any): any {
           typeof value !== 'string' ||
           SUPPORTED_STRING_FORMATS.has(value),
       )
-      .map(([key, value]) => [key, stripUnsupportedFormats(value)]),
+      .map(([key, value]) => [
+        key,
+        !isSchemaMap && LITERAL_KEYWORDS.has(key)
+          ? cloneDataValue(value)
+          : stripFormatsInSchemaNode(
+              value,
+              !isSchemaMap && SCHEMA_MAP_KEYWORDS.has(key),
+            ),
+      ]),
   )
 }
 
@@ -95,6 +134,10 @@ export type StrictRecordMap = {
   properties?: Record<string, StrictRecordMap>
   items?: StrictRecordMap | Array<StrictRecordMap>
   values?: StrictRecordMap
+  variants?: {
+    discriminator: string
+    maps: Array<[DiscriminatorValue, StrictRecordMap]>
+  }
 }
 
 interface CoercedStrictSchema extends StructuredOutputCompatibility {
@@ -150,6 +193,7 @@ export function makeStructuredOutputCompatibleWithMap(
  * - `oneOf` / `allOf` / `not` — combinator keywords strict mode rejects
  * - `prefixItems` — 2020-12 tuple keyword. openai-node's strict transform
  *   rejects it, so we send those tools with `strict: false` instead
+ * - `patternProperties` / `uniqueItems` — strict mode does not permit them
  * - `$ref` / `$defs` / `definitions` — references and definition pools whose
  *   object subschemas escape the `additionalProperties: false` normalization
  *   strict mode requires
@@ -159,6 +203,8 @@ const STRICT_UNSUPPORTED_KEYWORDS: ReadonlyArray<string> = [
   'allOf',
   'not',
   'prefixItems',
+  'patternProperties',
+  'uniqueItems',
   '$ref',
   '$defs',
   'definitions',
@@ -195,15 +241,14 @@ const TYPE_INDICATOR_KEYWORDS: ReadonlyArray<string> = [
  * 3. It contains an open object schema. OpenAI strict mode requires objects to
  *    set `additionalProperties: false`, which would change the semantics of a
  *    free-form map rather than merely normalizing it.
- * 4. An `anyOf` variant itself needs null widening or a record rewrite. The
- *    inverse map is intentionally schema-blind, so it cannot select a variant
- *    without risking removal of a genuine nullable value accepted by another
- *    variant.
+ * 4. An `anyOf` variant itself needs null widening or a record rewrite, and
+ *    another variant takes objects or arrays too. The inverse map is
+ *    intentionally schema-blind, so without a discriminator it cannot select a
+ *    variant without risking removal of a genuine nullable value accepted by
+ *    another variant.
  *
- * Conservative by design: for (1) keywords are matched as object keys, so a
- * property literally named e.g. `oneOf` also trips it. That only costs that one
- * tool its strict mode, which is strictly safer than a false "compatible"
- * verdict that 400s the whole request.
+ * For (1), the scan matches keyword keys only. It skips property names, and
+ * it does not enter literal values (`const`, `enum`, `default`, `examples`).
  */
 export function isStrictModeCompatible(
   schema: unknown,
@@ -243,7 +288,7 @@ export function strictModeFallbackReason(
     return 'schema has an open object (for example z.record())'
   }
   if (containsUntrackableAnyOfWidening(schema, options ?? {})) {
-    return 'schema has an optional field or a record inside an anyOf variant'
+    return 'schema has an optional field or a record in an anyOf of several objects or lists, or in an anyOf that has its own object or array keyword'
   }
   return undefined
 }
@@ -258,8 +303,8 @@ export interface StrictSchemaOptions {
   records?: boolean
   /**
    * Send a discriminated `oneOf` as `anyOf` and record per-variant null
-   * widening, keyed by the discriminator's `const`. Only for tool inputs,
-   * which `createToolInputNormalizer` restores with that map.
+   * widening, keyed by the discriminator's `const`. Only where the caller
+   * restores the response with that map (`restoreStrictValue`).
    */
   discriminatedUnions?: boolean
 }
@@ -271,15 +316,16 @@ export const TOOL_SCHEMA_OPTIONS: StrictSchemaOptions = {
 }
 
 /**
- * Record options for a structured-output request and its response restore.
- * Returns `undefined` when the schema has a rewrite the inverse map cannot
- * track (e.g. a record inside `anyOf`), matching the tool path's fallback.
+ * Options for a structured-output request and its response restore: the
+ * same as tool inputs. Returns `undefined` when the schema has a rewrite the
+ * inverse map cannot track (e.g. a record next to another object in `anyOf`),
+ * matching the tool path's fallback.
  */
-export function structuredOutputRecordOptions(
+export function structuredOutputSchemaOptions(
   schema: Record<string, any>,
 ): StrictSchemaOptions | undefined {
-  return isStrictModeCompatible(schema, { records: true })
-    ? { records: true }
+  return isStrictModeCompatible(schema, TOOL_SCHEMA_OPTIONS)
+    ? TOOL_SCHEMA_OPTIONS
     : undefined
 }
 
@@ -325,8 +371,9 @@ export function warnStrictFallback(
 
 /**
  * Reports strict conversions whose rewrites cannot be represented by the
- * schema-blind inverse map. Optional `anyOf` wrappers remain supported: only
- * widening or a record rewrite inside one of their variants triggers fallback.
+ * schema-blind inverse map: widening or a record rewrite inside an `anyOf`
+ * where more than one variant takes objects or arrays and no discriminator
+ * tells them apart.
  */
 function containsUntrackableAnyOfWidening(
   schema: unknown,
@@ -384,18 +431,28 @@ function containsOpenObject(node: unknown, records: boolean): boolean {
   )
 }
 
+/** Finds an unsupported keyword, skipping property names and literal values. */
 function findStrictUnsupportedKeyword(node: unknown): string | undefined {
   if (Array.isArray(node)) {
-    for (const item of node) {
-      const found = findStrictUnsupportedKeyword(item)
-      if (found !== undefined) return found
-    }
-    return undefined
+    return firstDefined(node, findStrictUnsupportedKeyword)
   }
-  if (node === null || typeof node !== 'object') return undefined
-  for (const [key, value] of Object.entries(node)) {
+  if (!isSchemaObject(node)) return undefined
+  return firstDefined(Object.entries(node), ([key, value]) => {
     if (STRICT_UNSUPPORTED_KEYWORDS.includes(key)) return key
-    const found = findStrictUnsupportedKeyword(value)
+    if (LITERAL_KEYWORDS.has(key)) return undefined
+    const isSchemaMap = SCHEMA_MAP_KEYWORDS.has(key) && isSchemaObject(value)
+    return findStrictUnsupportedKeyword(
+      isSchemaMap ? Object.values(value) : value,
+    )
+  })
+}
+
+function firstDefined<TItem, TResult>(
+  items: Array<TItem>,
+  find: (item: TItem) => TResult | undefined,
+): TResult | undefined {
+  for (const item of items) {
+    const found = find(item)
     if (found !== undefined) return found
   }
   return undefined
@@ -620,6 +677,49 @@ function literalValue(
     : undefined
 }
 
+const SCALAR_TYPES = new Set(['string', 'number', 'integer', 'boolean', 'null'])
+
+/** Whether `schema` takes no object or array, so no rewrite can be inside it. */
+function isScalarSchema(schema: unknown): boolean {
+  if (!isSchemaObject(schema)) return false
+  if (Array.isArray(schema.anyOf)) return schema.anyOf.every(isScalarSchema)
+  const literals = 'const' in schema ? [schema.const] : schema.enum
+  return Array.isArray(literals)
+    ? literals.every((value) => value === null || typeof value !== 'object')
+    : [schema.type].flat().every((type) => SCALAR_TYPES.has(type))
+}
+
+/** The JSON Schema keywords that limit an object or an array. */
+const CONTAINER_KEYWORDS = [
+  'type',
+  'properties',
+  'patternProperties',
+  'additionalProperties',
+  'unevaluatedProperties',
+  'propertyNames',
+  'required',
+  'dependencies',
+  'dependentRequired',
+  'dependentSchemas',
+  'minProperties',
+  'maxProperties',
+  'items',
+  'prefixItems',
+  'additionalItems',
+  'unevaluatedItems',
+  'contains',
+  'minContains',
+  'maxContains',
+  'minItems',
+  'maxItems',
+  'uniqueItems',
+]
+
+/** Whether a union node itself limits its objects or arrays. */
+function hasContainerKeyword(union: Record<string, any>): boolean {
+  return CONTAINER_KEYWORDS.some((keyword) => keyword in union)
+}
+
 /**
  * The property that tells the variants of a union apart: every variant is an
  * object that requires it and gives it a distinct literal. The inverse map
@@ -654,17 +754,6 @@ function unionDiscriminator(variants: Array<unknown>): string | undefined {
  * are and keep the tool non-strict. The root keeps its `oneOf`: strict mode
  * needs an object root, so a union root still falls back.
  */
-const LITERAL_KEYWORDS = new Set(['const', 'enum', 'default', 'examples'])
-// The keys under these keywords are names (a property named `const`), not
-// keywords, so each value is a schema.
-const SCHEMA_MAP_KEYWORDS = new Set([
-  'properties',
-  'patternProperties',
-  'dependentSchemas',
-  '$defs',
-  'definitions',
-])
-
 function discriminatedOneOfToAnyOf(
   node: unknown,
   isRoot = true,
@@ -959,29 +1048,49 @@ function coerceStrictSchema(
       coerceStrictSchema(variant, variant.required || [], root, options),
     )
     result.anyOf = variants.map((variant) => variant.schema)
+    // Only an object or an array can hold a rewrite. When one variant takes
+    // them, as in `T | null`, its maps fit every value they can apply to.
+    const isPlainUnion = !hasContainerKeyword(result)
+    const containers = isPlainUnion
+      ? original.filter((variant) => !isScalarSchema(variant))
+      : original
+    const hasOneContainer = isPlainUnion && containers.length === 1
+    if (hasOneContainer) {
+      const container = variants[original.indexOf(containers[0])]
+      Object.assign(nullWideningMap, container?.nullWideningMap)
+      Object.assign(recordMap, container?.recordMap)
+    }
     const discriminator = options.discriminatedUnions
-      ? unionDiscriminator(original)
+      ? unionDiscriminator(containers)
       : undefined
     hasUntrackableAnyOfWidening ||= variants.some(
       (variant) =>
-        variant.recordMap !== undefined ||
         (discriminator === undefined &&
-          variant.nullWideningMap !== undefined) ||
+          !hasOneContainer &&
+          (variant.recordMap !== undefined ||
+            variant.nullWideningMap !== undefined)) ||
         variant.hasUntrackableAnyOfWidening,
     )
     if (discriminator !== undefined) {
-      const maps = variants.flatMap(
-        (
-          { nullWideningMap: map },
-          index,
-        ): Array<[DiscriminatorValue, NullWideningMap]> => {
-          const literal = literalValue(
-            original[index].properties[discriminator],
-          )
-          return map && literal ? [[literal.value, map]] : []
-        },
-      )
-      if (maps.length > 0) nullWideningMap.variants = { discriminator, maps }
+      const byVariant = <TMap>(
+        pick: (variant: CoercedStrictSchema) => TMap | undefined,
+      ) =>
+        variants.flatMap(
+          (variant, index): Array<[DiscriminatorValue, TMap]> => {
+            const map = pick(variant)
+            const literal =
+              map && literalValue(original[index].properties[discriminator])
+            return literal ? [[literal.value, map]] : []
+          },
+        )
+      const nullMaps = byVariant((variant) => variant.nullWideningMap)
+      if (nullMaps.length > 0) {
+        nullWideningMap.variants = { discriminator, maps: nullMaps }
+      }
+      const recordMaps = byVariant((variant) => variant.recordMap)
+      if (recordMaps.length > 0) {
+        recordMap.variants = { discriminator, maps: recordMaps }
+      }
     }
   }
 

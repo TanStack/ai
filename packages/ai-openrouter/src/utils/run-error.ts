@@ -1,5 +1,8 @@
 import { CONTEXT_OVERFLOW_CODE } from '@tanstack/ai'
-import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
+import {
+  toRunErrorDetails,
+  toRunErrorPayload,
+} from '@tanstack/ai/adapter-internals'
 import { OpenRouterError } from '@openrouter/sdk/models/errors/openroutererror.js'
 
 /**
@@ -10,11 +13,27 @@ import { OpenRouterError } from '@openrouter/sdk/models/errors/openroutererror.j
 export function toOpenRouterRunErrorPayload(
   error: unknown,
   fallbackMessage: string,
-): { message: string; code: string | undefined } {
+): { message: string; code: string | undefined; status?: number } {
   const payload = toRunErrorPayload(error, fallbackMessage)
-  return error instanceof OpenRouterError &&
-    error.statusCode === 400 &&
-    payload.message.includes('maximum context length')
-    ? { ...payload, code: CONTEXT_OVERFLOW_CODE }
-    : payload
+  if (!(error instanceof OpenRouterError)) return payload
+  const { status } = toRunErrorDetails({ status: error.statusCode })
+  // A response validation error is also an OpenRouterError, even on HTTP 200.
+  if (status === undefined || status < 400) return payload
+  const code =
+    status === 400 && payload.message.includes('maximum context length')
+      ? CONTEXT_OVERFLOW_CODE
+      : (payload.code ?? String(status))
+  return { message: payload.message, code, status }
+}
+
+/**
+ * OpenRouter's SDK raises a proprietary `RequestAbortedError` on a caller
+ * abort. It and a DOM `AbortError` map to `code: 'aborted'`.
+ */
+export function isOpenRouterAbort(error: unknown): boolean {
+  const name =
+    error && typeof error === 'object'
+      ? (error as { name?: unknown }).name
+      : undefined
+  return name === 'AbortError' || name === 'RequestAbortedError'
 }

@@ -11,6 +11,7 @@ import { resolveDebugOption } from '../../logger/resolve'
 import { readErrorUsage, rebuildTokenUsage } from '../../utilities/ag-ui-usage'
 import { tanstackMetadata } from '../../utilities/merge-metadata'
 import { withDefaultModelOptions } from '../default-model-options'
+import { toRunErrorPayload } from '../error-payload'
 import {
   applyGenerationResultTransforms,
   createGenerationContext,
@@ -368,8 +369,9 @@ async function runSummarize(
         duration,
       })
     }
+    // The error can carry the provider body. The caller gets it, logs do not.
     logger.errors('summarize activity failed', {
-      error,
+      error: toRunErrorPayload(error, 'Summarization failed'),
       source: 'summarize',
     })
     throw error
