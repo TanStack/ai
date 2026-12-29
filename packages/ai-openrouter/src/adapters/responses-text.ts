@@ -458,7 +458,7 @@ export class OpenRouterResponsesTextAdapter<
     let usage: TokenUsage<OpenRouterProviderUsageDetails> | undefined
     // A refusal is reported once the terminal event brings the usage.
     let refusal: string | undefined
-    const refusalParts = new Map<string, string>()
+    const refusalParts = new Map<string, { text: string; finalized: boolean }>()
     let responseCompleted = false
     const refusalError = (text: string): AdapterYieldChunk => {
       const message = `Model refused: ${text}`
@@ -581,22 +581,41 @@ export class OpenRouterResponsesTextAdapter<
 
         if (
           chunk.type === 'response.refusal.delta' ||
-          chunk.type === 'response.refusal.done'
+          chunk.type === 'response.refusal.done' ||
+          (chunk.type === 'response.content_part.done' &&
+            chunk.part?.type === 'refusal')
         ) {
           // Some providers send a new item_id with every event, so the
           // indexes identify the part.
           const part = `${chunk.outputIndex}:${chunk.contentIndex}`
-          const streamed = refusalParts.get(part) ?? ''
-          // The text of the done event is final. It replaces the deltas.
-          refusalParts.set(
-            part,
-            chunk.type === 'response.refusal.done'
-              ? chunk.refusal || streamed
-              : typeof chunk.delta === 'string'
-                ? streamed + chunk.delta
-                : streamed,
-          )
-          refusal = [...refusalParts.values()].join('')
+          const entry = refusalParts.get(part) ?? {
+            text: '',
+            finalized: false,
+          }
+          if (chunk.type === 'response.content_part.done') {
+            if (
+              !entry.finalized &&
+              chunk.part?.type === 'refusal' &&
+              chunk.part.refusal
+            ) {
+              entry.text = chunk.part.refusal
+              entry.finalized = true
+              refusalParts.set(part, entry)
+              refusal = [...refusalParts.values()].map((p) => p.text).join('')
+            }
+            continue
+          }
+          // Non-empty refusal.done is final. It replaces the deltas.
+          if (chunk.type === 'response.refusal.done') {
+            if (chunk.refusal) {
+              entry.text = chunk.refusal
+              entry.finalized = true
+            }
+          } else if (!entry.finalized && typeof chunk.delta === 'string') {
+            entry.text += chunk.delta
+          }
+          refusalParts.set(part, entry)
+          refusal = [...refusalParts.values()].map((p) => p.text).join('')
           continue
         }
 

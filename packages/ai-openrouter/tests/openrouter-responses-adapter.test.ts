@@ -3676,6 +3676,58 @@ describe('OpenRouter responses adapter: streamed refusals', () => {
       [{ type: 'response.refusal.done', ...firstPart, refusal: '' }, completed],
       'Model refused: ',
     ],
+    [
+      'delta followed by populated response.content_part.done',
+      [
+        { type: 'response.refusal.delta', ...firstPart, delta: 'No' },
+        {
+          type: 'response.content_part.done',
+          ...firstPart,
+          part: { type: 'refusal', refusal: 'No thanks.' },
+        },
+        completed,
+      ],
+      'Model refused: No thanks.',
+    ],
+    [
+      'response.content_part.done alone',
+      [
+        {
+          type: 'response.content_part.done',
+          ...firstPart,
+          part: { type: 'refusal', refusal: 'Only closing.' },
+        },
+        completed,
+      ],
+      'Model refused: Only closing.',
+    ],
+    [
+      'response.refusal.done winning over conflicting response.content_part.done',
+      [
+        { type: 'response.refusal.done', ...firstPart, refusal: 'Final.' },
+        {
+          type: 'response.content_part.done',
+          ...firstPart,
+          part: { type: 'refusal', refusal: 'Conflict.' },
+        },
+        completed,
+      ],
+      'Model refused: Final.',
+    ],
+    [
+      'empty response.refusal.done followed by populated response.content_part.done',
+      [
+        { type: 'response.refusal.delta', ...firstPart, delta: 'No' },
+        { type: 'response.refusal.done', ...firstPart, refusal: '' },
+        {
+          type: 'response.content_part.done',
+          ...firstPart,
+          part: { type: 'refusal', refusal: 'No thanks.' },
+        },
+        completed,
+      ],
+      'Model refused: No thanks.',
+    ],
   ] as const)(
     'structuredOutputStream reports refusal for %s',
     async (_label, events, message) => {
@@ -3699,4 +3751,31 @@ describe('OpenRouter responses adapter: streamed refusals', () => {
       })
     },
   )
+
+  it('structuredOutputStream reports empty-response when only empty content_part.done refusal arrives', async () => {
+    setupMockSdkClient([
+      {
+        type: 'response.content_part.done',
+        ...firstPart,
+        part: { type: 'refusal', refusal: '' },
+      },
+      completed,
+    ])
+    const chunks = await collect(
+      createAdapter().structuredOutputStream!({
+        chatOptions,
+        outputSchema: {
+          type: 'object',
+          properties: { answer: { type: 'string' } },
+          required: ['answer'],
+        },
+      }),
+    )
+    const errors = chunks.filter((c) => c.type === 'RUN_ERROR')
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toMatchObject({
+      code: 'empty-response',
+      usage: { promptTokens: 11, completionTokens: 3, totalTokens: 14 },
+    })
+  })
 })
