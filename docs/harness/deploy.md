@@ -43,7 +43,7 @@ import { openaiText } from '@tanstack/ai-openai'
 
 const assistant = defineHarness({
   name: 'acme/assistant',
-  adapter: openaiText('gpt-6.1-sol'),
+  adapter: openaiText('gpt-6.3-astra'),
 })
 
 const host = createHarnessHost({
@@ -75,7 +75,7 @@ process.on('SIGTERM', async () => {
 
 When the signal aborts:
 
-- The open streams of the handler close: `GET events`, `GET host-events`, and the streams of `POST run` and `GET run`. A client connects again from its last cursor. `useChat` and `events()` of `createHarnessClient` do this for you. `hostEvents()` ends, so call it again.
+- The open streams of the handler close: `GET events`, `GET host-events`, and the streams of `POST run` and `GET run`. A client connects again from its last cursor. `events()` of `createHarnessClient` does this for you, and so does `useChat` when it has a cursor. A `POST run` stream that closes before its first event gives no cursor, so `useChat` does not connect again. The turn still runs: join it with `GET run?runId=&threadId=`. `hostEvents()` ends, so call it again.
 - A new request for a stream gets `503` with `{ error: 'unavailable' }`. Take the server out of your load balancer before the abort, so that the next try goes to another server.
 - The other routes still answer. The sessions and their running turns go on until `host.close()`.
 - The sockets of `handleHarnessSocket` stay open. Your server holds each socket, so close them there.

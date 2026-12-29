@@ -1080,6 +1080,9 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
       const watch = closeOnRevoke(user, params.threadId)
       return withSession(session, async (keep) => {
         if (params.resume && params.resume.length > 0) {
+          // The signal can abort while the request is read.
+          if (options.signal?.aborted)
+            return json({ error: 'unavailable' }, 503)
           const answers = { resume: params.resume, ...ids }
           const receipt = await session.resolveForRun(answers)
           if (receipt.status === 'rejected') {
@@ -1134,6 +1137,7 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
             : {}),
           ...(traceparent ? { traceparent } : {}),
         }
+        if (options.signal?.aborted) return json({ error: 'unavailable' }, 503)
         const operation = session.sendForRun(checked.parts, sent)
         // A turn that the host refused throws, and the answer is 403.
         const receipt = await turnReceipt(operation)

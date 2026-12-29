@@ -213,6 +213,37 @@ describe('createHarnessHandler signal', () => {
     await host.close()
   })
 
+  it('starts no turn when the signal aborts while the handler reads the request', async () => {
+    const { host, calls, shutdown, closing, runBody } = setup([
+      () => text('Hi.'),
+    ])
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          shutdown.abort()
+          controller.enqueue(
+            new TextEncoder().encode(JSON.stringify(runBody('run-1'))),
+          )
+          controller.close()
+        },
+      },
+      { highWaterMark: 0 },
+    )
+    const init: RequestInit & { duplex: 'half' } = {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body,
+      duplex: 'half',
+    }
+
+    const run = await closing(new Request('http://h.test/api/run', init))
+
+    expect(run.status).toBe(503)
+    expect(await run.json()).toEqual({ error: 'unavailable' })
+    await host.close()
+    expect(calls).toHaveLength(0)
+  })
+
   it('removes its abort listener when a stream ends before the abort', async () => {
     const { host, shutdown, closing, request } = setup()
     const events = framesOf(await closing(request('events?threadId=t-1')))
