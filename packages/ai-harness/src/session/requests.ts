@@ -995,17 +995,6 @@ export abstract class SessionRequests<
       return 'no_pending_interrupts'
     const at = Date.now()
     const closing: Array<HarnessRecord> = []
-    for (const id of waits.keys()) {
-      if (thread.interrupts.get(id)?.status !== 'pending') continue
-      closing.push({
-        type: 'harness.interrupt.end',
-        interruptId: id,
-        at,
-        ...(responses.has(id)
-          ? { status: 'resolved', response: responses.get(id) }
-          : { status: 'cancelled' }),
-      })
-    }
     closing.push(...this.interruptEndRecords(), {
       type: 'harness.run.update',
       runId,
@@ -1030,9 +1019,21 @@ export abstract class SessionRequests<
         },
       )
     }
-    // Earlier app writes can still add messages to the transcript.
+    // Earlier writes can add messages or end waits while Stop validates results.
     batch.atWrite = () => {
       this.closeToolBatch(records, finished, [...waits.values()], runId)
+      const currentWaits = this.writer.state.thread.interrupts
+      for (const id of waits.keys()) {
+        if (currentWaits.get(id)?.status !== 'pending') continue
+        records.push({
+          type: 'harness.interrupt.end',
+          interruptId: id,
+          at,
+          ...(responses.has(id)
+            ? { status: 'resolved', response: responses.get(id) }
+            : { status: 'cancelled' }),
+        })
+      }
       records.push(...closing)
       return records
     }

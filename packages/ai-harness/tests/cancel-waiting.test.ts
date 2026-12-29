@@ -648,6 +648,7 @@ it.each([
   'validating',
   'behind a write',
   'keep access',
+  'failed read',
   'failed write',
   'retry',
 ])('checks access for a queued Stop (%s)', async (point) => {
@@ -697,7 +698,8 @@ it.each([
     }
     const inputId = 'stop'
     const behindWrite = point === 'behind a write' || point === 'keep access'
-    const paused = point === 'validating' || behindWrite
+    const paused =
+      point === 'validating' || point === 'failed read' || behindWrite
     if (!paused) finish.open()
     if (point === 'retry') await session.cancel({ ...stop, inputId })
     await first.close()
@@ -737,6 +739,12 @@ it.each([
       if (point !== 'keep access') await admin.revoke({ threadId, user })
       release.open()
       await Promise.all([firstSignal, secondSignal])
+    } else if (live && point === 'failed read') {
+      vi.spyOn(log, 'listOfferedInputs').mockRejectedValueOnce(
+        new Error('Temporary read failure'),
+      )
+      finish.open()
+      await live.whenIdle()
     } else if (point === 'failed write') {
       const append = log.append.bind(log)
       const spy = vi.spyOn(log, 'append').mockImplementation(async (write) => {
@@ -758,7 +766,11 @@ it.each([
     if (behindWrite)
       expect(records.some((r) => r.type === 'app.signal')).toBe(true)
     const rejected = records.filter((r) => r.type === 'harness.offer.rejected')
-    if (point === 'retry' || point === 'keep access') {
+    if (
+      point === 'retry' ||
+      point === 'keep access' ||
+      point === 'failed read'
+    ) {
       expect(rejected).toEqual([])
     } else {
       expect(records).not.toContainEqual(

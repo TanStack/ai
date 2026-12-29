@@ -2869,21 +2869,22 @@ export class SharedLog<TState = unknown> {
         )
       })
     for (let attempt = 0; ; attempt++) {
-      if (stop) {
-        const pending = await this.offered(threadOf(stop, this.rootThread))
-        if (
-          pending.some(
-            ({ record }) =>
-              record.type === 'harness.offer.rejected' &&
-              record.inputId === stop.inputId,
-          )
-        )
-          throw new OfferRevokedError()
-      }
       try {
+        if (stop) {
+          const pending = await this.offered(threadOf(stop, this.rootThread))
+          if (
+            pending.some(
+              ({ record }) =>
+                record.type === 'harness.offer.rejected' &&
+                record.inputId === stop.inputId,
+            )
+          )
+            throw new OfferRevokedError()
+        }
         await this.store.append(append)
         return
       } catch (error) {
+        if (error instanceof OfferRevokedError) throw error
         if (await this.landed(write)) return
         if (
           attempt ||
