@@ -1,4 +1,4 @@
-import { bench, describe, vi } from 'vitest'
+import { test, describe, vi } from 'vitest'
 import { EventType, toolDefinition } from '@tanstack/ai/client'
 import { z } from 'zod'
 import { ChatClient } from '../src/chat-client'
@@ -168,9 +168,11 @@ function makeMemoryPersistence(): ChatClientPersistence {
 }
 
 describe('Phase 0.4: Client TTFB & streaming', () => {
-  bench(
-    'sendMessage() -> fetch() dispatch (bare, no-op bridge)',
-    async () => {
+  test('sendMessage() -> fetch() dispatch (bare, no-op bridge)', async ({
+    bench,
+    task,
+  }) => {
+    await bench(task.name, async () => {
       let resolveFetchDispatched!: () => void
       const dispatched = new Promise<void>((r) => {
         resolveFetchDispatched = r
@@ -193,18 +195,19 @@ describe('Phase 0.4: Client TTFB & streaming', () => {
       await dispatched
       await sendPromise
       client.dispose()
-    },
-    { time: 300, warmupTime: 50 },
-  )
+    }).run({ time: 300, warmupTime: 50 })
+  })
 
   const seededHeavyState = JSON.stringify({
     version: 1,
     messages: hundredKbMessages,
   })
 
-  bench(
-    'sendMessage() -> fetch() dispatch (100KB localStorage + 20 Zod tools + real devtools)',
-    async () => {
+  test('sendMessage() -> fetch() dispatch (100KB localStorage + 20 Zod tools + real devtools)', async ({
+    bench,
+    task,
+  }) => {
+    await bench(task.name, async () => {
       globalThis.localStorage?.setItem('bench-ls:bench-heavy', seededHeavyState)
       let resolveFetchDispatched!: () => void
       const dispatched = new Promise<void>((r) => {
@@ -232,13 +235,14 @@ describe('Phase 0.4: Client TTFB & streaming', () => {
       await dispatched
       await sendPromise
       client.dispose()
-    },
-    { time: 300, warmupTime: 50 },
-  )
+    }).run({ time: 300, warmupTime: 50 })
+  })
 
-  bench(
-    'first SSE byte -> onMessagesChange latency (fetchServerSentEvents)',
-    async () => {
+  test('first SSE byte -> onMessagesChange latency (fetchServerSentEvents)', async ({
+    bench,
+    task,
+  }) => {
+    await bench(task.name, async () => {
       let resolveUpdated!: () => void
       const updated = new Promise<void>((r) => {
         resolveUpdated = r
@@ -264,13 +268,14 @@ describe('Phase 0.4: Client TTFB & streaming', () => {
       await updated
       await p
       client.dispose()
-    },
-    { time: 300, warmupTime: 50 },
-  )
+    }).run({ time: 300, warmupTime: 50 })
+  })
 
-  bench(
-    '2,000-token stream over 100KB transcript (persistence + selectChatUI + no-op bridge)',
-    async () => {
+  test('2,000-token stream over 100KB transcript (persistence + selectChatUI + no-op bridge)', async ({
+    bench,
+    task,
+  }) => {
+    await bench(task.name, async () => {
       const connection = fetchServerSentEvents('/api/chat', {
         fetchClient: async () =>
           new Response(makeSseStream(twoThousandTokenChunks, 256), {
@@ -290,13 +295,14 @@ describe('Phase 0.4: Client TTFB & streaming', () => {
       })
       await client.sendMessage('stream')
       client.dispose()
-    },
-    { time: 300, warmupTime: 50, iterations: 3 },
-  )
+    }).run({ time: 300, warmupTime: 50, iterations: 3 })
+  })
 
-  bench(
-    '2,000-token stream over 100KB transcript (persistence + selectChatUI + real devtools)',
-    async () => {
+  test('2,000-token stream over 100KB transcript (persistence + selectChatUI + real devtools)', async ({
+    bench,
+    task,
+  }) => {
+    await bench(task.name, async () => {
       const connection = fetchServerSentEvents('/api/chat', {
         fetchClient: async () =>
           new Response(makeSseStream(twoThousandTokenChunks, 256), {
@@ -316,7 +322,6 @@ describe('Phase 0.4: Client TTFB & streaming', () => {
       })
       await client.sendMessage('stream')
       client.dispose()
-    },
-    { time: 300, warmupTime: 50, iterations: 3 },
-  )
+    }).run({ time: 300, warmupTime: 50, iterations: 3 })
+  })
 })

@@ -22,7 +22,7 @@
     "@tanstack/router-plugin": "^1.170.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "lucide-react": "^0.561.0",
+    "lucide-react": "^1.96.0",
     "nitro": "3.0.26122300",
     "radix-ui": "^1.9.1",
     "react": "^19.2.3",
@@ -37,9 +37,9 @@
   },
   "devDependencies": {
     "@tanstack/devtools-vite": "^0.5.3",
-    "@types/node": "^24.10.1",
-    "@types/react": "^19.2.7",
-    "@types/react-dom": "^19.2.3",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "typescript": "7.0.2",
     "vite": "^8.4.6"

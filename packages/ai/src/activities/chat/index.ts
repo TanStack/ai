@@ -1275,7 +1275,6 @@ class TextEngine<
   /** The loop decision of a cut answer, from its tool phase (processToolCalls). */
   private cutAnswerContinues: boolean | undefined
   private streamStartTime = 0
-  private totalChunkCount = 0
   private currentMessageId: string | null = null
   private currentMessageCreatedAt: Date | null = null
   private streamIdentityCaptured = false
@@ -2540,8 +2539,6 @@ class TextEngine<
       if (this.isCancelled() && !this.retryAbandoned) {
         break
       }
-
-      this.totalChunkCount++
 
       // A harness adapter sends each decision again at the start of each run.
       // A delta that changes no row is not sent and not saved again.
