@@ -1149,16 +1149,6 @@ describe('GeminiAdapter through AI', () => {
           functionCallPart('call_2'),
         ],
       },
-      {
-        label: 'after a preserved space following a function call',
-        parts: [
-          { text: 'Starting.' },
-          functionCallPart('call_1'),
-          { text: ' ' },
-          toolCallPart,
-          toolResponsePart,
-        ],
-      },
     ])(
       'sends built-in tool parts back after text $label',
       async ({ parts }) => {
@@ -3058,6 +3048,91 @@ describe('Gemini mid-stream whitespace preservation', () => {
       EventType.TEXT_MESSAGE_CONTENT,
       EventType.TEXT_MESSAGE_END,
       EventType.RUN_FINISHED,
+    ])
+  })
+
+  it('keeps built-in tool replay order when whitespace follows a function call before trailing text', async () => {
+    const fnCall = {
+      functionCall: {
+        id: 'call_1',
+        name: 'lookup_weather',
+        args: { city: 'Paris' },
+      },
+    }
+    const toolCall = {
+      toolCall: {
+        id: 'search_1',
+        toolType: 'GOOGLE_SEARCH_WEB',
+        args: { queries: ['Paris'] },
+      },
+    }
+    const toolResponse = {
+      toolResponse: {
+        id: 'search_1',
+        toolType: 'GOOGLE_SEARCH_WEB',
+        response: {},
+      },
+    }
+
+    mocks.generateContentStreamSpy
+      .mockResolvedValueOnce(
+        createStream([
+          {
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    { text: 'First' },
+                    fnCall,
+                    { text: ' ' },
+                    toolCall,
+                    toolResponse,
+                    { text: 'Hello' },
+                    { text: ' ' },
+                    { text: 'World' },
+                  ],
+                },
+                finishReason: 'STOP',
+              },
+            ],
+          },
+        ]),
+      )
+      .mockResolvedValueOnce(
+        createStream([
+          {
+            candidates: [
+              { content: { parts: [{ text: 'done' }] }, finishReason: 'STOP' },
+            ],
+          },
+        ]),
+      )
+
+    for await (const _ of chat({
+      threadId: 'thread-replay',
+      adapter: new GeminiTextAdapter(
+        { apiKey: 'test-key' },
+        'gemini-3.6-flash',
+      ),
+      tools: [
+        googleSearchTool(),
+        { ...weatherTool, execute: async () => ({ temp: 20 }) },
+      ],
+      messages: [{ role: 'user', content: 'Check Paris.' }],
+    })) {
+      // consume
+    }
+
+    const [secondPayload] = mocks.generateContentStreamSpy.mock.calls[1]!
+    const modelTurn = secondPayload.contents.find(
+      (content: any) => content.role === 'model',
+    )
+    expect(modelTurn.parts).toEqual([
+      { text: 'First' },
+      fnCall,
+      toolCall,
+      toolResponse,
+      { text: 'Hello World' },
     ])
   })
 })

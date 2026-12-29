@@ -1083,6 +1083,7 @@ export class GeminiTextAdapter<
     let reasoningMessageId: string | null = null
     let hasEmittedRunStarted = false
     let hasEmittedTextMessageStart = false
+    let hasTextInSegment = false
     let groundingMetadata: GroundingMetadata | undefined
     let groundingCallEmitted = false
     // Gemini needs a step's built-in tool parts back only when the step can
@@ -1120,6 +1121,7 @@ export class GeminiTextAdapter<
 
     const closeOpenMessages = function* (): Generator<AdapterYieldChunk> {
       yield* closeReasoning()
+      hasTextInSegment = false
       if (hasEmittedTextMessageStart) {
         hasEmittedTextMessageStart = false
         yield {
@@ -1221,13 +1223,18 @@ export class GeminiTextAdapter<
         const parts = chunk.candidates[0].content.parts
 
         for (const part of parts) {
-          if (keepServerParts && isServerPart(part)) {
-            serverParts.push({
-              part,
-              ...(lastCallId !== undefined && { afterCallId: lastCallId }),
-              ...(textSinceCall && { afterText: true }),
-            })
+          if (isServerPart(part)) {
+            hasTextInSegment = false
+            if (keepServerParts) {
+              serverParts.push({
+                part,
+                ...(lastCallId !== undefined && { afterCallId: lastCallId }),
+                ...(textSinceCall && { afterText: true }),
+              })
+            }
           }
+          if (part.text?.trim() && !part.thought) textSinceCall = true
+
           if (part.text) {
             if (part.thought) {
               // Emit REASONING start events on first thinking content
@@ -1258,8 +1265,8 @@ export class GeminiTextAdapter<
                 model,
                 timestamp: Date.now(),
               }
-            } else if (hasEmittedTextMessageStart || part.text.trim()) {
-              textSinceCall = true
+            } else if (hasTextInSegment || part.text.trim()) {
+              hasTextInSegment = true
               // Close reasoning before text starts
               yield* closeReasoning()
 
@@ -1296,6 +1303,7 @@ export class GeminiTextAdapter<
             const functionArgs = functionCall.args || {}
             lastCallId = toolCallId
             textSinceCall = false
+            hasTextInSegment = false
 
             // Gemini emits thoughtSignature as a Part-level sibling of
             // functionCall (per @google/genai Part type), not nested inside
