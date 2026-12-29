@@ -5,6 +5,7 @@ export {
 } from './utils/schema-converter'
 export type {
   OpenAIBaseTextAdapterOptions,
+  OpenAICompatibleTextAdapterOptions,
   StrictRecordMap,
   StrictSchemaOptions,
   StructuredOutputCompatibility,

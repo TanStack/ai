@@ -339,6 +339,15 @@ export interface OpenAIBaseTextAdapterOptions {
   strictFallbackWarning?: boolean
 }
 
+/** Options for the generic OpenAI-compatible text adapters. */
+export interface OpenAICompatibleTextAdapterOptions extends OpenAIBaseTextAdapterOptions {
+  /**
+   * Set to false to send function tools with their original JSON Schema
+   * and strict: false. By default, use strict mode when the schema allows it.
+   */
+  strictTools?: boolean
+}
+
 // ponytail: keyed on the Tool object, so a tool defined once warns once per
 // process. Tools rebuilt per request (e.g. from MCP) warn once per request.
 const warnedStrictFallback = new WeakSet<Tool>()
