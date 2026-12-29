@@ -80,29 +80,34 @@ export const Route = createFileRoute('/api/retry-after')({
 
         let runError: Record<string, unknown> | undefined
         const structured = url.searchParams.get('mode') === 'structured'
+        const baseOptions = {
+          threadId: 'retry-after',
+          adapter: adapters[api](),
+          messages: [
+            { role: 'user' as const, content: '[retry-after] say hello' },
+          ],
+        }
         try {
           const stream = structured
             ? chat({
-                threadId: 'retry-after',
-                adapter: adapters[api](),
-                messages: [
-                  { role: 'user', content: '[retry-after] say hello' },
-                ],
+                ...baseOptions,
                 outputSchema: z.object({ answer: z.string() }),
                 stream: true,
+                // JSON mode routes OpenAI adapters through structuredOutputStream
+                // instead of combined chatStream mode.
+                modelOptions:
+                  api === 'openai-chat-completions'
+                    ? { response_format: { type: 'json_object' } }
+                    : api === 'openai-responses'
+                      ? { text: { format: { type: 'json_object' } } }
+                      : undefined,
               })
-            : chat({
-                threadId: 'retry-after',
-                adapter: adapters[api](),
-                messages: [
-                  { role: 'user', content: '[retry-after] say hello' },
-                ],
-              })
+            : chat(baseOptions)
           for await (const chunk of stream) {
             if (chunk.type === 'RUN_ERROR') {
               runError = {
                 message: chunk.message,
-                status: chunk.status,
+                status: chunk.metadata?.tanstack?.status,
                 retryAfterMs: chunk.metadata?.tanstack?.retryAfterMs,
               }
             }

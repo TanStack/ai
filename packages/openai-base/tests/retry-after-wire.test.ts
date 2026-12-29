@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { chat } from '@tanstack/ai'
 import { createOpenAIClient } from '../src/client'
 import type { OpenAIClientLike } from '../src/client'
@@ -112,30 +112,28 @@ describe.each(cases)('$api adapter $name on a 429', ({ adapter, run }) => {
 
 describe.each(apis)(
   '$api adapter structuredOutputStream on a caller abort',
-  ({ adapter }) => {
+  ({ api, adapter }) => {
     it('omits retryAfterMs and HTTP error details on RUN_ERROR', async () => {
-      const controller = new AbortController()
       const client = createOpenAIClient({
         apiKey: 'test-key',
         maxRetries: 0,
-        fetch: (_url, init) =>
-          new Promise((_resolve, reject) => {
-            init?.signal?.addEventListener('abort', () =>
-              reject(
-                Object.assign(
-                  new DOMException('The operation was aborted.', 'AbortError'),
-                  {
-                    status: 429,
-                    type: 'rate_limit',
-                    requestID: 'req_abort',
-                    headers: new Headers({ 'retry-after': '7' }),
-                  },
-                ),
-              ),
-            )
-          }),
       })
-      setTimeout(() => controller.abort(), 10)
+      const abortError = Object.assign(
+        new DOMException('The operation was aborted.', 'AbortError'),
+        {
+          status: 429,
+          type: 'rate_limit',
+          requestID: 'req_abort',
+          headers: new Headers({ 'retry-after': '7' }),
+        },
+      )
+      if (api === 'Chat Completions') {
+        vi.spyOn(client.chat.completions, 'create').mockRejectedValue(
+          abortError,
+        )
+      } else {
+        vi.spyOn(client.responses, 'create').mockRejectedValue(abortError)
+      }
       const chunks: Array<AdapterYieldChunk> = []
       for await (const chunk of adapter(client).structuredOutputStream({
         chatOptions: {
@@ -143,7 +141,6 @@ describe.each(apis)(
           logger,
           model,
           messages: [{ role: 'user', content: 'Hi' }],
-          request: { signal: controller.signal },
         },
         outputSchema: schema,
       })) {
