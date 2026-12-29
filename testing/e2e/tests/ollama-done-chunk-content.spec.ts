@@ -39,4 +39,26 @@ test.describe('ollama — text on the done chunk', () => {
       )
     })
   }
+
+  test('sends the thinking of a chunk before its text', async ({ request }) => {
+    const res = await request.post('/api/ollama-done-chunk-content', {
+      data: { scenario: 'thinking' },
+    })
+    expect(res.ok()).toBe(true)
+
+    const { ok, text, types } = (await res.json()) as {
+      ok: boolean
+      text?: string
+      types?: Array<string>
+    }
+    expect(ok).toBe(true)
+    expect(text).toBe('Sure, {not a call}')
+
+    const order = types ?? []
+    expect(order.indexOf('REASONING_MESSAGE_CONTENT')).toBeGreaterThan(-1)
+    expect(order.indexOf('REASONING_END')).toBeGreaterThan(-1)
+    expect(order.indexOf('REASONING_END')).toBeLessThan(
+      order.indexOf('TEXT_MESSAGE_START'),
+    )
+  })
 })

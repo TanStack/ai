@@ -478,11 +478,26 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
     const threadId = options.threadId
     const messageId = generateId('msg')
     let reasoningMessageId: string | null = null
-    let hasClosedReasoning = false
     let hasEmittedRunStarted = false
     let hasEmittedTextMessageStart = false
     let hasSeenDone = false
     let lastModel = options.model
+
+    const closeReasoning = function* (): Generator<AdapterYieldChunk> {
+      if (!reasoningMessageId) return
+      const closed = { messageId: reasoningMessageId, model: lastModel }
+      reasoningMessageId = null
+      yield {
+        type: EventType.REASONING_MESSAGE_END,
+        ...closed,
+        timestamp: Date.now(),
+      }
+      yield {
+        type: EventType.REASONING_END,
+        ...closed,
+        timestamp: Date.now(),
+      }
+    }
 
     for await (const chunk of untilDone(stream)) {
       lastModel = chunk.model || lastModel
@@ -561,23 +576,43 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         return events
       }
 
-      if (chunk.message.content) {
-        // Close reasoning before text starts
-        if (reasoningMessageId && !hasClosedReasoning) {
-          hasClosedReasoning = true
+      // One chunk can hold the end of the thinking and the start of the answer
+      // or a tool call, so thinking goes first.
+      if (chunk.message.thinking) {
+        // Emit REASONING start events on first thinking content
+        if (!reasoningMessageId) {
+          reasoningMessageId = generateId('msg')
+
+          // Spec REASONING events
           yield {
-            type: EventType.REASONING_MESSAGE_END,
+            type: EventType.REASONING_START,
             messageId: reasoningMessageId,
             model: chunk.model,
             timestamp: Date.now(),
           }
           yield {
-            type: EventType.REASONING_END,
+            type: EventType.REASONING_MESSAGE_START,
             messageId: reasoningMessageId,
+            role: 'reasoning' as const,
             model: chunk.model,
             timestamp: Date.now(),
           }
         }
+
+        // Spec REASONING content event
+        yield {
+          type: EventType.REASONING_MESSAGE_CONTENT,
+          messageId: reasoningMessageId,
+          delta: chunk.message.thinking,
+          model: chunk.model,
+          timestamp: Date.now(),
+        }
+      }
+
+      if (chunk.message.content) {
+        // Close reasoning before text starts. Later thinking opens a new
+        // reasoning message.
+        yield* closeReasoning()
 
         // Emit TEXT_MESSAGE_START on first text content
         if (!hasEmittedTextMessageStart) {
@@ -611,58 +646,13 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
         }
       }
 
-      if (chunk.message.thinking) {
-        // Emit REASONING start events on first thinking content
-        if (!reasoningMessageId) {
-          reasoningMessageId = generateId('msg')
-
-          // Spec REASONING events
-          yield {
-            type: EventType.REASONING_START,
-            messageId: reasoningMessageId,
-            model: chunk.model,
-            timestamp: Date.now(),
-          }
-          yield {
-            type: EventType.REASONING_MESSAGE_START,
-            messageId: reasoningMessageId,
-            role: 'reasoning' as const,
-            model: chunk.model,
-            timestamp: Date.now(),
-          }
-        }
-
-        // Spec REASONING content event
-        yield {
-          type: EventType.REASONING_MESSAGE_CONTENT,
-          messageId: reasoningMessageId,
-          delta: chunk.message.thinking,
-          model: chunk.model,
-          timestamp: Date.now(),
-        }
-      }
-
       // Ollama sends the text its parsers still buffer (held back while it looked
       // like a tool call or think tag) on the final `done` chunk, so that chunk
       // is handled like any other before the run is closed
       if (chunk.done) {
         hasSeenDone = true
         // Close reasoning events if still open
-        if (reasoningMessageId && !hasClosedReasoning) {
-          hasClosedReasoning = true
-          yield {
-            type: EventType.REASONING_MESSAGE_END,
-            messageId: reasoningMessageId,
-            model: chunk.model,
-            timestamp: Date.now(),
-          }
-          yield {
-            type: EventType.REASONING_END,
-            messageId: reasoningMessageId,
-            model: chunk.model,
-            timestamp: Date.now(),
-          }
-        }
+        yield* closeReasoning()
 
         // Emit TEXT_MESSAGE_END if we had text content
         if (hasEmittedTextMessageStart) {
@@ -697,21 +687,7 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
     // Cut off before `done: true`: close open reasoning and text;
     // chatStream then reports RUN_ERROR.
     if (!hasSeenDone && !options.request?.signal?.aborted) {
-      if (reasoningMessageId && !hasClosedReasoning) {
-        hasClosedReasoning = true
-        yield {
-          type: EventType.REASONING_MESSAGE_END,
-          messageId: reasoningMessageId,
-          model: lastModel,
-          timestamp: Date.now(),
-        }
-        yield {
-          type: EventType.REASONING_END,
-          messageId: reasoningMessageId,
-          model: lastModel,
-          timestamp: Date.now(),
-        }
-      }
+      yield* closeReasoning()
       if (hasEmittedTextMessageStart) {
         yield {
           type: EventType.TEXT_MESSAGE_END,
