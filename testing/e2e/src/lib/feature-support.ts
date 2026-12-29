@@ -509,6 +509,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // `elevenlabsVoiceMount` in global-setup.ts.
   'voice-design': new Set(['elevenlabs']),
   transcription: new Set([
+    'cohere',
     'openrouter',
     'openai',
     'openai-compatible',

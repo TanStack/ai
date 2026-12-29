@@ -272,7 +272,7 @@
           "label": "Subagents: Advanced",
           "to": "chat/subagents-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-21"
+          "updatedAt": "2026-12-26"
         },
         {
           "label": "Agentic Cycle",
@@ -790,7 +790,7 @@
           "label": "MCP Server Tools: Advanced",
           "to": "tools/mcp-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-23"
+          "updatedAt": "2026-12-25"
         },
         {
           "label": "MCP Events",
@@ -928,7 +928,7 @@
           "label": "Chat Persistence",
           "to": "persistence/chat-persistence",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-15"
         },
         {
           "label": "Chat Persistence: Advanced",
@@ -941,6 +941,11 @@
           "to": "persistence/client-persistence",
           "addedAt": "2026-08-04",
           "updatedAt": "2026-12-18"
+        },
+        {
+          "label": "Load a Chat in a Route Loader",
+          "to": "persistence/load-chat-in-loader",
+          "addedAt": "2026-12-15"
         },
         {
           "label": "Generation Persistence",
@@ -1049,7 +1054,7 @@
           "label": "Transcription",
           "to": "media/transcription",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-15"
+          "updatedAt": "2026-12-27"
         },
         {
           "label": "Transcription: Advanced",
@@ -1979,13 +1984,13 @@
           "label": "Mistral",
           "to": "adapters/mistral",
           "addedAt": "2026-06-30",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-28"
         },
         {
           "label": "Cohere",
           "to": "adapters/cohere",
           "addedAt": "2026-06-25",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-27"
         },
         {
           "label": "TypeSafe",
@@ -2151,7 +2156,7 @@
           "label": "Amazon Bedrock",
           "to": "adapters/bedrock",
           "addedAt": "2026-06-25",
-          "updatedAt": "2026-11-09"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "BytePlus",
@@ -2224,6 +2229,12 @@
           "to": "community-adapters/claude-mem",
           "addedAt": "2026-12-22",
           "updatedAt": "2026-12-22"
+        },
+        {
+          "label": "SparkRay",
+          "to": "community-adapters/sparkray",
+          "addedAt": "2026-12-27",
+          "updatedAt": "2026-12-27"
         }
       ]
     },

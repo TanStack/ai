@@ -282,7 +282,7 @@ export class OpenAITextAdapter<
  * Creates an OpenAI chat adapter with explicit API key.
  * Type resolution happens here at the call site.
  *
- * @param model - The model name (e.g., 'gpt-4o', 'gpt-4-turbo')
+ * @param model - The model name (e.g., 'gpt-4o', 'gpt-5.6-sol')
  * @param apiKey - Your OpenAI API key
  * @param config - Optional additional configuration
  * @returns Configured OpenAI chat adapter instance with resolved types
@@ -311,7 +311,7 @@ export function createOpenaiChat<
  * - `process.env` (Node.js)
  * - `window.env` (Browser with injected env)
  *
- * @param model - The model name (e.g., 'gpt-4o', 'gpt-4-turbo')
+ * @param model - The model name (e.g., 'gpt-4o', 'gpt-5.6-sol')
  * @param config - Optional configuration (excluding apiKey which is auto-detected)
  * @returns Configured OpenAI text adapter instance with resolved types
  * @throws Error if OPENAI_API_KEY is not found in environment

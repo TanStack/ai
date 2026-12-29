@@ -47,6 +47,7 @@ import { Route as MessageHistoryPagingRouteImport } from './routes/message-histo
 import { Route as MiddlewareTestRouteImport } from './routes/middleware-test'
 import { Route as MotionTestRouteImport } from './routes/motion-test'
 import { Route as PersistenceDurabilityRouteImport } from './routes/persistence-durability'
+import { Route as PreloadChatLoaderRouteImport } from './routes/preload-chat-loader'
 import { Route as RealtimeRelayRouteImport } from './routes/realtime-relay'
 import { Route as SolidReactiveChatRouteImport } from './routes/solid-reactive-chat'
 import { Route as SubagentsTestRouteImport } from './routes/subagents-test'
@@ -105,6 +106,7 @@ import { Route as ApiChatCompletionsRefusalWireRouteImport } from './routes/api.
 import { Route as ApiChatConsumerStopRouteImport } from './routes/api.chat-consumer-stop'
 import { Route as ApiClientToolAnswerRollbackRouteImport } from './routes/api.client-tool-answer-rollback'
 import { Route as ApiClientToolResumeStoreRouteImport } from './routes/api.client-tool-resume-store'
+import { Route as ApiCloudflareBindingAbortWireRouteImport } from './routes/api.cloudflare-binding-abort-wire'
 import { Route as ApiCloudflareBindingHeadersWireRouteImport } from './routes/api.cloudflare-binding-headers-wire'
 import { Route as ApiCloudflareBindingWireRouteImport } from './routes/api.cloudflare-binding-wire'
 import { Route as ApiCloudflareEvaluateWireRouteImport } from './routes/api.cloudflare-evaluate-wire'
@@ -199,6 +201,7 @@ import { Route as ApiMessageHistoryPagingRouteImport } from './routes/api.messag
 import { Route as ApiMessageIdsRouteImport } from './routes/api.message-ids'
 import { Route as ApiMidConversationChangesWireRouteImport } from './routes/api.mid-conversation-changes-wire'
 import { Route as ApiMiddlewareTestRouteImport } from './routes/api.middleware-test'
+import { Route as ApiMistral5ReasoningWireRouteImport } from './routes/api.mistral-5-reasoning-wire'
 import { Route as ApiMistralIncompleteStreamRouteImport } from './routes/api.mistral-incomplete-stream'
 import { Route as ApiMistralReasoningStructuredOutputRouteImport } from './routes/api.mistral-reasoning-structured-output'
 import { Route as ApiMistralRequestErrorRouteImport } from './routes/api.mistral-request-error'
@@ -207,6 +210,7 @@ import { Route as ApiMistralSystemPromptsWireRouteImport } from './routes/api.mi
 import { Route as ApiMistralTruncatedToolCallRouteImport } from './routes/api.mistral-truncated-tool-call'
 import { Route as ApiMoonshotUsageDetailsRouteImport } from './routes/api.moonshot-usage-details'
 import { Route as ApiMotionRouteImport } from './routes/api.motion'
+import { Route as ApiMultiClientToolRouteImport } from './routes/api.multi-client-tool'
 import { Route as ApiMultimodalToolResultWireRouteImport } from './routes/api.multimodal-tool-result-wire'
 import { Route as ApiNeonWireRouteImport } from './routes/api.neon-wire'
 import { Route as ApiNonStreamingRunErrorRouteImport } from './routes/api.non-streaming-run-error'
@@ -224,15 +228,18 @@ import { Route as ApiOpenaiComputerUseWireRouteImport } from './routes/api.opena
 import { Route as ApiOpenaiImage25ModelsRouteImport } from './routes/api.openai-image-2-5-models'
 import { Route as ApiOpenaiLateArgsDeltaWireRouteImport } from './routes/api.openai-late-args-delta-wire'
 import { Route as ApiOpenaiMalformedToolArgumentsRouteImport } from './routes/api.openai-malformed-tool-arguments'
+import { Route as ApiOpenaiOptionalUnionOutputWireRouteImport } from './routes/api.openai-optional-union-output-wire'
 import { Route as ApiOpenaiResponsesReasoningSignatureRouteImport } from './routes/api.openai-responses-reasoning-signature'
 import { Route as ApiOpenaiResponsesUsageRouteImport } from './routes/api.openai-responses-usage'
 import { Route as ApiOpenaiShellSkillsWireRouteImport } from './routes/api.openai-shell-skills-wire'
 import { Route as ApiOpenaiStrictToolNullWireRouteImport } from './routes/api.openai-strict-tool-null-wire'
 import { Route as ApiOpenaiUsageDetailsRouteImport } from './routes/api.openai-usage-details'
 import { Route as ApiOpencodeEventsRouteImport } from './routes/api.opencode-events'
+import { Route as ApiOpenrouterAbortAfterGcRouteImport } from './routes/api.openrouter-abort-after-gc'
 import { Route as ApiOpenrouterChatRefusalWireRouteImport } from './routes/api.openrouter-chat-refusal-wire'
 import { Route as ApiOpenrouterCostRouteImport } from './routes/api.openrouter-cost'
 import { Route as ApiOpenrouterDefaultModelOptionsWireRouteImport } from './routes/api.openrouter-default-model-options-wire'
+import { Route as ApiOpenrouterDiscriminatedUnionWireRouteImport } from './routes/api.openrouter-discriminated-union-wire'
 import { Route as ApiOpenrouterEarlyEofRouteImport } from './routes/api.openrouter-early-eof'
 import { Route as ApiOpenrouterJsonObjectWireRouteImport } from './routes/api.openrouter-json-object-wire'
 import { Route as ApiOpenrouterLengthToolCutWireRouteImport } from './routes/api.openrouter-length-tool-cut-wire'
@@ -253,6 +260,7 @@ import { Route as ApiOtelUsageRouteImport } from './routes/api.otel-usage'
 import { Route as ApiOwnKeySchemaWireRouteImport } from './routes/api.own-key-schema-wire'
 import { Route as ApiPersistenceDurabilityRouteImport } from './routes/api.persistence-durability'
 import { Route as ApiPortableSkillsWireRouteImport } from './routes/api.portable-skills-wire'
+import { Route as ApiPreloadChatLoaderRouteImport } from './routes/api.preload-chat-loader'
 import { Route as ApiPromptCacheWireRouteImport } from './routes/api.prompt-cache-wire'
 import { Route as ApiProviderSearchMetadataWireRouteImport } from './routes/api.provider-search-metadata-wire'
 import { Route as ApiProviderToolDispatchWireRouteImport } from './routes/api.provider-tool-dispatch-wire'
@@ -499,6 +507,11 @@ const MotionTestRoute = MotionTestRouteImport.update({
 const PersistenceDurabilityRoute = PersistenceDurabilityRouteImport.update({
   id: '/persistence-durability',
   path: '/persistence-durability',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PreloadChatLoaderRoute = PreloadChatLoaderRouteImport.update({
+  id: '/preload-chat-loader',
+  path: '/preload-chat-loader',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RealtimeRelayRoute = RealtimeRelayRouteImport.update({
@@ -811,6 +824,12 @@ const ApiClientToolResumeStoreRoute =
   ApiClientToolResumeStoreRouteImport.update({
     id: '/api/client-tool-resume-store',
     path: '/api/client-tool-resume-store',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiCloudflareBindingAbortWireRoute =
+  ApiCloudflareBindingAbortWireRouteImport.update({
+    id: '/api/cloudflare-binding-abort-wire',
+    path: '/api/cloudflare-binding-abort-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiCloudflareBindingHeadersWireRoute =
@@ -1301,6 +1320,12 @@ const ApiMiddlewareTestRoute = ApiMiddlewareTestRouteImport.update({
   path: '/api/middleware-test',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMistral5ReasoningWireRoute =
+  ApiMistral5ReasoningWireRouteImport.update({
+    id: '/api/mistral-5-reasoning-wire',
+    path: '/api/mistral-5-reasoning-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiMistralIncompleteStreamRoute =
   ApiMistralIncompleteStreamRouteImport.update({
     id: '/api/mistral-incomplete-stream',
@@ -1344,6 +1369,11 @@ const ApiMoonshotUsageDetailsRoute = ApiMoonshotUsageDetailsRouteImport.update({
 const ApiMotionRoute = ApiMotionRouteImport.update({
   id: '/api/motion',
   path: '/api/motion',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMultiClientToolRoute = ApiMultiClientToolRouteImport.update({
+  id: '/api/multi-client-tool',
+  path: '/api/multi-client-tool',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMultimodalToolResultWireRoute =
@@ -1440,6 +1470,12 @@ const ApiOpenaiMalformedToolArgumentsRoute =
     path: '/api/openai-malformed-tool-arguments',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiOpenaiOptionalUnionOutputWireRoute =
+  ApiOpenaiOptionalUnionOutputWireRouteImport.update({
+    id: '/api/openai-optional-union-output-wire',
+    path: '/api/openai-optional-union-output-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiOpenaiResponsesReasoningSignatureRoute =
   ApiOpenaiResponsesReasoningSignatureRouteImport.update({
     id: '/api/openai-responses-reasoning-signature',
@@ -1473,6 +1509,12 @@ const ApiOpencodeEventsRoute = ApiOpencodeEventsRouteImport.update({
   path: '/api/opencode-events',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOpenrouterAbortAfterGcRoute =
+  ApiOpenrouterAbortAfterGcRouteImport.update({
+    id: '/api/openrouter-abort-after-gc',
+    path: '/api/openrouter-abort-after-gc',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiOpenrouterChatRefusalWireRoute =
   ApiOpenrouterChatRefusalWireRouteImport.update({
     id: '/api/openrouter-chat-refusal-wire',
@@ -1488,6 +1530,12 @@ const ApiOpenrouterDefaultModelOptionsWireRoute =
   ApiOpenrouterDefaultModelOptionsWireRouteImport.update({
     id: '/api/openrouter-default-model-options-wire',
     path: '/api/openrouter-default-model-options-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiOpenrouterDiscriminatedUnionWireRoute =
+  ApiOpenrouterDiscriminatedUnionWireRouteImport.update({
+    id: '/api/openrouter-discriminated-union-wire',
+    path: '/api/openrouter-discriminated-union-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiOpenrouterEarlyEofRoute = ApiOpenrouterEarlyEofRouteImport.update({
@@ -1600,6 +1648,11 @@ const ApiPersistenceDurabilityRoute =
 const ApiPortableSkillsWireRoute = ApiPortableSkillsWireRouteImport.update({
   id: '/api/portable-skills-wire',
   path: '/api/portable-skills-wire',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPreloadChatLoaderRoute = ApiPreloadChatLoaderRouteImport.update({
+  id: '/api/preload-chat-loader',
+  path: '/api/preload-chat-loader',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPromptCacheWireRoute = ApiPromptCacheWireRouteImport.update({
@@ -1925,6 +1978,7 @@ export interface FileRoutesByFullPath {
   '/middleware-test': typeof MiddlewareTestRoute
   '/motion-test': typeof MotionTestRoute
   '/persistence-durability': typeof PersistenceDurabilityRoute
+  '/preload-chat-loader': typeof PreloadChatLoaderRoute
   '/realtime-relay': typeof RealtimeRelayRoute
   '/solid-reactive-chat': typeof SolidReactiveChatRoute
   '/subagents-test': typeof SubagentsTestRoute
@@ -1982,6 +2036,7 @@ export interface FileRoutesByFullPath {
   '/api/chat-consumer-stop': typeof ApiChatConsumerStopRoute
   '/api/client-tool-answer-rollback': typeof ApiClientToolAnswerRollbackRoute
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
+  '/api/cloudflare-binding-abort-wire': typeof ApiCloudflareBindingAbortWireRoute
   '/api/cloudflare-binding-headers-wire': typeof ApiCloudflareBindingHeadersWireRoute
   '/api/cloudflare-binding-wire': typeof ApiCloudflareBindingWireRoute
   '/api/cloudflare-evaluate-wire': typeof ApiCloudflareEvaluateWireRoute
@@ -2076,6 +2131,7 @@ export interface FileRoutesByFullPath {
   '/api/message-ids': typeof ApiMessageIdsRoute
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
+  '/api/mistral-5-reasoning-wire': typeof ApiMistral5ReasoningWireRoute
   '/api/mistral-incomplete-stream': typeof ApiMistralIncompleteStreamRoute
   '/api/mistral-reasoning-structured-output': typeof ApiMistralReasoningStructuredOutputRoute
   '/api/mistral-request-error': typeof ApiMistralRequestErrorRoute
@@ -2084,6 +2140,7 @@ export interface FileRoutesByFullPath {
   '/api/mistral-truncated-tool-call': typeof ApiMistralTruncatedToolCallRoute
   '/api/moonshot-usage-details': typeof ApiMoonshotUsageDetailsRoute
   '/api/motion': typeof ApiMotionRoute
+  '/api/multi-client-tool': typeof ApiMultiClientToolRoute
   '/api/multimodal-tool-result-wire': typeof ApiMultimodalToolResultWireRoute
   '/api/neon-wire': typeof ApiNeonWireRoute
   '/api/non-streaming-run-error': typeof ApiNonStreamingRunErrorRoute
@@ -2101,15 +2158,18 @@ export interface FileRoutesByFullPath {
   '/api/openai-image-2-5-models': typeof ApiOpenaiImage25ModelsRoute
   '/api/openai-late-args-delta-wire': typeof ApiOpenaiLateArgsDeltaWireRoute
   '/api/openai-malformed-tool-arguments': typeof ApiOpenaiMalformedToolArgumentsRoute
+  '/api/openai-optional-union-output-wire': typeof ApiOpenaiOptionalUnionOutputWireRoute
   '/api/openai-responses-reasoning-signature': typeof ApiOpenaiResponsesReasoningSignatureRoute
   '/api/openai-responses-usage': typeof ApiOpenaiResponsesUsageRoute
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
   '/api/openai-usage-details': typeof ApiOpenaiUsageDetailsRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
+  '/api/openrouter-abort-after-gc': typeof ApiOpenrouterAbortAfterGcRoute
   '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
+  '/api/openrouter-discriminated-union-wire': typeof ApiOpenrouterDiscriminatedUnionWireRoute
   '/api/openrouter-early-eof': typeof ApiOpenrouterEarlyEofRoute
   '/api/openrouter-json-object-wire': typeof ApiOpenrouterJsonObjectWireRoute
   '/api/openrouter-length-tool-cut-wire': typeof ApiOpenrouterLengthToolCutWireRoute
@@ -2130,6 +2190,7 @@ export interface FileRoutesByFullPath {
   '/api/own-key-schema-wire': typeof ApiOwnKeySchemaWireRoute
   '/api/persistence-durability': typeof ApiPersistenceDurabilityRoute
   '/api/portable-skills-wire': typeof ApiPortableSkillsWireRoute
+  '/api/preload-chat-loader': typeof ApiPreloadChatLoaderRoute
   '/api/prompt-cache-wire': typeof ApiPromptCacheWireRoute
   '/api/provider-search-metadata-wire': typeof ApiProviderSearchMetadataWireRoute
   '/api/provider-tool-dispatch-wire': typeof ApiProviderToolDispatchWireRoute
@@ -2224,6 +2285,7 @@ export interface FileRoutesByTo {
   '/middleware-test': typeof MiddlewareTestRoute
   '/motion-test': typeof MotionTestRoute
   '/persistence-durability': typeof PersistenceDurabilityRoute
+  '/preload-chat-loader': typeof PreloadChatLoaderRoute
   '/realtime-relay': typeof RealtimeRelayRoute
   '/solid-reactive-chat': typeof SolidReactiveChatRoute
   '/subagents-test': typeof SubagentsTestRoute
@@ -2281,6 +2343,7 @@ export interface FileRoutesByTo {
   '/api/chat-consumer-stop': typeof ApiChatConsumerStopRoute
   '/api/client-tool-answer-rollback': typeof ApiClientToolAnswerRollbackRoute
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
+  '/api/cloudflare-binding-abort-wire': typeof ApiCloudflareBindingAbortWireRoute
   '/api/cloudflare-binding-headers-wire': typeof ApiCloudflareBindingHeadersWireRoute
   '/api/cloudflare-binding-wire': typeof ApiCloudflareBindingWireRoute
   '/api/cloudflare-evaluate-wire': typeof ApiCloudflareEvaluateWireRoute
@@ -2375,6 +2438,7 @@ export interface FileRoutesByTo {
   '/api/message-ids': typeof ApiMessageIdsRoute
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
+  '/api/mistral-5-reasoning-wire': typeof ApiMistral5ReasoningWireRoute
   '/api/mistral-incomplete-stream': typeof ApiMistralIncompleteStreamRoute
   '/api/mistral-reasoning-structured-output': typeof ApiMistralReasoningStructuredOutputRoute
   '/api/mistral-request-error': typeof ApiMistralRequestErrorRoute
@@ -2383,6 +2447,7 @@ export interface FileRoutesByTo {
   '/api/mistral-truncated-tool-call': typeof ApiMistralTruncatedToolCallRoute
   '/api/moonshot-usage-details': typeof ApiMoonshotUsageDetailsRoute
   '/api/motion': typeof ApiMotionRoute
+  '/api/multi-client-tool': typeof ApiMultiClientToolRoute
   '/api/multimodal-tool-result-wire': typeof ApiMultimodalToolResultWireRoute
   '/api/neon-wire': typeof ApiNeonWireRoute
   '/api/non-streaming-run-error': typeof ApiNonStreamingRunErrorRoute
@@ -2400,15 +2465,18 @@ export interface FileRoutesByTo {
   '/api/openai-image-2-5-models': typeof ApiOpenaiImage25ModelsRoute
   '/api/openai-late-args-delta-wire': typeof ApiOpenaiLateArgsDeltaWireRoute
   '/api/openai-malformed-tool-arguments': typeof ApiOpenaiMalformedToolArgumentsRoute
+  '/api/openai-optional-union-output-wire': typeof ApiOpenaiOptionalUnionOutputWireRoute
   '/api/openai-responses-reasoning-signature': typeof ApiOpenaiResponsesReasoningSignatureRoute
   '/api/openai-responses-usage': typeof ApiOpenaiResponsesUsageRoute
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
   '/api/openai-usage-details': typeof ApiOpenaiUsageDetailsRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
+  '/api/openrouter-abort-after-gc': typeof ApiOpenrouterAbortAfterGcRoute
   '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
+  '/api/openrouter-discriminated-union-wire': typeof ApiOpenrouterDiscriminatedUnionWireRoute
   '/api/openrouter-early-eof': typeof ApiOpenrouterEarlyEofRoute
   '/api/openrouter-json-object-wire': typeof ApiOpenrouterJsonObjectWireRoute
   '/api/openrouter-length-tool-cut-wire': typeof ApiOpenrouterLengthToolCutWireRoute
@@ -2429,6 +2497,7 @@ export interface FileRoutesByTo {
   '/api/own-key-schema-wire': typeof ApiOwnKeySchemaWireRoute
   '/api/persistence-durability': typeof ApiPersistenceDurabilityRoute
   '/api/portable-skills-wire': typeof ApiPortableSkillsWireRoute
+  '/api/preload-chat-loader': typeof ApiPreloadChatLoaderRoute
   '/api/prompt-cache-wire': typeof ApiPromptCacheWireRoute
   '/api/provider-search-metadata-wire': typeof ApiProviderSearchMetadataWireRoute
   '/api/provider-tool-dispatch-wire': typeof ApiProviderToolDispatchWireRoute
@@ -2524,6 +2593,7 @@ export interface FileRoutesById {
   '/middleware-test': typeof MiddlewareTestRoute
   '/motion-test': typeof MotionTestRoute
   '/persistence-durability': typeof PersistenceDurabilityRoute
+  '/preload-chat-loader': typeof PreloadChatLoaderRoute
   '/realtime-relay': typeof RealtimeRelayRoute
   '/solid-reactive-chat': typeof SolidReactiveChatRoute
   '/subagents-test': typeof SubagentsTestRoute
@@ -2581,6 +2651,7 @@ export interface FileRoutesById {
   '/api/chat-consumer-stop': typeof ApiChatConsumerStopRoute
   '/api/client-tool-answer-rollback': typeof ApiClientToolAnswerRollbackRoute
   '/api/client-tool-resume-store': typeof ApiClientToolResumeStoreRoute
+  '/api/cloudflare-binding-abort-wire': typeof ApiCloudflareBindingAbortWireRoute
   '/api/cloudflare-binding-headers-wire': typeof ApiCloudflareBindingHeadersWireRoute
   '/api/cloudflare-binding-wire': typeof ApiCloudflareBindingWireRoute
   '/api/cloudflare-evaluate-wire': typeof ApiCloudflareEvaluateWireRoute
@@ -2675,6 +2746,7 @@ export interface FileRoutesById {
   '/api/message-ids': typeof ApiMessageIdsRoute
   '/api/mid-conversation-changes-wire': typeof ApiMidConversationChangesWireRoute
   '/api/middleware-test': typeof ApiMiddlewareTestRoute
+  '/api/mistral-5-reasoning-wire': typeof ApiMistral5ReasoningWireRoute
   '/api/mistral-incomplete-stream': typeof ApiMistralIncompleteStreamRoute
   '/api/mistral-reasoning-structured-output': typeof ApiMistralReasoningStructuredOutputRoute
   '/api/mistral-request-error': typeof ApiMistralRequestErrorRoute
@@ -2683,6 +2755,7 @@ export interface FileRoutesById {
   '/api/mistral-truncated-tool-call': typeof ApiMistralTruncatedToolCallRoute
   '/api/moonshot-usage-details': typeof ApiMoonshotUsageDetailsRoute
   '/api/motion': typeof ApiMotionRoute
+  '/api/multi-client-tool': typeof ApiMultiClientToolRoute
   '/api/multimodal-tool-result-wire': typeof ApiMultimodalToolResultWireRoute
   '/api/neon-wire': typeof ApiNeonWireRoute
   '/api/non-streaming-run-error': typeof ApiNonStreamingRunErrorRoute
@@ -2700,15 +2773,18 @@ export interface FileRoutesById {
   '/api/openai-image-2-5-models': typeof ApiOpenaiImage25ModelsRoute
   '/api/openai-late-args-delta-wire': typeof ApiOpenaiLateArgsDeltaWireRoute
   '/api/openai-malformed-tool-arguments': typeof ApiOpenaiMalformedToolArgumentsRoute
+  '/api/openai-optional-union-output-wire': typeof ApiOpenaiOptionalUnionOutputWireRoute
   '/api/openai-responses-reasoning-signature': typeof ApiOpenaiResponsesReasoningSignatureRoute
   '/api/openai-responses-usage': typeof ApiOpenaiResponsesUsageRoute
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
   '/api/openai-usage-details': typeof ApiOpenaiUsageDetailsRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
+  '/api/openrouter-abort-after-gc': typeof ApiOpenrouterAbortAfterGcRoute
   '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
+  '/api/openrouter-discriminated-union-wire': typeof ApiOpenrouterDiscriminatedUnionWireRoute
   '/api/openrouter-early-eof': typeof ApiOpenrouterEarlyEofRoute
   '/api/openrouter-json-object-wire': typeof ApiOpenrouterJsonObjectWireRoute
   '/api/openrouter-length-tool-cut-wire': typeof ApiOpenrouterLengthToolCutWireRoute
@@ -2729,6 +2805,7 @@ export interface FileRoutesById {
   '/api/own-key-schema-wire': typeof ApiOwnKeySchemaWireRoute
   '/api/persistence-durability': typeof ApiPersistenceDurabilityRoute
   '/api/portable-skills-wire': typeof ApiPortableSkillsWireRoute
+  '/api/preload-chat-loader': typeof ApiPreloadChatLoaderRoute
   '/api/prompt-cache-wire': typeof ApiPromptCacheWireRoute
   '/api/provider-search-metadata-wire': typeof ApiProviderSearchMetadataWireRoute
   '/api/provider-tool-dispatch-wire': typeof ApiProviderToolDispatchWireRoute
@@ -2825,6 +2902,7 @@ export interface FileRouteTypes {
     | '/middleware-test'
     | '/motion-test'
     | '/persistence-durability'
+    | '/preload-chat-loader'
     | '/realtime-relay'
     | '/solid-reactive-chat'
     | '/subagents-test'
@@ -2882,6 +2960,7 @@ export interface FileRouteTypes {
     | '/api/chat-consumer-stop'
     | '/api/client-tool-answer-rollback'
     | '/api/client-tool-resume-store'
+    | '/api/cloudflare-binding-abort-wire'
     | '/api/cloudflare-binding-headers-wire'
     | '/api/cloudflare-binding-wire'
     | '/api/cloudflare-evaluate-wire'
@@ -2976,6 +3055,7 @@ export interface FileRouteTypes {
     | '/api/message-ids'
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
+    | '/api/mistral-5-reasoning-wire'
     | '/api/mistral-incomplete-stream'
     | '/api/mistral-reasoning-structured-output'
     | '/api/mistral-request-error'
@@ -2984,6 +3064,7 @@ export interface FileRouteTypes {
     | '/api/mistral-truncated-tool-call'
     | '/api/moonshot-usage-details'
     | '/api/motion'
+    | '/api/multi-client-tool'
     | '/api/multimodal-tool-result-wire'
     | '/api/neon-wire'
     | '/api/non-streaming-run-error'
@@ -3001,15 +3082,18 @@ export interface FileRouteTypes {
     | '/api/openai-image-2-5-models'
     | '/api/openai-late-args-delta-wire'
     | '/api/openai-malformed-tool-arguments'
+    | '/api/openai-optional-union-output-wire'
     | '/api/openai-responses-reasoning-signature'
     | '/api/openai-responses-usage'
     | '/api/openai-shell-skills-wire'
     | '/api/openai-strict-tool-null-wire'
     | '/api/openai-usage-details'
     | '/api/opencode-events'
+    | '/api/openrouter-abort-after-gc'
     | '/api/openrouter-chat-refusal-wire'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
+    | '/api/openrouter-discriminated-union-wire'
     | '/api/openrouter-early-eof'
     | '/api/openrouter-json-object-wire'
     | '/api/openrouter-length-tool-cut-wire'
@@ -3030,6 +3114,7 @@ export interface FileRouteTypes {
     | '/api/own-key-schema-wire'
     | '/api/persistence-durability'
     | '/api/portable-skills-wire'
+    | '/api/preload-chat-loader'
     | '/api/prompt-cache-wire'
     | '/api/provider-search-metadata-wire'
     | '/api/provider-tool-dispatch-wire'
@@ -3124,6 +3209,7 @@ export interface FileRouteTypes {
     | '/middleware-test'
     | '/motion-test'
     | '/persistence-durability'
+    | '/preload-chat-loader'
     | '/realtime-relay'
     | '/solid-reactive-chat'
     | '/subagents-test'
@@ -3181,6 +3267,7 @@ export interface FileRouteTypes {
     | '/api/chat-consumer-stop'
     | '/api/client-tool-answer-rollback'
     | '/api/client-tool-resume-store'
+    | '/api/cloudflare-binding-abort-wire'
     | '/api/cloudflare-binding-headers-wire'
     | '/api/cloudflare-binding-wire'
     | '/api/cloudflare-evaluate-wire'
@@ -3275,6 +3362,7 @@ export interface FileRouteTypes {
     | '/api/message-ids'
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
+    | '/api/mistral-5-reasoning-wire'
     | '/api/mistral-incomplete-stream'
     | '/api/mistral-reasoning-structured-output'
     | '/api/mistral-request-error'
@@ -3283,6 +3371,7 @@ export interface FileRouteTypes {
     | '/api/mistral-truncated-tool-call'
     | '/api/moonshot-usage-details'
     | '/api/motion'
+    | '/api/multi-client-tool'
     | '/api/multimodal-tool-result-wire'
     | '/api/neon-wire'
     | '/api/non-streaming-run-error'
@@ -3300,15 +3389,18 @@ export interface FileRouteTypes {
     | '/api/openai-image-2-5-models'
     | '/api/openai-late-args-delta-wire'
     | '/api/openai-malformed-tool-arguments'
+    | '/api/openai-optional-union-output-wire'
     | '/api/openai-responses-reasoning-signature'
     | '/api/openai-responses-usage'
     | '/api/openai-shell-skills-wire'
     | '/api/openai-strict-tool-null-wire'
     | '/api/openai-usage-details'
     | '/api/opencode-events'
+    | '/api/openrouter-abort-after-gc'
     | '/api/openrouter-chat-refusal-wire'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
+    | '/api/openrouter-discriminated-union-wire'
     | '/api/openrouter-early-eof'
     | '/api/openrouter-json-object-wire'
     | '/api/openrouter-length-tool-cut-wire'
@@ -3329,6 +3421,7 @@ export interface FileRouteTypes {
     | '/api/own-key-schema-wire'
     | '/api/persistence-durability'
     | '/api/portable-skills-wire'
+    | '/api/preload-chat-loader'
     | '/api/prompt-cache-wire'
     | '/api/provider-search-metadata-wire'
     | '/api/provider-tool-dispatch-wire'
@@ -3423,6 +3516,7 @@ export interface FileRouteTypes {
     | '/middleware-test'
     | '/motion-test'
     | '/persistence-durability'
+    | '/preload-chat-loader'
     | '/realtime-relay'
     | '/solid-reactive-chat'
     | '/subagents-test'
@@ -3480,6 +3574,7 @@ export interface FileRouteTypes {
     | '/api/chat-consumer-stop'
     | '/api/client-tool-answer-rollback'
     | '/api/client-tool-resume-store'
+    | '/api/cloudflare-binding-abort-wire'
     | '/api/cloudflare-binding-headers-wire'
     | '/api/cloudflare-binding-wire'
     | '/api/cloudflare-evaluate-wire'
@@ -3574,6 +3669,7 @@ export interface FileRouteTypes {
     | '/api/message-ids'
     | '/api/mid-conversation-changes-wire'
     | '/api/middleware-test'
+    | '/api/mistral-5-reasoning-wire'
     | '/api/mistral-incomplete-stream'
     | '/api/mistral-reasoning-structured-output'
     | '/api/mistral-request-error'
@@ -3582,6 +3678,7 @@ export interface FileRouteTypes {
     | '/api/mistral-truncated-tool-call'
     | '/api/moonshot-usage-details'
     | '/api/motion'
+    | '/api/multi-client-tool'
     | '/api/multimodal-tool-result-wire'
     | '/api/neon-wire'
     | '/api/non-streaming-run-error'
@@ -3599,15 +3696,18 @@ export interface FileRouteTypes {
     | '/api/openai-image-2-5-models'
     | '/api/openai-late-args-delta-wire'
     | '/api/openai-malformed-tool-arguments'
+    | '/api/openai-optional-union-output-wire'
     | '/api/openai-responses-reasoning-signature'
     | '/api/openai-responses-usage'
     | '/api/openai-shell-skills-wire'
     | '/api/openai-strict-tool-null-wire'
     | '/api/openai-usage-details'
     | '/api/opencode-events'
+    | '/api/openrouter-abort-after-gc'
     | '/api/openrouter-chat-refusal-wire'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
+    | '/api/openrouter-discriminated-union-wire'
     | '/api/openrouter-early-eof'
     | '/api/openrouter-json-object-wire'
     | '/api/openrouter-length-tool-cut-wire'
@@ -3628,6 +3728,7 @@ export interface FileRouteTypes {
     | '/api/own-key-schema-wire'
     | '/api/persistence-durability'
     | '/api/portable-skills-wire'
+    | '/api/preload-chat-loader'
     | '/api/prompt-cache-wire'
     | '/api/provider-search-metadata-wire'
     | '/api/provider-tool-dispatch-wire'
@@ -3723,6 +3824,7 @@ export interface RootRouteChildren {
   MiddlewareTestRoute: typeof MiddlewareTestRoute
   MotionTestRoute: typeof MotionTestRoute
   PersistenceDurabilityRoute: typeof PersistenceDurabilityRoute
+  PreloadChatLoaderRoute: typeof PreloadChatLoaderRoute
   RealtimeRelayRoute: typeof RealtimeRelayRoute
   SolidReactiveChatRoute: typeof SolidReactiveChatRoute
   SubagentsTestRoute: typeof SubagentsTestRoute
@@ -3780,6 +3882,7 @@ export interface RootRouteChildren {
   ApiChatConsumerStopRoute: typeof ApiChatConsumerStopRoute
   ApiClientToolAnswerRollbackRoute: typeof ApiClientToolAnswerRollbackRoute
   ApiClientToolResumeStoreRoute: typeof ApiClientToolResumeStoreRoute
+  ApiCloudflareBindingAbortWireRoute: typeof ApiCloudflareBindingAbortWireRoute
   ApiCloudflareBindingHeadersWireRoute: typeof ApiCloudflareBindingHeadersWireRoute
   ApiCloudflareBindingWireRoute: typeof ApiCloudflareBindingWireRoute
   ApiCloudflareEvaluateWireRoute: typeof ApiCloudflareEvaluateWireRoute
@@ -3874,6 +3977,7 @@ export interface RootRouteChildren {
   ApiMessageIdsRoute: typeof ApiMessageIdsRoute
   ApiMidConversationChangesWireRoute: typeof ApiMidConversationChangesWireRoute
   ApiMiddlewareTestRoute: typeof ApiMiddlewareTestRoute
+  ApiMistral5ReasoningWireRoute: typeof ApiMistral5ReasoningWireRoute
   ApiMistralIncompleteStreamRoute: typeof ApiMistralIncompleteStreamRoute
   ApiMistralReasoningStructuredOutputRoute: typeof ApiMistralReasoningStructuredOutputRoute
   ApiMistralRequestErrorRoute: typeof ApiMistralRequestErrorRoute
@@ -3882,6 +3986,7 @@ export interface RootRouteChildren {
   ApiMistralTruncatedToolCallRoute: typeof ApiMistralTruncatedToolCallRoute
   ApiMoonshotUsageDetailsRoute: typeof ApiMoonshotUsageDetailsRoute
   ApiMotionRoute: typeof ApiMotionRoute
+  ApiMultiClientToolRoute: typeof ApiMultiClientToolRoute
   ApiMultimodalToolResultWireRoute: typeof ApiMultimodalToolResultWireRoute
   ApiNeonWireRoute: typeof ApiNeonWireRoute
   ApiNonStreamingRunErrorRoute: typeof ApiNonStreamingRunErrorRoute
@@ -3899,15 +4004,18 @@ export interface RootRouteChildren {
   ApiOpenaiImage25ModelsRoute: typeof ApiOpenaiImage25ModelsRoute
   ApiOpenaiLateArgsDeltaWireRoute: typeof ApiOpenaiLateArgsDeltaWireRoute
   ApiOpenaiMalformedToolArgumentsRoute: typeof ApiOpenaiMalformedToolArgumentsRoute
+  ApiOpenaiOptionalUnionOutputWireRoute: typeof ApiOpenaiOptionalUnionOutputWireRoute
   ApiOpenaiResponsesReasoningSignatureRoute: typeof ApiOpenaiResponsesReasoningSignatureRoute
   ApiOpenaiResponsesUsageRoute: typeof ApiOpenaiResponsesUsageRoute
   ApiOpenaiShellSkillsWireRoute: typeof ApiOpenaiShellSkillsWireRoute
   ApiOpenaiStrictToolNullWireRoute: typeof ApiOpenaiStrictToolNullWireRoute
   ApiOpenaiUsageDetailsRoute: typeof ApiOpenaiUsageDetailsRoute
   ApiOpencodeEventsRoute: typeof ApiOpencodeEventsRoute
+  ApiOpenrouterAbortAfterGcRoute: typeof ApiOpenrouterAbortAfterGcRoute
   ApiOpenrouterChatRefusalWireRoute: typeof ApiOpenrouterChatRefusalWireRoute
   ApiOpenrouterCostRoute: typeof ApiOpenrouterCostRoute
   ApiOpenrouterDefaultModelOptionsWireRoute: typeof ApiOpenrouterDefaultModelOptionsWireRoute
+  ApiOpenrouterDiscriminatedUnionWireRoute: typeof ApiOpenrouterDiscriminatedUnionWireRoute
   ApiOpenrouterEarlyEofRoute: typeof ApiOpenrouterEarlyEofRoute
   ApiOpenrouterJsonObjectWireRoute: typeof ApiOpenrouterJsonObjectWireRoute
   ApiOpenrouterLengthToolCutWireRoute: typeof ApiOpenrouterLengthToolCutWireRoute
@@ -3928,6 +4036,7 @@ export interface RootRouteChildren {
   ApiOwnKeySchemaWireRoute: typeof ApiOwnKeySchemaWireRoute
   ApiPersistenceDurabilityRoute: typeof ApiPersistenceDurabilityRoute
   ApiPortableSkillsWireRoute: typeof ApiPortableSkillsWireRoute
+  ApiPreloadChatLoaderRoute: typeof ApiPreloadChatLoaderRoute
   ApiPromptCacheWireRoute: typeof ApiPromptCacheWireRoute
   ApiProviderSearchMetadataWireRoute: typeof ApiProviderSearchMetadataWireRoute
   ApiProviderToolDispatchWireRoute: typeof ApiProviderToolDispatchWireRoute
@@ -4245,6 +4354,13 @@ declare module '@tanstack/react-router' {
       path: '/persistence-durability'
       fullPath: '/persistence-durability'
       preLoaderRoute: typeof PersistenceDurabilityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/preload-chat-loader': {
+      id: '/preload-chat-loader'
+      path: '/preload-chat-loader'
+      fullPath: '/preload-chat-loader'
+      preLoaderRoute: typeof PreloadChatLoaderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/realtime-relay': {
@@ -4651,6 +4767,13 @@ declare module '@tanstack/react-router' {
       path: '/api/client-tool-resume-store'
       fullPath: '/api/client-tool-resume-store'
       preLoaderRoute: typeof ApiClientToolResumeStoreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cloudflare-binding-abort-wire': {
+      id: '/api/cloudflare-binding-abort-wire'
+      path: '/api/cloudflare-binding-abort-wire'
+      fullPath: '/api/cloudflare-binding-abort-wire'
+      preLoaderRoute: typeof ApiCloudflareBindingAbortWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/cloudflare-binding-headers-wire': {
@@ -5311,6 +5434,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMiddlewareTestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mistral-5-reasoning-wire': {
+      id: '/api/mistral-5-reasoning-wire'
+      path: '/api/mistral-5-reasoning-wire'
+      fullPath: '/api/mistral-5-reasoning-wire'
+      preLoaderRoute: typeof ApiMistral5ReasoningWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/mistral-incomplete-stream': {
       id: '/api/mistral-incomplete-stream'
       path: '/api/mistral-incomplete-stream'
@@ -5365,6 +5495,13 @@ declare module '@tanstack/react-router' {
       path: '/api/motion'
       fullPath: '/api/motion'
       preLoaderRoute: typeof ApiMotionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/multi-client-tool': {
+      id: '/api/multi-client-tool'
+      path: '/api/multi-client-tool'
+      fullPath: '/api/multi-client-tool'
+      preLoaderRoute: typeof ApiMultiClientToolRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/multimodal-tool-result-wire': {
@@ -5486,6 +5623,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOpenaiMalformedToolArgumentsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/openai-optional-union-output-wire': {
+      id: '/api/openai-optional-union-output-wire'
+      path: '/api/openai-optional-union-output-wire'
+      fullPath: '/api/openai-optional-union-output-wire'
+      preLoaderRoute: typeof ApiOpenaiOptionalUnionOutputWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/openai-responses-reasoning-signature': {
       id: '/api/openai-responses-reasoning-signature'
       path: '/api/openai-responses-reasoning-signature'
@@ -5528,6 +5672,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOpencodeEventsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/openrouter-abort-after-gc': {
+      id: '/api/openrouter-abort-after-gc'
+      path: '/api/openrouter-abort-after-gc'
+      fullPath: '/api/openrouter-abort-after-gc'
+      preLoaderRoute: typeof ApiOpenrouterAbortAfterGcRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/openrouter-chat-refusal-wire': {
       id: '/api/openrouter-chat-refusal-wire'
       path: '/api/openrouter-chat-refusal-wire'
@@ -5547,6 +5698,13 @@ declare module '@tanstack/react-router' {
       path: '/api/openrouter-default-model-options-wire'
       fullPath: '/api/openrouter-default-model-options-wire'
       preLoaderRoute: typeof ApiOpenrouterDefaultModelOptionsWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/openrouter-discriminated-union-wire': {
+      id: '/api/openrouter-discriminated-union-wire'
+      path: '/api/openrouter-discriminated-union-wire'
+      fullPath: '/api/openrouter-discriminated-union-wire'
+      preLoaderRoute: typeof ApiOpenrouterDiscriminatedUnionWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/openrouter-early-eof': {
@@ -5687,6 +5845,13 @@ declare module '@tanstack/react-router' {
       path: '/api/portable-skills-wire'
       fullPath: '/api/portable-skills-wire'
       preLoaderRoute: typeof ApiPortableSkillsWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/preload-chat-loader': {
+      id: '/api/preload-chat-loader'
+      path: '/api/preload-chat-loader'
+      fullPath: '/api/preload-chat-loader'
+      preLoaderRoute: typeof ApiPreloadChatLoaderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/prompt-cache-wire': {
@@ -6160,6 +6325,7 @@ const rootRouteChildren: RootRouteChildren = {
   MiddlewareTestRoute: MiddlewareTestRoute,
   MotionTestRoute: MotionTestRoute,
   PersistenceDurabilityRoute: PersistenceDurabilityRoute,
+  PreloadChatLoaderRoute: PreloadChatLoaderRoute,
   RealtimeRelayRoute: RealtimeRelayRoute,
   SolidReactiveChatRoute: SolidReactiveChatRoute,
   SubagentsTestRoute: SubagentsTestRoute,
@@ -6226,6 +6392,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatConsumerStopRoute: ApiChatConsumerStopRoute,
   ApiClientToolAnswerRollbackRoute: ApiClientToolAnswerRollbackRoute,
   ApiClientToolResumeStoreRoute: ApiClientToolResumeStoreRoute,
+  ApiCloudflareBindingAbortWireRoute: ApiCloudflareBindingAbortWireRoute,
   ApiCloudflareBindingHeadersWireRoute: ApiCloudflareBindingHeadersWireRoute,
   ApiCloudflareBindingWireRoute: ApiCloudflareBindingWireRoute,
   ApiCloudflareEvaluateWireRoute: ApiCloudflareEvaluateWireRoute,
@@ -6321,6 +6488,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMessageIdsRoute: ApiMessageIdsRoute,
   ApiMidConversationChangesWireRoute: ApiMidConversationChangesWireRoute,
   ApiMiddlewareTestRoute: ApiMiddlewareTestRoute,
+  ApiMistral5ReasoningWireRoute: ApiMistral5ReasoningWireRoute,
   ApiMistralIncompleteStreamRoute: ApiMistralIncompleteStreamRoute,
   ApiMistralReasoningStructuredOutputRoute:
     ApiMistralReasoningStructuredOutputRoute,
@@ -6330,6 +6498,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMistralTruncatedToolCallRoute: ApiMistralTruncatedToolCallRoute,
   ApiMoonshotUsageDetailsRoute: ApiMoonshotUsageDetailsRoute,
   ApiMotionRoute: ApiMotionRoute,
+  ApiMultiClientToolRoute: ApiMultiClientToolRoute,
   ApiMultimodalToolResultWireRoute: ApiMultimodalToolResultWireRoute,
   ApiNeonWireRoute: ApiNeonWireRoute,
   ApiNonStreamingRunErrorRoute: ApiNonStreamingRunErrorRoute,
@@ -6347,6 +6516,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOpenaiImage25ModelsRoute: ApiOpenaiImage25ModelsRoute,
   ApiOpenaiLateArgsDeltaWireRoute: ApiOpenaiLateArgsDeltaWireRoute,
   ApiOpenaiMalformedToolArgumentsRoute: ApiOpenaiMalformedToolArgumentsRoute,
+  ApiOpenaiOptionalUnionOutputWireRoute: ApiOpenaiOptionalUnionOutputWireRoute,
   ApiOpenaiResponsesReasoningSignatureRoute:
     ApiOpenaiResponsesReasoningSignatureRoute,
   ApiOpenaiResponsesUsageRoute: ApiOpenaiResponsesUsageRoute,
@@ -6354,10 +6524,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOpenaiStrictToolNullWireRoute: ApiOpenaiStrictToolNullWireRoute,
   ApiOpenaiUsageDetailsRoute: ApiOpenaiUsageDetailsRoute,
   ApiOpencodeEventsRoute: ApiOpencodeEventsRoute,
+  ApiOpenrouterAbortAfterGcRoute: ApiOpenrouterAbortAfterGcRoute,
   ApiOpenrouterChatRefusalWireRoute: ApiOpenrouterChatRefusalWireRoute,
   ApiOpenrouterCostRoute: ApiOpenrouterCostRoute,
   ApiOpenrouterDefaultModelOptionsWireRoute:
     ApiOpenrouterDefaultModelOptionsWireRoute,
+  ApiOpenrouterDiscriminatedUnionWireRoute:
+    ApiOpenrouterDiscriminatedUnionWireRoute,
   ApiOpenrouterEarlyEofRoute: ApiOpenrouterEarlyEofRoute,
   ApiOpenrouterJsonObjectWireRoute: ApiOpenrouterJsonObjectWireRoute,
   ApiOpenrouterLengthToolCutWireRoute: ApiOpenrouterLengthToolCutWireRoute,
@@ -6381,6 +6554,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOwnKeySchemaWireRoute: ApiOwnKeySchemaWireRoute,
   ApiPersistenceDurabilityRoute: ApiPersistenceDurabilityRoute,
   ApiPortableSkillsWireRoute: ApiPortableSkillsWireRoute,
+  ApiPreloadChatLoaderRoute: ApiPreloadChatLoaderRoute,
   ApiPromptCacheWireRoute: ApiPromptCacheWireRoute,
   ApiProviderSearchMetadataWireRoute: ApiProviderSearchMetadataWireRoute,
   ApiProviderToolDispatchWireRoute: ApiProviderToolDispatchWireRoute,

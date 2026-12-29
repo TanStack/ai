@@ -89,7 +89,7 @@ const cases = [
     name: 'image',
     defaults: { quality: 'high' },
     create: () =>
-      createOpenaiImage('gpt-image-1', API_KEY, {
+      createOpenaiImage('gpt-image-2', API_KEY, {
         defaultModelOptions: { quality: 'high' },
       }),
   },
