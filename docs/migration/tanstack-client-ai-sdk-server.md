@@ -83,6 +83,8 @@ export function Chat() {
 
 `DefaultChatTransport` sends the request and reads the stream, as it does for the AI SDK hook. Its options work the same, for example `headers`, `credentials` and `prepareSendMessagesRequest`. The `threadId` goes to the route as the chat `id`.
 
+If the AI SDK reports an `interrupted` finish, the adapter emits `RUN_ERROR`. The provider stopped streaming before it confirmed that the answer was complete.
+
 ## 3. Keep the server
 
 Your AI SDK route works as it is:
