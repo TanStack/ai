@@ -16,6 +16,7 @@ import {
   CRASHING_OWNERSHIP,
   gate,
   mockAdapter,
+  messageTexts,
   toolCall,
   ownershipExpired,
   storedThreadState,
@@ -646,20 +647,31 @@ it.each([
   'stale result',
   'validating',
   'behind a write',
+  'keep access',
   'failed write',
   'retry',
-])('checks revocation of a Stop (%s)', async (point) => {
+])('checks access for a queued Stop (%s)', async (point) => {
   const validating = gate()
   const finish = gate()
-  const { harness, persistence } = setup(
-    ['typed', 'publish'],
-    false,
-    undefined,
-    async () => {
-      validating.open()
-      await finish.opened
+  const {
+    harness: base,
+    adapter,
+    persistence,
+  } = setup(['typed', 'publish'], false, undefined, async () => {
+    validating.open()
+    await finish.opened
+  })
+  const harness = defineHarness({
+    ...base,
+    durability: {
+      addRecordsToModelContext: {
+        record: ({ messages, record }) =>
+          record.type === 'app.signal' && typeof record.text === 'string'
+            ? [...messages, { role: 'user', content: record.text }]
+            : undefined,
+      },
     },
-  )
+  })
   const owner = { id: 'owner' }
   const user = { id: 'member' }
   const access = { getUser: () => owner, rules: membersOnly() }
@@ -684,7 +696,8 @@ it.each([
       results: [{ interruptId: tab.waitId, output: 'ok' }],
     }
     const inputId = 'stop'
-    const paused = point === 'validating' || point === 'behind a write'
+    const behindWrite = point === 'behind a write' || point === 'keep access'
+    const paused = point === 'validating' || behindWrite
     if (!paused) finish.open()
     if (point === 'retry') await session.cancel({ ...stop, inputId })
     await first.close()
@@ -703,22 +716,27 @@ it.each([
     const open = () => worker.open(harness, { threadId, user: owner })
     const live = paused ? await open() : undefined
     if (live) await validating.opened
-    if (live && point === 'behind a write') {
+    if (live && behindWrite) {
       // Hold the log while validation finishes and Stop joins the write queue.
       const writing = gate()
       const append = log.append.bind(log)
-      vi.spyOn(log, 'append').mockImplementationOnce(async (write) => {
+      vi.spyOn(log, 'append').mockImplementation(async (write) => {
+        if (!write.records.some((r) => r.type === 'app.signal'))
+          return append(write)
         writing.open()
         await release.opened
         return append(write)
       })
-      const other = live.appendRecords({ records: [{ type: 'app.signal' }] })
+      const signal = (text: string) =>
+        live.appendRecords({ records: [{ type: 'app.signal', text }] })
+      const firstSignal = signal('A')
       await writing.opened
+      const secondSignal = signal('B')
       finish.open()
       await new Promise<void>((resolve) => setImmediate(resolve))
-      await admin.revoke({ threadId, user })
+      if (point !== 'keep access') await admin.revoke({ threadId, user })
       release.open()
-      await other
+      await Promise.all([firstSignal, secondSignal])
     } else if (point === 'failed write') {
       const append = log.append.bind(log)
       const spy = vi.spyOn(log, 'append').mockImplementation(async (write) => {
@@ -737,10 +755,10 @@ it.each([
       expect(await log.listOfferedInputs({ logId })).toEqual([]),
     )
     const records = (await log.read({ logId })).map((e) => e.record)
-    if (point === 'behind a write')
+    if (behindWrite)
       expect(records.some((r) => r.type === 'app.signal')).toBe(true)
     const rejected = records.filter((r) => r.type === 'harness.offer.rejected')
-    if (point === 'retry') {
+    if (point === 'retry' || point === 'keep access') {
       expect(rejected).toEqual([])
     } else {
       expect(records).not.toContainEqual(
@@ -759,10 +777,18 @@ it.each([
         expect(reopened.snapshot().pendingWaits).toEqual([]),
       )
     }
-    expect(
-      (await reopened.transcript()).filter((m) => m.content === 'ok'),
-    ).toHaveLength(1)
+    const history = await reopened.transcript()
+    expect(history.filter((m) => m.content === 'ok')).toHaveLength(1)
+    const chat = vi.spyOn(adapter, 'chatStream')
     expect((await reopened.send('Next')).text).toBe('Fresh')
+    if (behindWrite) {
+      expect(history.slice(-2).map((m) => m.content)).toEqual(['A', 'B'])
+      expect(messageTexts(chat.mock.calls[0]![0]).slice(-3)).toEqual([
+        'A',
+        'B',
+        'Next',
+      ])
+    }
   } finally {
     finish.open()
     release.open()

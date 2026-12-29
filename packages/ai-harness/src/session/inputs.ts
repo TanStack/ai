@@ -58,6 +58,11 @@ export type Admission =
   | { refused: string }
   | { rejected: string }
 
+export interface CancelBatch {
+  records: Array<HarnessRecord>
+  atWrite?: () => Array<HarnessRecord>
+}
+
 /** What `accept` stores with an input besides the input itself. */
 interface AcceptOptions {
   /**
@@ -77,6 +82,8 @@ interface AcceptOptions {
   offer?: () => Promise<OfferedHarnessInput>
   /** More records for the append of a new input. */
   records?: Array<HarnessRecord>
+  /** During `rejectIf`, `prepareCancel` sets `atWrite` for a waiting turn. */
+  cancel?: CancelBatch
   /**
    * Called once the input is new, before its append. A reason stores
    * `harness.input.rejected` in that same append and returns
@@ -817,7 +824,7 @@ export abstract class SessionInputs<
           },
           ...records,
         ],
-        { consumes },
+        { consumes, atWrite: options.cancel?.atWrite },
       )
     } catch (error) {
       // Not stored, so a retry with the same id is a new input.

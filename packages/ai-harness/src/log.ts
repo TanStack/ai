@@ -1701,6 +1701,12 @@ function deltaKey(thread: string, operationId: string, event: StreamChunk) {
   return JSON.stringify([thread, operationId, rest])
 }
 
+interface AppendOptions {
+  consumes?: ReadonlyArray<string>
+  /** Build extra records after earlier writes have updated the transcript. */
+  atWrite?: () => ReadonlyArray<HarnessRecord>
+}
+
 /** A session's view of its log. It is also the session's {@link EventFeed}. */
 export interface LogWriter extends EventFeed {
   readonly threadId: string
@@ -1717,7 +1723,7 @@ export interface LogWriter extends EventFeed {
    */
   append: (
     records: ReadonlyArray<LogRecord>,
-    options?: { consumes?: ReadonlyArray<string> },
+    options?: AppendOptions,
   ) => Promise<void>
   /**
    * Offer `record` to the owner of the log, for a host that cannot write to
@@ -2196,14 +2202,10 @@ export class SharedLog<TState = unknown> {
       publish: (operationId, event) => {
         if (!isDropped()) this.publish(threadId, operationId, event)
       },
-      append: (records, appendOptions) =>
+      append: (records, options) =>
         isDropped()
           ? refused()
-          : this.append(
-              threadId,
-              redact(records),
-              appendOptions?.consumes ?? [],
-            ),
+          : this.append(threadId, records, redact, options),
       offer: (inputId, record) => this.offer(threadId, inputId, redact(record)),
       offered: () => this.offered(threadId),
       stage: (records, toolCallId) => {
@@ -2391,10 +2393,12 @@ export class SharedLog<TState = unknown> {
   private append(
     thread: string,
     records: ReadonlyArray<LogRecord>,
-    consumes: ReadonlyArray<string>,
+    redact: <T>(value: T) => T,
+    { consumes = [], atWrite }: AppendOptions = {},
   ) {
+    const redacted = redact(records)
     this.consumes.push(...consumes)
-    for (const record of records) {
+    for (const record of redacted) {
       // The records of a tool call land in the same append as its result.
       const toolCallId = resultCallOf(record)
       if (toolCallId !== undefined) {
@@ -2406,7 +2410,13 @@ export class SharedLog<TState = unknown> {
       this.pending.push(normalize(this.stamp(record, thread)))
     }
     this.pendingKey = undefined
-    return this.flush()
+    if (!atWrite) return this.flush()
+    const pending = this.takePending()
+    return this.enqueue(() => {
+      for (const record of redact(atWrite()))
+        pending.batch.push(normalize(this.stamp(record, thread)))
+      return this.write(pending.batch, pending.consumes)
+    })
   }
 
   private stage(

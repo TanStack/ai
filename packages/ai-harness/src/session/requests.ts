@@ -69,7 +69,7 @@ import type {
   ResolveForRunOptions,
   WaitingSteer,
 } from './types'
-import type { Admission } from './inputs'
+import type { Admission, CancelBatch } from './inputs'
 import type { HeldPlugins } from './helpers'
 
 function canStopWait(wait: Interrupt) {
@@ -885,9 +885,10 @@ export abstract class SessionRequests<
 
   private async prepareCancel(
     { operationId, results = [] }: CancelOptions,
-    records: Array<HarnessRecord>,
+    batch: CancelBatch,
     inputId?: string,
   ): Promise<string | undefined> {
+    const { records } = batch
     const turn = this.interrupted
     if (!turn || turn.runId !== operationId) {
       return results.length ? 'no_pending_interrupts' : undefined
@@ -993,10 +994,10 @@ export abstract class SessionRequests<
     )
       return 'no_pending_interrupts'
     const at = Date.now()
-    this.closeToolBatch(records, finished, [...waits.values()], runId)
+    const closing: Array<HarnessRecord> = []
     for (const id of waits.keys()) {
       if (thread.interrupts.get(id)?.status !== 'pending') continue
-      records.push({
+      closing.push({
         type: 'harness.interrupt.end',
         interruptId: id,
         at,
@@ -1005,13 +1006,13 @@ export abstract class SessionRequests<
           : { status: 'cancelled' }),
       })
     }
-    records.push(...this.interruptEndRecords(), {
+    closing.push(...this.interruptEndRecords(), {
       type: 'harness.run.update',
       runId,
       patch: { status: 'aborted', finishedAt: at },
     })
     if (inputId !== undefined) {
-      records.push(
+      closing.push(
         {
           type: 'harness.input.applied',
           inputId,
@@ -1028,6 +1029,12 @@ export abstract class SessionRequests<
           }),
         },
       )
+    }
+    // Earlier app writes can still add messages to the transcript.
+    batch.atWrite = () => {
+      this.closeToolBatch(records, finished, [...waits.values()], runId)
+      records.push(...closing)
+      return records
     }
     return undefined
   }
@@ -1126,11 +1133,10 @@ export abstract class SessionRequests<
   /** A running turn can open waits while its abort request is being saved. */
   protected async closeAbortedWaits(operationId: string, inputId?: string) {
     if (this.interrupted?.runId !== operationId) return false
-    const records: Array<HarnessRecord> = []
-    if (await this.prepareCancel({ operationId }, records, inputId))
-      return false
-    await this.writer.append(records)
-    this.publishCancelledWaits(operationId, records)
+    const batch: CancelBatch = { records: [] }
+    if (await this.prepareCancel({ operationId }, batch, inputId)) return false
+    await this.writer.append([], { atWrite: batch.atWrite })
+    this.publishCancelledWaits(operationId, batch.records)
     return true
   }
 
@@ -1189,7 +1195,7 @@ export abstract class SessionRequests<
     options: (CancelOptions & { user?: HarnessUser }) | undefined,
     mayStopWait: boolean,
   ): Promise<Receipt> {
-    const records: Array<HarnessRecord> = []
+    const batch: CancelBatch = { records: [] }
     const inputId = options?.inputId ?? createInputId()
     const { admission, input } = await this.accept(
       inputId,
@@ -1202,10 +1208,10 @@ export abstract class SessionRequests<
       // Stop and resolve must agree on which one won, even after a crash.
       mayStopWait
         ? {
-            records,
+            cancel: batch,
             rejectIf: (accepted) =>
               accepted.op === 'cancel'
-                ? this.prepareCancel(accepted, records, inputId)
+                ? this.prepareCancel(accepted, batch, inputId)
                 : undefined,
           }
         : undefined,
@@ -1213,8 +1219,8 @@ export abstract class SessionRequests<
     if (admission !== 'new') return this.duplicateReceipt(inputId, admission)
     // `acceptInput` can change the input.
     const { operationId } = input
-    if (operationId && records.length) {
-      this.publishCancelledWaits(operationId, records)
+    if (operationId && batch.records.length) {
+      this.publishCancelledWaits(operationId, batch.records)
       return this.keep({ inputId, operationId, status: 'accepted' })
     }
     const target = operationId
