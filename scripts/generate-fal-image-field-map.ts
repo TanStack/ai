@@ -219,9 +219,7 @@ if (process.argv.includes('--check')) {
     }
     process.exit(1)
   }
-  console.log(
-    'mesh-field-overrides.ts is up to date.',
-  )
+  console.log('mesh-field-overrides.ts is up to date.')
 } else {
   for (const { file, content } of outputs) {
     mkdirSync(dirname(file), { recursive: true })
