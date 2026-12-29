@@ -120,9 +120,25 @@ test.describe('generation persistence (durable mid-run reload)', () => {
       if (!address || typeof address === 'string') {
         throw new Error('Missing HTTP test server port')
       }
-      const connection = fetchServerSentEvents(
+      const baseConnection = fetchServerSentEvents(
         `http://127.0.0.1:${address.port}/api/generation`,
       )
+      let hydratePromise:
+        | ReturnType<NonNullable<typeof baseConnection.hydrateGeneration>>
+        | undefined
+      const joinRunCalls: Array<string> = []
+      const connection: typeof baseConnection = {
+        ...baseConnection,
+        hydrateGeneration: (threadId) => {
+          const pending = baseConnection.hydrateGeneration!(threadId)
+          hydratePromise = pending
+          return pending
+        },
+        joinRun: (runId, signal) => {
+          joinRunCalls.push(runId)
+          return baseConnection.joinRun!(runId, signal)
+        },
+      }
       const client =
         kind === 'GenerationClient'
           ? new GenerationClient({
@@ -139,10 +155,18 @@ test.describe('generation persistence (durable mid-run reload)', () => {
       try {
         client.mountDevtools()
         await hydrationArrived
+        expect(hydratePromise).toBeDefined()
         client.dispose()
         releaseHydration()
-        await new Promise((resolve) => setTimeout(resolve, 100))
 
+        const hydrated = await hydratePromise!
+        expect(hydrated.resumeSnapshot?.status).toBe('running')
+        expect(hydrated.activeRun?.runId).toBe('run-late-join')
+        // Yield once after the hydration promise settles so the client's
+        // post-await continuation runs before assertions.
+        await new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+        expect(joinRunCalls).toEqual([])
         expect(joinRequests).toEqual([])
         expect(client.getStatus()).toBe('idle')
         expect(client.getIsLoading()).toBe(false)
