@@ -291,79 +291,19 @@ describe('OpenAI Video Adapter', () => {
     })
   })
 
-  describe('getVideo expiresAt handling', () => {
-    it('converts Unix-second expires_at to a Date', async () => {
-      const expiresAtSeconds = 1_767_000_000
+  it.each([1_767_000_000, 0, null, undefined])(
+    'maps the video URL expiry %s',
+    async (expires_at) => {
+      const url = 'https://cdn.example/video.mp4'
       const adapter = createOpenaiVideo('sora-2', 'test-api-key', {
-        fetch: vi.fn(
-          async () =>
-            new Response(
-              JSON.stringify({
-                id: 'vid-1',
-                object: 'video',
-                status: 'completed',
-                url: 'https://cdn.example/video.mp4',
-                expires_at: expiresAtSeconds,
-              }),
-              { status: 200, headers: { 'content-type': 'application/json' } },
-            ),
-        ) as unknown as typeof fetch,
+        fetch: async () =>
+          Response.json({ id: 'j', status: 'completed', url, expires_at }),
       })
-
-      const result = await adapter.getVideo('vid-1')
-
-      if (result.body) throw new Error('expected a URL result')
-      expect(result.url).toBe('https://cdn.example/video.mp4')
-      expect(result.expiresAt).toEqual(new Date(expiresAtSeconds * 1000))
-    })
-
-    it('omits expiresAt when the API returns expires_at: null', async () => {
-      const adapter = createOpenaiVideo('sora-2', 'test-api-key', {
-        fetch: vi.fn(
-          async () =>
-            new Response(
-              JSON.stringify({
-                id: 'vid-2',
-                object: 'video',
-                status: 'completed',
-                url: 'https://cdn.example/video.mp4',
-                expires_at: null,
-              }),
-              { status: 200, headers: { 'content-type': 'application/json' } },
-            ),
-        ) as unknown as typeof fetch,
-      })
-
-      const result = await adapter.getVideo('vid-2')
-
-      if (result.body) throw new Error('expected a URL result')
-      expect(result.url).toBe('https://cdn.example/video.mp4')
-      expect('expiresAt' in result).toBe(false)
-      expect(result.expiresAt).toBeUndefined()
-    })
-
-    it('omits expiresAt when expires_at is absent', async () => {
-      const adapter = createOpenaiVideo('sora-2', 'test-api-key', {
-        fetch: vi.fn(
-          async () =>
-            new Response(
-              JSON.stringify({
-                id: 'vid-3',
-                object: 'video',
-                status: 'completed',
-                url: 'https://cdn.example/video.mp4',
-              }),
-              { status: 200, headers: { 'content-type': 'application/json' } },
-            ),
-        ) as unknown as typeof fetch,
-      })
-
-      const result = await adapter.getVideo('vid-3')
-
-      if (result.body) throw new Error('expected a URL result')
-      expect(result.url).toBe('https://cdn.example/video.mp4')
-      expect('expiresAt' in result).toBe(false)
-      expect(result.expiresAt).toBeUndefined()
-    })
-  })
+      const result = await adapter.getVideo('j')
+      expect(result.url).toBe(url)
+      if (expires_at == null) expect(result).not.toHaveProperty('expiresAt')
+      else
+        expect(result).toHaveProperty('expiresAt', new Date(expires_at * 1000))
+    },
+  )
 })

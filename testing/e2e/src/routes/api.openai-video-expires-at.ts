@@ -56,11 +56,7 @@ export const Route = createFileRoute('/api/openai-video-expires-at')({
         const hasExpiresAt = Boolean(resultValue && 'expiresAt' in resultValue)
         const rawExpiresAt = resultValue?.expiresAt
         const expiresAtIso =
-          rawExpiresAt instanceof Date
-            ? rawExpiresAt.toISOString()
-            : typeof rawExpiresAt === 'string'
-              ? rawExpiresAt
-              : null
+          rawExpiresAt instanceof Date ? rawExpiresAt.toISOString() : null
 
         return Response.json({
           url: resultValue?.url ?? null,
