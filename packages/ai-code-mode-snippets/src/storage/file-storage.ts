@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { createDefaultTrustStrategy } from '../trust-strategies'
@@ -9,22 +9,6 @@ import type {
   SnippetStorage,
 } from '../types'
 import type { TrustStrategy } from '../trust-strategies'
-
-let tempFileCounter = 0
-
-async function writeFileAtomic(
-  filePath: string,
-  content: string,
-): Promise<void> {
-  const tempPath = `${filePath}.${process.pid}.${++tempFileCounter}.tmp`
-  try {
-    await writeFile(tempPath, content)
-    await rename(tempPath, filePath)
-  } catch (err) {
-    await rm(tempPath, { force: true }).catch(() => {})
-    throw err
-  }
-}
 
 export interface FileSnippetStorageOptions {
   /**
@@ -63,12 +47,12 @@ export function createFileSnippetStorage(
   const { directory, trustStrategy = createDefaultTrustStrategy() } = options
   const indexPath = join(directory, '_index.json')
 
-  // ponytail: per-instance promise queue serializes in-process writes; cross-process locking is out of scope
-  let writeQueue: Promise<void> = Promise.resolve()
+  // ponytail: per-instance promise queue serializes in-process operations; cross-process locking is out of scope
+  let queue: Promise<void> = Promise.resolve()
 
-  function withWriteLock<T>(fn: () => Promise<T>): Promise<T> {
-    const run = writeQueue.then(fn)
-    writeQueue = run.then(
+  function withLock<T>(fn: () => Promise<T>): Promise<T> {
+    const run = queue.then(fn)
+    queue = run.then(
       () => {},
       () => {},
     )
@@ -130,7 +114,7 @@ export function createFileSnippetStorage(
   }
 
   async function saveIndex(index: Array<SnippetIndexEntry>): Promise<void> {
-    await writeFileAtomic(indexPath, JSON.stringify(index, null, 2))
+    await writeFile(indexPath, JSON.stringify(index, null, 2))
   }
 
   async function get(name: string): Promise<Snippet | null> {
@@ -156,7 +140,7 @@ export function createFileSnippetStorage(
     return { ...meta, code }
   }
 
-  async function saveUnlocked(
+  async function save(
     snippet: Omit<Snippet, 'createdAt' | 'updatedAt'>,
   ): Promise<Snippet> {
     assertSafeSnippetName(snippet.name)
@@ -177,13 +161,12 @@ export function createFileSnippetStorage(
 
     // Separate code from metadata
     const { code, ...meta } = fullSnippet
+    const metaJson = JSON.stringify(meta, null, 2)
 
-    // Write snippet files
+    // Write snippet files sequentially so a rejected write leaves no in-flight sibling
     await mkdir(snippetDir, { recursive: true })
-    await Promise.all([
-      writeFileAtomic(metaPath, JSON.stringify(meta, null, 2)),
-      writeFileAtomic(codePath, code),
-    ])
+    await writeFile(codePath, code)
+    await writeFile(metaPath, metaJson)
 
     // Update index
     const index = await loadIndex()
@@ -283,7 +266,7 @@ export function createFileSnippetStorage(
       newStats,
     )
 
-    await saveUnlocked({
+    await save({
       ...snippet,
       stats: newStats,
       trustLevel: newTrustLevel,
@@ -291,14 +274,15 @@ export function createFileSnippetStorage(
   }
 
   return {
-    loadIndex,
-    loadAll,
-    get,
-    save: (snippet) => withWriteLock(() => saveUnlocked(snippet)),
-    delete: (name) => withWriteLock(() => deleteSnippet(name)),
-    search,
+    loadIndex: () => withLock(() => loadIndex()),
+    loadAll: () => withLock(() => loadAll()),
+    get: (name) => withLock(() => get(name)),
+    save: (snippet) => withLock(() => save(snippet)),
+    delete: (name) => withLock(() => deleteSnippet(name)),
+    search: (query, searchOptions) =>
+      withLock(() => search(query, searchOptions)),
     updateStats: (name, success) =>
-      withWriteLock(() => updateStats(name, success)),
+      withLock(() => updateStats(name, success)),
     trustStrategy,
   }
 }

@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, rm, stat } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -347,5 +347,86 @@ describe('createFileSnippetStorage', () => {
       const finalShared = await storage.get('shared')
       expect(finalShared!.stats.executions).toBe(6)
     })
+
+    it('never returns mismatched metadata and code to concurrent readers', async () => {
+      await storage.save(
+        makeSnippetInput({ id: 'v1', name: 'versioned', code: 'v1' }),
+      )
+
+      let writing = true
+      const writes = Promise.all(
+        Array.from({ length: 6 }, (_, i) => {
+          const tag = `v${i + 2}`
+          return storage.save(
+            makeSnippetInput({
+              id: tag,
+              name: 'versioned',
+              code: tag.repeat(20_000),
+            }),
+          )
+        }),
+      ).finally(() => {
+        writing = false
+      })
+
+      const reads = (async () => {
+        while (writing) {
+          const snap = await storage.get('versioned')
+          expect(snap).not.toBeNull()
+          expect(snap!.code.startsWith(snap!.id)).toBe(true)
+        }
+      })()
+
+      await Promise.all([writes, reads])
+    })
+
+    it('does not let a failed write overwrite a subsequent retry', async () => {
+      await mkdir(join(dir, 'blocked_retry', 'code.ts'), { recursive: true })
+      await expect(
+        storage.save(
+          makeSnippetInput({
+            id: 'old',
+            name: 'blocked_retry',
+            code: 'old',
+          }),
+        ),
+      ).rejects.toThrow()
+
+      await rm(join(dir, 'blocked_retry', 'code.ts'), { recursive: true })
+      const saved = await storage.save(
+        makeSnippetInput({ id: 'new', name: 'blocked_retry', code: 'new' }),
+      )
+      expect(saved.id).toBe('new')
+
+      const loaded = await storage.get('blocked_retry')
+      expect(loaded?.id).toBe('new')
+      expect(loaded?.code).toBe('new')
+      const index = await storage.loadIndex()
+      expect(index.find((e) => e.name === 'blocked_retry')?.id).toBe('new')
+    })
+
+    it.skipIf(process.platform === 'win32')(
+      'preserves existing file permissions on update',
+      async () => {
+        await storage.save(
+          makeSnippetInput({ id: 'p1', name: 'perm_test', code: 'v1' }),
+        )
+        const files = [
+          join(dir, '_index.json'),
+          join(dir, 'perm_test', 'meta.json'),
+          join(dir, 'perm_test', 'code.ts'),
+        ]
+        for (const f of files) {
+          await chmod(f, 0o600)
+        }
+
+        await storage.save(
+          makeSnippetInput({ id: 'p2', name: 'perm_test', code: 'v2' }),
+        )
+        for (const f of files) {
+          expect((await stat(f)).mode & 0o777).toBe(0o600)
+        }
+      },
+    )
   })
 })
