@@ -833,6 +833,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
       // (absent vs explicit `undefined` matter).
       const resolvedCode = isAbort ? 'aborted' : errorPayload.code
       const rawEvent = isAbort ? undefined : toRunErrorRawEvent(error)
+      const retryAfterMs = isAbort ? undefined : toRetryAfterMs(error)
       // Log before RUN_ERROR: chat() closes this generator at that yield.
       if (!isAbort) {
         chatOptions.logger.errors(`${this.name}.structuredOutputStream fatal`, {
@@ -852,6 +853,8 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
         message: errorPayload.message,
         ...(resolvedCode !== undefined && { code: resolvedCode }),
         ...(rawEvent !== undefined && { rawEvent }),
+        ...(retryAfterMs !== undefined && { retryAfterMs }),
+        ...(!isAbort && toRunErrorDetails(error)),
         error: {
           message: errorPayload.message,
           ...(resolvedCode !== undefined && { code: resolvedCode }),
