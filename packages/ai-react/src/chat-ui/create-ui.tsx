@@ -395,15 +395,17 @@ function withWidgets(
 
 /**
  * The entry for `name`, without what a plain object inherits, such as
- * `constructor`. `Object.hasOwn` alone is not enough: a `Proxy` map can
- * answer for names that it does not own.
+ * `constructor`. It compares values because a `Proxy` map can answer for
+ * names that it does not own, so `Object.hasOwn` would skip its components.
  */
 function widgetFor(
   map: Record<string, ComponentType<any> | undefined>,
   name: string,
 ) {
-  if (name in Object.prototype && !Object.hasOwn(map, name)) return undefined
-  return map[name]
+  const widget = map[name]
+  // `map` as the receiver makes `__proto__` resolve as it does on `map`.
+  const inherited: unknown = Reflect.get(Object.prototype, name, map)
+  return widget === inherited ? undefined : widget
 }
 
 function bindMap(

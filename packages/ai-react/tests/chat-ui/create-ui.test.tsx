@@ -278,10 +278,22 @@ describe('createChatUI', () => {
         get: () => () => <em>proxy</em>,
       }),
     })
+    const names = ['notConfigured', 'constructor', 'toString', '__proto__']
+    const message: UIMessage = {
+      id: 'message-proxy',
+      role: 'assistant',
+      parts: names.map((name) => ({
+        type: 'tool-call',
+        id: `call-${name}`,
+        name,
+        arguments: '{}',
+        state: 'complete',
+      })),
+    }
     const markup = renderToStaticMarkup(
-      <UI.Chat chat={host({ messages: [unknownToolMessage] })} />,
+      <UI.Chat chat={host({ messages: [message] })} />,
     )
-    expect(markup).toContain('<em>proxy</em>')
+    expect(markup.split('<em>proxy</em>')).toHaveLength(names.length + 1)
     expect(markup).not.toContain('<code>fallback</code>')
   })
 
