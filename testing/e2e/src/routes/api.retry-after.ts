@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { z } from 'zod'
 import { chat } from '@tanstack/ai'
 import { createAnthropicChat } from '@tanstack/ai-anthropic'
 import {
@@ -78,15 +79,20 @@ export const Route = createFileRoute('/api/retry-after')({
         }
 
         let runError: Record<string, unknown> | undefined
+        const structured = url.searchParams.get('mode') === 'structured'
         try {
           for await (const chunk of chat({
             threadId: 'retry-after',
             adapter: adapters[api](),
             messages: [{ role: 'user', content: '[retry-after] say hello' }],
+            ...(structured && {
+              outputSchema: z.object({ answer: z.string() }),
+            }),
           })) {
             if (chunk.type === 'RUN_ERROR') {
               runError = {
                 message: chunk.message,
+                status: chunk.status,
                 retryAfterMs: chunk.metadata?.tanstack?.retryAfterMs,
               }
             }
