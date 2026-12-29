@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import type { ModelMessage } from '@tanstack/ai'
-import { clearToolResults, estimateMessageTokens } from './index'
+import { provideMetadata } from '@tanstack/ai'
+import type {
+  ChatMiddlewareConfig,
+  ChatMiddlewareContext,
+  MetadataStore,
+  ModelMessage,
+} from '@tanstack/ai'
+import {
+  clearToolResults,
+  composeStrategies,
+  estimateMessageTokens,
+  evictOldest,
+  withCompaction,
+} from './index'
 
 const ctx = {
   maxTokens: 100,
@@ -90,5 +102,100 @@ describe('clearToolResults with keepRecentToolResults <= 0', () => {
         ctx,
       ),
     ).toBeNull()
+
+    const withTools: Array<ModelMessage> = [
+      { role: 'user', content: 'go' },
+      toolResult('a', 'first'),
+      toolResult('b', 'second'),
+    ]
+    expect(
+      await clearToolResults({ keepRecentToolResults: Number.NaN })(
+        withTools,
+        ctx,
+      ),
+    ).toBeNull()
+    expect(
+      await clearToolResults({ keepRecentToolResults: 1.5 })(withTools, ctx),
+    ).toBeNull()
+  })
+
+  it('uses a distinct automatic checkpoint key for keepRecentToolResults 0 so upgraded composed strategies do not reuse stale checkpoints', async () => {
+    const values = new Map<string, unknown>()
+    const store: MetadataStore = {
+      get: async (namespace, key) => values.get(`${namespace}:${key}`) ?? null,
+      set: async (namespace, key, value) => {
+        values.set(`${namespace}:${key}`, value)
+      },
+      delete: async (namespace, key) => {
+        values.delete(`${namespace}:${key}`)
+      },
+    }
+    const makeCtx = (): ChatMiddlewareContext => {
+      // oxlint-disable-next-line eslint-js/no-restricted-syntax -- focused hook stub
+      const mCtx = {
+        requestId: 'req-1',
+        runId: 'run-1',
+        threadId: 'thread-1',
+        phase: 'beforeModel' as const,
+        iteration: 0,
+        messages: [],
+        systemPrompts: [],
+        tools: [],
+        provider: 'test',
+        model: 'test',
+        capabilities: { markProvided: () => undefined },
+        emitCustomEvent: () => undefined,
+        defer: () => undefined,
+      } as unknown as ChatMiddlewareContext
+      provideMetadata(mCtx, store)
+      return mCtx
+    }
+    const messages: Array<ModelMessage> = [
+      { role: 'user', content: 'old '.repeat(400) },
+      { role: 'assistant', content: 'ok' },
+      { role: 'user', content: 'run it' },
+      toolCall('a'),
+      toolResult('a', 'LAST_OUTPUT'),
+      { role: 'user', content: 'done?' },
+    ]
+    const config: ChatMiddlewareConfig = {
+      messages,
+      systemPrompts: [],
+      tools: [],
+    }
+
+    // Seed a pre-fix checkpoint written under the old `clear-tool-results:0:...` key
+    // when clearToolResults({ keepRecentToolResults: 0 }) returned null and evictOldest ran.
+    const oldMw = withCompaction({
+      maxTokens: 300,
+      strategy: evictOldest(),
+      strategyKey:
+        'clear-tool-results:0:[tool output cleared to save context]|evict-oldest:half',
+    })
+    await oldMw.onConfig?.(makeCtx(), config)
+
+    let compactions = 0
+    const upgraded = withCompaction({
+      maxTokens: 300,
+      strategy: composeStrategies(
+        clearToolResults({ keepRecentToolResults: 0 }),
+        evictOldest(),
+      ),
+      onCompact: () => {
+        compactions++
+      },
+    })
+
+    const first = await upgraded.onConfig?.(makeCtx(), config)
+    expect(compactions).toBe(1)
+    expect(
+      first?.providerMessages?.find((m) => m.role === 'tool')?.content,
+    ).toBe('[tool output cleared to save context]')
+
+    const second = await upgraded.onConfig?.(makeCtx(), config)
+    expect(compactions).toBe(1)
+    expect(
+      second?.providerMessages?.find((m) => m.role === 'tool')?.content,
+    ).toBe('[tool output cleared to save context]')
   })
 })

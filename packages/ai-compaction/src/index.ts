@@ -737,7 +737,10 @@ export function clearToolResults(
     })
     return changed ? next : null
   }
-  return identifyStrategy(strategy, `clear-tool-results:${keepN}:${stub}`)
+  return identifyStrategy(
+    strategy,
+    `clear-tool-results:${keepN === 0 ? 'all' : keepN}:${stub}`,
+  )
 }
 
 /**
