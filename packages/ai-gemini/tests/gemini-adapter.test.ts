@@ -2833,3 +2833,345 @@ describe('Gemini stream that ends without a finishReason', () => {
     expect(runErrorEvent(chunks)).toBeUndefined()
   })
 })
+
+describe('Gemini mid-stream whitespace preservation', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  const chatOptions = {
+    threadId: 'thread-1',
+    model: 'gemini-2.5-pro' as const,
+    messages: [{ role: 'user' as const, content: 'hi' }],
+    logger: testLogger,
+  }
+
+  it('preserves whitespace-only text chunks in chatStream after text has started', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        { candidates: [{ content: { parts: [{ text: 'Hello' }] } }] },
+        { candidates: [{ content: { parts: [{ text: '\n\n' }] } }] },
+        { candidates: [{ content: { parts: [{ text: 'World' }] } }] },
+        { candidates: [{ content: { parts: [{ text: ' ' }] } }] },
+        { candidates: [{ content: { parts: [{ text: '!' }] } }] },
+        {
+          candidates: [
+            { content: { parts: [{ text: '\n' }] }, finishReason: 'STOP' },
+          ],
+        },
+      ]),
+    )
+
+    const chunks = await collectChunks(
+      createTextAdapter().chatStream(chatOptions),
+    )
+
+    const textStarts = chunks.filter(
+      (c) => c.type === EventType.TEXT_MESSAGE_START,
+    )
+    const contentChunks = chunks.filter(
+      (c) => c.type === EventType.TEXT_MESSAGE_CONTENT,
+    )
+
+    expect(textStarts).toHaveLength(1)
+    expect(contentChunks.map((c) => c.delta)).toEqual([
+      'Hello',
+      '\n\n',
+      'World',
+      ' ',
+      '!',
+      '\n',
+    ])
+    expect(contentChunks.at(-1)?.content).toBe('Hello\n\nWorld !\n')
+  })
+
+  it('preserves whitespace-only JSON string tokens in structuredOutputStream', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        { candidates: [{ content: { parts: [{ text: '{"city":"New' }] } }] },
+        { candidates: [{ content: { parts: [{ text: ' ' }] } }] },
+        {
+          candidates: [
+            {
+              content: { parts: [{ text: 'York"}' }] },
+              finishReason: 'STOP',
+            },
+          ],
+        },
+      ]),
+    )
+
+    const events = await collectChunks(
+      createTextAdapter().structuredOutputStream({
+        chatOptions,
+        outputSchema: cityJsonSchema,
+      }),
+    )
+
+    const complete = events.find(
+      (c) =>
+        c.type === EventType.CUSTOM && c.name === 'structured-output.complete',
+    )
+    expect(complete).toMatchObject({
+      value: { object: { city: 'New York' }, raw: '{"city":"New York"}' },
+    })
+  })
+
+  it('still skips leading whitespace-only and empty text parts while preserving thought parts', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        {
+          candidates: [
+            { content: { parts: [{ text: 'Thinking', thought: true }] } },
+          ],
+        },
+        { candidates: [{ content: { parts: [{ text: '\n' }] } }] },
+        { candidates: [{ content: { parts: [{ text: '' }] } }] },
+        { candidates: [{ content: { parts: [{ text: 'Hi' }] } }] },
+        { candidates: [{ content: { parts: [{ text: '' }] } }] },
+        { candidates: [{ content: { parts: [{ text: '\t' }] } }] },
+        {
+          candidates: [
+            { content: { parts: [{ text: 'there' }] }, finishReason: 'STOP' },
+          ],
+        },
+      ]),
+    )
+
+    const chunks = await collectChunks(
+      createTextAdapter().chatStream(chatOptions),
+    )
+
+    const contentChunks = chunks.filter(
+      (c) => c.type === EventType.TEXT_MESSAGE_CONTENT,
+    )
+    const reasoningChunks = chunks.filter(
+      (c) => c.type === EventType.REASONING_MESSAGE_CONTENT,
+    )
+
+    expect(reasoningChunks.map((c) => c.delta)).toEqual(['Thinking'])
+    expect(contentChunks.map((c) => c.delta)).toEqual(['Hi', '\t', 'there'])
+    expect(contentChunks.at(-1)?.content).toBe('Hi\tthere')
+  })
+
+  it('does not open a text message for whitespace-only text before a tool call', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        { candidates: [{ content: { parts: [{ text: '\n' }] } }] },
+        {
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    functionCall: {
+                      id: 'call-1',
+                      name: 'lookup_weather',
+                      args: { city: 'Paris' },
+                    },
+                  },
+                ],
+              },
+              finishReason: 'STOP',
+            },
+          ],
+        },
+      ]),
+    )
+
+    const chunks = await collectChunks(
+      createTextAdapter().chatStream({
+        ...chatOptions,
+        tools: [weatherTool],
+      }),
+    )
+
+    expect(chunks.map((c) => c.type)).not.toContain(
+      EventType.TEXT_MESSAGE_START,
+    )
+    expect(chunks.map((c) => c.type)).not.toContain(
+      EventType.TEXT_MESSAGE_CONTENT,
+    )
+    expect(chunks.map((c) => c.type)).toContain(EventType.TOOL_CALL_START)
+  })
+
+  it('reopens a fresh reasoning block when a thought follows a whitespace separator', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        { candidates: [{ content: { parts: [{ text: 'A' }] } }] },
+        {
+          candidates: [
+            { content: { parts: [{ text: 'plan', thought: true }] } },
+          ],
+        },
+        { candidates: [{ content: { parts: [{ text: ' ' }] } }] },
+        {
+          candidates: [
+            { content: { parts: [{ text: 'later', thought: true }] } },
+          ],
+        },
+        {
+          candidates: [
+            { content: { parts: [{ text: 'B' }] }, finishReason: 'STOP' },
+          ],
+        },
+      ]),
+    )
+
+    const chunks = await collectChunks(
+      createTextAdapter().chatStream(chatOptions),
+    )
+
+    expect(chunks.map((c) => c.type)).toEqual([
+      EventType.RUN_STARTED,
+      EventType.TEXT_MESSAGE_START,
+      EventType.TEXT_MESSAGE_CONTENT,
+      EventType.REASONING_START,
+      EventType.REASONING_MESSAGE_START,
+      EventType.REASONING_MESSAGE_CONTENT,
+      EventType.REASONING_MESSAGE_END,
+      EventType.REASONING_END,
+      EventType.TEXT_MESSAGE_CONTENT,
+      EventType.REASONING_START,
+      EventType.REASONING_MESSAGE_START,
+      EventType.REASONING_MESSAGE_CONTENT,
+      EventType.REASONING_MESSAGE_END,
+      EventType.REASONING_END,
+      EventType.TEXT_MESSAGE_CONTENT,
+      EventType.TEXT_MESSAGE_END,
+      EventType.RUN_FINISHED,
+    ])
+
+    const reasoningBlocks = chunks.filter(
+      (c) =>
+        c.type === EventType.REASONING_START ||
+        c.type === EventType.REASONING_MESSAGE_START ||
+        c.type === EventType.REASONING_MESSAGE_CONTENT ||
+        c.type === EventType.REASONING_MESSAGE_END ||
+        c.type === EventType.REASONING_END,
+    )
+    const firstBlock = reasoningBlocks.slice(0, 5)
+    const secondBlock = reasoningBlocks.slice(5, 10)
+    const firstId = firstBlock[0]!.messageId
+    const secondId = secondBlock[0]!.messageId
+
+    expect(firstId).toBeTruthy()
+    expect(secondId).toBeTruthy()
+    expect(secondId).not.toBe(firstId)
+    expect(firstBlock.every((c) => c.messageId === firstId)).toBe(true)
+    expect(secondBlock.every((c) => c.messageId === secondId)).toBe(true)
+
+    const contentChunks = chunks.filter(
+      (c) => c.type === EventType.TEXT_MESSAGE_CONTENT,
+    )
+    expect(contentChunks.map((c) => c.delta)).toEqual(['A', ' ', 'B'])
+    expect(contentChunks.at(-1)?.content).toBe('A B')
+  })
+
+  it('does not emit whitespace-only text after STOP closes the text message', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        { candidates: [{ content: { parts: [{ text: 'A' }] } }] },
+        { candidates: [{ content: { parts: [] }, finishReason: 'STOP' }] },
+        { candidates: [{ content: { parts: [{ text: ' ' }] } }] },
+      ]),
+    )
+
+    const chunks = await collectChunks(
+      createTextAdapter().chatStream(chatOptions),
+    )
+
+    expect(chunks.map((c) => c.type)).toEqual([
+      EventType.RUN_STARTED,
+      EventType.TEXT_MESSAGE_START,
+      EventType.TEXT_MESSAGE_CONTENT,
+      EventType.TEXT_MESSAGE_END,
+      EventType.RUN_FINISHED,
+    ])
+  })
+
+  it('keeps built-in tool replay order when whitespace follows a function call before trailing text', async () => {
+    const fnCall = {
+      functionCall: {
+        id: 'call_1',
+        name: 'lookup_weather',
+        args: { city: 'Paris' },
+      },
+    }
+    const toolCall = {
+      toolCall: {
+        id: 'search_1',
+        toolType: 'GOOGLE_SEARCH_WEB',
+        args: { queries: ['Paris'] },
+      },
+    }
+    const toolResponse = {
+      toolResponse: {
+        id: 'search_1',
+        toolType: 'GOOGLE_SEARCH_WEB',
+        response: {},
+      },
+    }
+
+    mocks.generateContentStreamSpy
+      .mockResolvedValueOnce(
+        createStream([
+          {
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    { text: 'First' },
+                    fnCall,
+                    { text: ' ' },
+                    toolCall,
+                    toolResponse,
+                    { text: 'Hello' },
+                    { text: ' ' },
+                    { text: 'World' },
+                  ],
+                },
+                finishReason: 'STOP',
+              },
+            ],
+          },
+        ]),
+      )
+      .mockResolvedValueOnce(
+        createStream([
+          {
+            candidates: [
+              { content: { parts: [{ text: 'done' }] }, finishReason: 'STOP' },
+            ],
+          },
+        ]),
+      )
+
+    for await (const _ of chat({
+      threadId: 'thread-replay',
+      adapter: new GeminiTextAdapter(
+        { apiKey: 'test-key' },
+        'gemini-3.6-flash',
+      ),
+      tools: [
+        googleSearchTool(),
+        { ...weatherTool, execute: async () => ({ temp: 20 }) },
+      ],
+      messages: [{ role: 'user', content: 'Check Paris.' }],
+    })) {
+      // consume
+    }
+
+    const [secondPayload] = mocks.generateContentStreamSpy.mock.calls[1]!
+    const modelTurn = secondPayload.contents.find(
+      (content: any) => content.role === 'model',
+    )
+    expect(modelTurn.parts).toEqual([
+      { text: 'First' },
+      fnCall,
+      toolCall,
+      toolResponse,
+      { text: 'Hello World' },
+    ])
+  })
+})
