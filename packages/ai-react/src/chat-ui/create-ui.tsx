@@ -91,7 +91,8 @@ export type QueueProps<TOptions> = {
 }
 
 export type PartProps<TOptions, TKey extends ChatUIPartKey = ChatUIPartKey> = {
-  part: ChatUIPartOf<TOptions, TKey>
+  // `toolCall` also renders tools that `chatOptions` does not list.
+  part: TKey extends 'toolCall' ? ToolCallPart : ChatUIPartOf<TOptions, TKey>
 } & (TKey extends 'toolCall' ? { result?: ToolResultPart } : unknown)
 
 /**

@@ -22,6 +22,14 @@ import {
   subagentChatOptions,
 } from '../../../ai-client/tests/ui-fixtures'
 
+it('types partsComponents.toolCall for tools that chatOptions does not list', () => {
+  type NoTools = PartProps<{ tools: readonly [] }, 'toolCall'>
+  expectTypeOf<NoTools['part']['name']>().toEqualTypeOf<string>()
+
+  type WithTools = PartProps<typeof chatOptions, 'toolCall'>
+  expectTypeOf<WithTools['part']['name']>().toEqualTypeOf<string>()
+})
+
 it('types tool and interrupt component props from chatOptions', () => {
   type TextPartProps = PartProps<typeof chatOptions, 'text'>
   expectTypeOf<TextPartProps['part']['type']>().toEqualTypeOf<'text'>()
