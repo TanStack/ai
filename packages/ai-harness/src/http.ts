@@ -108,6 +108,16 @@ export interface HarnessHandlerOptions<U extends HarnessUser = HarnessUser> {
    */
   socket?: boolean
   /**
+   * Ends the streams of the handler. When it aborts, each open SSE answer
+   * (`GET events`, `GET host-events`, and the streams of `POST run` and
+   * `GET run`) closes, as after a network drop, so its client connects
+   * again. Then a request for a stream gets 503 `{ error: 'unavailable' }`.
+   * The other routes still answer, and the sessions and their running
+   * turns go on: only `host.close()` stops them. It does not close the
+   * sockets of `handleHarnessSocket`: your server holds those.
+   */
+  signal?: AbortSignal
+  /**
    * The values of the SSE streams: the heartbeat, the slow-client close, and
    * the queue size. A value that you do not set keeps its default. See
    * `HarnessStreamOptions`.
@@ -179,21 +189,37 @@ function requestIdFor(request: Request) {
 }
 
 /**
+ * Abort `reader` when `closing` (the `signal` of the handler) aborts. Call it
+ * after the watch of the stream, so that an abort ends the watch too. The
+ * listener goes away when the stream ends.
+ */
+function abortWith(reader: AbortController, closing: AbortSignal | undefined) {
+  if (closing?.aborted) return reader.abort()
+  closing?.addEventListener('abort', () => reader.abort(), {
+    once: true,
+    signal: reader.signal,
+  })
+}
+
+/**
  * An SSE response from `sseStream`: pull-based, with a heartbeat and a close
  * for a slow client (see `sse.ts`). `watch` gets the reader: aborting it
  * ends the stream. When the stream ends or the client leaves, the reader
- * aborts. `onSlow` runs before the close for a slow client.
+ * aborts. An abort of `closing` ends the stream. `onSlow` runs before the
+ * close for a slow client.
  */
 function sseResponse(
   frames: (signal: AbortSignal) => AsyncIterable<SseFrame>,
   requestId: string,
   stream: StreamValues,
+  closing: AbortSignal | undefined,
   watch?: (reader: AbortController) => void,
   onSlow?: () => void,
 ) {
   // Not `request.signal`: some servers abort it once the body is read.
   const reader = new AbortController()
   watch?.(reader)
+  abortWith(reader, closing)
   const body = sseStream({
     frames: (signal) => {
       // The watch ends with the stream.
@@ -206,6 +232,17 @@ function sseResponse(
     ...(onSlow ? { onSlow } : {}),
   })
   return new Response(body, { headers: SSE_HEADERS })
+}
+
+/**
+ * True for a request that the handler answers with a stream: `POST run`,
+ * `GET run` with a run id, `GET events`, and `GET host-events`.
+ */
+function isStreamRequest(request: Request, route: string | undefined) {
+  if (request.method === 'POST') return route === 'run'
+  if (request.method !== 'GET') return false
+  if (route === 'run') return Boolean(resolveResumeRunId(request))
+  return route === 'events' || route === 'host-events'
 }
 
 /** The error of a `?v=` that asks for another version. See `versionError`. */
@@ -231,17 +268,19 @@ function versionRefused(
 /**
  * Session events as an AG-UI SSE response. Each event has its cursor as
  * `id`, so a client that loses the connection resumes with `Last-Event-ID`.
- * `watch` gets the reader, as in `sseResponse`. When the client leaves, the
- * read stops.
+ * `watch` gets the reader, and `closing` ends the stream, as in
+ * `sseResponse`. When the client leaves, the read stops.
  */
 function cursorResponse(
   read: (signal: AbortSignal) => AsyncIterable<SessionEvent>,
   stream: StreamValues,
+  closing: AbortSignal | undefined,
   watch?: (reader: AbortController) => void,
 ) {
   // Not `request.signal`: some servers abort it once the body is read.
   const reader = new AbortController()
   watch?.(reader)
+  abortWith(reader, closing)
   // The stream encodes each event right after it pulls it, before the next
   // pull, so the cursor of the last event is the only one it needs.
   let cursor: string | undefined
@@ -617,6 +656,8 @@ let warnedMediaKey = false
  * `error`.
  *
  * `stream` sets the values of the SSE streams (see `HarnessStreamOptions`).
+ * An abort of `signal` ends the open streams, for example when the server
+ * stops (see `HarnessHandlerOptions.signal`).
  *
  * Throws at the start for a host without `access` and without
  * `openAccess`, for a host with both, for a `stream` value that is not a
@@ -887,6 +928,7 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
       return cursorResponse(
         (signal) => turn.events({ from, signal }),
         stream,
+        options.signal,
         closeOnRevoke(user, threadId),
       )
     }
@@ -916,6 +958,7 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
           runId,
         ),
       stream,
+      options.signal,
       closeOnRevoke(user, threadId),
     )
   }
@@ -1017,6 +1060,10 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
     const route = url.pathname.split('/').at(-1)
     const asUser = user ? { user } : {}
 
+    if (options.signal?.aborted && isStreamRequest(request, route)) {
+      return json({ error: 'unavailable' }, 503)
+    }
+
     if (request.method === 'GET' && route === 'capabilities') {
       return json(capabilitiesOf(harness, { socket: options.socket === true }))
     }
@@ -1050,6 +1097,7 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
                 operationId,
               ),
             stream,
+            options.signal,
             keep(watch),
           )
         }
@@ -1104,6 +1152,7 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
               signal,
             }),
           stream,
+          options.signal,
           keep(watch),
         )
       })
@@ -1168,6 +1217,7 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
         },
         requestId,
         stream,
+        options.signal,
         (reader) =>
           watchRevoke(host, { user, threadId, signal: reader.signal }, () => {
             isRevoked = true
@@ -1208,6 +1258,7 @@ export function createHarnessHandler<U extends HarnessUser = HarnessUser>(
         },
         requestId,
         stream,
+        options.signal,
       )
     }
 

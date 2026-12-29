@@ -28,8 +28,57 @@ Give every server the same log store. Then any server can take a request for any
 - One server owns a thread at a time. An input that reaches another server waits in the log for the owner. See [One host drives a thread](./durable-sessions#one-host-drives-a-thread).
 - A [worker](./workers) runs the threads that no server has open: submitted inputs, schedules, and the work that a deploy cut.
 - Set the same `media: { secret }` on the handler of each server, so each server checks the media URLs of the others. See [Serve the session over HTTP](./connect#serve-the-session-over-http).
-- Stop each server with `host.close({ recoverable: true })`. A worker takes its cut work at once. See [Stop a host for a deploy](./durable-sessions#stop-a-host-for-a-deploy).
+- Stop each server with `host.close({ recoverable: true })`. A worker takes its cut work at once. See [Stop a host for a deploy](./durable-sessions#stop-a-host-for-a-deploy). To move the clients of the server first, see [Move clients off a server that stops](#move-clients-off-a-server-that-stops).
 - If your agents use the [coding tools](./coding-tools) on the disk of a server, set `ownership: { hostId }` on each host. Then a thread stays on the server that has its folder, while that server sends heartbeats. Use an id that stays the same after a restart, like the pod name of a StatefulSet, and keep a restart shorter than `ownership.expiresAfterMs`. See [Move a thread to another server](./coding-workspaces#5-move-a-thread-to-another-server).
+
+### Move clients off a server that stops
+
+Pass a `signal` to the handler. When it aborts, the open streams of the handler close, so their clients connect again to another server. The running turns of this server go on:
+
+```ts
+import { createHarnessHost, defineHarness, membersOnly } from '@tanstack/ai-harness'
+import { createHarnessHandler } from '@tanstack/ai-harness/server'
+import { memoryPersistence } from '@tanstack/ai-persistence'
+import { openaiText } from '@tanstack/ai-openai'
+
+const assistant = defineHarness({
+  name: 'acme/assistant',
+  adapter: openaiText('gpt-6.1-sol'),
+})
+
+const host = createHarnessHost({
+  persistence: memoryPersistence(),
+  access: {
+    getUser: ({ request }) =>
+      request.headers.get('authorization') === `Bearer ${process.env.HARNESS_TOKEN}`
+        ? { id: 'user-1' }
+        : null,
+    rules: membersOnly(),
+  },
+})
+
+const stopping = new AbortController()
+
+export const handler = createHarnessHandler({
+  host,
+  harness: assistant,
+  signal: stopping.signal,
+})
+
+process.on('SIGTERM', async () => {
+  stopping.abort()
+  // The running turns go on. Wait for them here if you want, then:
+  await host.close({ recoverable: true })
+  process.exit(0)
+})
+```
+
+When the signal aborts:
+
+- The open streams of the handler close: `GET events`, `GET host-events`, and the streams of `POST run` and `GET run`. A client connects again from its last cursor. `useChat` and `events()` of `createHarnessClient` do this for you. `hostEvents()` ends, so call it again.
+- A new request for a stream gets `503` with `{ error: 'unavailable' }`. Take the server out of your load balancer before the abort, so that the next try goes to another server.
+- The other routes still answer. The sessions and their running turns go on until `host.close()`.
+- The sockets of `handleHarnessSocket` stay open. Your server holds each socket, so close them there.
 
 ## Build a worker artifact
 
