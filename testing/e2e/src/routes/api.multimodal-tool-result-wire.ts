@@ -108,7 +108,11 @@ export const Route = createFileRoute('/api/multimodal-tool-result-wire')({
                 { type: 'text', content: '   \n\t' },
                 {
                   type: 'image',
-                  source: { type: 'data', value: PNG_1x1, mimeType: 'image/png' },
+                  source: {
+                    type: 'data',
+                    value: PNG_1x1,
+                    mimeType: 'image/png',
+                  },
                 },
               ],
             },
@@ -119,13 +123,25 @@ export const Route = createFileRoute('/api/multimodal-tool-result-wire')({
             },
           ]
           try {
-            for await (const _ of chat({
+            let runError: string | undefined
+            for await (const chunk of chat({
               threadId: 'multimodal-tool-result-wire',
               ...createChatOptions({ adapter }),
               promptCache: 'none',
               messages: blankMessages,
             })) {
-              // Drain the stream.
+              if (chunk.type === 'RUN_ERROR') {
+                runError = chunk.message || 'RUN_ERROR'
+              }
+            }
+            if (runError !== undefined) {
+              return new Response(
+                JSON.stringify({ ok: false, error: runError }),
+                {
+                  status: 200,
+                  headers: { 'Content-Type': 'application/json' },
+                },
+              )
             }
           } catch (error) {
             return new Response(
