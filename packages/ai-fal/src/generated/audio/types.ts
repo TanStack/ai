@@ -22420,10 +22420,6 @@ export type InputMurekaV8GenerateInstrumentalOutputFormatEnumKey =
  */
 export type InputMurekaV8GenerateInstrumental = {
   /**
-   * @description Description of the desired instrumental. Provide exactly one of prompt or instrumental_id.
-   */
-  prompt?: string | null
-  /**
    * @description Number of instrumentals to generate. Each is billed separately.
    * @minimum 1
    * @maximum 3
@@ -22431,12 +22427,6 @@ export type InputMurekaV8GenerateInstrumental = {
    * @type integer | undefined
    */
   num_outputs?: number
-  /**
-   * @description Audio format of the returned file. mp3 is compressed; wav and flac are lossless and much larger.
-   * @default 'mp3'
-   * @type string | undefined
-   */
-  output_format?: InputMurekaV8GenerateInstrumentalOutputFormatEnumKey
   /**
    * @description Instrumental ID returned by /files/upload with purpose='instrumental'. Provide exactly one of instrumental_id or prompt.
    */
@@ -22447,6 +22437,17 @@ export type InputMurekaV8GenerateInstrumental = {
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description Audio format of the returned file. mp3 is compressed; wav and flac are lossless and much larger.
+   * @default 'mp3'
+   * @type string | undefined
+   */
+  output_format?: InputMurekaV8GenerateInstrumentalOutputFormatEnumKey
+  /**
+   * @description Description of the desired instrumental. Provide exactly one of prompt or instrumental_id.
+   * @example Calm lo-fi hip hop beat with soft piano and vinyl crackle
+   */
+  prompt?: string | null
 }
 
 export type FileA06F1F2C = {
@@ -22574,6 +22575,14 @@ export type OutputMurekaV8GenerateInstrumental = {
   song_id?: string | null
 }
 
+export const inputMurekaV8GenerateSongGender = {
+  female: 'female',
+  male: 'male',
+} as const
+
+export type InputMurekaV8GenerateSongGenderKey =
+  (typeof inputMurekaV8GenerateSongGender)[keyof typeof inputMurekaV8GenerateSongGender]
+
 export const inputMurekaV8GenerateSongOutputFormatEnum = {
   mp3: 'mp3',
   wav: 'wav',
@@ -22582,14 +22591,6 @@ export const inputMurekaV8GenerateSongOutputFormatEnum = {
 
 export type InputMurekaV8GenerateSongOutputFormatEnumKey =
   (typeof inputMurekaV8GenerateSongOutputFormatEnum)[keyof typeof inputMurekaV8GenerateSongOutputFormatEnum]
-
-export const inputMurekaV8GenerateSongGender = {
-  female: 'female',
-  male: 'male',
-} as const
-
-export type InputMurekaV8GenerateSongGenderKey =
-  (typeof inputMurekaV8GenerateSongGender)[keyof typeof inputMurekaV8GenerateSongGender]
 
 export const inputMurekaV8GenerateSongStylesEnum = {
   pop: 'pop',
@@ -22616,36 +22617,19 @@ export type InputMurekaV8GenerateSongStylesEnumKey =
  */
 export type InputMurekaV8GenerateSong = {
   /**
-   * @description Audio format of the returned file. mp3 is compressed; wav and flac are lossless and much larger.
-   * @default 'mp3'
-   * @type string | undefined
+   * @description Melody ID returned by /files/upload with purpose='melody'. This cannot be combined with prompt, reference_id, or vocal_id.
    */
-  output_format?: InputMurekaV8GenerateSongOutputFormatEnumKey
-  /**
-   * @description Number of songs to generate. Each song is billed separately.
-   * @minimum 1
-   * @maximum 3
-   * @default 1
-   * @type integer | undefined
-   */
-  num_outputs?: number
-  /**
-   * @description Lyrics to sing, up to 5,000 characters. Provide this for lyrics-to-song generation; otherwise provide prompt for prompt-to-song generation.
-   */
-  lyrics?: string | null
+  melody_id?: string | null
   /**
    * @description Preferred vocal gender for lyrics-to-song generation. An uploaded or cloned voice takes precedence.
    */
   gender?: InputMurekaV8GenerateSongGenderKey | null
   /**
-   * @description Describe the desired song, mood, instrumentation, and vocals. Required when lyrics is omitted, up to 2,000 characters. With lyrics, it acts as a music-style control and supports up to 1,024 characters.
-   * @example A bright summer love song with a catchy chorus
+   * @description Audio format of the returned file. mp3 is compressed; wav and flac are lossless and much larger.
+   * @default 'mp3'
+   * @type string | undefined
    */
-  prompt?: string | null
-  /**
-   * @description Melody ID returned by /files/upload with purpose='melody'. This cannot be combined with prompt, reference_id, or vocal_id.
-   */
-  melody_id?: string | null
+  output_format?: InputMurekaV8GenerateSongOutputFormatEnumKey
   /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
@@ -22657,13 +22641,41 @@ export type InputMurekaV8GenerateSong = {
    */
   vocal_id?: string | null
   /**
-   * @description One or more musical genres for prompt-to-song generation. This cannot be used when lyrics is provided.
+   * @description Number of songs to generate. Each song is billed separately.
+   * @minimum 1
+   * @maximum 3
+   * @default 1
+   * @type integer | undefined
    */
-  styles?: InputMurekaV8GenerateSongStylesEnumKey[] | null
+  num_outputs?: number
   /**
    * @description Reference-music ID returned by /files/upload with purpose='reference'.
    */
   reference_id?: string | null
+  /**
+   * @description One or more musical genres for prompt-to-song generation. This cannot be used when lyrics is provided. An empty list is ignored.
+   */
+  styles?: InputMurekaV8GenerateSongStylesEnumKey[] | null
+  /**
+   * @description Lyrics to sing, up to 5,000 characters. Provide this for lyrics-to-song generation; otherwise provide prompt for prompt-to-song generation.
+   * @example [Verse]
+   * Morning light across the bay
+   * We set out to greet the day
+   * Salt and sunshine in the air
+   * Not a worry, not a care
+   *
+   * [Chorus]
+   * Take a breath and sing along
+   * Every wave becomes a song
+   * Hold the moment, hold it tight
+   * We are dancing in the light
+   */
+  lyrics?: string | null
+  /**
+   * @description Describe the desired song, mood, instrumentation, and vocals. Required when lyrics is omitted, up to 2,000 characters. With lyrics, it acts as a music-style control and supports up to 1,024 characters.
+   * @example Upbeat indie pop, warm female vocal, acoustic guitar, bright drums
+   */
+  prompt?: string | null
 }
 
 export type File4Abd6481 = {
@@ -23515,10 +23527,6 @@ export type InputMurekaV95GenerateInstrumentalOutputFormatEnumKey =
  */
 export type InputMurekaV95GenerateInstrumental = {
   /**
-   * @description Description of the desired instrumental. Provide exactly one of prompt or instrumental_id.
-   */
-  prompt?: string | null
-  /**
    * @description Number of instrumentals to generate. Each is billed separately.
    * @minimum 1
    * @maximum 3
@@ -23527,15 +23535,9 @@ export type InputMurekaV95GenerateInstrumental = {
    */
   num_outputs?: number
   /**
-   * @description Audio format of the returned file. mp3 is compressed; wav and flac are lossless and much larger.
-   * @default 'mp3'
-   * @type string | undefined
+   * @description Instrumental ID returned by /files/upload with purpose='instrumental'. Provide exactly one of instrumental_id or prompt.
    */
-  output_format?: InputMurekaV95GenerateInstrumentalOutputFormatEnumKey
-  /**
-   * @description Target instrumental duration in seconds. Supported only by models 9.5 and 9.6. If omitted, the model determines the duration automatically. The result can be longer than the target. Overrides any duration in the prompt and cannot be combined with instrumental_id.
-   */
-  duration?: number | null
+  instrumental_id?: string | null
   /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
@@ -23543,9 +23545,20 @@ export type InputMurekaV95GenerateInstrumental = {
    */
   enable_safety_checker?: boolean
   /**
-   * @description Instrumental ID returned by /files/upload with purpose='instrumental'. Provide exactly one of instrumental_id or prompt.
+   * @description Target instrumental duration in seconds. Supported only by models 9.5 and 9.6. If omitted, the model determines the duration automatically. The result can be longer than the target. Overrides any duration in the prompt and cannot be combined with instrumental_id.
    */
-  instrumental_id?: string | null
+  duration?: number | null
+  /**
+   * @description Audio format of the returned file. mp3 is compressed; wav and flac are lossless and much larger.
+   * @default 'mp3'
+   * @type string | undefined
+   */
+  output_format?: InputMurekaV95GenerateInstrumentalOutputFormatEnumKey
+  /**
+   * @description Description of the desired instrumental. Provide exactly one of prompt or instrumental_id.
+   * @example Calm lo-fi hip hop beat with soft piano and vinyl crackle
+   */
+  prompt?: string | null
 }
 
 export type File15E8Ecf6 = {
@@ -23673,6 +23686,14 @@ export type OutputMurekaV95GenerateInstrumental = {
   song_id?: string | null
 }
 
+export const inputMurekaV95GenerateSongGender = {
+  female: 'female',
+  male: 'male',
+} as const
+
+export type InputMurekaV95GenerateSongGenderKey =
+  (typeof inputMurekaV95GenerateSongGender)[keyof typeof inputMurekaV95GenerateSongGender]
+
 export const inputMurekaV95GenerateSongOutputFormatEnum = {
   mp3: 'mp3',
   wav: 'wav',
@@ -23681,14 +23702,6 @@ export const inputMurekaV95GenerateSongOutputFormatEnum = {
 
 export type InputMurekaV95GenerateSongOutputFormatEnumKey =
   (typeof inputMurekaV95GenerateSongOutputFormatEnum)[keyof typeof inputMurekaV95GenerateSongOutputFormatEnum]
-
-export const inputMurekaV95GenerateSongGender = {
-  female: 'female',
-  male: 'male',
-} as const
-
-export type InputMurekaV95GenerateSongGenderKey =
-  (typeof inputMurekaV95GenerateSongGender)[keyof typeof inputMurekaV95GenerateSongGender]
 
 export const inputMurekaV95GenerateSongStylesEnum = {
   pop: 'pop',
@@ -23715,36 +23728,23 @@ export type InputMurekaV95GenerateSongStylesEnumKey =
  */
 export type InputMurekaV95GenerateSong = {
   /**
-   * @description Audio format of the returned file. mp3 is compressed; wav and flac are lossless and much larger.
-   * @default 'mp3'
-   * @type string | undefined
+   * @description Melody ID returned by /files/upload with purpose='melody'. This cannot be combined with prompt, reference_id, or vocal_id.
    */
-  output_format?: InputMurekaV95GenerateSongOutputFormatEnumKey
-  /**
-   * @description Number of songs to generate. Each song is billed separately.
-   * @minimum 1
-   * @maximum 3
-   * @default 1
-   * @type integer | undefined
-   */
-  num_outputs?: number
-  /**
-   * @description Lyrics to sing, up to 5,000 characters. Provide this for lyrics-to-song generation; otherwise provide prompt for prompt-to-song generation.
-   */
-  lyrics?: string | null
+  melody_id?: string | null
   /**
    * @description Preferred vocal gender for lyrics-to-song generation. An uploaded or cloned voice takes precedence.
    */
   gender?: InputMurekaV95GenerateSongGenderKey | null
   /**
-   * @description Describe the desired song, mood, instrumentation, and vocals. Required when lyrics is omitted, up to 2,000 characters. With lyrics, it acts as a music-style control and supports up to 1,024 characters.
-   * @example A bright summer love song with a catchy chorus
+   * @description Target song duration in seconds. If omitted, the model determines the duration automatically. The length of the lyrics also affects the target duration.
    */
-  prompt?: string | null
+  duration?: number | null
   /**
-   * @description Melody ID returned by /files/upload with purpose='melody'. This cannot be combined with prompt, reference_id, or vocal_id.
+   * @description Audio format of the returned file. mp3 is compressed; wav and flac are lossless and much larger.
+   * @default 'mp3'
+   * @type string | undefined
    */
-  melody_id?: string | null
+  output_format?: InputMurekaV95GenerateSongOutputFormatEnumKey
   /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
@@ -23756,17 +23756,41 @@ export type InputMurekaV95GenerateSong = {
    */
   vocal_id?: string | null
   /**
-   * @description One or more musical genres for prompt-to-song generation. This cannot be used when lyrics is provided.
+   * @description Number of songs to generate. Each song is billed separately.
+   * @minimum 1
+   * @maximum 3
+   * @default 1
+   * @type integer | undefined
    */
-  styles?: InputMurekaV95GenerateSongStylesEnumKey[] | null
+  num_outputs?: number
   /**
    * @description Reference-music ID returned by /files/upload with purpose='reference'.
    */
   reference_id?: string | null
   /**
-   * @description Target song duration in seconds. If omitted, the model determines the duration automatically. The length of the lyrics also affects the target duration.
+   * @description One or more musical genres for prompt-to-song generation. This cannot be used when lyrics is provided. An empty list is ignored.
    */
-  duration?: number | null
+  styles?: InputMurekaV95GenerateSongStylesEnumKey[] | null
+  /**
+   * @description Lyrics to sing, up to 5,000 characters. Provide this for lyrics-to-song generation; otherwise provide prompt for prompt-to-song generation.
+   * @example [Verse]
+   * Morning light across the bay
+   * We set out to greet the day
+   * Salt and sunshine in the air
+   * Not a worry, not a care
+   *
+   * [Chorus]
+   * Take a breath and sing along
+   * Every wave becomes a song
+   * Hold the moment, hold it tight
+   * We are dancing in the light
+   */
+  lyrics?: string | null
+  /**
+   * @description Describe the desired song, mood, instrumentation, and vocals. Required when lyrics is omitted, up to 2,000 characters. With lyrics, it acts as a music-style control and supports up to 1,024 characters.
+   * @example Upbeat indie pop, warm female vocal, acoustic guitar, bright drums
+   */
+  prompt?: string | null
 }
 
 export type FileF1775073 = {
@@ -24230,6 +24254,612 @@ export type OutputMurekaV95SongRemix = {
   song_id?: string | null
 }
 
+export const inputMurekaV96GenerateInstrumentalOutputFormatEnum = {
+  mp3: 'mp3',
+  wav: 'wav',
+  flac: 'flac',
+} as const
+
+export type InputMurekaV96GenerateInstrumentalOutputFormatEnumKey =
+  (typeof inputMurekaV96GenerateInstrumentalOutputFormatEnum)[keyof typeof inputMurekaV96GenerateInstrumentalOutputFormatEnum]
+
+/**
+ * @description Input for v9.6 GenerateInstrumental.
+ * @type object
+ */
+export type InputMurekaV96GenerateInstrumental = {
+  /**
+   * @description Number of instrumentals to generate. Each is billed separately.
+   * @minimum 1
+   * @maximum 3
+   * @default 1
+   * @type integer | undefined
+   */
+  num_outputs?: number
+  /**
+   * @description Instrumental ID returned by /files/upload with purpose='instrumental'. Provide exactly one of instrumental_id or prompt.
+   */
+  instrumental_id?: string | null
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Target instrumental duration in seconds. Supported only by models 9.5 and 9.6. If omitted, the model determines the duration automatically. The result can be longer than the target. Overrides any duration in the prompt and cannot be combined with instrumental_id.
+   */
+  duration?: number | null
+  /**
+   * @description Audio format of the returned file. mp3 is compressed; wav and flac are lossless and much larger.
+   * @default 'mp3'
+   * @type string | undefined
+   */
+  output_format?: InputMurekaV96GenerateInstrumentalOutputFormatEnumKey
+  /**
+   * @description Description of the desired instrumental. Provide exactly one of prompt or instrumental_id.
+   * @example Calm lo-fi hip hop beat with soft piano and vinyl crackle
+   */
+  prompt?: string | null
+}
+
+export type LyricsWordA08316D9 = {
+  start?: number | null
+  text?: string | null
+  end?: number | null
+}
+
+export type LyricsLine59Bcc90F = {
+  start?: number | null
+  text?: string | null
+  end?: number | null
+  words?: LyricsWordA08316D9[] | null
+}
+
+export const lyricsSectionAbaa634CSectionType = {
+  intro: 'intro',
+  verse: 'verse',
+  'pre-chorus': 'pre-chorus',
+  chorus: 'chorus',
+  bridge: 'bridge',
+  break: 'break',
+  outro: 'outro',
+} as const
+
+export type LyricsSectionAbaa634CSectionTypeKey =
+  (typeof lyricsSectionAbaa634CSectionType)[keyof typeof lyricsSectionAbaa634CSectionType]
+
+export type LyricsSectionAbaa634C = {
+  start?: number | null
+  lines?: LyricsLine59Bcc90F[] | null
+  section_type?: LyricsSectionAbaa634CSectionTypeKey | null
+  end?: number | null
+}
+
+export type File1F613E7B = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+}
+
+/**
+ * @description A generated audio file and its reusable song identifier.
+ * @type object
+ */
+export type GeneratedSong1Dcfdf53 = {
+  /**
+   * @description Duration of the generated audio in milliseconds, when available.
+   */
+  duration?: number | null
+  /**
+   * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
+   */
+  song_id?: string | null
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionAbaa634C[] | null
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: File1F613E7B
+  /**
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  wav_audio?: File1F613E7B | null
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File1F613E7B | null
+}
+
+/**
+ * @description The first generated song, alongside all generated songs.
+ * @type object
+ */
+export type OutputMurekaV96GenerateInstrumental = {
+  /**
+   * @description Duration of the generated audio in milliseconds, when available.
+   */
+  duration?: number | null
+  /**
+   * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
+   */
+  song_id?: string | null
+  /**
+   * @description All generated songs, including the first song also returned in the top-level fields. Empty for speech and podcast outputs.
+   * @type array | undefined
+   */
+  songs?: GeneratedSong1Dcfdf53[]
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSectionAbaa634C[] | null
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: File1F613E7B
+  /**
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  wav_audio?: File1F613E7B | null
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: File1F613E7B | null
+}
+
+/**
+ * @description Input for v9.6 GenerateInstrumentalStream.
+ * @type object
+ */
+export type InputMurekaV96GenerateInstrumentalStream = {
+  /**
+   * @description Instrumental ID returned by /files/upload with purpose='instrumental'. Provide exactly one of instrumental_id or prompt.
+   */
+  instrumental_id?: string | null
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Target instrumental duration in seconds. Supported only by models 9.5 and 9.6. If omitted, the model determines the duration automatically. The result can be longer than the target. Overrides any duration in the prompt and cannot be combined with instrumental_id.
+   */
+  duration?: number | null
+  /**
+   * @description Description of the desired instrumental. Provide exactly one of prompt or instrumental_id.
+   * @example Calm lo-fi hip hop beat with soft piano and vinyl crackle
+   */
+  prompt?: string | null
+}
+
+export type OutputMurekaV96GenerateInstrumentalStream = unknown
+
+export const inputMurekaV96GenerateSongGender = {
+  female: 'female',
+  male: 'male',
+} as const
+
+export type InputMurekaV96GenerateSongGenderKey =
+  (typeof inputMurekaV96GenerateSongGender)[keyof typeof inputMurekaV96GenerateSongGender]
+
+export const inputMurekaV96GenerateSongOutputFormatEnum = {
+  mp3: 'mp3',
+  wav: 'wav',
+  flac: 'flac',
+} as const
+
+export type InputMurekaV96GenerateSongOutputFormatEnumKey =
+  (typeof inputMurekaV96GenerateSongOutputFormatEnum)[keyof typeof inputMurekaV96GenerateSongOutputFormatEnum]
+
+export const inputMurekaV96GenerateSongStylesEnum = {
+  pop: 'pop',
+  rock: 'rock',
+  jazz: 'jazz',
+  'r&b': 'r&b',
+  edm: 'edm',
+  ambient: 'ambient',
+  folk: 'folk',
+  latin: 'latin',
+  'k-pop': 'k-pop',
+  'j-pop': 'j-pop',
+  house: 'house',
+  gospel: 'gospel',
+  'lo-fi': 'lo-fi',
+} as const
+
+export type InputMurekaV96GenerateSongStylesEnumKey =
+  (typeof inputMurekaV96GenerateSongStylesEnum)[keyof typeof inputMurekaV96GenerateSongStylesEnum]
+
+/**
+ * @description Input for v9.6 GenerateSong.
+ * @type object
+ */
+export type InputMurekaV96GenerateSong = {
+  /**
+   * @description Melody ID returned by /files/upload with purpose='melody'. This cannot be combined with prompt, reference_id, or vocal_id.
+   */
+  melody_id?: string | null
+  /**
+   * @description Preferred vocal gender for lyrics-to-song generation. An uploaded or cloned voice takes precedence.
+   */
+  gender?: InputMurekaV96GenerateSongGenderKey | null
+  /**
+   * @description Target song duration in seconds. If omitted, the model determines the duration automatically. The length of the lyrics also affects the target duration.
+   */
+  duration?: number | null
+  /**
+   * @description Audio format of the returned file. mp3 is compressed; wav and flac are lossless and much larger.
+   * @default 'mp3'
+   * @type string | undefined
+   */
+  output_format?: InputMurekaV96GenerateSongOutputFormatEnumKey
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Voice ID returned by /voice/clone.
+   */
+  vocal_id?: string | null
+  /**
+   * @description Number of songs to generate. Each song is billed separately.
+   * @minimum 1
+   * @maximum 3
+   * @default 1
+   * @type integer | undefined
+   */
+  num_outputs?: number
+  /**
+   * @description Reference-music ID returned by /files/upload with purpose='reference'.
+   */
+  reference_id?: string | null
+  /**
+   * @description One or more musical genres for prompt-to-song generation. This cannot be used when lyrics is provided. An empty list is ignored.
+   */
+  styles?: InputMurekaV96GenerateSongStylesEnumKey[] | null
+  /**
+   * @description Lyrics to sing, up to 5,000 characters. Provide this for lyrics-to-song generation; otherwise provide prompt for prompt-to-song generation.
+   * @example [Verse]
+   * Morning light across the bay
+   * We set out to greet the day
+   * Salt and sunshine in the air
+   * Not a worry, not a care
+   *
+   * [Chorus]
+   * Take a breath and sing along
+   * Every wave becomes a song
+   * Hold the moment, hold it tight
+   * We are dancing in the light
+   */
+  lyrics?: string | null
+  /**
+   * @description Describe the desired song, mood, instrumentation, and vocals. Required when lyrics is omitted, up to 2,000 characters. With lyrics, it acts as a music-style control and supports up to 1,024 characters.
+   * @example Upbeat indie pop, warm female vocal, acoustic guitar, bright drums
+   */
+  prompt?: string | null
+}
+
+export type LyricsWord13C3Cb68 = {
+  start?: number | null
+  text?: string | null
+  end?: number | null
+}
+
+export type LyricsLine18632246 = {
+  start?: number | null
+  text?: string | null
+  end?: number | null
+  words?: LyricsWord13C3Cb68[] | null
+}
+
+export const lyricsSection6F8Befa1SectionType = {
+  intro: 'intro',
+  verse: 'verse',
+  'pre-chorus': 'pre-chorus',
+  chorus: 'chorus',
+  bridge: 'bridge',
+  break: 'break',
+  outro: 'outro',
+} as const
+
+export type LyricsSection6F8Befa1SectionTypeKey =
+  (typeof lyricsSection6F8Befa1SectionType)[keyof typeof lyricsSection6F8Befa1SectionType]
+
+export type LyricsSection6F8Befa1 = {
+  start?: number | null
+  lines?: LyricsLine18632246[] | null
+  section_type?: LyricsSection6F8Befa1SectionTypeKey | null
+  end?: number | null
+}
+
+export type FileBe5B606A = {
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+}
+
+/**
+ * @description A generated audio file and its reusable song identifier.
+ * @type object
+ */
+export type GeneratedSong7034E672 = {
+  /**
+   * @description Duration of the generated audio in milliseconds, when available.
+   */
+  duration?: number | null
+  /**
+   * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
+   */
+  song_id?: string | null
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSection6F8Befa1[] | null
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: FileBe5B606A
+  /**
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  wav_audio?: FileBe5B606A | null
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: FileBe5B606A | null
+}
+
+/**
+ * @description The first generated song, alongside all generated songs.
+ * @type object
+ */
+export type OutputMurekaV96GenerateSong = {
+  /**
+   * @description Duration of the generated audio in milliseconds, when available.
+   */
+  duration?: number | null
+  /**
+   * @description Reusable identifier for this audio. Pass it to endpoints that accept song_id.
+   */
+  song_id?: string | null
+  /**
+   * @description All generated songs, including the first song also returned in the top-level fields. Empty for speech and podcast outputs.
+   * @type array | undefined
+   */
+  songs?: GeneratedSong7034E672[]
+  /**
+   * @description Timed lyric sections for the generated audio, when available.
+   */
+  lyrics_sections?: LyricsSection6F8Befa1[] | null
+  /**
+   * @description The generated audio file.
+   * @type object
+   */
+  audio: FileBe5B606A
+  /**
+   * @description Lossless WAV version of the audio. Null when no WAV render is available, such as for speech and podcast, or when WAV is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  wav_audio?: FileBe5B606A | null
+  /**
+   * @description Lossless FLAC version of the audio. Null when no FLAC render is available, such as for speech and podcast, or when FLAC is not the requested output_format and its render was not ready in time or could not be fetched.
+   */
+  flac_audio?: FileBe5B606A | null
+}
+
+export const inputMurekaV96GenerateSongStreamGender = {
+  female: 'female',
+  male: 'male',
+} as const
+
+export type InputMurekaV96GenerateSongStreamGenderKey =
+  (typeof inputMurekaV96GenerateSongStreamGender)[keyof typeof inputMurekaV96GenerateSongStreamGender]
+
+export const inputMurekaV96GenerateSongStreamStylesEnum = {
+  pop: 'pop',
+  rock: 'rock',
+  jazz: 'jazz',
+  'r&b': 'r&b',
+  edm: 'edm',
+  ambient: 'ambient',
+  folk: 'folk',
+  latin: 'latin',
+  'k-pop': 'k-pop',
+  'j-pop': 'j-pop',
+  house: 'house',
+  gospel: 'gospel',
+  'lo-fi': 'lo-fi',
+} as const
+
+export type InputMurekaV96GenerateSongStreamStylesEnumKey =
+  (typeof inputMurekaV96GenerateSongStreamStylesEnum)[keyof typeof inputMurekaV96GenerateSongStreamStylesEnum]
+
+/**
+ * @description Input for v9.6 GenerateSongStream.
+ * @type object
+ */
+export type InputMurekaV96GenerateSongStream = {
+  /**
+   * @description Melody ID returned by /files/upload with purpose='melody'. This cannot be combined with prompt, reference_id, or vocal_id.
+   */
+  melody_id?: string | null
+  /**
+   * @description Preferred vocal gender for lyrics-to-song generation. An uploaded or cloned voice takes precedence.
+   */
+  gender?: InputMurekaV96GenerateSongStreamGenderKey | null
+  /**
+   * @description Target song duration in seconds. If omitted, the model determines the duration automatically. The length of the lyrics also affects the target duration.
+   */
+  duration?: number | null
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Voice ID returned by /voice/clone.
+   */
+  vocal_id?: string | null
+  /**
+   * @description Reference-music ID returned by /files/upload with purpose='reference'.
+   */
+  reference_id?: string | null
+  /**
+   * @description One or more musical genres for prompt-to-song generation. This cannot be used when lyrics is provided. An empty list is ignored.
+   */
+  styles?: InputMurekaV96GenerateSongStreamStylesEnumKey[] | null
+  /**
+   * @description Lyrics to sing, up to 5,000 characters. Provide this for lyrics-to-song generation; otherwise provide prompt for prompt-to-song generation.
+   * @example [Verse]
+   * Morning light across the bay
+   * We set out to greet the day
+   * Salt and sunshine in the air
+   * Not a worry, not a care
+   *
+   * [Chorus]
+   * Take a breath and sing along
+   * Every wave becomes a song
+   * Hold the moment, hold it tight
+   * We are dancing in the light
+   */
+  lyrics?: string | null
+  /**
+   * @description Describe the desired song, mood, instrumentation, and vocals. Required when lyrics is omitted, up to 2,000 characters. With lyrics, it acts as a music-style control and supports up to 1,024 characters.
+   * @example Upbeat indie pop, warm female vocal, acoustic guitar, bright drums
+   */
+  prompt?: string | null
+}
+
+export type OutputMurekaV96GenerateSongStream = unknown
+
+export const inputMurekaV96StreamGender = {
+  female: 'female',
+  male: 'male',
+} as const
+
+export type InputMurekaV96StreamGenderKey =
+  (typeof inputMurekaV96StreamGender)[keyof typeof inputMurekaV96StreamGender]
+
+export const inputMurekaV96StreamStylesEnum = {
+  pop: 'pop',
+  rock: 'rock',
+  jazz: 'jazz',
+  'r&b': 'r&b',
+  edm: 'edm',
+  ambient: 'ambient',
+  folk: 'folk',
+  latin: 'latin',
+  'k-pop': 'k-pop',
+  'j-pop': 'j-pop',
+  house: 'house',
+  gospel: 'gospel',
+  'lo-fi': 'lo-fi',
+} as const
+
+export type InputMurekaV96StreamStylesEnumKey =
+  (typeof inputMurekaV96StreamStylesEnum)[keyof typeof inputMurekaV96StreamStylesEnum]
+
+/**
+ * @description Input for v9.6 GenerateSongStream.
+ * @type object
+ */
+export type InputMurekaV96Stream = {
+  /**
+   * @description Melody ID returned by /files/upload with purpose='melody'. This cannot be combined with prompt, reference_id, or vocal_id.
+   */
+  melody_id?: string | null
+  /**
+   * @description Preferred vocal gender for lyrics-to-song generation. An uploaded or cloned voice takes precedence.
+   */
+  gender?: InputMurekaV96StreamGenderKey | null
+  /**
+   * @description Target song duration in seconds. If omitted, the model determines the duration automatically. The length of the lyrics also affects the target duration.
+   */
+  duration?: number | null
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Voice ID returned by /voice/clone.
+   */
+  vocal_id?: string | null
+  /**
+   * @description Reference-music ID returned by /files/upload with purpose='reference'.
+   */
+  reference_id?: string | null
+  /**
+   * @description One or more musical genres for prompt-to-song generation. This cannot be used when lyrics is provided. An empty list is ignored.
+   */
+  styles?: InputMurekaV96StreamStylesEnumKey[] | null
+  /**
+   * @description Lyrics to sing, up to 5,000 characters. Provide this for lyrics-to-song generation; otherwise provide prompt for prompt-to-song generation.
+   * @example [Verse]
+   * Morning light across the bay
+   * We set out to greet the day
+   * Salt and sunshine in the air
+   * Not a worry, not a care
+   *
+   * [Chorus]
+   * Take a breath and sing along
+   * Every wave becomes a song
+   * Hold the moment, hold it tight
+   * We are dancing in the light
+   */
+  lyrics?: string | null
+  /**
+   * @description Describe the desired song, mood, instrumentation, and vocals. Required when lyrics is omitted, up to 2,000 characters. With lyrics, it acts as a music-style control and supports up to 1,024 characters.
+   * @example Upbeat indie pop, warm female vocal, acoustic guitar, bright drums
+   */
+  prompt?: string | null
+}
+
+export type OutputMurekaV96Stream = unknown
+
 export const inputMurekaV9GenerateInstrumentalOutputFormatEnum = {
   mp3: 'mp3',
   wav: 'wav',
@@ -24245,10 +24875,6 @@ export type InputMurekaV9GenerateInstrumentalOutputFormatEnumKey =
  */
 export type InputMurekaV9GenerateInstrumental = {
   /**
-   * @description Description of the desired instrumental. Provide exactly one of prompt or instrumental_id.
-   */
-  prompt?: string | null
-  /**
    * @description Number of instrumentals to generate. Each is billed separately.
    * @minimum 1
    * @maximum 3
@@ -24256,12 +24882,6 @@ export type InputMurekaV9GenerateInstrumental = {
    * @type integer | undefined
    */
   num_outputs?: number
-  /**
-   * @description Audio format of the returned file. mp3 is compressed; wav and flac are lossless and much larger.
-   * @default 'mp3'
-   * @type string | undefined
-   */
-  output_format?: InputMurekaV9GenerateInstrumentalOutputFormatEnumKey
   /**
    * @description Instrumental ID returned by /files/upload with purpose='instrumental'. Provide exactly one of instrumental_id or prompt.
    */
@@ -24272,6 +24892,17 @@ export type InputMurekaV9GenerateInstrumental = {
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description Audio format of the returned file. mp3 is compressed; wav and flac are lossless and much larger.
+   * @default 'mp3'
+   * @type string | undefined
+   */
+  output_format?: InputMurekaV9GenerateInstrumentalOutputFormatEnumKey
+  /**
+   * @description Description of the desired instrumental. Provide exactly one of prompt or instrumental_id.
+   * @example Calm lo-fi hip hop beat with soft piano and vinyl crackle
+   */
+  prompt?: string | null
 }
 
 export type File75A6748F = {
@@ -24399,6 +25030,14 @@ export type OutputMurekaV9GenerateInstrumental = {
   song_id?: string | null
 }
 
+export const inputMurekaV9GenerateSongGender = {
+  female: 'female',
+  male: 'male',
+} as const
+
+export type InputMurekaV9GenerateSongGenderKey =
+  (typeof inputMurekaV9GenerateSongGender)[keyof typeof inputMurekaV9GenerateSongGender]
+
 export const inputMurekaV9GenerateSongOutputFormatEnum = {
   mp3: 'mp3',
   wav: 'wav',
@@ -24407,14 +25046,6 @@ export const inputMurekaV9GenerateSongOutputFormatEnum = {
 
 export type InputMurekaV9GenerateSongOutputFormatEnumKey =
   (typeof inputMurekaV9GenerateSongOutputFormatEnum)[keyof typeof inputMurekaV9GenerateSongOutputFormatEnum]
-
-export const inputMurekaV9GenerateSongGender = {
-  female: 'female',
-  male: 'male',
-} as const
-
-export type InputMurekaV9GenerateSongGenderKey =
-  (typeof inputMurekaV9GenerateSongGender)[keyof typeof inputMurekaV9GenerateSongGender]
 
 export const inputMurekaV9GenerateSongStylesEnum = {
   pop: 'pop',
@@ -24441,36 +25072,19 @@ export type InputMurekaV9GenerateSongStylesEnumKey =
  */
 export type InputMurekaV9GenerateSong = {
   /**
-   * @description Audio format of the returned file. mp3 is compressed; wav and flac are lossless and much larger.
-   * @default 'mp3'
-   * @type string | undefined
+   * @description Melody ID returned by /files/upload with purpose='melody'. This cannot be combined with prompt, reference_id, or vocal_id.
    */
-  output_format?: InputMurekaV9GenerateSongOutputFormatEnumKey
-  /**
-   * @description Number of songs to generate. Each song is billed separately.
-   * @minimum 1
-   * @maximum 3
-   * @default 1
-   * @type integer | undefined
-   */
-  num_outputs?: number
-  /**
-   * @description Lyrics to sing, up to 5,000 characters. Provide this for lyrics-to-song generation; otherwise provide prompt for prompt-to-song generation.
-   */
-  lyrics?: string | null
+  melody_id?: string | null
   /**
    * @description Preferred vocal gender for lyrics-to-song generation. An uploaded or cloned voice takes precedence.
    */
   gender?: InputMurekaV9GenerateSongGenderKey | null
   /**
-   * @description Describe the desired song, mood, instrumentation, and vocals. Required when lyrics is omitted, up to 2,000 characters. With lyrics, it acts as a music-style control and supports up to 1,024 characters.
-   * @example A bright summer love song with a catchy chorus
+   * @description Audio format of the returned file. mp3 is compressed; wav and flac are lossless and much larger.
+   * @default 'mp3'
+   * @type string | undefined
    */
-  prompt?: string | null
-  /**
-   * @description Melody ID returned by /files/upload with purpose='melody'. This cannot be combined with prompt, reference_id, or vocal_id.
-   */
-  melody_id?: string | null
+  output_format?: InputMurekaV9GenerateSongOutputFormatEnumKey
   /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
@@ -24482,13 +25096,41 @@ export type InputMurekaV9GenerateSong = {
    */
   vocal_id?: string | null
   /**
-   * @description One or more musical genres for prompt-to-song generation. This cannot be used when lyrics is provided.
+   * @description Number of songs to generate. Each song is billed separately.
+   * @minimum 1
+   * @maximum 3
+   * @default 1
+   * @type integer | undefined
    */
-  styles?: InputMurekaV9GenerateSongStylesEnumKey[] | null
+  num_outputs?: number
   /**
    * @description Reference-music ID returned by /files/upload with purpose='reference'.
    */
   reference_id?: string | null
+  /**
+   * @description One or more musical genres for prompt-to-song generation. This cannot be used when lyrics is provided. An empty list is ignored.
+   */
+  styles?: InputMurekaV9GenerateSongStylesEnumKey[] | null
+  /**
+   * @description Lyrics to sing, up to 5,000 characters. Provide this for lyrics-to-song generation; otherwise provide prompt for prompt-to-song generation.
+   * @example [Verse]
+   * Morning light across the bay
+   * We set out to greet the day
+   * Salt and sunshine in the air
+   * Not a worry, not a care
+   *
+   * [Chorus]
+   * Take a breath and sing along
+   * Every wave becomes a song
+   * Hold the moment, hold it tight
+   * We are dancing in the light
+   */
+  lyrics?: string | null
+  /**
+   * @description Describe the desired song, mood, instrumentation, and vocals. Required when lyrics is omitted, up to 2,000 characters. With lyrics, it acts as a music-style control and supports up to 1,024 characters.
+   * @example Upbeat indie pop, warm female vocal, acoustic guitar, bright drums
+   */
+  prompt?: string | null
 }
 
 export type File1C80Ddc6 = {
@@ -27753,6 +28395,54 @@ export type FalAudioEndpoints = {
      */
     output: OutputMurekaV95SongRemix
   }
+  'mureka/v9.6/generate/instrumental': {
+    /**
+     * @description Input for v9.6 GenerateInstrumental.
+     * @type object
+     */
+    input: InputMurekaV96GenerateInstrumental
+    /**
+     * @description The first generated song, alongside all generated songs.
+     * @type object
+     */
+    output: OutputMurekaV96GenerateInstrumental
+  }
+  'mureka/v9.6/generate/instrumental/stream': {
+    /**
+     * @description Input for v9.6 GenerateInstrumentalStream.
+     * @type object
+     */
+    input: InputMurekaV96GenerateInstrumentalStream
+    output: OutputMurekaV96GenerateInstrumentalStream
+  }
+  'mureka/v9.6/generate/song': {
+    /**
+     * @description Input for v9.6 GenerateSong.
+     * @type object
+     */
+    input: InputMurekaV96GenerateSong
+    /**
+     * @description The first generated song, alongside all generated songs.
+     * @type object
+     */
+    output: OutputMurekaV96GenerateSong
+  }
+  'mureka/v9.6/generate/song/stream': {
+    /**
+     * @description Input for v9.6 GenerateSongStream.
+     * @type object
+     */
+    input: InputMurekaV96GenerateSongStream
+    output: OutputMurekaV96GenerateSongStream
+  }
+  'mureka/v9.6/stream': {
+    /**
+     * @description Input for v9.6 GenerateSongStream.
+     * @type object
+     */
+    input: InputMurekaV96Stream
+    output: OutputMurekaV96Stream
+  }
   'mureka/v9/generate/instrumental': {
     /**
      * @description Input for v9 GenerateInstrumental.
@@ -28169,6 +28859,12 @@ export const falPostEndpointIdEndpointId = {
   'mureka/v9.5/generate/song': 'mureka/v9.5/generate/song',
   'mureka/v9.5/generate/soundtrack': 'mureka/v9.5/generate/soundtrack',
   'mureka/v9.5/song/remix': 'mureka/v9.5/song/remix',
+  'mureka/v9.6/generate/instrumental': 'mureka/v9.6/generate/instrumental',
+  'mureka/v9.6/generate/instrumental/stream':
+    'mureka/v9.6/generate/instrumental/stream',
+  'mureka/v9.6/generate/song': 'mureka/v9.6/generate/song',
+  'mureka/v9.6/generate/song/stream': 'mureka/v9.6/generate/song/stream',
+  'mureka/v9.6/stream': 'mureka/v9.6/stream',
   'mureka/v9/generate/instrumental': 'mureka/v9/generate/instrumental',
   'mureka/v9/generate/song': 'mureka/v9/generate/song',
   'mureka/v9/generate/soundtrack': 'mureka/v9/generate/soundtrack',
@@ -28388,6 +29084,11 @@ export type FalPostEndpointIdBody =
   | InputMurekaV95GenerateSong
   | InputMurekaV95GenerateSoundtrack
   | InputMurekaV95SongRemix
+  | InputMurekaV96GenerateInstrumental
+  | InputMurekaV96GenerateInstrumentalStream
+  | InputMurekaV96GenerateSong
+  | InputMurekaV96GenerateSongStream
+  | InputMurekaV96Stream
   | InputMurekaV9GenerateInstrumental
   | InputMurekaV9GenerateSong
   | InputMurekaV9GenerateSoundtrack
@@ -28653,6 +29354,12 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'mureka/v9.5/generate/song': 'mureka/v9.5/generate/song',
   'mureka/v9.5/generate/soundtrack': 'mureka/v9.5/generate/soundtrack',
   'mureka/v9.5/song/remix': 'mureka/v9.5/song/remix',
+  'mureka/v9.6/generate/instrumental': 'mureka/v9.6/generate/instrumental',
+  'mureka/v9.6/generate/instrumental/stream':
+    'mureka/v9.6/generate/instrumental/stream',
+  'mureka/v9.6/generate/song': 'mureka/v9.6/generate/song',
+  'mureka/v9.6/generate/song/stream': 'mureka/v9.6/generate/song/stream',
+  'mureka/v9.6/stream': 'mureka/v9.6/stream',
   'mureka/v9/generate/instrumental': 'mureka/v9/generate/instrumental',
   'mureka/v9/generate/song': 'mureka/v9/generate/song',
   'mureka/v9/generate/soundtrack': 'mureka/v9/generate/soundtrack',
@@ -28871,6 +29578,11 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputMurekaV95GenerateSong
   | OutputMurekaV95GenerateSoundtrack
   | OutputMurekaV95SongRemix
+  | OutputMurekaV96GenerateInstrumental
+  | OutputMurekaV96GenerateInstrumentalStream
+  | OutputMurekaV96GenerateSong
+  | OutputMurekaV96GenerateSongStream
+  | OutputMurekaV96Stream
   | OutputMurekaV9GenerateInstrumental
   | OutputMurekaV9GenerateSong
   | OutputMurekaV9GenerateSoundtrack
