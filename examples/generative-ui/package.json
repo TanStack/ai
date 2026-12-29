@@ -30,8 +30,8 @@
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
-    "@types/react": "^19.2.7",
-    "@types/react-dom": "^19.2.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "concurrently": "^9.2.5",
     "tailwindcss": "^4.3.5",

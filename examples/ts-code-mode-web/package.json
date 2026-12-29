@@ -41,7 +41,7 @@
     "@tanstack/store": "^0.11.3",
     "highlight.js": "^11.13.0",
     "isolated-vm": "^7.0.3",
-    "lucide-react": "^0.561.0",
+    "lucide-react": "^1.96.0",
     "marked": "^18.4.4",
     "motion": "^11.18.2",
     "nitro": "3.0.26122300",
@@ -62,9 +62,9 @@
   },
   "devDependencies": {
     "@tanstack/devtools-vite": "^0.5.3",
-    "@types/node": "^24.10.1",
-    "@types/react": "^19.2.7",
-    "@types/react-dom": "^19.2.3",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "typescript": "7.0.2",
     "vite": "^8.4.6"

@@ -71,7 +71,7 @@
     "@mcp-ui/client": "^7.1.1",
     "@tanstack/ai": "workspace:*",
     "@testing-library/preact": "^3.2.6",
-    "@vitest/coverage-v8": "4.1.12",
+    "@vitest/coverage-v8": "5.1.2",
     "jsdom": "^27.4.0",
     "preact": "^11.3.0",
     "vite": "^8.4.6"
