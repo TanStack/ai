@@ -273,9 +273,17 @@ export class GeminiTextInteractionsAdapter<
   }
 
   /**
-   * The caller's id wins, then the id captured on this thread. But the caller's
-   * id stays the same for the whole run, and a tool result must go to the
-   * interaction that made the call.
+   * Builds the request and picks `previous_interaction_id`.
+   *
+   * Default: the caller's id, else the id captured on this thread. The captured
+   * id chains the iterations of an agent loop, and the `structuredOutput` call
+   * after one. Without it, the assistant and tool messages of the loop throw
+   * "cannot send prior conversation history on a fresh interaction".
+   *
+   * Exception: the caller's id stays the same for the whole run, but a tool
+   * result must go to the interaction that made the call. If the input has a
+   * `function_result` for a call in `toolCallsByThread`, and the caller still
+   * passes the id that run started from, the recorded interaction id is used.
    */
   private buildRequest(
     options: TextOptions<GeminiTextInteractionsProviderOptions>,
@@ -487,12 +495,6 @@ export class GeminiTextInteractionsAdapter<
     const { chatOptions, outputSchema } = options
     const { logger } = chatOptions
 
-    // Mirror the chatStream fallback: the agentic-structured flow runs
-    // the chat loop first and then calls structuredOutput with the
-    // accumulated `messages`. If any tool ran during the loop, the
-    // messages include assistant/tool turns; without a chained
-    // previous_interaction_id those would throw "cannot send prior
-    // conversation history on a fresh interaction".
     const baseRequest = this.buildRequest({
       ...chatOptions,
       messages: prepareGeminiMessagesForReplay(chatOptions.messages, {

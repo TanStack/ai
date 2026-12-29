@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { EventType, chat } from '@tanstack/ai'
 import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
-import type { AdapterYieldChunk, Tool } from '@tanstack/ai'
+import type { AdapterYieldChunk, ModelMessage, Tool } from '@tanstack/ai'
 import { GeminiTextInteractionsAdapter } from '../src/experimental/text-interactions/adapter'
 import { InteractionsApiError } from '../src/client/interactions'
 import {
@@ -1897,57 +1897,40 @@ describe('GeminiTextInteractionsAdapter', () => {
       expect(parents()).toEqual(['int_start', 'int_a'])
     })
 
-    it('keeps the id of the caller when the request sends no tool result', async () => {
+    it('does so again when the tool result request fails and is sent again', async () => {
       mockCall('int_a', 'call_a')
-      const adapter = createAdapter()
-      const modelOptions = { previous_interaction_id: 'int_start' }
-      const threadId = 'thread_provided_no_result'
-      await collectChunks(
-        chat({
-          adapter,
-          threadId,
-          messages: [{ role: 'user', content: 'Weather?' }],
-          modelOptions,
-          tools: [{ name: 'lookup', description: 'lookup' }],
-        }),
-      )
+      mocks.interactionsCreateSpy.mockRejectedValueOnce(rateLimitError())
+      mockAnswer()
 
-      // Replay drops the aborted call and its result. The user row only
-      // carries the id of the call.
-      mocks.interactionsCreateSpy.mockResolvedValueOnce({
-        id: 'int_b',
-        status: 'completed',
-        steps: [],
-      })
-      await adapter
-        .structuredOutput({
-          chatOptions: {
-            model: 'gemini-2.5-flash',
-            threadId,
-            logger: testLogger,
-            modelOptions,
-            messages: [
-              {
-                role: 'assistant',
-                content: '',
-                toolCalls: [
-                  {
-                    id: 'call_a',
-                    type: 'function',
-                    function: { name: 'lookup', arguments: '{}' },
-                  },
-                ],
-                metadata: { tanstack: { stopReason: 'aborted' } },
-              },
-              { role: 'tool', toolCallId: 'call_a', content: 'Sunny' },
-              { role: 'user', toolCallId: 'call_a', content: 'New city' },
-            ],
-          },
-          outputSchema: fooJsonSchema,
-        })
-        // The stub has no text, so the call rejects after the request.
-        .catch(() => undefined)
-      expect(parents()).toEqual(['int_start', 'int_start'])
+      const adapter = createAdapter()
+      const send = (messages: Array<ModelMessage>) =>
+        collectChunks(
+          chat({
+            adapter,
+            threadId: 'thread_provided_retry',
+            messages,
+            modelOptions: { previous_interaction_id: 'int_start' },
+            tools: [lookup],
+          }),
+        )
+      const question: ModelMessage = { role: 'user', content: 'Weather?' }
+      await send([question])
+      await send([
+        question,
+        {
+          role: 'assistant',
+          content: '',
+          toolCalls: [
+            {
+              id: 'call_a',
+              type: 'function',
+              function: { name: 'lookup', arguments: '{}' },
+            },
+          ],
+        },
+        { role: 'tool', toolCallId: 'call_a', content: 'Sunny' },
+      ])
+      expect(parents()).toEqual(['int_start', 'int_a', 'int_a'])
     })
 
     it.each([
