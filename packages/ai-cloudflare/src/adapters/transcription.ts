@@ -24,7 +24,13 @@ export type CloudflareTranscriptionProviderOptions = Record<string, unknown>
 interface WhisperOutput {
   text?: string
   transcription_info?: { language?: string; duration?: number }
-  segments?: Array<{ start: number; end: number; text: string }>
+  segments?: Array<{
+    start: number
+    end: number
+    text: string
+    /** Only `whisper-large-v3-turbo` puts the words here. */
+    words?: Array<{ word?: string; start?: number; end?: number }>
+  }>
   words?: Array<{ word?: string; start?: number; end?: number }>
 }
 
@@ -188,6 +194,7 @@ export class CloudflareTranscriptionAdapter<
     if (typeof output.text !== 'string') {
       throw new Error(`Workers AI ${model} returned no transcript`)
     }
+    const segmentWords = output.segments?.flatMap((s) => s.words ?? [])
     return {
       text: output.text,
       language: output.transcription_info?.language,
@@ -200,7 +207,9 @@ export class CloudflareTranscriptionAdapter<
           text: segment.text.trim(),
         }),
       ),
-      words: toWords(output.words),
+      words: toWords(
+        output.words ?? (segmentWords?.length ? segmentWords : undefined),
+      ),
     }
   }
 
