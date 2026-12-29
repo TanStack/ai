@@ -303,6 +303,7 @@ import { Route as ApiAiSdkResumeSplatRouteImport } from './routes/api.ai-sdk-res
 import { Route as ApiAudioStreamRouteImport } from './routes/api.audio.stream'
 import { Route as ApiGeminiAbnormalFinishReasonSplatRouteImport } from './routes/api.gemini-abnormal-finish-reason.$'
 import { Route as ApiGeminiIncompleteStreamSplatRouteImport } from './routes/api.gemini-incomplete-stream.$'
+import { Route as ApiGeminiStreamWhitespaceSplatRouteImport } from './routes/api.gemini-stream-whitespace.$'
 import { Route as ApiGeminiToolUseUsageSplatRouteImport } from './routes/api.gemini-tool-use-usage.$'
 import { Route as ApiHarnessHandoffSplatRouteImport } from './routes/api.harness-handoff.$'
 import { Route as ApiHarnessObservabilitySplatRouteImport } from './routes/api.harness-observability.$'
@@ -1879,6 +1880,12 @@ const ApiGeminiIncompleteStreamSplatRoute =
     path: '/api/gemini-incomplete-stream/$',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiGeminiStreamWhitespaceSplatRoute =
+  ApiGeminiStreamWhitespaceSplatRouteImport.update({
+    id: '/api/gemini-stream-whitespace/$',
+    path: '/api/gemini-stream-whitespace/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiGeminiToolUseUsageSplatRoute =
   ApiGeminiToolUseUsageSplatRouteImport.update({
     id: '/api/gemini-tool-use-usage/$',
@@ -2234,6 +2241,7 @@ export interface FileRoutesByFullPath {
   '/api/audio/stream': typeof ApiAudioStreamRoute
   '/api/gemini-abnormal-finish-reason/$': typeof ApiGeminiAbnormalFinishReasonSplatRoute
   '/api/gemini-incomplete-stream/$': typeof ApiGeminiIncompleteStreamSplatRoute
+  '/api/gemini-stream-whitespace/$': typeof ApiGeminiStreamWhitespaceSplatRoute
   '/api/gemini-tool-use-usage/$': typeof ApiGeminiToolUseUsageSplatRoute
   '/api/harness-handoff/$': typeof ApiHarnessHandoffSplatRoute
   '/api/harness-observability/$': typeof ApiHarnessObservabilitySplatRoute
@@ -2541,6 +2549,7 @@ export interface FileRoutesByTo {
   '/api/audio/stream': typeof ApiAudioStreamRoute
   '/api/gemini-abnormal-finish-reason/$': typeof ApiGeminiAbnormalFinishReasonSplatRoute
   '/api/gemini-incomplete-stream/$': typeof ApiGeminiIncompleteStreamSplatRoute
+  '/api/gemini-stream-whitespace/$': typeof ApiGeminiStreamWhitespaceSplatRoute
   '/api/gemini-tool-use-usage/$': typeof ApiGeminiToolUseUsageSplatRoute
   '/api/harness-handoff/$': typeof ApiHarnessHandoffSplatRoute
   '/api/harness-observability/$': typeof ApiHarnessObservabilitySplatRoute
@@ -2849,6 +2858,7 @@ export interface FileRoutesById {
   '/api/audio/stream': typeof ApiAudioStreamRoute
   '/api/gemini-abnormal-finish-reason/$': typeof ApiGeminiAbnormalFinishReasonSplatRoute
   '/api/gemini-incomplete-stream/$': typeof ApiGeminiIncompleteStreamSplatRoute
+  '/api/gemini-stream-whitespace/$': typeof ApiGeminiStreamWhitespaceSplatRoute
   '/api/gemini-tool-use-usage/$': typeof ApiGeminiToolUseUsageSplatRoute
   '/api/harness-handoff/$': typeof ApiHarnessHandoffSplatRoute
   '/api/harness-observability/$': typeof ApiHarnessObservabilitySplatRoute
@@ -3158,6 +3168,7 @@ export interface FileRouteTypes {
     | '/api/audio/stream'
     | '/api/gemini-abnormal-finish-reason/$'
     | '/api/gemini-incomplete-stream/$'
+    | '/api/gemini-stream-whitespace/$'
     | '/api/gemini-tool-use-usage/$'
     | '/api/harness-handoff/$'
     | '/api/harness-observability/$'
@@ -3465,6 +3476,7 @@ export interface FileRouteTypes {
     | '/api/audio/stream'
     | '/api/gemini-abnormal-finish-reason/$'
     | '/api/gemini-incomplete-stream/$'
+    | '/api/gemini-stream-whitespace/$'
     | '/api/gemini-tool-use-usage/$'
     | '/api/harness-handoff/$'
     | '/api/harness-observability/$'
@@ -3772,6 +3784,7 @@ export interface FileRouteTypes {
     | '/api/audio/stream'
     | '/api/gemini-abnormal-finish-reason/$'
     | '/api/gemini-incomplete-stream/$'
+    | '/api/gemini-stream-whitespace/$'
     | '/api/gemini-tool-use-usage/$'
     | '/api/harness-handoff/$'
     | '/api/harness-observability/$'
@@ -4079,6 +4092,7 @@ export interface RootRouteChildren {
   ApiAiSdkResumeSplatRoute: typeof ApiAiSdkResumeSplatRoute
   ApiGeminiAbnormalFinishReasonSplatRoute: typeof ApiGeminiAbnormalFinishReasonSplatRoute
   ApiGeminiIncompleteStreamSplatRoute: typeof ApiGeminiIncompleteStreamSplatRoute
+  ApiGeminiStreamWhitespaceSplatRoute: typeof ApiGeminiStreamWhitespaceSplatRoute
   ApiGeminiToolUseUsageSplatRoute: typeof ApiGeminiToolUseUsageSplatRoute
   ApiHarnessHandoffSplatRoute: typeof ApiHarnessHandoffSplatRoute
   ApiHarnessObservabilitySplatRoute: typeof ApiHarnessObservabilitySplatRoute
@@ -6148,6 +6162,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiGeminiIncompleteStreamSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gemini-stream-whitespace/$': {
+      id: '/api/gemini-stream-whitespace/$'
+      path: '/api/gemini-stream-whitespace/$'
+      fullPath: '/api/gemini-stream-whitespace/$'
+      preLoaderRoute: typeof ApiGeminiStreamWhitespaceSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/gemini-tool-use-usage/$': {
       id: '/api/gemini-tool-use-usage/$'
       path: '/api/gemini-tool-use-usage/$'
@@ -6599,6 +6620,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGeminiAbnormalFinishReasonSplatRoute:
     ApiGeminiAbnormalFinishReasonSplatRoute,
   ApiGeminiIncompleteStreamSplatRoute: ApiGeminiIncompleteStreamSplatRoute,
+  ApiGeminiStreamWhitespaceSplatRoute: ApiGeminiStreamWhitespaceSplatRoute,
   ApiGeminiToolUseUsageSplatRoute: ApiGeminiToolUseUsageSplatRoute,
   ApiHarnessHandoffSplatRoute: ApiHarnessHandoffSplatRoute,
   ApiHarnessObservabilitySplatRoute: ApiHarnessObservabilitySplatRoute,

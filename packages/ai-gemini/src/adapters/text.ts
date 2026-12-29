@@ -1259,11 +1259,11 @@ export class GeminiTextAdapter<
                 model,
                 timestamp: Date.now(),
               }
-            } else if (part.text.trim()) {
+            } else if (hasEmittedTextMessageStart || part.text.trim()) {
               // Close reasoning before text starts
               yield* closeReasoning()
 
-              // Skip whitespace-only text parts (e.g. "\n" during auto-continuation)
+              // Leading whitespace-only parts (e.g. "\n" during auto-continuation) are skipped above
               // Emit TEXT_MESSAGE_START on first text content
               if (!hasEmittedTextMessageStart) {
                 hasEmittedTextMessageStart = true
