@@ -17,7 +17,11 @@ import type { RetryConfig } from '@openrouter/sdk/lib/retries.js'
 
 /** Anything with the `request` method of the SDK `HTTPClient`. */
 export interface HttpClientLike {
-  request: (request: Request) => Promise<Response>
+  /** `init.signal` is the signal behind `request.signal`. */
+  request: (
+    request: Request,
+    init?: { signal?: AbortSignal | null },
+  ) => Promise<Response>
 }
 
 /** `SDKOptions`, with any object that has `request(Request)` as `httpClient`. */
@@ -316,12 +320,13 @@ async function send(
       ? AbortSignal.any([init.signal, timeout])
       : timeout
   }
-  const request = new Request(url, {
+  const requestInit = {
     ...init,
     body: operation.body ?? null,
     headers,
     method: operation.method,
-  })
+  }
+  const request = new Request(url, requestInit)
 
   const logger =
     options.debugLogger ?? (readEnv('OPENROUTER_DEBUG') ? console : undefined)
@@ -332,12 +337,18 @@ async function send(
   try {
     response = await retry(
       async () => {
-        const attempt = request.clone()
+        // A cloned Request can lose its abort link after GC. Construct each
+        // attempt from the original signal, including for SDK HTTPClient.
+        const attempt = new Request(url, requestInit)
         await logRequest(logger, attempt).catch((e: unknown) =>
           logger?.log('Failed to log request:', e),
         )
-        const result = await (options.httpClient?.request(attempt) ??
-          fetch(attempt))
+        // Node can garbage-collect the link from `attempt.signal` to the
+        // signal it follows, so also pass that signal itself.
+        const signal = init.signal
+        const result = await (options.httpClient?.request(attempt, {
+          signal,
+        }) ?? fetch(attempt, { signal }))
         await logResponse(logger, result, attempt).catch((e: unknown) =>
           logger?.log('Failed to log response:', e),
         )

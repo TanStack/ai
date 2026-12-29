@@ -113,4 +113,17 @@ test.describe('withCompaction: usage, compactNext, overflow, durable, background
     expect(second).not.toContain('OLD_DETAIL')
     expect(result.reasons).toEqual(['background'])
   })
+
+  test('overlapping same-thread runs keep their own native inputs for after-turn compaction', async ({
+    request,
+  }) => {
+    const result = await runCase(request, 'native-concurrent')
+
+    expect(result.errors).toEqual([])
+    expect(result.reasons).toEqual(['after-turn'])
+    // bodies[0] and bodies[1] are the two /responses calls; bodies[2] is the
+    // /responses/compact call triggered by Run A's after-turn compaction.
+    expect(result.bodies).toHaveLength(3)
+    expect(result.bodies[2]).toMatchObject({ instructions: 'RUN_A_PROMPT' })
+  })
 })

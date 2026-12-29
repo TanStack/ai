@@ -111,6 +111,8 @@ const client = await finishMCPOAuthRedirect({
 
 Pass `code` alone only when the authorization server omits `iss`.
 
+If the server refuses the saved tokens, the helper returns a redirect and keeps the old tokens in your store. The new sign-in replaces them. Call `tokenStore.clear()` when the user signs out.
+
 Pass `connection: 'keep-alive'` on `chat({ mcp })` when you reuse the client across requests.
 
 #### Client ID metadata document
@@ -150,6 +152,32 @@ const result = await createMCPClientWithOAuthRedirect({
 ```
 
 If the authorization server does not support these documents, the helper registers a client. A sign-in that is already saved or started keeps its client.
+
+#### Registered OAuth client
+
+Some authorization servers, for example Google and GitHub, do not let the helper register a client. Create an OAuth client in the settings of that service, with your `callbackUrl` as its redirect URI. Then pass it as `registeredClient`, in the start route and in the callback route.
+
+```ts
+import { createMCPClientWithOAuthRedirect } from '@tanstack/ai-mcp'
+import type { McpTokenStore } from '@tanstack/ai-mcp'
+
+declare const tokenStore: McpTokenStore
+
+const result = await createMCPClientWithOAuthRedirect({
+  url: 'https://mcp.example.com/mcp',
+  callbackUrl: 'https://app.example.com/oauth/mcp/callback',
+  registeredClient: {
+    clientId: process.env.MCP_CLIENT_ID ?? '',
+    clientSecret: process.env.MCP_CLIENT_SECRET,
+    issuer: 'https://auth.example.com',
+  },
+  tokenStore,
+})
+```
+
+- `issuer` is the `issuer` value in the [metadata of the authorization server](https://datatracker.ietf.org/doc/html/rfc8414#section-3).
+- If a sign-in or a refresh finds a different `issuer`, the helper throws and does not send the secret. The error or its `cause` shows both values.
+- The helper does not write the secret to your token store.
 
 For a harness session with OAuth built in, prefer [`mcpConnector`](../harness/mcp).
 

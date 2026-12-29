@@ -18,6 +18,9 @@
       "@remix-run/ui/jsx-runtime": [
         "./node_modules/.kiira/node_modules/@remix-run/ui/dist/jsx-runtime.d.ts"
       ],
+      "@tanstack/react-start/server": [
+        "./testing/e2e/node_modules/@tanstack/react-start/dist/esm/server.d.ts"
+      ],
       "@tanstack/highlight/core": [
         "./node_modules/.kiira/node_modules/@tanstack/highlight/dist/core.d.ts"
       ],
