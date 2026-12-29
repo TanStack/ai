@@ -22,7 +22,7 @@
     "@tanstack/ai-svelte": "workspace:*",
     "@tanstack/ai-zai": "workspace:*",
     "highlight.js": "^11.13.0",
-    "lucide-svelte": "^0.468.0",
+    "lucide-svelte": "^1.0.1",
     "marked": "^18.4.4",
     "marked-highlight": "^2.2.4",
     "zod": "^4.6.7"

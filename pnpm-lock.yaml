@@ -621,8 +621,8 @@ importers:
         specifier: ^1.170.3
         version: 1.170.3(@tanstack/react-router@1.172.1(@types/react@19.3.4)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(esbuild@0.28.2)(rolldown@1.6.0)(rollup@4.71.1)(supports-color@10.2.2)(vite-plugin-solid@2.11.17(solid-js@1.9.21)(supports-color@10.2.2)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.0)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.0))
       lucide-react:
-        specifier: ^0.561.0
-        version: 0.561.0(react@19.2.3)
+        specifier: ^1.96.0
+        version: 1.96.0(@types/react@19.3.4)(react@19.2.3)
       react:
         specifier: ^19.2.3
         version: 19.2.3
@@ -942,8 +942,8 @@ importers:
         specifier: ^1.170.3
         version: 1.170.3(@tanstack/react-router@1.172.1(@types/react@19.3.4)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(esbuild@0.28.2)(rolldown@1.6.0)(rollup@4.71.1)(supports-color@10.2.2)(vite-plugin-solid@2.11.17(solid-js@1.9.21)(supports-color@10.2.2)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.0)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.0))
       lucide-react:
-        specifier: ^0.561.0
-        version: 0.561.0(react@19.2.3)
+        specifier: ^1.96.0
+        version: 1.96.0(@types/react@19.3.4)(react@19.2.3)
       react:
         specifier: ^19.2.3
         version: 19.2.3
@@ -1311,8 +1311,8 @@ importers:
         specifier: ^1.170.3
         version: 1.170.3(@types/react@19.3.4)(esbuild@0.28.2)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(rolldown@1.6.0)(rollup@4.71.1)(supports-color@10.2.2)(vite-plugin-solid@2.11.17(solid-js@1.9.21)(supports-color@10.2.2)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.0)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.0))
       lucide-react:
-        specifier: ^0.561.0
-        version: 0.561.0(react@19.2.3)
+        specifier: ^1.96.0
+        version: 1.96.0(@types/react@19.3.4)(react@19.2.3)
       react:
         specifier: ^19.2.3
         version: 19.2.3
@@ -1399,8 +1399,8 @@ importers:
         specifier: ^1.170.3
         version: 1.170.3(@types/react@19.3.4)(esbuild@0.28.2)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(rolldown@1.6.0)(rollup@4.71.1)(supports-color@10.2.2)(vite-plugin-solid@2.11.17(solid-js@1.9.21)(supports-color@10.2.2)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.0)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.0))
       lucide-react:
-        specifier: ^0.561.0
-        version: 0.561.0(react@19.2.3)
+        specifier: ^1.96.0
+        version: 1.96.0(@types/react@19.3.4)(react@19.2.3)
       react:
         specifier: ^19.2.3
         version: 19.2.3
@@ -1611,8 +1611,8 @@ importers:
         specifier: ^7.0.3
         version: 7.0.3
       lucide-react:
-        specifier: ^0.561.0
-        version: 0.561.0(react@19.2.3)
+        specifier: ^1.96.0
+        version: 1.96.0(@types/react@19.3.4)(react@19.2.3)
       marked:
         specifier: ^18.4.4
         version: 18.4.4
@@ -1934,8 +1934,8 @@ importers:
         specifier: ^11.13.0
         version: 11.13.0
       lucide-react:
-        specifier: ^0.561.0
-        version: 0.561.0(react@19.2.3)
+        specifier: ^1.96.0
+        version: 1.96.0(@types/react@19.3.4)(react@19.2.3)
       nitro:
         specifier: 3.0.26122300
         version: 3.0.26122300
@@ -2092,8 +2092,8 @@ importers:
         specifier: ^1.170.3
         version: 1.170.3(@tanstack/react-router@1.172.1(@types/react@19.3.4)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(esbuild@0.28.2)(rolldown@1.6.0)(rollup@4.71.1)(supports-color@10.2.2)(vite-plugin-solid@2.11.17(solid-js@1.9.21)(supports-color@10.2.2)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.0)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.0))
       lucide-react:
-        specifier: ^0.561.0
-        version: 0.561.0(react@19.2.3)
+        specifier: ^1.96.0
+        version: 1.96.0(@types/react@19.3.4)(react@19.2.3)
       nitro:
         specifier: 3.0.26122300
         version: 3.0.26122300
@@ -2180,8 +2180,8 @@ importers:
         specifier: ^2.1.1
         version: 2.1.1
       lucide-react:
-        specifier: ^0.561.0
-        version: 0.561.0(react@19.2.3)
+        specifier: ^1.96.0
+        version: 1.96.0(@types/react@19.3.4)(react@19.2.3)
       nitro:
         specifier: 3.0.26122300
         version: 3.0.26122300
@@ -2289,8 +2289,8 @@ importers:
         specifier: ^2.1.1
         version: 2.1.1
       lucide-react:
-        specifier: ^0.561.0
-        version: 0.561.0(react@19.2.3)
+        specifier: ^1.96.0
+        version: 1.96.0(@types/react@19.3.4)(react@19.2.3)
       nitro:
         specifier: 3.0.26122300
         version: 3.0.26122300
@@ -2450,8 +2450,8 @@ importers:
         specifier: ^11.13.0
         version: 11.13.0
       lucide-solid:
-        specifier: ^0.554.0
-        version: 0.554.0(solid-js@1.9.21)
+        specifier: ^1.96.0
+        version: 1.96.0(solid-js@1.9.21)
       solid-js:
         specifier: ^1.9.21
         version: 1.9.21
@@ -2529,8 +2529,8 @@ importers:
         specifier: ^11.13.0
         version: 11.13.0
       lucide-svelte:
-        specifier: ^0.468.0
-        version: 0.468.0(svelte@5.63.0(@typescript-eslint/types@8.59.4))
+        specifier: ^1.0.1
+        version: 1.0.1(svelte@5.63.0(@typescript-eslint/types@8.59.4))
       marked:
         specifier: ^18.4.4
         version: 18.4.4
@@ -5209,8 +5209,8 @@ importers:
         specifier: ^11.13.0
         version: 11.13.0
       lucide-react:
-        specifier: ^0.561.0
-        version: 0.561.0(react@19.2.3)
+        specifier: ^1.96.0
+        version: 1.96.0(@types/react@19.3.4)(react@19.2.3)
       react:
         specifier: ^19.2.3
         version: 19.2.3
@@ -17678,18 +17678,22 @@ packages:
     resolution: {integrity: sha512-5J9ysMYUpYIg9RF2vJpy9SinEmSviFSe0GyPpCQ4L5QSkLAgeLXlTAOu2ZwWUU5m+0SBl6gUU1R1ZQB3aKypfA==}
     engines: {bun: '>=1.0.0', deno: '>=1.30.0', node: '>=8.0.0'}
 
-  lucide-react@0.561.0:
-    resolution: {integrity: sha512-Y59gMY38tl4/i0qewcqohPdEbieBy7SovpBL9IFebhc2mDd8x4PZSOsiFRkpPcOq6bj1r/mjH/Rk73gSlIJP2A==}
+  lucide-react@1.96.0:
+    resolution: {integrity: sha512-ctA7nWIg+xWPGZZDZbvoQuwelmaE0jFLu4NDujKRCLvIH49gV7K/IC0ed+B45YeKo3Gxkd7cEnbups/9k07hhw==}
     peerDependencies:
+      '@types/react': '*'
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
-  lucide-solid@0.554.0:
-    resolution: {integrity: sha512-pt0KcZB7N/jVoLKng+kLpGTSoL3x03ByxbDVasMuTLvaZGVtio7rN946zlK9TrMZVwtAHuCvDn11+bEfKnMR3A==}
+  lucide-solid@1.96.0:
+    resolution: {integrity: sha512-UFWY1Oj20Qcav8Pstunh0pQ06b1bo1FqmaJjpi/z7ESidkWuQVYrkZ4SluKC2Bt2BVcCHdTnnHBUZu3zTv0vag==}
     peerDependencies:
       solid-js: ^1.4.7
 
-  lucide-svelte@0.468.0:
-    resolution: {integrity: sha512-n0ecAFtCY5LEeL+PJ1Xj4n3c2gzj8tMpak0KMGnvoSJEjCsCnRB0mekBtJZAo7beyynW9Qj5Um1KfMBAeTNplw==}
+  lucide-svelte@1.0.1:
+    resolution: {integrity: sha512-WvzZgk0pqzgda+AErLvgWxHkfg/+GgUwqKMRHvzt0IqyMdmyEDzDCk3Z+Wo/3y753oIgx8u9Q4eUbWkghFa8Jg==}
     deprecated: Package deprecated. Please use @lucide/svelte instead.
     peerDependencies:
       svelte: ^3 || ^4 || ^5.0.0-next.42
@@ -35213,15 +35217,17 @@ snapshots:
   lru.min@1.1.5:
     optional: true
 
-  lucide-react@0.561.0(react@19.2.3):
+  lucide-react@1.96.0(@types/react@19.3.4)(react@19.2.3):
     dependencies:
       react: 19.2.3
+    optionalDependencies:
+      '@types/react': 19.3.4
 
-  lucide-solid@0.554.0(solid-js@1.9.21):
+  lucide-solid@1.96.0(solid-js@1.9.21):
     dependencies:
       solid-js: 1.9.21
 
-  lucide-svelte@0.468.0(svelte@5.63.0(@typescript-eslint/types@8.59.4)):
+  lucide-svelte@1.0.1(svelte@5.63.0(@typescript-eslint/types@8.59.4)):
     dependencies:
       svelte: 5.63.0(@typescript-eslint/types@8.59.4)
 
