@@ -1,3 +1,4 @@
+import type { ToolResultPart } from '@tanstack/ai-client'
 import type { ComponentProps, ComponentType } from 'react'
 import { expectTypeOf, it } from 'vitest'
 import { defineActivityType } from '@tanstack/ai'
@@ -21,14 +22,6 @@ import {
   chatOptions,
   subagentChatOptions,
 } from '../../../ai-client/tests/ui-fixtures'
-
-it('types partsComponents.toolCall for tools that chatOptions does not list', () => {
-  type NoTools = PartProps<{ tools: readonly [] }, 'toolCall'>
-  expectTypeOf<NoTools['part']['name']>().toEqualTypeOf<string>()
-
-  type WithTools = PartProps<typeof chatOptions, 'toolCall'>
-  expectTypeOf<WithTools['part']['name']>().toEqualTypeOf<string>()
-})
 
 it('types tool and interrupt component props from chatOptions', () => {
   type TextPartProps = PartProps<typeof chatOptions, 'text'>
@@ -80,7 +73,21 @@ it('types tool and interrupt component props from chatOptions', () => {
       },
       message: ({ Parts }) => <Parts />,
     },
-    partsComponents: { fallback: () => null },
+    partsComponents: {
+      fallback: () => null,
+      toolCall: ({ part }) => {
+        expectTypeOf(part.name).toEqualTypeOf<'getWeather' | 'purchaseItem'>()
+        if (part.name === 'getWeather') {
+          expectTypeOf(part.input).toEqualTypeOf<{ city: string } | undefined>()
+        }
+        return null
+      },
+      unknownTool: ({ part, result }) => {
+        expectTypeOf(part.name).toEqualTypeOf<string>()
+        expectTypeOf(result).toEqualTypeOf<ToolResultPart | undefined>()
+        return null
+      },
+    },
     toolsComponents: {
       getWeather: () => null,
       purchaseItem: () => null,

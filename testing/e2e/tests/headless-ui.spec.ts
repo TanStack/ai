@@ -13,7 +13,7 @@ test('renders typed tools and interrupts once', async ({ page }) => {
   await expect(page.getByTestId('purchase-output')).toContainText('approved')
 })
 
-test('renders a tool with no component with partsComponents.toolCall', async ({
+test('renders an unregistered tool with partsComponents.unknownTool', async ({
   page,
 }) => {
   await page.goto('/headless-ui')

@@ -166,19 +166,23 @@ describe('createChatUI', () => {
 
   it('warns once for a missing runtime key', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const UI = makeUI()
+    const UI = makeUI({
+      partsComponents: { toolCall: () => <b>declared tool</b> },
+    })
     const chat = host({ messages: [unknownToolMessage] })
-    renderToStaticMarkup(<UI.Chat chat={chat} />)
+    expect(renderToStaticMarkup(<UI.Chat chat={chat} />)).not.toContain(
+      'declared tool',
+    )
     renderToStaticMarkup(<UI.Chat chat={chat} />)
     expect(warn).toHaveBeenCalledTimes(1)
     warn.mockRestore()
   })
 
-  it('renders a tool call with no entry with partsComponents.toolCall', () => {
+  it('passes the matching result to partsComponents.unknownTool', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const UI = makeUI({
       partsComponents: {
-        toolCall: ({ part, result }) => (
+        unknownTool: ({ part, result }) => (
           <code>
             {`${part.name}: ${result ? String(result.content) : 'running'}`}
           </code>
@@ -213,27 +217,6 @@ describe('createChatUI', () => {
     )
     expect(markup).toContain('<code>notConfigured: running</code>')
     expect(markup).toContain('<code>lookupStock: three left</code>')
-    // The bound component from `children` gets the result too.
-    const bound = renderToStaticMarkup(
-      <UI.Provider chat={host({ messages: [finished] })}>
-        <UI.Messages>
-          {(messages) =>
-            messages.map((message) => (
-              <UI.Message key={message.id} message={message}>
-                {(parts) =>
-                  parts.map((part, index) => (
-                    <UI.Part key={index} part={part}>
-                      {(p) => (p.toolCall ? <p.toolCall /> : null)}
-                    </UI.Part>
-                  ))
-                }
-              </UI.Message>
-            ))
-          }
-        </UI.Messages>
-      </UI.Provider>,
-    )
-    expect(bound).toContain('<code>lookupStock: three left</code>')
     // A registered tool keeps its own component.
     expect(markup).toContain('<strong>Paris</strong>')
     expect(markup).not.toContain('<code>getWeather')
@@ -242,10 +225,12 @@ describe('createChatUI', () => {
   })
 
   it.each(['constructor', 'toString', '__proto__'])(
-    'renders an unregistered tool named %s with partsComponents.toolCall',
+    'renders an unregistered tool named %s with partsComponents.unknownTool',
     (name) => {
       const UI = makeUI({
-        partsComponents: { toolCall: ({ part }) => <code>{part.name}</code> },
+        partsComponents: {
+          unknownTool: ({ part }) => <code>{part.name}</code>,
+        },
       })
       const message: UIMessage = {
         id: 'message-inherited',
@@ -272,7 +257,7 @@ describe('createChatUI', () => {
       ...baseConfig,
       partsComponents: {
         ...baseConfig.partsComponents,
-        toolCall: () => <code>fallback</code>,
+        unknownTool: () => <code>fallback</code>,
       },
       toolsComponents: new Proxy(baseConfig.toolsComponents, {
         get: () => () => <em>proxy</em>,

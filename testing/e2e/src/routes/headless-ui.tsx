@@ -240,7 +240,7 @@ const UI = createChatUI(chatOptions, {
   },
   partsComponents: {
     text: ({ part }) => (part.type === 'text' ? <p>{part.content}</p> : null),
-    toolCall: ({ part, result }) => (
+    unknownTool: ({ part, result }) => (
       <div data-testid="unregistered-tool">
         {`${part.name}: ${result ? String(result.content) : 'running'}`}
       </div>
