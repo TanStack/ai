@@ -1843,6 +1843,60 @@ describe('GeminiTextInteractionsAdapter', () => {
       expect(parents()).toEqual(['int_start', 'int_a', 'int_a'])
     })
 
+    it('does so for structuredOutput without streaming', async () => {
+      mockCall('int_a', 'call_a')
+      mocks.interactionsCreateSpy.mockResolvedValueOnce({
+        id: 'int_b',
+        status: 'completed',
+        steps: [
+          {
+            type: 'model_output',
+            content: [{ type: 'text', text: '{"foo":"bar"}' }],
+          },
+        ],
+      })
+
+      // `chat()` uses structuredOutputStream here, so call the method directly.
+      const adapter = createAdapter()
+      const user = { role: 'user' as const, content: 'Weather?' }
+      const chatOptions = {
+        threadId: 'thread_provided_structured_unary',
+        modelOptions: { previous_interaction_id: 'int_start' },
+      }
+      await collectChunks(
+        chat({
+          ...chatOptions,
+          adapter,
+          messages: [user],
+          tools: [{ name: 'lookup', description: 'lookup' }],
+        }),
+      )
+      await adapter.structuredOutput({
+        chatOptions: {
+          ...chatOptions,
+          model: 'gemini-2.5-flash',
+          logger: testLogger,
+          messages: [
+            user,
+            {
+              role: 'assistant',
+              content: '',
+              toolCalls: [
+                {
+                  id: 'call_a',
+                  type: 'function',
+                  function: { name: 'lookup', arguments: '{}' },
+                },
+              ],
+            },
+            { role: 'tool', toolCallId: 'call_a', content: 'Sunny' },
+          ],
+        },
+        outputSchema: fooJsonSchema,
+      })
+      expect(parents()).toEqual(['int_start', 'int_a'])
+    })
+
     it('keeps the id of the caller when the request sends no tool result', async () => {
       mockCall('int_a', 'call_a')
       const adapter = createAdapter()
