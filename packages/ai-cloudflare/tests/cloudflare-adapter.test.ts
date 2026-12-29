@@ -710,6 +710,20 @@ describe('transcription adapter', () => {
     ).rejects.toThrow(/returned no transcript/)
   })
 
+  it('reads a data URL that has a codecs parameter', async () => {
+    const { binding, run } = fakeBinding(() => ({ text: 'Hello there.' }))
+    const adapter = createCloudflareTranscription(
+      '@cf/openai/whisper-large-v3-turbo',
+      { binding },
+    )
+    await adapter.transcribe({
+      model: '@cf/openai/whisper-large-v3-turbo',
+      audio: 'data:audio/webm;codecs=opus;base64,QUJD',
+      logger,
+    })
+    expect(run.mock.calls[0]![1]).toEqual({ audio: 'QUJD' })
+  })
+
   it('fails when the audio URL cannot be fetched', async () => {
     const fetchMock = vi.fn(async () => new Response('nope', { status: 404 }))
     const adapter = createCloudflareTranscription(
