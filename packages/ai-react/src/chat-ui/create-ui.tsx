@@ -393,6 +393,19 @@ function withWidgets(
   return out
 }
 
+/**
+ * The entry for `name`, without what a plain object inherits, such as
+ * `constructor`. `Object.hasOwn` alone is not enough: a `Proxy` map can
+ * answer for names that it does not own.
+ */
+function widgetFor(
+  map: Record<string, ComponentType<any> | undefined>,
+  name: string,
+) {
+  if (name in Object.prototype && !Object.hasOwn(map, name)) return undefined
+  return map[name]
+}
+
 function bindMap(
   map: Record<string, ComponentType<any> | undefined> | undefined,
   bind: (component: ComponentType<any>) => BoundWidget,
@@ -832,7 +845,7 @@ export function createChatUI<
     const widgets = useContext(WidgetsContext)
     if (selected.key === 'toolCall') {
       const name = selected.part.name
-      const Tool = widgets.tools[name] as
+      const Tool = widgetFor(widgets.tools, name) as
         | ComponentType<ToolProps<TOptions>>
         | undefined
       if (Tool) {

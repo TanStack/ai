@@ -241,6 +241,50 @@ describe('createChatUI', () => {
     warn.mockRestore()
   })
 
+  it.each(['constructor', 'toString', '__proto__'])(
+    'renders an unregistered tool named %s with partsComponents.toolCall',
+    (name) => {
+      const UI = makeUI({
+        partsComponents: { toolCall: ({ part }) => <code>{part.name}</code> },
+      })
+      const message: UIMessage = {
+        id: 'message-inherited',
+        role: 'assistant',
+        parts: [
+          {
+            type: 'tool-call',
+            id: 'call-inherited',
+            name,
+            arguments: '{}',
+            state: 'complete',
+          },
+        ],
+      }
+      const markup = renderToStaticMarkup(
+        <UI.Chat chat={host({ messages: [message] })} />,
+      )
+      expect(markup).toContain(`<code>${name}</code>`)
+    },
+  )
+
+  it('uses a toolsComponents Proxy that answers for every tool name', () => {
+    const UI = createChatUI(chatOptions, {
+      ...baseConfig,
+      partsComponents: {
+        ...baseConfig.partsComponents,
+        toolCall: () => <code>fallback</code>,
+      },
+      toolsComponents: new Proxy(baseConfig.toolsComponents, {
+        get: () => () => <em>proxy</em>,
+      }),
+    })
+    const markup = renderToStaticMarkup(
+      <UI.Chat chat={host({ messages: [unknownToolMessage] })} />,
+    )
+    expect(markup).toContain('<em>proxy</em>')
+    expect(markup).not.toContain('<code>fallback</code>')
+  })
+
   it('renders nested subagent text through Parts', () => {
     const handle = {
       id: 'sub-1',
