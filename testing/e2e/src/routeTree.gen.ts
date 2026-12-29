@@ -234,6 +234,7 @@ import { Route as ApiOpenaiResponsesUsageRouteImport } from './routes/api.openai
 import { Route as ApiOpenaiShellSkillsWireRouteImport } from './routes/api.openai-shell-skills-wire'
 import { Route as ApiOpenaiStrictToolNullWireRouteImport } from './routes/api.openai-strict-tool-null-wire'
 import { Route as ApiOpenaiUsageDetailsRouteImport } from './routes/api.openai-usage-details'
+import { Route as ApiOpenaiVideoExpiresAtRouteImport } from './routes/api.openai-video-expires-at'
 import { Route as ApiOpencodeEventsRouteImport } from './routes/api.opencode-events'
 import { Route as ApiOpenrouterAbortAfterGcRouteImport } from './routes/api.openrouter-abort-after-gc'
 import { Route as ApiOpenrouterChatRefusalWireRouteImport } from './routes/api.openrouter-chat-refusal-wire'
@@ -1505,6 +1506,11 @@ const ApiOpenaiUsageDetailsRoute = ApiOpenaiUsageDetailsRouteImport.update({
   path: '/api/openai-usage-details',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOpenaiVideoExpiresAtRoute = ApiOpenaiVideoExpiresAtRouteImport.update({
+  id: '/api/openai-video-expires-at',
+  path: '/api/openai-video-expires-at',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOpencodeEventsRoute = ApiOpencodeEventsRouteImport.update({
   id: '/api/opencode-events',
   path: '/api/opencode-events',
@@ -2171,6 +2177,7 @@ export interface FileRoutesByFullPath {
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
   '/api/openai-usage-details': typeof ApiOpenaiUsageDetailsRoute
+  '/api/openai-video-expires-at': typeof ApiOpenaiVideoExpiresAtRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
   '/api/openrouter-abort-after-gc': typeof ApiOpenrouterAbortAfterGcRoute
   '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
@@ -2479,6 +2486,7 @@ export interface FileRoutesByTo {
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
   '/api/openai-usage-details': typeof ApiOpenaiUsageDetailsRoute
+  '/api/openai-video-expires-at': typeof ApiOpenaiVideoExpiresAtRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
   '/api/openrouter-abort-after-gc': typeof ApiOpenrouterAbortAfterGcRoute
   '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
@@ -2788,6 +2796,7 @@ export interface FileRoutesById {
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
   '/api/openai-usage-details': typeof ApiOpenaiUsageDetailsRoute
+  '/api/openai-video-expires-at': typeof ApiOpenaiVideoExpiresAtRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
   '/api/openrouter-abort-after-gc': typeof ApiOpenrouterAbortAfterGcRoute
   '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
@@ -3098,6 +3107,7 @@ export interface FileRouteTypes {
     | '/api/openai-shell-skills-wire'
     | '/api/openai-strict-tool-null-wire'
     | '/api/openai-usage-details'
+    | '/api/openai-video-expires-at'
     | '/api/opencode-events'
     | '/api/openrouter-abort-after-gc'
     | '/api/openrouter-chat-refusal-wire'
@@ -3406,6 +3416,7 @@ export interface FileRouteTypes {
     | '/api/openai-shell-skills-wire'
     | '/api/openai-strict-tool-null-wire'
     | '/api/openai-usage-details'
+    | '/api/openai-video-expires-at'
     | '/api/opencode-events'
     | '/api/openrouter-abort-after-gc'
     | '/api/openrouter-chat-refusal-wire'
@@ -3714,6 +3725,7 @@ export interface FileRouteTypes {
     | '/api/openai-shell-skills-wire'
     | '/api/openai-strict-tool-null-wire'
     | '/api/openai-usage-details'
+    | '/api/openai-video-expires-at'
     | '/api/opencode-events'
     | '/api/openrouter-abort-after-gc'
     | '/api/openrouter-chat-refusal-wire'
@@ -4023,6 +4035,7 @@ export interface RootRouteChildren {
   ApiOpenaiShellSkillsWireRoute: typeof ApiOpenaiShellSkillsWireRoute
   ApiOpenaiStrictToolNullWireRoute: typeof ApiOpenaiStrictToolNullWireRoute
   ApiOpenaiUsageDetailsRoute: typeof ApiOpenaiUsageDetailsRoute
+  ApiOpenaiVideoExpiresAtRoute: typeof ApiOpenaiVideoExpiresAtRoute
   ApiOpencodeEventsRoute: typeof ApiOpencodeEventsRoute
   ApiOpenrouterAbortAfterGcRoute: typeof ApiOpenrouterAbortAfterGcRoute
   ApiOpenrouterChatRefusalWireRoute: typeof ApiOpenrouterChatRefusalWireRoute
@@ -5679,6 +5692,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOpenaiUsageDetailsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/openai-video-expires-at': {
+      id: '/api/openai-video-expires-at'
+      path: '/api/openai-video-expires-at'
+      fullPath: '/api/openai-video-expires-at'
+      preLoaderRoute: typeof ApiOpenaiVideoExpiresAtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/opencode-events': {
       id: '/api/opencode-events'
       path: '/api/opencode-events'
@@ -6544,6 +6564,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOpenaiShellSkillsWireRoute: ApiOpenaiShellSkillsWireRoute,
   ApiOpenaiStrictToolNullWireRoute: ApiOpenaiStrictToolNullWireRoute,
   ApiOpenaiUsageDetailsRoute: ApiOpenaiUsageDetailsRoute,
+  ApiOpenaiVideoExpiresAtRoute: ApiOpenaiVideoExpiresAtRoute,
   ApiOpencodeEventsRoute: ApiOpencodeEventsRoute,
   ApiOpenrouterAbortAfterGcRoute: ApiOpenrouterAbortAfterGcRoute,
   ApiOpenrouterChatRefusalWireRoute: ApiOpenrouterChatRefusalWireRoute,
