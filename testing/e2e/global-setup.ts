@@ -56,6 +56,8 @@ export default async function globalSetup() {
   // file as the transcript text, so a spec can check how an adapter names a
   // Blob or a data URL on the wire.
   mock.mount('/transcription-file-name', transcriptionFileNameMount())
+  // Groq transcription config.fetch, wrapFetch, and HTTP status error paths.
+  mock.mount('/groq-transcription-fetch', groqTranscriptionFetchMount())
   // aimock has no OpenAI GPT-Live route (POST /v1/live/sessions).
   mock.mount('/v1/live/sessions', openaiLiveMount())
 
@@ -2262,6 +2264,41 @@ function transcriptionFileNameMount(): Mountable {
   }
 }
 
+/** Answer Groq transcription requests with echoed headers or error statuses. */
+function groqTranscriptionFetchMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (req.method !== 'POST') return false
+      if (
+        pathname !== '/ok/audio/transcriptions' &&
+        pathname !== '/rate/audio/transcriptions' &&
+        pathname !== '/bad/audio/transcriptions'
+      ) {
+        return false
+      }
+      await drainBody(req)
+      if (pathname === '/ok/audio/transcriptions') {
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/json')
+        res.end(
+          JSON.stringify({
+            text: `${req.headers['x-config'] ?? ''}/${req.headers['x-wrap'] ?? ''}`,
+          }),
+        )
+      } else if (pathname === '/rate/audio/transcriptions') {
+        res.statusCode = 429
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify({ error: { message: 'slow down' } }))
+      } else {
+        res.statusCode = 502
+        res.setHeader('Content-Type', 'text/plain')
+        res.end('Bad gateway')
+      }
+      return true
+    },
+  }
+}
+
 /**
  * Mounts Claude-shaped responses for server-tool regression coverage. The
  * streaming response reproduces issue #604, while the request validator
@@ -3353,18 +3390,27 @@ function bedrockConverseErrorMount(): Mountable {
  * Answers `POST /cut/model/{modelId}/converse-stream` with text and a tool call
  * whose input is not finished, then ends the body with no `messageStop`, as
  * when a proxy drops the stream. `/complete/...` closes the call and sends
- * `messageStop` too.
+ * `messageStop` too. `/malformed/...` sends no content, only a `messageStop`
+ * with `malformed_tool_use`.
  */
 function bedrockConverseIncompleteStreamMount(): Mountable {
   return {
     async handleRequest(req, res, pathname) {
-      const scenario = /^\/(cut|complete)\/model\/[^/]+\/converse-stream$/.exec(
-        pathname,
-      )?.[1]
+      const scenario =
+        /^\/(cut|complete|malformed)\/model\/[^/]+\/converse-stream$/.exec(
+          pathname,
+        )?.[1]
       if (req.method !== 'POST' || !scenario) return false
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
       res.write(converseFrame('messageStart', { role: 'assistant' }))
+      if (scenario === 'malformed') {
+        res.write(
+          converseFrame('messageStop', { stopReason: 'malformed_tool_use' }),
+        )
+        res.end()
+        return true
+      }
       res.write(
         converseFrame('contentBlockDelta', {
           contentBlockIndex: 0,

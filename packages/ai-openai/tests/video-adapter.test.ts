@@ -290,4 +290,20 @@ describe('OpenAI Video Adapter', () => {
       signal,
     })
   })
+
+  it.each([1_767_000_000, 0, null, undefined])(
+    'maps the video URL expiry %s',
+    async (expires_at) => {
+      const url = 'https://cdn.example/video.mp4'
+      const adapter = createOpenaiVideo('sora-2', 'test-api-key', {
+        fetch: async () =>
+          Response.json({ id: 'j', status: 'completed', url, expires_at }),
+      })
+      const result = await adapter.getVideo('j')
+      expect(result.url).toBe(url)
+      if (expires_at == null) expect(result).not.toHaveProperty('expiresAt')
+      else
+        expect(result).toHaveProperty('expiresAt', new Date(expires_at * 1000))
+    },
+  )
 })

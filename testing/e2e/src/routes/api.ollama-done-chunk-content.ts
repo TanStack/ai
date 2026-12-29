@@ -11,7 +11,8 @@ import { createOllamaChat } from '@tanstack/ai-ollama'
  * local server.
  *
  * With `{ scenario: 'only-done' }` the done chunk carries the only text of the
- * reply; with `{ scenario: 'split' }` the reply starts on an earlier chunk.
+ * reply; with `{ scenario: 'split' }` the reply starts on an earlier chunk;
+ * with `{ scenario: 'thinking' }` the done chunk also carries the thinking.
  * Returns the joined text, the order of the chunk types and the finish reason.
  */
 export const Route = createFileRoute('/api/ollama-done-chunk-content')({
@@ -19,7 +20,7 @@ export const Route = createFileRoute('/api/ollama-done-chunk-content')({
     handlers: {
       POST: async ({ request }) => {
         const { scenario } = (await request.json().catch(() => ({}))) as {
-          scenario?: 'only-done' | 'split'
+          scenario?: 'only-done' | 'split' | 'thinking'
         }
         const before = scenario === 'split' ? 'Sure, ' : ''
         const onDone =
@@ -42,7 +43,11 @@ export const Route = createFileRoute('/api/ollama-done-chunk-content')({
           res.end(
             JSON.stringify({
               ...base,
-              message: { role: 'assistant', content: onDone },
+              message: {
+                role: 'assistant',
+                content: onDone,
+                ...(scenario === 'thinking' && { thinking: 'Braces it is.' }),
+              },
               done: true,
               done_reason: 'stop',
               prompt_eval_count: 9,

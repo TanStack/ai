@@ -1759,6 +1759,13 @@ export class AnthropicTextAdapter<
 
       if (role === 'tool' && message.toolCallId) {
         const toolContent = message.content
+        const toolBlocks = Array.isArray(toolContent)
+          ? toolContent
+              .filter((part) => !isBlankTextPart(part))
+              .map((part) => this.convertContentPartToAnthropic(part))
+          : typeof toolContent === 'string'
+            ? toolContent
+            : ''
         formattedMessages.push({
           role: 'user',
           content: [
@@ -1768,13 +1775,8 @@ export class AnthropicTextAdapter<
               ...(toolsetCalls?.has(message.toolCallId) && {
                 toolset_name: COMPUTER_TOOL_NAME,
               }),
-              content: Array.isArray(toolContent)
-                ? toolContent.map((part) =>
-                    this.convertContentPartToAnthropic(part),
-                  )
-                : typeof toolContent === 'string'
-                  ? toolContent
-                  : '',
+              content:
+                toolContent?.length && !toolBlocks.length ? '' : toolBlocks,
               ...(message.error !== undefined && { is_error: true }),
             },
           ],
