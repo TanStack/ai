@@ -2,4 +2,4 @@
 '@tanstack/ai-anthropic': patch
 ---
 
-Skip empty and whitespace-only text parts in multimodal `tool_result` content arrays, and fall back to an empty string when no non-blank parts remain. Tool results that pair an empty text part with media or contain only blank text no longer fail Anthropic's Messages API with a 400 error.
+Omit empty and whitespace-only text parts in non-empty multimodal `tool_result` content arrays, and send `""` when every part in the array is blank text. This matches the blank-text filtering already used for user and assistant messages so Anthropic requests do not carry blank nested `text` blocks.

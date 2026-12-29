@@ -37,30 +37,41 @@ vi.mock('../src/client', () => {
   }
 })
 
-function createDoneStream() {
-  return (async function* () {
-    yield {
-      type: 'content_block_start',
-      index: 0,
-      content_block: { type: 'text', text: '' },
-    }
-    yield {
-      type: 'content_block_delta',
-      index: 0,
-      delta: { type: 'text_delta', text: 'done' },
-    }
-    yield { type: 'content_block_stop', index: 0 }
-    yield {
-      type: 'message_delta',
-      delta: { stop_reason: 'end_turn' },
-      usage: { output_tokens: 1 },
-    }
-    yield { type: 'message_stop' }
-  })()
+const IMAGE_PART: ContentPart = {
+  type: 'image',
+  source: { type: 'data', value: 'AAAA', mimeType: 'image/png' },
 }
 
-async function runToolResultMessages(toolMessages: Array<ModelMessage>) {
-  mocks.betaMessagesCreate.mockResolvedValueOnce(createDoneStream())
+const EXPECTED_IMAGE_BLOCK = {
+  type: 'image',
+  source: { type: 'base64', data: 'AAAA', media_type: 'image/png' },
+}
+
+async function runToolTurn(
+  toolMessages: Array<ModelMessage>,
+  promptCache?: 'none',
+) {
+  mocks.betaMessagesCreate.mockResolvedValueOnce(
+    (async function* () {
+      yield {
+        type: 'content_block_start',
+        index: 0,
+        content_block: { type: 'text', text: '' },
+      }
+      yield {
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'text_delta', text: 'done' },
+      }
+      yield { type: 'content_block_stop', index: 0 }
+      yield {
+        type: 'message_delta',
+        delta: { stop_reason: 'end_turn' },
+        usage: { output_tokens: 1 },
+      }
+      yield { type: 'message_stop' }
+    })(),
+  )
 
   const adapter = new AnthropicTextAdapter(
     { apiKey: 'test-key' },
@@ -70,14 +81,14 @@ async function runToolResultMessages(toolMessages: Array<ModelMessage>) {
   for await (const _ of chat({
     threadId: 'thread-1',
     adapter,
-    promptCache: 'none',
+    ...(promptCache && { promptCache }),
     messages: [
       { role: 'user', content: 'look' },
       {
         role: 'assistant',
         content: '',
-        toolCalls: toolMessages.map((msg, i) => ({
-          id: msg.toolCallId ?? `tu_${i + 1}`,
+        toolCalls: toolMessages.map((msg) => ({
+          id: msg.toolCallId!,
           type: 'function' as const,
           function: { name: 'shot', arguments: '{}' },
         })),
@@ -88,7 +99,8 @@ async function runToolResultMessages(toolMessages: Array<ModelMessage>) {
     // consume stream
   }
 
-  const [payload] = mocks.betaMessagesCreate.mock.calls.at(-1)!
+  expect(mocks.betaMessagesCreate).toHaveBeenCalledTimes(1)
+  const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
   return payload.messages.find(
     (m: any) =>
       Array.isArray(m.content) && m.content[0]?.type === 'tool_result',
@@ -101,209 +113,71 @@ describe('anthropic multimodal tool result', () => {
   })
 
   it('maps a ContentPart[] tool result to tool_result blocks', async () => {
-    mocks.betaMessagesCreate.mockResolvedValueOnce(createDoneStream())
+    const toolMsg = await runToolTurn([
+      {
+        role: 'tool',
+        toolCallId: 'tu_1',
+        content: [{ type: 'text', content: 'screenshot' }, IMAGE_PART],
+      },
+    ])
 
-    const adapter = new AnthropicTextAdapter(
-      { apiKey: 'test-key' },
-      'claude-sonnet-4-5',
-    )
-
-    for await (const _ of chat({
-      threadId: 'thread-1',
-      adapter,
-      messages: [
-        { role: 'user', content: 'look' },
-        {
-          role: 'assistant',
-          content: '',
-          toolCalls: [
-            {
-              id: 'tu_1',
-              type: 'function',
-              function: { name: 'shot', arguments: '{}' },
-            },
-          ],
-        },
-        {
-          role: 'tool',
-          toolCallId: 'tu_1',
-          content: [
-            { type: 'text', content: 'screenshot' },
-            {
-              type: 'image',
-              source: { type: 'data', value: 'AAAA', mimeType: 'image/png' },
-            },
-          ],
-        },
-      ],
-    })) {
-      // consume stream
-    }
-
-    expect(mocks.betaMessagesCreate).toHaveBeenCalledTimes(1)
-    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
-
-    const toolMsg = payload.messages.find(
-      (m: any) =>
-        Array.isArray(m.content) && m.content[0]?.type === 'tool_result',
-    )
     expect(toolMsg).toBeDefined()
     const block = toolMsg.content[0]
     expect(Array.isArray(block.content)).toBe(true)
     expect(block.content[0]).toEqual({ type: 'text', text: 'screenshot' })
-    expect(block.content[1]).toEqual({
-      type: 'image',
-      source: { type: 'base64', data: 'AAAA', media_type: 'image/png' },
-    })
+    expect(block.content[1]).toEqual(EXPECTED_IMAGE_BLOCK)
   })
 
-  it('omits blank text parts next to media in tool_result content', async () => {
-    const image: ContentPart = {
-      type: 'image',
-      source: { type: 'data', value: 'AAAA', mimeType: 'image/png' },
-    }
-    const toolMsg = await runToolResultMessages([
-      {
-        role: 'tool',
-        toolCallId: 'tu_1',
-        content: [{ type: 'text', content: '' }, image],
-      },
-    ])
+  it('omits blank text parts in tool_result arrays and falls back to empty string', async () => {
+    const toolMsg = await runToolTurn(
+      [
+        {
+          role: 'tool',
+          toolCallId: 'tu_1',
+          content: [
+            { type: 'text', content: '' },
+            { type: 'text', content: 'caption' },
+            { type: 'text', content: '   \n\t' },
+            IMAGE_PART,
+            { type: 'text', content: ' ' },
+          ],
+        },
+        {
+          role: 'tool',
+          toolCallId: 'tu_2',
+          content: [{ type: 'text', content: '   \n\t' }],
+          error: 'failed',
+        },
+        {
+          role: 'tool',
+          toolCallId: 'tu_3',
+          content: [],
+        },
+        {
+          role: 'tool',
+          toolCallId: 'tu_4',
+          content: 'ok',
+        },
+      ],
+      'none',
+    )
 
     expect(toolMsg.content).toEqual([
       {
         type: 'tool_result',
         tool_use_id: 'tu_1',
-        content: [
-          {
-            type: 'image',
-            source: { type: 'base64', data: 'AAAA', media_type: 'image/png' },
-          },
-        ],
+        content: [{ type: 'text', text: 'caption' }, EXPECTED_IMAGE_BLOCK],
       },
-    ])
-  })
-
-  it('keeps non-empty text and image while omitting blank text parts', async () => {
-    const image: ContentPart = {
-      type: 'image',
-      source: { type: 'data', value: 'AAAA', mimeType: 'image/png' },
-    }
-    const toolMsg = await runToolResultMessages([
-      {
-        role: 'tool',
-        toolCallId: 'tu_1',
-        content: [
-          { type: 'text', content: 'caption' },
-          { type: 'text', content: '   \n\t' },
-          image,
-        ],
-      },
-    ])
-
-    expect(toolMsg.content).toEqual([
       {
         type: 'tool_result',
-        tool_use_id: 'tu_1',
-        content: [
-          { type: 'text', text: 'caption' },
-          {
-            type: 'image',
-            source: { type: 'base64', data: 'AAAA', media_type: 'image/png' },
-          },
-        ],
-      },
-    ])
-  })
-
-  it('falls back to empty string when tool_result array has only blank text or is empty', async () => {
-    const whitespaceMsg = await runToolResultMessages([
-      {
-        role: 'tool',
-        toolCallId: 'tu_1',
-        content: [{ type: 'text', content: '   \n\t' }],
-      },
-    ])
-    expect(whitespaceMsg.content).toEqual([
-      {
-        type: 'tool_result',
-        tool_use_id: 'tu_1',
-        content: '',
-      },
-    ])
-
-    const emptyArrayMsg = await runToolResultMessages([
-      {
-        role: 'tool',
-        toolCallId: 'tu_1',
-        content: [],
-      },
-    ])
-    expect(emptyArrayMsg.content).toEqual([
-      {
-        type: 'tool_result',
-        tool_use_id: 'tu_1',
-        content: '',
-      },
-    ])
-  })
-
-  it('preserves is_error, string tool results, and merged consecutive tool results', async () => {
-    const image: ContentPart = {
-      type: 'image',
-      source: { type: 'data', value: 'AAAA', mimeType: 'image/png' },
-    }
-    const toolMsg = await runToolResultMessages([
-      {
-        role: 'tool',
-        toolCallId: 'tu_1',
-        content: [
-          {
-            type: 'text',
-            content: '  ',
-            metadata: { cache_control: { type: 'ephemeral' } },
-          },
-        ],
-        error: 'failed',
-      },
-      {
-        role: 'tool',
-        toolCallId: 'tu_2',
-        content: [{ type: 'text', content: '' }, image],
-      },
-      {
-        role: 'tool',
-        toolCallId: 'tu_3',
-        content: '',
-      },
-      {
-        role: 'tool',
-        toolCallId: 'tu_4',
-        content: 'ok',
-      },
-    ])
-
-    expect(toolMsg.content).toEqual([
-      {
-        type: 'tool_result',
-        tool_use_id: 'tu_1',
+        tool_use_id: 'tu_2',
         content: '',
         is_error: true,
       },
       {
         type: 'tool_result',
-        tool_use_id: 'tu_2',
-        content: [
-          {
-            type: 'image',
-            source: { type: 'base64', data: 'AAAA', media_type: 'image/png' },
-          },
-        ],
-      },
-      {
-        type: 'tool_result',
         tool_use_id: 'tu_3',
-        content: '',
+        content: [],
       },
       {
         type: 'tool_result',
