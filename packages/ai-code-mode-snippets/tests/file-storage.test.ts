@@ -184,4 +184,168 @@ describe('createFileSnippetStorage', () => {
       expect(await storage.get('fetch_github-stats2')).not.toBeNull()
     })
   })
+
+  describe('handles concurrent writes safely', () => {
+    it('preserves all index entries across concurrent save() calls', async () => {
+      const names = Array.from({ length: 8 }, (_, i) => `snippet_${i}`)
+      await Promise.all(
+        names.map((name) =>
+          storage.save(makeSnippetInput({ id: `id-${name}`, name })),
+        ),
+      )
+
+      const index = await storage.loadIndex()
+      expect(index.map((entry) => entry.name).sort()).toEqual(names.sort())
+
+      const all = await storage.loadAll()
+      expect(all.map((s) => s.name).sort()).toEqual(names.sort())
+    })
+
+    it('preserves all execution counts across concurrent updateStats() calls', async () => {
+      await storage.save(makeSnippetInput({ name: 'alpha' }))
+
+      const outcomes = [true, true, false, true, false, true]
+      await Promise.all(outcomes.map((ok) => storage.updateStats('alpha', ok)))
+
+      const updated = await storage.get('alpha')
+      expect(updated).not.toBeNull()
+      expect(updated!.stats.executions).toBe(6)
+      expect(updated!.stats.successRate).toBeCloseTo(4 / 6)
+    })
+
+    it('serializes concurrent save(), delete(), and updateStats() calls', async () => {
+      await storage.save(
+        makeSnippetInput({ id: 'id-existing', name: 'existing' }),
+      )
+      await storage.save(makeSnippetInput({ id: 'id-doomed', name: 'doomed' }))
+
+      await Promise.all([
+        storage.delete('doomed'),
+        storage.updateStats('doomed', true),
+        storage.save(makeSnippetInput({ id: 'id-added-1', name: 'added_1' })),
+        storage.save(makeSnippetInput({ id: 'id-added-2', name: 'added_2' })),
+        storage.updateStats('existing', true),
+      ])
+
+      expect(await storage.get('doomed')).toBeNull()
+      const index = await storage.loadIndex()
+      expect(index.map((entry) => entry.name).sort()).toEqual([
+        'added_1',
+        'added_2',
+        'existing',
+      ])
+      const existing = await storage.get('existing')
+      expect(existing!.stats.executions).toBe(1)
+    })
+
+    it('recovers the write queue after a rejected write', async () => {
+      const results = await Promise.allSettled([
+        storage.save(makeSnippetInput({ name: '../escape' })),
+        storage.save(makeSnippetInput({ id: 'id-a', name: 'after_invalid' })),
+        storage.delete('../escape'),
+        storage.save(
+          makeSnippetInput({ id: 'id-b', name: 'after_invalid_delete' }),
+        ),
+      ])
+
+      expect(results[0]!.status).toBe('rejected')
+      if (results[0]!.status === 'rejected') {
+        expect(results[0]!.reason).toMatchObject({
+          message: expect.stringMatching(/Invalid snippet name/),
+        })
+      }
+      expect(results[1]!.status).toBe('fulfilled')
+      expect(results[2]!.status).toBe('rejected')
+      if (results[2]!.status === 'rejected') {
+        expect(results[2]!.reason).toMatchObject({
+          message: expect.stringMatching(/Invalid snippet name/),
+        })
+      }
+      expect(results[3]!.status).toBe('fulfilled')
+
+      const index = await storage.loadIndex()
+      expect(index.map((entry) => entry.name).sort()).toEqual([
+        'after_invalid',
+        'after_invalid_delete',
+      ])
+    })
+
+    it('recovers the write queue after an error inside updateStats()', async () => {
+      let calls = 0
+      const flakyStorage = createFileSnippetStorage({
+        directory: dir,
+        trustStrategy: {
+          getInitialTrustLevel: () => 'untrusted',
+          calculateTrustLevel: () => {
+            calls += 1
+            if (calls === 1) {
+              throw new Error('strategy failure')
+            }
+            return 'trusted'
+          },
+        },
+      })
+
+      await flakyStorage.save(makeSnippetInput({ name: 'flaky_target' }))
+
+      const results = await Promise.allSettled([
+        flakyStorage.updateStats('flaky_target', true),
+        flakyStorage.updateStats('flaky_target', true),
+      ])
+
+      expect(results[0]!.status).toBe('rejected')
+      expect(results[1]!.status).toBe('fulfilled')
+
+      const after = await flakyStorage.get('flaky_target')
+      expect(after!.stats.executions).toBe(1)
+      expect(after!.trustLevel).toBe('trusted')
+    })
+
+    it('does not expose truncated JSON to concurrent readers during writes', async () => {
+      await storage.save(makeSnippetInput({ id: 'id-shared', name: 'shared' }))
+      for (let i = 0; i < 4; i++) {
+        await storage.save(
+          makeSnippetInput({
+            id: `id-seed-${i}`,
+            name: `seed_${i}`,
+            description: 'x'.repeat(200),
+          }),
+        )
+      }
+
+      let writing = true
+      const writes = Promise.all(
+        Array.from({ length: 12 }, (_, i) =>
+          i % 2 === 0
+            ? storage.save(
+                makeSnippetInput({
+                  id: `id-w-${i}`,
+                  name: `writer_${i}`,
+                  description: 'y'.repeat(200),
+                }),
+              )
+            : storage.updateStats('shared', true),
+        ),
+      ).finally(() => {
+        writing = false
+      })
+
+      const reads = (async () => {
+        while (writing) {
+          const [index, shared] = await Promise.all([
+            storage.loadIndex(),
+            storage.get('shared'),
+          ])
+          expect(Array.isArray(index)).toBe(true)
+          expect(shared).not.toBeNull()
+          expect(shared!.code).toBe('return input;')
+        }
+      })()
+
+      await Promise.all([writes, reads])
+
+      const finalShared = await storage.get('shared')
+      expect(finalShared!.stats.executions).toBe(6)
+    })
+  })
 })

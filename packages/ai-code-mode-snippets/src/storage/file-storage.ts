@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { createDefaultTrustStrategy } from '../trust-strategies'
@@ -9,6 +9,22 @@ import type {
   SnippetStorage,
 } from '../types'
 import type { TrustStrategy } from '../trust-strategies'
+
+let tempFileCounter = 0
+
+async function writeFileAtomic(
+  filePath: string,
+  content: string,
+): Promise<void> {
+  const tempPath = `${filePath}.${process.pid}.${++tempFileCounter}.tmp`
+  try {
+    await writeFile(tempPath, content)
+    await rename(tempPath, filePath)
+  } catch (err) {
+    await rm(tempPath, { force: true }).catch(() => {})
+    throw err
+  }
+}
 
 export interface FileSnippetStorageOptions {
   /**
@@ -46,6 +62,18 @@ export function createFileSnippetStorage(
 
   const { directory, trustStrategy = createDefaultTrustStrategy() } = options
   const indexPath = join(directory, '_index.json')
+
+  // ponytail: per-instance promise queue serializes in-process writes; cross-process locking is out of scope
+  let writeQueue: Promise<void> = Promise.resolve()
+
+  function withWriteLock<T>(fn: () => Promise<T>): Promise<T> {
+    const run = writeQueue.then(fn)
+    writeQueue = run.then(
+      () => {},
+      () => {},
+    )
+    return run
+  }
 
   console.log('[FileSnippetStorage] Initialized with directory:', directory)
 
@@ -102,7 +130,7 @@ export function createFileSnippetStorage(
   }
 
   async function saveIndex(index: Array<SnippetIndexEntry>): Promise<void> {
-    await writeFile(indexPath, JSON.stringify(index, null, 2))
+    await writeFileAtomic(indexPath, JSON.stringify(index, null, 2))
   }
 
   async function get(name: string): Promise<Snippet | null> {
@@ -128,7 +156,7 @@ export function createFileSnippetStorage(
     return { ...meta, code }
   }
 
-  async function save(
+  async function saveUnlocked(
     snippet: Omit<Snippet, 'createdAt' | 'updatedAt'>,
   ): Promise<Snippet> {
     assertSafeSnippetName(snippet.name)
@@ -153,8 +181,8 @@ export function createFileSnippetStorage(
     // Write snippet files
     await mkdir(snippetDir, { recursive: true })
     await Promise.all([
-      writeFile(metaPath, JSON.stringify(meta, null, 2)),
-      writeFile(codePath, code),
+      writeFileAtomic(metaPath, JSON.stringify(meta, null, 2)),
+      writeFileAtomic(codePath, code),
     ])
 
     // Update index
@@ -255,7 +283,7 @@ export function createFileSnippetStorage(
       newStats,
     )
 
-    await save({
+    await saveUnlocked({
       ...snippet,
       stats: newStats,
       trustLevel: newTrustLevel,
@@ -266,10 +294,11 @@ export function createFileSnippetStorage(
     loadIndex,
     loadAll,
     get,
-    save,
-    delete: deleteSnippet,
+    save: (snippet) => withWriteLock(() => saveUnlocked(snippet)),
+    delete: (name) => withWriteLock(() => deleteSnippet(name)),
     search,
-    updateStats,
+    updateStats: (name, success) =>
+      withWriteLock(() => updateStats(name, success)),
     trustStrategy,
   }
 }
