@@ -24,8 +24,9 @@
  *   `scripts/sync-elevenlabs-models.ts`.
  * - **bedrock** — ids are AWS-region-qualified; see
  *   `scripts/fetch-bedrock-models.ts`.
- * - **ollama**, **llmgateway**, **vercel-gateway**, **lovable** — different
- *   catalogs (local, aggregator, or their own fetch scripts).
+ * - **ollama**, **llmgateway**, **vercel-gateway** — different catalogs
+ *   (local, aggregator, or their own fetch scripts).
+ * - **lovable** — the adapter uses hand-curated model lists.
  * - **claude-code**, **codex**, **opencode**, **grok-build** — harness aliases.
  * BytePlus video/image duration and size tables stay hand-curated.
  */
