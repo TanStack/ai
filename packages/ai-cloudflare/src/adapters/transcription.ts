@@ -59,7 +59,7 @@ async function toBytes(
         contentType: response.headers.get('content-type') ?? 'audio/mpeg',
       }
     }
-    const match = /^data:([^;]+);base64,(.*)$/.exec(audio)
+    const match = /^data:([^;,]+)(?:;[^,]*)?;base64,(.*)$/.exec(audio)
     const base64 = match?.[2] ?? audio
     const binary = atob(base64)
     const bytes = new Uint8Array(binary.length)
