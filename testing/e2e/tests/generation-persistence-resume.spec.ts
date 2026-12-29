@@ -1,4 +1,10 @@
+import { createServer } from 'node:http'
 import { expect, test } from '@playwright/test'
+import {
+  GenerationClient,
+  VideoGenerationClient,
+  fetchServerSentEvents,
+} from '@tanstack/ai-client'
 
 /**
  * Durable generation survives a MID-RUN reload (Fix A + Fix B).
@@ -69,4 +75,82 @@ test.describe('generation persistence (durable mid-run reload)', () => {
     )
     expect(localKeys.some((k) => k.includes('generation-resume'))).toBe(false)
   })
+
+  for (const kind of ['GenerationClient', 'VideoGenerationClient'] as const) {
+    test(`${kind} does not open a joinRun request when mount hydration settles after dispose`, async () => {
+      let releaseHydration!: () => void
+      const hydrationGate = new Promise<void>((resolve) => {
+        releaseHydration = resolve
+      })
+      let hydrationRequested!: () => void
+      const hydrationArrived = new Promise<void>((resolve) => {
+        hydrationRequested = resolve
+      })
+      const joinRequests: Array<string> = []
+
+      const server = createServer((request, response) => {
+        const url = new URL(request.url ?? '/', 'http://127.0.0.1')
+        if (url.searchParams.has('offset')) {
+          joinRequests.push(request.url ?? '')
+          response.writeHead(200, { 'Content-Type': 'text/event-stream' })
+          response.end()
+          return
+        }
+        hydrationRequested()
+        void hydrationGate.then(() => {
+          const threadId = url.searchParams.get('threadId') ?? 'thread-dispose'
+          response.writeHead(200, { 'Content-Type': 'application/json' })
+          response.end(
+            JSON.stringify({
+              resumeSnapshot: {
+                schemaVersion: 1,
+                resumeState: { threadId, runId: 'run-late-join' },
+                status: 'running',
+              },
+              activeRun: { runId: 'run-late-join' },
+            }),
+          )
+        })
+      })
+
+      await new Promise<void>((resolve) =>
+        server.listen(0, '127.0.0.1', resolve),
+      )
+      const address = server.address()
+      if (!address || typeof address === 'string') {
+        throw new Error('Missing HTTP test server port')
+      }
+      const connection = fetchServerSentEvents(
+        `http://127.0.0.1:${address.port}/api/generation`,
+      )
+      const client =
+        kind === 'GenerationClient'
+          ? new GenerationClient({
+              threadId: 'thread-dispose-e2e',
+              connection,
+              persistence: true,
+            })
+          : new VideoGenerationClient({
+              threadId: 'thread-dispose-e2e',
+              connection,
+              persistence: true,
+            })
+
+      try {
+        client.mountDevtools()
+        await hydrationArrived
+        client.dispose()
+        releaseHydration()
+        await new Promise((resolve) => setTimeout(resolve, 100))
+
+        expect(joinRequests).toEqual([])
+        expect(client.getStatus()).toBe('idle')
+        expect(client.getIsLoading()).toBe(false)
+      } finally {
+        client.dispose()
+        server.closeAllConnections()
+        await new Promise<void>((resolve) => server.close(() => resolve()))
+      }
+    })
+  }
 })
