@@ -1081,7 +1081,6 @@ export class GeminiTextAdapter<
     const threadId = options.threadId
     const messageId = generateId(this.name)
     let reasoningMessageId: string | null = null
-    let hasClosedReasoning = false
     let hasEmittedRunStarted = false
     let hasEmittedTextMessageStart = false
     let groundingMetadata: GroundingMetadata | undefined
@@ -1102,17 +1101,18 @@ export class GeminiTextAdapter<
     const adapterName = this.name
 
     const closeReasoning = function* (): Generator<AdapterYieldChunk> {
-      if (!reasoningMessageId || hasClosedReasoning) return
-      hasClosedReasoning = true
+      if (!reasoningMessageId) return
+      const id = reasoningMessageId
+      reasoningMessageId = null
       yield {
         type: EventType.REASONING_MESSAGE_END,
-        messageId: reasoningMessageId,
+        messageId: id,
         model,
         timestamp: Date.now(),
       }
       yield {
         type: EventType.REASONING_END,
-        messageId: reasoningMessageId,
+        messageId: id,
         model,
         timestamp: Date.now(),
       }
@@ -1121,6 +1121,7 @@ export class GeminiTextAdapter<
     const closeOpenMessages = function* (): Generator<AdapterYieldChunk> {
       yield* closeReasoning()
       if (hasEmittedTextMessageStart) {
+        hasEmittedTextMessageStart = false
         yield {
           type: EventType.TEXT_MESSAGE_END,
           messageId,

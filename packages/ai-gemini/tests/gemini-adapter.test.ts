@@ -2955,4 +2955,99 @@ describe('Gemini mid-stream whitespace preservation', () => {
     )
     expect(chunks.map((c) => c.type)).toContain(EventType.TOOL_CALL_START)
   })
+
+  it('reopens a fresh reasoning block when a thought follows a whitespace separator', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        { candidates: [{ content: { parts: [{ text: 'A' }] } }] },
+        {
+          candidates: [
+            { content: { parts: [{ text: 'plan', thought: true }] } },
+          ],
+        },
+        { candidates: [{ content: { parts: [{ text: ' ' }] } }] },
+        {
+          candidates: [
+            { content: { parts: [{ text: 'later', thought: true }] } },
+          ],
+        },
+        {
+          candidates: [
+            { content: { parts: [{ text: 'B' }] }, finishReason: 'STOP' },
+          ],
+        },
+      ]),
+    )
+
+    const chunks = await collectChunks(
+      createTextAdapter().chatStream(chatOptions),
+    )
+
+    expect(chunks.map((c) => c.type)).toEqual([
+      EventType.RUN_STARTED,
+      EventType.TEXT_MESSAGE_START,
+      EventType.TEXT_MESSAGE_CONTENT,
+      EventType.REASONING_START,
+      EventType.REASONING_MESSAGE_START,
+      EventType.REASONING_MESSAGE_CONTENT,
+      EventType.REASONING_MESSAGE_END,
+      EventType.REASONING_END,
+      EventType.TEXT_MESSAGE_CONTENT,
+      EventType.REASONING_START,
+      EventType.REASONING_MESSAGE_START,
+      EventType.REASONING_MESSAGE_CONTENT,
+      EventType.REASONING_MESSAGE_END,
+      EventType.REASONING_END,
+      EventType.TEXT_MESSAGE_CONTENT,
+      EventType.TEXT_MESSAGE_END,
+      EventType.RUN_FINISHED,
+    ])
+
+    const reasoningBlocks = chunks.filter(
+      (c) =>
+        c.type === EventType.REASONING_START ||
+        c.type === EventType.REASONING_MESSAGE_START ||
+        c.type === EventType.REASONING_MESSAGE_CONTENT ||
+        c.type === EventType.REASONING_MESSAGE_END ||
+        c.type === EventType.REASONING_END,
+    )
+    const firstBlock = reasoningBlocks.slice(0, 5)
+    const secondBlock = reasoningBlocks.slice(5, 10)
+    const firstId = firstBlock[0]!.messageId
+    const secondId = secondBlock[0]!.messageId
+
+    expect(firstId).toBeTruthy()
+    expect(secondId).toBeTruthy()
+    expect(secondId).not.toBe(firstId)
+    expect(firstBlock.every((c) => c.messageId === firstId)).toBe(true)
+    expect(secondBlock.every((c) => c.messageId === secondId)).toBe(true)
+
+    const contentChunks = chunks.filter(
+      (c) => c.type === EventType.TEXT_MESSAGE_CONTENT,
+    )
+    expect(contentChunks.map((c) => c.delta)).toEqual(['A', ' ', 'B'])
+    expect(contentChunks.at(-1)?.content).toBe('A B')
+  })
+
+  it('does not emit whitespace-only text after STOP closes the text message', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        { candidates: [{ content: { parts: [{ text: 'A' }] } }] },
+        { candidates: [{ content: { parts: [] }, finishReason: 'STOP' }] },
+        { candidates: [{ content: { parts: [{ text: ' ' }] } }] },
+      ]),
+    )
+
+    const chunks = await collectChunks(
+      createTextAdapter().chatStream(chatOptions),
+    )
+
+    expect(chunks.map((c) => c.type)).toEqual([
+      EventType.RUN_STARTED,
+      EventType.TEXT_MESSAGE_START,
+      EventType.TEXT_MESSAGE_CONTENT,
+      EventType.TEXT_MESSAGE_END,
+      EventType.RUN_FINISHED,
+    ])
+  })
 })
