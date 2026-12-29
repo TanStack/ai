@@ -277,7 +277,12 @@ export function createMcpAppCallHandler(opts: McpAppCallHandlerOptions) {
       ...(toolName ? { toolName } : {}),
       ...(requestOptions ? { requestOptions } : {}),
       ...(signal && { signal }),
+    }).catch(async (err: unknown) => {
+      await reportError(opts.onError, err, { phase: 'call', req })
+      return undefined
     })
+    // A fixed text: the message of a setup error can hold the URL and headers.
+    if (!client) return { ok: false, error: 'Failed to connect to MCP server' }
 
     try {
       // The widget sends the server-native (UNPREFIXED) tool name

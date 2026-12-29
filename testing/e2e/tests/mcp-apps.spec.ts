@@ -257,4 +257,29 @@ test.describe('mcp-apps — data + interactive planes', () => {
     expect(json.ok, `expected ok:false, got: ${body}`).toBe(false)
     expect(json.error).toBe('Tool needs approval: show_widget')
   })
+
+  test('SERVER DOWN: a widget call returns ok:false when the connect fails', async ({
+    request,
+    testId,
+  }) => {
+    const res = await request.post('/api/mcp-apps-call', {
+      headers: { 'Content-Type': 'application/json' },
+      data: {
+        threadId: `mcp-apps-thread-${testId}`,
+        serverId: 'widgets',
+        toolName: 'show_widget',
+        args: { title: 'from-test' },
+        serverDown: true,
+      },
+    })
+
+    const body = await res.text()
+    expect(res.ok(), `mcp-apps-call failed (${res.status()}): ${body}`).toBe(
+      true,
+    )
+
+    const json = parseCallResponse(body)
+    expect(json.ok, `expected ok:false, got: ${body}`).toBe(false)
+    expect(json.error).toBe('Failed to connect to MCP server')
+  })
 })
