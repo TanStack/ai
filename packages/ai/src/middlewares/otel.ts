@@ -141,6 +141,7 @@ interface RequestState {
   rootSpan: Span
   currentIterationSpan: Span | null
   toolSpans: Map<string, { span: Span; toolName: string }>
+  wrappedExecutions: WeakSet<NonNullable<Tool['execute']>>
   iterationCount: number
   assistantTextBuffer: string
   assistantTextBufferTruncated: boolean
@@ -638,6 +639,71 @@ export function otelMiddleware(
     return entry
   }
 
+  // A harness can call execute() through the sandbox bridge while the model
+  // streams. The bridge has no provider call id and never enters the engine's
+  // tool hooks. Bind the span where the tool runs, even on a separate MCP request.
+  const traceAdapterTool = (
+    ctx: ChatMiddlewareContext,
+    state: RequestState,
+    tool: Tool,
+  ): Tool => {
+    const execute = tool.execute
+    if (!execute || state.wrappedExecutions.has(execute)) return tool
+    const wrapped: NonNullable<Tool['execute']> = function (
+      this: Tool,
+      args,
+      context,
+    ) {
+      // Engine calls have their own span and may carry transformed arguments.
+      const bind = middleware[BIND_EXECUTION_SCOPE]?.tool
+      if (context?.toolCallId !== undefined || !bind)
+        return execute.call(this, args, context)
+
+      const toolCallId = ctx.createId('bridge')
+      const toolCall: ToolCall = {
+        id: toolCallId,
+        type: 'function',
+        function: {
+          name: tool.name,
+          arguments: captureContent ? normalizeModelToolArgs(args) : '',
+        },
+      }
+      const call = { tool, toolCall, toolCallId, toolName: tool.name, args }
+      const start = Date.now()
+      const success = (result: unknown) => {
+        void middleware.onAfterToolCall?.(ctx, {
+          ...call,
+          ok: true,
+          result,
+          duration: Date.now() - start,
+        })
+        return result
+      }
+      const failure = (error: unknown): never => {
+        void middleware.onAfterToolCall?.(ctx, {
+          ...call,
+          ok: false,
+          error,
+          duration: Date.now() - start,
+        })
+        throw error
+      }
+      try {
+        const result = bind(ctx, call, () => execute.call(this, args, context))
+        return result &&
+          typeof result === 'object' &&
+          'then' in result &&
+          typeof result.then === 'function'
+          ? Promise.resolve(result).then(success, failure)
+          : success(result)
+      } catch (error) {
+        return failure(error)
+      }
+    }
+    state.wrappedExecutions.add(wrapped)
+    return { ...tool, execute: wrapped }
+  }
+
   const middleware: WithExecutionScope<GenerationMiddleware & ChatMiddleware> =
     {
       name: 'otel',
@@ -688,6 +754,7 @@ export function otelMiddleware(
             rootSpan,
             currentIterationSpan: null,
             toolSpans: new Map(),
+            wrappedExecutions: new WeakSet(),
             iterationCount: 0,
             assistantTextBuffer: '',
             assistantTextBufferTruncated: false,
@@ -710,7 +777,7 @@ export function otelMiddleware(
         // already opened spans via `beforeModel` is not double-counted.
         if (ctx.phase !== 'beforeModel' && ctx.phase !== 'structuredOutput')
           return
-        safeCall('otel.onConfig', () => {
+        return safeCall('otel.onConfig', () => {
           const state = stateByCtx.get(ctx)
           if (!state) return
 
@@ -896,8 +963,15 @@ export function otelMiddleware(
           }
 
           state.iterationCount += 1
+          if (ctx.phase === 'beforeModel' && config.tools.length) {
+            const tools = config.tools.map((tool) =>
+              traceAdapterTool(ctx, state, tool),
+            )
+            if (tools.some((tool, i) => tool !== config.tools[i]))
+              return { tools }
+          }
+          return undefined
         })
-        return undefined
       },
 
       onChunk(ctx, chunk) {

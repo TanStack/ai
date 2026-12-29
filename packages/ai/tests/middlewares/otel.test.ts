@@ -9,6 +9,7 @@ import {
 } from '@opentelemetry/api'
 import type { Context, ContextManager } from '@opentelemetry/api'
 import { chat } from '../../src'
+import { fakeText } from '../../src/testing'
 import { defineAgent } from '../../src/activities/chat/agents/define-agent'
 import {
   createSubagentSink,
@@ -1911,6 +1912,110 @@ describe('otelMiddleware — semconv & active span propagation', () => {
     delete process.env['OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT']
   })
 
+  it('traces parallel adapter tool executions once, including failures', async () => {
+    const { tracer, spans } = createFakeTracer()
+    const adapter = fakeText()
+    const error = new Error('unavailable')
+    const lookup = serverTool('lookup', async (input) => {
+      await Promise.resolve()
+      tracer.startSpan('db.query', {}, otelContext.active()).end()
+      if (input && typeof input === 'object' && 'fail' in input) throw error
+      return 'secret result'
+    })
+    const original = lookup.execute
+    const results: Array<PromiseSettledResult<unknown>> = []
+    adapter.setResponses([
+      async ({ request }) => {
+        const tool = request.tools![0]!
+        results.push(
+          ...(await Promise.allSettled([
+            tool.execute!({ key: 'secret' }),
+            tool.execute!({ fail: true }),
+          ])),
+        )
+        return { text: 'done' }
+      },
+    ])
+    await chat({
+      adapter,
+      threadId: 'bridged',
+      messages: [{ role: 'user', content: 'Look up both' }],
+      tools: [lookup],
+      middleware: [
+        otelMiddleware({
+          tracer,
+          captureContent: true,
+          redact: (text) => text.replaceAll('secret', '***'),
+        }),
+      ],
+      stream: false,
+    })
+    expect(lookup.execute).toBe(original)
+    expect(results).toEqual([
+      { status: 'fulfilled', value: 'secret result' },
+      { status: 'rejected', reason: error },
+    ])
+    const calls = spans.filter((s) => s.name === 'execute_tool lookup')
+    expect(calls).toHaveLength(2)
+    const ids = calls.map((s) => s.attributes['gen_ai.tool.call.id'])
+    expect(new Set(ids).size).toBe(2)
+    for (const call of calls) {
+      expect(call.parent).toBe(spans[1])
+      expect(call.ended).toBe(true)
+      expect(
+        spans.filter((s) => s.name === 'db.query' && s.parent === call),
+      ).toHaveLength(1)
+    }
+    expect(calls[0]!.attributes).toMatchObject({
+      'gen_ai.tool.call.arguments': '{"key":"***"}',
+      'gen_ai.tool.call.result': '*** result',
+      'tanstack.ai.tool.outcome': 'success',
+    })
+    expect(calls[1]!.status.code).toBe(SpanStatusCode.ERROR)
+    expect(calls[1]!.attributes['tanstack.ai.tool.outcome']).toBe('error')
+    expect(calls[1]!.exceptions[0]!.exception).toBe(error)
+  })
+
+  it('closes an in-flight bridge span once even if the tool finishes after abort', async () => {
+    const { tracer, spans } = createFakeTracer()
+    const ends: Array<string> = []
+    const middleware = otelMiddleware({
+      tracer,
+      onSpanEnd: (info) => {
+        if (info.kind === 'tool') ends.push(info.toolCallId)
+      },
+    })
+    const ctx = makeCtx({ phase: 'beforeModel' })
+    let finish!: (result: string) => void
+    const pending = new Promise<string>((resolve) => {
+      finish = resolve
+    })
+    const config = {
+      messages: [],
+      systemPrompts: [],
+      tools: [serverTool('wait', () => pending)],
+    }
+    await middleware.onStart?.(ctx)
+    const first = await middleware.onConfig?.(ctx, config)
+    const tools = first?.tools ?? config.tools
+    const second = await middleware.onConfig?.(ctx, {
+      ...config,
+      tools: tools.map((t) => ({ ...t })),
+    })
+    const execution = (second?.tools ?? tools)[0]!.execute!({})
+    await middleware.onAbort?.(ctx, { reason: 'cancelled', duration: 1 })
+    expect(ends).toHaveLength(1)
+    finish('late')
+    expect(await execution).toBe('late')
+    expect(ends).toHaveLength(1)
+    const calls = spans.filter((s) => s.name === 'execute_tool wait')
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.ended).toBe(true)
+    expect(calls[0]!.attributes['tanstack.ai.completion.reason']).toBe(
+      'cancelled',
+    )
+  })
+
   it('emits gen_ai.provider.name, gen_ai.conversation.id, and execute_tool semconv attributes', async () => {
     const { tracer, spans } = createFakeTracer()
     const { meter, records } = createFakeMeter()
@@ -2035,6 +2140,9 @@ describe('otelMiddleware — semconv & active span propagation', () => {
       stream: false,
     })
 
+    expect(
+      spans.filter((s) => s.name === 'execute_tool db_lookup'),
+    ).toHaveLength(2)
     const toolSpanA = spans.find(
       (s) => s.attributes['gen_ai.tool.call.id'] === 'tc-a',
     )
