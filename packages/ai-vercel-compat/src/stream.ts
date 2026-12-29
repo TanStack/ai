@@ -50,6 +50,7 @@ const FROM_AI_SDK_FINISH: Record<
   // tools, so the reason is left out.
   'tool-calls': null,
   error: null,
+  interrupted: null,
   other: null,
 }
 
