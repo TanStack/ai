@@ -14,7 +14,7 @@ This skill is the quick guide. When you need fuller API documentation, examples,
 Examples:
 
 - `remix/router` -> `node_modules/remix/src/fetch-router/README.md`
-- `remix/component/button` -> `node_modules/remix/src/component/button/README.md`
+- `remix/component` -> `node_modules/remix/src/component/README.md`
 
 ## What Remix Is
 
@@ -255,8 +255,8 @@ Use this map to find the right package quickly. Each entry says what the package
 - `remix/component-hmr/node` — Node import hook for Remix UI component HMR. Use with `--import remix/component-hmr/node` in development servers that run through `remix/node-hmr`
 - `remix/component-hmr/assets` — `remix/assets` loader for Remix UI component HMR. Use `componentHmr()` in `createAssetServer({ scripts: { loaders } })` during development
 - `remix/component/dev/refresh` — development refresh support used by HMR tooling, not normal application code
-- `remix/component/animation` — animation APIs: `animateEntrance`, `animateExit`, `animateLayout`, `spring`, `tween`, and `easings`
-- `remix/component/<primitive>` — UI primitives, mixins, and component helpers. Current subpaths include `remix/component/accordion`, `remix/component/anchor`, `remix/component/button`, `remix/component/checkbox`, `remix/component/combobox`, `remix/component/input`, `remix/component/listbox`, `remix/component/menu`, `remix/component/popover`, and `remix/component/select`
+- `@remix-run/ui/animation` — animation APIs: `animateEntrance`, `animateExit`, `animateLayout`, `spring`, `tween`, and `easings`
+- `@remix-run/ui/<primitive>` — UI primitives, mixins, and component helpers. Current subpaths include `@remix-run/ui/accordion`, `@remix-run/ui/anchor`, `@remix-run/ui/button`, `@remix-run/ui/checkbox`, `@remix-run/ui/combobox`, `@remix-run/ui/input`, `@remix-run/ui/listbox`, `@remix-run/ui/menu`, `@remix-run/ui/popover`, and `@remix-run/ui/select`
 - `remix/component/test` — component test rendering helpers such as `render`
 - `remix/component/jsx-runtime` and `remix/component/jsx-dev-runtime` — JSX transform targets. Configured in `tsconfig.json`, rarely imported directly
 - `remix/html-template` — escaped HTML template literals. Use when generating HTML outside the component system (RSS feeds, email bodies, error pages)

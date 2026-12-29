@@ -13,7 +13,7 @@ For the built-in mixins most code should use, see `mixins-styling-events.md`.
 
 Use `createMixin` from `remix/component` to author reusable host-element behavior.
 
-Most app code should use built-in core mixins (`on`, `css`, `ref`, `link`, `attrs`) and animation mixins from `remix/component/animation`. Create custom mixins when combining multiple low-level events into one semantic event, or when the pattern is reused across components.
+Most app code should use built-in core mixins (`on`, `css`, `ref`, `link`, `attrs`) and animation mixins from `@remix-run/ui/animation`. Create custom mixins when combining multiple low-level events into one semantic event, or when the pattern is reused across components.
 
 ## Core Semantics
 
