@@ -254,7 +254,7 @@
           "label": "Streaming",
           "to": "chat/streaming",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-04"
+          "updatedAt": "2026-12-29"
         },
         {
           "label": "Stream Events",
@@ -2321,7 +2321,7 @@
           "label": "@tanstack/ai",
           "to": "api/ai",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-24"
+          "updatedAt": "2026-12-29"
         },
         {
           "label": "@tanstack/ai-client",

@@ -142,6 +142,60 @@ After `stop()`:
 - Pending client-tool work for that turn does not continue.
 - A later `addToolResult()` for that turn has no effect.
 
+## Smooth the text
+
+Some models send text in large or uneven pieces. Wrap the stream with `smoothStream` to send it word by word:
+
+```typescript
+import {
+  chat,
+  chatParamsFromRequest,
+  smoothStream,
+  toServerSentEventsResponse,
+} from "@tanstack/ai";
+import { openaiText } from "@tanstack/ai-openai";
+
+export async function POST(request: Request) {
+  const { messages, threadId, runId } = await chatParamsFromRequest(request);
+
+  const stream = chat({
+    adapter: openaiText("gpt-6.1-sol"),
+    messages,
+    threadId,
+    runId,
+  });
+
+  return toServerSentEventsResponse(smoothStream(stream, { delayMs: 20 }));
+}
+```
+
+The client code does not change. The text now appears at an even pace.
+
+- `delayMs`: the pause after each piece, in milliseconds. The default is `10`.
+- `chunking`: `"word"` (the default), `"line"`, or an `Intl.Segmenter`.
+
+Japanese, Chinese and Thai do not put spaces between words. With `"word"`, such text arrives only at a line break or at the end. Pass an `Intl.Segmenter` for these languages:
+
+```typescript
+import { smoothStream, type StreamChunk } from "@tanstack/ai";
+
+export function smoothJapanese(stream: AsyncIterable<StreamChunk>) {
+  return smoothStream(stream, {
+    chunking: new Intl.Segmenter("ja", { granularity: "word" }),
+  });
+}
+```
+
+Before a tool call or another event, `smoothStream` sends the text that it holds. Reasoning and tool arguments keep their own pace.
+
+Know these limits:
+
+- **The run waits for the text.** With the default pause, at most 100 words per second arrive. If the model is faster, use a smaller `delayMs`.
+- **An `Intl.Segmenter` also cuts spaces and punctuation.** Each one is a piece with its own pause.
+- **A response with `durability` groups the chunks.** Set `durability.batchWaitMs` to `0` to keep the even pace. See [Batch the log writes](../resumable-streams/advanced#batch-the-log-writes).
+- **Do not wrap a stream with `outputSchema`.** Its text is JSON.
+- **Do not wrap a sandbox run that another process can take over.** A [takeover](../sandbox/takeover) compares the log with the original text pieces and then fails.
+
 ## Where to go next
 
 - **The user sends while a reply streams.** By default, the message waits in `queue`. See [Message Queue](./queueing).

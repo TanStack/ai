@@ -278,6 +278,7 @@ import { Route as ApiSandboxLocalProcessExecRouteImport } from './routes/api.san
 import { Route as ApiSandboxToolHistoryRouteImport } from './routes/api.sandbox-tool-history'
 import { Route as ApiSandboxedChatToolRouteImport } from './routes/api.sandboxed-chat-tool'
 import { Route as ApiServerToolStoreWireRouteImport } from './routes/api.server-tool-store-wire'
+import { Route as ApiSmoothStreamRouteImport } from './routes/api.smooth-stream'
 import { Route as ApiStrayToolCallRowWireRouteImport } from './routes/api.stray-tool-call-row-wire'
 import { Route as ApiStructuredOutputLengthWireRouteImport } from './routes/api.structured-output-length-wire'
 import { Route as ApiSubagentsTestRouteImport } from './routes/api.subagents-test'
@@ -1750,6 +1751,11 @@ const ApiServerToolStoreWireRoute = ApiServerToolStoreWireRouteImport.update({
   path: '/api/server-tool-store-wire',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSmoothStreamRoute = ApiSmoothStreamRouteImport.update({
+  id: '/api/smooth-stream',
+  path: '/api/smooth-stream',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStrayToolCallRowWireRoute = ApiStrayToolCallRowWireRouteImport.update({
   id: '/api/stray-tool-call-row-wire',
   path: '/api/stray-tool-call-row-wire',
@@ -2221,6 +2227,7 @@ export interface FileRoutesByFullPath {
   '/api/sandbox-tool-history': typeof ApiSandboxToolHistoryRoute
   '/api/sandboxed-chat-tool': typeof ApiSandboxedChatToolRoute
   '/api/server-tool-store-wire': typeof ApiServerToolStoreWireRoute
+  '/api/smooth-stream': typeof ApiSmoothStreamRoute
   '/api/stray-tool-call-row-wire': typeof ApiStrayToolCallRowWireRoute
   '/api/structured-output-length-wire': typeof ApiStructuredOutputLengthWireRoute
   '/api/subagents-test': typeof ApiSubagentsTestRoute
@@ -2530,6 +2537,7 @@ export interface FileRoutesByTo {
   '/api/sandbox-tool-history': typeof ApiSandboxToolHistoryRoute
   '/api/sandboxed-chat-tool': typeof ApiSandboxedChatToolRoute
   '/api/server-tool-store-wire': typeof ApiServerToolStoreWireRoute
+  '/api/smooth-stream': typeof ApiSmoothStreamRoute
   '/api/stray-tool-call-row-wire': typeof ApiStrayToolCallRowWireRoute
   '/api/structured-output-length-wire': typeof ApiStructuredOutputLengthWireRoute
   '/api/subagents-test': typeof ApiSubagentsTestRoute
@@ -2840,6 +2848,7 @@ export interface FileRoutesById {
   '/api/sandbox-tool-history': typeof ApiSandboxToolHistoryRoute
   '/api/sandboxed-chat-tool': typeof ApiSandboxedChatToolRoute
   '/api/server-tool-store-wire': typeof ApiServerToolStoreWireRoute
+  '/api/smooth-stream': typeof ApiSmoothStreamRoute
   '/api/stray-tool-call-row-wire': typeof ApiStrayToolCallRowWireRoute
   '/api/structured-output-length-wire': typeof ApiStructuredOutputLengthWireRoute
   '/api/subagents-test': typeof ApiSubagentsTestRoute
@@ -3151,6 +3160,7 @@ export interface FileRouteTypes {
     | '/api/sandbox-tool-history'
     | '/api/sandboxed-chat-tool'
     | '/api/server-tool-store-wire'
+    | '/api/smooth-stream'
     | '/api/stray-tool-call-row-wire'
     | '/api/structured-output-length-wire'
     | '/api/subagents-test'
@@ -3460,6 +3470,7 @@ export interface FileRouteTypes {
     | '/api/sandbox-tool-history'
     | '/api/sandboxed-chat-tool'
     | '/api/server-tool-store-wire'
+    | '/api/smooth-stream'
     | '/api/stray-tool-call-row-wire'
     | '/api/structured-output-length-wire'
     | '/api/subagents-test'
@@ -3769,6 +3780,7 @@ export interface FileRouteTypes {
     | '/api/sandbox-tool-history'
     | '/api/sandboxed-chat-tool'
     | '/api/server-tool-store-wire'
+    | '/api/smooth-stream'
     | '/api/stray-tool-call-row-wire'
     | '/api/structured-output-length-wire'
     | '/api/subagents-test'
@@ -4079,6 +4091,7 @@ export interface RootRouteChildren {
   ApiSandboxToolHistoryRoute: typeof ApiSandboxToolHistoryRoute
   ApiSandboxedChatToolRoute: typeof ApiSandboxedChatToolRoute
   ApiServerToolStoreWireRoute: typeof ApiServerToolStoreWireRoute
+  ApiSmoothStreamRoute: typeof ApiSmoothStreamRoute
   ApiStrayToolCallRowWireRoute: typeof ApiStrayToolCallRowWireRoute
   ApiStructuredOutputLengthWireRoute: typeof ApiStructuredOutputLengthWireRoute
   ApiSubagentsTestRoute: typeof ApiSubagentsTestRoute
@@ -6000,6 +6013,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiServerToolStoreWireRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/smooth-stream': {
+      id: '/api/smooth-stream'
+      path: '/api/smooth-stream'
+      fullPath: '/api/smooth-stream'
+      preLoaderRoute: typeof ApiSmoothStreamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/stray-tool-call-row-wire': {
       id: '/api/stray-tool-call-row-wire'
       path: '/api/stray-tool-call-row-wire'
@@ -6614,6 +6634,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSandboxToolHistoryRoute: ApiSandboxToolHistoryRoute,
   ApiSandboxedChatToolRoute: ApiSandboxedChatToolRoute,
   ApiServerToolStoreWireRoute: ApiServerToolStoreWireRoute,
+  ApiSmoothStreamRoute: ApiSmoothStreamRoute,
   ApiStrayToolCallRowWireRoute: ApiStrayToolCallRowWireRoute,
   ApiStructuredOutputLengthWireRoute: ApiStructuredOutputLengthWireRoute,
   ApiSubagentsTestRoute: ApiSubagentsTestRoute,

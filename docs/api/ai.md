@@ -614,6 +614,7 @@ The package exports more building blocks. Each group has a guide.
 | Interrupts | `defineInterrupt` | [Generic Interrupts](../interrupts/generic) |
 | Activities | `defineActivityType({ activityType, contentSchema })`, and the built-in `sandboxStatusActivity` and `sandboxApprovalActivity` | [Activities](../chat/activities) |
 | Subagents | `defineAgent`, `subagentRoute`, `runAgentStream` | [Subagents](../chat/subagents), [Subagents: Advanced](../chat/subagents-advanced) |
+| Text pace | `smoothStream` | [Smooth the text](../chat/streaming#smooth-the-text) |
 | Durable streams | `memoryStream`, `replayRunStream` | [Resumable Streams](../resumable-streams/overview) |
 | Run cancel | `requestRunCancel`, `wasCancelRequested` | [Takeover](../sandbox/takeover) |
 | Custom adapters | `extendAdapter`, `createModel` | [Extend an Adapter](../advanced/extend-adapter) |
