@@ -292,6 +292,69 @@ describe('OllamaTextAdapter.chatStream (content streaming)', () => {
       types.indexOf(EventType.RUN_FINISHED),
     )
   })
+
+  const streamTypes = async (messages: Array<Record<string, unknown>>) => {
+    chatMock.mockResolvedValueOnce(
+      asyncIterable(
+        messages.map((message, index) => ({
+          model: 'qwen3',
+          message: { role: 'assistant', content: '', ...message },
+          done: index === messages.length - 1,
+          done_reason: 'stop',
+        })),
+      ),
+    )
+    const chunks = await collectStream(
+      new OllamaTextAdapter(new Ollama(), 'qwen3').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'qwen3',
+        messages: [{ role: 'user', content: 'hi' }],
+        tools: [searchTool],
+      }),
+    )
+    return chunks.map((c) => c.type)
+  }
+
+  it('sends the thinking before the text of the same chunk', async () => {
+    expect(
+      await streamTypes([
+        { thinking: 'let me ' },
+        { thinking: 'think', content: 'Hello' },
+        {},
+      ]),
+    ).toEqual([
+      EventType.RUN_STARTED,
+      EventType.REASONING_START,
+      EventType.REASONING_MESSAGE_START,
+      EventType.REASONING_MESSAGE_CONTENT,
+      EventType.REASONING_MESSAGE_CONTENT,
+      EventType.REASONING_MESSAGE_END,
+      EventType.REASONING_END,
+      EventType.TEXT_MESSAGE_START,
+      EventType.TEXT_MESSAGE_CONTENT,
+      EventType.TEXT_MESSAGE_END,
+      EventType.RUN_FINISHED,
+    ])
+  })
+
+  it('sends the thinking before the tool call of the same chunk', async () => {
+    const types = await streamTypes([
+      {
+        thinking: 'I should search',
+        tool_calls: [
+          { function: { name: searchTool.name, arguments: { query: 'x' } } },
+        ],
+      },
+      {},
+    ])
+    expect(types.indexOf(EventType.REASONING_MESSAGE_CONTENT)).toBeGreaterThan(
+      -1,
+    )
+    expect(types.indexOf(EventType.REASONING_MESSAGE_CONTENT)).toBeLessThan(
+      types.indexOf(EventType.TOOL_CALL_START),
+    )
+  })
 })
 
 describe('OllamaTextAdapter.chatStream (truncated responses)', () => {
