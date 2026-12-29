@@ -87,6 +87,8 @@ export async function POST(request: Request) {
 }
 ```
 
+If the model refuses to answer, the run ends with a `RUN_ERROR` that has `code: 'refusal'`. Its `message` is the refusal text from the model, also when the refusal is streamed.
+
 ## 4. Render the chat
 
 The client is the same for every provider. Point `useChat` at your route:
