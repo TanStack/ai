@@ -262,6 +262,15 @@ describe('fal3dModel create3dModelJob', () => {
     })
   })
 
+  it.each(['fal-ai/trellis/multi', 'meshy/v7.1/multi-image-to-3d'] as const)(
+    'sends one image as an array to %s',
+    async (model) => {
+      expect(await submittedInput(model, [image(IMAGE_URL)])).toEqual({
+        image_urls: [IMAGE_URL],
+      })
+    },
+  )
+
   it('sends two images as image_urls to TRELLIS multi', async () => {
     const input = await submittedInput('fal-ai/trellis/multi', [
       image(IMAGE_URL),
