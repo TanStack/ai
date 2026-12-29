@@ -1012,7 +1012,7 @@ export class OpenRouterResponsesTextAdapter<
       | {
           outputIndex: number | undefined
           contentIndex: number | undefined
-          openedEmpty: boolean
+          finalized: boolean
         }
       | undefined
     let streamedRefusal = ''
@@ -1149,16 +1149,49 @@ export class OpenRouterResponsesTextAdapter<
         }
 
         if (
-          !pendingRunError &&
-          (chunk.type === 'response.refusal.delta' ||
-            chunk.type === 'response.refusal.done')
+          chunk.type === 'response.refusal.delta' ||
+          chunk.type === 'response.refusal.done' ||
+          (chunk.type === 'response.content_part.done' &&
+            chunk.part?.type === 'refusal')
         ) {
-          refusalPart = {
-            outputIndex: chunk.outputIndex,
-            contentIndex: chunk.contentIndex,
-            openedEmpty: chunk.type === 'response.refusal.delta',
+          let active =
+            refusalPart &&
+            chunk.outputIndex === refusalPart.outputIndex &&
+            chunk.contentIndex === refusalPart.contentIndex
+              ? refusalPart
+              : undefined
+          if (!pendingRunError) {
+            active = {
+              outputIndex: chunk.outputIndex,
+              contentIndex: chunk.contentIndex,
+              finalized: false,
+            }
+            refusalPart = active
           }
-          pendingRunError = handleContentPart({ type: 'refusal', refusal: '' })
+          if (active) {
+            if (chunk.type === 'response.refusal.done') {
+              if (chunk.refusal) {
+                streamedRefusal = chunk.refusal
+                active.finalized = true
+              }
+            } else if (chunk.type === 'response.content_part.done') {
+              if (
+                !active.finalized &&
+                chunk.part?.type === 'refusal' &&
+                chunk.part.refusal
+              ) {
+                streamedRefusal = chunk.part.refusal
+                active.finalized = true
+              }
+            } else if (!active.finalized && typeof chunk.delta === 'string') {
+              streamedRefusal += chunk.delta
+            }
+            pendingRunError = handleContentPart({
+              type: 'refusal',
+              refusal: streamedRefusal,
+            })
+          }
+          continue
         }
 
         if (pendingRunError) {
@@ -1171,27 +1204,6 @@ export class OpenRouterResponsesTextAdapter<
             yield { ...pendingRunError, ...(usage && { usage }) }
             runFinishedEmitted = true
             return
-          }
-          if (
-            refusalPart &&
-            (chunk.type === 'response.refusal.delta' ||
-              chunk.type === 'response.refusal.done') &&
-            chunk.outputIndex === refusalPart.outputIndex &&
-            chunk.contentIndex === refusalPart.contentIndex
-          ) {
-            if (chunk.type === 'response.refusal.done') {
-              // The text of the done event is final. It replaces the deltas.
-              streamedRefusal = chunk.refusal || streamedRefusal
-            } else if (
-              refusalPart.openedEmpty &&
-              typeof chunk.delta === 'string'
-            ) {
-              streamedRefusal += chunk.delta
-            }
-            pendingRunError = handleContentPart({
-              type: 'refusal',
-              refusal: streamedRefusal,
-            })
           }
           continue
         }
@@ -1475,7 +1487,7 @@ export class OpenRouterResponsesTextAdapter<
               refusalPart = {
                 outputIndex: chunk.outputIndex,
                 contentIndex: chunk.contentIndex,
-                openedEmpty: !contentPart.refusal,
+                finalized: Boolean(contentPart.refusal),
               }
             }
             continue

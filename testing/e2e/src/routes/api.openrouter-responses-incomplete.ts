@@ -5,7 +5,106 @@ import { HTTPClient } from '@openrouter/sdk'
 
 const DUMMY_KEY = 'sk-e2e-test-dummy-key'
 
-type TextSource = 'deltas' | 'terminal-only'
+type TextSource = 'deltas' | 'terminal-only' | 'refusal'
+
+const REFUSAL_TEXT = "I'm sorry, I can't help with that."
+
+function makeRefusalStream(): ReadableStream<Uint8Array> {
+  const ids = { item_id: 'msg_1', output_index: 0, content_index: 0 }
+  const events = [
+    {
+      type: 'response.created',
+      sequence_number: 0,
+      response: {
+        id: 'resp_refusal',
+        object: 'response',
+        created_at: 1,
+        model: 'openai/gpt-5.2',
+        status: 'in_progress',
+        output: [],
+      },
+    },
+    {
+      type: 'response.output_item.added',
+      sequence_number: 1,
+      output_index: 0,
+      item: {
+        id: 'msg_1',
+        type: 'message',
+        role: 'assistant',
+        status: 'in_progress',
+        content: [],
+      },
+    },
+    {
+      type: 'response.content_part.added',
+      sequence_number: 2,
+      ...ids,
+      part: { type: 'refusal', refusal: '' },
+    },
+    {
+      type: 'response.refusal.delta',
+      sequence_number: 3,
+      ...ids,
+      delta: "I'm sorry, ",
+    },
+    {
+      type: 'response.refusal.delta',
+      sequence_number: 4,
+      ...ids,
+      delta: "I can't help with that.",
+    },
+    {
+      type: 'response.refusal.done',
+      sequence_number: 5,
+      ...ids,
+      refusal: REFUSAL_TEXT,
+    },
+    {
+      type: 'response.content_part.done',
+      sequence_number: 6,
+      ...ids,
+      part: { type: 'refusal', refusal: REFUSAL_TEXT },
+    },
+    {
+      type: 'response.completed',
+      sequence_number: 7,
+      response: {
+        id: 'resp_refusal',
+        object: 'response',
+        created_at: 1,
+        model: 'openai/gpt-5.2',
+        status: 'completed',
+        output: [
+          {
+            id: 'msg_1',
+            type: 'message',
+            role: 'assistant',
+            status: 'completed',
+            content: [{ type: 'refusal', refusal: REFUSAL_TEXT }],
+          },
+        ],
+        usage: {
+          input_tokens: 12,
+          input_tokens_details: { cached_tokens: 0 },
+          output_tokens: 9,
+          output_tokens_details: { reasoning_tokens: 0 },
+          total_tokens: 21,
+        },
+      },
+    },
+  ]
+  const encoder = new TextEncoder()
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const event of events) {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
+      }
+      controller.enqueue(encoder.encode('data: [DONE]\n\n'))
+      controller.close()
+    },
+  })
+}
 
 /**
  * An OpenRouter Responses stream that hits `max_output_tokens` and ends with
@@ -80,37 +179,35 @@ export const Route = createFileRoute('/api/openrouter-responses-incomplete')({
     handlers: {
       POST: async ({ request }) => {
         const body: unknown = await request.json().catch(() => ({}))
+        const rawSource =
+          typeof body === 'object' && body !== null && 'source' in body
+            ? body.source
+            : undefined
         const source: TextSource =
-          typeof body === 'object' &&
-          body !== null &&
-          'source' in body &&
-          body.source === 'terminal-only'
-            ? 'terminal-only'
+          rawSource === 'terminal-only' || rawSource === 'refusal'
+            ? rawSource
             : 'deltas'
 
-        const serverURL =
-          typeof body === 'object' &&
-          body !== null &&
-          'serverURL' in body &&
-          typeof body.serverURL === 'string'
-            ? body.serverURL
-            : undefined
-
-        const adapter = serverURL
-          ? createOpenRouterResponsesText('openai/gpt-5.2', DUMMY_KEY, {
-              serverURL,
-            })
-          : createOpenRouterResponsesText('openai/gpt-5.2', DUMMY_KEY, {
-              serverURL: 'http://openrouter.test/api/v1',
-              httpClient: new HTTPClient({
-                fetcher: () =>
-                  Promise.resolve(
-                    new Response(makeIncompleteStream(source), {
+        const adapter = createOpenRouterResponsesText(
+          'openai/gpt-5.2',
+          DUMMY_KEY,
+          {
+            serverURL: 'http://openrouter.test/api/v1',
+            httpClient: new HTTPClient({
+              fetcher: () =>
+                Promise.resolve(
+                  new Response(
+                    source === 'refusal'
+                      ? makeRefusalStream()
+                      : makeIncompleteStream(source),
+                    {
                       headers: { 'Content-Type': 'text/event-stream' },
-                    }),
+                    },
                   ),
-              }),
-            })
+                ),
+            }),
+          },
+        )
 
         const hooks: Array<string> = []
         const text: Array<string> = []
