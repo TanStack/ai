@@ -88,19 +88,29 @@ export const Route = createFileRoute('/api/openrouter-responses-incomplete')({
             ? 'terminal-only'
             : 'deltas'
 
-        const httpClient = new HTTPClient({
-          fetcher: () =>
-            Promise.resolve(
-              new Response(makeIncompleteStream(source), {
-                headers: { 'Content-Type': 'text/event-stream' },
+        const serverURL =
+          typeof body === 'object' &&
+          body !== null &&
+          'serverURL' in body &&
+          typeof body.serverURL === 'string'
+            ? body.serverURL
+            : undefined
+
+        const adapter = serverURL
+          ? createOpenRouterResponsesText('openai/gpt-5.2', DUMMY_KEY, {
+              serverURL,
+            })
+          : createOpenRouterResponsesText('openai/gpt-5.2', DUMMY_KEY, {
+              serverURL: 'http://openrouter.test/api/v1',
+              httpClient: new HTTPClient({
+                fetcher: () =>
+                  Promise.resolve(
+                    new Response(makeIncompleteStream(source), {
+                      headers: { 'Content-Type': 'text/event-stream' },
+                    }),
+                  ),
               }),
-            ),
-        })
-        const adapter = createOpenRouterResponsesText(
-          'openai/gpt-5.2',
-          DUMMY_KEY,
-          { serverURL: 'http://openrouter.test/api/v1', httpClient },
-        )
+            })
 
         const hooks: Array<string> = []
         const text: Array<string> = []
@@ -124,7 +134,14 @@ export const Route = createFileRoute('/api/openrouter-responses-incomplete')({
           })) {
             if (chunk.type === 'TEXT_MESSAGE_CONTENT') text.push(chunk.delta)
             if (chunk.type === 'RUN_FINISHED' || chunk.type === 'RUN_ERROR') {
-              terminal = { type: chunk.type, usage: chunk.usage }
+              terminal = {
+                type: chunk.type,
+                usage: chunk.usage,
+                ...(chunk.type === 'RUN_ERROR' && {
+                  code: chunk.code,
+                  message: chunk.message,
+                }),
+              }
             }
           }
         } catch (error) {

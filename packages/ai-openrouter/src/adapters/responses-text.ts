@@ -458,6 +458,7 @@ export class OpenRouterResponsesTextAdapter<
     let usage: TokenUsage<OpenRouterProviderUsageDetails> | undefined
     // A refusal is reported once the terminal event brings the usage.
     let refusal: string | undefined
+    const refusalParts = new Map<string, string>()
     let responseCompleted = false
     const refusalError = (text: string): AdapterYieldChunk => {
       const message = `Model refused: ${text}`
@@ -578,9 +579,24 @@ export class OpenRouterResponsesTextAdapter<
           continue
         }
 
-        if (chunk.type === 'response.refusal.delta') {
-          const delta = typeof chunk.delta === 'string' ? chunk.delta : ''
-          refusal = (refusal ?? '') + delta
+        if (
+          chunk.type === 'response.refusal.delta' ||
+          chunk.type === 'response.refusal.done'
+        ) {
+          // Some providers send a new item_id with every event, so the
+          // indexes identify the part.
+          const part = `${chunk.outputIndex}:${chunk.contentIndex}`
+          const streamed = refusalParts.get(part) ?? ''
+          // The text of the done event is final. It replaces the deltas.
+          refusalParts.set(
+            part,
+            chunk.type === 'response.refusal.done'
+              ? chunk.refusal || streamed
+              : typeof chunk.delta === 'string'
+                ? streamed + chunk.delta
+                : streamed,
+          )
+          refusal = [...refusalParts.values()].join('')
           continue
         }
 
@@ -989,6 +1005,17 @@ export class OpenRouterResponsesTextAdapter<
     // A refusal (or unknown content part) RUN_ERROR waits for the terminal
     // event, so it can carry the usage that only that event reports.
     let pendingRunError: AdapterYieldChunk | undefined
+    // The refusal part that set pendingRunError. A streamed refusal opens
+    // empty, and its words arrive in later events of the same part. Some
+    // providers send a new item_id with every event, so the indexes match it.
+    let refusalPart:
+      | {
+          outputIndex: number | undefined
+          contentIndex: number | undefined
+          openedEmpty: boolean
+        }
+      | undefined
+    let streamedRefusal = ''
 
     const adapterName = this.name
     const emitModel = () => model || options.model
@@ -1121,6 +1148,19 @@ export class OpenRouterResponsesTextAdapter<
           }
         }
 
+        if (
+          !pendingRunError &&
+          (chunk.type === 'response.refusal.delta' ||
+            chunk.type === 'response.refusal.done')
+        ) {
+          refusalPart = {
+            outputIndex: chunk.outputIndex,
+            contentIndex: chunk.contentIndex,
+            openedEmpty: chunk.type === 'response.refusal.delta',
+          }
+          pendingRunError = handleContentPart({ type: 'refusal', refusal: '' })
+        }
+
         if (pendingRunError) {
           if (
             chunk.type === 'response.completed' ||
@@ -1131,6 +1171,27 @@ export class OpenRouterResponsesTextAdapter<
             yield { ...pendingRunError, ...(usage && { usage }) }
             runFinishedEmitted = true
             return
+          }
+          if (
+            refusalPart &&
+            (chunk.type === 'response.refusal.delta' ||
+              chunk.type === 'response.refusal.done') &&
+            chunk.outputIndex === refusalPart.outputIndex &&
+            chunk.contentIndex === refusalPart.contentIndex
+          ) {
+            if (chunk.type === 'response.refusal.done') {
+              // The text of the done event is final. It replaces the deltas.
+              streamedRefusal = chunk.refusal || streamedRefusal
+            } else if (
+              refusalPart.openedEmpty &&
+              typeof chunk.delta === 'string'
+            ) {
+              streamedRefusal += chunk.delta
+            }
+            pendingRunError = handleContentPart({
+              type: 'refusal',
+              refusal: streamedRefusal,
+            })
           }
           continue
         }
@@ -1409,6 +1470,14 @@ export class OpenRouterResponsesTextAdapter<
           // pendingRunError).
           if (partChunk.type === 'RUN_ERROR') {
             pendingRunError = partChunk
+            if (contentPart.type === 'refusal') {
+              streamedRefusal = contentPart.refusal || ''
+              refusalPart = {
+                outputIndex: chunk.outputIndex,
+                contentIndex: chunk.contentIndex,
+                openedEmpty: !contentPart.refusal,
+              }
+            }
             continue
           }
           yield partChunk
@@ -2462,6 +2531,7 @@ interface NormalizedStreamEvent {
   contentIndex?: number
   delta?: string | Array<string>
   text?: string
+  refusal?: string
   arguments?: string
   message?: string
   code?: unknown
