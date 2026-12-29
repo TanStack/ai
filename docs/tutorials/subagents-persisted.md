@@ -311,7 +311,7 @@ export function Researcher({
 How `toolsComponents` works on this card:
 
 - The keys come from the `tools` of the researcher. A tool name that the researcher does not have is a type error.
-- The chat UI renders a tool call only through a `toolsComponents` entry with the same name. A tool with no entry renders nothing.
+- The chat UI renders a tool call through the `toolsComponents` entry with the same name. A tool with no entry uses `partsComponents.toolCall`. If you register neither, the call renders nothing.
 - The entry is on the researcher card, so only that card uses it. Its text and reasoning still use the root widgets.
 - `result` is the matching tool result, so the result shows inside the same row.
 

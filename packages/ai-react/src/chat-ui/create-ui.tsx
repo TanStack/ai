@@ -92,7 +92,7 @@ export type QueueProps<TOptions> = {
 
 export type PartProps<TOptions, TKey extends ChatUIPartKey = ChatUIPartKey> = {
   part: ChatUIPartOf<TOptions, TKey>
-}
+} & (TKey extends 'toolCall' ? { result?: ToolResultPart } : unknown)
 
 /**
  * Widgets for one subagent card. Each entry replaces the enclosing entry of
@@ -492,10 +492,14 @@ export function createChatUI<
     return interrupt as ChatUIInterruptOf<TOptions, TName>
   }
 
-  function bindPart(Component: ComponentType<PartProps<TOptions>>) {
+  function bindPart(
+    Component: ComponentType<PartProps<TOptions> & { result?: ToolResultPart }>,
+  ) {
     return function BoundPart() {
       const selected = usePartContext()
-      return <Component part={selected.part as PartProps<TOptions>['part']} />
+      const part = selected.part as PartProps<TOptions>['part']
+      if (selected.key !== 'toolCall') return <Component part={part} />
+      return <Component part={part} result={selected.result} />
     }
   }
 
@@ -830,15 +834,27 @@ export function createChatUI<
       const Tool = widgets.tools[name] as
         | ComponentType<ToolProps<TOptions>>
         | undefined
-      if (!Tool) {
+      if (Tool) {
+        return (
+          <Tool
+            part={selected.part as ToolProps<TOptions>['part']}
+            result={selected.result}
+            interrupt={selected.interrupt as ToolProps<TOptions>['interrupt']}
+          />
+        )
+      }
+      // A tool with no entry renders with `partsComponents.toolCall`.
+      const ToolCall = widgets.parts.toolCall as
+        | ComponentType<PartProps<TOptions, 'toolCall'>>
+        | undefined
+      if (!ToolCall) {
         warn(`tool:${name}`, `[tanstack-ai-ui] Missing tools.${name} component`)
         return null
       }
       return (
-        <Tool
-          part={selected.part as ToolProps<TOptions>['part']}
+        <ToolCall
+          part={selected.part as PartProps<TOptions, 'toolCall'>['part']}
           result={selected.result}
-          interrupt={selected.interrupt as ToolProps<TOptions>['interrupt']}
         />
       )
     }

@@ -13,6 +13,18 @@ test('renders typed tools and interrupts once', async ({ page }) => {
   await expect(page.getByTestId('purchase-output')).toContainText('approved')
 })
 
+test('renders a tool with no component with partsComponents.toolCall', async ({
+  page,
+}) => {
+  await page.goto('/headless-ui')
+  await sendMessage(page, 'Purchase one keyboard')
+
+  await expect(page.getByTestId('purchase-tool')).toHaveCount(1)
+  await expect(page.getByTestId('unregistered-tool')).toHaveText(
+    'lookupStock: {"stock":3}',
+  )
+})
+
 test('keeps the Parts subtree mounted while a message streams', async ({
   page,
 }) => {

@@ -174,6 +174,73 @@ describe('createChatUI', () => {
     warn.mockRestore()
   })
 
+  it('renders a tool call with no entry with partsComponents.toolCall', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const UI = makeUI({
+      partsComponents: {
+        toolCall: ({ part, result }) => (
+          <code>
+            {`${part.name}: ${result ? String(result.content) : 'running'}`}
+          </code>
+        ),
+      },
+    })
+    const finished: UIMessage = {
+      id: 'message-finished',
+      role: 'assistant',
+      parts: [
+        {
+          type: 'tool-call',
+          id: 'call-finished',
+          name: 'lookupStock',
+          arguments: '{}',
+          state: 'complete',
+        },
+        {
+          type: 'tool-result',
+          toolCallId: 'call-finished',
+          content: 'three left',
+          state: 'complete',
+        },
+      ],
+    }
+    const markup = renderToStaticMarkup(
+      <UI.Chat
+        chat={host({
+          messages: [messageWithToolResults, unknownToolMessage, finished],
+        })}
+      />,
+    )
+    expect(markup).toContain('<code>notConfigured: running</code>')
+    expect(markup).toContain('<code>lookupStock: three left</code>')
+    // The bound component from `children` gets the result too.
+    const bound = renderToStaticMarkup(
+      <UI.Provider chat={host({ messages: [finished] })}>
+        <UI.Messages>
+          {(messages) =>
+            messages.map((message) => (
+              <UI.Message key={message.id} message={message}>
+                {(parts) =>
+                  parts.map((part, index) => (
+                    <UI.Part key={index} part={part}>
+                      {(p) => (p.toolCall ? <p.toolCall /> : null)}
+                    </UI.Part>
+                  ))
+                }
+              </UI.Message>
+            ))
+          }
+        </UI.Messages>
+      </UI.Provider>,
+    )
+    expect(bound).toContain('<code>lookupStock: three left</code>')
+    // A registered tool keeps its own component.
+    expect(markup).toContain('<strong>Paris</strong>')
+    expect(markup).not.toContain('<code>getWeather')
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
   it('renders nested subagent text through Parts', () => {
     const handle = {
       id: 'sub-1',

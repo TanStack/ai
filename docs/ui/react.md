@@ -142,6 +142,18 @@ toolsComponents: {
 
 The factory needs one entry for every tool in `chatOptions`. Full example: [Make a tool look right](./recipes/format-a-tool).
 
+If the server adds tools that `chatOptions` does not list, such as tools from an MCP server, register `partsComponents.toolCall`. It renders each tool call that has no `toolsComponents` entry. When the tool finishes, `result` has its output:
+
+```tsx ignore
+partsComponents: {
+  toolCall: ({ part, result }) => (
+    <p>
+      {part.name}: {result ? result.state : 'running'}
+    </p>
+  ),
+},
+```
+
 ### Ask before a tool runs
 
 Set `needsApproval: true` on the tool. The tool component then gets an `interrupt` prop:

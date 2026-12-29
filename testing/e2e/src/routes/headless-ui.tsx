@@ -65,6 +65,26 @@ const fetcher: ChatFetcher = async function* (input) {
     role: 'assistant',
     timestamp: Date.now(),
   }
+  // A tool that only the server knows, such as one from an MCP server.
+  yield {
+    type: EventType.TOOL_CALL_START,
+    toolCallId: 'call-stock',
+    toolCallName: 'lookupStock',
+    parentMessageId: messageId,
+    timestamp: Date.now(),
+  }
+  yield {
+    type: EventType.TOOL_CALL_END,
+    toolCallId: 'call-stock',
+    timestamp: Date.now(),
+  }
+  yield {
+    type: EventType.TOOL_CALL_RESULT,
+    toolCallId: 'call-stock',
+    messageId,
+    content: '{"stock":3}',
+    timestamp: Date.now(),
+  }
   yield {
     type: EventType.TOOL_CALL_START,
     toolCallId: 'call-purchase',
@@ -220,6 +240,11 @@ const UI = createChatUI(chatOptions, {
   },
   partsComponents: {
     text: ({ part }) => (part.type === 'text' ? <p>{part.content}</p> : null),
+    toolCall: ({ part, result }) => (
+      <div data-testid="unregistered-tool">
+        {`${part.name}: ${result ? String(result.content) : 'running'}`}
+      </div>
+    ),
     toolResult: ({ part }) =>
       part.type === 'tool-result' ? (
         <div data-testid="standalone-tool-result">{String(part.content)}</div>
