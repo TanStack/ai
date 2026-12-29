@@ -342,6 +342,8 @@ await generation.generate({ prompt: "A mountain at sunset" });
 
 `VideoGenerationClient` does the same for video jobs. Its snapshot adds `jobId` and `videoStatus`, and it takes `onJobCreated` and `onStatusUpdate`.
 
+When `dispose()` runs while a mount hydration request is pending, `GenerationClient` and `VideoGenerationClient` ignore that response when it arrives. The client skips `onResult`, `onError`, and `joinRun` for the disposed mount. If the same instance mounts again before that request finishes, the late response still does not run. `dispose()` ignores the late response. It does not cancel the underlying HTTP request.
+
 ## `RealtimeClient`
 
 Runs a voice conversation with a realtime model. Pass `getToken` and `adapter`. Methods: `connect()`, `disconnect()`, `startListening()`, `stopListening()`, `interrupt()`, `sendText(text)`, `sendImage(data, mimeType)`, `updateSession(config)`, and `destroy()`. See [Realtime Chat](../media/realtime-chat).

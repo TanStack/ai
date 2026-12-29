@@ -8,7 +8,8 @@ const LLMOCK_DEFAULT_BASE = process.env.LLMOCK_URL || 'http://127.0.0.1:4010'
 /**
  * POST ?scenario=cut runs chat() against a Converse stream that ends in the
  * middle of a tool call, with no `messageStop`. `?scenario=complete` gets the
- * whole stream. The mock is `bedrockConverseIncompleteStreamMount` in
+ * whole stream, and `?scenario=malformed` a `malformed_tool_use` stop with no
+ * content. The mock is `bedrockConverseIncompleteStreamMount` in
  * global-setup.ts.
  */
 export const Route = createFileRoute('/api/bedrock-converse-incomplete-stream')(

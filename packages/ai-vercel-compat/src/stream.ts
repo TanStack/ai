@@ -39,7 +39,7 @@ const TO_AI_SDK_FINISH: Record<TanStackFinishReason, FinishReason> = {
 }
 
 const FROM_AI_SDK_FINISH: Record<
-  FinishReason,
+  Exclude<FinishReason, 'interrupted'>,
   Exclude<TanStackFinishReason, 'tool_calls'> | null
 > = {
   stop: 'stop',
@@ -1034,6 +1034,14 @@ export async function* fromUIMessageStream(
       }
       case 'finish': {
         ended = true
+        if (chunk.finishReason === 'interrupted') {
+          yield {
+            type: EventType.RUN_ERROR,
+            message:
+              'The provider stream was interrupted. The response may be incomplete.',
+          }
+          break
+        }
         mergeMessageMetadata(chunk.messageMetadata)
         const finishReason =
           chunk.finishReason === undefined

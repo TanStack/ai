@@ -47,6 +47,18 @@ export function createFileSnippetStorage(
   const { directory, trustStrategy = createDefaultTrustStrategy() } = options
   const indexPath = join(directory, '_index.json')
 
+  // ponytail: per-instance promise queue serializes in-process operations; cross-process locking is out of scope
+  let queue: Promise<void> = Promise.resolve()
+
+  function withLock<T>(fn: () => Promise<T>): Promise<T> {
+    const run = queue.then(fn)
+    queue = run.then(
+      () => {},
+      () => {},
+    )
+    return run
+  }
+
   console.log('[FileSnippetStorage] Initialized with directory:', directory)
 
   // Snippet names are used both as on-disk directory segments and as
@@ -149,13 +161,12 @@ export function createFileSnippetStorage(
 
     // Separate code from metadata
     const { code, ...meta } = fullSnippet
+    const metaJson = JSON.stringify(meta, null, 2)
 
-    // Write snippet files
+    // Write snippet files sequentially so a rejected write leaves no in-flight sibling
     await mkdir(snippetDir, { recursive: true })
-    await Promise.all([
-      writeFile(metaPath, JSON.stringify(meta, null, 2)),
-      writeFile(codePath, code),
-    ])
+    await writeFile(codePath, code)
+    await writeFile(metaPath, metaJson)
 
     // Update index
     const index = await loadIndex()
@@ -263,13 +274,15 @@ export function createFileSnippetStorage(
   }
 
   return {
-    loadIndex,
-    loadAll,
-    get,
-    save,
-    delete: deleteSnippet,
-    search,
-    updateStats,
+    loadIndex: () => withLock(() => loadIndex()),
+    loadAll: () => withLock(() => loadAll()),
+    get: (name) => withLock(() => get(name)),
+    save: (snippet) => withLock(() => save(snippet)),
+    delete: (name) => withLock(() => deleteSnippet(name)),
+    search: (query, searchOptions) =>
+      withLock(() => search(query, searchOptions)),
+    updateStats: (name, success) =>
+      withLock(() => updateStats(name, success)),
     trustStrategy,
   }
 }

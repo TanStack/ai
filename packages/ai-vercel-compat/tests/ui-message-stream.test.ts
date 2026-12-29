@@ -303,6 +303,27 @@ describe('AI SDK server, TanStack client', () => {
     { type: 'finish', finishReason: 'tool-calls' },
   ]
 
+  it('reports an interrupted provider stream as incomplete', async () => {
+    const stream = chunkStream([
+      { type: 'start' },
+      { type: 'finish', finishReason: 'interrupted' },
+    ])
+    const out: Array<StreamChunk> = []
+    for await (const event of fromUIMessageStream(stream, {
+      threadId: 't',
+      runId: 'r',
+    })) {
+      out.push(event)
+    }
+    expect(out.at(-1)).toMatchObject({
+      type: EventType.RUN_ERROR,
+      message: expect.stringContaining('interrupted'),
+    })
+    expect(out.some((event) => event.type === EventType.RUN_FINISHED)).toBe(
+      false,
+    )
+  })
+
   it('emits valid AG-UI events', async () => {
     const out: Array<StreamChunk> = []
     for await (const event of fromUIMessageStream(chunkStream(firstTurn), {

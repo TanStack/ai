@@ -1,4 +1,4 @@
-import { bench, describe } from 'vitest'
+import { test, describe } from 'vitest'
 import { z } from 'zod'
 import { chat } from '../src/activities/chat/index'
 import { StreamProcessor } from '../src/activities/chat/stream/processor'
@@ -473,9 +473,11 @@ function delayedDurability(runId: string, delayMs: number): StreamDurability {
 }
 
 describe('Phase 0.1: Server TTFB', () => {
-  bench(
-    'small chat (2 msgs, 0 tools) -> first SSE byte',
-    async () => {
+  test('small chat (2 msgs, 0 tools) -> first SSE byte', async ({
+    bench,
+    task,
+  }) => {
+    await bench(task.name, async () => {
       const { adapter } = createMockAdapter({ iterations: [firstTokenChunks] })
       const stream = chat({
         adapter,
@@ -484,13 +486,14 @@ describe('Phase 0.1: Server TTFB', () => {
       })
       const res = toServerSentEventsResponse(stream)
       await drainFirstSSEChunk(res)
-    },
-    { time: 300, warmupTime: 50, iterations: 5 },
-  )
+    }).run({ time: 300, warmupTime: 50, iterations: 5 })
+  })
 
-  bench(
-    'tool-heavy chat (50 msgs, 20 tool calls/results, 30 Zod tools) -> first SSE byte',
-    async () => {
+  test('tool-heavy chat (50 msgs, 20 tool calls/results, 30 Zod tools) -> first SSE byte', async ({
+    bench,
+    task,
+  }) => {
+    await bench(task.name, async () => {
       const { adapter } = createMockAdapter({ iterations: [firstTokenChunks] })
       const stream = chat({
         adapter,
@@ -500,13 +503,14 @@ describe('Phase 0.1: Server TTFB', () => {
       })
       const res = toServerSentEventsResponse(stream)
       await drainFirstSSEChunk(res)
-    },
-    { time: 300, warmupTime: 50, iterations: 5 },
-  )
+    }).run({ time: 300, warmupTime: 50, iterations: 5 })
+  })
 
-  bench(
-    'durable stream (memoryStream + 10ms storage RTT) -> first SSE byte',
-    async () => {
+  test('durable stream (memoryStream + 10ms storage RTT) -> first SSE byte', async ({
+    bench,
+    task,
+  }) => {
+    await bench(task.name, async () => {
       const { adapter } = createMockAdapter({
         chatStreamFn: () =>
           (async function* () {
@@ -539,15 +543,16 @@ describe('Phase 0.1: Server TTFB', () => {
         await reader.cancel()
         reader.releaseLock()
       }
-    },
-    { time: 300, warmupTime: 50, iterations: 3 },
-  )
+    }).run({ time: 300, warmupTime: 50, iterations: 3 })
+  })
 })
 
 describe('Phase 0.2: Server streaming throughput', () => {
-  bench(
-    'chat() -> toServerSentEventsStream() (5k text + 2k reasoning + 50KB tool args)',
-    async () => {
+  test('chat() -> toServerSentEventsStream() (5k text + 2k reasoning + 50KB tool args)', async ({
+    bench,
+    task,
+  }) => {
+    await bench(task.name, async () => {
       const { adapter } = createMockAdapter({
         iterations: [serverThroughputChunks],
       })
@@ -559,54 +564,46 @@ describe('Phase 0.2: Server streaming throughput', () => {
         }),
       )
       await drainReadableStream(sse)
-    },
-    { time: 300, warmupTime: 50, iterations: 3 },
-  )
+    }).run({ time: 300, warmupTime: 50, iterations: 3 })
+  })
 })
 
 describe('Phase 0.3: StreamProcessor throughput (200-message history)', () => {
-  bench(
-    '2,000 TEXT_MESSAGE_CONTENT deltas',
-    () => {
+  test('2,000 TEXT_MESSAGE_CONTENT deltas', async ({ bench, task }) => {
+    await bench(task.name, () => {
       const sp = new StreamProcessor({ initialMessages: initial200Messages })
       for (const c of spTextChunks) sp.processChunk(c)
-    },
-    { time: 300, warmupTime: 50 },
-  )
+    }).run({ time: 300, warmupTime: 50 })
+  })
 
-  bench(
-    '2,000 REASONING_MESSAGE_CONTENT deltas',
-    () => {
+  test('2,000 REASONING_MESSAGE_CONTENT deltas', async ({ bench, task }) => {
+    await bench(task.name, () => {
       const sp = new StreamProcessor({ initialMessages: initial200Messages })
       for (const c of spReasoningChunks) sp.processChunk(c)
-    },
-    { time: 300, warmupTime: 50 },
-  )
+    }).run({ time: 300, warmupTime: 50 })
+  })
 
-  bench(
-    '5,000 TOOL_CALL_ARGS deltas (50 KB)',
-    () => {
+  test('5,000 TOOL_CALL_ARGS deltas (50 KB)', async ({ bench, task }) => {
+    await bench(task.name, () => {
       const sp = new StreamProcessor({ initialMessages: initial200Messages })
       for (const c of spToolArgsChunks) sp.processChunk(c)
-    },
-    { time: 300, warmupTime: 50, iterations: 2 },
-  )
+    }).run({ time: 300, warmupTime: 50, iterations: 2 })
+  })
 
-  bench(
-    '2,000 structured-output deltas (20 KB JSON)',
-    () => {
+  test('2,000 structured-output deltas (20 KB JSON)', async ({
+    bench,
+    task,
+  }) => {
+    await bench(task.name, () => {
       const sp = new StreamProcessor({ initialMessages: initial200Messages })
       for (const c of spStructuredChunks) sp.processChunk(c)
-    },
-    { time: 300, warmupTime: 50, iterations: 3 },
-  )
+    }).run({ time: 300, warmupTime: 50, iterations: 3 })
+  })
 
-  bench(
-    '2,000 nested subagent deltas',
-    () => {
+  test('2,000 nested subagent deltas', async ({ bench, task }) => {
+    await bench(task.name, () => {
       const sp = new StreamProcessor({ initialMessages: initial200Messages })
       for (const c of spNestedSubagentChunks) sp.processChunk(c)
-    },
-    { time: 300, warmupTime: 50 },
-  )
+    }).run({ time: 300, warmupTime: 50 })
+  })
 })

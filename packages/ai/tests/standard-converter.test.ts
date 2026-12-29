@@ -133,23 +133,51 @@ describe('convertSchemaToJsonSchema', () => {
       value: z.union([z.string(), z.number()]).optional(),
       nullish: z.union([z.string(), z.number()]).nullish(),
       nullableBranch: z.union([z.string(), z.number().nullable()]).optional(),
+      constrained: z.union([z.string().min(1), z.number()]).optional(),
+      constrainedNullish: z.union([z.string().min(1), z.number()]).nullish(),
+      constrainedNullableBranch: z
+        .union([z.string().min(1), z.number().nullable()])
+        .optional(),
     })
     const result = convertSchemaToJsonSchema(schema, {
       forStructuredOutput: true,
     })
 
+    // Zod 4.6.7+ emits bare primitive unions as type arrays.
     expect(result?.properties?.['value']).toEqual({
-      anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'null' }],
+      type: ['string', 'number', 'null'],
     })
-    // A union that already allows null gets no second null branch.
+    // Unions that already allow null get no second null entry.
+    expect(result?.properties?.['nullish']).toEqual({
+      type: ['string', 'number', 'null'],
+    })
+    expect(result?.properties?.['nullableBranch']).toEqual({
+      type: ['string', 'number', 'null'],
+    })
+    // Constrained unions still emit anyOf and get a single null branch.
+    expect(result?.properties?.['constrained']).toEqual({
+      anyOf: [
+        { type: 'string', minLength: 1 },
+        { type: 'number' },
+        { type: 'null' },
+      ],
+    })
     expect(
-      result?.properties?.['nullish']?.anyOf?.filter(
+      result?.properties?.['constrainedNullish']?.anyOf?.filter(
         (variant) => variant.type === 'null',
       ),
     ).toHaveLength(1)
-    // A null already allowed inside a branch is a real value: no null branch.
-    expect(result?.properties?.['nullableBranch']?.anyOf).toHaveLength(2)
-    expect(result?.required).toEqual(['value', 'nullish', 'nullableBranch'])
+    expect(
+      result?.properties?.['constrainedNullableBranch']?.anyOf,
+    ).toHaveLength(2)
+    expect(result?.required).toEqual([
+      'value',
+      'nullish',
+      'nullableBranch',
+      'constrained',
+      'constrainedNullish',
+      'constrainedNullableBranch',
+    ])
   })
 
   it('keeps a real null that an optional field already accepts', () => {
@@ -391,8 +419,8 @@ describe('convertSchemaToJsonSchema', () => {
         expect(schema.safeParse(undone).success).toBe(true)
         expect(
           jsonSchema?.definitions?.['AliasOwner']?.properties?.['contact']
-            ?.anyOf,
-        ).toContainEqual({ type: 'null' })
+            ?.type,
+        ).toEqual(['string', 'number', 'null'])
       })
 
       it('in a named tuple', () => {

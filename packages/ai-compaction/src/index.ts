@@ -715,7 +715,7 @@ export function clearToolResults(
     stub?: string
   } = {},
 ): CompactionStrategy {
-  const keepN = options.keepRecentToolResults ?? 3
+  const keepN = Math.max(0, options.keepRecentToolResults ?? 3)
   const stub = options.stub ?? '[tool output cleared to save context]'
   const strategy: CompactionStrategy = (messages) => {
     const toolIndexes: Array<number> = []
@@ -723,7 +723,10 @@ export function clearToolResults(
       if (m.role === 'tool') toolIndexes.push(i)
     })
     if (toolIndexes.length <= keepN) return null
-    const clearBefore = toolIndexes[toolIndexes.length - keepN] ?? 0
+    const clearBefore =
+      keepN === 0
+        ? messages.length
+        : (toolIndexes[toolIndexes.length - keepN] ?? 0)
     let changed = false
     const next = messages.map((m, i) => {
       if (m.role === 'tool' && i < clearBefore && m.content !== stub) {
@@ -734,7 +737,10 @@ export function clearToolResults(
     })
     return changed ? next : null
   }
-  return identifyStrategy(strategy, `clear-tool-results:${keepN}:${stub}`)
+  return identifyStrategy(
+    strategy,
+    `clear-tool-results:${keepN === 0 ? 'all' : keepN}:${stub}`,
+  )
 }
 
 /**

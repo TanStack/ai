@@ -3194,3 +3194,588 @@ describe('OpenRouter responses adapter — refusal usage', () => {
     })
   })
 })
+
+describe('OpenRouter responses adapter: streamed refusals', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  const completed = {
+    type: 'response.completed',
+    sequenceNumber: 10,
+    response: {
+      id: 'resp-123',
+      model: 'openai/gpt-4o-mini',
+      status: 'completed',
+      output: [],
+      usage: {
+        inputTokens: 11,
+        outputTokens: 3,
+        totalTokens: 14,
+      },
+    },
+  }
+
+  const collect = async (iterable: AsyncIterable<AdapterYieldChunk>) => {
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of iterable) chunks.push(chunk)
+    return chunks
+  }
+
+  const chatOptions = {
+    threadId: 'thread-1',
+    model: 'openai/gpt-4o-mini' as const,
+    messages: [{ role: 'user' as const, content: 'Hello' }],
+    logger: testLogger,
+  }
+
+  it.each([
+    ['completes', undefined, 'I cannot help with that'],
+    ['drops after the first words', 'throw', 'I cannot '],
+    ['ends after the first words', 'return', 'I cannot '],
+  ] as const)(
+    'chatStream reports the words of a streamed refusal when the stream %s',
+    async (_label, drops, message) => {
+      const refusal = 'I cannot help with that'
+      const ids = { itemId: 'msg_1', outputIndex: 0, contentIndex: 0 }
+      mockSend = vi.fn().mockResolvedValue(
+        (async function* () {
+          yield {
+            type: 'response.created',
+            sequenceNumber: 0,
+            response: { id: 'resp-123', model: 'openai/gpt-4o-mini' },
+          }
+          yield {
+            type: 'response.content_part.added',
+            sequenceNumber: 1,
+            ...ids,
+            part: { type: 'refusal', refusal: '' },
+          }
+          yield {
+            type: 'response.refusal.delta',
+            sequenceNumber: 2,
+            ...ids,
+            delta: 'I cannot ',
+          }
+          if (drops === 'throw') throw new Error('terminated')
+          if (drops === 'return') return
+          // Deltas of other parts do not mix with this refusal.
+          for (const other of [{ outputIndex: 1 }, { contentIndex: 1 }]) {
+            yield {
+              type: 'response.refusal.delta',
+              sequenceNumber: 3,
+              ...ids,
+              ...other,
+              delta: 'Other.',
+            }
+          }
+          yield {
+            type: 'response.refusal.delta',
+            sequenceNumber: 4,
+            ...ids,
+            delta: 'help with that',
+          }
+          yield {
+            type: 'response.refusal.done',
+            sequenceNumber: 5,
+            ...ids,
+            refusal,
+          }
+          yield {
+            type: 'response.content_part.done',
+            sequenceNumber: 6,
+            ...ids,
+            part: { type: 'refusal', refusal: '' },
+          }
+          yield completed
+        })(),
+      )
+
+      const chunks = await collect(createAdapter().chatStream(chatOptions))
+      const errors = chunks.filter((c) => c.type === 'RUN_ERROR')
+      expect(errors).toHaveLength(1)
+      expect(errors[0]).toMatchObject({
+        message,
+        code: 'refusal',
+        ...(!drops && {
+          usage: { promptTokens: 11, completionTokens: 3, totalTokens: 14 },
+        }),
+      })
+      expect(chunks.map((c) => c.type)).not.toContain('RUN_FINISHED')
+    },
+  )
+
+  it.each([
+    ['no deltas', '', [], 'Final text.', 'Final text.'],
+    ['different deltas', '', ['Draft ', 'text.'], 'Final text.', 'Final text.'],
+    ['a part that opens with text', 'Draft', [], 'Final text.', 'Final text.'],
+    ['an empty final text', '', ['Draft ', 'text.'], '', 'Draft text.'],
+    ['deltas that repeat the opening text', 'Draft', ['Draft'], '', 'Draft'],
+    ['truly empty refusal', '', [], '', 'Refused without explanation'],
+  ] as const)(
+    'chatStream reports the final text of a streamed refusal with %s',
+    async (_label, opening, deltas, refusal, message) => {
+      const ids = { itemId: 'msg_1', outputIndex: 0, contentIndex: 0 }
+      setupMockSdkClient([
+        {
+          type: 'response.created',
+          sequenceNumber: 0,
+          response: { id: 'resp-123', model: 'openai/gpt-4o-mini' },
+        },
+        {
+          type: 'response.content_part.added',
+          sequenceNumber: 1,
+          ...ids,
+          part: { type: 'refusal', refusal: opening },
+        },
+        ...deltas.map((delta, idx) => ({
+          type: 'response.refusal.delta',
+          sequenceNumber: 2 + idx,
+          ...ids,
+          delta,
+        })),
+        {
+          type: 'response.refusal.delta',
+          sequenceNumber: 5,
+          ...ids,
+          outputIndex: 1,
+          delta: 'Other.',
+        },
+        {
+          type: 'response.refusal.done',
+          sequenceNumber: 6,
+          ...ids,
+          refusal,
+        },
+        {
+          type: 'response.refusal.done',
+          sequenceNumber: 7,
+          ...ids,
+          outputIndex: 1,
+          refusal: 'Other.',
+        },
+        {
+          type: 'response.refusal.done',
+          sequenceNumber: 8,
+          ...ids,
+          contentIndex: 1,
+          refusal: 'Other.',
+        },
+        completed,
+      ])
+
+      const chunks = await collect(createAdapter().chatStream(chatOptions))
+      const errors = chunks.filter((c) => c.type === 'RUN_ERROR')
+      expect(errors).toHaveLength(1)
+      expect(errors[0]).toMatchObject({ message, code: 'refusal' })
+    },
+  )
+
+  it('chatStream keeps streamed deltas when content_part.added is omitted and content_part.done has empty refusal', async () => {
+    const ids = { itemId: 'msg_1', outputIndex: 0, contentIndex: 0 }
+    setupMockSdkClient([
+      {
+        type: 'response.created',
+        sequenceNumber: 0,
+        response: { id: 'resp-123', model: 'openai/gpt-4o-mini' },
+      },
+      {
+        type: 'response.refusal.delta',
+        sequenceNumber: 1,
+        ...ids,
+        delta: 'Cannot ',
+      },
+      {
+        type: 'response.refusal.delta',
+        sequenceNumber: 2,
+        ...ids,
+        delta: 'comply.',
+      },
+      {
+        type: 'response.content_part.done',
+        sequenceNumber: 3,
+        ...ids,
+        part: { type: 'refusal', refusal: '' },
+      },
+      completed,
+    ])
+
+    const chunks = await collect(createAdapter().chatStream(chatOptions))
+    const errors = chunks.filter((c) => c.type === 'RUN_ERROR')
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toMatchObject({
+      message: 'Cannot comply.',
+      code: 'refusal',
+      usage: { promptTokens: 11, completionTokens: 3, totalTokens: 14 },
+    })
+  })
+
+  it.each([
+    {
+      label: 'partial delta followed by full content_part.done',
+      beforeDone: [
+        {
+          type: 'response.refusal.delta',
+          sequenceNumber: 1,
+          itemId: 'msg_1',
+          outputIndex: 0,
+          contentIndex: 0,
+          delta: 'No',
+        },
+      ],
+      expected: 'No thanks.',
+    },
+    {
+      label: 'empty refusal.done followed by full content_part.done',
+      beforeDone: [
+        {
+          type: 'response.refusal.done',
+          sequenceNumber: 1,
+          itemId: 'msg_1',
+          outputIndex: 0,
+          contentIndex: 0,
+          refusal: '',
+        },
+      ],
+      expected: 'No thanks.',
+    },
+    {
+      label:
+        'partial delta + empty refusal.done followed by full content_part.done',
+      beforeDone: [
+        {
+          type: 'response.refusal.delta',
+          sequenceNumber: 1,
+          itemId: 'msg_1',
+          outputIndex: 0,
+          contentIndex: 0,
+          delta: 'No',
+        },
+        {
+          type: 'response.refusal.done',
+          sequenceNumber: 2,
+          itemId: 'msg_1',
+          outputIndex: 0,
+          contentIndex: 0,
+          refusal: '',
+        },
+      ],
+      expected: 'No thanks.',
+    },
+    {
+      label: 'non-empty refusal.done wins over conflicting content_part.done',
+      beforeDone: [
+        {
+          type: 'response.refusal.delta',
+          sequenceNumber: 1,
+          itemId: 'msg_1',
+          outputIndex: 0,
+          contentIndex: 0,
+          delta: 'No',
+        },
+        {
+          type: 'response.refusal.done',
+          sequenceNumber: 2,
+          itemId: 'msg_1',
+          outputIndex: 0,
+          contentIndex: 0,
+          refusal: 'Final refusal.',
+        },
+      ],
+      expected: 'Final refusal.',
+    },
+  ])(
+    'chatStream handles omitted content_part.added with populated content_part.done ($label)',
+    async ({ beforeDone, expected }) => {
+      const ids = { itemId: 'msg_1', outputIndex: 0, contentIndex: 0 }
+      setupMockSdkClient([
+        {
+          type: 'response.created',
+          sequenceNumber: 0,
+          response: { id: 'resp-123', model: 'openai/gpt-4o-mini' },
+        },
+        ...beforeDone,
+        {
+          type: 'response.content_part.done',
+          sequenceNumber: 3,
+          ...ids,
+          part: { type: 'refusal', refusal: 'No thanks.' },
+        },
+        completed,
+      ])
+
+      const chunks = await collect(createAdapter().chatStream(chatOptions))
+      const errors = chunks.filter((c) => c.type === 'RUN_ERROR')
+      expect(errors).toHaveLength(1)
+      expect(errors[0]).toMatchObject({
+        message: expected,
+        code: 'refusal',
+        usage: { promptTokens: 11, completionTokens: 3, totalTokens: 14 },
+      })
+    },
+  )
+
+  it('chatStream reports response.refusal.done without content_part.added and handles snake_case fallback events', async () => {
+    setupMockSdkClient([
+      {
+        type: 'response.created',
+        sequenceNumber: 0,
+        response: { id: 'resp-123', model: 'openai/gpt-4o-mini' },
+      },
+      {
+        type: 'UNKNOWN',
+        isUnknown: true,
+        raw: {
+          type: 'response.refusal.done',
+          item_id: 'msg_1',
+          output_index: 0,
+          content_index: 0,
+          refusal: 'Disallowed request.',
+        },
+      },
+      completed,
+    ])
+
+    const chunks = await collect(createAdapter().chatStream(chatOptions))
+    const errors = chunks.filter((c) => c.type === 'RUN_ERROR')
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toMatchObject({
+      message: 'Disallowed request.',
+      code: 'refusal',
+    })
+  })
+
+  it.each([
+    [
+      'an unsupported part',
+      { type: 'output_audio' },
+      'Unsupported response content_part type: output_audio',
+    ],
+    ['a complete refusal', { type: 'refusal', refusal: 'First.' }, 'First.'],
+  ] as const)(
+    'chatStream keeps the error of %s when a later refusal streams',
+    async (_label, part, message) => {
+      const first = { itemId: 'msg_1', outputIndex: 0, contentIndex: 0 }
+      const second = { ...first, contentIndex: 1 }
+      setupMockSdkClient([
+        {
+          type: 'response.created',
+          sequenceNumber: 0,
+          response: { id: 'resp-123', model: 'openai/gpt-4o-mini' },
+        },
+        {
+          type: 'response.content_part.added',
+          sequenceNumber: 1,
+          ...first,
+          part,
+        },
+        {
+          type: 'response.content_part.added',
+          sequenceNumber: 2,
+          ...second,
+          part: { type: 'refusal', refusal: '' },
+        },
+        {
+          type: 'response.refusal.delta',
+          sequenceNumber: 3,
+          ...second,
+          delta: 'Second.',
+        },
+        completed,
+      ])
+
+      const chunks = await collect(createAdapter().chatStream(chatOptions))
+      expect(chunks.at(-1)).toMatchObject({ type: 'RUN_ERROR', message })
+    },
+  )
+
+  it.each([
+    ['chatStream', 'No way.'],
+    ['structuredOutputStream', 'Model refused: No way.'],
+  ] as const)(
+    '%s matches streamed refusal events by index when itemId rotates',
+    async (method, message) => {
+      const refusalEvent = (
+        type: string,
+        itemId: string,
+        fields: Record<string, unknown>,
+      ) => ({
+        type: `response.${type}`,
+        itemId,
+        outputIndex: 0,
+        contentIndex: 0,
+        ...fields,
+      })
+      setupMockSdkClient([
+        refusalEvent('content_part.added', 'msg_a', {
+          part: { type: 'refusal', refusal: '' },
+        }),
+        refusalEvent('refusal.delta', 'msg_b', { delta: 'No ' }),
+        refusalEvent('refusal.delta', 'msg_c', { delta: 'way' }),
+        refusalEvent('refusal.done', 'msg_d', { refusal: 'No way.' }),
+        completed,
+      ])
+      const adapter = createAdapter()
+      const chunks = await collect(
+        method === 'chatStream'
+          ? adapter.chatStream(chatOptions)
+          : adapter.structuredOutputStream!({
+              chatOptions,
+              outputSchema: { type: 'object', properties: {} },
+            }),
+      )
+      const errors = chunks.filter((c) => c.type === 'RUN_ERROR')
+      expect(errors).toHaveLength(1)
+      expect(errors[0]).toMatchObject({ message, code: 'refusal' })
+    },
+  )
+
+  const firstPart = { itemId: 'msg_1', outputIndex: 0, contentIndex: 0 }
+  const secondPart = { ...firstPart, contentIndex: 1 }
+
+  it.each([
+    [
+      'response.refusal.delta chunks',
+      [
+        { type: 'response.refusal.delta', ...firstPart, delta: 'cannot ' },
+        { type: 'response.refusal.delta', ...firstPart, delta: 'do this' },
+        completed,
+      ],
+      'Model refused: cannot do this',
+    ],
+    [
+      'response.refusal.done without deltas',
+      [
+        { type: 'response.refusal.done', ...firstPart, refusal: 'final text' },
+        completed,
+      ],
+      'Model refused: final text',
+    ],
+    [
+      'multiple refusal parts with final override',
+      [
+        { ...firstPart, type: 'response.refusal.delta', delta: 'First. ' },
+        { ...secondPart, type: 'response.refusal.delta', delta: 'Draft.' },
+        { ...secondPart, type: 'response.refusal.done', refusal: 'Final.' },
+        completed,
+      ],
+      'Model refused: First. Final.',
+    ],
+    [
+      'deltas with empty response.refusal.done',
+      [
+        { type: 'response.refusal.delta', delta: 'draft text' },
+        { type: 'response.refusal.delta' },
+        { type: 'response.refusal.done', refusal: '' },
+        completed,
+      ],
+      'Model refused: draft text',
+    ],
+    [
+      'empty response.refusal.done without deltas',
+      [{ type: 'response.refusal.done', ...firstPart, refusal: '' }, completed],
+      'Model refused: ',
+    ],
+    [
+      'delta followed by populated response.content_part.done',
+      [
+        { type: 'response.refusal.delta', ...firstPart, delta: 'No' },
+        {
+          type: 'response.content_part.done',
+          ...firstPart,
+          part: { type: 'refusal', refusal: 'No thanks.' },
+        },
+        completed,
+      ],
+      'Model refused: No thanks.',
+    ],
+    [
+      'response.content_part.done alone',
+      [
+        {
+          type: 'response.content_part.done',
+          ...firstPart,
+          part: { type: 'refusal', refusal: 'Only closing.' },
+        },
+        completed,
+      ],
+      'Model refused: Only closing.',
+    ],
+    [
+      'response.refusal.done winning over conflicting response.content_part.done',
+      [
+        { type: 'response.refusal.done', ...firstPart, refusal: 'Final.' },
+        {
+          type: 'response.content_part.done',
+          ...firstPart,
+          part: { type: 'refusal', refusal: 'Conflict.' },
+        },
+        completed,
+      ],
+      'Model refused: Final.',
+    ],
+    [
+      'empty response.refusal.done followed by populated response.content_part.done',
+      [
+        { type: 'response.refusal.delta', ...firstPart, delta: 'No' },
+        { type: 'response.refusal.done', ...firstPart, refusal: '' },
+        {
+          type: 'response.content_part.done',
+          ...firstPart,
+          part: { type: 'refusal', refusal: 'No thanks.' },
+        },
+        completed,
+      ],
+      'Model refused: No thanks.',
+    ],
+  ] as const)(
+    'structuredOutputStream reports refusal for %s',
+    async (_label, events, message) => {
+      setupMockSdkClient(events.map((e) => ({ ...e })))
+      const chunks = await collect(
+        createAdapter().structuredOutputStream!({
+          chatOptions,
+          outputSchema: {
+            type: 'object',
+            properties: { answer: { type: 'string' } },
+            required: ['answer'],
+          },
+        }),
+      )
+      const errors = chunks.filter((c) => c.type === 'RUN_ERROR')
+      expect(errors).toHaveLength(1)
+      expect(errors[0]).toMatchObject({
+        code: 'refusal',
+        message,
+        usage: { promptTokens: 11, completionTokens: 3, totalTokens: 14 },
+      })
+    },
+  )
+
+  it('structuredOutputStream reports empty-response when only empty content_part.done refusal arrives', async () => {
+    setupMockSdkClient([
+      {
+        type: 'response.content_part.done',
+        ...firstPart,
+        part: { type: 'refusal', refusal: '' },
+      },
+      completed,
+    ])
+    const chunks = await collect(
+      createAdapter().structuredOutputStream!({
+        chatOptions,
+        outputSchema: {
+          type: 'object',
+          properties: { answer: { type: 'string' } },
+          required: ['answer'],
+        },
+      }),
+    )
+    const errors = chunks.filter((c) => c.type === 'RUN_ERROR')
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toMatchObject({
+      code: 'empty-response',
+      usage: { promptTokens: 11, completionTokens: 3, totalTokens: 14 },
+    })
+  })
+})
