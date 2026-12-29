@@ -1128,15 +1128,21 @@ export function withCompaction(
       ctx.retry()
     },
     async onConfig(ctx, config) {
-      nativeInputs.set(ctx, {
-        systemPrompts: config.systemPrompts,
-        tools: config.tools,
-        ...(config.modelOptions !== undefined && {
-          modelOptions: config.modelOptions,
-        }),
-        ...(config.reasoning !== undefined && { reasoning: config.reasoning }),
-        ...(config.wrapFetch !== undefined && { wrapFetch: config.wrapFetch }),
-      })
+      if (nativeCompact) {
+        nativeInputs.set(ctx, {
+          systemPrompts: config.systemPrompts,
+          tools: config.tools,
+          ...(config.modelOptions !== undefined && {
+            modelOptions: config.modelOptions,
+          }),
+          ...(config.reasoning !== undefined && {
+            reasoning: config.reasoning,
+          }),
+          ...(config.wrapFetch !== undefined && {
+            wrapFetch: config.wrapFetch,
+          }),
+        })
+      }
       // init is discarded by the engine rebuild and can run before persistence
       // hydrates the thread. Compact only on model-bound phases.
       if (ctx.phase === 'init') return
