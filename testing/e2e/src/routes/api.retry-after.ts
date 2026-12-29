@@ -95,12 +95,14 @@ export const Route = createFileRoute('/api/retry-after')({
                 stream: true,
                 // JSON mode routes OpenAI adapters through structuredOutputStream
                 // instead of combined chatStream mode.
-                modelOptions:
-                  api === 'openai-chat-completions'
-                    ? { response_format: { type: 'json_object' } }
-                    : api === 'openai-responses'
-                      ? { text: { format: { type: 'json_object' } } }
-                      : undefined,
+                modelOptions: {
+                  ...(api === 'openai-chat-completions' && {
+                    response_format: { type: 'json_object' },
+                  }),
+                  ...(api === 'openai-responses' && {
+                    text: { format: { type: 'json_object' } },
+                  }),
+                },
               })
             : chat(baseOptions)
           for await (const chunk of stream) {
