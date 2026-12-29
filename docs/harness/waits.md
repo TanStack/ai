@@ -176,6 +176,10 @@ The transcript keeps the title. The session cancels the publish call.
 
 You need `cancel` access for the run and `answer` access to include results, even for a scheduled stop. With [`membersOnly()`](./shared-threads), members can stop their own runs. The thread owner can stop any run in the thread.
 
+In a shared thread, `host.sessions.unshare()` and [`host.revoke()`](./access#use-your-own-access-tables) invalidate the user's queued requests to stop a waiting turn. A request still on its way to the queue or already writing to storage can finish.
+
+Changing a role with `host.sessions.share()` leaves queued work in place. To cancel it too, call `host.revoke()`. This also stops the user's other work on the thread and removes their schedules.
+
 ## How a wait ends
 
 Each wait ends with one outcome:

@@ -9,6 +9,7 @@ import {
   defineHarness,
   definePlugin,
   membersOnly,
+  logIdOf,
 } from '../src'
 import { createSessionView } from '../src/view'
 import {
@@ -638,6 +639,135 @@ it('closes calls across assistant segments without replacing provider results', 
   const results = (await session.transcript()).filter((m) => m.role === 'tool')
   expect(results.map((m) => m.toolCallId).sort()).toEqual(['publish', 'tab'])
   await host.close()
+})
+
+it.each([
+  'queued',
+  'stale result',
+  'validating',
+  'behind a write',
+  'failed write',
+  'retry',
+])('checks revocation of a Stop (%s)', async (point) => {
+  const validating = gate()
+  const finish = gate()
+  const { harness, persistence } = setup(
+    ['typed', 'publish'],
+    false,
+    undefined,
+    async () => {
+      validating.open()
+      await finish.opened
+    },
+  )
+  const owner = { id: 'owner' }
+  const user = { id: 'member' }
+  const access = { getUser: () => owner, rules: membersOnly() }
+  const host = () => createHarnessHost({ persistence, access })
+  const first = host()
+  const admin = host()
+  const worker = host()
+  const share = { threadId, userId: user.id, user: owner }
+  const log = persistence.stores.log
+  const logId = logIdOf({ logId: threadId })
+  const release = gate()
+  try {
+    await first.open(harness, { threadId, user: owner })
+    await first.sessions.share({ ...share, role: 'member' })
+    const session = await first.open(harness, { threadId, user })
+    const turn = session.send('Check')
+    await turn
+    const waits = session.snapshot().pendingWaits
+    const tab = waits.find((w) => w.kind === 'client-tool')!
+    const stop = {
+      operationId: turn.id,
+      results: [{ interruptId: tab.waitId, output: 'ok' }],
+    }
+    const inputId = 'stop'
+    const paused = point === 'validating' || point === 'behind a write'
+    if (!paused) finish.open()
+    if (point === 'retry') await session.cancel({ ...stop, inputId })
+    await first.close()
+    const submit = (id: string, results = stop.results) =>
+      admin.submit({
+        harness,
+        threadId,
+        user,
+        inputId: id,
+        input: { op: 'cancel', ...stop, results },
+      })
+    const results = [...stop.results]
+    if (point === 'stale result')
+      results.push({ interruptId: 'stale', output: 'ignored' })
+    expect((await submit(inputId, results)).status).toBe('queued')
+    const open = () => worker.open(harness, { threadId, user: owner })
+    const live = paused ? await open() : undefined
+    if (live) await validating.opened
+    if (live && point === 'behind a write') {
+      // Hold the log while validation finishes and Stop joins the write queue.
+      const writing = gate()
+      const append = log.append.bind(log)
+      vi.spyOn(log, 'append').mockImplementationOnce(async (write) => {
+        writing.open()
+        await release.opened
+        return append(write)
+      })
+      const other = live.appendRecords({ records: [{ type: 'app.signal' }] })
+      await writing.opened
+      finish.open()
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      await admin.revoke({ threadId, user })
+      release.open()
+      await other
+    } else if (point === 'failed write') {
+      const append = log.append.bind(log)
+      const spy = vi.spyOn(log, 'append').mockImplementation(async (write) => {
+        if (!write.consumes?.includes(inputId)) return append(write)
+        spy.mockRestore()
+        await admin.revoke({ threadId, user })
+        throw new Error('Write failed before storage')
+      })
+    } else {
+      await admin.sessions.unshare(share)
+      await admin.sessions.share({ ...share, role: 'member' })
+      finish.open()
+    }
+    const reopened = live ?? (await open())
+    await vi.waitFor(async () =>
+      expect(await log.listOfferedInputs({ logId })).toEqual([]),
+    )
+    const records = (await log.read({ logId })).map((e) => e.record)
+    if (point === 'behind a write')
+      expect(records.some((r) => r.type === 'app.signal')).toBe(true)
+    const rejected = records.filter((r) => r.type === 'harness.offer.rejected')
+    if (point === 'retry') {
+      expect(rejected).toEqual([])
+    } else {
+      expect(records).not.toContainEqual(
+        expect.objectContaining({ type: 'harness.input', inputId }),
+      )
+      expect(rejected).toEqual([
+        { type: 'harness.offer.rejected', inputId, reason: 'revoked' },
+      ])
+      expect(reopened.snapshot().pendingWaits).toEqual(waits)
+      expect((await reopened.transcript()).some((m) => m.role === 'tool')).toBe(
+        false,
+      )
+      expect((await submit('fresh')).status).toBe('queued')
+      await worker.resumePending({ harnesses: [harness] })
+      await vi.waitFor(() =>
+        expect(reopened.snapshot().pendingWaits).toEqual([]),
+      )
+    }
+    expect(
+      (await reopened.transcript()).filter((m) => m.content === 'ok'),
+    ).toHaveLength(1)
+    expect((await reopened.send('Next')).text).toBe('Fresh')
+  } finally {
+    finish.open()
+    release.open()
+    await Promise.all([first.close(), worker.close(), admin.close()])
+  }
 })
 
 it('authorizes a Stop retry as the sender even after someone else approved', async () => {

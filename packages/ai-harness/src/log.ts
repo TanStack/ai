@@ -269,6 +269,8 @@ export class InputStoredError extends Error {
   }
 }
 
+export class OfferRevokedError extends Error {}
+
 // The harness wrote every record of these types, so the fields are its own.
 function isHarnessRecord(record: LogRecord): record is HarnessRecord {
   return HARNESS_RECORD_TYPES.has(record.type)
@@ -2679,6 +2681,12 @@ export class SharedLog<TState = unknown> {
     try {
       await this.appendOnce({ seq, epoch, batch, consumes })
     } catch (error) {
+      if (error instanceof OfferRevokedError) {
+        // Keep the events queued ahead of the refused input.
+        const first = batch.findIndex((r) => r.type === 'harness.input')
+        if (first > 0) await this.write(batch.slice(0, first))
+        throw error
+      }
       // Another host took the log: this host reads on.
       if (error instanceof OwnershipLostError) this.lose(error)
       else this.fail(error)
@@ -2833,20 +2841,47 @@ export class SharedLog<TState = unknown> {
       records: batch,
       ...(consumes.length > 0 ? { consumes } : {}),
     }
-    try {
-      await this.store.append(append)
-      return
-    } catch (error) {
-      if (await this.landed(write)) return
-      const isFinal =
-        error instanceof LogConflictError || error instanceof OwnershipLostError
-      if (isFinal) throw error
-    }
-    try {
-      await this.store.append(append)
-    } catch (error) {
-      if (await this.landed(write)) return
-      throw error
+    // A queued Stop can lose access during validation, behind another
+    // write, or before a failed write retries. Check at each attempt.
+    const stop =
+      consumes.length &&
+      batch.find((record) => {
+        if (!isHarnessRecord(record) || record.type !== 'harness.input')
+          return false
+        const { input, inputId } = record
+        if (input.op !== 'cancel' || !consumes.includes(inputId)) return false
+        // Even a rejected Stop can carry browser results in its input.
+        return (
+          input.results?.length ||
+          batch.some(
+            (r) => r.type === 'harness.input.applied' && r.inputId === inputId,
+          )
+        )
+      })
+    for (let attempt = 0; ; attempt++) {
+      if (stop) {
+        const pending = await this.offered(threadOf(stop, this.rootThread))
+        if (
+          pending.some(
+            ({ record }) =>
+              record.type === 'harness.offer.rejected' &&
+              record.inputId === stop.inputId,
+          )
+        )
+          throw new OfferRevokedError()
+      }
+      try {
+        await this.store.append(append)
+        return
+      } catch (error) {
+        if (await this.landed(write)) return
+        if (
+          attempt ||
+          error instanceof LogConflictError ||
+          error instanceof OwnershipLostError
+        )
+          throw error
+      }
     }
   }
 
