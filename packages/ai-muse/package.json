@@ -59,7 +59,7 @@
     "structured-outputs"
   ],
   "devDependencies": {
-    "@vitest/coverage-v8": "4.1.12",
+    "@vitest/coverage-v8": "5.1.2",
     "vite": "^8.4.6"
   },
   "peerDependencies": {

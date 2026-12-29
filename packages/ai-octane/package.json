@@ -68,7 +68,7 @@
     "@tanstack/ai": "workspace:*",
     "@tsrx/oxc": "0.26.0",
     "@types/node": "^24.19.5",
-    "@vitest/coverage-v8": "4.1.12",
+    "@vitest/coverage-v8": "5.1.2",
     "happy-dom": "^20.14.6",
     "octane": "0.45.0",
     "vite": "^8.4.6",

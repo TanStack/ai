@@ -100,7 +100,7 @@
   "devDependencies": {
     "@tanstack/ai-harness": "workspace:*",
     "@tanstack/ai-persistence": "workspace:*",
-    "@vitest/coverage-v8": "4.1.12",
+    "@vitest/coverage-v8": "5.1.2",
     "json-schema-to-typescript": "^16.0.0",
     "tsup": "^8.5.1",
     "vite": "^8.4.6",

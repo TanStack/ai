@@ -50,7 +50,7 @@
     "typescript": "5.9.3",
     "vite": "^8.4.6",
     "vite-plugin-solid": "^2.11.17",
-    "vitest": "^4.1.12",
+    "vitest": "^5.1.2",
     "web-vitals": "^5.3.0"
   }
 }
