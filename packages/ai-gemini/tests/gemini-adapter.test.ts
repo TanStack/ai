@@ -1377,6 +1377,45 @@ describe('GeminiAdapter through AI', () => {
     })
   })
 
+  it('closes the text message when a tool call follows it', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        { candidates: [{ content: { parts: [{ text: 'Let me check.' }] } }] },
+        {
+          candidates: [
+            {
+              content: {
+                parts: [{ functionCall: { name: 'lookup_weather', args: {} } }],
+              },
+              finishReason: 'STOP',
+            },
+          ],
+        },
+      ]),
+    )
+
+    const chunks = await collectChunks(
+      createTextAdapter().chatStream({
+        threadId: 'thread-1',
+        model: 'gemini-2.5-pro',
+        messages: [{ role: 'user', content: 'What is the weather?' }],
+        tools: [weatherTool],
+        logger: testLogger,
+      }),
+    )
+
+    expect(chunks.map((c) => c.type)).toEqual([
+      EventType.RUN_STARTED,
+      EventType.TEXT_MESSAGE_START,
+      EventType.TEXT_MESSAGE_CONTENT,
+      EventType.TOOL_CALL_START,
+      EventType.TOOL_CALL_ARGS,
+      EventType.TOOL_CALL_END,
+      EventType.TEXT_MESSAGE_END,
+      EventType.RUN_FINISHED,
+    ])
+  })
+
   it('emits parentMessageId on tool-first tool calls matching the assistant message id', async () => {
     // A functionCall part arrives before any text. parentMessageId must bind the
     // tool call to the same assistant message id the eventual TEXT_MESSAGE_START

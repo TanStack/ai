@@ -1396,13 +1396,13 @@ export class GeminiTextAdapter<
         // registered and started by the per-part loop above.
         yield* emitToolCallEnds()
 
+        // Close reasoning, and text if we had text content
+        yield* closeOpenMessages()
+
         // Reset so a new TEXT_MESSAGE_START is emitted if text follows tool calls
         if (toolCallMap.size > 0) {
           hasEmittedTextMessageStart = false
         }
-
-        // Close reasoning, and text if we had text content
-        yield* closeOpenMessages()
 
         const abnormal =
           finishReason === FinishReason.MAX_TOKENS
