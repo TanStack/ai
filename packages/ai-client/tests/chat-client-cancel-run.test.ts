@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ChatClient } from '../src/chat-client'
+import type { UIMessage } from '../src/types'
 import {
   fetchHttpStream,
   fetchServerSentEvents,
 } from '../src/connection-adapters'
-import type { UIMessage } from '../src/types'
 
 /**
  * A fetch that keeps the chat POST open until its signal aborts, and records

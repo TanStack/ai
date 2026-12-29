@@ -1378,11 +1378,15 @@ export class StreamProcessor {
       (this.activeRuns.size === 1 ? [...this.activeRuns][0] : undefined)
     if (runId !== undefined) {
       const ids = this.callMessageIds.get(runId) ?? new Set<string>()
-      if(!ids.has(messageId)){
+      if (!ids.has(messageId)) {
         const message = this.messages.find((msg) => msg.id === messageId)
         const metaData = tanstackMetadata(message)
-        if(metaData?.modelCallCompleted === true){
-          metaData.modelCallCompleted = false
+        if (metaData?.modelCallCompleted === true) {
+          this.messages = this.messages.map((msg) =>
+            msg.id === messageId
+              ? withTanstackMetadata(msg, { modelCallCompleted: false })
+              : msg,
+          )
         }
       }
       ids.add(messageId)
@@ -1544,6 +1548,7 @@ export class StreamProcessor {
       return
     }
     const { messageId } = this.ensureAssistantMessage()
+    this.mergeMessageMetadata(messageId, undefined)
     const part: SubagentPart = {
       type: 'subagent',
       subagent: {

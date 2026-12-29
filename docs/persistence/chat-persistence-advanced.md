@@ -162,7 +162,9 @@ const streamingMiddleware = [
 
 A snapshot row keeps the call metadata of a finished message, such as `source` and `responseId`, and no other chunk metadata. If the run fails or aborts after a snapshot, the snapshot stays as its assistant message. Its `metadata.tanstack.stopReason` is `'error'` or `'aborted'`.
 
-When you reconnect, the client keeps the `'aborted'` status on a stopped partial reply, even if the reply lacks a run ID. If the server returns a completed reply, the client uses that result.
+When you reconnect, the client keeps the `'aborted'` status only if the server returns a matching partial reply. The reply can match without a run ID. If the server returns a completed reply, the client uses that result.
+
+With `snapshotStreaming` off, the server may return only the user message. In that case, the client replaces the local transcript, so the partial reply and its status disappear.
 
 ### Structured output in the saved transcript
 
