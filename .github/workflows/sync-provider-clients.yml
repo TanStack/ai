@@ -31,27 +31,26 @@ jobs:
 
       - name: Continue the sync branch if it exists
         run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
           branch=refs/remotes/origin/automated/sync-provider-clients
           if git show-ref --verify --quiet "$branch" && ! git merge-base --is-ancestor "$branch" HEAD; then
             git switch --detach "$branch"
+            git merge --no-edit origin/main
           fi
 
       - name: Setup Tools
         uses: TanStack/config/.github/setup@e3cc8e6ec57318842dd54ffba909c99357530f67 # v1.0.0
 
-      - name: Check provider clients
-        id: check
-        continue-on-error: true
-        run: pnpm generate:provider-clients:check
-
+      # Fetch once so drift detection and the commit use the same documents.
       - name: Regenerate provider clients
-        if: steps.check.outcome == 'failure'
         run: pnpm generate:provider-clients
 
       - name: Check for package changes
         id: changes
         run: |
-          if git diff --quiet -- packages/; then
+          git add -- packages/
+          if git diff --cached --quiet -- packages/; then
             echo "changed=false" >> $GITHUB_OUTPUT
           else
             echo "changed=true" >> $GITHUB_OUTPUT
@@ -60,9 +59,24 @@ jobs:
       - name: Commit and push
         if: steps.changes.outputs.changed == 'true'
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add packages/
+          # Include earlier sync commits when refreshing an open PR.
+          node <<'NODE'
+          const { execFileSync } = require('node:child_process')
+          const { readFileSync, writeFileSync } = require('node:fs')
+          const paths = execFileSync('git', ['diff', '--cached', '--name-only', 'origin/main', '--', 'packages/'], { encoding: 'utf8' })
+          const dirs = new Set(paths.trim().split('\n').filter(Boolean).map(path => path.split('/')[1]))
+          const releases = []
+          for (const dir of dirs) {
+            const pkg = JSON.parse(readFileSync(`packages/${dir}/package.json`, 'utf8'))
+            if (!pkg.private) releases.push(`'${pkg.name}': patch`)
+          }
+          if (releases.length) {
+            writeFileSync('.changeset/sync-provider-clients.md', [
+              '---', ...releases.sort(), '---', '', 'Refresh provider HTTP clients from modelschemas.', '',
+            ].join('\n'))
+          }
+          NODE
+          git add -- .changeset/
           git commit -m "chore: sync provider clients"
           # GITHUB_TOKEN pushes do not start the PR Test / E2E workflows.
           # After this job, a maintainer must run those checks from the

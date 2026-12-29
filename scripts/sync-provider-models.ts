@@ -18,7 +18,8 @@
  *
  * - **fal** — 1k+ model-grained endpoints. Endpoint types, image fields and
  *   video durations come from the modelschemas activity documents
- *   (`pnpm generate:provider-clients`).
+ *   (`pnpm generate:provider-clients`). 3D uses `@fal-ai/client` types
+ *   and `scripts/generate-fal-image-field-map.ts` for mesh fields.
  * - **elevenlabs** — id arrays, not ModelMeta constants; see
  *   `scripts/sync-elevenlabs-models.ts`.
  * - **bedrock** — ids are AWS-region-qualified; see

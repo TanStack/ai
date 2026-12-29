@@ -36,6 +36,25 @@ describe('generated OpenAI client', () => {
     expect(headers.get('authorization')).toBe('Bearer sk-test')
   })
 
+  it('honors null header overrides when the SDK sends a generated body', async () => {
+    const { calls, fetch } = recordingFetch(() =>
+      Response.json({ id: 'c1', object: 'chat.completion', choices: [] }),
+    )
+    const client = createOpenAIClient({
+      apiKey: 'sk-test',
+      organization: 'org-default',
+      dataResidency: 'us',
+      fetch,
+    })
+    await client.chat.completions.create(body, {
+      headers: { 'OpenAI-Organization': null, 'X-Trace': 'test' },
+    })
+    const headers = new Headers(calls[0]?.init.headers)
+    expect(headers.has('openai-organization')).toBe(false)
+    expect(headers.get('x-trace')).toBe('test')
+    expect(headers.get('content-type')).toBe('application/json')
+  })
+
   it('streams a chat completion as parsed SSE chunks', async () => {
     const sse = [
       'data: {"id":"c1","choices":[{"index":0,"delta":{"content":"He"}}]}',

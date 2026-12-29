@@ -3404,15 +3404,13 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     for (const [before, change] of split.at) {
       const changeItems: ResponseInput = []
       if (toolChannel && change.tools.length > 0) {
-        changeItems.push({
-          type: 'additional_tools',
-          role: 'developer',
-          // `additional_tools` takes no clock or video read tool. Neither
-          // is here: this branch has no provider tools.
-          tools: this.convertTools(change.tools).filter(
-            (tool) => tool.type !== 'clock' && tool.type !== 'video_read',
-          ),
-        })
+        const converted = this.convertTools(change.tools)
+        const tools = converted.filter(
+          (tool) => tool.type !== 'clock' && tool.type !== 'video_read',
+        )
+        // Subclasses may add tools that only the full request can send.
+        if (tools.length !== converted.length) return undefined
+        changeItems.push({ type: 'additional_tools', role: 'developer', tools })
       }
       if (channels.systemPrompts && change.systemPrompts.length > 0) {
         changeItems.push({

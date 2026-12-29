@@ -2,6 +2,7 @@ import { base64ToArrayBuffer } from '@tanstack/ai-utils'
 import {
   createHttpClient,
   mergeHeaders,
+  mergeSdkHeaders,
   parseSSE,
 } from '@tanstack/ai-utils/http'
 import {
@@ -531,11 +532,9 @@ function sdkTransport(load: () => Promise<OpenAI>): Send {
         ...request,
         // The SDK checks a `timeout` key even when its value is undefined.
         ...(timeout !== undefined && { timeout }),
-        // ponytail: this merge drops a `null` in the request headers. Only
-        // generated bodies, speech, and video downloads take this path.
         headers:
           accept || bodyHeaders
-            ? mergeHeaders(
+            ? mergeSdkHeaders(
                 bodyHeaders,
                 accept ? { Accept: accept } : undefined,
                 request.headers,
@@ -613,10 +612,7 @@ function buildClient(send: Send, baseURL: string) {
     try {
       const { response } = await operation(
         sendWith((built) => {
-          if (
-            request.stream &&
-            built.path.split('?')[0] === '/responses'
-          ) {
+          if (request.stream && built.path.split('?')[0] === '/responses') {
             linked = linkCallerAbort(request.signal)
           }
           return send({

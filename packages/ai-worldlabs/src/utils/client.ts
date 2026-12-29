@@ -63,7 +63,9 @@ export function createWorldLabsClient(
       }
       if (!response.ok) {
         // The hey-api client's error: the JSON body, else the text, else `{}`.
-        const text = await response.text()
+        const text = await response.text().catch((error: unknown) => {
+          throw worldLabsRequestError(prefix, response, error)
+        })
         let json: unknown
         try {
           json = JSON.parse(text)

@@ -3,6 +3,22 @@ import { generateWorld } from '@tanstack/ai'
 import { worldlabsWorld } from '../src'
 
 describe('generated World Labs client', () => {
+  it('preserves the HTTP status when reading the error body fails', async () => {
+    const response = new Response('error', { status: 503 })
+    vi.spyOn(response, 'text').mockRejectedValue(new Error('disconnected'))
+    await expect(
+      generateWorld({
+        threadId: 'thread-1',
+        adapter: worldlabsWorld('marble-1.1', {
+          apiKey: 'wlt_test',
+          fetch: vi.fn<typeof fetch>().mockResolvedValue(response),
+        }),
+        prompt: 'a forest',
+        debug: false,
+      }),
+    ).rejects.toThrow(/503.*disconnected/)
+  })
+
   it('posts worlds:generate, then polls the operation with a GET', async () => {
     const fetcher = vi
       .fn<typeof fetch>()

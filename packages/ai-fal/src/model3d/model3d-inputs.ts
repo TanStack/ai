@@ -179,13 +179,15 @@ function mapImagesToFalFields(
   const override =
     imageRouting.length === 1 && onlyField === 'input_image_url'
       ? { single: 'input_image_url' }
-      : imageRouting.length === 1 && onlyField === 'input_image_urls'
-        ? {
-            single: 'input_image_urls',
-            multi: 'input_image_urls',
-            reference: 'input_image_urls',
-          }
-        : undefined
+      : imageRouting.length === 1 && onlyField === 'image_urls'
+        ? { single: 'image_urls' }
+        : imageRouting.length === 1 && onlyField === 'input_image_urls'
+          ? {
+              single: 'input_image_urls',
+              multi: 'input_image_urls',
+              reference: 'input_image_urls',
+            }
+          : undefined
   const fields = mapImageInputsToFalFields(model, images, override)
   rejectUnknownImageFields(model, fields, imageRouting)
   return fields

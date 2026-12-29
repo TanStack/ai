@@ -79,9 +79,20 @@ async function fetchDoc(id: string, activity?: string) {
 
 async function listActivities(id: string) {
   const response = await fetch(`${API}/schemas/${id}`)
-  if (!response.ok) return []
+  if (!response.ok) {
+    throw new Error(
+      `modelschemas ${response.status} listing activities for ${id}`,
+    )
+  }
   const body: { activities?: Record<string, unknown> } = await response.json()
-  return Object.keys(body.activities ?? {}).sort()
+  const activities = Object.keys(body.activities ?? {}).sort()
+  if (
+    id === 'fal' &&
+    (!activities.includes('image') || !activities.includes('video'))
+  ) {
+    throw new Error('Incomplete fal activity list: expected image and video')
+  }
+  return activities
 }
 
 const pascal = (text: string) =>
@@ -118,7 +129,13 @@ async function main() {
 
       for (const activity of await listActivities(provider.id)) {
         const doc = await fetchDoc(provider.id, activity)
-        if ('skip' in doc) continue
+        if ('skip' in doc) {
+          // fal combines all activity documents into one field map.
+          if (provider.id === 'fal') {
+            throw new Error(`Incomplete fal activity ${activity}: ${doc.skip}`)
+          }
+          continue
+        }
         const parsed = parseDoc(doc.text)
         if (provider.id === 'fal') falActivityDocs.set(activity, parsed)
         if (activity === 'video') videoDocs.set(provider.id, parsed)
