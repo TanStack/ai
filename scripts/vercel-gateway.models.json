@@ -502,7 +502,8 @@
       "output": ["text"]
     },
     "pricing": {
-      "input": "0.00000001"
+      "input": "0.00000001",
+      "varies_by_provider": true
     }
   },
   {
@@ -4149,7 +4150,6 @@
       "file-input",
       "explicit-caching",
       "web-search",
-      "fast",
       "structured-output"
     ],
     "regions": ["eu", "us"],
@@ -4186,12 +4186,6 @@
       "input_cache_read": "0.0000005",
       "input_cache_write": "0.00000625",
       "web_search": "10",
-      "fast": {
-        "input": "0.00001",
-        "output": "0.00005",
-        "input_cache_read": "0.000001",
-        "input_cache_write": "0.0000125"
-      },
       "regional": {
         "eu": {
           "input": "0.0000055",
@@ -4203,13 +4197,7 @@
           "input": "0.0000055",
           "output": "0.0000275",
           "input_cache_read": "0.00000055",
-          "input_cache_write": "0.000006875",
-          "fast": {
-            "input": "0.000011",
-            "output": "0.000055",
-            "input_cache_read": "0.0000011",
-            "input_cache_write": "0.00001375"
-          }
+          "input_cache_write": "0.000006875"
         }
       }
     }
@@ -4269,75 +4257,6 @@
       "output": "0.0000125",
       "input_cache_read": "0.00000025",
       "input_cache_write": "0.000003125"
-    }
-  },
-  {
-    "id": "anthropic/claude-opus-4.8-fast",
-    "object": "model",
-    "created": 1755815280,
-    "released": 1779926400,
-    "owned_by": "anthropic",
-    "name": "Claude Opus 4.8 (Fast)",
-    "description": "Opus 4.8 is a focused upgrade to Opus 4.7 and is Anthropic's best generally available model for coding, agentic tasks, and enterprise workflows. It builds on the strengths of previous Opus models with stronger performance on complex, multi-step coding tasks. Anthropic recommends using it on long-horizon coding and agentic tasks. It is also stronger on professional work, including document drafting, data analysis, and presentations.",
-    "context_window": 1000000,
-    "max_tokens": 128000,
-    "type": "language",
-    "zdr": "all",
-    "audited_zdr": "all",
-    "strict_audited_zdr": "none",
-    "no_training": "all",
-    "tags": [
-      "tool-use",
-      "reasoning",
-      "vision",
-      "file-input",
-      "explicit-caching",
-      "web-search",
-      "fast",
-      "structured-output"
-    ],
-    "regions": ["eu", "us"],
-    "supported_specifications": ["v2", "v3", "v4"],
-    "modalities": {
-      "input": ["text", "image", "pdf"],
-      "output": ["text"]
-    },
-    "supported_parameters": [
-      "max_tokens",
-      "temperature",
-      "stop",
-      "tools",
-      "tool_choice",
-      "reasoning",
-      "include_reasoning",
-      "response_format",
-      "structured_outputs"
-    ],
-    "temperature": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      },
-      {
-        "type": "effort",
-        "values": ["none", "low", "medium", "high", "xhigh", "max"]
-      }
-    ],
-    "knowledge": "2026-01",
-    "pricing": {
-      "input": "0.00001",
-      "output": "0.00005",
-      "input_cache_read": "0.000001",
-      "input_cache_write": "0.0000125",
-      "web_search": "10",
-      "regional": {
-        "us": {
-          "input": "0.000011",
-          "output": "0.000055",
-          "input_cache_read": "0.0000011",
-          "input_cache_write": "0.00001375"
-        }
-      }
     }
   },
   {
@@ -5636,6 +5555,48 @@
     }
   },
   {
+    "id": "assemblyai/stt-3.7-realtime",
+    "object": "model",
+    "created": 1755815280,
+    "released": 1797897600,
+    "owned_by": "assemblyai",
+    "name": "STT-3.7 Realtime",
+    "description": "AssemblyAI's streaming speech-to-text model for live captions, meeting notetakers, and agent assist. Streams partial and final transcripts over WebSocket with word-level timestamps, and is billed per second of session time.",
+    "type": "transcription",
+    "zdr": "none",
+    "audited_zdr": "none",
+    "strict_audited_zdr": "none",
+    "no_training": "none",
+    "tags": ["websocket-transcription"],
+    "supported_specifications": ["v4"],
+    "modalities": {
+      "input": ["audio"],
+      "output": ["text"]
+    },
+    "pricing": {}
+  },
+  {
+    "id": "assemblyai/stt-3.7-realtime-agent",
+    "object": "model",
+    "created": 1755815280,
+    "released": 1797897600,
+    "owned_by": "assemblyai",
+    "name": "STT-3.7 Realtime Agent",
+    "description": "AssemblyAI's most accurate streaming speech-to-text model for voice agents, with fast turn detection and context carried over from the agent's replies. Streams partial and final transcripts over WebSocket, and is billed per second of session time.",
+    "type": "transcription",
+    "zdr": "none",
+    "audited_zdr": "none",
+    "strict_audited_zdr": "none",
+    "no_training": "none",
+    "tags": ["websocket-transcription"],
+    "supported_specifications": ["v4"],
+    "modalities": {
+      "input": ["audio"],
+      "output": ["text"]
+    },
+    "pricing": {}
+  },
+  {
     "id": "assemblyai/tts-1",
     "object": "model",
     "created": 1755815280,
@@ -5703,6 +5664,27 @@
       "input": "0",
       "transcription_duration_cost_per_second": "0.00004167"
     }
+  },
+  {
+    "id": "assemblyai/universal-3.6-pro-realtime",
+    "object": "model",
+    "created": 1755815280,
+    "released": 1797897600,
+    "owned_by": "assemblyai",
+    "name": "Universal-3.6 Pro Realtime",
+    "description": "AssemblyAI's previous flagship streaming speech-to-text model, with native code-switching across 32 languages. Streams partial and final transcripts over WebSocket, and is billed per second of session time.",
+    "type": "transcription",
+    "zdr": "none",
+    "audited_zdr": "none",
+    "strict_audited_zdr": "none",
+    "no_training": "none",
+    "tags": ["websocket-transcription"],
+    "supported_specifications": ["v4"],
+    "modalities": {
+      "input": ["audio"],
+      "output": ["text"]
+    },
+    "pricing": {}
   },
   {
     "id": "baseten/bison-1",
@@ -9329,7 +9311,7 @@
     },
     "pricing": {
       "input": "0",
-      "transcription_duration_cost_per_second": "0.000061112"
+      "transcription_duration_cost_per_second": "0.000055556"
     }
   },
   {
@@ -9346,7 +9328,51 @@
     "strict_audited_zdr": "none",
     "no_training": "none",
     "tags": ["websocket-transcription"],
+    "supported_specifications": ["v4"],
+    "modalities": {
+      "input": ["audio"],
+      "output": ["text"]
+    },
+    "pricing": {}
+  },
+  {
+    "id": "elevenlabs/scribe-v3",
+    "object": "model",
+    "created": 1755815280,
+    "released": 1794355200,
+    "owned_by": "elevenlabs",
+    "name": "Scribe v3",
+    "description": "ElevenLabs' most accurate speech-to-text model for recorded audio, with speaker diarization, word-level timestamps, number formatting and secondary languages for mixed-language audio. Supports more than 90 languages and is billed per second of input audio.",
+    "type": "transcription",
+    "zdr": "none",
+    "audited_zdr": "none",
+    "strict_audited_zdr": "none",
+    "no_training": "none",
     "supported_specifications": ["v3", "v4"],
+    "modalities": {
+      "input": ["audio"],
+      "output": ["text"]
+    },
+    "pricing": {
+      "input": "0",
+      "transcription_duration_cost_per_second": "0.000055556"
+    }
+  },
+  {
+    "id": "elevenlabs/scribe-v3-live",
+    "object": "model",
+    "created": 1755815280,
+    "released": 1794355200,
+    "owned_by": "elevenlabs",
+    "name": "Scribe v3 Live",
+    "description": "ElevenLabs' most accurate real-time speech-to-text model over WebSocket, with turn prediction, manual or voice-activity-based commits, optional word timestamps and language detection. Supports more than 90 languages and is billed per second of streamed audio.",
+    "type": "transcription",
+    "zdr": "none",
+    "audited_zdr": "none",
+    "strict_audited_zdr": "none",
+    "no_training": "none",
+    "tags": ["websocket-transcription"],
+    "supported_specifications": ["v4"],
     "modalities": {
       "input": ["audio"],
       "output": ["text"]
@@ -11874,8 +11900,8 @@
     "owned_by": "google",
     "name": "Gemini 4 Neon",
     "description": "Gemini 4 Neon is Google's fast multimodal reasoning model for coding, agentic workflows, and complex tasks, delivering high-quality results with low latency. It accepts text, images, video, and documents, with tool calling and structured outputs for building responsive applications.",
-    "context_window": 1000000,
-    "max_tokens": 1000000,
+    "context_window": 1048576,
+    "max_tokens": 1048576,
     "type": "language",
     "zdr": "some",
     "audited_zdr": "some",
@@ -11966,8 +11992,8 @@
     "owned_by": "google",
     "name": "Gemini 4 Neon (Fast)",
     "description": "Gemini 4 Neon is Google's fast multimodal reasoning model for coding, agentic workflows, and complex tasks, delivering high-quality results with low latency. It accepts text, images, video, and documents, with tool calling and structured outputs for building responsive applications.",
-    "context_window": 1000000,
-    "max_tokens": 1000000,
+    "context_window": 1048576,
+    "max_tokens": 1048576,
     "type": "language",
     "zdr": "some",
     "audited_zdr": "some",
@@ -13263,52 +13289,6 @@
     }
   },
   {
-    "id": "inception/mercury-3",
-    "object": "model",
-    "created": 1755815280,
-    "released": 1792368000,
-    "owned_by": "inception",
-    "name": "Mercury 3",
-    "description": "Mercury 3 is Inception’s most capable model for agentic workflows and real-time applications. It is one of the world’s fastest models, powered by diffusion.",
-    "context_window": 1000000,
-    "max_tokens": 131072,
-    "type": "language",
-    "zdr": "none",
-    "audited_zdr": "none",
-    "strict_audited_zdr": "none",
-    "no_training": "all",
-    "tags": ["implicit-caching", "reasoning", "structured-output", "tool-use"],
-    "supported_specifications": ["v2", "v3", "v4"],
-    "modalities": {
-      "input": ["text"],
-      "output": ["text"]
-    },
-    "supported_parameters": [
-      "max_tokens",
-      "temperature",
-      "stop",
-      "tools",
-      "tool_choice",
-      "reasoning",
-      "include_reasoning",
-      "response_format",
-      "structured_outputs"
-    ],
-    "temperature": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": ["instant", "low", "medium", "high"]
-      }
-    ],
-    "deprecated_at": 1798434300000,
-    "pricing": {
-      "input": "0.0000001",
-      "output": "0.00000035",
-      "input_cache_read": "0.00000001"
-    }
-  },
-  {
     "id": "inclusionai/ling-3.0-flash",
     "object": "model",
     "created": 1755815280,
@@ -13761,8 +13741,8 @@
       "output": ["audio"]
     },
     "pricing": {
-      "input": "0.000025",
-      "speech_input_character_cost": "0.000025"
+      "input": "0.00002",
+      "speech_input_character_cost": "0.00002"
     }
   },
   {
@@ -16456,13 +16436,13 @@
     "released": 1796256000,
     "owned_by": "minimax",
     "name": "MiniMax M4",
-    "description": "MiniMax M4 is MiniMax's 3T-parameter flagship model with a 1M-token context window, built for long-horizon coding across large codebases. It reasons on every request with adjustable reasoning effort, supports tool use, and accepts text and image input.",
-    "context_window": 1000000,
-    "max_tokens": 262144,
+    "description": "MiniMax M4 is MiniMax's flagship mixture-of-experts model for long-horizon coding and agentic work, with a 1,048,576-token context window, text and image input, always-on reasoning with low to max effort, tool calling, structured outputs, and implicit prompt caching.",
+    "context_window": 1048576,
+    "max_tokens": 1048576,
     "type": "language",
     "zdr": "some",
-    "audited_zdr": "none",
-    "strict_audited_zdr": "none",
+    "audited_zdr": "some",
+    "strict_audited_zdr": "some",
     "no_training": "some",
     "tags": [
       "implicit-caching",
@@ -17314,8 +17294,8 @@
     "owned_by": "moonshotai",
     "name": "Kimi K2.6",
     "description": "Kimi K2.6 demonstrates particularly strong performance in long-horizon coding tasks and produces professional-grade design with code and vision.",
-    "context_window": 262000,
-    "max_tokens": 262000,
+    "context_window": 262144,
+    "max_tokens": 262144,
     "type": "language",
     "zdr": "some",
     "audited_zdr": "none",
@@ -17327,67 +17307,11 @@
       "tool-use",
       "vision",
       "open-weights",
-      "video-input",
       "structured-output"
     ],
     "supported_specifications": ["v2", "v3", "v4"],
     "modalities": {
-      "input": ["text", "image", "video"],
-      "output": ["text"]
-    },
-    "supported_parameters": [
-      "max_tokens",
-      "temperature",
-      "stop",
-      "tools",
-      "tool_choice",
-      "reasoning",
-      "include_reasoning",
-      "response_format",
-      "structured_outputs"
-    ],
-    "temperature": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      }
-    ],
-    "knowledge": "2025-01",
-    "pricing": {
-      "input": "0.00000095",
-      "output": "0.000004",
-      "input_cache_read": "0.00000016",
-      "varies_by_provider": true
-    }
-  },
-  {
-    "id": "moonshotai/kimi-k2.7-code",
-    "object": "model",
-    "created": 1755815280,
-    "released": 1781222400,
-    "owned_by": "moonshotai",
-    "name": "Kimi K2.7 Code",
-    "description": "Kimi-K2.7-Code is a coding model from Moonshot AI. It has  improved coding & agent performance over K2.6, more reasoning efficiency with less overthinking, and improved instruction following for long-horizon coding.",
-    "context_window": 256000,
-    "max_tokens": 32768,
-    "type": "language",
-    "zdr": "all",
-    "audited_zdr": "none",
-    "strict_audited_zdr": "none",
-    "no_training": "all",
-    "tags": [
-      "reasoning",
-      "tool-use",
-      "implicit-caching",
-      "file-input",
-      "vision",
-      "video-input",
-      "structured-output",
-      "open-weights"
-    ],
-    "supported_specifications": ["v2", "v3", "v4"],
-    "modalities": {
-      "input": ["text", "image", "pdf", "video"],
+      "input": ["text", "image"],
       "output": ["text"]
     },
     "supported_parameters": [
@@ -17416,69 +17340,7 @@
       "input": "0.00000095",
       "output": "0.000004",
       "input_cache_read": "0.00000019",
-      "fast": {
-        "input": "0.0000019",
-        "output": "0.000008",
-        "input_cache_read": "0.00000038"
-      }
-    }
-  },
-  {
-    "id": "moonshotai/kimi-k2.7-code-highspeed",
-    "object": "model",
-    "created": 1755815280,
-    "released": 1781481600,
-    "owned_by": "moonshotai",
-    "name": "Kimi K2.7 Code High Speed",
-    "description": "Kimi K2.7 Code HighSpeed is the high-speed version of Kimi K2.7 Code, the same model as Kimi K2.7 Code, but with an output speed of approximately 180 Tokens/s and up to 260 Tokens/s in short context scenarios, delivering a more extreme coding experience.",
-    "context_window": 262144,
-    "max_tokens": 32768,
-    "type": "language",
-    "zdr": "all",
-    "audited_zdr": "none",
-    "strict_audited_zdr": "none",
-    "no_training": "all",
-    "tags": [
-      "reasoning",
-      "tool-use",
-      "vision",
-      "file-input",
-      "implicit-caching",
-      "video-input",
-      "structured-output",
-      "open-weights"
-    ],
-    "supported_specifications": ["v2", "v3", "v4"],
-    "modalities": {
-      "input": ["text", "image", "pdf", "video"],
-      "output": ["text"]
-    },
-    "supported_parameters": [
-      "max_tokens",
-      "temperature",
-      "stop",
-      "tools",
-      "tool_choice",
-      "reasoning",
-      "include_reasoning",
-      "response_format",
-      "structured_outputs"
-    ],
-    "temperature": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      },
-      {
-        "type": "effort",
-        "values": ["none", "low", "medium", "high"]
-      }
-    ],
-    "knowledge": "2025-01",
-    "pricing": {
-      "input": "0.0000019",
-      "output": "0.000008",
-      "input_cache_read": "0.00000038"
+      "varies_by_provider": true
     }
   },
   {
@@ -17731,6 +17593,59 @@
     }
   },
   {
+    "id": "moonshotai/kimi-k3.2-flash",
+    "object": "model",
+    "created": 1755815280,
+    "released": 1798156800,
+    "owned_by": "moonshotai",
+    "name": "Kimi K3.2 Flash",
+    "description": "Kimi K3.2 Flash is a fast, low-cost Moonshot AI model in the Kimi K3 series that always reasons, with a 1M-token context window, vision input, tool use and structured outputs.",
+    "context_window": 1048576,
+    "max_tokens": 1048576,
+    "type": "language",
+    "zdr": "none",
+    "audited_zdr": "none",
+    "strict_audited_zdr": "none",
+    "no_training": "all",
+    "tags": [
+      "implicit-caching",
+      "reasoning",
+      "structured-output",
+      "tool-use",
+      "vision",
+      "open-weights"
+    ],
+    "supported_specifications": ["v2", "v3", "v4"],
+    "modalities": {
+      "input": ["text", "image"],
+      "output": ["text"]
+    },
+    "supported_parameters": [
+      "max_tokens",
+      "temperature",
+      "stop",
+      "tools",
+      "tool_choice",
+      "reasoning",
+      "include_reasoning",
+      "response_format",
+      "structured_outputs"
+    ],
+    "temperature": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": ["low", "medium", "high", "xhigh", "max"]
+      }
+    ],
+    "pricing": {
+      "input": "0.0000003",
+      "output": "0.0000012",
+      "input_cache_read": "0.000000006",
+      "input_cache_write": "0.0000003"
+    }
+  },
+  {
     "id": "morph/morph-v3-fast",
     "object": "model",
     "created": 1755815280,
@@ -17819,11 +17734,43 @@
       "output": ["text"]
     },
     "pricing": {
-      "input": "0.00000004",
+      "input": "0.000000035",
       "output": "0",
       "regional": {
         "us": {
-          "input": "0.00000004"
+          "input": "0.000000035"
+        }
+      }
+    }
+  },
+  {
+    "id": "nace-ai/drex-max-v2.5",
+    "object": "model",
+    "created": 1755815280,
+    "released": 1798070400,
+    "owned_by": "nace-ai",
+    "name": "Drex Max v2.5",
+    "description": "Drex Max v2.5 is Nace AI's current multimodal decision model for boolean, choice, and score questions over text and images, such as reading a screenshot to choose an agent's next action. It returns structured answers and probability distributions. Its 262,144-token limit applies to the whole packed request, including shared state, images, all questions, formatting, and decision markers.",
+    "context_window": 262144,
+    "max_tokens": 0,
+    "type": "evaluation",
+    "zdr": "none",
+    "audited_zdr": "none",
+    "strict_audited_zdr": "none",
+    "no_training": "none",
+    "tags": ["vision"],
+    "regions": ["us"],
+    "supported_specifications": ["v4"],
+    "modalities": {
+      "input": ["text", "image"],
+      "output": ["text"]
+    },
+    "pricing": {
+      "input": "0.000000035",
+      "output": "0",
+      "regional": {
+        "us": {
+          "input": "0.000000035"
         }
       }
     }
@@ -29542,33 +29489,6 @@
     }
   },
   {
-    "id": "perplexity/pplx-decider-flash-v1.2",
-    "object": "model",
-    "created": 1755815280,
-    "released": 1792108800,
-    "owned_by": "perplexity",
-    "name": "Decider Flash V1.2 4B",
-    "description": "Perplexity Decider Flash V1.2 is a 4B multimodal decision model for high-volume classification, routing, labeling, and filtering. It evaluates text, structured JSON, and images against yes/no questions, custom choices, and ordered rubrics, returning typed answers with probabilities. It supports a 256K context window.",
-    "context_window": 262144,
-    "max_tokens": 0,
-    "type": "evaluation",
-    "zdr": "none",
-    "audited_zdr": "none",
-    "strict_audited_zdr": "none",
-    "no_training": "all",
-    "tags": ["vision"],
-    "supported_specifications": ["v4"],
-    "modalities": {
-      "input": ["text", "image"],
-      "output": ["text"]
-    },
-    "pricing": {
-      "input": "0.00000001",
-      "output": "0",
-      "web_search": "1"
-    }
-  },
-  {
     "id": "perplexity/pplx-decider-flash-v1.3",
     "object": "model",
     "created": 1755815280,
@@ -29787,6 +29707,7 @@
         "values": ["low", "medium", "high", "xhigh"]
       }
     ],
+    "deprecated_at": 1799305200000,
     "pricing": {
       "input": "0.000004",
       "output": "0.00002",
@@ -29837,6 +29758,7 @@
         "values": ["low", "medium", "high", "xhigh"]
       }
     ],
+    "deprecated_at": 1799305200000,
     "pricing": {
       "input": "0.000006",
       "output": "0.00003",
@@ -32967,64 +32889,9 @@
     "released": 1793664000,
     "owned_by": "tencent",
     "name": "Tencent Hy4",
-    "description": "Tencent Hy4 is a text model for coding, reasoning, and agentic workflows. It supports tool calling, structured outputs, and prompt caching, with a 1M-token context window for tasks such as software engineering, document analysis, and office automation.",
-    "context_window": 1024000,
-    "max_tokens": 64000,
-    "type": "language",
-    "zdr": "none",
-    "audited_zdr": "none",
-    "strict_audited_zdr": "none",
-    "no_training": "none",
-    "tags": [
-      "implicit-caching",
-      "reasoning",
-      "structured-output",
-      "tool-use",
-      "vision",
-      "open-weights"
-    ],
-    "supported_specifications": ["v2", "v3", "v4"],
-    "modalities": {
-      "input": ["text", "image"],
-      "output": ["text"]
-    },
-    "supported_parameters": [
-      "max_tokens",
-      "temperature",
-      "stop",
-      "tools",
-      "tool_choice",
-      "reasoning",
-      "include_reasoning",
-      "response_format",
-      "structured_outputs"
-    ],
-    "temperature": true,
-    "reasoning_options": [
-      {
-        "type": "toggle"
-      },
-      {
-        "type": "effort",
-        "values": ["none", "high"]
-      }
-    ],
-    "pricing": {
-      "input": "0.000000417",
-      "output": "0.0000012505",
-      "input_cache_read": "0.000000021"
-    }
-  },
-  {
-    "id": "tencent/hy4-flash",
-    "object": "model",
-    "created": 1755815280,
-    "released": 1794787200,
-    "owned_by": "tencent",
-    "name": "Hy4 Flash",
-    "description": "Tencent Hy4 Flash is a lower-cost model in the Hy4 family for coding, reasoning, and agentic workflows. It supports deep reasoning with preserved thinking, tool calling, structured outputs, prompt caching, and image understanding, with a 1M-token context window.",
-    "context_window": 1024000,
-    "max_tokens": 64000,
+    "description": "Tencent Hy4 is a 770B-parameter mixture-of-experts model (49B active) with text and image input (one image per request), a 1M-token context window, reasoning with none/low/medium/high/xhigh effort, tool calling, structured outputs and implicit prompt caching.",
+    "context_window": 1048576,
+    "max_tokens": 131072,
     "type": "language",
     "zdr": "some",
     "audited_zdr": "none",
@@ -33062,6 +32929,66 @@
       {
         "type": "effort",
         "values": ["none", "high"]
+      }
+    ],
+    "pricing": {
+      "input": "0.000000834",
+      "output": "0.000002501",
+      "input_cache_read": "0.000000042",
+      "varies_by_provider": true
+    }
+  },
+  {
+    "id": "tencent/hy4-flash",
+    "object": "model",
+    "created": 1755815280,
+    "released": 1794787200,
+    "owned_by": "tencent",
+    "name": "Hy4 Flash",
+    "description": "Tencent Hy4 Flash is a multimodal Mixture-of-Experts model in the Hy4 family (220B total, ~12B active parameters) built for coding, reasoning, tool calling, structured outputs, and image understanding. Fireworks serves it serverlessly with a 262K context window and prompt caching.",
+    "context_window": 262144,
+    "max_tokens": 64000,
+    "type": "language",
+    "zdr": "all",
+    "audited_zdr": "none",
+    "strict_audited_zdr": "none",
+    "no_training": "all",
+    "tags": [
+      "implicit-caching",
+      "reasoning",
+      "structured-output",
+      "tool-use",
+      "vision",
+      "open-weights"
+    ],
+    "supported_specifications": ["v2", "v3", "v4"],
+    "modalities": {
+      "input": ["text", "image"],
+      "output": ["text"]
+    },
+    "supported_parameters": [
+      "max_tokens",
+      "temperature",
+      "stop",
+      "tools",
+      "tool_choice",
+      "reasoning",
+      "include_reasoning",
+      "response_format",
+      "structured_outputs"
+    ],
+    "temperature": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      },
+      {
+        "type": "effort",
+        "values": ["none", "low", "medium", "high"]
+      },
+      {
+        "type": "budget_tokens",
+        "min": 1024
       }
     ],
     "pricing": {
@@ -33114,6 +33041,63 @@
       "input": "0.000000834",
       "output": "0.000002501",
       "input_cache_read": "0.000000042"
+    }
+  },
+  {
+    "id": "tencent/hy4.1-flash",
+    "object": "model",
+    "created": 1755815280,
+    "released": 1797984000,
+    "owned_by": "tencent",
+    "name": "Tencent Hy4.1 Flash",
+    "description": "Tencent Hy4.1 Flash is the upgraded Hy4 Flash, a 220B-parameter mixture-of-experts model with about 12B active parameters, built for coding, agent workflows, slides, documents and spreadsheets, frontend generation and computer use. It takes text and image input (up to 30 images per request) with a 1M-token context window, and supports reasoning, tool calling, structured outputs and implicit prompt caching.",
+    "context_window": 1048576,
+    "max_tokens": 131072,
+    "type": "language",
+    "zdr": "some",
+    "audited_zdr": "none",
+    "strict_audited_zdr": "none",
+    "no_training": "some",
+    "tags": [
+      "implicit-caching",
+      "reasoning",
+      "structured-output",
+      "tool-use",
+      "vision",
+      "open-weights",
+      "video-input"
+    ],
+    "supported_specifications": ["v2", "v3", "v4"],
+    "modalities": {
+      "input": ["text", "image", "video"],
+      "output": ["text"]
+    },
+    "supported_parameters": [
+      "max_tokens",
+      "temperature",
+      "stop",
+      "tools",
+      "tool_choice",
+      "reasoning",
+      "include_reasoning",
+      "response_format",
+      "structured_outputs"
+    ],
+    "temperature": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      },
+      {
+        "type": "effort",
+        "values": ["none", "high"]
+      }
+    ],
+    "pricing": {
+      "input": "0.000000056",
+      "output": "0.0000002248",
+      "input_cache_read": "0.0000000024",
+      "varies_by_provider": true
     }
   },
   {
@@ -33544,6 +33528,140 @@
         }
       }
     }
+  },
+  {
+    "id": "upstage/solar-mini-4.5",
+    "object": "model",
+    "created": 1755815280,
+    "released": 1796256000,
+    "owned_by": "upstage",
+    "name": "Solar Mini 4.5",
+    "description": "Solar Mini 4.5 is Upstage's compact, cost-efficient model for agentic work at scale, with 34B total and 3B active parameters. It reads up to 524,288 tokens, can reason before it answers at a selectable effort, and supports tool calling and JSON schema structured outputs in English, Korean, and Japanese.",
+    "context_window": 524288,
+    "max_tokens": 131072,
+    "type": "language",
+    "zdr": "none",
+    "audited_zdr": "none",
+    "strict_audited_zdr": "none",
+    "no_training": "none",
+    "tags": ["implicit-caching", "reasoning", "structured-output", "tool-use"],
+    "supported_specifications": ["v3", "v4"],
+    "modalities": {
+      "input": ["text"],
+      "output": ["text"]
+    },
+    "supported_parameters": [
+      "max_tokens",
+      "temperature",
+      "stop",
+      "tools",
+      "tool_choice",
+      "reasoning",
+      "include_reasoning",
+      "response_format",
+      "structured_outputs"
+    ],
+    "temperature": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      },
+      {
+        "type": "effort",
+        "values": ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+      }
+    ],
+    "pricing": {
+      "input": "0.00000003",
+      "output": "0.00000012",
+      "input_cache_read": "0.000000003"
+    }
+  },
+  {
+    "id": "upstage/solar-pro-4",
+    "object": "model",
+    "created": 1755815280,
+    "released": 1785974400,
+    "owned_by": "upstage",
+    "name": "Solar Pro 4",
+    "description": "Solar Pro 4 is Upstage's flagship model for agentic work. It reads up to 524,288 tokens, can reason before it answers at a selectable effort, and calls tools, with particular strength in document-based work, coding, and business tasks across English, Korean, and Japanese.",
+    "context_window": 524288,
+    "max_tokens": 131072,
+    "type": "language",
+    "zdr": "none",
+    "audited_zdr": "none",
+    "strict_audited_zdr": "none",
+    "no_training": "none",
+    "tags": ["implicit-caching", "reasoning", "tool-use"],
+    "supported_specifications": ["v3", "v4"],
+    "modalities": {
+      "input": ["text"],
+      "output": ["text"]
+    },
+    "supported_parameters": [
+      "max_tokens",
+      "temperature",
+      "stop",
+      "tools",
+      "tool_choice",
+      "reasoning",
+      "include_reasoning"
+    ],
+    "temperature": true,
+    "reasoning_options": [
+      {
+        "type": "toggle"
+      },
+      {
+        "type": "effort",
+        "values": ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+      }
+    ],
+    "pricing": {
+      "input": "0.00000015",
+      "output": "0.0000006",
+      "input_cache_read": "0.00000003"
+    }
+  },
+  {
+    "id": "vercel/auto",
+    "object": "model",
+    "created": 1795564800,
+    "owned_by": "vercel",
+    "name": "Auto",
+    "description": "Vercel's auto router. A decision model rates each request, and the router picks the member that fits it best.",
+    "type": "language",
+    "models": [
+      "google/gemini-4-neon",
+      "openai/gpt-6.2-sol",
+      "google/gemini-helium"
+    ],
+    "kind": "router",
+    "context_window": 872000,
+    "max_tokens": 128000,
+    "modalities": {
+      "input": ["text", "image", "pdf"],
+      "output": ["text"]
+    },
+    "supported_parameters": [
+      "max_tokens",
+      "stop",
+      "tools",
+      "tool_choice",
+      "reasoning",
+      "include_reasoning",
+      "response_format",
+      "structured_outputs"
+    ],
+    "tags": [
+      "reasoning",
+      "file-input",
+      "vision",
+      "tool-use",
+      "web-search",
+      "implicit-caching",
+      "structured-output"
+    ]
   },
   {
     "id": "voyage/rerank-2.5",
@@ -34722,7 +34840,7 @@
     "name": "GLM 5.3",
     "description": "GLM 5.3 delivers comprehensive advancements in complex software engineering and agent capabilities. It uses the same base model as GLM-5.2, with all improvements driven by post-training.",
     "context_window": 1000000,
-    "max_tokens": 1000000,
+    "max_tokens": 131072,
     "type": "language",
     "zdr": "some",
     "audited_zdr": "some",
