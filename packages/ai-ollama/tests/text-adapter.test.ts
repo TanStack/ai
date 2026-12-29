@@ -293,7 +293,7 @@ describe('OllamaTextAdapter.chatStream (content streaming)', () => {
     )
   })
 
-  const streamTypes = async (messages: Array<Record<string, unknown>>) => {
+  const streamMessages = async (messages: Array<Record<string, unknown>>) => {
     chatMock.mockResolvedValueOnce(
       asyncIterable(
         messages.map((message, index) => ({
@@ -313,8 +313,36 @@ describe('OllamaTextAdapter.chatStream (content streaming)', () => {
         tools: [searchTool],
       }),
     )
-    return chunks.map((c) => c.type)
+    return chunks
   }
+
+  const streamTypes = async (messages: Array<Record<string, unknown>>) =>
+    (await streamMessages(messages)).map((c) => c.type)
+
+  it('opens a new reasoning message for thinking after text', async () => {
+    const chunks = await streamMessages([
+      { thinking: 'A' },
+      { content: 'B' },
+      { thinking: 'C' },
+      { content: 'D' },
+    ])
+    const idsOf = (type: EventType) =>
+      chunks
+        .filter((c) => c.type === type)
+        .map((c) => (c as { messageId: string }).messageId)
+
+    const [first, second, ...rest] = idsOf(EventType.REASONING_START)
+    expect(rest).toEqual([])
+    expect(second).toBeDefined()
+    expect(second).not.toBe(first)
+    for (const type of [
+      EventType.REASONING_MESSAGE_START,
+      EventType.REASONING_MESSAGE_CONTENT,
+      EventType.REASONING_MESSAGE_END,
+      EventType.REASONING_END,
+    ])
+      expect(idsOf(type)).toEqual([first, second])
+  })
 
   it('sends the thinking before the text of the same chunk', async () => {
     expect(
