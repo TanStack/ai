@@ -1896,47 +1896,61 @@ describe('GeminiTextInteractionsAdapter', () => {
       expect(parents()).toEqual(['int_start', 'int_start'])
     })
 
-    it('keeps the id of the caller when the caller moves on to another one', async () => {
-      mockCall('int_a', 'call_a')
-      mockAnswer()
+    it.each([
+      {
+        label: 'moves on to another id',
+        recordedCallId: 'call_a',
+        followUpParent: 'int_other',
+      },
+      {
+        label: 'sends a result for an unrelated call id',
+        recordedCallId: 'unrelated_call',
+        followUpParent: 'int_start',
+      },
+    ])(
+      'keeps the id of the caller when the caller $label',
+      async ({ recordedCallId, followUpParent }) => {
+        mockCall('int_a', recordedCallId)
+        mockAnswer()
 
-      const adapter = createAdapter()
-      const user = { role: 'user' as const, content: 'Weather?' }
-      const tools: Array<Tool> = [{ name: 'lookup', description: 'lookup' }]
-      await collectChunks(
-        chat({
-          adapter,
-          threadId: 'thread_provided_moved',
-          messages: [user],
-          modelOptions: { previous_interaction_id: 'int_start' },
-          tools,
-        }),
-      )
-      await collectChunks(
-        chat({
-          adapter,
-          threadId: 'thread_provided_moved',
-          messages: [
-            user,
-            {
-              role: 'assistant',
-              content: '',
-              toolCalls: [
-                {
-                  id: 'call_a',
-                  type: 'function',
-                  function: { name: 'lookup', arguments: '{}' },
-                },
-              ],
-            },
-            { role: 'tool', toolCallId: 'call_a', content: 'Sunny' },
-          ],
-          modelOptions: { previous_interaction_id: 'int_other' },
-          tools,
-        }),
-      )
-      expect(parents()).toEqual(['int_start', 'int_other'])
-    })
+        const adapter = createAdapter()
+        const user = { role: 'user' as const, content: 'Weather?' }
+        const tools: Array<Tool> = [{ name: 'lookup', description: 'lookup' }]
+        await collectChunks(
+          chat({
+            adapter,
+            threadId: 'thread_provided_moved',
+            messages: [user],
+            modelOptions: { previous_interaction_id: 'int_start' },
+            tools,
+          }),
+        )
+        await collectChunks(
+          chat({
+            adapter,
+            threadId: 'thread_provided_moved',
+            messages: [
+              user,
+              {
+                role: 'assistant',
+                content: '',
+                toolCalls: [
+                  {
+                    id: 'call_a',
+                    type: 'function',
+                    function: { name: 'lookup', arguments: '{}' },
+                  },
+                ],
+              },
+              { role: 'tool', toolCallId: 'call_a', content: 'Sunny' },
+            ],
+            modelOptions: { previous_interaction_id: followUpParent },
+            tools,
+          }),
+        )
+        expect(parents()).toEqual(['int_start', followUpParent])
+      },
+    )
   })
 
   it('evicts the captured interactionId after a terminal RUN_FINISHED(stop)', async () => {
