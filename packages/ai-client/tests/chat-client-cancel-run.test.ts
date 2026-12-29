@@ -4,6 +4,7 @@ import {
   fetchHttpStream,
   fetchServerSentEvents,
 } from '../src/connection-adapters'
+import type { UIMessage } from '../src/types'
 
 /**
  * A fetch that keeps the chat POST open until its signal aborts, and records
@@ -176,7 +177,15 @@ describe('ChatClient.stop() stopReason', () => {
       )
       const client = new ChatClient({
         threadId: 't1',
-        connection: fetchServerSentEvents('/api/chat', { fetchClient }),
+        persistence: true,
+        connection: {
+          ...fetchServerSentEvents('/api/chat', { fetchClient }),
+          hydrate: async () => ({
+            messages: before.slice(0, 2),
+            activeRun: null,
+            interrupts: null,
+          }),
+        },
       })
       void client.sendMessage('Question')
       await vi.waitFor(() =>
@@ -203,7 +212,7 @@ describe('ChatClient.stop() stopReason', () => {
         })
       }
 
-      const before = structuredClone(client.getMessages())
+      const before: Array<UIMessage> = structuredClone(client.getMessages())
       client.stop()
 
       const [question, assistant, ...rest] = client.getMessages()
@@ -214,6 +223,13 @@ describe('ChatClient.stop() stopReason', () => {
         metadata: { tanstack: { stopReason: 'aborted' } },
       })
       expect(rest).toEqual(before.slice(2))
+
+      client.detach()
+      client.attach()
+      await vi.waitFor(() =>
+        expect(client.getMessages()).toEqual([question, assistant]),
+      )
+      client.detach()
     },
   )
 })

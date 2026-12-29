@@ -1378,6 +1378,13 @@ export class StreamProcessor {
       (this.activeRuns.size === 1 ? [...this.activeRuns][0] : undefined)
     if (runId !== undefined) {
       const ids = this.callMessageIds.get(runId) ?? new Set<string>()
+      if(!ids.has(messageId)){
+        const message = this.messages.find((msg) => msg.id === messageId)
+        const metaData = tanstackMetadata(message)
+        if(metaData?.modelCallCompleted === true){
+          metaData.modelCallCompleted = false
+        }
+      }
       ids.add(messageId)
       this.callMessageIds.set(runId, ids)
     } else {
@@ -1915,10 +1922,24 @@ export class StreamProcessor {
       normalized,
       prevMessages,
     ).map((msg) => {
-      if (msg.metadata != null) return msg
       const prev = prevById.get(msg.id)
       if (prev?.metadata == null) return msg
-      return { ...msg, metadata: prev.metadata }
+      if (msg.metadata == null) {
+        return { ...msg, metadata: prev.metadata }
+      }
+      const client = tanstackMetadata(prev)
+      const server = tanstackMetadata(msg)
+      if(
+        client?.modelCallCompleted === true &&
+        server?.modelCallCompleted === undefined &&
+        client.responseId != null &&
+        client.responseId === server?.responseId
+      ){
+        return withTanstackMetadata(msg, {
+          modelCallCompleted: true,
+        })
+      }
+      return msg
     })
     this.messages = this.mergeOmittedActivity(
       prevMessages,

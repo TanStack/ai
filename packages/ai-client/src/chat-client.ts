@@ -1021,6 +1021,8 @@ export class ChatClient<
   private loadOlderMessagesInFlight = false
   private historyGeneration = 0
   private devtoolsMounted = false
+  private providerRunId: string | null = null
+  private cancelledAssistantId: string | null = null
 
   private readonly callbacksRef: {
     current: {
@@ -1749,6 +1751,7 @@ export class ChatClient<
         this.setError(undefined)
         this.setStatus('ready')
       }
+      const stoppedAssistantId = this.cancelledAssistantId
       this.hydrationError = undefined
       this.applyHydrationPage(result.page)
       if (result.messages.length > 0) {
@@ -1756,14 +1759,16 @@ export class ChatClient<
         // A stop before attach() can race a server snapshot of the partial reply.
         const cancelledRunId = this.cancelledRunId
         if (cancelledRunId) {
-          const stopped = this.processor
-            .getMessages()
-            .findLast(
-              (message) =>
-                message.role === 'assistant' &&
-                messageRunIdOf(message) === cancelledRunId &&
-                tanstackMetadata(message)?.stopReason === 'aborted',
-            )
+          const stopped = this.processor.getMessages().findLast((message) => {
+          const runId = messageRunIdOf(message)
+          return (
+            message.role === 'assistant' &&
+            (runId === undefined
+            ? message.id === stoppedAssistantId
+          : runId === cancelledRunId) &&
+            tanstackMetadata(message)?.stopReason === 'aborted'
+    )
+  })
           if (stopped) {
             const index = windowMessages.findIndex(
               (message) =>
@@ -1911,6 +1916,9 @@ export class ChatClient<
   ): void {
     if (chunk.type === 'RUN_STARTED') {
       const chunkRunId = getChunkRunId(chunk) ?? chunk.runId
+      if(chunkRunId === this.currentRunId){
+        this.providerRunId = chunk.runId
+      }
       const parentRunId =
         'parentRunId' in chunk && typeof chunk.parentRunId === 'string'
           ? chunk.parentRunId
@@ -2141,6 +2149,7 @@ export class ChatClient<
 
   private setCurrentRunId(runId: string | null): void {
     if (this.currentRunId === runId) return
+    this.providerRunId = null
     patchAtom(this.snapshotAtom, { runId })
     this.callbacksRef.current.onRunIdChange(runId)
   }
@@ -3413,6 +3422,7 @@ export class ChatClient<
       return false
     }
     this.cancelledRunId = null
+    this.cancelledAssistantId = null
 
     // Track generation so a superseded stream's cleanup doesn't clobber the new one
     const generation = ++this.streamGeneration
@@ -3844,10 +3854,11 @@ export class ChatClient<
     // open assistant before cancellation clears the stream state.
     const stoppedAssistantId =
       hadLocalStream && stoppedRunId
-        ? this.processor.openMessageOfRun(stoppedRunId)
+        ? this.processor.openMessageOfRun(this.providerRunId ?? stoppedRunId)
         : null
     if (stoppedRunId) {
       this.cancelledRunId = stoppedRunId
+      this.cancelledAssistantId = stoppedAssistantId
       // Opt-in server cancel (`cancelUrl`). Best effort: the local stop is done.
       const run = { runId: stoppedRunId, threadId: this.threadId }
       void (async () => this.connection.cancelRun?.(run))().catch(() => {})
