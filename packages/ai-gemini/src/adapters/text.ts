@@ -1228,8 +1228,6 @@ export class GeminiTextAdapter<
               ...(textSinceCall && { afterText: true }),
             })
           }
-          if (part.text?.trim() && !part.thought) textSinceCall = true
-
           if (part.text) {
             if (part.thought) {
               // Emit REASONING start events on first thinking content
@@ -1261,6 +1259,7 @@ export class GeminiTextAdapter<
                 timestamp: Date.now(),
               }
             } else if (hasEmittedTextMessageStart || part.text.trim()) {
+              textSinceCall = true
               // Close reasoning before text starts
               yield* closeReasoning()
 

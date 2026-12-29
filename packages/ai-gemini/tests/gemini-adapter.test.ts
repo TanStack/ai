@@ -1149,6 +1149,16 @@ describe('GeminiAdapter through AI', () => {
           functionCallPart('call_2'),
         ],
       },
+      {
+        label: 'after a preserved space following a function call',
+        parts: [
+          { text: 'Starting.' },
+          functionCallPart('call_1'),
+          { text: ' ' },
+          toolCallPart,
+          toolResponsePart,
+        ],
+      },
     ])(
       'sends built-in tool parts back after text $label',
       async ({ parts }) => {
