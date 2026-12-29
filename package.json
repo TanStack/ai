@@ -91,7 +91,7 @@
     "fast-check": "^4.11.0",
     "happy-dom": "^20.14.6",
     "kiira": "0.6.0",
-    "knip": "^6.59.0",
+    "knip": "6.27.0",
     "kubb": "5.16.1",
     "markdown-link-extractor": "^4.0.4",
     "nx": "24.2.1",
