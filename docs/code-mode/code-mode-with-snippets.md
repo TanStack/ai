@@ -309,7 +309,7 @@ The file storage writes this layout:
     code.ts
 ```
 
-`createFileSnippetStorage` takes `directory` and an optional `trustStrategy` (default: `createDefaultTrustStrategy()`).
+`createFileSnippetStorage` takes `directory` and an optional `trustStrategy` (default: `createDefaultTrustStrategy()`). One instance serializes concurrent reads and writes in order. Separate instances and separate processes do not coordinate writes.
 
 ### Trust strategies
 
