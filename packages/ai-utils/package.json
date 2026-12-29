@@ -60,7 +60,7 @@
     "provider-adapter"
   ],
   "devDependencies": {
-    "@types/node": "^24.10.1",
+    "@types/node": "^24.19.5",
     "@vitest/coverage-v8": "4.1.12",
     "vite": "^8.4.6"
   }

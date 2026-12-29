@@ -63,7 +63,7 @@
   },
   "devDependencies": {
     "@tanstack/ai": "workspace:*",
-    "@types/node": "^24.10.1",
+    "@types/node": "^24.19.5",
     "@vitest/coverage-v8": "4.1.12",
     "happy-dom": "^20.14.6",
     "remix": "^3.0.0-rc.1",

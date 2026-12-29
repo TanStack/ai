@@ -74,7 +74,7 @@
     "@solidjs/testing-library": "^0.8.10",
     "@standard-schema/spec": "^1.1.0",
     "@tanstack/ai": "workspace:*",
-    "@types/node": "^24.10.1",
+    "@types/node": "^24.19.5",
     "@vitest/coverage-v8": "4.1.12",
     "jsdom": "^27.4.0",
     "solid-js": "^1.9.21",

@@ -74,7 +74,7 @@
     "@tanstack/ai": "workspace:*",
     "@tanstack/ai-sandbox": "workspace:*",
     "@tanstack/ai-sandbox-local-process": "workspace:*",
-    "@types/node": "^24.10.1",
+    "@types/node": "^24.19.5",
     "@vitest/coverage-v8": "4.1.12",
     "zod": "^4.6.7"
   }

@@ -78,7 +78,7 @@
     "@sveltejs/package": "^3.0.3",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tanstack/ai": "workspace:*",
-    "@types/node": "^24.10.1",
+    "@types/node": "^24.19.5",
     "@vitest/coverage-v8": "4.1.12",
     "jsdom": "^27.4.0",
     "svelte": "^5.63.0",
