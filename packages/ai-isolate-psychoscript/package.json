@@ -58,7 +58,7 @@
     "psychoscript": "0.21.0"
   },
   "devDependencies": {
-    "@vitest/coverage-v8": "4.1.12"
+    "@vitest/coverage-v8": "5.1.2"
   },
   "engines": {
     "node": ">=24"
