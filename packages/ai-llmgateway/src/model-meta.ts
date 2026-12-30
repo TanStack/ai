@@ -10,10 +10,6 @@ import type { ModelReasoningCapability } from '@tanstack/ai/adapter-internals'
 import type { LLMGatewayTextProviderOptions } from './text/text-provider-options'
 
 export const LLMGATEWAY_CHAT_MODELS = [
-  'arrow-2',
-  'arrow-2-telos',
-  'arrow-2.5',
-  'arrow-2.5-telos',
   'auto',
   'claude-fable-5',
   'claude-fable-5-1',
@@ -35,7 +31,6 @@ export const LLMGATEWAY_CHAT_MODELS = [
   'claude-sonnet-5-5',
   'claude-sonnet-5-6',
   'codestral-2508',
-  'cogview-4',
   'deepseek-v3.2',
   'deepseek-v4-flash',
   'deepseek-v4-flash-0731',
@@ -59,15 +54,9 @@ export const LLMGATEWAY_CHAT_MODELS = [
   'fugu-max',
   'fugu-ultra',
   'fugu-ultra-v2.0',
-  'gemini-2.5-flash-image',
   'gemini-2.5-flash-native-audio-preview-12-2025',
   'gemini-3-flash-preview',
-  'gemini-3-pro-image',
-  'gemini-3-pro-image-preview',
-  'gemini-3.1-flash-image',
-  'gemini-3.1-flash-image-preview',
   'gemini-3.1-flash-lite',
-  'gemini-3.1-flash-lite-image',
   'gemini-3.1-flash-live-preview',
   'gemini-3.1-pro-preview',
   'gemini-3.5-flash',
@@ -81,8 +70,6 @@ export const LLMGATEWAY_CHAT_MODELS = [
   'gemini-4-hydrogen',
   'gemini-4-neon',
   'gemini-helium',
-  'gemini-nano-banana-2.1',
-  'gemini-nano-banana-3',
   'gemini-pro-latest',
   'gemma-4-26b-a4b-it',
   'gemma-4-31b-it',
@@ -110,7 +97,6 @@ export const LLMGATEWAY_CHAT_MODELS = [
   'glm-5.3-prime',
   'glm-5.4',
   'glm-5v-turbo',
-  'glm-image',
   'gpt-4.1',
   'gpt-4.1-mini',
   'gpt-4.1-nano',
@@ -162,7 +148,6 @@ export const LLMGATEWAY_CHAT_MODELS = [
   'grok-4-6',
   'grok-4-7',
   'grok-voice-3-0',
-  'hy-image-v3.5-preview',
   'hy-mt2-plus',
   'hy3',
   'hy4',
@@ -229,10 +214,6 @@ export const LLMGATEWAY_CHAT_MODELS = [
   'nemotron-3.5-super-vl',
   'pixtral-large-2502',
   'qwen-flash',
-  'qwen-image-2.1-pro',
-  'qwen-image-2.1-turbo',
-  'qwen-image-3.0',
-  'qwen-image-3.0-pro',
   'qwen-max',
   'qwen-plus',
   'qwen-plus-latest',
@@ -268,19 +249,11 @@ export const LLMGATEWAY_CHAT_MODELS = [
   'seed-2-0-lite-260428',
   'seed-2-0-mini-260428',
   'seed-2-0-pro-260328',
-  'seedream-4-0',
-  'seedream-4-5',
-  'seedream-5-0-flash',
-  'seedream-5-0-lite',
-  'seedream-5-0-pro',
-  'seedream-5-5',
   'smart',
   'sonar',
   'step-3.7-flash',
   'step-5',
   'step-5-preview',
-  'wan-2-7-image',
-  'wan-2-7-image-pro',
 ] as const
 
 export type LLMGatewayChatModels = (typeof LLMGATEWAY_CHAT_MODELS)[number]
@@ -292,10 +265,6 @@ export type LLMGatewayChatModels = (typeof LLMGATEWAY_CHAT_MODELS)[number]
 export type LLMGatewayModelId = LLMGatewayChatModels | (string & {})
 
 export type LLMGatewayModelInputModalitiesByName = {
-  'arrow-2': readonly ['text', 'image']
-  'arrow-2-telos': readonly ['text', 'image']
-  'arrow-2.5': readonly ['text', 'image']
-  'arrow-2.5-telos': readonly ['text', 'image']
   auto: readonly ['text', 'image']
   'claude-fable-5': readonly ['text', 'image']
   'claude-fable-5-1': readonly ['text', 'image']
@@ -317,7 +286,6 @@ export type LLMGatewayModelInputModalitiesByName = {
   'claude-sonnet-5-5': readonly ['text', 'image']
   'claude-sonnet-5-6': readonly ['text', 'image']
   'codestral-2508': readonly ['text']
-  'cogview-4': readonly ['text']
   'deepseek-v3.2': readonly ['text']
   'deepseek-v4-flash': readonly ['text']
   'deepseek-v4-flash-0731': readonly ['text']
@@ -341,15 +309,9 @@ export type LLMGatewayModelInputModalitiesByName = {
   'fugu-max': readonly ['text', 'image']
   'fugu-ultra': readonly ['text', 'image']
   'fugu-ultra-v2.0': readonly ['text', 'image']
-  'gemini-2.5-flash-image': readonly ['text', 'image']
   'gemini-2.5-flash-native-audio-preview-12-2025': readonly ['text', 'audio']
   'gemini-3-flash-preview': readonly ['text', 'image', 'audio']
-  'gemini-3-pro-image': readonly ['text', 'image']
-  'gemini-3-pro-image-preview': readonly ['text', 'image']
-  'gemini-3.1-flash-image': readonly ['text', 'image']
-  'gemini-3.1-flash-image-preview': readonly ['text', 'image']
   'gemini-3.1-flash-lite': readonly ['text', 'image', 'audio']
-  'gemini-3.1-flash-lite-image': readonly ['text', 'image']
   'gemini-3.1-flash-live-preview': readonly ['text', 'audio']
   'gemini-3.1-pro-preview': readonly ['text', 'image', 'audio']
   'gemini-3.5-flash': readonly ['text', 'image', 'audio']
@@ -363,8 +325,6 @@ export type LLMGatewayModelInputModalitiesByName = {
   'gemini-4-hydrogen': readonly ['text', 'image', 'audio']
   'gemini-4-neon': readonly ['text', 'image', 'audio']
   'gemini-helium': readonly ['text', 'image', 'audio']
-  'gemini-nano-banana-2.1': readonly ['text', 'image']
-  'gemini-nano-banana-3': readonly ['text', 'image']
   'gemini-pro-latest': readonly ['text', 'image', 'audio']
   'gemma-4-26b-a4b-it': readonly ['text', 'image']
   'gemma-4-31b-it': readonly ['text', 'image']
@@ -392,7 +352,6 @@ export type LLMGatewayModelInputModalitiesByName = {
   'glm-5.3-prime': readonly ['text']
   'glm-5.4': readonly ['text', 'image']
   'glm-5v-turbo': readonly ['text', 'image']
-  'glm-image': readonly ['text']
   'gpt-4.1': readonly ['text', 'image']
   'gpt-4.1-mini': readonly ['text', 'image']
   'gpt-4.1-nano': readonly ['text', 'image']
@@ -444,7 +403,6 @@ export type LLMGatewayModelInputModalitiesByName = {
   'grok-4-6': readonly ['text', 'image']
   'grok-4-7': readonly ['text', 'image']
   'grok-voice-3-0': readonly ['text', 'audio']
-  'hy-image-v3.5-preview': readonly ['text', 'image']
   'hy-mt2-plus': readonly ['text']
   hy3: readonly ['text']
   hy4: readonly ['text', 'image']
@@ -511,10 +469,6 @@ export type LLMGatewayModelInputModalitiesByName = {
   'nemotron-3.5-super-vl': readonly ['text', 'image']
   'pixtral-large-2502': readonly ['text', 'image']
   'qwen-flash': readonly ['text']
-  'qwen-image-2.1-pro': readonly ['text', 'image']
-  'qwen-image-2.1-turbo': readonly ['text', 'image']
-  'qwen-image-3.0': readonly ['text', 'image']
-  'qwen-image-3.0-pro': readonly ['text', 'image']
   'qwen-max': readonly ['text', 'image']
   'qwen-plus': readonly ['text']
   'qwen-plus-latest': readonly ['text']
@@ -550,28 +504,16 @@ export type LLMGatewayModelInputModalitiesByName = {
   'seed-2-0-lite-260428': readonly ['text', 'image']
   'seed-2-0-mini-260428': readonly ['text', 'image']
   'seed-2-0-pro-260328': readonly ['text', 'image']
-  'seedream-4-0': readonly ['text']
-  'seedream-4-5': readonly ['text']
-  'seedream-5-0-flash': readonly ['text', 'image']
-  'seedream-5-0-lite': readonly ['text']
-  'seedream-5-0-pro': readonly ['text', 'image']
-  'seedream-5-5': readonly ['text', 'image']
   smart: readonly ['text', 'image']
   sonar: readonly ['text']
   'step-3.7-flash': readonly ['text', 'image']
   'step-5': readonly ['text', 'image']
   'step-5-preview': readonly ['text', 'image']
-  'wan-2-7-image': readonly ['text', 'image']
-  'wan-2-7-image-pro': readonly ['text', 'image']
 }
 
 export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   Record<string, ReadonlyArray<Modality>>
 > = {
-  'arrow-2': ['text', 'image'] as const,
-  'arrow-2-telos': ['text', 'image'] as const,
-  'arrow-2.5': ['text', 'image'] as const,
-  'arrow-2.5-telos': ['text', 'image'] as const,
   auto: ['text', 'image'] as const,
   'claude-fable-5': ['text', 'image'] as const,
   'claude-fable-5-1': ['text', 'image'] as const,
@@ -593,7 +535,6 @@ export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   'claude-sonnet-5-5': ['text', 'image'] as const,
   'claude-sonnet-5-6': ['text', 'image'] as const,
   'codestral-2508': ['text'] as const,
-  'cogview-4': ['text'] as const,
   'deepseek-v3.2': ['text'] as const,
   'deepseek-v4-flash': ['text'] as const,
   'deepseek-v4-flash-0731': ['text'] as const,
@@ -617,15 +558,9 @@ export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   'fugu-max': ['text', 'image'] as const,
   'fugu-ultra': ['text', 'image'] as const,
   'fugu-ultra-v2.0': ['text', 'image'] as const,
-  'gemini-2.5-flash-image': ['text', 'image'] as const,
   'gemini-2.5-flash-native-audio-preview-12-2025': ['text', 'audio'] as const,
   'gemini-3-flash-preview': ['text', 'image', 'audio'] as const,
-  'gemini-3-pro-image': ['text', 'image'] as const,
-  'gemini-3-pro-image-preview': ['text', 'image'] as const,
-  'gemini-3.1-flash-image': ['text', 'image'] as const,
-  'gemini-3.1-flash-image-preview': ['text', 'image'] as const,
   'gemini-3.1-flash-lite': ['text', 'image', 'audio'] as const,
-  'gemini-3.1-flash-lite-image': ['text', 'image'] as const,
   'gemini-3.1-flash-live-preview': ['text', 'audio'] as const,
   'gemini-3.1-pro-preview': ['text', 'image', 'audio'] as const,
   'gemini-3.5-flash': ['text', 'image', 'audio'] as const,
@@ -639,8 +574,6 @@ export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   'gemini-4-hydrogen': ['text', 'image', 'audio'] as const,
   'gemini-4-neon': ['text', 'image', 'audio'] as const,
   'gemini-helium': ['text', 'image', 'audio'] as const,
-  'gemini-nano-banana-2.1': ['text', 'image'] as const,
-  'gemini-nano-banana-3': ['text', 'image'] as const,
   'gemini-pro-latest': ['text', 'image', 'audio'] as const,
   'gemma-4-26b-a4b-it': ['text', 'image'] as const,
   'gemma-4-31b-it': ['text', 'image'] as const,
@@ -668,7 +601,6 @@ export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   'glm-5.3-prime': ['text'] as const,
   'glm-5.4': ['text', 'image'] as const,
   'glm-5v-turbo': ['text', 'image'] as const,
-  'glm-image': ['text'] as const,
   'gpt-4.1': ['text', 'image'] as const,
   'gpt-4.1-mini': ['text', 'image'] as const,
   'gpt-4.1-nano': ['text', 'image'] as const,
@@ -720,7 +652,6 @@ export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   'grok-4-6': ['text', 'image'] as const,
   'grok-4-7': ['text', 'image'] as const,
   'grok-voice-3-0': ['text', 'audio'] as const,
-  'hy-image-v3.5-preview': ['text', 'image'] as const,
   'hy-mt2-plus': ['text'] as const,
   hy3: ['text'] as const,
   hy4: ['text', 'image'] as const,
@@ -787,10 +718,6 @@ export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   'nemotron-3.5-super-vl': ['text', 'image'] as const,
   'pixtral-large-2502': ['text', 'image'] as const,
   'qwen-flash': ['text'] as const,
-  'qwen-image-2.1-pro': ['text', 'image'] as const,
-  'qwen-image-2.1-turbo': ['text', 'image'] as const,
-  'qwen-image-3.0': ['text', 'image'] as const,
-  'qwen-image-3.0-pro': ['text', 'image'] as const,
   'qwen-max': ['text', 'image'] as const,
   'qwen-plus': ['text'] as const,
   'qwen-plus-latest': ['text'] as const,
@@ -826,19 +753,11 @@ export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   'seed-2-0-lite-260428': ['text', 'image'] as const,
   'seed-2-0-mini-260428': ['text', 'image'] as const,
   'seed-2-0-pro-260328': ['text', 'image'] as const,
-  'seedream-4-0': ['text'] as const,
-  'seedream-4-5': ['text'] as const,
-  'seedream-5-0-flash': ['text', 'image'] as const,
-  'seedream-5-0-lite': ['text'] as const,
-  'seedream-5-0-pro': ['text', 'image'] as const,
-  'seedream-5-5': ['text', 'image'] as const,
   smart: ['text', 'image'] as const,
   sonar: ['text'] as const,
   'step-3.7-flash': ['text', 'image'] as const,
   'step-5': ['text', 'image'] as const,
   'step-5-preview': ['text', 'image'] as const,
-  'wan-2-7-image': ['text', 'image'] as const,
-  'wan-2-7-image-pro': ['text', 'image'] as const,
 } satisfies LLMGatewayModelInputModalitiesByName
 
 export type LLMGatewayChatModelProviderOptionsByName = {
@@ -897,10 +816,6 @@ const EFFORT_MEDIUM_HIGH = {
 } as const
 const EFFORT_MEDIUM_TO_XHIGH = {
   levels: { medium: 'medium', high: 'high', xhigh: 'xhigh' },
-  budget: false,
-} as const
-const EFFORT_MINIMAL_HIGH = {
-  levels: { minimal: 'minimal', high: 'high' },
   budget: false,
 } as const
 const EFFORT_MINIMAL_TO_HIGH = {
@@ -1003,10 +918,6 @@ const EFFORT_XHIGH_MAX = {
 } as const
 
 const LLMGATEWAY_REASONING = {
-  'arrow-2': EFFORT_LOW_TO_MAX,
-  'arrow-2-telos': EFFORT_LOW_TO_MAX,
-  'arrow-2.5': EFFORT_LOW_TO_MAX,
-  'arrow-2.5-telos': EFFORT_LOW_TO_MAX,
   'claude-fable-5': EFFORT_LOW_TO_MAX,
   'claude-fable-5-1': EFFORT_LOW_TO_MAX,
   'claude-fable-5-2': EFFORT_LOW_TO_MAX,
@@ -1046,7 +957,6 @@ const LLMGATEWAY_REASONING = {
   'fugu-ultra-v2.0': EFFORT_HIGH_TO_MAX,
   'gemini-3-flash-preview': EFFORT_MINIMAL_TO_HIGH,
   'gemini-3.1-flash-lite': EFFORT_MINIMAL_TO_HIGH,
-  'gemini-3.1-flash-lite-image': EFFORT_MINIMAL_HIGH,
   'gemini-3.1-pro-preview': EFFORT_LOW_TO_HIGH,
   'gemini-3.5-flash': EFFORT_MINIMAL_TO_HIGH,
   'gemini-3.5-flash-lite': EFFORT_MINIMAL_TO_HIGH,

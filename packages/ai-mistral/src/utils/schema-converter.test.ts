@@ -254,6 +254,67 @@ describe('makeMistralStructuredOutputCompatibleWithMap', () => {
       strict: false,
     })
   })
+
+  it.each([
+    [
+      'a list of records',
+      {
+        type: 'array',
+        items: { type: 'object', additionalProperties: { type: 'string' } },
+      },
+    ],
+    ['a list of untyped objects', { type: 'array', items: { type: 'object' } }],
+    [
+      'an object with fixed and extra keys',
+      {
+        type: 'object',
+        properties: { field: { type: 'string' } },
+        required: ['field'],
+        additionalProperties: {},
+      },
+    ],
+    [
+      'a nullable record',
+      {
+        anyOf: [
+          { type: 'object', additionalProperties: { type: 'string' } },
+          { type: 'null' },
+        ],
+      },
+    ],
+  ])('falls back instead of closing %s', (_name, value) => {
+    const input = {
+      type: 'object',
+      properties: { value },
+      required: ['value'],
+      additionalProperties: false,
+    }
+
+    expect(
+      makeMistralStructuredOutputCompatibleWithMap(input, ['value']),
+    ).toEqual({ schema: input, nullWideningMap: undefined, strict: false })
+  })
+
+  it('falls back instead of closing a record at the root', () => {
+    const input = { type: 'object', additionalProperties: { type: 'number' } }
+
+    expect(makeMistralStructuredOutputCompatibleWithMap(input)).toEqual({
+      schema: input,
+      nullWideningMap: undefined,
+      strict: false,
+    })
+  })
+
+  it('keeps strict mode for a record field, which it does not close', () => {
+    const labels = { type: 'object', additionalProperties: { type: 'string' } }
+    const { schema, strict } = makeMistralStructuredOutputCompatibleWithMap(
+      { type: 'object', properties: { labels }, required: ['labels'] },
+      ['labels'],
+    )
+
+    expect(strict).toBe(true)
+    expect(schema.properties).toEqual({ labels })
+  })
 })
 
 describe('own keys named __proto__ and constructor', () => {

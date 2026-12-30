@@ -265,6 +265,8 @@ Pass a model ID from the list for your adapter. TypeScript checks the ID for you
 | `neonImage` | `NEON_IMAGE_MODELS` |
 | `neonDecider` | `NEON_EVALUATE_MODELS` |
 
+Use `neonImage` for models that return images directly. Chat models that can call the Responses image generation tool stay in `NEON_CHAT_MODELS`.
+
 `NEON_ANTHROPIC_MODELS` lists the chat models that use the Anthropic endpoint.
 
 The lists come from the [Neon model catalog](https://neon.com/models). To check which models your branch can call, run this command.

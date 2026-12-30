@@ -140,6 +140,8 @@ export function wrapCode(
       }
 
       try {
+        // JSON.stringify makes '{}' from an error.
+        if (__arg instanceof Error) return String(__arg);
         const __json = JSON.stringify(__arg);
         if (__json !== undefined) {
           return __json;
