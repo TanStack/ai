@@ -22,6 +22,7 @@ test.describe('mistral strict tool optional fields', () => {
                 {
                   type?: string | Array<string>
                   enum?: Array<unknown>
+                  items?: { additionalProperties?: unknown }
                 }
               >
             }
@@ -50,6 +51,19 @@ test.describe('mistral strict tool optional fields', () => {
             },
             options: { type: ['array', 'null'] },
             nullableNote: { type: ['string', 'null'] },
+          },
+        },
+      },
+    })
+    const saveRows = result.firstRequestBody.tools.find(
+      (entry) => entry.function.name === 'save_rows',
+    )
+    expect(saveRows).toMatchObject({
+      function: {
+        strict: false,
+        parameters: {
+          properties: {
+            rows: { items: { additionalProperties: { type: 'string' } } },
           },
         },
       },
