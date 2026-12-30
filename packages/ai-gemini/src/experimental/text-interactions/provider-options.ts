@@ -11,7 +11,7 @@ import type { Interactions } from '@google/genai'
  * chat options.
  *
  * @see https://ai.google.dev/gemini-api/docs/interactions
- * @experimental Interactions API is in Beta.
+ * @experimental The adapter can change between minor releases.
  */
 export type ExternalTextInteractionsProviderOptions = Pick<
   Interactions.CreateModelInteractionParamsStreaming,
