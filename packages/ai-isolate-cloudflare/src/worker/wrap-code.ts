@@ -97,8 +97,7 @@ export function generateToolWrappers(
           const callId = 'tc_' + (__toolCallIdx++);
           const result = __toolResults[callId];
           if (!result) {
-            __pendingToolCalls.push({ id: callId, name: '${tool.name}', args: input ?? {} });
-            throw new __ToolCallNeeded(callId);
+            return __requestTool({ id: callId, name: '${tool.name}', args: input ?? {} });
           }
           if (!result.success) {
             throw new Error(result.error || 'Tool call failed');
@@ -110,8 +109,7 @@ export function generateToolWrappers(
       wrappers.push(`
         async function ${tool.name}(input) {
           const callId = 'tc_' + (__toolCallIdx++);
-          __pendingToolCalls.push({ id: callId, name: '${tool.name}', args: input ?? {} });
-          throw new __ToolCallNeeded(callId);
+          return __requestTool({ id: callId, name: '${tool.name}', args: input ?? {} });
         }
       `)
     }
@@ -139,12 +137,21 @@ export function wrapCode(
       const __toolResults = ${toolResultsJson};
       const __logs = [];
 
-      // Special error class for tool calls
-      class __ToolCallNeeded extends Error {
-        constructor(callId) {
-          super('Tool call needed: ' + callId);
-          this.callId = callId;
+      // A tool call without a result ends the round, and never settles: guest
+      // code can neither catch it nor go on without the result. The round also
+      // takes the calls from the microtasks that were queued before it ended.
+      // Their order, and so their ids, stay the same when the code runs again.
+      let __roundEnded = false;
+      let __endRound;
+      const __roundEnd = new Promise((resolve) => { __endRound = resolve; });
+      function __requestTool(call) {
+        if (!__roundEnded && __pendingToolCalls.push(call) === 1) {
+          Promise.resolve().then(() => {
+            __roundEnded = true;
+            __endRound();
+          });
         }
+        return new Promise(() => {});
       }
 
       // Console capture
@@ -168,14 +175,23 @@ export function wrapCode(
         info: (...args) => __logs.push('INFO: ' + args.map(__formatConsoleArg).join(' ')),
       };
 
+      const __needTools = () => ({
+        status: 'need_tools',
+        toolCalls: __pendingToolCalls,
+        logs: __logs
+      });
+
       // Tool wrappers
       ${toolWrappers}
 
       try {
         // Execute user code
-        const __userResult = await (async function() {
+        const __userResult = await Promise.race([(async function() {
           ${code}
-        })();
+        })(), __roundEnd]);
+
+        // Tool calls needed - return pending calls
+        if (__pendingToolCalls.length > 0) return __needTools();
 
         return {
           status: 'done',
@@ -184,14 +200,7 @@ export function wrapCode(
           logs: __logs
         };
       } catch (__error) {
-        if (__error instanceof __ToolCallNeeded) {
-          // Tool calls needed - return pending calls
-          return {
-            status: 'need_tools',
-            toolCalls: __pendingToolCalls,
-            logs: __logs
-          };
-        }
+        if (__pendingToolCalls.length > 0) return __needTools();
 
         // Regular error
         return {

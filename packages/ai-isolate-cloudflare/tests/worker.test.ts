@@ -55,6 +55,34 @@ const mockExecutionContext = {
   passThroughOnException: () => {},
 } as unknown as ExecutionContext
 
+/** Runs `code` like the driver does: again and again, until no tool is missing. */
+async function replay(code: string) {
+  const tools = ['echo', 'fail'].map((name) => ({
+    name,
+    description: name,
+    inputSchema: {},
+  }))
+  const calls: Array<string> = []
+  const toolResults: Record<string, ToolResultPayload> = {}
+
+  for (;;) {
+    const result: ExecuteResponse = await new Function(
+      `return ${wrapCode(code, tools, toolResults).trim()}`,
+    )()
+    if (result.status !== 'need_tools') {
+      return { value: result.status === 'done' && result.value, calls }
+    }
+    for (const { id, name, args } of result.toolCalls) {
+      const { n } = args as { n: number }
+      calls.push(`${name} ${n}`)
+      toolResults[id] =
+        name === 'echo'
+          ? { success: true, value: { n } }
+          : { success: false, error: 'boom' }
+    }
+  }
+}
+
 describe('generateToolWrappers', () => {
   const tools: Array<ToolSchema> = [
     {
@@ -68,8 +96,7 @@ describe('generateToolWrappers', () => {
   it('generates first-pass wrappers that collect tool calls when toolResults is undefined', () => {
     const code = generateToolWrappers(tools)
     expect(code).toContain('async function add(input)')
-    expect(code).toContain('__pendingToolCalls.push')
-    expect(code).toContain('__ToolCallNeeded')
+    expect(code).toContain('return __requestTool(')
     expect(code).toContain('async function fetchData(input)')
     expect(code).not.toContain('__toolResults')
   })
@@ -90,15 +117,10 @@ describe('generateToolWrappers', () => {
   it.each([undefined, {}])(
     'collects an empty object for a call without an argument (tool results: %j)',
     async (toolResults) => {
-      const run = new Function(`
-        const __pendingToolCalls = [];
-        const __toolResults = {};
-        let __toolCallIdx = 0;
-        class __ToolCallNeeded extends Error {}
-        ${generateToolWrappers(tools, toolResults)}
-        return fetchData().catch(() => __pendingToolCalls);
-      `)
-      expect(await run()).toEqual([{ id: 'tc_0', name: 'fetchData', args: {} }])
+      const wrapped = wrapCode('return fetchData()', tools, toolResults)
+      expect(await new Function(`return ${wrapped.trim()}`)()).toMatchObject({
+        toolCalls: [{ id: 'tc_0', name: 'fetchData', args: {} }],
+      })
     },
   )
 
@@ -209,6 +231,51 @@ describe('wrapCode', () => {
       'INFO: 1',
       '[Unserializable] [Unserializable]',
     ])
+  })
+
+  it.each([
+    [
+      'a tool call in try/catch',
+      `try { return await echo({ n: 1 }) } catch (e) { return e.message }`,
+      { value: { n: 1 }, calls: ['echo 1'] },
+    ],
+    [
+      'a tool that fails in try/catch',
+      `try { return await fail({ n: 1 }) } catch (e) { return e.message }`,
+      { value: 'boom', calls: ['fail 1'] },
+    ],
+    [
+      'a retry loop',
+      `for (let i = 0; i < 3; i++) {
+        try { return await echo({ n: i }) } catch {}
+      }`,
+      { value: { n: 0 }, calls: ['echo 0'] },
+    ],
+    [
+      'a catch block that calls a tool',
+      `try { return await echo({ n: 1 }) } catch { return echo({ n: 2 }) }`,
+      { value: { n: 1 }, calls: ['echo 1'] },
+    ],
+    [
+      'Promise.allSettled',
+      `const all = await Promise.allSettled([echo({ n: 1 }), fail({ n: 2 })]);
+      return all.map((result) => result.status)`,
+      { value: ['fulfilled', 'rejected'], calls: ['echo 1', 'fail 2'] },
+    ],
+    [
+      'a tool call without await',
+      `echo({ n: 1 }); return 'done'`,
+      { value: 'done', calls: ['echo 1'] },
+    ],
+    [
+      'two chains that run at the same time',
+      `const first = async () => { await echo({ n: 1 }); return echo({ n: 2 }) };
+      const second = async () => { await null; return echo({ n: 3 }) };
+      return Promise.all([first(), second()])`,
+      { value: [{ n: 2 }, { n: 3 }], calls: ['echo 1', 'echo 2', 'echo 3'] },
+    ],
+  ])('replays %s', async (_title, code, expected) => {
+    expect(await replay(code)).toEqual(expected)
   })
 
   it('includes console capture and __logs', () => {

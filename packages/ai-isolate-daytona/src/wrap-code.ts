@@ -76,8 +76,7 @@ export function generateToolWrappers(tools: Array<ToolSchema>): string {
         const callId = 'tc_' + (__toolCallIdx++);
         const result = __toolResults[callId];
         if (!result) {
-          __pendingToolCalls.push({ id: callId, name: '${tool.name}', args: input ?? {} });
-          throw new __ToolCallNeeded(callId);
+          return __requestTool({ id: callId, name: '${tool.name}', args: input ?? {} });
         }
         if (!result.success) {
           throw new Error(result.error || 'Tool call failed');
@@ -101,6 +100,7 @@ export function wrapCode(
 
   return `
     const __hostConsole = globalThis.console;
+    const __hostProcess = globalThis.process;
 
     function __stringProperty(__value, __key) {
       try {
@@ -163,11 +163,21 @@ export function wrapCode(
       const __toolResults = ${toolResultsJson};
       const __logs = [];
 
-      class __ToolCallNeeded extends Error {
-        constructor(callId) {
-          super('Tool call needed: ' + callId);
-          this.callId = callId;
+      // A tool call without a result ends the round, and never settles: guest
+      // code can neither catch it nor go on without the result. The round also
+      // takes the calls from the microtasks that were queued before it ended.
+      // Their order, and so their ids, stay the same when the code runs again.
+      let __roundEnded = false;
+      let __endRound;
+      const __roundEnd = new Promise((resolve) => { __endRound = resolve; });
+      function __requestTool(call) {
+        if (!__roundEnded && __pendingToolCalls.push(call) === 1) {
+          Promise.resolve().then(() => {
+            __roundEnded = true;
+            __endRound();
+          });
         }
+        return new Promise(() => {});
       }
 
       const console = {
@@ -177,12 +187,20 @@ export function wrapCode(
         info: (...args) => __logs.push('INFO: ' + args.map(__formatConsoleArg).join(' ')),
       };
 
+      const __needTools = () => ({
+        status: 'need_tools',
+        toolCalls: __pendingToolCalls,
+        logs: __logs,
+      });
+
       ${toolWrappers}
 
       try {
-        const __userResult = await (async function() {
+        const __userResult = await Promise.race([(async function() {
           ${code}
-        })();
+        })(), __roundEnd]);
+
+        if (__pendingToolCalls.length > 0) return __needTools();
 
         return {
           status: 'done',
@@ -191,13 +209,7 @@ export function wrapCode(
           logs: __logs,
         };
       } catch (__error) {
-        if (__error instanceof __ToolCallNeeded) {
-          return {
-            status: 'need_tools',
-            toolCalls: __pendingToolCalls,
-            logs: __logs,
-          };
-        }
+        if (__pendingToolCalls.length > 0) return __needTools();
 
         return {
           status: 'done',
@@ -209,6 +221,12 @@ export function wrapCode(
     })()
       .then((__envelope) => {
         __hostConsole.log(${JSON.stringify(resultMarker)} + JSON.stringify(__envelope));
+
+        // The code still waits for its tools, so a \`finally\` that clears a timer
+        // does not run. End the process when the output is written.
+        if (__envelope.status === 'need_tools') {
+          __hostProcess?.stdout.write('', () => __hostProcess.exit());
+        }
       })
       .catch((__error) => {
         __hostConsole.log(${JSON.stringify(resultMarker)} + JSON.stringify({
