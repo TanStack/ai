@@ -122,6 +122,18 @@ describe('createQuickJSIsolateDriver', () => {
       expect(result.value).toBe(5)
     })
 
+    it('passes an empty object to a tool that the code calls without an argument', async () => {
+      const context = await createQuickJSIsolateDriver().createContext({
+        bindings: { echo: makeBinding('echo', async (args) => args) },
+      })
+
+      expect(await context.execute('return await echo()')).toMatchObject({
+        success: true,
+        value: {},
+      })
+      await context.dispose()
+    })
+
     it('supports multiple tools in one execution', async () => {
       const getA = makeBinding('getA', async () => 'A')
       const getB = makeBinding('getB', async () => 'B')
