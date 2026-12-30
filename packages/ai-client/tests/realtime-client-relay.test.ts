@@ -524,6 +524,23 @@ describe('RealtimeClient tool results', () => {
     },
   )
 
+  it('sends "null" for a tool that returns nothing', async () => {
+    const { connection, sendToolResult, emit } = fakeConnection()
+    const client = new RealtimeClient({
+      ...clientConfig,
+      tools: [weatherDefinition.client(async () => {})],
+      adapter: { provider: 'test', connect: async () => connection },
+      getToken: async () => token,
+    })
+    await client.connect()
+
+    emit('tool_call', toolCall)
+    await flushToolCallback()
+
+    expect(sendToolResult.mock.calls).toEqual([['call-1', 'null']])
+    client.destroy()
+  })
+
   it.each(outcomes)(
     'drops the $name of a call from a session replaced by a reconnect',
     async ({ outcome }) => {
