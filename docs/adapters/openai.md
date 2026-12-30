@@ -499,6 +499,8 @@ What goes to OpenAI:
 - `openaiChatCompletions`: `reasoning_effort`. No thinking text streams back.
 - `off` sends `effort: "none"` on the models that can stop thinking.
 
+For a custom model with `openaiText` or `openaiChatCompletions`, [declare its levels with `createModel`](../advanced/extend-adapter#set-reasoning-levels-for-a-custom-model).
+
 The levels of each model:
 
 | Model | Levels |
