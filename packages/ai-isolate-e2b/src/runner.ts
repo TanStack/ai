@@ -84,7 +84,7 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
 const __tool = (name) => (args) => new Promise((resolve, reject) => {
   const id = 'tc_' + __next++;
   __pending.set(id, { resolve, reject });
-  __send({ type: 'tool', id, name, args });
+  __send({ type: 'tool', id, name, args: args ?? {} });
 });
 const __names = ${JSON.stringify(toolNames)};
 (async () => {

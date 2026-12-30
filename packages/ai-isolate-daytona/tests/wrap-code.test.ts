@@ -213,6 +213,16 @@ describe('wrapCode', () => {
     })
   })
 
+  it('sends an empty object for a tool that the code calls without an argument', async () => {
+    const envelope = await runWrappedCode('return await getUser()', [
+      { name: 'getUser', description: 'Get the user', inputSchema: {} },
+    ])
+
+    expect(envelope).toMatchObject({
+      toolCalls: [{ name: 'getUser', args: {} }],
+    })
+  })
+
   it('replays successful cached tool results', async () => {
     const envelope = await runWrappedCode(
       'return await add({ a: 2, b: 3 })',

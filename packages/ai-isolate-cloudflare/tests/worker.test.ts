@@ -87,6 +87,21 @@ describe('generateToolWrappers', () => {
     expect(code).toContain('return result.value')
   })
 
+  it.each([undefined, {}])(
+    'collects an empty object for a call without an argument (tool results: %j)',
+    async (toolResults) => {
+      const run = new Function(`
+        const __pendingToolCalls = [];
+        const __toolResults = {};
+        let __toolCallIdx = 0;
+        class __ToolCallNeeded extends Error {}
+        ${generateToolWrappers(tools, toolResults)}
+        return fetchData().catch(() => __pendingToolCalls);
+      `)
+      expect(await run()).toEqual([{ id: 'tc_0', name: 'fetchData', args: {} }])
+    },
+  )
+
   it('rejects tool names that would break out of the function identifier', () => {
     const malicious: ToolSchema = {
       name: "foo'); process.exit(1); (function bar() {",

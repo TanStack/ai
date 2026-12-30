@@ -140,7 +140,7 @@ function injectBinding(
   // Function names match the binding keys (e.g., external_fetchWeather)
   const wrapperCode = `
     async function ${name}(input) {
-      const resultJson = await __${name}_impl(JSON.stringify(input));
+      const resultJson = await __${name}_impl(JSON.stringify(input ?? {}));
       const result = JSON.parse(resultJson);
       if (!result.success) {
         throw new Error(result.error);

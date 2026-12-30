@@ -76,7 +76,7 @@ export function generateToolWrappers(tools: Array<ToolSchema>): string {
         const callId = 'tc_' + (__toolCallIdx++);
         const result = __toolResults[callId];
         if (!result) {
-          __pendingToolCalls.push({ id: callId, name: '${tool.name}', args: input });
+          __pendingToolCalls.push({ id: callId, name: '${tool.name}', args: input ?? {} });
           throw new __ToolCallNeeded(callId);
         }
         if (!result.success) {
