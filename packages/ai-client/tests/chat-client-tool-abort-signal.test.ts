@@ -106,6 +106,84 @@ describe('client tool abortSignal', () => {
     expect(connects).toBe(1)
   })
 
+  it('does not stream again when a tool result is added after dispose()', async () => {
+    let connects = 0
+    const started = vi.fn()
+    const adapter: ConnectConnectionAdapter = {
+      async *connect() {
+        connects++
+        yield* createToolCallChunks([
+          { id: `tc-${connects}`, name: 'late_tool', arguments: '{}' },
+        ])
+      },
+    }
+    const client = new ChatClient({
+      threadId: 'thread-1',
+      connection: adapter,
+      tools: [
+        {
+          __toolSide: 'client' as const,
+          name: 'late_tool',
+          description: 'Never finishes on its own',
+          execute: () => {
+            started()
+            return new Promise(() => {})
+          },
+        },
+      ],
+    })
+    void client.sendMessage('go')
+    await vi.waitFor(() => expect(started).toHaveBeenCalledTimes(1))
+    client.dispose()
+    await client.addToolResult({
+      toolCallId: 'tc-1',
+      tool: 'late_tool',
+      output: { ok: true },
+    })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(connects).toBe(1)
+  })
+
+  it('does not start a request or cancel the server run after dispose()', async () => {
+    let connects = 0
+    const cancelRun = vi.fn(async () => {})
+    const started = vi.fn()
+    const adapter: ConnectConnectionAdapter = {
+      cancelRun,
+      async *connect() {
+        connects++
+        yield* createToolCallChunks([
+          { id: `tc-${connects}`, name: 'late_tool', arguments: '{}' },
+        ])
+      },
+    }
+    const client = new ChatClient({
+      threadId: 'thread-1',
+      connection: adapter,
+      tools: [
+        {
+          __toolSide: 'client' as const,
+          name: 'late_tool',
+          description: 'Never finishes on its own',
+          execute: () => {
+            started()
+            return new Promise(() => {})
+          },
+        },
+      ],
+    })
+    void client.sendMessage('go')
+    await vi.waitFor(() => expect(started).toHaveBeenCalledTimes(1))
+    client.dispose()
+    // Disposal is teardown, not stop(): the durable server run survives.
+    expect(cancelRun).not.toHaveBeenCalled()
+    await client.sendMessage('again')
+    await client.reload()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(connects).toBe(1)
+    expect(cancelRun).not.toHaveBeenCalled()
+  })
+
   it('aborts in-flight client tools and ignores late results on reload()', async () => {
     const { client, signals } = setup()
     void client.sendMessage('go')
