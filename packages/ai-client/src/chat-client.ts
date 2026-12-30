@@ -2979,7 +2979,9 @@ export class ChatClient<
         lastNow = performance.now()
       }
     } finally {
-      this.textPacer?.finish()
+      if (this.subscriptionAbortController?.signal === signal) {
+        this.textPacer?.finish()
+      }
       this.persistor?.setStreaming(false)
       await iterator.return?.().catch(() => {})
     }
@@ -3169,7 +3171,14 @@ export class ChatClient<
       hydrated &&
       !shouldPreserveTrailingAssistant(hydrated, joinedRunId, chunk)
     ) {
-      this.textPacer?.expectReplay(hydrated)
+      this.textPacer?.expectReplay(
+        hydrated,
+        chunk.type === 'TEXT_MESSAGE_START' ||
+          chunk.type === 'TEXT_MESSAGE_CONTENT' ||
+          chunk.type === 'TEXT_MESSAGE_CHUNK'
+          ? chunk.messageId
+          : undefined,
+      )
       this.processor.setMessages(
         messages.filter((message) => message !== hydrated),
       )
@@ -3244,16 +3253,7 @@ export class ChatClient<
     try {
       this.processor.processChunk(processorChunk)
       // A subagent has its own messages, and their text is not paced.
-      if (!attributedId) {
-        if (chunk.type === 'TEXT_MESSAGE_END') {
-          this.textPacer?.finish(chunk.messageId)
-        } else if (
-          chunk.type === 'RUN_FINISHED' ||
-          chunk.type === 'RUN_ERROR'
-        ) {
-          this.textPacer?.finish()
-        }
-      }
+      if (!attributedId) this.textPacer?.afterChunk(chunk)
     } finally {
       this.processingNonSubagentDelta = false
       this.processingTextEvent = false

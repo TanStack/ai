@@ -71,7 +71,7 @@ const COMPLETE_PIECES = {
  * `Intl.Segmenter` is missing from the types of a `lib` below ES2022.
  */
 export interface TextSegmenter {
-  segment: (text: string) => Iterable<{ segment: string }>
+  segment: (text: string) => Iterable<{ segment: string; isWordLike?: boolean }>
 }
 
 export interface SmoothStrategyOptions {
@@ -114,15 +114,14 @@ export class SmoothStrategy implements ChunkStrategy {
   createScheduler(
     emitDelta: (delta: string) => void,
   ): ReturnType<NonNullable<ChunkStrategy['createScheduler']>> {
-    // The last piece can still grow, so it waits for more text or for the end.
-    let pieces = ['']
+    let buffer = { pieces: Array<string>(), ready: 0 }
     let next = 0
     let finished = false
     let nextAt = 0
     let timer: ReturnType<typeof setTimeout> | undefined
 
     const nextPiece = () =>
-      finished || next < pieces.length - 1 ? pieces[next] : undefined
+      finished || next < buffer.ready ? buffer.pieces[next] : undefined
 
     // A late timer (a background tab, a slow render) shows all pieces due by now.
     const emitDuePieces = () => {
@@ -146,7 +145,7 @@ export class SmoothStrategy implements ChunkStrategy {
 
     return {
       push: (delta) => {
-        pieces = this.cut(pieces.slice(next).join('') + delta)
+        buffer = this.cut(buffer.pieces.slice(next).join('') + delta)
         next = 0
         if (timer !== undefined) return
         nextAt = Math.max(nextAt, performance.now())
@@ -159,19 +158,31 @@ export class SmoothStrategy implements ChunkStrategy {
       cancel: () => {
         clearTimeout(timer)
         timer = undefined
-        pieces = ['']
+        buffer = { pieces: [], ready: 0 }
         next = 0
       },
     }
   }
 
-  /** The pieces of `text`. The last one is the incomplete rest, or `''`. */
-  private cut(text: string): Array<string> {
+  /** Keep the unfinished tail until more text arrives or the segment ends. */
+  private cut(text: string) {
     if (typeof this.chunking !== 'string') {
-      return Array.from(this.chunking.segment(text), ({ segment }) => segment)
+      const pieces: Array<string> = []
+      let previousWord = false
+      let ready = 0
+      for (const { segment, isWordLike } of this.chunking.segment(text)) {
+        // Two adjacent words can become one as more characters arrive.
+        ready = previousWord && isWordLike ? pieces.length - 1 : pieces.length
+        pieces.push(segment)
+        previousWord = !!isWordLike
+      }
+      return { pieces, ready }
     }
-    const complete = text.match(COMPLETE_PIECES[this.chunking]) ?? []
-    return [...complete, text.slice(complete.join('').length)]
+    const pieces: Array<string> =
+      text.match(COMPLETE_PIECES[this.chunking]) ?? []
+    const ready = pieces.length
+    pieces.push(text.slice(pieces.join('').length))
+    return { pieces, ready }
   }
 }
 

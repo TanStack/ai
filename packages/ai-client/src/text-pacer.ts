@@ -1,4 +1,5 @@
-import type { ChunkStrategy } from '@tanstack/ai/client'
+import { CHUNK_PASS_THROUGH } from '@tanstack/ai/client'
+import type { ChunkStrategy, StreamChunk } from '@tanstack/ai/client'
 import type { UIMessage } from './types'
 
 type CreateScheduler = NonNullable<ChunkStrategy['createScheduler']>
@@ -42,7 +43,8 @@ class PacedSegment {
  */
 export class TextPacer {
   private segments: Array<PacedSegment> = []
-  private replayedTexts: Array<string> = []
+  private replay?: { messageId?: string; texts: Array<string> }
+  private shorthandId?: string
   private updating = false
 
   constructor(
@@ -80,13 +82,31 @@ export class TextPacer {
   }
 
   /** A replay sends `message` again. Do not pace what was on screen before. */
-  expectReplay(message: UIMessage): void {
-    this.replayedTexts = textsOf(message)
+  expectReplay(message: UIMessage, messageId?: string): void {
+    this.replay = { messageId, texts: textsOf(message) }
   }
 
   /** The replay is over. Text that comes now is new. */
   endReplay(): void {
-    this.replayedTexts = []
+    this.replay = undefined
+  }
+
+  /** The processor expands shorthand ends internally, before the next event. */
+  afterChunk(chunk: StreamChunk): void {
+    if (chunk.type === 'TEXT_MESSAGE_CHUNK') {
+      if (chunk.messageId === undefined || chunk.messageId === this.shorthandId)
+        return
+      if (this.shorthandId !== undefined) this.finish(this.shorthandId)
+      this.shorthandId = chunk.messageId
+      return
+    }
+    if (this.shorthandId !== undefined && !CHUNK_PASS_THROUGH.has(chunk.type)) {
+      this.finish(this.shorthandId)
+      this.shorthandId = undefined
+    }
+    if (chunk.type === 'TEXT_MESSAGE_END') this.finish(chunk.messageId)
+    if (chunk.type === 'RUN_FINISHED' || chunk.type === 'RUN_ERROR')
+      this.finish()
   }
 
   /**
@@ -94,6 +114,7 @@ export class TextPacer {
    * what is left.
    */
   finish(messageId?: string): void {
+    if (messageId === undefined) this.shorthandId = undefined
     for (const segment of this.segments) {
       if (messageId === undefined || segment.messageId === messageId) {
         segment.finish()
@@ -103,6 +124,7 @@ export class TextPacer {
 
   /** Stop pacing, and show the full text. */
   cancel(): void {
+    this.shorthandId = undefined
     this.endReplay()
     if (this.segments.length === 0) return
     for (const segment of this.segments) segment.scheduler.cancel()
@@ -126,10 +148,20 @@ export class TextPacer {
       current.scheduler.push(full.slice(before.length))
       return
     }
-    if (!current && this.replayedTexts.some((t) => startsWith(t, full))) return
+    // A replay can use a new id and start with reasoning before the first text.
+    if (this.replay) this.replay.messageId ??= message.id
+    const replayed =
+      this.replay?.messageId === message.id
+        ? this.replay.texts[index]
+        : undefined
+    if (!current && replayed && startsWith(replayed, full)) return
 
     // More text can come after the end. A new scheduler takes over the rest.
-    const shown = current?.shown ?? this.shownBefore(full, before)
+    const shown =
+      current?.shown ??
+      (replayed && replayed.length > before.length && startsWith(full, replayed)
+        ? replayed
+        : before)
     current?.scheduler.cancel()
     const segment = new PacedSegment(
       message.id,
@@ -144,12 +176,6 @@ export class TextPacer {
     )
     this.segments = [...this.segments.filter((s) => s !== current), segment]
     segment.scheduler.push(full.slice(shown.length))
-  }
-
-  /** The start of `full` that is on screen, or was there before a replay. */
-  private shownBefore(full: string, before: string): string {
-    const replayed = this.replayedTexts.find((t) => startsWith(full, t)) ?? ''
-    return replayed.length > before.length ? replayed : before
   }
 
   private findSegment(

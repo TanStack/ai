@@ -133,6 +133,63 @@ describe('ChatClient with SmoothStrategy', () => {
     expect(partsOf([second!])).toEqual(['one two'])
   })
 
+  it('finishes the previous shorthand message and leaves other text open', async () => {
+    const { client, receive } = await startChat()
+    await receive(
+      text('open', 'other'),
+      { type: EventType.TEXT_MESSAGE_CHUNK, messageId: 'a', delta: 'un' },
+      { type: EventType.RAW, event: {} },
+    )
+    await vi.advanceTimersByTimeAsync(50)
+    expect(partsOf(client.getSnapshot().messages)).toEqual([''])
+    await receive(
+      { type: EventType.TEXT_MESSAGE_CHUNK, delta: 'finished' },
+      {
+        type: EventType.TEXT_MESSAGE_CHUNK,
+        messageId: 'b',
+        delta: 'next word',
+      },
+    )
+    await vi.advanceTimersByTimeAsync(50)
+    expect(
+      client
+        .getSnapshot()
+        .messages.slice(1)
+        .map((m) => partsOf([m])),
+    ).toEqual([[''], ['unfinished'], ['next ']])
+  })
+
+  it('ignores a late disconnect after a subscription restart', async () => {
+    const replacement = createPushableSubscribeConnection()
+    let endOld!: () => void
+    const old = new Promise<void>((resolve) => {
+      endOld = resolve
+    })
+    const client = new ChatClient({
+      threadId: run.threadId,
+      streamProcessor: { chunkStrategy: new SmoothStrategy() },
+      connection: {
+        ...replacement.connection,
+        subscribe: vi
+          .fn(replacement.connection.subscribe)
+          .mockImplementationOnce(async function* () {
+            await old
+          }),
+      },
+    } as ChatClientOptions)
+    client.subscribe()
+    client.subscribe({ restart: true })
+    replacement.push(text('unfinishe'))
+    await vi.advanceTimersByTimeAsync(0)
+    endOld()
+    await vi.advanceTimersByTimeAsync(50)
+    expect(partsOf(client.getSnapshot().messages)).toEqual([''])
+    replacement.push(text('d word'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(partsOf(client.getSnapshot().messages)).toEqual(['unfinished '])
+    client.unsubscribe()
+  })
+
   it('does not finish a message when a subagent ends one with the same id', async () => {
     const { onScreen, receive } = await startChat()
 
@@ -413,6 +470,40 @@ describe('ChatClient with SmoothStrategy', () => {
       'one two three four ',
       'one two three four five',
     ])
+  })
+
+  it('only skips pacing for the rebuilt message and matching text segment during rejoin', async () => {
+    const client = new ChatClient({
+      threadId: run.threadId,
+      streamProcessor: { chunkStrategy: new SmoothStrategy() },
+      initialMessages: [
+        {
+          id: 'hydrated',
+          role: 'assistant',
+          parts: [{ type: 'text', content: 'one two three' }],
+        },
+      ],
+      initialResumeSnapshot: { resumeState: run },
+      connection: {
+        connect: async function* () {},
+        async *joinRun() {
+          yield started
+          yield text('one two three')
+          yield textEnd
+          yield* toolCall
+          yield text('one two')
+          yield text('one two', 'msg-2')
+          await new Promise((resolve) => setTimeout(resolve, 100))
+        },
+      },
+    } as ChatClientOptions)
+    client.attach()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(client.getSnapshot().messages.map((m) => partsOf([m]))).toEqual([
+      ['one two three', '<tool-call>', 'one '],
+      ['one '],
+    ])
+    await vi.runAllTimersAsync()
   })
 
   it('paces a new answer that starts like the replayed one', async () => {

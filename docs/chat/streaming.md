@@ -207,6 +207,8 @@ export const japanese = new SmoothStrategy({
 });
 ```
 
+If two words have no space between them, more text can change where one word ends. `SmoothStrategy` holds the last two adjacent words until more text arrives or the message ends. A longer word can still appear in parts.
+
 Only the text on screen waits:
 
 - **`messages` holds the text on screen.** It can be shorter than the reply for a moment after `status` is `"ready"`. To save a reply, use the message that `onFinish` gets.
@@ -251,7 +253,7 @@ export const typewriter: ChunkStrategy = {
 };
 ```
 
-The client creates one scheduler for each block of text in a message. It calls `finish()` when the block is complete, and `cancel()` when the text must not change any more.
+The client creates one scheduler for each block of text in a message. It calls `finish()` when the block is complete, and `cancel()` when the text must not change any more. If a `TEXT_MESSAGE_CHUNK` starts a new message, the client calls `finish()` for the previous shorthand message.
 
 ## Where to go next
 

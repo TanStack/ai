@@ -265,6 +265,28 @@ describe('Chunk Strategies', () => {
       expect(emitted.join('')).toBe('私は猫です')
     })
 
+    it('keeps adjacent Japanese segments together until the next delta', () => {
+      const chunking = new Intl.Segmenter('ja', { granularity: 'word' })
+      const { emitted, scheduler } = start({ chunking })
+      scheduler.push('すも')
+      vi.advanceTimersByTime(50)
+      expect(emitted).toEqual([])
+      scheduler.push('もです')
+      scheduler.finish()
+      vi.runAllTimers()
+      expect(emitted).toEqual(
+        Array.from(chunking.segment('すももです'), (part) => part.segment),
+      )
+    })
+
+    it('shows a word before a space without extra delay', () => {
+      const { emitted, scheduler } = start({
+        chunking: new Intl.Segmenter('en', { granularity: 'word' }),
+      })
+      scheduler.push('one ')
+      expect(emitted).toEqual(['one'])
+    })
+
     it('cuts a text once, not again for each piece', () => {
       const segmenter = new Intl.Segmenter('ja', { granularity: 'word' })
       const segment = vi.spyOn(segmenter, 'segment')

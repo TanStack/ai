@@ -1,3 +1,6 @@
+import { EventType } from '@tanstack/ai'
+import { ChatClient, SmoothStrategy } from '@tanstack/ai-client'
+import type { StreamChunk } from '@tanstack/ai'
 import { expect, test } from './fixtures'
 
 const BEFORE_TOOL = 'Let me check our inventory for you.'
@@ -30,4 +33,48 @@ test('SmoothStrategy shows the reply word by word, and tool calls do not wait', 
   expect(
     parts.some((lines) => lines.length > 1 && lines[0] !== BEFORE_TOOL),
   ).toBe(true)
+})
+
+test('a shorthand message finishes while the next one is still open', async () => {
+  const run = { threadId: 'smooth-shorthand', runId: 'run-1' }
+  let finish!: () => void
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  const client = new ChatClient({
+    threadId: run.threadId,
+    streamProcessor: { chunkStrategy: new SmoothStrategy() },
+    connection: {
+      async *connect(): AsyncIterable<StreamChunk> {
+        yield { type: EventType.RUN_STARTED, ...run }
+        yield {
+          type: EventType.TEXT_MESSAGE_CHUNK,
+          messageId: 'a',
+          delta: 'first',
+        }
+        yield {
+          type: EventType.TEXT_MESSAGE_CHUNK,
+          messageId: 'b',
+          delta: 'next word',
+        }
+        await pending
+        yield { type: EventType.RUN_FINISHED, ...run }
+      },
+    },
+  })
+  const sent = client.sendMessage('Go')
+  const visible = () =>
+    client
+      .getSnapshot()
+      .messages.slice(1)
+      .flatMap((m) =>
+        m.parts.flatMap((p) => (p.type === 'text' ? [p.content] : [])),
+      )
+  try {
+    await expect.poll(visible).toEqual(['first', 'next '])
+  } finally {
+    finish()
+    await sent
+  }
+  await expect.poll(visible).toEqual(['first', 'next word'])
 })
