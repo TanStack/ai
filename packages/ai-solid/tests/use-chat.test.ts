@@ -335,6 +335,108 @@ describe('useChat', () => {
 
       expect(users).toEqual([1, 1])
     })
+
+    it('aborts a pending client tool on unmount and ignores its late result', async () => {
+      let connects = 0
+      let signal: AbortSignal | undefined
+      let finish: (value: unknown) => void = () => {}
+      const started = vi.fn()
+      const adapter = createMockConnectionAdapter({
+        chunks: createToolCallChunks([
+          { id: 'tc-1', name: 'late_tool', arguments: '{}' },
+        ]),
+        onConnect: () => {
+          connects++
+        },
+      })
+      const rendered = renderHook(() =>
+        useChat({
+          threadId: 'thread-1',
+          connection: adapter,
+          tools: [
+            {
+              __toolSide: 'client' as const,
+              name: 'late_tool',
+              description: 'Ignores its abort signal',
+              execute: (
+                _input: unknown,
+                context?: { abortSignal?: AbortSignal },
+              ) => {
+                signal = context?.abortSignal
+                started()
+                return new Promise((resolve) => {
+                  finish = resolve
+                })
+              },
+            },
+          ],
+        }),
+      )
+
+      void rendered.result.sendMessage('go')
+      await waitFor(() => expect(started).toHaveBeenCalledTimes(1))
+      expect(signal?.aborted).toBe(false)
+
+      rendered.cleanup()
+      expect(signal?.aborted).toBe(true)
+
+      finish({ ok: true })
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(connects).toBe(1)
+    })
+
+    it('aborts a pending client tool on thread replacement and ignores its late result', async () => {
+      let connects = 0
+      let signal: AbortSignal | undefined
+      let finish: (value: unknown) => void = () => {}
+      const started = vi.fn()
+      const adapter = createMockConnectionAdapter({
+        chunks: createToolCallChunks([
+          { id: 'tc-1', name: 'late_tool', arguments: '{}' },
+        ]),
+        onConnect: () => {
+          connects++
+        },
+      })
+      const { result } = renderHook(() => {
+        const [threadId, setThreadId] = createSignal('first-thread')
+        const chat = useChat({
+          connection: adapter,
+          get threadId() {
+            return threadId()
+          },
+          tools: [
+            {
+              __toolSide: 'client' as const,
+              name: 'late_tool',
+              description: 'Ignores its abort signal',
+              execute: (
+                _input: unknown,
+                context?: { abortSignal?: AbortSignal },
+              ) => {
+                signal = context?.abortSignal
+                started()
+                return new Promise((resolve) => {
+                  finish = resolve
+                })
+              },
+            },
+          ],
+        })
+        return { chat, setThreadId }
+      })
+
+      void result.chat.sendMessage('go')
+      await waitFor(() => expect(started).toHaveBeenCalledTimes(1))
+      expect(signal?.aborted).toBe(false)
+
+      result.setThreadId('second-thread')
+      await waitFor(() => expect(signal?.aborted).toBe(true))
+
+      finish({ ok: true })
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(connects).toBe(1)
+    })
     it('should update messages via onMessagesChange callback', async () => {
       const chunks = createTextChunks('Hello, world!')
       const adapter = createMockConnectionAdapter({ chunks })
