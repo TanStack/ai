@@ -48,6 +48,22 @@ export interface ChunkStrategy {
    * Optional: Reset strategy state (called when streaming starts)
    */
   reset?: () => void
+
+  /**
+   * Optional: Pace the text that `ChatClient` shows. The client then ignores
+   * `shouldEmit` and `reset`, and creates one scheduler per text segment of a
+   * message. Tool calls, requests, and persistence do not wait for it.
+   * `StreamProcessor` on its own uses `shouldEmit`.
+   * @param emitDelta - Adds text to the segment on screen
+   */
+  createScheduler?: (emitDelta: (delta: string) => void) => {
+    /** Called with each new part of the segment. */
+    push: (delta: string) => void
+    /** The segment is complete. Emit the text that is left. */
+    finish: () => void
+    /** Clear timers and emit nothing more. */
+    cancel: () => void
+  }
 }
 
 /**
