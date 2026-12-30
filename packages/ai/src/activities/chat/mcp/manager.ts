@@ -175,13 +175,10 @@ export class MCPManager {
     fn: () => Promise<T>,
     stopOnAbort?: AbortSignal,
   ): Promise<T> {
-    stopOnAbort?.throwIfAborted()
-    let promise: Promise<T>
-    try {
-      promise = Promise.resolve(fn())
-    } catch (error) {
-      promise = Promise.reject(error)
-    }
+    // Only a run with a timeout can leave an operation behind to wait for.
+    if (!stopOnAbort) return fn()
+    stopOnAbort.throwIfAborted()
+    const promise = Promise.resolve(fn())
     let ops = this.#inFlightOps.get(source)
     if (!ops) {
       ops = new Set()

@@ -1904,6 +1904,7 @@ class TextEngine<
       if (this.earlyTermination) {
         yield* this.emitSuccessfulEarlyTermination()
         if (!this.terminalHookCalled) {
+          this.throwIfTimedOut()
           this.terminalHookCalled = true
           this.committedNonAbort = true
           yield* this.runWhileYielding(

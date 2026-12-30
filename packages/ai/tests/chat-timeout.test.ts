@@ -1746,6 +1746,78 @@ describe('chat() timeout option', () => {
     ).rejects.toBe(finishError)
   })
 
+  it('rejects with TimeoutError when timeout fires in onChunk for the finish of a finish-only run', async () => {
+    vi.useFakeTimers()
+    const worker = defineAgent({
+      name: 'worker',
+      description: 'Quick worker',
+      run: async () => 'worker output',
+    })
+    const onAbort = vi.fn()
+    const onFinish = vi.fn()
+    const assertion = expect(
+      collectChunks(
+        chat({
+          threadId: 'thread-finish-only-slow-chunk',
+          adapter: createMockAdapter({ iterations: [] }).adapter,
+          messages: [{ role: 'user', content: 'hi' }],
+          timeout: 50,
+          subagents: { agents: [worker], router: () => ['worker'] },
+          middleware: [
+            {
+              name: 'slow-finish-chunk',
+              onChunk: async (_ctx, chunk) => {
+                if (chunk.type !== 'RUN_FINISHED') return
+                await new Promise((resolve) => setTimeout(resolve, 80))
+              },
+              onAbort,
+              onFinish,
+            },
+          ],
+        }) as AsyncIterable<StreamChunk>,
+      ),
+    ).rejects.toMatchObject({ name: 'TimeoutError' })
+    await vi.advanceTimersByTimeAsync(80)
+    await assertion
+    expect(onAbort).toHaveBeenCalledTimes(1)
+    expect(onAbort.mock.calls[0]![1]).toMatchObject({ timedOut: true })
+    expect(onFinish).not.toHaveBeenCalled()
+  })
+
+  it.each([undefined, 60_000])(
+    'rejects with the original error when an MCP source throws synchronously (timeout: %s)',
+    async (timeout) => {
+      const error = new Error('sync discovery boom')
+      const onDiscoveryError = vi.fn()
+      const close = vi.fn(async () => {})
+      await expect(
+        collectChunks(
+          chat({
+            threadId: 'thread-mcp-sync-throw',
+            adapter: createMockAdapter({
+              iterations: [[ev.runStarted(), ev.runFinished('stop')]],
+            }).adapter,
+            messages: [{ role: 'user', content: 'hi' }],
+            ...(timeout !== undefined && { timeout }),
+            mcp: {
+              clients: [
+                {
+                  tools: () => {
+                    throw error
+                  },
+                  close,
+                },
+              ],
+              onDiscoveryError,
+            },
+          }) as AsyncIterable<StreamChunk>,
+        ),
+      ).rejects.toBe(error)
+      expect(onDiscoveryError).not.toHaveBeenCalled()
+      expect(close).toHaveBeenCalledTimes(1)
+    },
+  )
+
   it('defers single close for late MCP prompt and resource operations and stops new reads after abort', async () => {
     vi.useFakeTimers()
     const { adapter } = createMockAdapter({ iterations: [] })
