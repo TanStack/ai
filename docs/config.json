@@ -2235,6 +2235,12 @@
           "to": "community-adapters/sparkray",
           "addedAt": "2026-12-27",
           "updatedAt": "2026-12-27"
+        },
+        {
+          "label": "Automatio",
+          "to": "community-adapters/automatio",
+          "addedAt": "2026-12-30",
+          "updatedAt": "2026-12-30"
         }
       ]
     },
