@@ -587,7 +587,7 @@ describe.skipIf(typeof Bun === 'undefined')(
     })
 
     describe('console capture - non-string arguments', () => {
-      it('coerces numbers, booleans, objects, and mixed args', async () => {
+      it('prints objects as JSON, and other values as strings', async () => {
         const driver = createQuickJSBunIsolateDriver()
         const context = await driver.createContext({ bindings: {} })
 
@@ -597,6 +597,10 @@ describe.skipIf(typeof Bun === 'undefined')(
           console.log({ a: 1 });
           console.log('count:', 3);
           console.log(null, undefined);
+          console.log([1, 2]);
+          console.error(new Error('boom'));
+          const loop = {}; loop.self = loop;
+          console.warn(loop);
           return 'done';
         `)
 
@@ -604,7 +608,10 @@ describe.skipIf(typeof Bun === 'undefined')(
         expect(result.value).toBe('done')
         expect(result.logs).toContain('42')
         expect(result.logs).toContain('true')
-        expect(result.logs).toContain('[object Object]')
+        expect(result.logs).toContain('{"a":1}')
+        expect(result.logs).toContain('[1,2]')
+        expect(result.logs).toContain('ERROR: Error: boom')
+        expect(result.logs).toContain('WARN: [object Object]')
         expect(result.logs).toContain('count: 3')
         expect(result.logs).toContain('null undefined')
         await context.dispose()
@@ -615,7 +622,10 @@ describe.skipIf(typeof Bun === 'undefined')(
         const context = await driver.createContext({ bindings: {} })
 
         const result = await context.execute(`
-          const evil = { toString() { throw new Error('nope') } };
+          const evil = {
+            toJSON() { throw new Error('nope') },
+            toString() { throw new Error('nope') },
+          };
           console.log(evil);
           return 'survived';
         `)

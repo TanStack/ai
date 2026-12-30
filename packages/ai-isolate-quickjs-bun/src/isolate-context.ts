@@ -64,8 +64,28 @@ export const DEFAULT_MAX_TOOL_CALLS = 1000
  */
 const MAX_STALE_JOB_DRAIN = 10_000
 
-/** Placeholder used when a console argument cannot be coerced to a string. */
-const UNPRINTABLE_LOG_VALUE = '[unprintable]'
+/**
+ * Guest code that makes each console method format its arguments before it
+ * calls the host. Objects become JSON, as in the other drivers.
+ */
+const CONSOLE_FORMATTER = `(() => {
+  const format = (arg) => {
+    try {
+      if (typeof arg === 'object' && !(arg instanceof Error)) {
+        const json = JSON.stringify(arg);
+        if (json !== undefined) return json;
+      }
+    } catch {}
+    try {
+      return String(arg);
+    } catch {
+      return '[unprintable]';
+    }
+  };
+  for (const [method, write] of Object.entries(console)) {
+    console[method] = (...args) => write(args.map(format).join(' '));
+  }
+})()`
 
 /**
  * Rebuild a throwable carrying a normalized error's name/message/stack so it
@@ -376,10 +396,9 @@ export class QuickJSBunIsolateContext implements IsolateContext {
     const consoleObj = vm.newObject()
     try {
       for (const [method, prefix] of methods) {
-        const fn = vm.newFunction((...args) => {
-          const parts = args.map((arg) => this.stringifyConsoleArg(arg))
-          const msg = prefix ? `${prefix}: ${parts.join(' ')}` : parts.join(' ')
-          this.pushLog(msg)
+        const fn = vm.newFunction((message: JSValue) => {
+          const text = message.toString()
+          this.pushLog(prefix ? `${prefix}: ${text}` : text)
         })
         try {
           consoleObj.setProp(method, fn)
@@ -388,31 +407,9 @@ export class QuickJSBunIsolateContext implements IsolateContext {
         }
       }
       vm.setGlobal('console', consoleObj)
+      vm.evalCode(CONSOLE_FORMATTER, { filename: '<console>' }).dispose()
     } finally {
       consoleObj.dispose()
-    }
-  }
-
-  /**
-   * Coerce a console argument to a string. quickjs-bun's `JSValue.toString()`
-   * asserts the value is already a string and throws for numbers, objects,
-   * booleans, etc.; `coerceToString()` performs a real `ToString` (matching
-   * the WASM driver's `getString`). A coercion that throws (e.g. a symbol or
-   * a `toString` that throws) degrades to a placeholder rather than aborting
-   * the whole execution.
-   */
-  private stringifyConsoleArg(arg: JSValue): string {
-    const { JSException } = this.quickjs
-    try {
-      const coerced = arg.coerceToString()
-      try {
-        return coerced.toString()
-      } finally {
-        coerced.dispose()
-      }
-    } catch (error) {
-      if (error instanceof JSException) error.dispose()
-      return UNPRINTABLE_LOG_VALUE
     }
   }
 

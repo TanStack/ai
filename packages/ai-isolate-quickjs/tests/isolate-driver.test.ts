@@ -342,6 +342,35 @@ describe('createQuickJSIsolateDriver', () => {
       expect(result.logs).toContain('world')
     })
 
+    it('prints objects as JSON', async () => {
+      const context = await createQuickJSIsolateDriver().createContext({
+        bindings: {},
+      })
+
+      const result = await context.execute(`
+        console.log('user', { name: 'Ada' }, [1, 2], null);
+        console.log(1, true, undefined, Symbol('s'));
+        console.error(new Error('boom'));
+        const loop = {}; loop.self = loop;
+        console.warn(loop);
+        console.info({ toJSON() { throw 1 }, toString() { throw 2 } });
+        return Object.keys(console);
+      `)
+
+      expect(result).toEqual({
+        success: true,
+        value: ['log', 'error', 'warn', 'info'],
+        logs: [
+          'user {"name":"Ada"} [1,2] null',
+          '1 true undefined Symbol(s)',
+          'ERROR: Error: boom',
+          'WARN: [object Object]',
+          'INFO: [unprintable]',
+        ],
+      })
+      await context.dispose()
+    })
+
     it('captures console.error with ERROR prefix', async () => {
       const driver = createQuickJSIsolateDriver()
       const context = await driver.createContext({ bindings: {} })

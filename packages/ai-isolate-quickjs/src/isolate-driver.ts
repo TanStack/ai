@@ -21,6 +21,29 @@ const DEFAULT_MEMORY_LIMIT_MB = 128
 const DEFAULT_MAX_STACK_SIZE_BYTES = 512 * 1024
 
 /**
+ * Guest code that makes each console method format its arguments before it
+ * calls the host. Objects become JSON, as in the other drivers.
+ */
+const CONSOLE_FORMATTER = `(() => {
+  const format = (arg) => {
+    try {
+      if (typeof arg === 'object' && !(arg instanceof Error)) {
+        const json = JSON.stringify(arg);
+        if (json !== undefined) return json;
+      }
+    } catch {}
+    try {
+      return String(arg);
+    } catch {
+      return '[unprintable]';
+    }
+  };
+  for (const [method, write] of Object.entries(console)) {
+    console[method] = (...args) => write(args.map(format).join(' '));
+  }
+})()`
+
+/**
  * Configuration for the QuickJS WASM isolate driver
  */
 export interface QuickJSIsolateDriverConfig {
@@ -236,13 +259,9 @@ export function createQuickJSIsolateDriver(
 
       // Helper to create console methods
       const createConsoleMethod = (prefix: string) => {
-        return vm.newFunction(`console.${prefix}`, (...args) => {
-          const parts = args.map((arg) => {
-            const str = vm.getString(arg)
-            return str
-          })
-          const msg = prefix ? `${prefix}: ${parts.join(' ')}` : parts.join(' ')
-          logs.push(msg)
+        return vm.newFunction(`console.${prefix}`, (message) => {
+          const text = vm.getString(message)
+          logs.push(prefix ? `${prefix}: ${text}` : text)
         })
       }
 
@@ -263,6 +282,7 @@ export function createQuickJSIsolateDriver(
       warnFn.dispose()
       infoFn.dispose()
       consoleObj.dispose()
+      vm.unwrapResult(vm.evalCode(CONSOLE_FORMATTER)).dispose()
 
       // Shared between execute() and the tool bindings: the interrupt
       // deadline (0 means "no execution active" — any guest job that tries
