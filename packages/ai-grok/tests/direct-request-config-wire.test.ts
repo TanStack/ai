@@ -54,6 +54,25 @@ describe('Grok direct requests honor the client config', () => {
     expect(headers.get('x-removed')).toBeNull()
   })
 
+  it('defaultHeaders replace Authorization but not Content-Type', async () => {
+    const fetchMock = mockFetch({ status: 'pending' })
+    const adapter = createGrokVideo('grok-imagine-video', 'test-key', {
+      fetch: fetchMock,
+      defaultHeaders: {
+        Authorization: 'Bearer proxy',
+        'Content-Type': null,
+      },
+    })
+
+    await adapter.getVideoStatus('req-1')
+
+    const [url, init] = fetchMock.mock.calls[0]!
+    expect(url).toBe('https://api.x.ai/v1/videos/req-1')
+    const headers = new Headers(init?.headers)
+    expect(headers.get('authorization')).toBe('Bearer proxy')
+    expect(headers.get('content-type')).toBe('application/json')
+  })
+
   it('video create sends defaultHeaders', async () => {
     const fetchMock = mockFetch({ request_id: 'req-1' })
     const adapter = createGrokVideo('grok-imagine-video', 'test-key', {
