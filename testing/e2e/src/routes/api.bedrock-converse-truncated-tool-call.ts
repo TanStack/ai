@@ -6,28 +6,10 @@ import {
   maxIterations,
   toolDefinition,
 } from '@tanstack/ai'
-import { BedrockConverseTextAdapter } from '@tanstack/ai-bedrock'
-import { NodeHttpHandler } from '@smithy/node-http-handler'
+import { createMockConverse } from '@/lib/bedrock-converse'
 import { z } from 'zod'
-import type { ResolvedBedrockAuth } from '@tanstack/ai-bedrock'
 
 const LLMOCK_DEFAULT_BASE = process.env.LLMOCK_URL || 'http://127.0.0.1:4010'
-const DUMMY_KEY = 'sk-e2e-test-dummy-key'
-const MODEL = 'us.anthropic.claude-haiku-4-5-20251001-v1:0'
-
-/** HTTP/1.1, because aimock does not speak HTTP/2 (see the cache route). */
-class Http1ConverseAdapter extends BedrockConverseTextAdapter<typeof MODEL> {
-  protected override buildClientConfig(
-    resolved: ResolvedBedrockAuth,
-    region: string,
-    endpoint: string | undefined,
-  ) {
-    return {
-      ...super.buildClientConfig(resolved, region, endpoint),
-      requestHandler: new NodeHttpHandler(),
-    }
-  }
-}
 
 /**
  * The answer of the first model call has one tool call and stops at
@@ -47,14 +29,7 @@ export const Route = createFileRoute(
     handlers: {
       POST: async ({ request }) => {
         const retry = new URL(request.url).searchParams.has('retry')
-        const adapter = new Http1ConverseAdapter(
-          {
-            apiKey: DUMMY_KEY,
-            baseURL: LLMOCK_DEFAULT_BASE,
-            region: 'us-east-1',
-          },
-          MODEL,
-        )
+        const adapter = createMockConverse(LLMOCK_DEFAULT_BASE)
         let runs = 0
         const lookupWeather = toolDefinition({
           name: 'lookup_weather',
