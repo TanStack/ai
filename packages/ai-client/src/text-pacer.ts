@@ -6,6 +6,8 @@ type CreateScheduler = NonNullable<ChunkStrategy['createScheduler']>
 /** A text part that is not fully on screen yet. */
 class PacedSegment {
   finished = false
+  /** The length of each text that was on screen. */
+  readonly shownLengths = new Set<number>()
   readonly scheduler: ReturnType<CreateScheduler>
 
   constructor(
@@ -27,6 +29,10 @@ class PacedSegment {
     if (this.finished) return
     this.finished = true
     this.scheduler.finish()
+  }
+
+  wasOnScreen(text: string): boolean {
+    return this.shownLengths.has(text.length) && startsWith(this.full, text)
   }
 }
 
@@ -67,8 +73,8 @@ export class TextPacer {
   restoreFullText(messages: Array<UIMessage>): Array<UIMessage> {
     return messages.map((message) =>
       withTexts(message, (text, index) => {
-        const full = this.findSegment(message.id, index)?.full
-        return full !== undefined && startsWith(full, text) ? full : text
+        const segment = this.findSegment(message.id, index)
+        return segment?.wasOnScreen(text) ? segment.full : text
       }),
     )
   }
@@ -78,14 +84,26 @@ export class TextPacer {
     this.replayedTexts = textsOf(message)
   }
 
-  /** No more text comes. Let the schedulers show what is left. */
-  finish(): void {
-    for (const segment of this.segments) segment.finish()
+  /** The replay is over. Text that comes now is new. */
+  endReplay(): void {
+    this.replayedTexts = []
+  }
+
+  /**
+   * No more text comes, for one message or for all. Let the schedulers show
+   * what is left.
+   */
+  finish(messageId?: string): void {
+    for (const segment of this.segments) {
+      if (messageId === undefined || segment.messageId === messageId) {
+        segment.finish()
+      }
+    }
   }
 
   /** Stop pacing, and show the full text. */
   cancel(): void {
-    this.replayedTexts = []
+    this.endReplay()
     if (this.segments.length === 0) return
     for (const segment of this.segments) segment.scheduler.cancel()
     this.segments = []
@@ -164,6 +182,7 @@ export class TextPacer {
     this.segments = this.segments.filter(
       (s) => !s.finished || s.shown.length < s.full.length,
     )
+    for (const s of this.segments) s.shownLengths.add(s.shown.length)
     return this.messages.map((message) =>
       withTexts(
         message,

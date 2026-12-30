@@ -265,6 +265,16 @@ describe('Chunk Strategies', () => {
       expect(emitted.join('')).toBe('私は猫です')
     })
 
+    it('cuts a text once, not again for each piece', () => {
+      const segmenter = new Intl.Segmenter('ja', { granularity: 'word' })
+      const segment = vi.spyOn(segmenter, 'segment')
+      const { emitted, scheduler } = start({ chunking: segmenter, delayMs: 0 })
+
+      scheduler.push('私は猫です。'.repeat(20))
+      expect(emitted).toHaveLength(1)
+      expect(segment).toHaveBeenCalledTimes(1)
+    })
+
     it('emits all complete words at once when delayMs is 0', () => {
       const { emitted, scheduler } = start({ delayMs: 0 })
 

@@ -122,6 +122,17 @@ describe('ChatClient with SmoothStrategy', () => {
     expect(onScreen()).toEqual(['one two'])
   })
 
+  it('finishes only the message that ended', async () => {
+    const { client, receive } = await startChat()
+
+    await receive(text('unfinishe', 'msg-1'), text('one two', 'msg-2'))
+    await receive({ type: EventType.TEXT_MESSAGE_END, messageId: 'msg-2' })
+    await vi.advanceTimersByTimeAsync(50)
+    const [, first, second] = client.getSnapshot().messages
+    expect(partsOf([first!])).toEqual([''])
+    expect(partsOf([second!])).toEqual(['one two'])
+  })
+
   it('waits for a complete word', async () => {
     const { onScreen, receive } = await startChat()
 
@@ -235,6 +246,29 @@ describe('ChatClient with SmoothStrategy', () => {
     expect(full()).toEqual(['one two three four'])
     await vi.runAllTimersAsync()
     expect(onScreen()).toEqual(['one two three four'])
+  })
+
+  it.each(['one', ''])(
+    'keeps the text when the UI shortens it to "%s" while it shows',
+    async (content) => {
+      const { client, full, receive } = await startChat()
+
+      await receive(text('one two three'))
+      client.setMessagesManually([
+        { id: 'msg-1', role: 'assistant', parts: [{ type: 'text', content }] },
+      ])
+      expect(full()).toEqual([content])
+    },
+  )
+
+  it('keeps the full text when the UI sets an older copy of the screen', async () => {
+    const { client, full, receive } = await startChat()
+
+    await receive(text('one two three'))
+    const older = client.getSnapshot().messages
+    await vi.advanceTimersByTimeAsync(10)
+    client.setMessagesManually(older)
+    expect(full()).toEqual(['one two three'])
   })
 
   it('keeps a shorter text that the UI sets after the reply is complete', async () => {
@@ -358,6 +392,40 @@ describe('ChatClient with SmoothStrategy', () => {
       'one two three four ',
       'one two three four five',
     ])
+  })
+
+  it('paces a new answer that starts like the replayed one', async () => {
+    const client = new ChatClient({
+      threadId: 'thread-1',
+      streamProcessor: { chunkStrategy: new SmoothStrategy() },
+      initialMessages: [
+        {
+          id: 'msg-1',
+          role: 'assistant',
+          parts: [{ type: 'text', content: 'one two three' }],
+        },
+      ],
+      initialResumeSnapshot: { resumeState: run },
+      connection: {
+        connect: async function* () {
+          yield { type: EventType.RUN_STARTED, ...run, runId: 'run-2' }
+          yield text('one two', 'msg-2')
+          await new Promise((resolve) => setTimeout(resolve, 5))
+        },
+        async *joinRun() {
+          yield started
+          yield text('one two three')
+          yield finished
+        },
+      },
+    } as ChatClientOptions)
+    client.attach()
+    await vi.runAllTimersAsync()
+
+    void client.sendMessage('Again')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(partsOf(client.getSnapshot().messages)).toEqual(['one '])
+    await vi.runAllTimersAsync()
   })
 
   it('does not ask shouldEmit when the strategy has a scheduler', async () => {

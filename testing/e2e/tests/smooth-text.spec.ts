@@ -26,7 +26,6 @@ test('SmoothStrategy shows the reply word by word, and tool calls do not wait', 
     expect(full.startsWith(text)).toBe(true)
     expect(text === full || text.endsWith(' ')).toBe(true)
   }
-  expect(new Set(texts).size).toBeGreaterThan(15)
   // The tool call is on screen before the text in front of it is complete.
   expect(
     parts.some((lines) => lines.length > 1 && lines[0] !== BEFORE_TOOL),

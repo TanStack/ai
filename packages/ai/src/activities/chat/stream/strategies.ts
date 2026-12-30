@@ -61,9 +61,9 @@ export class WordBoundaryStrategy implements ChunkStrategy {
   }
 }
 
-const COMPLETE_PIECE = {
-  word: /^\s*\S+\s+/,
-  line: /^[^\n]*\n+/,
+const COMPLETE_PIECES = {
+  word: /\s*\S+\s+/gy,
+  line: /[^\n]*\n+/gy,
 }
 
 /**
@@ -114,13 +114,15 @@ export class SmoothStrategy implements ChunkStrategy {
   createScheduler(
     emitDelta: (delta: string) => void,
   ): ReturnType<NonNullable<ChunkStrategy['createScheduler']>> {
-    let waiting = ''
+    // The last piece can still grow, so it waits for more text or for the end.
+    let pieces = ['']
+    let next = 0
     let finished = false
     let nextAt = 0
     let timer: ReturnType<typeof setTimeout> | undefined
 
     const nextPiece = () =>
-      this.completePiece(waiting) || (finished ? waiting : '')
+      finished || next < pieces.length - 1 ? pieces[next] : undefined
 
     // A late timer (a background tab, a slow render) shows all pieces due by now.
     const emitDuePieces = () => {
@@ -129,7 +131,7 @@ export class SmoothStrategy implements ChunkStrategy {
       let piece = nextPiece()
       for (const now = performance.now(); piece && nextAt <= now;) {
         due += piece
-        waiting = waiting.slice(piece.length)
+        next++
         nextAt += this.delayMs
         piece = nextPiece()
       }
@@ -139,12 +141,13 @@ export class SmoothStrategy implements ChunkStrategy {
 
     const scheduleNextPiece = () => {
       if (timer !== undefined || !nextPiece()) return
-      timer = setTimeout(emitDuePieces, nextAt - performance.now())
+      timer = setTimeout(emitDuePieces, Math.max(0, nextAt - performance.now()))
     }
 
     return {
       push: (delta) => {
-        waiting += delta
+        pieces = this.cut(pieces.slice(next).join('') + delta)
+        next = 0
         if (timer !== undefined) return
         nextAt = Math.max(nextAt, performance.now())
         emitDuePieces()
@@ -156,22 +159,19 @@ export class SmoothStrategy implements ChunkStrategy {
       cancel: () => {
         clearTimeout(timer)
         timer = undefined
-        waiting = ''
+        pieces = ['']
+        next = 0
       },
     }
   }
 
-  /** The first piece of `text` that more text cannot change, or `''`. */
-  private completePiece(text: string): string {
-    if (typeof this.chunking === 'string') {
-      return COMPLETE_PIECE[this.chunking].exec(text)?.[0] ?? ''
+  /** The pieces of `text`. The last one is the incomplete rest, or `''`. */
+  private cut(text: string): Array<string> {
+    if (typeof this.chunking !== 'string') {
+      return Array.from(this.chunking.segment(text), ({ segment }) => segment)
     }
-    let first = ''
-    for (const { segment } of this.chunking.segment(text)) {
-      if (first) return first
-      first = segment
-    }
-    return ''
+    const complete = text.match(COMPLETE_PIECES[this.chunking]) ?? []
+    return [...complete, text.slice(complete.join('').length)]
   }
 }
 

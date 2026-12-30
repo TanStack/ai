@@ -3136,6 +3136,7 @@ export class ChatClient<
         }
         if (this.abortController === controller) {
           this.abortController = null
+          this.textPacer?.endReplay()
           this.setCurrentRunId(null)
           this.setIsLoading(false)
           if (this.status === 'streaming') this.setStatus('ready')
@@ -3242,11 +3243,11 @@ export class ChatClient<
       chunk.type === 'TEXT_MESSAGE_CHUNK'
     try {
       this.processor.processChunk(processorChunk)
-      if (
+      if (chunk.type === 'TEXT_MESSAGE_END') {
+        this.textPacer?.finish(chunk.messageId)
+      } else if (
         !attributedId &&
-        (chunk.type === 'TEXT_MESSAGE_END' ||
-          chunk.type === 'RUN_FINISHED' ||
-          chunk.type === 'RUN_ERROR')
+        (chunk.type === 'RUN_FINISHED' || chunk.type === 'RUN_ERROR')
       ) {
         this.textPacer?.finish()
       }
