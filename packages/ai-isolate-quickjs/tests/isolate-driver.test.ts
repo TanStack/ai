@@ -371,6 +371,24 @@ describe('createQuickJSIsolateDriver', () => {
       await context.dispose()
     })
 
+    it('still logs after the program changes the built-in functions', async () => {
+      const context = await createQuickJSIsolateDriver().createContext({
+        bindings: {},
+      })
+
+      const result = await context.execute(`
+        Array.prototype.map = null;
+        Array.prototype.join = null;
+        JSON.stringify = null;
+        globalThis.String = null;
+        globalThis.Error = null;
+        console.log('ok', { a: 1 }, 2);
+      `)
+
+      expect(result.logs).toEqual(['ok {"a":1} 2'])
+      await context.dispose()
+    })
+
     it('captures console.error with ERROR prefix', async () => {
       const driver = createQuickJSIsolateDriver()
       const context = await driver.createContext({ bindings: {} })

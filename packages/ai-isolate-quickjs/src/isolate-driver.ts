@@ -25,10 +25,13 @@ const DEFAULT_MAX_STACK_SIZE_BYTES = 512 * 1024
  * calls the host. Objects become JSON, as in the other drivers.
  */
 const CONSOLE_FORMATTER = `(() => {
+  // The program can change the globals, so keep the original ones here.
+  const { String, Error } = globalThis;
+  const { stringify } = JSON;
   const format = (arg) => {
     try {
       if (typeof arg === 'object' && !(arg instanceof Error)) {
-        const json = JSON.stringify(arg);
+        const json = stringify(arg);
         if (json !== undefined) return json;
       }
     } catch {}
@@ -39,7 +42,13 @@ const CONSOLE_FORMATTER = `(() => {
     }
   };
   for (const [method, write] of Object.entries(console)) {
-    console[method] = (...args) => write(args.map(format).join(' '));
+    console[method] = (...args) => {
+      let line = '';
+      for (let i = 0; i < args.length; i++) {
+        line += (i > 0 ? ' ' : '') + format(args[i]);
+      }
+      write(line);
+    };
   }
 })()`
 
