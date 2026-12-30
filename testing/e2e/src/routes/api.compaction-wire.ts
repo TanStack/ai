@@ -221,7 +221,8 @@ export const Route = createFileRoute('/api/compaction-wire')({
     handlers: {
       POST: async ({ request }) => {
         const strategyParam = new URL(request.url).searchParams.get('strategy')
-        const clear = strategyParam === 'clear' || strategyParam === 'clear-zero'
+        const clear =
+          strategyParam === 'clear' || strategyParam === 'clear-zero'
         const anthropic = strategyParam?.startsWith('anthropic-native') ?? false
 
         const requestBodies: Array<unknown> = []

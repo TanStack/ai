@@ -4607,13 +4607,16 @@
       "cost_currency": "credits",
       "video_duration": {
         "1080p": {
-          "cost_per_second": "1.6"
+          "cost_per_second": "1.6",
+          "no_audio_cost_per_second": "0.8"
         },
         "4k": {
-          "cost_per_second": "2.4"
+          "cost_per_second": "2.4",
+          "no_audio_cost_per_second": "1.6"
         },
         "720p": {
-          "cost_per_second": "1.6"
+          "cost_per_second": "1.6",
+          "no_audio_cost_per_second": "0.8"
         }
       }
     },
@@ -4652,13 +4655,16 @@
       "cost_currency": "credits",
       "video_duration": {
         "1080p": {
-          "cost_per_second": "0.48"
+          "cost_per_second": "0.48",
+          "no_audio_cost_per_second": "0.4"
         },
         "4k": {
-          "cost_per_second": "1.2"
+          "cost_per_second": "1.2",
+          "no_audio_cost_per_second": "1"
         },
         "720p": {
-          "cost_per_second": "0.4"
+          "cost_per_second": "0.4",
+          "no_audio_cost_per_second": "0.32"
         }
       }
     },
@@ -4697,10 +4703,12 @@
       "cost_currency": "credits",
       "video_duration": {
         "1080p": {
-          "cost_per_second": "0.32"
+          "cost_per_second": "0.32",
+          "no_audio_cost_per_second": "0.2"
         },
         "720p": {
-          "cost_per_second": "0.2"
+          "cost_per_second": "0.2",
+          "no_audio_cost_per_second": "0.12"
         }
       }
     },
@@ -7495,7 +7503,8 @@
     "modalities": {
       "input": [
         "text",
-        "image"
+        "image",
+        "video"
       ],
       "output": [
         "text",
@@ -7563,6 +7572,9 @@
               }
             ]
           }
+        },
+        "video": {
+          "billed_as": "text"
         }
       },
       "output": {
@@ -7646,6 +7658,9 @@
                   }
                 ]
               }
+            },
+            "video": {
+              "billed_as": "text"
             }
           },
           "output": {

@@ -281,8 +281,7 @@ export function createFileSnippetStorage(
     delete: (name) => withLock(() => deleteSnippet(name)),
     search: (query, searchOptions) =>
       withLock(() => search(query, searchOptions)),
-    updateStats: (name, success) =>
-      withLock(() => updateStats(name, success)),
+    updateStats: (name, success) => withLock(() => updateStats(name, success)),
     trustStrategy,
   }
 }

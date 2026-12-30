@@ -7,6 +7,7 @@ import type { ModelReasoningCapability } from '@tanstack/ai/adapter-internals'
 
 /** Every chat model the gateway serves, on any route. */
 export const NEON_CHAT_MODELS = [
+  'amazon-ergo-1-0',
   'claude-fable-5',
   'claude-fable-5-1',
   'claude-fable-5-2',
@@ -19,10 +20,12 @@ export const NEON_CHAT_MODELS = [
   'claude-opus-4-8',
   'claude-opus-5',
   'claude-opus-5-5',
+  'claude-opus-5-6',
   'claude-sonnet-4-5',
   'claude-sonnet-4-6',
   'claude-sonnet-5',
   'claude-sonnet-5-5',
+  'claude-sonnet-5-6',
   'deepseek-v4-1-flash-1017',
   'deepseek-v4-1-flash-1017-fast',
   'deepseek-v4-1-flash-1214-fast',
@@ -31,7 +34,6 @@ export const NEON_CHAT_MODELS = [
   'gemini-3-1-pro',
   'gemini-3-5-flash',
   'gemini-3-5-flash-lite',
-  'gemini-3-6-flash',
   'gemini-3-7-flash',
   'gemini-3-8-flash',
   'gemini-3-flash',
@@ -96,16 +98,19 @@ export const NEON_ANTHROPIC_MODELS = [
   'claude-opus-4-8',
   'claude-opus-5',
   'claude-opus-5-5',
+  'claude-opus-5-6',
   'claude-sonnet-4-5',
   'claude-sonnet-4-6',
   'claude-sonnet-5',
   'claude-sonnet-5-5',
+  'claude-sonnet-5-6',
 ] as const
 
 export type NeonAnthropicModel = (typeof NEON_ANTHROPIC_MODELS)[number]
 
 /** Models the Responses route serves. They take `api: 'responses'`. */
 export const NEON_RESPONSES_MODELS = [
+  'amazon-ergo-1-0',
   'gpt-5-1',
   'gpt-5-2',
   'gpt-5-3-codex',
@@ -150,6 +155,7 @@ export type NeonEmbeddingModel = (typeof NEON_EMBEDDING_MODELS)[number]
 export const NEON_EVALUATE_MODELS = [
   'openjev-qwen35-4b',
   'typesafeai-jev-1-14-0',
+  'typesafeai-jev-1-16-0',
 ] as const
 
 export type NeonEvaluateModel = (typeof NEON_EVALUATE_MODELS)[number]
@@ -165,6 +171,7 @@ export type NeonImageModel = (typeof NEON_IMAGE_MODELS)[number]
 
 /** Models that reject `temperature` and `top_p`. The adapters drop both. */
 export const NEON_MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set([
+  'amazon-ergo-1-0',
   'claude-fable-5',
   'claude-fable-5-1',
   'claude-fable-5-2',
@@ -173,9 +180,10 @@ export const NEON_MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set([
   'claude-opus-4-8',
   'claude-opus-5',
   'claude-opus-5-5',
+  'claude-opus-5-6',
   'claude-sonnet-5',
   'claude-sonnet-5-5',
-  'gemini-3-6-flash',
+  'claude-sonnet-5-6',
   'gemini-3-7-flash',
   'gemini-3-8-flash',
   'gemini-4-argon',
@@ -211,7 +219,6 @@ export const NEON_MODELS_REJECTING_STREAM_OPTIONS: ReadonlySet<string> =
     'gemini-3-1-pro',
     'gemini-3-5-flash',
     'gemini-3-5-flash-lite',
-    'gemini-3-6-flash',
     'gemini-3-7-flash',
     'gemini-3-8-flash',
     'gemini-3-flash',
@@ -225,6 +232,7 @@ export const NEON_MODELS_REJECTING_STREAM_OPTIONS: ReadonlySet<string> =
 
 /** The input modalities of each chat model. */
 export const NEON_MODEL_INPUT_MODALITIES = {
+  'amazon-ergo-1-0': ['text'],
   'claude-fable-5': ['text', 'image', 'document'],
   'claude-fable-5-1': ['text', 'image', 'document'],
   'claude-fable-5-2': ['text', 'image', 'document'],
@@ -237,10 +245,12 @@ export const NEON_MODEL_INPUT_MODALITIES = {
   'claude-opus-4-8': ['text', 'image', 'document'],
   'claude-opus-5': ['text', 'image', 'document'],
   'claude-opus-5-5': ['text', 'image', 'document'],
+  'claude-opus-5-6': ['text', 'image'],
   'claude-sonnet-4-5': ['text', 'image', 'document'],
   'claude-sonnet-4-6': ['text', 'image', 'document'],
   'claude-sonnet-5': ['text', 'image', 'document'],
   'claude-sonnet-5-5': ['text', 'image', 'document'],
+  'claude-sonnet-5-6': ['text', 'image'],
   'deepseek-v4-1-flash-1017': ['text', 'image'],
   'deepseek-v4-1-flash-1017-fast': ['text', 'image'],
   'deepseek-v4-1-flash-1214-fast': ['text', 'image'],
@@ -249,7 +259,6 @@ export const NEON_MODEL_INPUT_MODALITIES = {
   'gemini-3-1-pro': ['text', 'image', 'document', 'audio', 'video'],
   'gemini-3-5-flash': ['text', 'image', 'document', 'audio', 'video'],
   'gemini-3-5-flash-lite': ['text', 'image', 'document', 'audio', 'video'],
-  'gemini-3-6-flash': ['text', 'image', 'document', 'audio', 'video'],
   'gemini-3-7-flash': ['text', 'image', 'document', 'audio', 'video'],
   'gemini-3-8-flash': ['text', 'image', 'document', 'audio', 'video'],
   'gemini-3-flash': ['text', 'image', 'document', 'audio', 'video'],
@@ -382,6 +391,7 @@ const EFFORT_NONE_MINIMAL_TO_HIGH_MAX = {
 } as const
 
 const NEON_REASONING = {
+  'amazon-ergo-1-0': EFFORT_LOW_TO_MAX,
   'deepseek-v4-1-flash-1017': EFFORT_LOW_HIGH_TO_MAX,
   'deepseek-v4-1-flash-1017-fast': EFFORT_LOW_HIGH_TO_MAX,
   'deepseek-v4-1-flash-1214-fast': EFFORT_LOW_HIGH_TO_MAX,
@@ -390,7 +400,6 @@ const NEON_REASONING = {
   'gemini-3-1-pro': EFFORT_LOW_TO_HIGH,
   'gemini-3-5-flash': EFFORT_MINIMAL_TO_HIGH,
   'gemini-3-5-flash-lite': EFFORT_MINIMAL_TO_HIGH,
-  'gemini-3-6-flash': EFFORT_MINIMAL_TO_HIGH,
   'gemini-3-7-flash': EFFORT_MINIMAL_TO_HIGH,
   'gemini-3-8-flash': EFFORT_MINIMAL_TO_HIGH,
   'gemini-3-flash': EFFORT_LOW_TO_HIGH,

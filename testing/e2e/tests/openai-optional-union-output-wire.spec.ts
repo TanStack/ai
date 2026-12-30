@@ -41,7 +41,7 @@ test.describe('openai — optional union output schema wire shape', () => {
       'shape',
     ])
     expect(format?.schema?.properties['value']).toEqual({
-      anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'null' }],
+      type: ['string', 'number', 'null'],
     })
     expect(format?.schema?.properties['confirmed']).toEqual({
       type: ['string', 'null'],
