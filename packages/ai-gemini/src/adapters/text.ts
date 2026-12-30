@@ -240,7 +240,7 @@ type InteractionContent =
       mime_type?: string
     }
 
-type InteractionStep =
+export type InteractionStep =
   | {
       type: 'user_input' | 'model_output'
       content: Array<InteractionContent>
@@ -311,7 +311,7 @@ function contentPartToInteraction(part: ContentPart): InteractionContent {
  * blocks — the wrapping the Python SDK performs implicitly but the JS SDK
  * does not. Calls and results use the SDK's matching function steps.
  */
-function buildInteractionsInput(
+export function buildInteractionsInput(
   messages: Array<ModelMessage>,
 ): Array<InteractionStep> {
   const steps: Array<InteractionStep> = []
