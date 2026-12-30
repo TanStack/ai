@@ -17,10 +17,13 @@ function rawOf(messages: ReadonlyArray<UIMessage> = []) {
 function startRun({
   otherIds = [],
   onRaw,
+  trackResume = false,
 }: {
   /** Answers that start before `raw` and get no text. */
   otherIds?: Array<string>
   onRaw?: (length: number, client: ChatClient) => void
+  /** Give the connection `joinRun`, so RUN_STARTED stores a resume pointer. */
+  trackResume?: boolean
 } = {}) {
   let shown: Array<UIMessage> = []
   let stored: ChatPersistedState | undefined
@@ -41,34 +44,45 @@ function startRun({
     onChunk: (chunk) => {
       if (chunk.type === EventType.TEXT_MESSAGE_CONTENT) received += chunk.delta
     },
-    connection: stream(async function* (_messages, _data, signal) {
-      const timestamp = Date.now()
-      const answerId = 'answer'
-      yield { type: EventType.RUN_STARTED, runId: 'run', threadId, timestamp }
-      for (const messageId of [answerId, ...otherIds]) {
-        yield {
-          type: EventType.CUSTOM,
-          name: 'structured-output.start',
-          value: { messageId },
-          timestamp,
+    connection: stream(
+      async function* (_messages, _data, signal) {
+        const timestamp = Date.now()
+        const answerId = 'answer'
+        yield { type: EventType.RUN_STARTED, runId: 'run', threadId, timestamp }
+        for (const messageId of [answerId, ...otherIds]) {
+          yield {
+            type: EventType.CUSTOM,
+            name: 'structured-output.start',
+            value: { messageId },
+            timestamp,
+          }
+          yield {
+            type: EventType.TEXT_MESSAGE_START,
+            messageId,
+            role: 'assistant',
+            timestamp,
+          }
         }
-        yield {
-          type: EventType.TEXT_MESSAGE_START,
-          messageId,
-          role: 'assistant',
-          timestamp,
+        for (let i = 0; i < raw.length; i += 4) {
+          yield {
+            type: EventType.TEXT_MESSAGE_CONTENT,
+            messageId: answerId,
+            delta: raw.slice(i, i + 4),
+            timestamp,
+          }
         }
-      }
-      for (let i = 0; i < raw.length; i += 4) {
-        yield {
-          type: EventType.TEXT_MESSAGE_CONTENT,
-          messageId: answerId,
-          delta: raw.slice(i, i + 4),
-          timestamp,
-        }
-      }
-      await new Promise((resolve) => signal?.addEventListener('abort', resolve))
-    }),
+        await new Promise((resolve) =>
+          signal?.addEventListener('abort', resolve),
+        )
+      },
+      trackResume
+        ? {
+            async *joinRun() {
+              // Present so RUN_STARTED stores a resume pointer.
+            },
+          }
+        : undefined,
+    ),
   })
   const sent = client.sendMessage('Write a story')
   return {
@@ -77,6 +91,7 @@ function startRun({
     receivedAll: () => vi.waitFor(() => expect(received).toBe(raw)),
     shown: () => rawOf(shown),
     stored: () => rawOf(stored?.messages),
+    resume: () => stored?.resume,
   }
 }
 
@@ -113,17 +128,21 @@ describe('ChatClient: cancel during a streamed structured output', () => {
   it('stop() ends the run when onMessagesChange throws', async () => {
     let stopping = false
     const run = startRun({
+      trackResume: true,
       onRaw: () => {
         if (stopping) throw new Error('from the app')
       },
     })
     await run.receivedAll()
+    expect(run.resume()?.resumeState.runId).toEqual(expect.any(String))
 
     stopping = true
     expect(() => run.client.stop()).toThrow('from the app')
 
     expect(run.client.getIsLoading()).toBe(false)
     expect(run.client.getStatus()).toBe('ready')
+    expect(run.client.getResumeState()).toBeNull()
+    expect(run.resume()).toBeUndefined()
   })
 
   it('stop() can be called from onMessagesChange', async () => {
@@ -141,5 +160,9 @@ describe('ChatClient: cancel during a streamed structured output', () => {
     expect(stops).toBe(1)
     expect(run.client.getError()).toBeUndefined()
     expect(run.client.getStatus()).toBe('ready')
+    const shown = run.shown()
+    expect(shown && raw.startsWith(shown)).toBe(true)
+    expect(shown?.length).toBeGreaterThanOrEqual(400)
+    expect(run.stored()).toBe(shown)
   })
 })
