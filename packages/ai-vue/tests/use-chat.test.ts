@@ -1,6 +1,15 @@
 import { ChatClient } from '@tanstack/ai-client'
 import { flushPromises, mount } from '@vue/test-utils'
-import { defineComponent } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import {
+  Suspense,
+  createSSRApp,
+  defineComponent,
+  effectScope,
+  h,
+  nextTick,
+  reactive,
+} from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createInterruptResumeSnapshot,
@@ -125,6 +134,81 @@ describe('useChat', () => {
       expect(['connecting', 'connected']).toContain(
         result.current.connectionStatus,
       )
+    })
+
+    it('should subscribe in the browser, not in a server render', async () => {
+      const subscribe = vi.spyOn(ChatClient.prototype, 'subscribe')
+      const warn = vi.spyOn(console, 'warn')
+      const Chat = defineComponent({
+        setup() {
+          const { isSubscribed } = useChat({
+            threadId: 'thread-1',
+            connection: createMockConnectionAdapter(),
+            live: true,
+          })
+          return () => h('p', String(isSubscribed.value))
+        },
+      })
+
+      const root = document.createElement('div')
+      root.innerHTML = await renderToString(createSSRApp(Chat))
+      expect(subscribe).not.toHaveBeenCalled()
+
+      const app = createSSRApp(Chat)
+      app.mount(root)
+      await flushPromises()
+      expect(subscribe).toHaveBeenCalledOnce()
+      expect(root.innerHTML).toBe('<p>true</p>')
+      // No hydration mismatch
+      expect(warn).not.toHaveBeenCalled()
+      app.unmount()
+    })
+
+    it('should subscribe when created outside a component', async () => {
+      const subscribe = vi.spyOn(ChatClient.prototype, 'subscribe')
+      const scope = effectScope()
+      scope.run(() =>
+        useChat({
+          threadId: 'thread-1',
+          connection: createMockConnectionAdapter(),
+          live: true,
+        }),
+      )
+      await nextTick()
+      expect(subscribe).toHaveBeenCalledOnce()
+      scope.stop()
+    })
+
+    it('should follow live while Suspense waits for another page', async () => {
+      const unsubscribe = vi.spyOn(ChatClient.prototype, 'unsubscribe')
+      const state = reactive({ live: true, loading: false })
+      const Chat = defineComponent({
+        setup() {
+          useChat({
+            threadId: 'thread-1',
+            connection: createMockConnectionAdapter(),
+            get live() {
+              return state.live
+            },
+          })
+          return () => h('p')
+        },
+      })
+      const NextPage = defineComponent({
+        setup: () => new Promise<() => null>(() => {}),
+      })
+      const wrapper = mount(() =>
+        h(Suspense, null, {
+          default: () => h(state.loading ? NextPage : Chat),
+        }),
+      )
+
+      state.loading = true
+      await nextTick()
+      state.live = false
+      await nextTick()
+      expect(unsubscribe).toHaveBeenCalledOnce()
+      wrapper.unmount()
     })
 
     it('should initialize with provided messages', () => {
