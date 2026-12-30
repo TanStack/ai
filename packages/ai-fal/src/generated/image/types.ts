@@ -11653,11 +11653,22 @@ export type InputFalAiBriaBackgroundReplace = {
    */
   negative_prompt?: string
   /**
+   * @description Whether to refine prompt
+   * @default true
+   * @type boolean | undefined
+   */
+  refine_prompt?: boolean
+  /**
    * @description Input Image to erase from
    * @example https://storage.googleapis.com/falserverless/bria/bria_bg_replace_fg.jpg
    * @type string
    */
   image_url: string
+  /**
+   * @description The prompt you would like to use to generate images.
+   * @example Man leaning against a wall
+   */
+  prompt?: string | null
   /**
    * @description Whether to use the fast model
    * @default true
@@ -11672,18 +11683,6 @@ export type InputFalAiBriaBackgroundReplace = {
    */
   ref_image_url?: string
   /**
-   * @description Whether to refine prompt
-   * @default true
-   * @type boolean | undefined
-   */
-  refine_prompt?: boolean
-  /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
-  /**
    * @description
    *             The same seed and the same prompt given to the same version of the model
    *             will output the same image every time.
@@ -11691,10 +11690,11 @@ export type InputFalAiBriaBackgroundReplace = {
    */
   seed?: number | null
   /**
-   * @description The prompt you would like to use to generate images.
-   * @example Man leaning against a wall
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
    */
-  prompt?: string | null
+  sync_mode?: boolean
 }
 
 /**
@@ -50052,23 +50052,6 @@ export type OutputFalAiIclightV2 = {
   prompt: string
 }
 
-export type ImageSizeC0C7D0D2 = {
-  /**
-   * @description The width of the generated image.
-   * @maximum 14142
-   * @default 512
-   * @type integer | undefined
-   */
-  width?: number
-  /**
-   * @description The height of the generated image.
-   * @maximum 14142
-   * @default 512
-   * @type integer | undefined
-   */
-  height?: number
-}
-
 export type RGBColor = {
   /**
    * @description Blue color value
@@ -50079,14 +50062,6 @@ export type RGBColor = {
    */
   b?: number
   /**
-   * @description Green color value
-   * @minimum 0
-   * @maximum 255
-   * @default 0
-   * @type integer | undefined
-   */
-  g?: number
-  /**
    * @description Red color value
    * @minimum 0
    * @maximum 255
@@ -50094,6 +50069,14 @@ export type RGBColor = {
    * @type integer | undefined
    */
   r?: number
+  /**
+   * @description Green color value
+   * @minimum 0
+   * @maximum 255
+   * @default 0
+   * @type integer | undefined
+   */
+  g?: number
 }
 
 export type ColorPaletteMember = {
@@ -50134,17 +50117,22 @@ export type ColorPalette = {
   name?: ColorPaletteNameKey | null
 }
 
-export const inputFalAiIdeogramCharacterImageSize = {
-  square_hd: 'square_hd',
-  square: 'square',
-  portrait_4_3: 'portrait_4_3',
-  portrait_16_9: 'portrait_16_9',
-  landscape_4_3: 'landscape_4_3',
-  landscape_16_9: 'landscape_16_9',
-} as const
-
-export type InputFalAiIdeogramCharacterImageSizeKey =
-  (typeof inputFalAiIdeogramCharacterImageSize)[keyof typeof inputFalAiIdeogramCharacterImageSize]
+export type ImageSizeC46B362C = {
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+}
 
 export const inputFalAiIdeogramCharacterRenderingSpeedEnum = {
   TURBO: 'TURBO',
@@ -50164,7 +50152,56 @@ export const inputFalAiIdeogramCharacterStyleEnum = {
 export type InputFalAiIdeogramCharacterStyleEnumKey =
   (typeof inputFalAiIdeogramCharacterStyleEnum)[keyof typeof inputFalAiIdeogramCharacterStyleEnum]
 
+export const inputFalAiIdeogramCharacterImageSize = {
+  square_hd: 'square_hd',
+  square: 'square',
+  portrait_4_3: 'portrait_4_3',
+  portrait_16_9: 'portrait_16_9',
+  landscape_4_3: 'landscape_4_3',
+  landscape_16_9: 'landscape_16_9',
+} as const
+
+export type InputFalAiIdeogramCharacterImageSizeKey =
+  (typeof inputFalAiIdeogramCharacterImageSize)[keyof typeof inputFalAiIdeogramCharacterImageSize]
+
 export type InputFalAiIdeogramCharacter = {
+  /**
+   * @description A set of masks to apply to the character references. Currently only 1 mask is supported, rest will be ignored. (maximum total size 10MB across all character references). The masks should be in JPEG, PNG or WebP format
+   * @type array | undefined
+   */
+  reference_mask_urls?: string[]
+  /**
+   * @description A color palette for generation, must EITHER be specified via one of the presets (name) or explicitly via hexadecimal representations of the color with optional weights (members)
+   */
+  color_palette?: ColorPalette | null
+  /**
+   * @description A set of up to 10 images to use as style references (maximum total size 10MB across all style references). The images should be in JPEG, PNG or WebP format
+   */
+  image_urls?: string[] | null
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The prompt to fill the masked part of the image.
+   * @example Place the woman leisurely enjoying a cup of espresso while relaxing at a sunlit café table in Siena, Italy. The café setting showcases vintage wooden furniture with peeling white paint, aged brick flooring, and sun-bleached stone walls decorated with trailing ivy and vibrant potted geraniums that capture Siena's medieval character. Golden late-morning light streams through overhead, creating soft shadows that highlight the weathered architectural details. The composition appears slightly off-center, conveying the unguarded tranquility and personal intimacy of a peaceful moment savoring the Tuscan morning ambiance.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Description of what to exclude from an image. Descriptions in the prompt take precedence to descriptions in the negative prompt.
+   * @default ''
+   * @type string | undefined
+   */
+  negative_prompt?: string
+  /**
+   * @description Determine if MagicPrompt should be used in generating the request or not.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_prompt_expansion?: boolean
   /**
    * @description Seed for the random number generator
    */
@@ -50175,24 +50212,6 @@ export type InputFalAiIdeogramCharacter = {
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
-  /**
-   * @description A list of 8 character hexadecimal codes representing the style of the image. Cannot be used in conjunction with style_reference_images or style
-   */
-  style_codes?: string[] | null
-  /**
-   * @description A set of images to use as character references. Currently only 1 image is supported, rest will be ignored. (maximum total size 10MB across all character references). The images should be in JPEG, PNG or WebP format
-   * @example ["https://v3.fal.media/files/kangaroo/0rinwnj_Kn9Fsu2dK-aKm_image.png"]
-   * @type array
-   */
-  reference_image_urls: string[]
-  /**
-   * @description The resolution of the generated image
-   * @default square_hd
-   */
-  image_size?:
-    | ImageSizeC0C7D0D2
-    | InputFalAiIdeogramCharacterImageSizeKey
-    | null
   /**
    * @description The rendering speed to use.
    * @default 'BALANCED'
@@ -50206,26 +50225,6 @@ export type InputFalAiIdeogramCharacter = {
    */
   style?: InputFalAiIdeogramCharacterStyleEnumKey
   /**
-   * @description A color palette for generation, must EITHER be specified via one of the presets (name) or explicitly via hexadecimal representations of the color with optional weights (members)
-   */
-  color_palette?: ColorPalette | null
-  /**
-   * @description The prompt to fill the masked part of the image.
-   * @example Place the woman leisurely enjoying a cup of espresso while relaxing at a sunlit café table in Siena, Italy. The café setting showcases vintage wooden furniture with peeling white paint, aged brick flooring, and sun-bleached stone walls decorated with trailing ivy and vibrant potted geraniums that capture Siena's medieval character. Golden late-morning light streams through overhead, creating soft shadows that highlight the weathered architectural details. The composition appears slightly off-center, conveying the unguarded tranquility and personal intimacy of a peaceful moment savoring the Tuscan morning ambiance.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description A set of images to use as style references (maximum total size 10MB across all style references). The images should be in JPEG, PNG or WebP format
-   */
-  image_urls?: string[] | null
-  /**
-   * @description Description of what to exclude from an image. Descriptions in the prompt take precedence to descriptions in the negative prompt.
-   * @default ''
-   * @type string | undefined
-   */
-  negative_prompt?: string
-  /**
    * @description Number of images to generate.
    * @minimum 1
    * @maximum 8
@@ -50234,22 +50233,23 @@ export type InputFalAiIdeogramCharacter = {
    */
   num_images?: number
   /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
+   * @description The resolution of the generated image
+   * @default square_hd
    */
-  sync_mode?: boolean
+  image_size?:
+    | ImageSizeC46B362C
+    | InputFalAiIdeogramCharacterImageSizeKey
+    | null
   /**
-   * @description A set of masks to apply to the character references. Currently only 1 mask is supported, rest will be ignored. (maximum total size 10MB across all character references). The masks should be in JPEG, PNG or WebP format
-   * @type array | undefined
+   * @description A set of images to use as character references. Currently only 1 image is supported, rest will be ignored. (maximum total size 10MB across all character references). The images should be in JPEG, PNG or WebP format
+   * @example ["https://v3.fal.media/files/kangaroo/0rinwnj_Kn9Fsu2dK-aKm_image.png"]
+   * @type array
    */
-  reference_mask_urls?: string[]
+  reference_image_urls: string[]
   /**
-   * @description Determine if MagicPrompt should be used in generating the request or not.
-   * @default true
-   * @type boolean | undefined
+   * @description A list of 8 character hexadecimal codes representing the style of the image. Cannot be used in conjunction with style_reference_images or style
    */
-  enable_prompt_expansion?: boolean
+  style_codes?: string[] | null
 }
 
 export type File6Bc112D4 = {
@@ -50287,6 +50287,71 @@ export type OutputFalAiIdeogramCharacter = {
    * @type integer
    */
   seed: number
+}
+
+export type RGBColor498Bc39A = {
+  /**
+   * @description Blue color value
+   * @minimum 0
+   * @maximum 255
+   * @default 0
+   * @type integer | undefined
+   */
+  b?: number
+  /**
+   * @description Green color value
+   * @minimum 0
+   * @maximum 255
+   * @default 0
+   * @type integer | undefined
+   */
+  g?: number
+  /**
+   * @description Red color value
+   * @minimum 0
+   * @maximum 255
+   * @default 0
+   * @type integer | undefined
+   */
+  r?: number
+}
+
+export type ColorPaletteMember36Dc05A4 = {
+  /**
+   * @description The weight of the color in the color palette
+   * @default 0.5
+   */
+  color_weight?: number | null
+  /**
+   * @description RGB color value for the palette member
+   * @type object
+   */
+  rgb: RGBColor498Bc39A
+}
+
+export const colorPaletteF0056386Name = {
+  EMBER: 'EMBER',
+  FRESH: 'FRESH',
+  JUNGLE: 'JUNGLE',
+  MAGIC: 'MAGIC',
+  MELON: 'MELON',
+  MOSAIC: 'MOSAIC',
+  PASTEL: 'PASTEL',
+  ULTRAMARINE: 'ULTRAMARINE',
+} as const
+
+export type ColorPaletteF0056386NameKey =
+  (typeof colorPaletteF0056386Name)[keyof typeof colorPaletteF0056386Name]
+
+export type ColorPaletteF0056386 = {
+  /**
+   * @description A list of color palette members that define the color palette
+   */
+  members?: ColorPaletteMember36Dc05A4[] | null
+  /**
+   * @description A color palette preset value
+   */
+  name?: ColorPaletteF0056386NameKey | null
 }
 
 export const inputFalAiIdeogramCharacterEditRenderingSpeedEnum = {
@@ -50369,7 +50434,7 @@ export type InputFalAiIdeogramCharacterEdit = {
   /**
    * @description A color palette for generation, must EITHER be specified via one of the presets (name) or explicitly via hexadecimal representations of the color with optional weights (members)
    */
-  color_palette?: ColorPalette | null
+  color_palette?: ColorPaletteF0056386 | null
   /**
    * @description Determine if MagicPrompt should be used in generating the request or not.
    * @default true
@@ -50415,7 +50480,7 @@ export type OutputFalAiIdeogramCharacterEdit = {
   seed: number
 }
 
-export type ImageSize6D453544 = {
+export type ImageSize0D0E2Bb8 = {
   /**
    * @description The width of the generated image.
    * @maximum 14142
@@ -50430,6 +50495,71 @@ export type ImageSize6D453544 = {
    * @type integer | undefined
    */
   height?: number
+}
+
+export type RGBColor5Dabb4D8 = {
+  /**
+   * @description Blue color value
+   * @minimum 0
+   * @maximum 255
+   * @default 0
+   * @type integer | undefined
+   */
+  b?: number
+  /**
+   * @description Green color value
+   * @minimum 0
+   * @maximum 255
+   * @default 0
+   * @type integer | undefined
+   */
+  g?: number
+  /**
+   * @description Red color value
+   * @minimum 0
+   * @maximum 255
+   * @default 0
+   * @type integer | undefined
+   */
+  r?: number
+}
+
+export type ColorPaletteMemberC4E43Be6 = {
+  /**
+   * @description The weight of the color in the color palette
+   * @default 0.5
+   */
+  color_weight?: number | null
+  /**
+   * @description RGB color value for the palette member
+   * @type object
+   */
+  rgb: RGBColor5Dabb4D8
+}
+
+export const colorPalette4Fb5C34CName = {
+  EMBER: 'EMBER',
+  FRESH: 'FRESH',
+  JUNGLE: 'JUNGLE',
+  MAGIC: 'MAGIC',
+  MELON: 'MELON',
+  MOSAIC: 'MOSAIC',
+  PASTEL: 'PASTEL',
+  ULTRAMARINE: 'ULTRAMARINE',
+} as const
+
+export type ColorPalette4Fb5C34CNameKey =
+  (typeof colorPalette4Fb5C34CName)[keyof typeof colorPalette4Fb5C34CName]
+
+export type ColorPalette4Fb5C34C = {
+  /**
+   * @description A list of color palette members that define the color palette
+   */
+  members?: ColorPaletteMemberC4E43Be6[] | null
+  /**
+   * @description A color palette preset value
+   */
+  name?: ColorPalette4Fb5C34CNameKey | null
 }
 
 export const inputFalAiIdeogramCharacterRemixImageSize = {
@@ -50488,7 +50618,7 @@ export type InputFalAiIdeogramCharacterRemix = {
    * @default square_hd
    */
   image_size?:
-    | ImageSize6D453544
+    | ImageSize0D0E2Bb8
     | InputFalAiIdeogramCharacterRemixImageSizeKey
     | null
   /**
@@ -50514,7 +50644,7 @@ export type InputFalAiIdeogramCharacterRemix = {
   /**
    * @description A color palette for generation, must EITHER be specified via one of the presets (name) or explicitly via hexadecimal representations of the color with optional weights (members)
    */
-  color_palette?: ColorPalette | null
+  color_palette?: ColorPalette4Fb5C34C | null
   /**
    * @description The prompt to remix the image with
    * @example A glamorous portrait photograph of a woman in an elegant ballroom setting. The subject wears a champagne-colored ball gown with a fitted bodice, long sleeves, and a full skirt adorned with delicate lace appliques. The dress features a crystal-embellished hair accessory and pearl drop earrings. The grand staircase has ornate gold railings and leads to an elaborate crystal chandelier hanging from an arched ceiling. The walls are decorated with classical paintings featuring floral motifs. The lighting is warm and dramatic, creating a soft glow throughout the space. The composition is shot in a formal portrait style with the subject positioned on the lower landing of the staircase, looking over her shoulder at the camera.
@@ -52066,7 +52196,7 @@ export type OutputFalAiIdeogramV2ATurboRemix = {
   seed: number
 }
 
-export type ImageSize43Aa845E = {
+export type ImageSize6897C404 = {
   /**
    * @description The width of the generated image.
    * @maximum 14142
@@ -52082,37 +52212,6 @@ export type ImageSize43Aa845E = {
    */
   height?: number
 }
-
-export const inputFalAiIdeogramV3ImageSize = {
-  square_hd: 'square_hd',
-  square: 'square',
-  portrait_4_3: 'portrait_4_3',
-  portrait_16_9: 'portrait_16_9',
-  landscape_4_3: 'landscape_4_3',
-  landscape_16_9: 'landscape_16_9',
-} as const
-
-export type InputFalAiIdeogramV3ImageSizeKey =
-  (typeof inputFalAiIdeogramV3ImageSize)[keyof typeof inputFalAiIdeogramV3ImageSize]
-
-export const inputFalAiIdeogramV3RenderingSpeedEnum = {
-  TURBO: 'TURBO',
-  BALANCED: 'BALANCED',
-  QUALITY: 'QUALITY',
-} as const
-
-export type InputFalAiIdeogramV3RenderingSpeedEnumKey =
-  (typeof inputFalAiIdeogramV3RenderingSpeedEnum)[keyof typeof inputFalAiIdeogramV3RenderingSpeedEnum]
-
-export const inputFalAiIdeogramV3Style = {
-  AUTO: 'AUTO',
-  GENERAL: 'GENERAL',
-  REALISTIC: 'REALISTIC',
-  DESIGN: 'DESIGN',
-} as const
-
-export type InputFalAiIdeogramV3StyleKey =
-  (typeof inputFalAiIdeogramV3Style)[keyof typeof inputFalAiIdeogramV3Style]
 
 export const inputFalAiIdeogramV3StylePreset = {
   '80S_ILLUSTRATION': '80S_ILLUSTRATION',
@@ -52182,30 +52281,42 @@ export const inputFalAiIdeogramV3StylePreset = {
 export type InputFalAiIdeogramV3StylePresetKey =
   (typeof inputFalAiIdeogramV3StylePreset)[keyof typeof inputFalAiIdeogramV3StylePreset]
 
+export const inputFalAiIdeogramV3Style = {
+  AUTO: 'AUTO',
+  GENERAL: 'GENERAL',
+  REALISTIC: 'REALISTIC',
+  DESIGN: 'DESIGN',
+} as const
+
+export type InputFalAiIdeogramV3StyleKey =
+  (typeof inputFalAiIdeogramV3Style)[keyof typeof inputFalAiIdeogramV3Style]
+
+export const inputFalAiIdeogramV3RenderingSpeedEnum = {
+  TURBO: 'TURBO',
+  BALANCED: 'BALANCED',
+  QUALITY: 'QUALITY',
+} as const
+
+export type InputFalAiIdeogramV3RenderingSpeedEnumKey =
+  (typeof inputFalAiIdeogramV3RenderingSpeedEnum)[keyof typeof inputFalAiIdeogramV3RenderingSpeedEnum]
+
+export const inputFalAiIdeogramV3ImageSize = {
+  square_hd: 'square_hd',
+  square: 'square',
+  portrait_4_3: 'portrait_4_3',
+  portrait_16_9: 'portrait_16_9',
+  landscape_4_3: 'landscape_4_3',
+  landscape_16_9: 'landscape_16_9',
+} as const
+
+export type InputFalAiIdeogramV3ImageSizeKey =
+  (typeof inputFalAiIdeogramV3ImageSize)[keyof typeof inputFalAiIdeogramV3ImageSize]
+
 export type InputFalAiIdeogramV3 = {
   /**
-   * @description A set of images to use as style references (maximum total size 10MB across all style references). The images should be in JPEG, PNG or WebP format
+   * @description Style preset for generation. The chosen style preset will guide the generation.
    */
-  image_urls?: string[] | null
-  /**
-   * @example The Bone Forest stretched across the horizon, its trees fashioned from the ossified remains of ancient leviathans that once swam through the sky. Shamans with antlers growing from their shoulders and eyes that revealed the true nature of any being they beheld conducted rituals to commune with the spirits that still inhabited the calcified grove. In sky writes "Ideogram V3 in fal.ai"
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description Seed for the random number generator
-   */
-  seed?: number | null
-  /**
-   * @description A color palette for generation, must EITHER be specified via one of the presets (name) or explicitly via hexadecimal representations of the color with optional weights (members)
-   */
-  color_palette?: ColorPalette | null
-  /**
-   * @description Description of what to exclude from an image. Descriptions in the prompt take precedence to descriptions in the negative prompt.
-   * @default ''
-   * @type string | undefined
-   */
-  negative_prompt?: string
+  style_preset?: InputFalAiIdeogramV3StylePresetKey | null
   /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
@@ -52213,9 +52324,34 @@ export type InputFalAiIdeogramV3 = {
    */
   enable_safety_checker?: boolean
   /**
-   * @description A list of 8 character hexadecimal codes representing the style of the image. Cannot be used in conjunction with style_reference_images or style
+   * @description A color palette for generation, must EITHER be specified via one of the presets (name) or explicitly via hexadecimal representations of the color with optional weights (members)
    */
-  style_codes?: string[] | null
+  color_palette?: ColorPalette | null
+  /**
+   * @description A set of up to 10 images to use as style references (maximum total size 10MB across all style references). The images should be in JPEG, PNG or WebP format
+   */
+  image_urls?: string[] | null
+  /**
+   * @description The style type to generate with. Cannot be used with style_codes.
+   */
+  style?: InputFalAiIdeogramV3StyleKey | null
+  /**
+   * @description The rendering speed to use.
+   * @default 'BALANCED'
+   * @type string | undefined
+   */
+  rendering_speed?: InputFalAiIdeogramV3RenderingSpeedEnumKey
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @example The Bone Forest stretched across the horizon, its trees fashioned from the ossified remains of ancient leviathans that once swam through the sky. Shamans with antlers growing from their shoulders and eyes that revealed the true nature of any being they beheld conducted rituals to commune with the spirits that still inhabited the calcified grove. In sky writes "Ideogram V3 in fal.ai"
+   * @type string
+   */
+  prompt: string
   /**
    * @description Number of images to generate.
    * @minimum 1
@@ -52225,36 +52361,30 @@ export type InputFalAiIdeogramV3 = {
    */
   num_images?: number
   /**
-   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
-   * @default false
-   * @type boolean | undefined
-   */
-  sync_mode?: boolean
-  /**
    * @description The resolution of the generated image
    * @default square_hd
    */
-  image_size?: ImageSize43Aa845E | InputFalAiIdeogramV3ImageSizeKey | null
+  image_size?: ImageSize6897C404 | InputFalAiIdeogramV3ImageSizeKey | null
   /**
-   * @description The rendering speed to use.
-   * @default 'BALANCED'
+   * @description Description of what to exclude from an image. Descriptions in the prompt take precedence to descriptions in the negative prompt.
+   * @default ''
    * @type string | undefined
    */
-  rendering_speed?: InputFalAiIdeogramV3RenderingSpeedEnumKey
+  negative_prompt?: string
   /**
-   * @description The style type to generate with. Cannot be used with style_codes.
+   * @description A list of 8 character hexadecimal codes representing the style of the image. Cannot be used in conjunction with style_reference_images or style
    */
-  style?: InputFalAiIdeogramV3StyleKey | null
-  /**
-   * @description Style preset for generation. The chosen style preset will guide the generation.
-   */
-  style_preset?: InputFalAiIdeogramV3StylePresetKey | null
+  style_codes?: string[] | null
   /**
    * @description Determine if MagicPrompt should be used in generating the request or not.
    * @default true
    * @type boolean | undefined
    */
   enable_prompt_expansion?: boolean
+  /**
+   * @description Seed for the random number generator
+   */
+  seed?: number | null
 }
 
 export type File964D9Cac = {
@@ -52292,6 +52422,71 @@ export type OutputFalAiIdeogramV3 = {
    * @type integer
    */
   seed: number
+}
+
+export type RGBColor2B8E6300 = {
+  /**
+   * @description Blue color value
+   * @minimum 0
+   * @maximum 255
+   * @default 0
+   * @type integer | undefined
+   */
+  b?: number
+  /**
+   * @description Green color value
+   * @minimum 0
+   * @maximum 255
+   * @default 0
+   * @type integer | undefined
+   */
+  g?: number
+  /**
+   * @description Red color value
+   * @minimum 0
+   * @maximum 255
+   * @default 0
+   * @type integer | undefined
+   */
+  r?: number
+}
+
+export type ColorPaletteMember11F4F0Fe = {
+  /**
+   * @description The weight of the color in the color palette
+   * @default 0.5
+   */
+  color_weight?: number | null
+  /**
+   * @description RGB color value for the palette member
+   * @type object
+   */
+  rgb: RGBColor2B8E6300
+}
+
+export const colorPaletteEd9Ed24CName = {
+  EMBER: 'EMBER',
+  FRESH: 'FRESH',
+  JUNGLE: 'JUNGLE',
+  MAGIC: 'MAGIC',
+  MELON: 'MELON',
+  MOSAIC: 'MOSAIC',
+  PASTEL: 'PASTEL',
+  ULTRAMARINE: 'ULTRAMARINE',
+} as const
+
+export type ColorPaletteEd9Ed24CNameKey =
+  (typeof colorPaletteEd9Ed24CName)[keyof typeof colorPaletteEd9Ed24CName]
+
+export type ColorPaletteEd9Ed24C = {
+  /**
+   * @description A list of color palette members that define the color palette
+   */
+  members?: ColorPaletteMember11F4F0Fe[] | null
+  /**
+   * @description A color palette preset value
+   */
+  name?: ColorPaletteEd9Ed24CNameKey | null
 }
 
 export const inputFalAiIdeogramV3EditRenderingSpeedEnum = {
@@ -52431,7 +52626,7 @@ export type InputFalAiIdeogramV3Edit = {
   /**
    * @description A color palette for generation, must EITHER be specified via one of the presets (name) or explicitly via hexadecimal representations of the color with optional weights (members)
    */
-  color_palette?: ColorPalette | null
+  color_palette?: ColorPaletteEd9Ed24C | null
   /**
    * @description Determine if MagicPrompt should be used in generating the request or not.
    * @default true
@@ -53002,7 +53197,7 @@ export type OutputFalAiIdeogramV3Reframe = {
   seed: number
 }
 
-export type ImageSize23Eea778 = {
+export type ImageSize8Bbba78C = {
   /**
    * @description The width of the generated image.
    * @maximum 14142
@@ -53017,6 +53212,71 @@ export type ImageSize23Eea778 = {
    * @type integer | undefined
    */
   height?: number
+}
+
+export type RGBColor6Ef3Fb2C = {
+  /**
+   * @description Blue color value
+   * @minimum 0
+   * @maximum 255
+   * @default 0
+   * @type integer | undefined
+   */
+  b?: number
+  /**
+   * @description Green color value
+   * @minimum 0
+   * @maximum 255
+   * @default 0
+   * @type integer | undefined
+   */
+  g?: number
+  /**
+   * @description Red color value
+   * @minimum 0
+   * @maximum 255
+   * @default 0
+   * @type integer | undefined
+   */
+  r?: number
+}
+
+export type ColorPaletteMember265C413E = {
+  /**
+   * @description The weight of the color in the color palette
+   * @default 0.5
+   */
+  color_weight?: number | null
+  /**
+   * @description RGB color value for the palette member
+   * @type object
+   */
+  rgb: RGBColor6Ef3Fb2C
+}
+
+export const colorPalette135B9940Name = {
+  EMBER: 'EMBER',
+  FRESH: 'FRESH',
+  JUNGLE: 'JUNGLE',
+  MAGIC: 'MAGIC',
+  MELON: 'MELON',
+  MOSAIC: 'MOSAIC',
+  PASTEL: 'PASTEL',
+  ULTRAMARINE: 'ULTRAMARINE',
+} as const
+
+export type ColorPalette135B9940NameKey =
+  (typeof colorPalette135B9940Name)[keyof typeof colorPalette135B9940Name]
+
+export type ColorPalette135B9940 = {
+  /**
+   * @description A list of color palette members that define the color palette
+   */
+  members?: ColorPaletteMember265C413E[] | null
+  /**
+   * @description A color palette preset value
+   */
+  name?: ColorPalette135B9940NameKey | null
 }
 
 export const inputFalAiIdeogramV3RemixImageSize = {
@@ -53069,7 +53329,7 @@ export type InputFalAiIdeogramV3Remix = {
    * @description The resolution of the generated image
    * @default square_hd
    */
-  image_size?: ImageSize23Eea778 | InputFalAiIdeogramV3RemixImageSizeKey | null
+  image_size?: ImageSize8Bbba78C | InputFalAiIdeogramV3RemixImageSizeKey | null
   /**
    * @description Strength of the input image in the remix
    * @minimum 0.01
@@ -53091,7 +53351,7 @@ export type InputFalAiIdeogramV3Remix = {
   /**
    * @description A color palette for generation, must EITHER be specified via one of the presets (name) or explicitly via hexadecimal representations of the color with optional weights (members)
    */
-  color_palette?: ColorPalette | null
+  color_palette?: ColorPalette135B9940 | null
   /**
    * @description The prompt to remix the image with
    * @example Old ancient city day light
@@ -53171,6 +53431,71 @@ export type OutputFalAiIdeogramV3Remix = {
    * @type integer
    */
   seed: number
+}
+
+export type RGBColor0108Da73 = {
+  /**
+   * @description Blue color value
+   * @minimum 0
+   * @maximum 255
+   * @default 0
+   * @type integer | undefined
+   */
+  b?: number
+  /**
+   * @description Green color value
+   * @minimum 0
+   * @maximum 255
+   * @default 0
+   * @type integer | undefined
+   */
+  g?: number
+  /**
+   * @description Red color value
+   * @minimum 0
+   * @maximum 255
+   * @default 0
+   * @type integer | undefined
+   */
+  r?: number
+}
+
+export type ColorPaletteMemberBa588D1D = {
+  /**
+   * @description The weight of the color in the color palette
+   * @default 0.5
+   */
+  color_weight?: number | null
+  /**
+   * @description RGB color value for the palette member
+   * @type object
+   */
+  rgb: RGBColor0108Da73
+}
+
+export const colorPaletteE291746FName = {
+  EMBER: 'EMBER',
+  FRESH: 'FRESH',
+  JUNGLE: 'JUNGLE',
+  MAGIC: 'MAGIC',
+  MELON: 'MELON',
+  MOSAIC: 'MOSAIC',
+  PASTEL: 'PASTEL',
+  ULTRAMARINE: 'ULTRAMARINE',
+} as const
+
+export type ColorPaletteE291746FNameKey =
+  (typeof colorPaletteE291746FName)[keyof typeof colorPaletteE291746FName]
+
+export type ColorPaletteE291746F = {
+  /**
+   * @description A list of color palette members that define the color palette
+   */
+  members?: ColorPaletteMemberBa588D1D[] | null
+  /**
+   * @description A color palette preset value
+   */
+  name?: ColorPaletteE291746FNameKey | null
 }
 
 export const inputFalAiIdeogramV3ReplaceBackgroundStylePreset = {
@@ -53328,7 +53653,7 @@ export type InputFalAiIdeogramV3ReplaceBackground = {
   /**
    * @description A color palette for generation, must EITHER be specified via one of the presets (name) or explicitly via hexadecimal representations of the color with optional weights (members)
    */
-  color_palette?: ColorPalette | null
+  color_palette?: ColorPaletteE291746F | null
 }
 
 export type File7F30506C = {
@@ -101699,6 +102024,39 @@ export type OutputKlingV4TextToImage = {
   images: Image5203B412[]
 }
 
+export type Moodboard = {
+  /**
+   * @description How strongly the moodboard influences the generated image.
+   * @minimum 0
+   * @maximum 1
+   * @default 0.23
+   * @type number | undefined
+   */
+  strength?: number
+  /**
+   * @description Krea moodboard identifier (UUID).
+   * @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+   * @type string
+   */
+  id: string
+}
+
+export type ImageStyleReference = {
+  /**
+   * @description How strongly the reference influences the generated image. Negative values push away from the reference.
+   * @minimum -2
+   * @maximum 2
+   * @default 1
+   * @type number | undefined
+   */
+  strength?: number
+  /**
+   * @description Publicly accessible URL of a reference image.
+   * @type string
+   */
+  image_url: string
+}
+
 export type Style = {
   /**
    * @description How strongly the style influences the generated image. Negative values push away from the style.
@@ -101716,7 +102074,195 @@ export type Style = {
   id: string
 }
 
-export type ImageStyleReference = {
+export const inputKreaV2LargeImageToImageCreativityEnum = {
+  raw: 'raw',
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+} as const
+
+export type InputKreaV2LargeImageToImageCreativityEnumKey =
+  (typeof inputKreaV2LargeImageToImageCreativityEnum)[keyof typeof inputKreaV2LargeImageToImageCreativityEnum]
+
+export const inputKreaV2LargeImageToImageAspectRatioEnum = {
+  '1:1': '1:1',
+  '4:3': '4:3',
+  '3:2': '3:2',
+  '16:9': '16:9',
+  '2.35:1': '2.35:1',
+  '4:5': '4:5',
+  '3:4': '3:4',
+  '2:3': '2:3',
+  '9:16': '9:16',
+} as const
+
+export type InputKreaV2LargeImageToImageAspectRatioEnumKey =
+  (typeof inputKreaV2LargeImageToImageAspectRatioEnum)[keyof typeof inputKreaV2LargeImageToImageAspectRatioEnum]
+
+/**
+ * @description Input for Krea-2 Large image-to-image generation.
+ * @type object
+ */
+export type InputKreaV2LargeImageToImage = {
+  /**
+   * @description Optional moodboard to apply to the generation. Krea currently accepts at most one moodboard per request. Each entry references a moodboard by `id` (UUID).
+   * @default []
+   * @type array | undefined
+   */
+  moodboards?: Moodboard[]
+  /**
+   * @description Text description of the image to generate.
+   * @minLength 1
+   * @maxLength 5000
+   * @example A Van Gogh-tinged Provençal farmhouse under starry nights.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Optional list of reference images that guide the style of the generated image. At most 10 entries.
+   * @default []
+   * @type array | undefined
+   */
+  image_style_references?: ImageStyleReference[]
+  /**
+   * @description Controls how loosely the model interprets the prompt. Higher values produce more creative results that may drift from the prompt; lower values stay closer to the prompt.
+   * @default 'medium'
+   * @type string | undefined
+   */
+  creativity?: InputKreaV2LargeImageToImageCreativityEnumKey
+  /**
+   * @description URL of the starting image. Generation starts from this image instead of pure noise.
+   * @example https://storage.googleapis.com/falserverless/example_inputs/girl.jpg
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Aspect ratio of the generated image.
+   * @default '1:1'
+   * @example 1:1
+   * @type string | undefined
+   */
+  aspect_ratio?: InputKreaV2LargeImageToImageAspectRatioEnumKey
+  /**
+   * @description How much to transform the input image. 0 keeps the input image; 1 fully replaces it.
+   * @minimum 0
+   * @maximum 1
+   * @default 0.99
+   * @type number | undefined
+   */
+  strength?: number
+  /**
+   * @description Random seed for reproducible generation.
+   */
+  seed?: number | null
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Movement slider from -100 to 100. 0 is neutral.
+   * @minimum -100
+   * @maximum 100
+   * @default 0
+   * @type integer | undefined
+   */
+  movement?: number
+  /**
+   * @description Optional list of Krea preset styles (LoRA-based) to apply. Each entry references a style by `id` from the Krea styles catalog. At most 10 entries.
+   * @default []
+   * @type array | undefined
+   */
+  styles?: Style[]
+  /**
+   * @description Intensity slider from -100 to 100. 0 is neutral.
+   * @minimum -100
+   * @maximum 100
+   * @default 0
+   * @type integer | undefined
+   */
+  intensity?: number
+  /**
+   * @description Complexity slider from -100 to 100. 0 is neutral.
+   * @minimum -100
+   * @maximum 100
+   * @default 0
+   * @type integer | undefined
+   */
+  complexity?: number
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageFfb9248C = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+}
+
+export type OutputKreaV2LargeImageToImage = {
+  /**
+   * @description The generated images.
+   * @example [{"url":"https://v3.fal.media/files/panda/krea_v2_example.png"}]
+   * @type array
+   */
+  images: ImageFfb9248C[]
+  /**
+   * @description The seed used to generate the image.
+   * @example 12345
+   * @type integer
+   */
+  seed: number
+}
+
+export type Style93C43C6C = {
+  /**
+   * @description How strongly the style influences the generated image. Negative values push away from the style.
+   * @minimum -2
+   * @maximum 2
+   * @default 1
+   * @type number | undefined
+   */
+  strength?: number
+  /**
+   * @description Krea style identifier (a LoRA-based preset style) returned by the Krea styles catalog.
+   * @pattern ^[^/\\:\x00-\x1f\x7f]{1,128}$
+   * @type string
+   */
+  id: string
+}
+
+export type ImageStyleReference206130E2 = {
   /**
    * @description Publicly accessible URL of a reference image.
    * @type string
@@ -101732,7 +102278,7 @@ export type ImageStyleReference = {
   strength?: number
 }
 
-export type Moodboard = {
+export type Moodboard4753Eeac = {
   /**
    * @description How strongly the moodboard influences the generated image.
    * @minimum 0
@@ -101800,7 +102346,7 @@ export type InputKreaV2LargeTextToImage = {
    * @default []
    * @type array | undefined
    */
-  styles?: Style[]
+  styles?: Style93C43C6C[]
   /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
@@ -101831,7 +102377,7 @@ export type InputKreaV2LargeTextToImage = {
    * @default []
    * @type array | undefined
    */
-  image_style_references?: ImageStyleReference[]
+  image_style_references?: ImageStyleReference206130E2[]
   /**
    * @description Text description of the image to generate.
    * @minLength 1
@@ -101845,7 +102391,7 @@ export type InputKreaV2LargeTextToImage = {
    * @default []
    * @type array | undefined
    */
-  moodboards?: Moodboard[]
+  moodboards?: Moodboard4753Eeac[]
   /**
    * @description Controls how loosely the model interprets the prompt. Higher values produce more creative results that may drift from the prompt; lower values stay closer to the prompt.
    * @default 'medium'
@@ -101906,6 +102452,227 @@ export type OutputKreaV2LargeTextToImage = {
   images: Image6Cc96Fa6[]
 }
 
+export const inputKreaV2MediumImageToImageCreativityEnum = {
+  raw: 'raw',
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+} as const
+
+export type InputKreaV2MediumImageToImageCreativityEnumKey =
+  (typeof inputKreaV2MediumImageToImageCreativityEnum)[keyof typeof inputKreaV2MediumImageToImageCreativityEnum]
+
+export const inputKreaV2MediumImageToImageAspectRatioEnum = {
+  '1:1': '1:1',
+  '4:3': '4:3',
+  '3:2': '3:2',
+  '16:9': '16:9',
+  '2.35:1': '2.35:1',
+  '4:5': '4:5',
+  '3:4': '3:4',
+  '2:3': '2:3',
+  '9:16': '9:16',
+} as const
+
+export type InputKreaV2MediumImageToImageAspectRatioEnumKey =
+  (typeof inputKreaV2MediumImageToImageAspectRatioEnum)[keyof typeof inputKreaV2MediumImageToImageAspectRatioEnum]
+
+/**
+ * @description Input for Krea-2 Medium image-to-image generation.
+ * @type object
+ */
+export type InputKreaV2MediumImageToImage = {
+  /**
+   * @description Optional moodboard to apply to the generation. Krea currently accepts at most one moodboard per request. Each entry references a moodboard by `id` (UUID).
+   * @default []
+   * @type array | undefined
+   */
+  moodboards?: Moodboard[]
+  /**
+   * @description Text description of the image to generate.
+   * @minLength 1
+   * @maxLength 5000
+   * @example A Van Gogh-tinged Provençal farmhouse under starry nights.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Optional list of reference images that guide the style of the generated image. At most 10 entries.
+   * @default []
+   * @type array | undefined
+   */
+  image_style_references?: ImageStyleReference[]
+  /**
+   * @description Controls how loosely the model interprets the prompt. Higher values produce more creative results that may drift from the prompt; lower values stay closer to the prompt.
+   * @default 'medium'
+   * @type string | undefined
+   */
+  creativity?: InputKreaV2MediumImageToImageCreativityEnumKey
+  /**
+   * @description URL of the starting image. Generation starts from this image instead of pure noise.
+   * @example https://storage.googleapis.com/falserverless/example_inputs/girl.jpg
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Aspect ratio of the generated image.
+   * @default '1:1'
+   * @example 1:1
+   * @type string | undefined
+   */
+  aspect_ratio?: InputKreaV2MediumImageToImageAspectRatioEnumKey
+  /**
+   * @description How much to transform the input image. 0 keeps the input image; 1 fully replaces it.
+   * @minimum 0
+   * @maximum 1
+   * @default 0.99
+   * @type number | undefined
+   */
+  strength?: number
+  /**
+   * @description Random seed for reproducible generation.
+   */
+  seed?: number | null
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Movement slider from -100 to 100. 0 is neutral.
+   * @minimum -100
+   * @maximum 100
+   * @default 0
+   * @type integer | undefined
+   */
+  movement?: number
+  /**
+   * @description Optional list of Krea preset styles (LoRA-based) to apply. Each entry references a style by `id` from the Krea styles catalog. At most 10 entries.
+   * @default []
+   * @type array | undefined
+   */
+  styles?: Style[]
+  /**
+   * @description Intensity slider from -100 to 100. 0 is neutral.
+   * @minimum -100
+   * @maximum 100
+   * @default 0
+   * @type integer | undefined
+   */
+  intensity?: number
+  /**
+   * @description Complexity slider from -100 to 100. 0 is neutral.
+   * @minimum -100
+   * @maximum 100
+   * @default 0
+   * @type integer | undefined
+   */
+  complexity?: number
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image9922Adec = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+}
+
+export type OutputKreaV2MediumImageToImage = {
+  /**
+   * @description The generated images.
+   * @example [{"url":"https://v3.fal.media/files/panda/krea_v2_example.png"}]
+   * @type array
+   */
+  images: Image9922Adec[]
+  /**
+   * @description The seed used to generate the image.
+   * @example 12345
+   * @type integer
+   */
+  seed: number
+}
+
+export type Style63075830 = {
+  /**
+   * @description How strongly the style influences the generated image. Negative values push away from the style.
+   * @minimum -2
+   * @maximum 2
+   * @default 1
+   * @type number | undefined
+   */
+  strength?: number
+  /**
+   * @description Krea style identifier (a LoRA-based preset style) returned by the Krea styles catalog.
+   * @pattern ^[^/\\:\x00-\x1f\x7f]{1,128}$
+   * @type string
+   */
+  id: string
+}
+
+export type ImageStyleReference647Eadda = {
+  /**
+   * @description Publicly accessible URL of a reference image.
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description How strongly the reference influences the generated image. Negative values push away from the reference.
+   * @minimum -2
+   * @maximum 2
+   * @default 1
+   * @type number | undefined
+   */
+  strength?: number
+}
+
+export type Moodboard91F17A70 = {
+  /**
+   * @description How strongly the moodboard influences the generated image.
+   * @minimum 0
+   * @maximum 1
+   * @default 0.23
+   * @type number | undefined
+   */
+  strength?: number
+  /**
+   * @description Krea moodboard identifier (UUID).
+   * @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+   * @type string
+   */
+  id: string
+}
+
 export const inputKreaV2MediumTextToImageAspectRatioEnum = {
   '1:1': '1:1',
   '4:3': '4:3',
@@ -101957,7 +102724,7 @@ export type InputKreaV2MediumTextToImage = {
    * @default []
    * @type array | undefined
    */
-  styles?: Style[]
+  styles?: Style63075830[]
   /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
@@ -101988,7 +102755,7 @@ export type InputKreaV2MediumTextToImage = {
    * @default []
    * @type array | undefined
    */
-  image_style_references?: ImageStyleReference[]
+  image_style_references?: ImageStyleReference647Eadda[]
   /**
    * @description Text description of the image to generate.
    * @minLength 1
@@ -102002,7 +102769,7 @@ export type InputKreaV2MediumTextToImage = {
    * @default []
    * @type array | undefined
    */
-  moodboards?: Moodboard[]
+  moodboards?: Moodboard91F17A70[]
   /**
    * @description Controls how loosely the model interprets the prompt. Higher values produce more creative results that may drift from the prompt; lower values stay closer to the prompt.
    * @default 'medium'
@@ -102063,6 +102830,227 @@ export type OutputKreaV2MediumTextToImage = {
   images: Image57Eb8Ce6[]
 }
 
+export const inputKreaV2MediumTurboImageToImageCreativityEnum = {
+  raw: 'raw',
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+} as const
+
+export type InputKreaV2MediumTurboImageToImageCreativityEnumKey =
+  (typeof inputKreaV2MediumTurboImageToImageCreativityEnum)[keyof typeof inputKreaV2MediumTurboImageToImageCreativityEnum]
+
+export const inputKreaV2MediumTurboImageToImageAspectRatioEnum = {
+  '1:1': '1:1',
+  '4:3': '4:3',
+  '3:2': '3:2',
+  '16:9': '16:9',
+  '2.35:1': '2.35:1',
+  '4:5': '4:5',
+  '3:4': '3:4',
+  '2:3': '2:3',
+  '9:16': '9:16',
+} as const
+
+export type InputKreaV2MediumTurboImageToImageAspectRatioEnumKey =
+  (typeof inputKreaV2MediumTurboImageToImageAspectRatioEnum)[keyof typeof inputKreaV2MediumTurboImageToImageAspectRatioEnum]
+
+/**
+ * @description Input for Krea-2 Medium Turbo image-to-image generation.
+ * @type object
+ */
+export type InputKreaV2MediumTurboImageToImage = {
+  /**
+   * @description Optional moodboard to apply to the generation. Krea currently accepts at most one moodboard per request. Each entry references a moodboard by `id` (UUID).
+   * @default []
+   * @type array | undefined
+   */
+  moodboards?: Moodboard[]
+  /**
+   * @description Text description of the image to generate.
+   * @minLength 1
+   * @maxLength 5000
+   * @example A Van Gogh-tinged Provençal farmhouse under starry nights.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Optional list of reference images that guide the style of the generated image. At most 10 entries.
+   * @default []
+   * @type array | undefined
+   */
+  image_style_references?: ImageStyleReference[]
+  /**
+   * @description Controls how loosely the model interprets the prompt. Higher values produce more creative results that may drift from the prompt; lower values stay closer to the prompt.
+   * @default 'medium'
+   * @type string | undefined
+   */
+  creativity?: InputKreaV2MediumTurboImageToImageCreativityEnumKey
+  /**
+   * @description URL of the starting image. Generation starts from this image instead of pure noise.
+   * @example https://storage.googleapis.com/falserverless/example_inputs/girl.jpg
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description Aspect ratio of the generated image.
+   * @default '1:1'
+   * @example 1:1
+   * @type string | undefined
+   */
+  aspect_ratio?: InputKreaV2MediumTurboImageToImageAspectRatioEnumKey
+  /**
+   * @description How much to transform the input image. 0 keeps the input image; 1 fully replaces it.
+   * @minimum 0
+   * @maximum 1
+   * @default 0.99
+   * @type number | undefined
+   */
+  strength?: number
+  /**
+   * @description Random seed for reproducible generation.
+   */
+  seed?: number | null
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Movement slider from -100 to 100. 0 is neutral.
+   * @minimum -100
+   * @maximum 100
+   * @default 0
+   * @type integer | undefined
+   */
+  movement?: number
+  /**
+   * @description Optional list of Krea preset styles (LoRA-based) to apply. Each entry references a style by `id` from the Krea styles catalog. At most 10 entries.
+   * @default []
+   * @type array | undefined
+   */
+  styles?: Style[]
+  /**
+   * @description Intensity slider from -100 to 100. 0 is neutral.
+   * @minimum -100
+   * @maximum 100
+   * @default 0
+   * @type integer | undefined
+   */
+  intensity?: number
+  /**
+   * @description Complexity slider from -100 to 100. 0 is neutral.
+   * @minimum -100
+   * @maximum 100
+   * @default 0
+   * @type integer | undefined
+   */
+  complexity?: number
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image65817905 = {
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+}
+
+export type OutputKreaV2MediumTurboImageToImage = {
+  /**
+   * @description The generated images.
+   * @example [{"url":"https://v3.fal.media/files/panda/krea_v2_example.png"}]
+   * @type array
+   */
+  images: Image65817905[]
+  /**
+   * @description The seed used to generate the image.
+   * @example 12345
+   * @type integer
+   */
+  seed: number
+}
+
+export type Style0391059B = {
+  /**
+   * @description How strongly the style influences the generated image. Negative values push away from the style.
+   * @minimum -2
+   * @maximum 2
+   * @default 1
+   * @type number | undefined
+   */
+  strength?: number
+  /**
+   * @description Krea style identifier (a LoRA-based preset style) returned by the Krea styles catalog.
+   * @pattern ^[^/\\:\x00-\x1f\x7f]{1,128}$
+   * @type string
+   */
+  id: string
+}
+
+export type ImageStyleReferenceCb029Cbd = {
+  /**
+   * @description Publicly accessible URL of a reference image.
+   * @type string
+   */
+  image_url: string
+  /**
+   * @description How strongly the reference influences the generated image. Negative values push away from the reference.
+   * @minimum -2
+   * @maximum 2
+   * @default 1
+   * @type number | undefined
+   */
+  strength?: number
+}
+
+export type MoodboardC9543Cdb = {
+  /**
+   * @description How strongly the moodboard influences the generated image.
+   * @minimum 0
+   * @maximum 1
+   * @default 0.23
+   * @type number | undefined
+   */
+  strength?: number
+  /**
+   * @description Krea moodboard identifier (UUID).
+   * @pattern ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+   * @type string
+   */
+  id: string
+}
+
 export const inputKreaV2MediumTurboTextToImageAspectRatioEnum = {
   '1:1': '1:1',
   '4:3': '4:3',
@@ -102120,7 +103108,7 @@ export type InputKreaV2MediumTurboTextToImage = {
    * @default []
    * @type array | undefined
    */
-  styles?: Style[]
+  styles?: Style0391059B[]
   /**
    * @description Authorized callers may set false to request relaxed screening.
    * @default true
@@ -102151,7 +103139,7 @@ export type InputKreaV2MediumTurboTextToImage = {
    * @default []
    * @type array | undefined
    */
-  image_style_references?: ImageStyleReference[]
+  image_style_references?: ImageStyleReferenceCb029Cbd[]
   /**
    * @description Text description of the image to generate.
    * @minLength 1
@@ -102165,7 +103153,7 @@ export type InputKreaV2MediumTurboTextToImage = {
    * @default []
    * @type array | undefined
    */
-  moodboards?: Moodboard[]
+  moodboards?: MoodboardC9543Cdb[]
   /**
    * @description Controls how loosely the model interprets the prompt. Higher values produce more creative results that may drift from the prompt; lower values stay closer to the prompt.
    * @default 'medium'
@@ -106698,7 +107686,7 @@ export type OutputOpenaiGptImage25SunburstTextToImage = {
   images: Image3B5A1773[]
 }
 
-export type ImageSize25A4C300 = {
+export type ImageSize91F268Da = {
   /**
    * @description The width of the generated image.
    * @maximum 14142
@@ -106714,34 +107702,6 @@ export type ImageSize25A4C300 = {
    */
   height?: number
 }
-
-export const inputOpenaiGptImage26FlareEditReasoningEffortEnum = {
-  low: 'low',
-  medium: 'medium',
-  high: 'high',
-} as const
-
-export type InputOpenaiGptImage26FlareEditReasoningEffortEnumKey =
-  (typeof inputOpenaiGptImage26FlareEditReasoningEffortEnum)[keyof typeof inputOpenaiGptImage26FlareEditReasoningEffortEnum]
-
-export const inputOpenaiGptImage26FlareEditOutputFormatEnum = {
-  jpeg: 'jpeg',
-  png: 'png',
-  webp: 'webp',
-  gif: 'gif',
-} as const
-
-export type InputOpenaiGptImage26FlareEditOutputFormatEnumKey =
-  (typeof inputOpenaiGptImage26FlareEditOutputFormatEnum)[keyof typeof inputOpenaiGptImage26FlareEditOutputFormatEnum]
-
-export const inputOpenaiGptImage26FlareEditBackgroundEnum = {
-  auto: 'auto',
-  transparent: 'transparent',
-  opaque: 'opaque',
-} as const
-
-export type InputOpenaiGptImage26FlareEditBackgroundEnumKey =
-  (typeof inputOpenaiGptImage26FlareEditBackgroundEnum)[keyof typeof inputOpenaiGptImage26FlareEditBackgroundEnum]
 
 export const inputOpenaiGptImage26FlareEditQualityEnum = {
   auto: 'auto',
@@ -106768,41 +107728,73 @@ export const inputOpenaiGptImage26FlareEditImageSize = {
 export type InputOpenaiGptImage26FlareEditImageSizeKey =
   (typeof inputOpenaiGptImage26FlareEditImageSize)[keyof typeof inputOpenaiGptImage26FlareEditImageSize]
 
+export const inputOpenaiGptImage26FlareEditOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
+  gif: 'gif',
+} as const
+
+export type InputOpenaiGptImage26FlareEditOutputFormatEnumKey =
+  (typeof inputOpenaiGptImage26FlareEditOutputFormatEnum)[keyof typeof inputOpenaiGptImage26FlareEditOutputFormatEnum]
+
+export const inputOpenaiGptImage26FlareEditBackgroundEnum = {
+  auto: 'auto',
+  transparent: 'transparent',
+  opaque: 'opaque',
+} as const
+
+export type InputOpenaiGptImage26FlareEditBackgroundEnumKey =
+  (typeof inputOpenaiGptImage26FlareEditBackgroundEnum)[keyof typeof inputOpenaiGptImage26FlareEditBackgroundEnum]
+
+export const inputOpenaiGptImage26FlareEditReasoningEffortEnum = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+} as const
+
+export type InputOpenaiGptImage26FlareEditReasoningEffortEnumKey =
+  (typeof inputOpenaiGptImage26FlareEditReasoningEffortEnum)[keyof typeof inputOpenaiGptImage26FlareEditReasoningEffortEnum]
+
 /**
  * @description GPT Image 2.6 edit inputs with model-specific quality and compression.
  * @type object
  */
 export type InputOpenaiGptImage26FlareEdit = {
   /**
-   * @description The prompt for image generation
-   * @minLength 1
-   * @maxLength 32000
-   * @example Same workers, same beam, same lunch boxes - but they're all on their phones now. One is taking a selfie. One is on a call looking annoyed. Same danger, new priorities. A hard hat has AirPods.
-   * @type string
+   * @description Number of images to generate. Must be 1 for SVG output. For GIF output, all frames of all outputs share the request's pixel budget.
+   * @minimum 1
+   * @maximum 10
+   * @default 1
+   * @example 1
+   * @type integer | undefined
    */
-  prompt: string
+  num_images?: number
+  /**
+   * @description Transparent PNG containing only annotations (circles, arrows, notes) that guide the edit of the first image. Must match the first image's dimensions. Cannot be combined with mask_url. Reference images are sent unmodified when set.
+   */
+  markup_image_url?: string | null
   /**
    * @description Compression level from 0 to 100. Only supported when output_format is 'jpeg' or 'webp'.
    */
   output_compression?: number | null
   /**
-   * @description GIF only: number of frames. image_size applies to each frame; reduce size or count if the request exceeds the pixel budget.
-   * @minimum 2
-   * @maximum 16
-   * @default 9
-   * @type integer | undefined
-   */
-  frame_count?: number
-  /**
-   * @description How much the model plans before rendering, independently of quality (OpenAI `complexity`). Higher levels can help with dense text and complex layouts but add latency.
+   * @description Rendering quality for the generated image. For SVG output it controls the reference image used to create the vector.
    * @default 'high'
    * @type string | undefined
    */
-  reasoning_effort?: InputOpenaiGptImage26FlareEditReasoningEffortEnumKey
+  quality?: InputOpenaiGptImage26FlareEditQualityEnumKey
   /**
-   * @description Mask image URL. White marks regions to edit and black marks regions to keep.
+   * @description The size of the generated image. Use 'auto' to infer from input images.
+   * @default auto
    */
-  mask_url?: string | null
+  image_size?: ImageSize91F268Da | InputOpenaiGptImage26FlareEditImageSizeKey
+  /**
+   * @description The URLs of the images to use as a reference for the generation. A maximum of 16 images are allowed.
+   * @example ["https://v3b.fal.media/files/b/0a8691af/9Se_1_VX1wzTjjTOpWbs9_bb39c2eb-1a41-4749-b1d0-cf134abc8bbf.png"]
+   * @type array
+   */
+  image_urls: string[]
   /**
    * @description Output format for the images. 'gif' returns an animation.
    * @default 'png'
@@ -106816,36 +107808,39 @@ export type InputOpenaiGptImage26FlareEdit = {
    */
   background?: InputOpenaiGptImage26FlareEditBackgroundEnumKey
   /**
-   * @description The URLs of the images to use as a reference for the generation. A maximum of 16 images are allowed.
-   * @example ["https://v3b.fal.media/files/b/0a8691af/9Se_1_VX1wzTjjTOpWbs9_bb39c2eb-1a41-4749-b1d0-cf134abc8bbf.png"]
-   * @type array
+   * @description How much the model plans before rendering, independently of quality (OpenAI `complexity`). Higher levels can help with dense text and complex layouts but add latency.
+   * @default 'high'
+   * @type string | undefined
    */
-  image_urls: string[]
+  reasoning_effort?: InputOpenaiGptImage26FlareEditReasoningEffortEnumKey
   /**
-   * @description Transparent PNG containing only annotations (circles, arrows, notes) that guide the edit of the first image. Must match the first image's dimensions. Cannot be combined with mask_url. Reference images are sent unmodified when set.
+   * @description Return encrypted_edit_state with the image, so a later edit can continue from it and better preserve details. Requires one png, jpeg or webp output image and no mask or markup. Reference images are sent unmodified when set.
+   * @default false
+   * @type boolean | undefined
    */
-  markup_image_url?: string | null
+  return_edit_state?: boolean
+  /**
+   * @description Continue an earlier edit: the encrypted_edit_state returned with the latest image, unchanged, with that image first in image_urls and at most one reference image after it. The response returns the next state. Continued edits use more input tokens.
+   */
+  encrypted_edit_state?: string | null
+  /**
+   * @description GIF only: number of frames. image_size applies to each frame; reduce size or count if the request exceeds the pixel budget.
+   * @minimum 2
+   * @maximum 16
+   * @default 9
+   * @type integer | undefined
+   */
+  frame_count?: number
+  /**
+   * @description Mask image URL. White marks regions to edit and black marks regions to keep.
+   */
+  mask_url?: string | null
   /**
    * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
    * @default false
    * @type boolean | undefined
    */
   sync_mode?: boolean
-  /**
-   * @description Number of images to generate. Must be 1 for SVG output. For GIF output, all frames of all outputs share the request's pixel budget.
-   * @minimum 1
-   * @maximum 10
-   * @default 1
-   * @example 1
-   * @type integer | undefined
-   */
-  num_images?: number
-  /**
-   * @description Rendering quality for the generated image. For SVG output it controls the reference image used to create the vector.
-   * @default 'high'
-   * @type string | undefined
-   */
-  quality?: InputOpenaiGptImage26FlareEditQualityEnumKey
   /**
    * @description GIF only: milliseconds per frame, rounded to 10 ms.
    * @minimum 20
@@ -106861,56 +107856,63 @@ export type InputOpenaiGptImage26FlareEdit = {
    */
   enable_safety_checker?: boolean
   /**
-   * @description The size of the generated image. Use 'auto' to infer from input images.
-   * @default auto
+   * @description The prompt for image generation
+   * @minLength 1
+   * @maxLength 32000
+   * @example Same workers, same beam, same lunch boxes - but they're all on their phones now. One is taking a selfie. One is on a call looking annoyed. Same danger, new priorities. A hard hat has AirPods.
+   * @type string
    */
-  image_size?: ImageSize25A4C300 | InputOpenaiGptImage26FlareEditImageSizeKey
+  prompt: string
 }
 
 /**
  * @description Represents an image file.
  * @type object
  */
-export type ImageEc51D0Fd = {
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
+export type ImageFb89D81B = {
   /**
    * @description The width of the image in pixels.
    * @example 1024
    */
   width?: number | null
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
+   * @description The URL where the file can be downloaded from.
+   * @type string
    */
-  file_name?: string | null
+  url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
-   * @description The height of the image in pixels.
-   * @example 1024
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
    */
-  height?: number | null
+  file_name?: string | null
 }
 
 export type OutputOpenaiGptImage26FlareEdit = {
   /**
    * @description The generated images.
-   * @example [{"url":"https://v3b.fal.media/files/b/0a8691b0/yUt7tifLSbg1WzWWgfj2o.png","content_type":"image/png","width":1024,"file_name":"yUt7tifLSbg1WzWWgfj2o.png","height":1024}]
+   * @example [{"width":1024,"url":"https://v3b.fal.media/files/b/0a8691b0/yUt7tifLSbg1WzWWgfj2o.png","height":1024,"content_type":"image/png","file_name":"yUt7tifLSbg1WzWWgfj2o.png"}]
    * @type array
    */
-  images: ImageEc51D0Fd[]
+  images: ImageFb89D81B[]
+  /**
+   * @description Send unchanged with this image to continue the edit. Returned when return_edit_state or encrypted_edit_state was set. Null then means the provider returned no state: the image is valid, but this edit cannot be continued. Protect it as you would the image.
+   */
+  encrypted_edit_state?: string | null
 }
 
 export type ImageSizeB058Dfcd = {
@@ -107135,7 +108137,7 @@ export type OutputOpenaiGptImage26FlareTextToImage = {
   images: Image8Bd54B7E[]
 }
 
-export type ImageSize7730E098 = {
+export type ImageSizeE8242Eda = {
   /**
    * @description The width of the generated image.
    * @maximum 14142
@@ -107151,34 +108153,6 @@ export type ImageSize7730E098 = {
    */
   height?: number
 }
-
-export const inputOpenaiGptImage26SunburstEditReasoningEffortEnum = {
-  low: 'low',
-  medium: 'medium',
-  high: 'high',
-} as const
-
-export type InputOpenaiGptImage26SunburstEditReasoningEffortEnumKey =
-  (typeof inputOpenaiGptImage26SunburstEditReasoningEffortEnum)[keyof typeof inputOpenaiGptImage26SunburstEditReasoningEffortEnum]
-
-export const inputOpenaiGptImage26SunburstEditOutputFormatEnum = {
-  jpeg: 'jpeg',
-  png: 'png',
-  webp: 'webp',
-  gif: 'gif',
-} as const
-
-export type InputOpenaiGptImage26SunburstEditOutputFormatEnumKey =
-  (typeof inputOpenaiGptImage26SunburstEditOutputFormatEnum)[keyof typeof inputOpenaiGptImage26SunburstEditOutputFormatEnum]
-
-export const inputOpenaiGptImage26SunburstEditBackgroundEnum = {
-  auto: 'auto',
-  transparent: 'transparent',
-  opaque: 'opaque',
-} as const
-
-export type InputOpenaiGptImage26SunburstEditBackgroundEnumKey =
-  (typeof inputOpenaiGptImage26SunburstEditBackgroundEnum)[keyof typeof inputOpenaiGptImage26SunburstEditBackgroundEnum]
 
 export const inputOpenaiGptImage26SunburstEditQualityEnum = {
   auto: 'auto',
@@ -107205,41 +108179,73 @@ export const inputOpenaiGptImage26SunburstEditImageSize = {
 export type InputOpenaiGptImage26SunburstEditImageSizeKey =
   (typeof inputOpenaiGptImage26SunburstEditImageSize)[keyof typeof inputOpenaiGptImage26SunburstEditImageSize]
 
+export const inputOpenaiGptImage26SunburstEditOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
+  gif: 'gif',
+} as const
+
+export type InputOpenaiGptImage26SunburstEditOutputFormatEnumKey =
+  (typeof inputOpenaiGptImage26SunburstEditOutputFormatEnum)[keyof typeof inputOpenaiGptImage26SunburstEditOutputFormatEnum]
+
+export const inputOpenaiGptImage26SunburstEditBackgroundEnum = {
+  auto: 'auto',
+  transparent: 'transparent',
+  opaque: 'opaque',
+} as const
+
+export type InputOpenaiGptImage26SunburstEditBackgroundEnumKey =
+  (typeof inputOpenaiGptImage26SunburstEditBackgroundEnum)[keyof typeof inputOpenaiGptImage26SunburstEditBackgroundEnum]
+
+export const inputOpenaiGptImage26SunburstEditReasoningEffortEnum = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+} as const
+
+export type InputOpenaiGptImage26SunburstEditReasoningEffortEnumKey =
+  (typeof inputOpenaiGptImage26SunburstEditReasoningEffortEnum)[keyof typeof inputOpenaiGptImage26SunburstEditReasoningEffortEnum]
+
 /**
  * @description GPT Image 2.6 edit inputs with model-specific quality and compression.
  * @type object
  */
 export type InputOpenaiGptImage26SunburstEdit = {
   /**
-   * @description The prompt for image generation
-   * @minLength 1
-   * @maxLength 32000
-   * @example Same workers, same beam, same lunch boxes - but they're all on their phones now. One is taking a selfie. One is on a call looking annoyed. Same danger, new priorities. A hard hat has AirPods.
-   * @type string
+   * @description Number of images to generate. Must be 1 for SVG output. For GIF output, all frames of all outputs share the request's pixel budget.
+   * @minimum 1
+   * @maximum 10
+   * @default 1
+   * @example 1
+   * @type integer | undefined
    */
-  prompt: string
+  num_images?: number
+  /**
+   * @description Transparent PNG containing only annotations (circles, arrows, notes) that guide the edit of the first image. Must match the first image's dimensions. Cannot be combined with mask_url. Reference images are sent unmodified when set.
+   */
+  markup_image_url?: string | null
   /**
    * @description Compression level from 0 to 100. Only supported when output_format is 'jpeg' or 'webp'.
    */
   output_compression?: number | null
   /**
-   * @description GIF only: number of frames. image_size applies to each frame; reduce size or count if the request exceeds the pixel budget.
-   * @minimum 2
-   * @maximum 16
-   * @default 9
-   * @type integer | undefined
-   */
-  frame_count?: number
-  /**
-   * @description How much the model plans before rendering, independently of quality (OpenAI `complexity`). Higher levels can help with dense text and complex layouts but add latency.
+   * @description Rendering quality for the generated image. For SVG output it controls the reference image used to create the vector.
    * @default 'high'
    * @type string | undefined
    */
-  reasoning_effort?: InputOpenaiGptImage26SunburstEditReasoningEffortEnumKey
+  quality?: InputOpenaiGptImage26SunburstEditQualityEnumKey
   /**
-   * @description Mask image URL. White marks regions to edit and black marks regions to keep.
+   * @description The size of the generated image. Use 'auto' to infer from input images.
+   * @default auto
    */
-  mask_url?: string | null
+  image_size?: ImageSizeE8242Eda | InputOpenaiGptImage26SunburstEditImageSizeKey
+  /**
+   * @description The URLs of the images to use as a reference for the generation. A maximum of 16 images are allowed.
+   * @example ["https://v3b.fal.media/files/b/0a8691af/9Se_1_VX1wzTjjTOpWbs9_bb39c2eb-1a41-4749-b1d0-cf134abc8bbf.png"]
+   * @type array
+   */
+  image_urls: string[]
   /**
    * @description Output format for the images. 'gif' returns an animation.
    * @default 'png'
@@ -107253,36 +108259,39 @@ export type InputOpenaiGptImage26SunburstEdit = {
    */
   background?: InputOpenaiGptImage26SunburstEditBackgroundEnumKey
   /**
-   * @description The URLs of the images to use as a reference for the generation. A maximum of 16 images are allowed.
-   * @example ["https://v3b.fal.media/files/b/0a8691af/9Se_1_VX1wzTjjTOpWbs9_bb39c2eb-1a41-4749-b1d0-cf134abc8bbf.png"]
-   * @type array
+   * @description How much the model plans before rendering, independently of quality (OpenAI `complexity`). Higher levels can help with dense text and complex layouts but add latency.
+   * @default 'high'
+   * @type string | undefined
    */
-  image_urls: string[]
+  reasoning_effort?: InputOpenaiGptImage26SunburstEditReasoningEffortEnumKey
   /**
-   * @description Transparent PNG containing only annotations (circles, arrows, notes) that guide the edit of the first image. Must match the first image's dimensions. Cannot be combined with mask_url. Reference images are sent unmodified when set.
+   * @description Return encrypted_edit_state with the image, so a later edit can continue from it and better preserve details. Requires one png, jpeg or webp output image and no mask or markup. Reference images are sent unmodified when set.
+   * @default false
+   * @type boolean | undefined
    */
-  markup_image_url?: string | null
+  return_edit_state?: boolean
+  /**
+   * @description Continue an earlier edit: the encrypted_edit_state returned with the latest image, unchanged, with that image first in image_urls and at most one reference image after it. The response returns the next state. Continued edits use more input tokens.
+   */
+  encrypted_edit_state?: string | null
+  /**
+   * @description GIF only: number of frames. image_size applies to each frame; reduce size or count if the request exceeds the pixel budget.
+   * @minimum 2
+   * @maximum 16
+   * @default 9
+   * @type integer | undefined
+   */
+  frame_count?: number
+  /**
+   * @description Mask image URL. White marks regions to edit and black marks regions to keep.
+   */
+  mask_url?: string | null
   /**
    * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
    * @default false
    * @type boolean | undefined
    */
   sync_mode?: boolean
-  /**
-   * @description Number of images to generate. Must be 1 for SVG output. For GIF output, all frames of all outputs share the request's pixel budget.
-   * @minimum 1
-   * @maximum 10
-   * @default 1
-   * @example 1
-   * @type integer | undefined
-   */
-  num_images?: number
-  /**
-   * @description Rendering quality for the generated image. For SVG output it controls the reference image used to create the vector.
-   * @default 'high'
-   * @type string | undefined
-   */
-  quality?: InputOpenaiGptImage26SunburstEditQualityEnumKey
   /**
    * @description GIF only: milliseconds per frame, rounded to 10 ms.
    * @minimum 20
@@ -107298,56 +108307,63 @@ export type InputOpenaiGptImage26SunburstEdit = {
    */
   enable_safety_checker?: boolean
   /**
-   * @description The size of the generated image. Use 'auto' to infer from input images.
-   * @default auto
+   * @description The prompt for image generation
+   * @minLength 1
+   * @maxLength 32000
+   * @example Same workers, same beam, same lunch boxes - but they're all on their phones now. One is taking a selfie. One is on a call looking annoyed. Same danger, new priorities. A hard hat has AirPods.
+   * @type string
    */
-  image_size?: ImageSize7730E098 | InputOpenaiGptImage26SunburstEditImageSizeKey
+  prompt: string
 }
 
 /**
  * @description Represents an image file.
  * @type object
  */
-export type ImageDa601B7F = {
-  /**
-   * @description The URL where the file can be downloaded from.
-   * @type string
-   */
-  url: string
-  /**
-   * @description The mime type of the file.
-   * @example image/png
-   */
-  content_type?: string | null
+export type Image515A933D = {
   /**
    * @description The width of the image in pixels.
    * @example 1024
    */
   width?: number | null
   /**
-   * @description The name of the file. It will be auto-generated if not provided.
-   * @example z9RV14K95DvU.png
+   * @description The URL where the file can be downloaded from.
+   * @type string
    */
-  file_name?: string | null
+  url: string
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
   /**
    * @description The size of the file in bytes.
    * @example 4404019
    */
   file_size?: number | null
   /**
-   * @description The height of the image in pixels.
-   * @example 1024
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
    */
-  height?: number | null
+  file_name?: string | null
 }
 
 export type OutputOpenaiGptImage26SunburstEdit = {
   /**
    * @description The generated images.
-   * @example [{"url":"https://v3b.fal.media/files/b/0a8691b0/yUt7tifLSbg1WzWWgfj2o.png","content_type":"image/png","width":1024,"file_name":"yUt7tifLSbg1WzWWgfj2o.png","height":1024}]
+   * @example [{"width":1024,"url":"https://v3b.fal.media/files/b/0a8691b0/yUt7tifLSbg1WzWWgfj2o.png","height":1024,"content_type":"image/png","file_name":"yUt7tifLSbg1WzWWgfj2o.png"}]
    * @type array
    */
-  images: ImageDa601B7F[]
+  images: Image515A933D[]
+  /**
+   * @description Send unchanged with this image to continue the edit. Returned when return_edit_state or encrypted_edit_state was set. Null then means the provider returned no state: the image is valid, but this edit cannot be continued. Protect it as you would the image.
+   */
+  encrypted_edit_state?: string | null
 }
 
 export type ImageSize334D32C5 = {
@@ -117133,6 +118149,14 @@ export type FalImageEndpoints = {
     input: InputKlingV4TextToImage
     output: OutputKlingV4TextToImage
   }
+  'krea/v2/large/image-to-image': {
+    /**
+     * @description Input for Krea-2 Large image-to-image generation.
+     * @type object
+     */
+    input: InputKreaV2LargeImageToImage
+    output: OutputKreaV2LargeImageToImage
+  }
   'krea/v2/large/text-to-image': {
     /**
      * @description Input for Krea-2 Large image generation.
@@ -117141,6 +118165,14 @@ export type FalImageEndpoints = {
     input: InputKreaV2LargeTextToImage
     output: OutputKreaV2LargeTextToImage
   }
+  'krea/v2/medium/image-to-image': {
+    /**
+     * @description Input for Krea-2 Medium image-to-image generation.
+     * @type object
+     */
+    input: InputKreaV2MediumImageToImage
+    output: OutputKreaV2MediumImageToImage
+  }
   'krea/v2/medium/text-to-image': {
     /**
      * @description Input for Krea-2 Medium image generation.
@@ -117148,6 +118180,14 @@ export type FalImageEndpoints = {
      */
     input: InputKreaV2MediumTextToImage
     output: OutputKreaV2MediumTextToImage
+  }
+  'krea/v2/medium/turbo/image-to-image': {
+    /**
+     * @description Input for Krea-2 Medium Turbo image-to-image generation.
+     * @type object
+     */
+    input: InputKreaV2MediumTurboImageToImage
+    output: OutputKreaV2MediumTurboImageToImage
   }
   'krea/v2/medium/turbo/text-to-image': {
     /**
@@ -118339,8 +119379,11 @@ export const falPostEndpointIdEndpointId = {
   'kling/v4/image-to-image': 'kling/v4/image-to-image',
   'kling/v4/long-image': 'kling/v4/long-image',
   'kling/v4/text-to-image': 'kling/v4/text-to-image',
+  'krea/v2/large/image-to-image': 'krea/v2/large/image-to-image',
   'krea/v2/large/text-to-image': 'krea/v2/large/text-to-image',
+  'krea/v2/medium/image-to-image': 'krea/v2/medium/image-to-image',
   'krea/v2/medium/text-to-image': 'krea/v2/medium/text-to-image',
+  'krea/v2/medium/turbo/image-to-image': 'krea/v2/medium/turbo/image-to-image',
   'krea/v2/medium/turbo/text-to-image': 'krea/v2/medium/turbo/text-to-image',
   'krea/v3/edit': 'krea/v3/edit',
   'krea/v3/edit/lora': 'krea/v3/edit/lora',
@@ -119072,8 +120115,11 @@ export type FalPostEndpointIdBody =
   | InputKlingV4ImageToImage
   | InputKlingV4LongImage
   | InputKlingV4TextToImage
+  | InputKreaV2LargeImageToImage
   | InputKreaV2LargeTextToImage
+  | InputKreaV2MediumImageToImage
   | InputKreaV2MediumTextToImage
+  | InputKreaV2MediumTurboImageToImage
   | InputKreaV2MediumTurboTextToImage
   | InputKreaV3Edit
   | InputKreaV3EditLora
@@ -119928,8 +120974,11 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'kling/v4/image-to-image': 'kling/v4/image-to-image',
   'kling/v4/long-image': 'kling/v4/long-image',
   'kling/v4/text-to-image': 'kling/v4/text-to-image',
+  'krea/v2/large/image-to-image': 'krea/v2/large/image-to-image',
   'krea/v2/large/text-to-image': 'krea/v2/large/text-to-image',
+  'krea/v2/medium/image-to-image': 'krea/v2/medium/image-to-image',
   'krea/v2/medium/text-to-image': 'krea/v2/medium/text-to-image',
+  'krea/v2/medium/turbo/image-to-image': 'krea/v2/medium/turbo/image-to-image',
   'krea/v2/medium/turbo/text-to-image': 'krea/v2/medium/turbo/text-to-image',
   'krea/v3/edit': 'krea/v3/edit',
   'krea/v3/edit/lora': 'krea/v3/edit/lora',
@@ -120660,8 +121709,11 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputKlingV4ImageToImage
   | OutputKlingV4LongImage
   | OutputKlingV4TextToImage
+  | OutputKreaV2LargeImageToImage
   | OutputKreaV2LargeTextToImage
+  | OutputKreaV2MediumImageToImage
   | OutputKreaV2MediumTextToImage
+  | OutputKreaV2MediumTurboImageToImage
   | OutputKreaV2MediumTurboTextToImage
   | OutputKreaV3Edit
   | OutputKreaV3EditLora
