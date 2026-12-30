@@ -474,6 +474,66 @@ describe('GeminiTextInteractionsAdapter', () => {
     },
   )
 
+  it('replays history on a new user turn when a tool run left a captured id', async () => {
+    mocks.interactionsCreateSpy
+      .mockResolvedValueOnce(
+        mkStream([
+          {
+            event_type: 'step.start',
+            index: 0,
+            step: {
+              type: 'function_call',
+              id: 'c1',
+              name: 'lookup',
+              arguments: {},
+            },
+          },
+          { event_type: 'step.stop', index: 0 },
+          {
+            event_type: 'interaction.completed',
+            interaction: { id: 'captured', status: 'requires_action' },
+          },
+        ]),
+      )
+      .mockResolvedValueOnce(
+        mkStream([
+          {
+            event_type: 'interaction.completed',
+            interaction: { id: 'next', status: 'completed' },
+          },
+        ]),
+      )
+    const adapter = createAdapter()
+    const threadId = 'thread-1'
+    // A tool with no `execute` ends the run after the call, so the id stays.
+    await collectChunks(
+      chat({
+        adapter,
+        threadId,
+        messages: [{ role: 'user', content: 'Hello' }],
+        tools: [{ name: 'lookup', description: 'Find an order' }],
+      }),
+    )
+    await collectChunks(
+      chat({
+        adapter,
+        threadId,
+        messages: [
+          { role: 'user', content: 'Hello' },
+          { role: 'assistant', content: 'Hi there' },
+          { role: 'user', content: 'How are you?' },
+        ],
+      }),
+    )
+    const request = mocks.interactionsCreateSpy.mock.calls[1]![0]
+    expect(request.previous_interaction_id).toBeUndefined()
+    expect(request.input.map((step: { type: string }) => step.type)).toEqual([
+      'user_input',
+      'model_output',
+      'user_input',
+    ])
+  })
+
   it('binds consecutive thought signatures to their own reasoning messages', async () => {
     mocks.interactionsCreateSpy.mockResolvedValueOnce(
       mkStream([

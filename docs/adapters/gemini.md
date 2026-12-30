@@ -484,7 +484,7 @@ Newest first. The package exports the full lists, for example `GeminiTextModels`
 These topics are on [Gemini: Advanced](./gemini-advanced):
 
 - Configuration and a proxy or gateway.
-- Stateful conversations with the Interactions API (experimental).
+- Conversation history with the experimental Interactions adapter.
 - Image sizes, image edits, and image options.
 - Video understanding options and speech with two speakers.
 - Every provider tool, with a full sample, and the API reference.

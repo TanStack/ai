@@ -303,6 +303,48 @@ describe('Gemini replay parity', () => {
     expect(JSON.stringify(messages)).toBe(original)
   })
 
+  it.each([
+    [
+      'another Gemini model',
+      source('gemini-3.8-flash', 'google-interactions'),
+      true,
+    ],
+    ['the same model through generateContent', source(), true],
+    [
+      'the same model and API',
+      source('gemini-3.7-flash', 'google-interactions'),
+      false,
+    ],
+  ])(
+    'Interactions replay of a function call from %s',
+    async (_name, origin, imported) => {
+      const adapter = new GeminiTextInteractionsAdapter(
+        { apiKey: 'key' },
+        'gemini-3.7-flash',
+      )
+      await collect(
+        adapter.chatStream({
+          ...options([
+            { role: 'user', content: 'Check' },
+            signed(origin),
+            { role: 'tool', toolCallId: 'call|odd', content: 'done' },
+          ]),
+          modelOptions: { store: false },
+        }),
+      )
+      const input: Array<{ type: string; signature?: string }> =
+        mocks.interactions.mock.calls[0]?.[0].input
+      const signatures = input.flatMap((step) =>
+        step.type === 'thought' ? [step.signature] : [],
+      )
+      expect(signatures).toEqual(
+        imported
+          ? ['skip_thought_signature_validator']
+          : ['tool-signature', 'opaque-signature'],
+      )
+    },
+  )
+
   it('keeps the complete ordinary Interactions body and chaining options', async () => {
     mocks.interactions.mockResolvedValue(
       stream([
