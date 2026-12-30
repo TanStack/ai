@@ -104,7 +104,8 @@ export function mergeSdkHeaders(...sources: Array<HeadersLike>) {
  * - A later source replaces a name from an earlier source (names are
  *   case-insensitive).
  * - Inside one source, repeated values for a name are appended.
- * - A `null` value deletes the name. An `undefined` value does nothing.
+ * - A `null` value deletes the name, including a value set earlier in the
+ *   same source. An `undefined` value does nothing.
  *
  * @example
  * mergeHeaders({ 'x-api-key': 'k' }, { 'X-Api-Key': null }) // no x-api-key
@@ -115,11 +116,13 @@ export function mergeHeaders(...sources: Array<HeadersLike>) {
     const seen = new Set<string>()
     for (const [name, value] of headerEntries(source)) {
       const key = name.toLowerCase()
-      if (!seen.has(key)) {
+      if (value === null) {
         merged.delete(key)
-        seen.add(key)
+      } else {
+        if (!seen.has(key)) merged.delete(key)
+        merged.append(key, value)
       }
-      if (value !== null) merged.append(key, value)
+      seen.add(key)
     }
   }
   return merged
