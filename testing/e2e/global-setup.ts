@@ -641,8 +641,8 @@ function geminiJsonSchemaToolMount(): Mountable {
 
 /**
  * Answers a Gemini stream request only when the reasoning request reached the
- * wire right: Gemini 4 Argon as a `MEDIUM` thinking level, any other model as
- * a thinking budget of 8192.
+ * wire right: Gemini 2.5 Flash takes a budget of 8192. The other models take
+ * a `MEDIUM` thinking level.
  */
 function geminiReasoningWireMount(): Mountable {
   return {
@@ -656,7 +656,7 @@ function geminiReasoningWireMount(): Mountable {
       const thinking = asRecord(
         asRecord(body?.generationConfig)?.thinkingConfig,
       )
-      const byLevel = pathname.includes('gemini-4-argon')
+      const byLevel = !pathname.includes('gemini-2.5-flash')
       const expected = byLevel
         ? 'a MEDIUM thinking level'
         : 'a thinking budget of 8192'
