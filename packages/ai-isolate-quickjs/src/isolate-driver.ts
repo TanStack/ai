@@ -291,7 +291,6 @@ export function createQuickJSIsolateDriver(
       warnFn.dispose()
       infoFn.dispose()
       consoleObj.dispose()
-      vm.unwrapResult(vm.evalCode(CONSOLE_FORMATTER)).dispose()
 
       // Shared between execute() and the tool bindings: the interrupt
       // deadline (0 means "no execution active" — any guest job that tries
@@ -302,9 +301,16 @@ export function createQuickJSIsolateDriver(
         pendingCancels: new Set<() => void>(),
       }
 
-      // Inject each tool binding as an async function
-      for (const [name, binding] of Object.entries(isolateConfig.bindings)) {
-        injectBinding(vm, name, binding, logs, execState)
+      try {
+        vm.unwrapResult(vm.evalCode(CONSOLE_FORMATTER)).dispose()
+
+        // Inject each tool binding as an async function
+        for (const [name, binding] of Object.entries(isolateConfig.bindings)) {
+          injectBinding(vm, name, binding, logs, execState)
+        }
+      } catch (error) {
+        vm.dispose()
+        throw error
       }
 
       vm.runtime.setInterruptHandler(() => Date.now() > execState.deadline)

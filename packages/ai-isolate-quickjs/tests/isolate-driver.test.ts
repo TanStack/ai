@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { QuickJSContext } from 'quickjs-emscripten'
+import { describe, expect, it, vi } from 'vitest'
 import { createQuickJSIsolateDriver } from '../src/isolate-driver'
 import { normalizeError } from '../src/error-normalizer'
 import type { ToolBinding } from '@tanstack/ai-isolate'
@@ -55,6 +56,28 @@ describe('createQuickJSIsolateDriver', () => {
       expect(result.value).toBe(42)
     })
   })
+
+  it.each([
+    ['the console', { maxStackSize: 1024 }, {}],
+    ['a tool', {}, { 'not a name': makeBinding('not a name', async () => 1) }],
+  ])(
+    'frees the VM when the setup of %s fails',
+    async (_part, config, bindings) => {
+      const dispose = vi.spyOn(QuickJSContext.prototype, 'dispose')
+      const created = createQuickJSIsolateDriver(config)
+        .createContext({ bindings })
+        .then(() => 'created')
+      await expect(created).rejects.toThrow()
+      expect(dispose).toHaveBeenCalledOnce()
+      dispose.mockRestore()
+
+      const context = await createQuickJSIsolateDriver().createContext({
+        bindings: {},
+      })
+      expect(await context.execute('return 1')).toMatchObject({ value: 1 })
+      await context.dispose()
+    },
+  )
 
   describe('execute - basic execution', () => {
     it('evaluates arithmetic and returns value', async () => {
