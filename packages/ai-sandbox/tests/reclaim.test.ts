@@ -9,7 +9,7 @@ import { captureLogger, makeFakeProvider } from './fakes'
 import type { RunRecord } from '@tanstack/ai'
 import type { FakeProvider } from './fakes'
 
-function record(overrides: Partial<RunRecord> = {}): RunRecord {
+function record(overrides: Pick<RunRecord, 'sandboxKey'> = {}): RunRecord {
   return {
     runId: 'r1',
     threadId: 't1',

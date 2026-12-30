@@ -103,7 +103,27 @@ export interface RunError {
 }
 
 /** Durable bookkeeping for a single run. */
-export interface RunRecord {
+export type RunRecord = RunFields & RunLink & RunLifecycle
+
+type RunLifecycle =
+  | { status: 'running' | 'interrupted'; finishedAt?: never; error?: never }
+  | { status: 'completed' | 'aborted'; finishedAt: number; error?: never }
+  | { status: 'failed'; finishedAt: number; error: RunError }
+
+type RunLink =
+  | { parentRunId?: never; subagentRunId?: never; name?: never }
+  // A chat child has its own transcript and a name for its card.
+  | { parentRunId: string; subagentRunId: string; name: string }
+  // A harness agent keeps its child id for recovery, even at the root.
+  | {
+      kind: 'agent'
+      agent: string
+      subagentRunId: string
+      parentRunId?: string
+      name?: never
+    }
+
+interface RunFields {
   runId: string
   /**
    * Conversation this run belongs to — the `Scope.threadId`.
@@ -118,23 +138,7 @@ export interface RunRecord {
    * conversation never return children. Use `listByParentRun`.
    */
   threadId: string
-  /**
-   * Parent chat run that started this child, when this record is a subagent.
-   * Absent on the parent run itself.
-   */
-  parentRunId?: string
-  /**
-   * The child's AG-UI subagentRunId, the id on its `SUBAGENT_*` chunks and on
-   * every chunk it streams. On a child record this equals `runId`. Absent on
-   * the parent run.
-   */
-  subagentRunId?: string
-  /** Agent name (`researcher`, `writer`) when this record is a subagent. */
-  name?: string
-  status: RunStatus
   startedAt: number
-  finishedAt?: number
-  error?: RunError
   usage?: TokenUsage
   /**
    * Compound sandbox key this run was bound to, when it ran in a sandbox.
@@ -254,15 +258,23 @@ export interface RunStore {
    * link fields are copied only on the first insert.
    */
   createOrResume: (
-    input: Pick<RunRecord, 'runId' | 'threadId' | 'startedAt'> & {
-      status?: RunStatus
-      parentRunId?: string
-      subagentRunId?: string
-      name?: string
-    } & Partial<Pick<RunRecord, 'kind' | 'activity' | 'agent' | 'principal'>>,
+    input: Pick<
+      RunFields,
+      | 'runId'
+      | 'threadId'
+      | 'startedAt'
+      | 'kind'
+      | 'activity'
+      | 'agent'
+      | 'principal'
+    > &
+      RunLink &
+      (RunLifecycle | { status?: never; finishedAt?: never; error?: never }),
   ) => Promise<RunRecord>
   /**
-   * Patch a record's mutable fields.
+   * Patch a record's mutable fields. A resumed run drops its finish time and
+   * error. For a terminal status, supply the finish time and any failure
+   * details. The memory store timestamps a status-only update itself.
    *
    * INVARIANT: updating an unknown `runId` is a **no-op** — it must not throw
    * and must not create a record.
@@ -419,6 +431,37 @@ export const RunDetachedCapability = createCapability<true>()('run-detached')
  */
 export const [getRunDetached, provideRunDetached] = RunDetachedCapability
 
+/** A new record, before the first update. */
+export function createRunRecord(
+  input: Parameters<RunStore['createOrResume']>[0],
+): RunRecord {
+  return input.status === undefined
+    ? { ...input, status: 'running' }
+    : { ...input }
+}
+
+/** Apply a store patch without carrying terminal fields into a resumed run. */
+export function updateRunRecord(
+  run: RunRecord,
+  patch: Parameters<RunStore['update']>[1],
+  now: () => number = Date.now,
+): RunRecord {
+  const { status, finishedAt: end, error, ...fields } = { ...run, ...patch }
+  if (status === 'running' || status === 'interrupted')
+    return { ...fields, status }
+
+  // RunStore.update also accepts a status alone. Keep the existing time on
+  // a later metadata patch and record the first terminal write otherwise.
+  const finishedAt = end ?? now()
+  if (status !== 'failed') return { ...fields, status, finishedAt }
+  return {
+    ...fields,
+    status,
+    finishedAt,
+    error: error ?? { message: 'The run failed without error details.' },
+  }
+}
+
 /** In-memory {@link RunStore}. Single process only. */
 export class InMemoryRunStore implements RunStore {
   private readonly runs = new Map<string, RunRecord>()
@@ -455,23 +498,7 @@ export class InMemoryRunStore implements RunStore {
   ): Promise<RunRecord> {
     const existing = this.runs.get(input.runId)
     if (existing) return Promise.resolve(existing)
-    const record: RunRecord = {
-      runId: input.runId,
-      threadId: input.threadId,
-      status: input.status ?? 'running',
-      startedAt: input.startedAt,
-      ...(input.parentRunId !== undefined
-        ? { parentRunId: input.parentRunId }
-        : {}),
-      ...(input.subagentRunId !== undefined
-        ? { subagentRunId: input.subagentRunId }
-        : {}),
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.kind !== undefined ? { kind: input.kind } : {}),
-      ...(input.activity !== undefined ? { activity: input.activity } : {}),
-      ...(input.agent !== undefined ? { agent: input.agent } : {}),
-      ...(input.principal !== undefined ? { principal: input.principal } : {}),
-    }
+    const record = createRunRecord(input)
     this.runs.set(record.runId, record)
     this.addToIndex(this.byThread, record.threadId, record.runId)
     if (record.status === 'running') {
@@ -489,7 +516,7 @@ export class InMemoryRunStore implements RunStore {
   ): Promise<void> {
     const existing = this.runs.get(runId)
     if (existing) {
-      const next = { ...existing, ...patch }
+      const next = updateRunRecord(existing, patch)
       this.runs.set(runId, next)
       if (existing.threadId !== next.threadId) {
         this.removeFromIndex(this.byThread, existing.threadId, runId)

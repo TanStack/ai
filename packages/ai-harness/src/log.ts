@@ -30,6 +30,7 @@ import {
   isSessionUsage,
 } from './usage'
 import { isRecord } from './utils'
+import type { Exclusive } from './utils'
 import type { Logger, ModelMessage, StreamChunk } from '@tanstack/ai'
 import type {
   InterruptRecord,
@@ -304,19 +305,15 @@ export interface ProjectOptions {
 }
 
 /** What the log knows about one input. */
-export interface InputState {
+export type InputState = {
   inputId: string
   input: HarnessInput
   user?: { id: string; name?: string; tenantId?: string }
   at: number
   /** The position of the input record. The events of its run come after it. */
   seq: number
-  status: 'pending' | 'applied' | 'joined' | 'rejected' | 'settled'
-  operationId?: string
   attempt: number
   timeoutAt?: number
-  /** The host input that this input joined. */
-  into?: string
   abortRequested: boolean
   /** Model retries since the last finished tool phase. Recovery starts from it. */
   retries?: number
@@ -324,11 +321,21 @@ export interface InputState {
   delivery?: WaitingInput['delivery']
   /** Transcript length when the input was last applied. */
   appliedAt?: number
-  settlement?: InputSettlement
-  reason?: string
   /** The W3C `traceparent` of the caller. The span of its turn links it. */
   traceparent?: string
-}
+} & Exclusive<
+  | { status: 'pending' }
+  | { status: 'applied'; operationId: string }
+  | { status: 'joined'; into: string }
+  | { status: 'rejected'; reason: string }
+  // A settled input keeps its original operation or the input it joined.
+  | {
+      status: 'settled'
+      settlement: InputSettlement
+      operationId?: string
+      into?: string
+    }
+>
 
 /**
  * A background job that started and did not end. `backendId` is the id of
@@ -915,6 +922,11 @@ export function foldEntry(
       })
       return
     case 'harness.input.applied': {
+      if (typeof record.operationId !== 'string' || !record.operationId) {
+        throw new Error(
+          `The log has an applied input "${record.inputId}" with no operation id.`,
+        )
+      }
       // A transcript position: a compaction does not move it.
       const appliedAt = state.transcript.length
       const previous = state.inputs.get(record.inputId)?.operationId
@@ -935,31 +947,48 @@ export function foldEntry(
         addCounts(counts, carried)
         state.runUsage.set(record.operationId, counts)
       }
-      updateInput(state, record.inputId, (input) => ({
-        ...input,
-        status: 'applied',
-        operationId: record.operationId,
-        attempt: record.attempt,
-        appliedAt,
-        ...(record.timeoutAt !== undefined
-          ? { timeoutAt: record.timeoutAt }
-          : {}),
-      }))
+      updateInput(state, record.inputId, (input) => {
+        if (input.status !== 'pending' && input.status !== 'applied')
+          return input
+        return {
+          ...input,
+          status: 'applied',
+          operationId: record.operationId,
+          attempt: record.attempt,
+          appliedAt,
+          ...(record.timeoutAt !== undefined
+            ? { timeoutAt: record.timeoutAt }
+            : {}),
+        }
+      })
       return
     }
     case 'harness.input.joined':
-      updateInput(state, record.inputId, (input) => ({
-        ...input,
-        status: 'joined',
-        into: record.into,
-      }))
+      updateInput(state, record.inputId, (input) =>
+        input.status !== 'pending'
+          ? input
+          : {
+              ...input,
+              status: 'joined',
+              into: record.into,
+            },
+      )
       return
     case 'harness.input.rejected':
-      updateInput(state, record.inputId, (input) => ({
-        ...input,
-        status: 'rejected',
-        reason: record.reason,
-      }))
+      if (typeof record.reason !== 'string') {
+        throw new Error(
+          `The log has a rejected input "${record.inputId}" with no reason.`,
+        )
+      }
+      updateInput(state, record.inputId, (input) =>
+        input.status !== 'pending'
+          ? input
+          : {
+              ...input,
+              status: 'rejected',
+              reason: record.reason,
+            },
+      )
       state.thread = rejectRunNode(state.thread, record)
       // A refused input never runs: its turn needs no overrides.
       state.thread.turnOverrides.delete(record.inputId)
@@ -996,22 +1025,25 @@ export function foldEntry(
         state,
         (toolCallId) => toolCallId === key || toolCallId.startsWith(`${key}:`),
       )
-      updateInput(state, record.inputId, (input) => ({
-        ...input,
-        status: 'settled',
-        settlement: {
-          inputId: record.inputId,
-          ...(record.operationId ? { operationId: record.operationId } : {}),
-          ...(record.outcome === 'failed'
-            ? { outcome: 'failed', error: record.error }
-            : {
-                outcome: record.outcome,
-                ...(record.outcome === 'completed' && record.loopStopped
-                  ? { loopStopped: true as const }
-                  : {}),
-              }),
-        },
-      }))
+      updateInput(state, record.inputId, (input) => {
+        if (input.status === 'rejected') return input
+        return {
+          ...input,
+          status: 'settled',
+          settlement: {
+            inputId: record.inputId,
+            ...(record.operationId ? { operationId: record.operationId } : {}),
+            ...(record.outcome === 'failed'
+              ? { outcome: 'failed', error: record.error }
+              : {
+                  outcome: record.outcome,
+                  ...(record.outcome === 'completed' && record.loopStopped
+                    ? { loopStopped: true as const }
+                    : {}),
+                }),
+          },
+        }
+      })
       state.thread = settleRunNode(state.thread, record)
       // A settled input never runs again: its turn needs no overrides. A
       // resolve of an interrupted turn is a new input with its own.
@@ -1398,6 +1430,18 @@ function parseSession(value: unknown, seq: number) {
     isSessionUsage(usage)
   const thread = parseThread(value.thread)
   if (!isShaped || !thread) return undefined
+  // Replay the log if a snapshot lacks the payload its status promises.
+  for (const input of inputs) {
+    if (
+      !isRecord(input) ||
+      (input.status === 'applied' &&
+        (typeof input.operationId !== 'string' || !input.operationId)) ||
+      (input.status === 'rejected' && typeof input.reason !== 'string') ||
+      (input.status === 'joined' && typeof input.into !== 'string') ||
+      (input.status === 'settled' && !isRecord(input.settlement))
+    )
+      return undefined
+  }
   const revert = revertOf(value.revert)
   // The harness wrote these arrays with `serialize`.
   const session: LogState = {

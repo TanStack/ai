@@ -380,6 +380,7 @@ describe('barrel: journal-directory sweep (pruneJournals)', () => {
             runId,
             threadId: 't',
             status: 'completed',
+            finishedAt: 2,
             startedAt: 1,
           })
         }
@@ -464,7 +465,13 @@ describe('barrel: reaper (reapDetachedRuns / probeRunExit)', () => {
 describe('barrel: sandbox reclaim (reclaimSandbox / sandboxReclaimer)', () => {
   it('reclaimSandbox reports no-sandbox-key for a run that never had one', async () => {
     const outcome = await reclaimSandbox(
-      { runId: 'r1', threadId: 't1', status: 'completed', startedAt: 1 },
+      {
+        runId: 'r1',
+        threadId: 't1',
+        status: 'completed',
+        finishedAt: 2,
+        startedAt: 1,
+      },
       {
         provider: {
           name: 'fake',
@@ -545,6 +552,7 @@ describe('barrel: sandbox reclaim (reclaimSandbox / sandboxReclaimer)', () => {
       runId: 'r1',
       threadId: 't1',
       status: 'completed',
+      finishedAt: 2,
       startedAt: 1,
       sandboxKey: 'k1',
     })
