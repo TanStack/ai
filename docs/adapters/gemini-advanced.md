@@ -86,6 +86,8 @@ Use `geminiTextInteractions` to choose where you keep the conversation history. 
 - **Keep history in your app.** Set `modelOptions.store` to `false`. Send the full history on each turn without `previous_interaction_id`.
 - **Keep history on Google's server.** Leave `store` at its default of `true`. Pass `modelOptions.previous_interaction_id` to send only the new messages.
 
+Import the adapter from `@tanstack/ai-gemini/experimental`.
+
 What the adapter supports:
 
 - Text output and function tools.
@@ -94,7 +96,7 @@ What the adapter supports:
 
 ### Replay history without storage
 
-Pass the earlier turns to `chat()` in order. If you omit `previous_interaction_id`, the adapter sends the full history. Set `store: false` so Google does not store this interaction.
+Pass the earlier turns to `chat()` in order. On a new user turn without `previous_interaction_id`, the adapter sends the full history. Set `store: false` so Google does not store this interaction.
 
 ```typescript
 import { chat } from "@tanstack/ai";
@@ -118,11 +120,13 @@ for await (const chunk of stream) {
 
 For [stateless function calls](https://ai.google.dev/gemini-api/docs/function-calling#stateless-function-calling), `chat()` sends the signed thoughts and function calls back with the tool results. If you save messages between requests, keep the full messages. A thought can carry a signature without any visible text.
 
-If you switch models, the adapter discards signatures from the other model. It uses `skip_thought_signature_validator` for imported function calls.
+The adapter discards the signatures on messages that a different model recorded. In such a message, it adds `skip_thought_signature_validator` before the first function call.
 
 ### Continue a stored conversation
 
 Read the `gemini.interactionId` event before `RUN_FINISHED`. Pass that id on the next turn.
+
+When a run starts from a `previous_interaction_id`, the adapter sends each tool result in that run to the interaction that asked for it. The adapter instance keeps this record in memory. If a new adapter instance sends the tool result, for example in a later request, pass the id of the interaction that asked for the tool. For a new user turn, pass the newest interaction id.
 
 ```typescript ignore
 import { chat } from "@tanstack/ai";

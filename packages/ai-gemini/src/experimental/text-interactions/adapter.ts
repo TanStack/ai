@@ -177,8 +177,9 @@ type ResolveToolCapabilities<TModel extends string> =
  * that id back on the next turn via `modelOptions.previous_interaction_id`
  * to continue the conversation without resending history.
  *
- * For stateless conversations, set `modelOptions.store` to false and
- * send the full history, including signed thinking steps and tool calls.
+ * On a new user turn without `previous_interaction_id`, the adapter sends
+ * the full `messages`, including signed thinking steps and tool calls. Set
+ * `modelOptions.store` to false to keep nothing on Google's server.
  *
  * Supports user-defined function tools and the built-in tools
  * `google_search`, `code_execution`, `url_context`, `file_search`, and
@@ -233,6 +234,12 @@ export class GeminiTextInteractionsAdapter<
   // A new user turn needs an explicit id to chain. Unstored responses
   // cannot serve as parents, even inside the same tool loop.
   private readonly interactionIdByThread = new Map<string, string>()
+  // The last interaction per threadId that called tools in a run with a
+  // caller-provided id. See `buildRequest`.
+  private readonly toolCallsByThread = new Map<
+    string,
+    { startedFrom: string; interactionId: string; toolCallIds: Set<string> }
+  >()
 
   constructor(
     { defaultModelOptions, ...config }: GeminiTextInteractionsConfig,
@@ -255,17 +262,48 @@ export class GeminiTextInteractionsAdapter<
     this.client = createGeminiClient(config)
   }
 
+  /**
+   * Builds the request and picks `previous_interaction_id`.
+   *
+   * Default: the caller's id, else the id captured on this thread. The captured
+   * id chains the iterations of an agent loop, and the `structuredOutput` call
+   * after one. A new user turn or `store: false` drops the captured id, so the
+   * request carries the full history.
+   *
+   * Exception: the caller's id stays the same for the whole run, but a tool
+   * result must go to the interaction that made the call. If the input has a
+   * `function_result` for a call in `toolCallsByThread`, and the caller still
+   * passes the id that run started from, the recorded interaction id is used.
+   * Only stored interactions are recorded.
+   */
   private buildRequest(
     options: TextOptions<GeminiTextInteractionsProviderOptions>,
-  ) {
+  ): GeminiInteractionsRequestBody {
     const { threadId, modelOptions, messages } = options
-    if (modelOptions?.store === false || messages.at(-1)?.role === 'user') {
+    const provided = modelOptions?.previous_interaction_id
+    const newTurn = messages.at(-1)?.role === 'user'
+    if (modelOptions?.store === false || newTurn) {
       this.interactionIdByThread.delete(threadId)
     }
-    const previousId =
-      modelOptions?.previous_interaction_id ??
-      this.interactionIdByThread.get(threadId)
-    return buildInteractionsRequest(options, previousId, this.provider)
+    if (newTurn && !provided) this.toolCallsByThread.delete(threadId)
+    const request = buildInteractionsRequest(
+      options,
+      provided ?? this.interactionIdByThread.get(threadId),
+      this.provider,
+    )
+    const calls = this.toolCallsByThread.get(threadId)
+    if (
+      calls &&
+      calls.startedFrom === provided &&
+      request.input.some(
+        (step) =>
+          step.type === 'function_result' &&
+          calls.toolCallIds.has(step.call_id),
+      )
+    ) {
+      request.previous_interaction_id = calls.interactionId
+    }
+    return request
   }
 
   async *chatStream(
@@ -291,6 +329,8 @@ export class GeminiTextInteractionsAdapter<
     const threadId = options.threadId
     const timestamp = Date.now()
     const { logger } = options
+
+    const toolCallIds = new Set<string>()
 
     let sawTerminalEvent = false
     // Sentinel for the `.return()` abandonment path. Set to `true` only at
@@ -345,6 +385,17 @@ export class GeminiTextInteractionsAdapter<
           const value =
             chunk.value as GeminiInteractionsCustomEventValue<'gemini.interactionId'>
           this.interactionIdByThread.set(threadId, value.interactionId)
+          const startedFrom = options.modelOptions?.previous_interaction_id
+          if (startedFrom && toolCallIds.size > 0) {
+            this.toolCallsByThread.set(threadId, {
+              startedFrom,
+              interactionId: value.interactionId,
+              toolCallIds,
+            })
+          }
+        }
+        if (chunk.type === EventType.TOOL_CALL_START) {
+          toolCallIds.add(chunk.toolCallId)
         }
         if (chunk.type === EventType.RUN_FINISHED) {
           sawTerminalEvent = true

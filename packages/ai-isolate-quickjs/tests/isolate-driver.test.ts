@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { QuickJSContext } from 'quickjs-emscripten'
+import { describe, expect, it, vi } from 'vitest'
 import { createQuickJSIsolateDriver } from '../src/isolate-driver'
 import { normalizeError } from '../src/error-normalizer'
 import type { ToolBinding } from '@tanstack/ai-isolate'
@@ -55,6 +56,28 @@ describe('createQuickJSIsolateDriver', () => {
       expect(result.value).toBe(42)
     })
   })
+
+  it.each([
+    ['the console', { maxStackSize: 1024 }, {}],
+    ['a tool', {}, { 'not a name': makeBinding('not a name', async () => 1) }],
+  ])(
+    'frees the VM when the setup of %s fails',
+    async (_part, config, bindings) => {
+      const dispose = vi.spyOn(QuickJSContext.prototype, 'dispose')
+      const created = createQuickJSIsolateDriver(config)
+        .createContext({ bindings })
+        .then(() => 'created')
+      await expect(created).rejects.toThrow()
+      expect(dispose).toHaveBeenCalledOnce()
+      dispose.mockRestore()
+
+      const context = await createQuickJSIsolateDriver().createContext({
+        bindings: {},
+      })
+      expect(await context.execute('return 1')).toMatchObject({ value: 1 })
+      await context.dispose()
+    },
+  )
 
   describe('execute - basic execution', () => {
     it('evaluates arithmetic and returns value', async () => {
@@ -352,6 +375,53 @@ describe('createQuickJSIsolateDriver', () => {
       expect(result.success).toBe(true)
       expect(result.logs).toContain('hello')
       expect(result.logs).toContain('world')
+    })
+
+    it('prints objects as JSON', async () => {
+      const context = await createQuickJSIsolateDriver().createContext({
+        bindings: {},
+      })
+
+      const result = await context.execute(`
+        console.log('user', { name: 'Ada' }, [1, 2], null);
+        console.log(1, true, undefined, Symbol('s'));
+        console.error(new Error('boom'));
+        const loop = {}; loop.self = loop;
+        console.warn(loop);
+        console.info({ toJSON() { throw 1 }, toString() { throw 2 } });
+        return Object.keys(console);
+      `)
+
+      expect(result).toEqual({
+        success: true,
+        value: ['log', 'error', 'warn', 'info'],
+        logs: [
+          'user {"name":"Ada"} [1,2] null',
+          '1 true undefined Symbol(s)',
+          'ERROR: Error: boom',
+          'WARN: [object Object]',
+          'INFO: [unprintable]',
+        ],
+      })
+      await context.dispose()
+    })
+
+    it('still logs after the program changes the built-in functions', async () => {
+      const context = await createQuickJSIsolateDriver().createContext({
+        bindings: {},
+      })
+
+      const result = await context.execute(`
+        Array.prototype.map = null;
+        Array.prototype.join = null;
+        JSON.stringify = null;
+        globalThis.String = null;
+        globalThis.Error = null;
+        console.log('ok', { a: 1 }, 2);
+      `)
+
+      expect(result.logs).toEqual(['ok {"a":1} 2'])
+      await context.dispose()
     })
 
     it('captures console.error with ERROR prefix', async () => {

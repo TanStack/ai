@@ -42,6 +42,7 @@ import { ChatPersistor } from './client-persistor'
 import { ClearedStreamTracker } from './cleared-stream-tracker'
 import { normalizeMessagesDates } from './message-date-normalizer'
 import { InterruptManager } from './interrupt-manager'
+import { TextPacer } from './text-pacer'
 import type {
   AnyActivityTypeDefinition,
   AnyClientTool,
@@ -127,6 +128,16 @@ function messageHasSubagentPart(message: UIMessage): boolean {
     if (message.parts[i]?.type === 'subagent') return true
   }
   return false
+}
+
+function structuredOutputRaw(messages: ReadonlyArray<UIMessage>): string {
+  let raw = ''
+  for (const message of messages) {
+    for (const part of message.parts ?? []) {
+      if (part.type === 'structured-output') raw += part.raw
+    }
+  }
+  return raw
 }
 
 type SchedulerWithYield = {
@@ -803,6 +814,8 @@ export class ChatClient<
     readonly [],
 > {
   private readonly processor: StreamProcessor
+  /** Structured-output text last given to onMessagesChange. */
+  private publishedStructuredRaw = ''
   private readonly subagentHandles = new Map<string, SubagentHandle>()
   private readonly stoppedSubagentIds = new Set<string>()
   private connection: SubscribeConnectionAdapter
@@ -1183,39 +1196,30 @@ export class ChatClient<
       }
     }
 
+    const chunkStrategy = options.streamProcessor?.chunkStrategy
+    this.publishedStructuredRaw = structuredOutputRaw(initialMessages ?? [])
     this.processor = new StreamProcessor({
-      ...(options.streamProcessor?.chunkStrategy
-        ? { chunkStrategy: options.streamProcessor.chunkStrategy }
+      // A strategy with schedulers paces the screen, not the processor.
+      ...(chunkStrategy && !chunkStrategy.createScheduler
+        ? { chunkStrategy }
         : {}),
       ...(initialMessages ? { initialMessages } : {}),
       events: {
         onMessagesChange: (messages) => {
+          this.publishedStructuredRaw = structuredOutputRaw(messages)
           // Restored or replaced messages bring their own cards. Give each one
           // its live handle before anyone reads the messages.
           if (!this.processingNonSubagentDelta) {
             this.syncSubagentHandles()
           }
           this.persistor?.notifyMessagesChanged(messages)
-          const typedMessages = messages as Array<
-            UIMessage<TTools, unknown, undefined, TActivities>
-          >
-          if (this.snapshotSubscriberCount > 0) {
-            const frozen = freezeSnapshotMessages(
-              this.frozenMessages,
-              typedMessages,
-              this.prevRawSnapshotMessages,
-              this.prevFrozenSnapshotMessages,
-            )
-            this.prevRawSnapshotMessages = typedMessages
-            this.prevFrozenSnapshotMessages = frozen
-            this.pendingRawSnapshotMessages = undefined
-            this.snapshotMessagesDirty = false
-            patchAtom(this.snapshotAtom, { messages: frozen })
-          } else {
-            this.pendingRawSnapshotMessages = typedMessages
-            this.snapshotMessagesDirty = true
-          }
-          this.callbacksRef.current.onMessagesChange(messages)
+          const isTextEvent = this.processingTextEvent
+          // The UI can change messages while it takes these. Do not pace that.
+          this.processingTextEvent = false
+          this.showMessages(
+            this.textPacer?.update(messages, isTextEvent) ?? messages,
+          )
+          this.processingTextEvent = isTextEvent
           // The bridge only snapshots on status changes, and the panel draws a
           // child card from the snapshot, so without this the card would update
           // only when the parent run ends.
@@ -1416,6 +1420,13 @@ export class ChatClient<
         },
       },
     })
+    if (chunkStrategy?.createScheduler) {
+      this.textPacer = new TextPacer(
+        chunkStrategy.createScheduler.bind(chunkStrategy),
+        this.processor.getMessages(),
+        (messages) => this.showMessages(messages),
+      )
+    }
     // `initialMessages` do not fire a change event. Give their cards handles
     // and sync hydrated tool-approval parts so `approval-requested` renders.
     this.syncSubagentHandles()
@@ -1538,8 +1549,9 @@ export class ChatClient<
     // intend to come back — so the pointer must survive.
     this.tailing = false
     this.detachGeneration++
-    this.cancelInFlightStream({ setReadyStatus: true })
-    this.rejoinedRunId = null
+    this.afterCancel({ setReadyStatus: true }, () => {
+      this.rejoinedRunId = null
+    })
   }
 
   /**
@@ -2544,6 +2556,32 @@ export class ChatClient<
     | undefined = undefined
   private readonly devtoolsMessageCache = new WeakMap<UIMessage, UIMessage>()
   private processingNonSubagentDelta = false
+  private readonly textPacer: TextPacer | undefined
+  private processingTextEvent = false
+
+  /** Give the UI the messages to render. */
+  private showMessages(messages: Array<UIMessage>): void {
+    const typedMessages = messages as Array<
+      UIMessage<TTools, unknown, undefined, TActivities>
+    >
+    if (this.snapshotSubscriberCount > 0) {
+      const frozen = freezeSnapshotMessages(
+        this.frozenMessages,
+        typedMessages,
+        this.prevRawSnapshotMessages,
+        this.prevFrozenSnapshotMessages,
+      )
+      this.prevRawSnapshotMessages = typedMessages
+      this.prevFrozenSnapshotMessages = frozen
+      this.pendingRawSnapshotMessages = undefined
+      this.snapshotMessagesDirty = false
+      patchAtom(this.snapshotAtom, { messages: frozen })
+    } else {
+      this.pendingRawSnapshotMessages = typedMessages
+      this.snapshotMessagesDirty = true
+    }
+    this.callbacksRef.current.onMessagesChange(messages)
+  }
 
   private flushSnapshotMessagesIfDirty(): void {
     if (!this.snapshotMessagesDirty) return
@@ -2651,6 +2689,7 @@ export class ChatClient<
 
   private setIsLoading(isLoading: boolean): void {
     if (this.isLoading === isLoading) return
+    if (!isLoading) this.textPacer?.finish()
     patchAtom(this.snapshotAtom, { isLoading })
     this.callbacksRef.current.onLoadingChange(isLoading)
     this.events.loadingChanged(isLoading)
@@ -2861,6 +2900,7 @@ export class ChatClient<
       this.abortSubscriptionLoop()
     }
     this.resolveProcessing()
+    this.textPacer?.cancel()
     this.setIsLoading(false)
     // Release deliver claim so an interrupting `deliverMessage` can append
     // after abort (the superseded deliver's finally also clears the claim).
@@ -2868,6 +2908,34 @@ export class ChatClient<
     if (options?.setReadyStatus) {
       this.setStatus('ready')
     }
+  }
+
+  /**
+   * Run `cleanup`, then publish a structured-output tail. The publish calls
+   * onMessagesChange, which may throw. Cleanup still finishes.
+   */
+  private afterCancel(
+    options: { setReadyStatus?: boolean; abortSubscription?: boolean },
+    cleanup: () => void,
+  ): void {
+    this.cancelInFlightStream(options)
+    try {
+      cleanup()
+    } finally {
+      this.reportStreamingAnswers()
+    }
+  }
+
+  /**
+   * Structured output keeps a short tail until the next batch. A cancel never
+   * fills that batch. Flush the tail and emit when its text grew.
+   * `prependMessages([])` is the public emit, and it does not settle the turn.
+   * The same text does not emit twice, so onMessagesChange can call stop().
+   */
+  private reportStreamingAnswers(): void {
+    const messages = this.processor.getMessages()
+    if (structuredOutputRaw(messages) === this.publishedStructuredRaw) return
+    this.processor.prependMessages([])
   }
 
   private reportStreamError(error: Error): void {
@@ -2954,6 +3022,9 @@ export class ChatClient<
         lastNow = performance.now()
       }
     } finally {
+      if (this.subscriptionAbortController?.signal === signal) {
+        this.textPacer?.finish()
+      }
       this.persistor?.setStreaming(false)
       await iterator.return?.().catch(() => {})
     }
@@ -3110,6 +3181,7 @@ export class ChatClient<
         }
         if (this.abortController === controller) {
           this.abortController = null
+          this.textPacer?.endReplay()
           this.setCurrentRunId(null)
           this.setIsLoading(false)
           if (this.status === 'streaming') this.setStatus('ready')
@@ -3142,6 +3214,14 @@ export class ChatClient<
       hydrated &&
       !shouldPreserveTrailingAssistant(hydrated, joinedRunId, chunk)
     ) {
+      this.textPacer?.expectReplay(
+        hydrated,
+        chunk.type === 'TEXT_MESSAGE_START' ||
+          chunk.type === 'TEXT_MESSAGE_CONTENT' ||
+          chunk.type === 'TEXT_MESSAGE_CHUNK'
+          ? chunk.messageId
+          : undefined,
+      )
       this.processor.setMessages(
         messages.filter((message) => message !== hydrated),
       )
@@ -3210,10 +3290,16 @@ export class ChatClient<
         chunk.type === 'TEXT_MESSAGE_CHUNK' ||
         chunk.type === 'REASONING_MESSAGE_CONTENT' ||
         chunk.type === 'TOOL_CALL_ARGS')
+    this.processingTextEvent =
+      chunk.type === 'TEXT_MESSAGE_CONTENT' ||
+      chunk.type === 'TEXT_MESSAGE_CHUNK'
     try {
       this.processor.processChunk(processorChunk)
+      // A subagent has its own messages, and their text is not paced.
+      if (!attributedId) this.textPacer?.afterChunk(chunk)
     } finally {
       this.processingNonSubagentDelta = false
+      this.processingTextEvent = false
       this.handingOverPendingToolCalls = false
     }
     this.updateRunLifecycle(chunk)
@@ -3437,12 +3523,18 @@ export class ChatClient<
       // slip in between cancel and the deliver below.
       this.stopMessageQueueDrain = true
       this.sendInFlight = true
-      this.cancelInFlightStream({ setReadyStatus: true })
-      this.resetSessionGenerating()
-    } else {
-      this.sendInFlight = true
+      try {
+        this.afterCancel({ setReadyStatus: true }, () => {
+          this.resetSessionGenerating()
+        })
+        await this.deliverMessage(content, resolvedBody)
+      } finally {
+        this.sendInFlight = false
+      }
+      return
     }
 
+    this.sendInFlight = true
     try {
       await this.deliverMessage(content, resolvedBody)
     } finally {
@@ -4016,14 +4108,18 @@ export class ChatClient<
    * This aborts an in-flight request and the subscription loop.
    */
   unsubscribe(): void {
-    this.cancelInFlightStream({
-      setReadyStatus: true,
-      abortSubscription: true,
-    })
-    this.discardPendingSends()
-    this.resetSessionGenerating()
-    this.setIsSubscribed(false)
-    this.setConnectionStatus('disconnected')
+    this.afterCancel(
+      {
+        setReadyStatus: true,
+        abortSubscription: true,
+      },
+      () => {
+        this.discardPendingSends()
+        this.resetSessionGenerating()
+        this.setIsSubscribed(false)
+        this.setConnectionStatus('disconnected')
+      },
+    )
   }
 
   /**
@@ -4079,9 +4175,13 @@ export class ChatClient<
       currentRunId: this.currentRunId ?? this.cancelledRunId,
     })
 
-    // Remove all messages after the last user message
-    this.processor.removeMessagesAfter(lastUserMessageIndex)
-    this.devtoolsBridge.emitSnapshot()
+    // Publish the tail before deleting it. A throwing listener still deletes it.
+    try {
+      this.reportStreamingAnswers()
+    } finally {
+      this.processor.removeMessagesAfter(lastUserMessageIndex)
+      this.devtoolsBridge.emitSnapshot()
+    }
 
     // Resend
     await this.streamResponse()
@@ -4106,31 +4206,32 @@ export class ChatClient<
       void (async () => this.connection.cancelRun?.(run))().catch(() => {})
     }
     this.setCurrentRunId(null)
-    this.cancelInFlightStream({ setReadyStatus: true })
-    this.clientToolAbortController.abort()
-    this.clientToolAbortController = new AbortController()
-    this.discardPendingSends()
-    this.lastResume = null
-    // RUN_STARTED writes a durable run pointer while lastResume is still
-    // null. reset() does not publish when the manager is already empty, so
-    // clear the pointer here or a reload rejoins the stopped run.
-    this.persistResumeSnapshot(null)
-    this.rejoinRunId = null
-    this.localApprovals = null
-    this.pendingLocalApprovals = []
-    this.hydratedClientToolCallIds.clear()
-    this.pendingResumeThreadId = null
-    this.pendingResumeParentRunId = null
-    this.pendingResumeItems = null
-    this.activeInterruptSubmission = undefined
-    this.interruptManager.reset()
-    if (hadLocalStream) {
-      this.resetSessionGenerating()
-    }
-    // Settle queued approval rollbacks even when a rejoin never drains.
-    void this.drainPostStreamActions()
-    this.events.stopped()
-    this.persistor?.setStreaming(false)
+    this.afterCancel({ setReadyStatus: true }, () => {
+      this.clientToolAbortController.abort()
+      this.clientToolAbortController = new AbortController()
+      this.discardPendingSends()
+      this.lastResume = null
+      // RUN_STARTED writes a durable run pointer while lastResume is still
+      // null. reset() does not publish when the manager is already empty, so
+      // clear the pointer here or a reload rejoins the stopped run.
+      this.persistResumeSnapshot(null)
+      this.rejoinRunId = null
+      this.localApprovals = null
+      this.pendingLocalApprovals = []
+      this.hydratedClientToolCallIds.clear()
+      this.pendingResumeThreadId = null
+      this.pendingResumeParentRunId = null
+      this.pendingResumeItems = null
+      this.activeInterruptSubmission = undefined
+      this.interruptManager.reset()
+      if (hadLocalStream) {
+        this.resetSessionGenerating()
+      }
+      // Settle queued approval rollbacks even when a rejoin never drains.
+      void this.drainPostStreamActions()
+      this.events.stopped()
+      this.persistor?.setStreaming(false)
+    })
   }
 
   /**
@@ -4152,6 +4253,16 @@ export class ChatClient<
     } else if (this.activeRunIds.size > 0) {
       this.resetSessionGenerating({ preserveClearedStreamTracking: true })
     }
+    // Publish the tail first. A throwing listener still clears the chat.
+    try {
+      this.reportStreamingAnswers()
+    } finally {
+      this.finishClear()
+    }
+  }
+
+  /** Drop the transcript after a clear. Runs even if publishing the tail throws. */
+  private finishClear(): void {
     // Suppress persisting the empty snapshot that clearMessages emits, then
     // remove the stored conversation outright.
     this.persistor?.beginClear()
@@ -4996,7 +5107,10 @@ export class ChatClient<
     this.localApprovals = null
     this.pendingLocalApprovals = []
     this.hydratedClientToolCallIds.clear()
-    this.processor.setMessages(thawMessages(messages))
+    const nextMessages = thawMessages(messages)
+    this.processor.setMessages(
+      this.textPacer?.restoreFullText(nextMessages) ?? nextMessages,
+    )
     if (hadResume) {
       this.lastResume = null
       this.persistor?.persistResumeSnapshot(null)
@@ -5022,8 +5136,9 @@ export class ChatClient<
   ): void {
     if (options.connection !== undefined || options.fetcher !== undefined) {
       const wasSubscribed = this.isSubscribed
+      const cancelStream = this.isLoading
 
-      if (this.isLoading) {
+      if (cancelStream) {
         this.cancelInFlightStream({
           setReadyStatus: true,
           abortSubscription: true,
@@ -5032,18 +5147,22 @@ export class ChatClient<
         this.abortSubscriptionLoop()
       }
 
-      this.resetSessionGenerating()
-      this.setIsSubscribed(false)
-      this.setConnectionStatus('disconnected')
-      const transport = resolveTransport({
-        connection: options.connection,
-        fetcher: options.fetcher,
-      })
-      this.connectionDrainsOnSend = connectionDrainsOnSend(transport)
-      this.connection = normalizeConnectionAdapter(transport)
+      try {
+        this.resetSessionGenerating()
+        this.setIsSubscribed(false)
+        this.setConnectionStatus('disconnected')
+        const transport = resolveTransport({
+          connection: options.connection,
+          fetcher: options.fetcher,
+        })
+        this.connectionDrainsOnSend = connectionDrainsOnSend(transport)
+        this.connection = normalizeConnectionAdapter(transport)
 
-      if (wasSubscribed) {
-        this.subscribe()
+        if (wasSubscribed) {
+          this.subscribe()
+        }
+      } finally {
+        if (cancelStream) this.reportStreamingAnswers()
       }
     }
     // Passing `undefined` for `forwardedProps` leaves it unchanged; context
@@ -5158,12 +5277,16 @@ export class ChatClient<
     // `cancelInFlightStream({ abortSubscription: true })`), so disposal does drop
     // an open tail. Verified by mutation: removing an extra abort here changes
     // nothing, because unsubscribe covers it.
-    this.unsubscribe()
-    this.persistor?.dispose()
-    this.devtoolsBridge.dispose()
-    this.devtoolsMounted = false
-    this.runParents.clear()
-    this.supersededInterruptRunIds.clear()
-    this.streamReachedSend.clear()
+    try {
+      this.unsubscribe()
+    } finally {
+      // A throwing listener must not skip the final persistor flush.
+      this.persistor?.dispose()
+      this.devtoolsBridge.dispose()
+      this.devtoolsMounted = false
+      this.runParents.clear()
+      this.supersededInterruptRunIds.clear()
+      this.streamReachedSend.clear()
+    }
   }
 }

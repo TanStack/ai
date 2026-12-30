@@ -49,6 +49,7 @@ import { Route as MotionTestRouteImport } from './routes/motion-test'
 import { Route as PersistenceDurabilityRouteImport } from './routes/persistence-durability'
 import { Route as PreloadChatLoaderRouteImport } from './routes/preload-chat-loader'
 import { Route as RealtimeRelayRouteImport } from './routes/realtime-relay'
+import { Route as SmoothTextRouteImport } from './routes/smooth-text'
 import { Route as SolidReactiveChatRouteImport } from './routes/solid-reactive-chat'
 import { Route as SubagentsTestRouteImport } from './routes/subagents-test'
 import { Route as SubagentsUiTestRouteImport } from './routes/subagents-ui-test'
@@ -140,6 +141,7 @@ import { Route as ApiGeminiCustomFetchWireRouteImport } from './routes/api.gemin
 import { Route as ApiGeminiEarlyStopRouteImport } from './routes/api.gemini-early-stop'
 import { Route as ApiGeminiImageGaModelsRouteImport } from './routes/api.gemini-image-ga-models'
 import { Route as ApiGeminiInteractionsSystemPromptsWireRouteImport } from './routes/api.gemini-interactions-system-prompts-wire'
+import { Route as ApiGeminiInteractionsToolResultWireRouteImport } from './routes/api.gemini-interactions-tool-result-wire'
 import { Route as ApiGeminiNanoBanana3RouteImport } from './routes/api.gemini-nano-banana-3'
 import { Route as ApiGeminiNativeImageWireRouteImport } from './routes/api.gemini-native-image-wire'
 import { Route as ApiGeminiRequestErrorRouteImport } from './routes/api.gemini-request-error'
@@ -519,6 +521,11 @@ const PreloadChatLoaderRoute = PreloadChatLoaderRouteImport.update({
 const RealtimeRelayRoute = RealtimeRelayRouteImport.update({
   id: '/realtime-relay',
   path: '/realtime-relay',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SmoothTextRoute = SmoothTextRouteImport.update({
+  id: '/smooth-text',
+  path: '/smooth-text',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SolidReactiveChatRoute = SolidReactiveChatRouteImport.update({
@@ -1006,6 +1013,12 @@ const ApiGeminiInteractionsSystemPromptsWireRoute =
   ApiGeminiInteractionsSystemPromptsWireRouteImport.update({
     id: '/api/gemini-interactions-system-prompts-wire',
     path: '/api/gemini-interactions-system-prompts-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiGeminiInteractionsToolResultWireRoute =
+  ApiGeminiInteractionsToolResultWireRouteImport.update({
+    id: '/api/gemini-interactions-tool-result-wire',
+    path: '/api/gemini-interactions-tool-result-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiGeminiNanoBanana3Route = ApiGeminiNanoBanana3RouteImport.update({
@@ -1993,6 +2006,7 @@ export interface FileRoutesByFullPath {
   '/persistence-durability': typeof PersistenceDurabilityRoute
   '/preload-chat-loader': typeof PreloadChatLoaderRoute
   '/realtime-relay': typeof RealtimeRelayRoute
+  '/smooth-text': typeof SmoothTextRoute
   '/solid-reactive-chat': typeof SolidReactiveChatRoute
   '/subagents-test': typeof SubagentsTestRoute
   '/subagents-ui-test': typeof SubagentsUiTestRoute
@@ -2083,6 +2097,7 @@ export interface FileRoutesByFullPath {
   '/api/gemini-early-stop': typeof ApiGeminiEarlyStopRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
+  '/api/gemini-interactions-tool-result-wire': typeof ApiGeminiInteractionsToolResultWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-request-error': typeof ApiGeminiRequestErrorRoute
@@ -2302,6 +2317,7 @@ export interface FileRoutesByTo {
   '/persistence-durability': typeof PersistenceDurabilityRoute
   '/preload-chat-loader': typeof PreloadChatLoaderRoute
   '/realtime-relay': typeof RealtimeRelayRoute
+  '/smooth-text': typeof SmoothTextRoute
   '/solid-reactive-chat': typeof SolidReactiveChatRoute
   '/subagents-test': typeof SubagentsTestRoute
   '/subagents-ui-test': typeof SubagentsUiTestRoute
@@ -2392,6 +2408,7 @@ export interface FileRoutesByTo {
   '/api/gemini-early-stop': typeof ApiGeminiEarlyStopRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
+  '/api/gemini-interactions-tool-result-wire': typeof ApiGeminiInteractionsToolResultWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-request-error': typeof ApiGeminiRequestErrorRoute
@@ -2612,6 +2629,7 @@ export interface FileRoutesById {
   '/persistence-durability': typeof PersistenceDurabilityRoute
   '/preload-chat-loader': typeof PreloadChatLoaderRoute
   '/realtime-relay': typeof RealtimeRelayRoute
+  '/smooth-text': typeof SmoothTextRoute
   '/solid-reactive-chat': typeof SolidReactiveChatRoute
   '/subagents-test': typeof SubagentsTestRoute
   '/subagents-ui-test': typeof SubagentsUiTestRoute
@@ -2702,6 +2720,7 @@ export interface FileRoutesById {
   '/api/gemini-early-stop': typeof ApiGeminiEarlyStopRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
+  '/api/gemini-interactions-tool-result-wire': typeof ApiGeminiInteractionsToolResultWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-request-error': typeof ApiGeminiRequestErrorRoute
@@ -2923,6 +2942,7 @@ export interface FileRouteTypes {
     | '/persistence-durability'
     | '/preload-chat-loader'
     | '/realtime-relay'
+    | '/smooth-text'
     | '/solid-reactive-chat'
     | '/subagents-test'
     | '/subagents-ui-test'
@@ -3013,6 +3033,7 @@ export interface FileRouteTypes {
     | '/api/gemini-early-stop'
     | '/api/gemini-image-ga-models'
     | '/api/gemini-interactions-system-prompts-wire'
+    | '/api/gemini-interactions-tool-result-wire'
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-request-error'
@@ -3232,6 +3253,7 @@ export interface FileRouteTypes {
     | '/persistence-durability'
     | '/preload-chat-loader'
     | '/realtime-relay'
+    | '/smooth-text'
     | '/solid-reactive-chat'
     | '/subagents-test'
     | '/subagents-ui-test'
@@ -3322,6 +3344,7 @@ export interface FileRouteTypes {
     | '/api/gemini-early-stop'
     | '/api/gemini-image-ga-models'
     | '/api/gemini-interactions-system-prompts-wire'
+    | '/api/gemini-interactions-tool-result-wire'
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-request-error'
@@ -3541,6 +3564,7 @@ export interface FileRouteTypes {
     | '/persistence-durability'
     | '/preload-chat-loader'
     | '/realtime-relay'
+    | '/smooth-text'
     | '/solid-reactive-chat'
     | '/subagents-test'
     | '/subagents-ui-test'
@@ -3631,6 +3655,7 @@ export interface FileRouteTypes {
     | '/api/gemini-early-stop'
     | '/api/gemini-image-ga-models'
     | '/api/gemini-interactions-system-prompts-wire'
+    | '/api/gemini-interactions-tool-result-wire'
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-request-error'
@@ -3851,6 +3876,7 @@ export interface RootRouteChildren {
   PersistenceDurabilityRoute: typeof PersistenceDurabilityRoute
   PreloadChatLoaderRoute: typeof PreloadChatLoaderRoute
   RealtimeRelayRoute: typeof RealtimeRelayRoute
+  SmoothTextRoute: typeof SmoothTextRoute
   SolidReactiveChatRoute: typeof SolidReactiveChatRoute
   SubagentsTestRoute: typeof SubagentsTestRoute
   SubagentsUiTestRoute: typeof SubagentsUiTestRoute
@@ -3941,6 +3967,7 @@ export interface RootRouteChildren {
   ApiGeminiEarlyStopRoute: typeof ApiGeminiEarlyStopRoute
   ApiGeminiImageGaModelsRoute: typeof ApiGeminiImageGaModelsRoute
   ApiGeminiInteractionsSystemPromptsWireRoute: typeof ApiGeminiInteractionsSystemPromptsWireRoute
+  ApiGeminiInteractionsToolResultWireRoute: typeof ApiGeminiInteractionsToolResultWireRoute
   ApiGeminiNanoBanana3Route: typeof ApiGeminiNanoBanana3Route
   ApiGeminiNativeImageWireRoute: typeof ApiGeminiNativeImageWireRoute
   ApiGeminiRequestErrorRoute: typeof ApiGeminiRequestErrorRoute
@@ -4395,6 +4422,13 @@ declare module '@tanstack/react-router' {
       path: '/realtime-relay'
       fullPath: '/realtime-relay'
       preLoaderRoute: typeof RealtimeRelayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/smooth-text': {
+      id: '/smooth-text'
+      path: '/smooth-text'
+      fullPath: '/smooth-text'
+      preLoaderRoute: typeof SmoothTextRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/solid-reactive-chat': {
@@ -5032,6 +5066,13 @@ declare module '@tanstack/react-router' {
       path: '/api/gemini-interactions-system-prompts-wire'
       fullPath: '/api/gemini-interactions-system-prompts-wire'
       preLoaderRoute: typeof ApiGeminiInteractionsSystemPromptsWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gemini-interactions-tool-result-wire': {
+      id: '/api/gemini-interactions-tool-result-wire'
+      path: '/api/gemini-interactions-tool-result-wire'
+      fullPath: '/api/gemini-interactions-tool-result-wire'
+      preLoaderRoute: typeof ApiGeminiInteractionsToolResultWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/gemini-nano-banana-3': {
@@ -6368,6 +6409,7 @@ const rootRouteChildren: RootRouteChildren = {
   PersistenceDurabilityRoute: PersistenceDurabilityRoute,
   PreloadChatLoaderRoute: PreloadChatLoaderRoute,
   RealtimeRelayRoute: RealtimeRelayRoute,
+  SmoothTextRoute: SmoothTextRoute,
   SolidReactiveChatRoute: SolidReactiveChatRoute,
   SubagentsTestRoute: SubagentsTestRoute,
   SubagentsUiTestRoute: SubagentsUiTestRoute,
@@ -6468,6 +6510,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGeminiImageGaModelsRoute: ApiGeminiImageGaModelsRoute,
   ApiGeminiInteractionsSystemPromptsWireRoute:
     ApiGeminiInteractionsSystemPromptsWireRoute,
+  ApiGeminiInteractionsToolResultWireRoute:
+    ApiGeminiInteractionsToolResultWireRoute,
   ApiGeminiNanoBanana3Route: ApiGeminiNanoBanana3Route,
   ApiGeminiNativeImageWireRoute: ApiGeminiNativeImageWireRoute,
   ApiGeminiRequestErrorRoute: ApiGeminiRequestErrorRoute,
