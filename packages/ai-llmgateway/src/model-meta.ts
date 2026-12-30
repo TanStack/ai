@@ -47,6 +47,7 @@ export const LLMGATEWAY_CHAT_MODELS = [
   'deepseek-v4.1-flash-1017-ultrafast',
   'deepseek-v4.1-flash-1214',
   'deepseek-v4.1-flash-1214-abliterated',
+  'deepseek-v4.1-flash-1214-uncensored',
   'deepseek-v4.1-flash-abliterated',
   'deepseek-v4.1-flash-cyber',
   'deepseek-v4.1-flash-latest',
@@ -167,6 +168,7 @@ export const LLMGATEWAY_CHAT_MODELS = [
   'hy4',
   'hy4-flash',
   'hy4-preview',
+  'hy4.1-flash',
   'inkling-2-mini',
   'inkling-2-small',
   'intellect-4',
@@ -183,10 +185,12 @@ export const LLMGATEWAY_CHAT_MODELS = [
   'kimi-k3.1-pro-cyber',
   'kimi-k3.1-pro-highspeed',
   'kimi-k3.1-pro-prime',
+  'kimi-k3.2-flash',
   'kolibri-1',
   'ling-3.0-flash',
   'ling-3.1-flash',
   'ling-3.2-flash',
+  'ling-3.3-flash',
   'mimo-v2.6-flash',
   'mimo-v2.6-pro',
   'mimo-v2.6-pro-ultraspeed',
@@ -325,6 +329,7 @@ export type LLMGatewayModelInputModalitiesByName = {
   'deepseek-v4.1-flash-1017-ultrafast': readonly ['text', 'image']
   'deepseek-v4.1-flash-1214': readonly ['text', 'image']
   'deepseek-v4.1-flash-1214-abliterated': readonly ['text', 'image']
+  'deepseek-v4.1-flash-1214-uncensored': readonly ['text']
   'deepseek-v4.1-flash-abliterated': readonly ['text', 'image']
   'deepseek-v4.1-flash-cyber': readonly ['text', 'image']
   'deepseek-v4.1-flash-latest': readonly ['text', 'image']
@@ -445,6 +450,7 @@ export type LLMGatewayModelInputModalitiesByName = {
   hy4: readonly ['text', 'image']
   'hy4-flash': readonly ['text', 'image']
   'hy4-preview': readonly ['text']
+  'hy4.1-flash': readonly ['text', 'image']
   'inkling-2-mini': readonly ['text', 'image']
   'inkling-2-small': readonly ['text', 'image']
   'intellect-4': readonly ['text']
@@ -461,10 +467,12 @@ export type LLMGatewayModelInputModalitiesByName = {
   'kimi-k3.1-pro-cyber': readonly ['text', 'image']
   'kimi-k3.1-pro-highspeed': readonly ['text', 'image']
   'kimi-k3.1-pro-prime': readonly ['text', 'image']
+  'kimi-k3.2-flash': readonly ['text', 'image']
   'kolibri-1': readonly ['text']
   'ling-3.0-flash': readonly ['text']
   'ling-3.1-flash': readonly ['text']
   'ling-3.2-flash': readonly ['text', 'image']
+  'ling-3.3-flash': readonly ['text', 'image']
   'mimo-v2.6-flash': readonly ['text', 'image', 'audio']
   'mimo-v2.6-pro': readonly ['text', 'image', 'audio']
   'mimo-v2.6-pro-ultraspeed': readonly ['text', 'image', 'audio']
@@ -597,6 +605,7 @@ export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   'deepseek-v4.1-flash-1017-ultrafast': ['text', 'image'] as const,
   'deepseek-v4.1-flash-1214': ['text', 'image'] as const,
   'deepseek-v4.1-flash-1214-abliterated': ['text', 'image'] as const,
+  'deepseek-v4.1-flash-1214-uncensored': ['text'] as const,
   'deepseek-v4.1-flash-abliterated': ['text', 'image'] as const,
   'deepseek-v4.1-flash-cyber': ['text', 'image'] as const,
   'deepseek-v4.1-flash-latest': ['text', 'image'] as const,
@@ -717,6 +726,7 @@ export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   hy4: ['text', 'image'] as const,
   'hy4-flash': ['text', 'image'] as const,
   'hy4-preview': ['text'] as const,
+  'hy4.1-flash': ['text', 'image'] as const,
   'inkling-2-mini': ['text', 'image'] as const,
   'inkling-2-small': ['text', 'image'] as const,
   'intellect-4': ['text'] as const,
@@ -733,10 +743,12 @@ export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   'kimi-k3.1-pro-cyber': ['text', 'image'] as const,
   'kimi-k3.1-pro-highspeed': ['text', 'image'] as const,
   'kimi-k3.1-pro-prime': ['text', 'image'] as const,
+  'kimi-k3.2-flash': ['text', 'image'] as const,
   'kolibri-1': ['text'] as const,
   'ling-3.0-flash': ['text'] as const,
   'ling-3.1-flash': ['text'] as const,
   'ling-3.2-flash': ['text', 'image'] as const,
+  'ling-3.3-flash': ['text', 'image'] as const,
   'mimo-v2.6-flash': ['text', 'image', 'audio'] as const,
   'mimo-v2.6-pro': ['text', 'image', 'audio'] as const,
   'mimo-v2.6-pro-ultraspeed': ['text', 'image', 'audio'] as const,
@@ -1023,6 +1035,7 @@ const LLMGATEWAY_REASONING = {
   'deepseek-v4.1-flash-1017-ultrafast': EFFORT_NONE_MINIMAL_TO_MAX,
   'deepseek-v4.1-flash-1214': EFFORT_NONE_LOW_HIGH_MAX,
   'deepseek-v4.1-flash-1214-abliterated': EFFORT_NONE_MINIMAL_TO_MAX,
+  'deepseek-v4.1-flash-1214-uncensored': EFFORT_NONE_MINIMAL_TO_MAX,
   'deepseek-v4.1-flash-cyber': EFFORT_NONE_LOW_HIGH_TO_MAX,
   'deepseek-v4.1-flash-latest': EFFORT_NONE_LOW_HIGH_MAX,
   'deepseek-v4.1-flash-uncensored': EFFORT_LOW_HIGH_TO_MAX,
@@ -1094,6 +1107,7 @@ const LLMGATEWAY_REASONING = {
   hy4: EFFORT_NONE_MINIMAL_TO_MAX,
   'hy4-flash': EFFORT_NONE_MINIMAL_TO_MAX,
   'hy4-preview': EFFORT_NONE_MINIMAL_TO_MAX,
+  'hy4.1-flash': EFFORT_NONE_MINIMAL_TO_MAX,
   'inkling-2-mini': EFFORT_NONE_MINIMAL_TO_MAX,
   'inkling-2-small': EFFORT_NONE_MINIMAL_TO_MAX,
   'intellect-4': EFFORT_LOW_HIGH_MAX,
@@ -1106,12 +1120,14 @@ const LLMGATEWAY_REASONING = {
   'kimi-k3-fast': EFFORT_NONE_LOW_TO_MAX,
   'kimi-k3.1-pro': EFFORT_NONE_MINIMAL_TO_MAX,
   'kimi-k3.1-pro-cyber': EFFORT_NONE_MINIMAL_TO_MAX,
-  'kimi-k3.1-pro-highspeed': EFFORT_NONE_MINIMAL_TO_MAX,
+  'kimi-k3.1-pro-highspeed': EFFORT_LOW_HIGH_MAX,
   'kimi-k3.1-pro-prime': EFFORT_NONE_MINIMAL_TO_MAX,
+  'kimi-k3.2-flash': EFFORT_LOW_TO_MAX,
   'kolibri-1': EFFORT_NONE_MINIMAL_TO_MAX,
   'ling-3.0-flash': EFFORT_NONE,
   'ling-3.1-flash': EFFORT_NONE_LOW_TO_HIGH,
   'ling-3.2-flash': EFFORT_NONE_LOW_TO_HIGH,
+  'ling-3.3-flash': EFFORT_NONE_LOW_TO_HIGH,
   'mimo-v2.6-flash': EFFORT_NONE_LOW_TO_HIGH,
   'mimo-v2.6-pro': EFFORT_NONE_LOW_TO_HIGH,
   'mimo-v2.6-pro-ultraspeed': EFFORT_NONE_LOW_TO_HIGH,
