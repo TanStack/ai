@@ -148,11 +148,19 @@ export function wrapCode(
       }
 
       // Console capture
+      const __formatConsoleArg = (arg) => {
+        if (typeof arg !== 'object' || arg instanceof Error) return String(arg);
+        try {
+          return JSON.stringify(arg) ?? String(arg);
+        } catch {
+          return Object.prototype.toString.call(arg);
+        }
+      };
       const console = {
-        log: (...args) => __logs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
-        error: (...args) => __logs.push('ERROR: ' + args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
-        warn: (...args) => __logs.push('WARN: ' + args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
-        info: (...args) => __logs.push('INFO: ' + args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
+        log: (...args) => __logs.push(args.map(__formatConsoleArg).join(' ')),
+        error: (...args) => __logs.push('ERROR: ' + args.map(__formatConsoleArg).join(' ')),
+        warn: (...args) => __logs.push('WARN: ' + args.map(__formatConsoleArg).join(' ')),
+        info: (...args) => __logs.push('INFO: ' + args.map(__formatConsoleArg).join(' ')),
       };
 
       // Tool wrappers

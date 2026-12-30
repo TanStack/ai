@@ -167,6 +167,29 @@ describe('wrapCode', () => {
     expect(wrapped).toContain('"value":"Hi"')
   })
 
+  it('prints errors, and values that JSON cannot hold', async () => {
+    const wrapped = wrapCode(
+      `
+      const loop = {};
+      loop.self = loop;
+      console.log('user', { id: 1 }, [2], null, undefined);
+      console.error('failed', new TypeError('boom'));
+      console.warn(loop);
+      console.info(1n);
+    `,
+      [],
+    )
+    const result = await new Function(`return ${wrapped.trim()}`)()
+
+    expect(result).toMatchObject({ status: 'done', success: true })
+    expect(result.logs).toEqual([
+      'user {"id":1} [2] null undefined',
+      'ERROR: failed TypeError: boom',
+      'WARN: [object Object]',
+      'INFO: 1',
+    ])
+  })
+
   it('includes console capture and __logs', () => {
     const wrapped = wrapCode('console.log("x")', [])
     expect(wrapped).toContain('const console =')

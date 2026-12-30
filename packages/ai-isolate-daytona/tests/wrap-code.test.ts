@@ -166,6 +166,7 @@ describe('wrapCode', () => {
       circular.self = circular;
       console.log("circular", circular);
       console.info("bigint", 1n);
+      console.error("failed", new TypeError("boom"));
       return "ok";
     `)
 
@@ -175,6 +176,7 @@ describe('wrapCode', () => {
       expect(envelope.logs).toEqual([
         'circular [object Object]',
         'INFO: bigint 1',
+        'ERROR: failed TypeError: boom',
       ])
     }
   })

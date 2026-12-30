@@ -193,6 +193,31 @@ describe.skipIf(!addonAvailable)('createNodeIsolateDriver', () => {
       expect(result.logs).toContain('world')
     })
 
+    it('prints errors, and values that JSON cannot hold', async () => {
+      const context = await createNodeIsolateDriver().createContext({
+        bindings: {},
+      })
+
+      const result = await context.execute(`
+      const loop = {};
+      loop.self = loop;
+      console.log('user', { id: 1 }, [2], null, undefined);
+      console.error('failed', new TypeError('boom'));
+      console.warn(loop);
+      console.info(1n);
+      return 'done';
+    `)
+
+      expect(result).toMatchObject({ success: true, value: 'done' })
+      expect(result.logs).toEqual([
+        'user {"id":1} [2] null undefined',
+        'ERROR: failed TypeError: boom',
+        'WARN: [object Object]',
+        'INFO: 1',
+      ])
+      await context.dispose()
+    })
+
     it('captures console.error with ERROR prefix', async () => {
       const driver = createNodeIsolateDriver()
       const context = await driver.createContext({ bindings: {} })

@@ -162,29 +162,29 @@ export function createNodeIsolateDriver(
 
       // Inject console object
       await context.eval(`
+        const __formatConsoleArg = (arg) => {
+          if (typeof arg !== 'object' || arg instanceof Error) return String(arg);
+          try {
+            return JSON.stringify(arg) ?? String(arg);
+          } catch {
+            return Object.prototype.toString.call(arg);
+          }
+        };
         const console = {
           log: (...args) => {
-            const msg = args.map(a =>
-              typeof a === 'object' ? JSON.stringify(a) : String(a)
-            ).join(' ');
+            const msg = args.map(__formatConsoleArg).join(' ');
             __captureLog.applySync(undefined, [msg]);
           },
           error: (...args) => {
-            const msg = 'ERROR: ' + args.map(a =>
-              typeof a === 'object' ? JSON.stringify(a) : String(a)
-            ).join(' ');
+            const msg = 'ERROR: ' + args.map(__formatConsoleArg).join(' ');
             __captureLog.applySync(undefined, [msg]);
           },
           warn: (...args) => {
-            const msg = 'WARN: ' + args.map(a =>
-              typeof a === 'object' ? JSON.stringify(a) : String(a)
-            ).join(' ');
+            const msg = 'WARN: ' + args.map(__formatConsoleArg).join(' ');
             __captureLog.applySync(undefined, [msg]);
           },
           info: (...args) => {
-            const msg = 'INFO: ' + args.map(a =>
-              typeof a === 'object' ? JSON.stringify(a) : String(a)
-            ).join(' ');
+            const msg = 'INFO: ' + args.map(__formatConsoleArg).join(' ');
             __captureLog.applySync(undefined, [msg]);
           },
         };
