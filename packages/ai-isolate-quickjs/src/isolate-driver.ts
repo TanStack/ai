@@ -21,6 +21,38 @@ const DEFAULT_MEMORY_LIMIT_MB = 128
 const DEFAULT_MAX_STACK_SIZE_BYTES = 512 * 1024
 
 /**
+ * Guest code that makes each console method format its arguments before it
+ * calls the host. Objects become JSON, as in the other drivers.
+ */
+const CONSOLE_FORMATTER = `(() => {
+  // The program can change the globals, so keep the original ones here.
+  const { String, Error } = globalThis;
+  const { stringify } = JSON;
+  const format = (arg) => {
+    try {
+      if (typeof arg === 'object' && !(arg instanceof Error)) {
+        const json = stringify(arg);
+        if (json !== undefined) return json;
+      }
+    } catch {}
+    try {
+      return String(arg);
+    } catch {
+      return '[unprintable]';
+    }
+  };
+  for (const [method, write] of Object.entries(console)) {
+    console[method] = (...args) => {
+      let line = '';
+      for (let i = 0; i < args.length; i++) {
+        line += (i > 0 ? ' ' : '') + format(args[i]);
+      }
+      write(line);
+    };
+  }
+})()`
+
+/**
  * Configuration for the QuickJS WASM isolate driver
  */
 export interface QuickJSIsolateDriverConfig {
@@ -236,13 +268,9 @@ export function createQuickJSIsolateDriver(
 
       // Helper to create console methods
       const createConsoleMethod = (prefix: string) => {
-        return vm.newFunction(`console.${prefix}`, (...args) => {
-          const parts = args.map((arg) => {
-            const str = vm.getString(arg)
-            return str
-          })
-          const msg = prefix ? `${prefix}: ${parts.join(' ')}` : parts.join(' ')
-          logs.push(msg)
+        return vm.newFunction(`console.${prefix}`, (message) => {
+          const text = vm.getString(message)
+          logs.push(prefix ? `${prefix}: ${text}` : text)
         })
       }
 
@@ -273,9 +301,16 @@ export function createQuickJSIsolateDriver(
         pendingCancels: new Set<() => void>(),
       }
 
-      // Inject each tool binding as an async function
-      for (const [name, binding] of Object.entries(isolateConfig.bindings)) {
-        injectBinding(vm, name, binding, logs, execState)
+      try {
+        vm.unwrapResult(vm.evalCode(CONSOLE_FORMATTER)).dispose()
+
+        // Inject each tool binding as an async function
+        for (const [name, binding] of Object.entries(isolateConfig.bindings)) {
+          injectBinding(vm, name, binding, logs, execState)
+        }
+      } catch (error) {
+        vm.dispose()
+        throw error
       }
 
       vm.runtime.setInterruptHandler(() => Date.now() > execState.deadline)
