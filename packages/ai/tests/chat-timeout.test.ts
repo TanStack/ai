@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { chat } from '../src/activities/chat/index'
 import { defineAgent } from '../src/activities/chat/agents/define-agent'
 import { RUN_CANCEL_REASON } from '../src/activities/chat/cancel'
+import { defineInterrupt } from '../src/interrupt-definition'
 import { collectChunks, createMockAdapter, ev } from './test-utils'
 import type { MCPToolSource } from '../src/activities/chat/mcp/types'
 import type {
@@ -649,6 +650,58 @@ describe('chat() timeout option', () => {
     await structAssert
     expect(onAbortStruct).toHaveBeenCalledTimes(1)
   })
+
+  it.each(['beforeModel', 'afterModel'] as const)(
+    'rejects with TimeoutError when timeout fires during a %s interrupt boundary',
+    async (phase) => {
+      vi.useFakeTimers()
+      const review = defineInterrupt({
+        id: 'review',
+        responseSchema: z.object({ approved: z.boolean() }),
+      })
+      const { adapter } = createMockAdapter({
+        iterations: [[ev.runStarted(), ev.runFinished('stop')]],
+      })
+      const onAbort = vi.fn()
+      const onFinish = vi.fn()
+      const assertion = expect(
+        collectChunks(
+          chat({
+            threadId: 'thread-boundary-timeout',
+            adapter,
+            messages: [{ role: 'user', content: 'hi' }],
+            timeout: 50,
+            interrupts: [review],
+            middleware: [
+              {
+                name: 'slow-boundary',
+                onInterruptBoundary: async (ctx) => {
+                  if (ctx.phase !== phase) return
+                  await new Promise((resolve) => setTimeout(resolve, 80))
+                  return {
+                    interrupts: [
+                      review.interrupt({
+                        key: 'review',
+                        reason: 'review',
+                        message: 'Review?',
+                      }),
+                    ],
+                  }
+                },
+                onAbort,
+                onFinish,
+              },
+            ],
+          }) as AsyncIterable<StreamChunk>,
+        ),
+      ).rejects.toMatchObject({ name: 'TimeoutError' })
+      await vi.advanceTimersByTimeAsync(80)
+      await assertion
+      expect(onAbort).toHaveBeenCalledTimes(1)
+      expect(onAbort.mock.calls[0]![1]).toMatchObject({ timedOut: true })
+      expect(onFinish).not.toHaveBeenCalled()
+    },
+  )
 
   it('propagates live-signal provider TimeoutError/AbortError and invokes onError (not onAbort)', async () => {
     vi.useFakeTimers()
@@ -1628,6 +1681,69 @@ describe('chat() timeout option', () => {
       }) as AsyncIterable<StreamChunk>,
     )
     await expect(handoffRun).rejects.toBe(finishErr2)
+  })
+
+  it('keeps the deadline and finish errors when a routed run finishes without main', async () => {
+    vi.useFakeTimers()
+    const worker = defineAgent({
+      name: 'worker',
+      description: 'Quick worker',
+      run: async () => 'worker output',
+    })
+    const subagents = { agents: [worker], router: () => ['worker'] }
+
+    // The deadline expires while the finish-only run discovers MCP tools.
+    const { adapter } = createMockAdapter({ iterations: [] })
+    const onAbort = vi.fn()
+    const onFinish = vi.fn()
+    const timedOut = expect(
+      collectChunks(
+        chat({
+          threadId: 'thread-finish-only-timeout',
+          adapter,
+          messages: [{ role: 'user', content: 'hi' }],
+          timeout: 50,
+          subagents,
+          mcp: {
+            clients: [
+              { tools: () => new Promise(() => {}), close: async () => {} },
+            ],
+          },
+          middleware: [{ name: 'observer', onAbort, onFinish }],
+        }) as AsyncIterable<StreamChunk>,
+      ),
+    ).rejects.toMatchObject({ name: 'TimeoutError' })
+    await vi.advanceTimersByTimeAsync(50)
+    await timedOut
+    expect(onFinish).not.toHaveBeenCalled()
+    expect(onAbort).toHaveBeenCalledTimes(1)
+    expect(onAbort.mock.calls[0]![1]).toMatchObject({ timedOut: true })
+
+    // The caller aborts during an `onFinish` that then throws.
+    const finishError = new Error('finish boom')
+    const controller = new AbortController()
+    await expect(
+      collectChunks(
+        chat({
+          threadId: 'thread-finish-only-error',
+          adapter,
+          messages: [{ role: 'user', content: 'hi' }],
+          abortController: controller,
+          timeout: 60_000,
+          subagents,
+          middleware: [
+            {
+              name: 'failing-finish',
+              onFinish: async () => {
+                controller.abort(new Error('late caller abort'))
+                await Promise.resolve()
+                throw finishError
+              },
+            },
+          ],
+        }) as AsyncIterable<StreamChunk>,
+      ),
+    ).rejects.toBe(finishError)
   })
 
   it('defers single close for late MCP prompt and resource operations and stops new reads after abort', async () => {

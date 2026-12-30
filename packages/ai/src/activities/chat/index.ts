@@ -1716,7 +1716,9 @@ class TextEngine<
   }
 
   private async *runTerminalHook(): AsyncGenerator<StreamChunk> {
-    if (this.terminalHookCalled || this.isCancelled()) return
+    if (this.terminalHookCalled) return
+    this.throwIfTimedOut()
+    if (this.isCancelled()) return
 
     this.terminalHookCalled = true
 
@@ -1897,6 +1899,8 @@ class TextEngine<
         )
       }
 
+      // A deadline that passed during setup ends the run before it commits.
+      this.throwIfTimedOut()
       if (this.earlyTermination) {
         yield* this.emitSuccessfulEarlyTermination()
         if (!this.terminalHookCalled) {
@@ -1919,7 +1923,6 @@ class TextEngine<
 
       // A run stopped before it started runs no pending tools and raises no
       // interrupt. The `finally` below reports it through `onAbort`.
-      this.throwIfTimedOut()
       if (this.isCancelled()) return
 
       const pendingToolCalls = this.getPendingToolCallsFromMessages()
@@ -1927,7 +1930,6 @@ class TextEngine<
       const pendingPhase =
         yield* this.checkForPendingToolCalls(pendingToolCalls)
       if (pendingPhase === 'stop' || pendingPhase === 'wait') {
-        this.throwIfTimedOut()
         yield* this.runTerminalHook()
         return
       }
@@ -2115,7 +2117,6 @@ class TextEngine<
       // Structured-output finalization stays paused until the caller submits
       // the result in a new invocation, but middleware must still observe one
       // terminal hook for the current invocation.
-      this.throwIfTimedOut()
       yield* this.runTerminalHook()
     } catch (error: unknown) {
       if (
