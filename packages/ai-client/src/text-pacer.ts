@@ -6,8 +6,6 @@ type CreateScheduler = NonNullable<ChunkStrategy['createScheduler']>
 /** A text part that is not fully on screen yet. */
 class PacedSegment {
   finished = false
-  /** The length of each text that was on screen. */
-  readonly shownLengths = new Set<number>()
   readonly scheduler: ReturnType<CreateScheduler>
 
   constructor(
@@ -18,6 +16,8 @@ class PacedSegment {
     public shown: string,
     createScheduler: CreateScheduler,
     onShow: () => void,
+    /** The length of each text that was on screen. */
+    readonly shownLengths = new Set<number>(),
   ) {
     this.scheduler = createScheduler((delta) => {
       this.shown += delta
@@ -140,6 +140,7 @@ export class TextPacer {
       () => {
         if (!this.updating) this.onShow(this.getShown())
       },
+      current?.shownLengths,
     )
     this.segments = [...this.segments.filter((s) => s !== current), segment]
     segment.scheduler.push(full.slice(shown.length))

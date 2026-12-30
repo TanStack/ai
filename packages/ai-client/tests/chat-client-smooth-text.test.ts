@@ -133,6 +133,17 @@ describe('ChatClient with SmoothStrategy', () => {
     expect(partsOf([second!])).toEqual(['one two'])
   })
 
+  it('does not finish a message when a subagent ends one with the same id', async () => {
+    const { onScreen, receive } = await startChat()
+
+    await receive(text('unfinishe'), {
+      ...textEnd,
+      metadata: { tanstack: { subagentRunId: 'child-1' } },
+    } as StreamChunk)
+    await vi.advanceTimersByTimeAsync(50)
+    expect(onScreen()).toEqual([''])
+  })
+
   it('waits for a complete word', async () => {
     const { onScreen, receive } = await startChat()
 
@@ -269,6 +280,16 @@ describe('ChatClient with SmoothStrategy', () => {
     await vi.advanceTimersByTimeAsync(10)
     client.setMessagesManually(older)
     expect(full()).toEqual(['one two three'])
+  })
+
+  it('keeps the full text when the UI sets a copy from before the end event', async () => {
+    const { client, full, receive } = await startChat()
+
+    await receive(text('one two three'))
+    const older = client.getSnapshot().messages
+    await receive(textEnd, text(' four five'))
+    client.setMessagesManually(older)
+    expect(full()).toEqual(['one two three four five'])
   })
 
   it('keeps a shorter text that the UI sets after the reply is complete', async () => {

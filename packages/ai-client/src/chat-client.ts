@@ -3243,13 +3243,16 @@ export class ChatClient<
       chunk.type === 'TEXT_MESSAGE_CHUNK'
     try {
       this.processor.processChunk(processorChunk)
-      if (chunk.type === 'TEXT_MESSAGE_END') {
-        this.textPacer?.finish(chunk.messageId)
-      } else if (
-        !attributedId &&
-        (chunk.type === 'RUN_FINISHED' || chunk.type === 'RUN_ERROR')
-      ) {
-        this.textPacer?.finish()
+      // A subagent has its own messages, and their text is not paced.
+      if (!attributedId) {
+        if (chunk.type === 'TEXT_MESSAGE_END') {
+          this.textPacer?.finish(chunk.messageId)
+        } else if (
+          chunk.type === 'RUN_FINISHED' ||
+          chunk.type === 'RUN_ERROR'
+        ) {
+          this.textPacer?.finish()
+        }
       }
     } finally {
       this.processingNonSubagentDelta = false
