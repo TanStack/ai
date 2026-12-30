@@ -73,9 +73,6 @@ chat({
     models: ['deepseek/deepseek-v4-flash'], // fallbacks, tried in order
     provider: { order: ['DeepSeek'], allowFallbacks: true },
     plugins: [{ id: 'web' }], // web search
-    // Logprobs
-    logprobs: true,
-    topLogprobs: 5,
   },
 })
 ```
