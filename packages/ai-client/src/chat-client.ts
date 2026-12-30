@@ -42,6 +42,7 @@ import { ChatPersistor } from './client-persistor'
 import { ClearedStreamTracker } from './cleared-stream-tracker'
 import { normalizeMessagesDates } from './message-date-normalizer'
 import { InterruptManager } from './interrupt-manager'
+import { TextPacer } from './text-pacer'
 import type {
   AnyActivityTypeDefinition,
   AnyClientTool,
@@ -1183,9 +1184,11 @@ export class ChatClient<
       }
     }
 
+    const chunkStrategy = options.streamProcessor?.chunkStrategy
     this.processor = new StreamProcessor({
-      ...(options.streamProcessor?.chunkStrategy
-        ? { chunkStrategy: options.streamProcessor.chunkStrategy }
+      // A strategy with schedulers paces the screen, not the processor.
+      ...(chunkStrategy && !chunkStrategy.createScheduler
+        ? { chunkStrategy }
         : {}),
       ...(initialMessages ? { initialMessages } : {}),
       events: {
@@ -1196,26 +1199,13 @@ export class ChatClient<
             this.syncSubagentHandles()
           }
           this.persistor?.notifyMessagesChanged(messages)
-          const typedMessages = messages as Array<
-            UIMessage<TTools, unknown, undefined, TActivities>
-          >
-          if (this.snapshotSubscriberCount > 0) {
-            const frozen = freezeSnapshotMessages(
-              this.frozenMessages,
-              typedMessages,
-              this.prevRawSnapshotMessages,
-              this.prevFrozenSnapshotMessages,
-            )
-            this.prevRawSnapshotMessages = typedMessages
-            this.prevFrozenSnapshotMessages = frozen
-            this.pendingRawSnapshotMessages = undefined
-            this.snapshotMessagesDirty = false
-            patchAtom(this.snapshotAtom, { messages: frozen })
-          } else {
-            this.pendingRawSnapshotMessages = typedMessages
-            this.snapshotMessagesDirty = true
-          }
-          this.callbacksRef.current.onMessagesChange(messages)
+          const isTextEvent = this.processingTextEvent
+          // The UI can change messages while it takes these. Do not pace that.
+          this.processingTextEvent = false
+          this.showMessages(
+            this.textPacer?.update(messages, isTextEvent) ?? messages,
+          )
+          this.processingTextEvent = isTextEvent
           // The bridge only snapshots on status changes, and the panel draws a
           // child card from the snapshot, so without this the card would update
           // only when the parent run ends.
@@ -1416,6 +1406,13 @@ export class ChatClient<
         },
       },
     })
+    if (chunkStrategy?.createScheduler) {
+      this.textPacer = new TextPacer(
+        chunkStrategy.createScheduler.bind(chunkStrategy),
+        this.processor.getMessages(),
+        (messages) => this.showMessages(messages),
+      )
+    }
     // `initialMessages` do not fire a change event. Give their cards handles
     // and sync hydrated tool-approval parts so `approval-requested` renders.
     this.syncSubagentHandles()
@@ -2544,6 +2541,32 @@ export class ChatClient<
     | undefined = undefined
   private readonly devtoolsMessageCache = new WeakMap<UIMessage, UIMessage>()
   private processingNonSubagentDelta = false
+  private readonly textPacer: TextPacer | undefined
+  private processingTextEvent = false
+
+  /** Give the UI the messages to render. */
+  private showMessages(messages: Array<UIMessage>): void {
+    const typedMessages = messages as Array<
+      UIMessage<TTools, unknown, undefined, TActivities>
+    >
+    if (this.snapshotSubscriberCount > 0) {
+      const frozen = freezeSnapshotMessages(
+        this.frozenMessages,
+        typedMessages,
+        this.prevRawSnapshotMessages,
+        this.prevFrozenSnapshotMessages,
+      )
+      this.prevRawSnapshotMessages = typedMessages
+      this.prevFrozenSnapshotMessages = frozen
+      this.pendingRawSnapshotMessages = undefined
+      this.snapshotMessagesDirty = false
+      patchAtom(this.snapshotAtom, { messages: frozen })
+    } else {
+      this.pendingRawSnapshotMessages = typedMessages
+      this.snapshotMessagesDirty = true
+    }
+    this.callbacksRef.current.onMessagesChange(messages)
+  }
 
   private flushSnapshotMessagesIfDirty(): void {
     if (!this.snapshotMessagesDirty) return
@@ -2651,6 +2674,7 @@ export class ChatClient<
 
   private setIsLoading(isLoading: boolean): void {
     if (this.isLoading === isLoading) return
+    if (!isLoading) this.textPacer?.finish()
     patchAtom(this.snapshotAtom, { isLoading })
     this.callbacksRef.current.onLoadingChange(isLoading)
     this.events.loadingChanged(isLoading)
@@ -2861,6 +2885,7 @@ export class ChatClient<
       this.abortSubscriptionLoop()
     }
     this.resolveProcessing()
+    this.textPacer?.cancel()
     this.setIsLoading(false)
     // Release deliver claim so an interrupting `deliverMessage` can append
     // after abort (the superseded deliver's finally also clears the claim).
@@ -2954,6 +2979,7 @@ export class ChatClient<
         lastNow = performance.now()
       }
     } finally {
+      this.textPacer?.finish()
       this.persistor?.setStreaming(false)
       await iterator.return?.().catch(() => {})
     }
@@ -3142,6 +3168,7 @@ export class ChatClient<
       hydrated &&
       !shouldPreserveTrailingAssistant(hydrated, joinedRunId, chunk)
     ) {
+      this.textPacer?.expectReplay(hydrated)
       this.processor.setMessages(
         messages.filter((message) => message !== hydrated),
       )
@@ -3210,10 +3237,22 @@ export class ChatClient<
         chunk.type === 'TEXT_MESSAGE_CHUNK' ||
         chunk.type === 'REASONING_MESSAGE_CONTENT' ||
         chunk.type === 'TOOL_CALL_ARGS')
+    this.processingTextEvent =
+      chunk.type === 'TEXT_MESSAGE_CONTENT' ||
+      chunk.type === 'TEXT_MESSAGE_CHUNK'
     try {
       this.processor.processChunk(processorChunk)
+      if (
+        !attributedId &&
+        (chunk.type === 'TEXT_MESSAGE_END' ||
+          chunk.type === 'RUN_FINISHED' ||
+          chunk.type === 'RUN_ERROR')
+      ) {
+        this.textPacer?.finish()
+      }
     } finally {
       this.processingNonSubagentDelta = false
+      this.processingTextEvent = false
       this.handingOverPendingToolCalls = false
     }
     this.updateRunLifecycle(chunk)
@@ -4996,7 +5035,10 @@ export class ChatClient<
     this.localApprovals = null
     this.pendingLocalApprovals = []
     this.hydratedClientToolCallIds.clear()
-    this.processor.setMessages(thawMessages(messages))
+    const nextMessages = thawMessages(messages)
+    this.processor.setMessages(
+      this.textPacer?.restoreFullText(nextMessages) ?? nextMessages,
+    )
     if (hadResume) {
       this.lastResume = null
       this.persistor?.persistResumeSnapshot(null)

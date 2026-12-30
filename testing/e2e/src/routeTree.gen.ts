@@ -49,6 +49,7 @@ import { Route as MotionTestRouteImport } from './routes/motion-test'
 import { Route as PersistenceDurabilityRouteImport } from './routes/persistence-durability'
 import { Route as PreloadChatLoaderRouteImport } from './routes/preload-chat-loader'
 import { Route as RealtimeRelayRouteImport } from './routes/realtime-relay'
+import { Route as SmoothTextRouteImport } from './routes/smooth-text'
 import { Route as SolidReactiveChatRouteImport } from './routes/solid-reactive-chat'
 import { Route as SubagentsTestRouteImport } from './routes/subagents-test'
 import { Route as SubagentsUiTestRouteImport } from './routes/subagents-ui-test'
@@ -278,7 +279,6 @@ import { Route as ApiSandboxLocalProcessExecRouteImport } from './routes/api.san
 import { Route as ApiSandboxToolHistoryRouteImport } from './routes/api.sandbox-tool-history'
 import { Route as ApiSandboxedChatToolRouteImport } from './routes/api.sandboxed-chat-tool'
 import { Route as ApiServerToolStoreWireRouteImport } from './routes/api.server-tool-store-wire'
-import { Route as ApiSmoothStreamRouteImport } from './routes/api.smooth-stream'
 import { Route as ApiStrayToolCallRowWireRouteImport } from './routes/api.stray-tool-call-row-wire'
 import { Route as ApiStructuredOutputLengthWireRouteImport } from './routes/api.structured-output-length-wire'
 import { Route as ApiSubagentsTestRouteImport } from './routes/api.subagents-test'
@@ -520,6 +520,11 @@ const PreloadChatLoaderRoute = PreloadChatLoaderRouteImport.update({
 const RealtimeRelayRoute = RealtimeRelayRouteImport.update({
   id: '/realtime-relay',
   path: '/realtime-relay',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SmoothTextRoute = SmoothTextRouteImport.update({
+  id: '/smooth-text',
+  path: '/smooth-text',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SolidReactiveChatRoute = SolidReactiveChatRouteImport.update({
@@ -1751,11 +1756,6 @@ const ApiServerToolStoreWireRoute = ApiServerToolStoreWireRouteImport.update({
   path: '/api/server-tool-store-wire',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiSmoothStreamRoute = ApiSmoothStreamRouteImport.update({
-  id: '/api/smooth-stream',
-  path: '/api/smooth-stream',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiStrayToolCallRowWireRoute = ApiStrayToolCallRowWireRouteImport.update({
   id: '/api/stray-tool-call-row-wire',
   path: '/api/stray-tool-call-row-wire',
@@ -1999,6 +1999,7 @@ export interface FileRoutesByFullPath {
   '/persistence-durability': typeof PersistenceDurabilityRoute
   '/preload-chat-loader': typeof PreloadChatLoaderRoute
   '/realtime-relay': typeof RealtimeRelayRoute
+  '/smooth-text': typeof SmoothTextRoute
   '/solid-reactive-chat': typeof SolidReactiveChatRoute
   '/subagents-test': typeof SubagentsTestRoute
   '/subagents-ui-test': typeof SubagentsUiTestRoute
@@ -2227,7 +2228,6 @@ export interface FileRoutesByFullPath {
   '/api/sandbox-tool-history': typeof ApiSandboxToolHistoryRoute
   '/api/sandboxed-chat-tool': typeof ApiSandboxedChatToolRoute
   '/api/server-tool-store-wire': typeof ApiServerToolStoreWireRoute
-  '/api/smooth-stream': typeof ApiSmoothStreamRoute
   '/api/stray-tool-call-row-wire': typeof ApiStrayToolCallRowWireRoute
   '/api/structured-output-length-wire': typeof ApiStructuredOutputLengthWireRoute
   '/api/subagents-test': typeof ApiSubagentsTestRoute
@@ -2309,6 +2309,7 @@ export interface FileRoutesByTo {
   '/persistence-durability': typeof PersistenceDurabilityRoute
   '/preload-chat-loader': typeof PreloadChatLoaderRoute
   '/realtime-relay': typeof RealtimeRelayRoute
+  '/smooth-text': typeof SmoothTextRoute
   '/solid-reactive-chat': typeof SolidReactiveChatRoute
   '/subagents-test': typeof SubagentsTestRoute
   '/subagents-ui-test': typeof SubagentsUiTestRoute
@@ -2537,7 +2538,6 @@ export interface FileRoutesByTo {
   '/api/sandbox-tool-history': typeof ApiSandboxToolHistoryRoute
   '/api/sandboxed-chat-tool': typeof ApiSandboxedChatToolRoute
   '/api/server-tool-store-wire': typeof ApiServerToolStoreWireRoute
-  '/api/smooth-stream': typeof ApiSmoothStreamRoute
   '/api/stray-tool-call-row-wire': typeof ApiStrayToolCallRowWireRoute
   '/api/structured-output-length-wire': typeof ApiStructuredOutputLengthWireRoute
   '/api/subagents-test': typeof ApiSubagentsTestRoute
@@ -2620,6 +2620,7 @@ export interface FileRoutesById {
   '/persistence-durability': typeof PersistenceDurabilityRoute
   '/preload-chat-loader': typeof PreloadChatLoaderRoute
   '/realtime-relay': typeof RealtimeRelayRoute
+  '/smooth-text': typeof SmoothTextRoute
   '/solid-reactive-chat': typeof SolidReactiveChatRoute
   '/subagents-test': typeof SubagentsTestRoute
   '/subagents-ui-test': typeof SubagentsUiTestRoute
@@ -2848,7 +2849,6 @@ export interface FileRoutesById {
   '/api/sandbox-tool-history': typeof ApiSandboxToolHistoryRoute
   '/api/sandboxed-chat-tool': typeof ApiSandboxedChatToolRoute
   '/api/server-tool-store-wire': typeof ApiServerToolStoreWireRoute
-  '/api/smooth-stream': typeof ApiSmoothStreamRoute
   '/api/stray-tool-call-row-wire': typeof ApiStrayToolCallRowWireRoute
   '/api/structured-output-length-wire': typeof ApiStructuredOutputLengthWireRoute
   '/api/subagents-test': typeof ApiSubagentsTestRoute
@@ -2932,6 +2932,7 @@ export interface FileRouteTypes {
     | '/persistence-durability'
     | '/preload-chat-loader'
     | '/realtime-relay'
+    | '/smooth-text'
     | '/solid-reactive-chat'
     | '/subagents-test'
     | '/subagents-ui-test'
@@ -3160,7 +3161,6 @@ export interface FileRouteTypes {
     | '/api/sandbox-tool-history'
     | '/api/sandboxed-chat-tool'
     | '/api/server-tool-store-wire'
-    | '/api/smooth-stream'
     | '/api/stray-tool-call-row-wire'
     | '/api/structured-output-length-wire'
     | '/api/subagents-test'
@@ -3242,6 +3242,7 @@ export interface FileRouteTypes {
     | '/persistence-durability'
     | '/preload-chat-loader'
     | '/realtime-relay'
+    | '/smooth-text'
     | '/solid-reactive-chat'
     | '/subagents-test'
     | '/subagents-ui-test'
@@ -3470,7 +3471,6 @@ export interface FileRouteTypes {
     | '/api/sandbox-tool-history'
     | '/api/sandboxed-chat-tool'
     | '/api/server-tool-store-wire'
-    | '/api/smooth-stream'
     | '/api/stray-tool-call-row-wire'
     | '/api/structured-output-length-wire'
     | '/api/subagents-test'
@@ -3552,6 +3552,7 @@ export interface FileRouteTypes {
     | '/persistence-durability'
     | '/preload-chat-loader'
     | '/realtime-relay'
+    | '/smooth-text'
     | '/solid-reactive-chat'
     | '/subagents-test'
     | '/subagents-ui-test'
@@ -3780,7 +3781,6 @@ export interface FileRouteTypes {
     | '/api/sandbox-tool-history'
     | '/api/sandboxed-chat-tool'
     | '/api/server-tool-store-wire'
-    | '/api/smooth-stream'
     | '/api/stray-tool-call-row-wire'
     | '/api/structured-output-length-wire'
     | '/api/subagents-test'
@@ -3863,6 +3863,7 @@ export interface RootRouteChildren {
   PersistenceDurabilityRoute: typeof PersistenceDurabilityRoute
   PreloadChatLoaderRoute: typeof PreloadChatLoaderRoute
   RealtimeRelayRoute: typeof RealtimeRelayRoute
+  SmoothTextRoute: typeof SmoothTextRoute
   SolidReactiveChatRoute: typeof SolidReactiveChatRoute
   SubagentsTestRoute: typeof SubagentsTestRoute
   SubagentsUiTestRoute: typeof SubagentsUiTestRoute
@@ -4091,7 +4092,6 @@ export interface RootRouteChildren {
   ApiSandboxToolHistoryRoute: typeof ApiSandboxToolHistoryRoute
   ApiSandboxedChatToolRoute: typeof ApiSandboxedChatToolRoute
   ApiServerToolStoreWireRoute: typeof ApiServerToolStoreWireRoute
-  ApiSmoothStreamRoute: typeof ApiSmoothStreamRoute
   ApiStrayToolCallRowWireRoute: typeof ApiStrayToolCallRowWireRoute
   ApiStructuredOutputLengthWireRoute: typeof ApiStructuredOutputLengthWireRoute
   ApiSubagentsTestRoute: typeof ApiSubagentsTestRoute
@@ -4408,6 +4408,13 @@ declare module '@tanstack/react-router' {
       path: '/realtime-relay'
       fullPath: '/realtime-relay'
       preLoaderRoute: typeof RealtimeRelayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/smooth-text': {
+      id: '/smooth-text'
+      path: '/smooth-text'
+      fullPath: '/smooth-text'
+      preLoaderRoute: typeof SmoothTextRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/solid-reactive-chat': {
@@ -6013,13 +6020,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiServerToolStoreWireRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/smooth-stream': {
-      id: '/api/smooth-stream'
-      path: '/api/smooth-stream'
-      fullPath: '/api/smooth-stream'
-      preLoaderRoute: typeof ApiSmoothStreamRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/stray-tool-call-row-wire': {
       id: '/api/stray-tool-call-row-wire'
       path: '/api/stray-tool-call-row-wire'
@@ -6388,6 +6388,7 @@ const rootRouteChildren: RootRouteChildren = {
   PersistenceDurabilityRoute: PersistenceDurabilityRoute,
   PreloadChatLoaderRoute: PreloadChatLoaderRoute,
   RealtimeRelayRoute: RealtimeRelayRoute,
+  SmoothTextRoute: SmoothTextRoute,
   SolidReactiveChatRoute: SolidReactiveChatRoute,
   SubagentsTestRoute: SubagentsTestRoute,
   SubagentsUiTestRoute: SubagentsUiTestRoute,
@@ -6634,7 +6635,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSandboxToolHistoryRoute: ApiSandboxToolHistoryRoute,
   ApiSandboxedChatToolRoute: ApiSandboxedChatToolRoute,
   ApiServerToolStoreWireRoute: ApiServerToolStoreWireRoute,
-  ApiSmoothStreamRoute: ApiSmoothStreamRoute,
   ApiStrayToolCallRowWireRoute: ApiStrayToolCallRowWireRoute,
   ApiStructuredOutputLengthWireRoute: ApiStructuredOutputLengthWireRoute,
   ApiSubagentsTestRoute: ApiSubagentsTestRoute,

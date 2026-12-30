@@ -144,13 +144,43 @@ After `stop()`:
 
 ## Smooth the text
 
-Some models send text in large or uneven pieces. Wrap the stream with `smoothStream` to send it word by word:
+Some models send text in large or uneven pieces. To show it word by word, pass a `SmoothStrategy` to `useChat`:
+
+```tsx
+import { SmoothStrategy, fetchServerSentEvents, useChat } from "@tanstack/ai-react";
+
+const streamProcessor = {
+  chunkStrategy: new SmoothStrategy({ delayMs: 20 }),
+};
+
+export function Chat({ threadId }: { threadId: string }) {
+  const { messages, sendMessage } = useChat({
+    threadId,
+    connection: fetchServerSentEvents("/api/chat"),
+    streamProcessor,
+  });
+
+  return (
+    <div>
+      {messages.map((message) => (
+        <p key={message.id}>
+          {message.parts.map((part) =>
+            part.type === "text" ? part.content : null,
+          )}
+        </p>
+      ))}
+      <button onClick={() => sendMessage("Hello")}>Send</button>
+    </div>
+  );
+}
+```
+
+The server code does not change. This is the endpoint that the example uses:
 
 ```typescript
 import {
   chat,
   chatParamsFromRequest,
-  smoothStream,
   toServerSentEventsResponse,
 } from "@tanstack/ai";
 import { openaiText } from "@tanstack/ai-openai";
@@ -158,43 +188,70 @@ import { openaiText } from "@tanstack/ai-openai";
 export async function POST(request: Request) {
   const { messages, threadId, runId } = await chatParamsFromRequest(request);
 
-  const stream = chat({
-    adapter: openaiText("gpt-6.1-sol"),
-    messages,
-    threadId,
-    runId,
-  });
-
-  return toServerSentEventsResponse(smoothStream(stream, { delayMs: 20 }));
+  return toServerSentEventsResponse(
+    chat({ adapter: openaiText("gpt-6.1-sol"), messages, threadId, runId }),
+  );
 }
 ```
 
-The client code does not change. The text now appears at an even pace.
-
-- `delayMs`: the pause after each piece, in milliseconds. The default is `10`.
+- `delayMs`: the time between two pieces, in milliseconds. The default is `10`.
 - `chunking`: `"word"` (the default), `"line"`, or an `Intl.Segmenter`.
 
-Japanese, Chinese and Thai do not put spaces between words. With `"word"`, such text arrives only at a line break or at the end. Pass an `Intl.Segmenter` for these languages:
+Japanese, Chinese and Thai do not put spaces between words. With `"word"`, such text shows only at a line break or at the end. Pass an `Intl.Segmenter` for these languages:
 
 ```typescript
-import { smoothStream, type StreamChunk } from "@tanstack/ai";
+import { SmoothStrategy } from "@tanstack/ai-client";
 
-export function smoothJapanese(stream: AsyncIterable<StreamChunk>) {
-  return smoothStream(stream, {
-    chunking: new Intl.Segmenter("ja", { granularity: "word" }),
-  });
-}
+export const japanese = new SmoothStrategy({
+  chunking: new Intl.Segmenter("ja", { granularity: "word" }),
+});
 ```
 
-Before a tool call or another event, `smoothStream` sends the text that it holds. Reasoning and tool arguments keep their own pace.
+Only the text on screen waits:
 
-Know these limits:
+- **`messages` holds the text on screen.** It can be shorter than the reply for a moment after `status` is `"ready"`. To save a reply, use the message that `onFinish` gets.
+- **Everything else has the full text.** This is true for persistence, the next request, and `getMessages()` of a `ChatClient`.
+- **Tool calls run at once.** They can show before the text in front of them is complete.
+- **After `stop()`, the text that has arrived shows at once.**
 
-- **The run waits for the text.** With the default pause, at most 100 words per second arrive. If the model is faster, use a smaller `delayMs`.
-- **An `Intl.Segmenter` also cuts spaces and punctuation.** Each one is a piece with its own pause.
-- **A response with `durability` groups the chunks.** Set `durability.batchWaitMs` to `0` to keep the even pace. See [Batch the log writes](../resumable-streams/advanced#batch-the-log-writes).
-- **Do not wrap a stream with `outputSchema`.** Its text is JSON.
-- **Do not wrap a sandbox run that another process can take over.** A [takeover](../sandbox/takeover) compares the log with the original text pieces and then fails.
+Reasoning, structured output, and the text of subagents show as they arrive.
+
+To write your own pace, add `createScheduler` to a `ChunkStrategy`. This one shows one letter per frame:
+
+```typescript
+import type { ChunkStrategy } from "@tanstack/ai-client";
+
+export const typewriter: ChunkStrategy = {
+  shouldEmit: () => true,
+  createScheduler(emitDelta) {
+    let waiting = "";
+    let frame = 0;
+
+    const showNext = () => {
+      frame = 0;
+      const [letter] = waiting;
+      if (!letter) return;
+      waiting = waiting.slice(letter.length);
+      frame = requestAnimationFrame(showNext);
+      emitDelta(letter);
+    };
+
+    return {
+      push(delta) {
+        waiting += delta;
+        if (!frame) showNext();
+      },
+      finish() {},
+      cancel() {
+        cancelAnimationFrame(frame);
+        waiting = "";
+      },
+    };
+  },
+};
+```
+
+The client creates one scheduler for each block of text in a message. It calls `finish()` when the block is complete, and `cancel()` when the text must not change any more.
 
 ## Where to go next
 

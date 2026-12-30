@@ -282,10 +282,6 @@ export {
 // alias), so the driver block reaches consumers as its own named type.
 export type { ChatResult, RunDriverOptions } from './stream-to-response'
 
-// Even out the pace of streamed text
-export { smoothStream } from './smooth-stream'
-export type { SmoothStreamOptions, TextSegmenter } from './smooth-stream'
-
 // Delivery durability (transport layer)
 export { memoryStream, replayRunStream } from './stream-durability'
 export type {
@@ -676,6 +672,7 @@ export {
   PunctuationStrategy,
   BatchStrategy,
   WordBoundaryStrategy,
+  SmoothStrategy,
   CompositeStrategy,
   PartialJSONParser,
   defaultJSONParser,
@@ -683,6 +680,8 @@ export {
 } from './activities/chat/stream/index'
 export type {
   ChunkStrategy,
+  SmoothStrategyOptions,
+  TextSegmenter,
   ChunkRecording,
   InternalToolCallState,
   ProcessorResult,

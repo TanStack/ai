@@ -253,6 +253,7 @@ export {
   parsePartialJSON,
   PartialJSONParser,
   PunctuationStrategy,
+  SmoothStrategy,
   StreamProcessor,
   WordBoundaryStrategy,
 } from './activities/chat/stream/index'
@@ -263,8 +264,10 @@ export type {
   JSONParser,
   ProcessorResult,
   ProcessorState,
+  SmoothStrategyOptions,
   StreamProcessorEvents,
   StreamProcessorOptions,
+  TextSegmenter,
   ToolCallState,
   ToolResultState,
 } from './activities/chat/stream/index'
