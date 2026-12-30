@@ -26,26 +26,29 @@ keywords:
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @automatio-ai/tanstack-ai @tanstack/ai
-vue: @automatio-ai/tanstack-ai @tanstack/ai
-solid: @automatio-ai/tanstack-ai @tanstack/ai
-svelte: @automatio-ai/tanstack-ai @tanstack/ai
-preact: @automatio-ai/tanstack-ai @tanstack/ai
-angular: @automatio-ai/tanstack-ai @tanstack/ai
-vanilla: @automatio-ai/tanstack-ai @tanstack/ai
-octane: @automatio-ai/tanstack-ai @tanstack/ai
+react: @automatio-ai/tanstack-ai @tanstack/ai @tanstack/ai-openai
+vue: @automatio-ai/tanstack-ai @tanstack/ai @tanstack/ai-openai
+solid: @automatio-ai/tanstack-ai @tanstack/ai @tanstack/ai-openai
+svelte: @automatio-ai/tanstack-ai @tanstack/ai @tanstack/ai-openai
+preact: @automatio-ai/tanstack-ai @tanstack/ai @tanstack/ai-openai
+angular: @automatio-ai/tanstack-ai @tanstack/ai @tanstack/ai-openai
+vanilla: @automatio-ai/tanstack-ai @tanstack/ai @tanstack/ai-openai
+octane: @automatio-ai/tanstack-ai @tanstack/ai @tanstack/ai-openai
 
 <!-- ::end:tabs -->
 
-## 2. Set the API key
+The example below uses OpenAI as the model provider. For another provider, install its adapter instead of `@tanstack/ai-openai`.
 
-Create an API key in [Automatio](https://automatio.ai/integrations?tab=api-keys) and put it in the environment of your server:
+## 2. Set the API keys
+
+Create an API key in [Automatio](https://automatio.ai/integrations?tab=api-keys) and put it in the environment of your server, next to the key of your model provider:
 
 ```bash
 AUTOMATIO_API_KEY=your-key
+OPENAI_API_KEY=your-openai-key
 ```
 
-Every call spends credits of the key's owner. For `automatioRunTask()`, switch on agent runs for the key.
+Every call to Automatio spends credits of the owner of the Automatio key. For `automatioRunTask()`, switch on agent runs for that key.
 
 ## 3. Add the tools to a chat
 
@@ -62,7 +65,7 @@ export async function POST(request: Request) {
   const { messages, threadId, runId } = await chatParamsFromRequest(request)
 
   const stream = chat({
-    adapter: openaiText('gpt-6.1-sol'),
+    adapter: openaiText('gpt-6.3-astra'),
     messages,
     threadId,
     runId,
