@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, rm, stat } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -183,5 +183,250 @@ describe('createFileSnippetStorage', () => {
       expect(saved.name).toBe('fetch_github-stats2')
       expect(await storage.get('fetch_github-stats2')).not.toBeNull()
     })
+  })
+
+  describe('handles concurrent writes safely', () => {
+    it('preserves all index entries across concurrent save() calls', async () => {
+      const names = Array.from({ length: 8 }, (_, i) => `snippet_${i}`)
+      await Promise.all(
+        names.map((name) =>
+          storage.save(makeSnippetInput({ id: `id-${name}`, name })),
+        ),
+      )
+
+      const index = await storage.loadIndex()
+      expect(index.map((entry) => entry.name).sort()).toEqual(names.sort())
+
+      const all = await storage.loadAll()
+      expect(all.map((s) => s.name).sort()).toEqual(names.sort())
+    })
+
+    it('preserves all execution counts across concurrent updateStats() calls', async () => {
+      await storage.save(makeSnippetInput({ name: 'alpha' }))
+
+      const outcomes = [true, true, false, true, false, true]
+      await Promise.all(outcomes.map((ok) => storage.updateStats('alpha', ok)))
+
+      const updated = await storage.get('alpha')
+      expect(updated).not.toBeNull()
+      expect(updated!.stats.executions).toBe(6)
+      expect(updated!.stats.successRate).toBeCloseTo(4 / 6)
+    })
+
+    it('serializes concurrent save(), delete(), and updateStats() calls', async () => {
+      await storage.save(
+        makeSnippetInput({ id: 'id-existing', name: 'existing' }),
+      )
+      await storage.save(makeSnippetInput({ id: 'id-doomed', name: 'doomed' }))
+
+      await Promise.all([
+        storage.delete('doomed'),
+        storage.updateStats('doomed', true),
+        storage.save(makeSnippetInput({ id: 'id-added-1', name: 'added_1' })),
+        storage.save(makeSnippetInput({ id: 'id-added-2', name: 'added_2' })),
+        storage.updateStats('existing', true),
+      ])
+
+      expect(await storage.get('doomed')).toBeNull()
+      const index = await storage.loadIndex()
+      expect(index.map((entry) => entry.name).sort()).toEqual([
+        'added_1',
+        'added_2',
+        'existing',
+      ])
+      const existing = await storage.get('existing')
+      expect(existing!.stats.executions).toBe(1)
+    })
+
+    it('recovers the write queue after a rejected write', async () => {
+      const results = await Promise.allSettled([
+        storage.save(makeSnippetInput({ name: '../escape' })),
+        storage.save(makeSnippetInput({ id: 'id-a', name: 'after_invalid' })),
+        storage.delete('../escape'),
+        storage.save(
+          makeSnippetInput({ id: 'id-b', name: 'after_invalid_delete' }),
+        ),
+      ])
+
+      expect(results[0]!.status).toBe('rejected')
+      if (results[0]!.status === 'rejected') {
+        expect(results[0]!.reason).toMatchObject({
+          message: expect.stringMatching(/Invalid snippet name/),
+        })
+      }
+      expect(results[1]!.status).toBe('fulfilled')
+      expect(results[2]!.status).toBe('rejected')
+      if (results[2]!.status === 'rejected') {
+        expect(results[2]!.reason).toMatchObject({
+          message: expect.stringMatching(/Invalid snippet name/),
+        })
+      }
+      expect(results[3]!.status).toBe('fulfilled')
+
+      const index = await storage.loadIndex()
+      expect(index.map((entry) => entry.name).sort()).toEqual([
+        'after_invalid',
+        'after_invalid_delete',
+      ])
+    })
+
+    it('recovers the write queue after an error inside updateStats()', async () => {
+      let calls = 0
+      const flakyStorage = createFileSnippetStorage({
+        directory: dir,
+        trustStrategy: {
+          getInitialTrustLevel: () => 'untrusted',
+          calculateTrustLevel: () => {
+            calls += 1
+            if (calls === 1) {
+              throw new Error('strategy failure')
+            }
+            return 'trusted'
+          },
+        },
+      })
+
+      await flakyStorage.save(makeSnippetInput({ name: 'flaky_target' }))
+
+      const results = await Promise.allSettled([
+        flakyStorage.updateStats('flaky_target', true),
+        flakyStorage.updateStats('flaky_target', true),
+      ])
+
+      expect(results[0]!.status).toBe('rejected')
+      expect(results[1]!.status).toBe('fulfilled')
+
+      const after = await flakyStorage.get('flaky_target')
+      expect(after!.stats.executions).toBe(1)
+      expect(after!.trustLevel).toBe('trusted')
+    })
+
+    it('does not expose truncated JSON to concurrent readers during writes', async () => {
+      await storage.save(makeSnippetInput({ id: 'id-shared', name: 'shared' }))
+      for (let i = 0; i < 4; i++) {
+        await storage.save(
+          makeSnippetInput({
+            id: `id-seed-${i}`,
+            name: `seed_${i}`,
+            description: 'x'.repeat(200),
+          }),
+        )
+      }
+
+      let writing = true
+      const writes = Promise.all(
+        Array.from({ length: 12 }, (_, i) =>
+          i % 2 === 0
+            ? storage.save(
+                makeSnippetInput({
+                  id: `id-w-${i}`,
+                  name: `writer_${i}`,
+                  description: 'y'.repeat(200),
+                }),
+              )
+            : storage.updateStats('shared', true),
+        ),
+      ).finally(() => {
+        writing = false
+      })
+
+      const reads = (async () => {
+        while (writing) {
+          const [index, shared] = await Promise.all([
+            storage.loadIndex(),
+            storage.get('shared'),
+          ])
+          expect(Array.isArray(index)).toBe(true)
+          expect(shared).not.toBeNull()
+          expect(shared!.code).toBe('return input;')
+        }
+      })()
+
+      await Promise.all([writes, reads])
+
+      const finalShared = await storage.get('shared')
+      expect(finalShared!.stats.executions).toBe(6)
+    })
+
+    it('never returns mismatched metadata and code to concurrent readers', async () => {
+      await storage.save(
+        makeSnippetInput({ id: 'v1', name: 'versioned', code: 'v1' }),
+      )
+
+      let writing = true
+      const writes = Promise.all(
+        Array.from({ length: 6 }, (_, i) => {
+          const tag = `v${i + 2}`
+          return storage.save(
+            makeSnippetInput({
+              id: tag,
+              name: 'versioned',
+              code: tag.repeat(20_000),
+            }),
+          )
+        }),
+      ).finally(() => {
+        writing = false
+      })
+
+      const reads = (async () => {
+        while (writing) {
+          const snap = await storage.get('versioned')
+          expect(snap).not.toBeNull()
+          expect(snap!.code.startsWith(snap!.id)).toBe(true)
+        }
+      })()
+
+      await Promise.all([writes, reads])
+    })
+
+    it('does not let a failed write overwrite a subsequent retry', async () => {
+      await mkdir(join(dir, 'blocked_retry', 'code.ts'), { recursive: true })
+      await expect(
+        storage.save(
+          makeSnippetInput({
+            id: 'old',
+            name: 'blocked_retry',
+            code: 'old',
+          }),
+        ),
+      ).rejects.toThrow()
+
+      await rm(join(dir, 'blocked_retry', 'code.ts'), { recursive: true })
+      const saved = await storage.save(
+        makeSnippetInput({ id: 'new', name: 'blocked_retry', code: 'new' }),
+      )
+      expect(saved.id).toBe('new')
+
+      const loaded = await storage.get('blocked_retry')
+      expect(loaded?.id).toBe('new')
+      expect(loaded?.code).toBe('new')
+      const index = await storage.loadIndex()
+      expect(index.find((e) => e.name === 'blocked_retry')?.id).toBe('new')
+    })
+
+    it.skipIf(process.platform === 'win32')(
+      'preserves existing file permissions on update',
+      async () => {
+        await storage.save(
+          makeSnippetInput({ id: 'p1', name: 'perm_test', code: 'v1' }),
+        )
+        const files = [
+          join(dir, '_index.json'),
+          join(dir, 'perm_test', 'meta.json'),
+          join(dir, 'perm_test', 'code.ts'),
+        ]
+        for (const f of files) {
+          await chmod(f, 0o600)
+        }
+
+        await storage.save(
+          makeSnippetInput({ id: 'p2', name: 'perm_test', code: 'v2' }),
+        )
+        for (const f of files) {
+          expect((await stat(f)).mode & 0o777).toBe(0o600)
+        }
+      },
+    )
   })
 })

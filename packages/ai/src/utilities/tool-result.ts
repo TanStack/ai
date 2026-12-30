@@ -1,5 +1,5 @@
 import { tanstackMetadata } from './merge-metadata'
-import type { ContentPart, ToolResultOutcome } from '../types'
+import type { ContentPart, ModelMessage, ToolResultOutcome } from '../types'
 
 const CONTENT_PART_TYPES = new Set([
   'text',
@@ -87,6 +87,55 @@ export function textToolResultMark(
   output: unknown,
 ): { toolResultKind: 'text' } | undefined {
   return typeof output === 'string' ? { toolResultKind: 'text' } : undefined
+}
+
+const APPROVAL_MESSAGES = {
+  approved: 'User approved this action',
+  denied: 'User denied this action',
+}
+
+/**
+ * The tool message content the approval flow writes for a tool-call part the
+ * user answered but that has no output yet.
+ */
+export function approvalReplyContent(approved: boolean): string {
+  return JSON.stringify({
+    approved,
+    ...(approved && { pendingExecution: true }),
+    message: approved ? APPROVAL_MESSAGES.approved : APPROVAL_MESSAGES.denied,
+  })
+}
+
+/** The metadata mark on an approved reply. See `toolResultKind`. */
+export const APPROVAL_REPLY_MARK = { toolResultKind: 'approval' } as const
+
+/**
+ * Whether a tool message is the approval flow's reply for an approved tool
+ * that has not run yet, not a tool output. A reply carries
+ * `toolResultKind: 'approval'`. A row stored before that mark counts only
+ * when its content is exactly the reply the flow writes; any other tool
+ * value, `pendingExecution` or not, is an output.
+ */
+export function isApprovalReply(
+  message: Pick<ModelMessage, 'content' | 'metadata'>,
+): boolean {
+  const kind = tanstackMetadata(message)?.toolResultKind
+  if (kind !== undefined) return kind === 'approval'
+  return message.content === approvalReplyContent(true)
+}
+
+/**
+ * Whether a tool message is the approval flow's reply for a denied tool that
+ * has not run yet: a denied outcome with no error text. The denied result a
+ * run writes always has its error text, so the run still has to write it.
+ */
+export function isDenialReply(
+  message: Pick<ModelMessage, 'error' | 'metadata'>,
+): boolean {
+  return (
+    message.error === undefined &&
+    tanstackMetadata(message)?.toolResultOutcome === 'denied'
+  )
 }
 
 /**

@@ -1,4 +1,5 @@
 import { BaseTranscriptionAdapter } from '@tanstack/ai/adapters'
+import { base64ToArrayBuffer } from '@tanstack/ai-utils'
 import { dataUrlToBlob, generateId } from '../utils/client'
 import { createElevenLabsClient } from '../client/index'
 import type { ElevenLabsClient } from '../client/index'
@@ -104,52 +105,54 @@ export class ElevenLabsTranscriptionAdapter<
 
       const response = await this.client.speechToText.convert(
         {
-          modelId: this.model,
+          model_id: this.model,
           ...(audioInput.kind === 'file'
             ? { file: audioInput.value }
-            : { cloudStorageUrl: audioInput.value }),
-          ...(options.language ? { languageCode: options.language } : {}),
+            : { cloud_storage_url: audioInput.value }),
+          ...(options.language ? { language_code: options.language } : {}),
           ...(modelOpts.tagAudioEvents != null
-            ? { tagAudioEvents: modelOpts.tagAudioEvents }
+            ? { tag_audio_events: modelOpts.tagAudioEvents }
             : {}),
           ...(modelOpts.numSpeakers != null
-            ? { numSpeakers: modelOpts.numSpeakers }
+            ? { num_speakers: modelOpts.numSpeakers }
             : {}),
           ...(modelOpts.timestampsGranularity
-            ? { timestampsGranularity: modelOpts.timestampsGranularity }
+            ? { timestamps_granularity: modelOpts.timestampsGranularity }
             : {}),
           ...(modelOpts.diarize != null ? { diarize: modelOpts.diarize } : {}),
           ...(modelOpts.diarizationThreshold != null
-            ? { diarizationThreshold: modelOpts.diarizationThreshold }
+            ? { diarization_threshold: modelOpts.diarizationThreshold }
             : {}),
           ...(modelOpts.detectSpeakerRoles != null
-            ? { detectSpeakerRoles: modelOpts.detectSpeakerRoles }
+            ? { detect_speaker_roles: modelOpts.detectSpeakerRoles }
             : {}),
           ...(modelOpts.keyterms ? { keyterms: modelOpts.keyterms } : {}),
           ...(modelOpts.entityDetection
-            ? { entityDetection: modelOpts.entityDetection }
+            ? { entity_detection: modelOpts.entityDetection }
             : {}),
           ...(modelOpts.entityRedaction
-            ? { entityRedaction: modelOpts.entityRedaction }
+            ? { entity_redaction: modelOpts.entityRedaction }
             : {}),
           ...(modelOpts.entityRedactionMode
-            ? { entityRedactionMode: modelOpts.entityRedactionMode }
+            ? { entity_redaction_mode: modelOpts.entityRedactionMode }
             : {}),
           ...(modelOpts.noVerbatim != null
-            ? { noVerbatim: modelOpts.noVerbatim }
+            ? { no_verbatim: modelOpts.noVerbatim }
             : {}),
           ...(modelOpts.temperature != null
             ? { temperature: modelOpts.temperature }
             : {}),
           ...(modelOpts.seed != null ? { seed: modelOpts.seed } : {}),
-          ...(modelOpts.enableLogging != null
-            ? { enableLogging: modelOpts.enableLogging }
-            : {}),
           ...(modelOpts.useMultiChannel != null
-            ? { useMultiChannel: modelOpts.useMultiChannel }
+            ? { use_multi_channel: modelOpts.useMultiChannel }
             : {}),
-          ...(modelOpts.fileFormat ? { fileFormat: modelOpts.fileFormat } : {}),
-        } as Parameters<ElevenLabsClient['speechToText']['convert']>[0],
+          ...(modelOpts.fileFormat
+            ? { file_format: modelOpts.fileFormat }
+            : {}),
+        },
+        modelOpts.enableLogging != null
+          ? { enable_logging: modelOpts.enableLogging }
+          : {},
         options.abortSignal ? { abortSignal: options.abortSignal } : {},
       )
 
@@ -247,7 +250,8 @@ function normalizeAudioInput(
   if (typeof audio === 'string') {
     const blob = dataUrlToBlob(audio)
     if (blob) return { kind: 'file', value: blob }
-    return { kind: 'url', value: audio }
+    if (/^https?:\/\//i.test(audio)) return { kind: 'url', value: audio }
+    return { kind: 'file', value: new Blob([base64ToArrayBuffer(audio)]) }
   }
   // Blob or File both fit the SDK's `Uploadable` contract.
   return { kind: 'file', value: audio }

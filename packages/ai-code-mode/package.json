@@ -66,7 +66,7 @@
   ],
   "dependencies": {
     "@tanstack/ai-isolate": "workspace:^",
-    "sucrase": "^3.35.0"
+    "sucrase": "^3.35.1"
   },
   "peerDependencies": {
     "@tanstack/ai": "workspace:^",
@@ -82,7 +82,7 @@
     "@tanstack/ai": "workspace:*",
     "@tanstack/ai-harness": "workspace:*",
     "@tanstack/ai-persistence": "workspace:*",
-    "@vitest/coverage-v8": "4.1.12",
-    "zod": "^4.2.0"
+    "@vitest/coverage-v8": "5.1.2",
+    "zod": "^4.6.7"
   }
 }

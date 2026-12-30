@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { mergeHeaders, toHeaderRecord } from '../src/http/headers'
+import {
+  mergeHeaders,
+  mergeSdkHeaders,
+  toHeaderRecord,
+} from '../src/http/headers'
+
+describe('mergeSdkHeaders', () => {
+  it('retains deletions and replaces headers across sources regardless of case', () => {
+    expect(
+      mergeSdkHeaders({ Accept: 'default', Trace: 'first' }, [
+        ['accept', null],
+        ['Trace', 'a'],
+        ['trace', 'b'],
+        ['Other', undefined],
+      ]),
+    ).toEqual({ accept: null, trace: ['a', 'b'] })
+  })
+})
 
 describe('toHeaderRecord', () => {
   it('returns an empty record for absent headers', () => {

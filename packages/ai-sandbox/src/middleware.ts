@@ -20,6 +20,7 @@
  */
 import {
   CUSTOM_EVENT,
+  EventType,
   defineChatMiddleware,
   isTerminalRunStatus,
   provideDetachableRun,
@@ -158,6 +159,14 @@ interface SandboxRunState {
    * on the capability bus.
    */
   durability?: SandboxRunDurability
+  /**
+   * Step events already present in the stored log when attaching. A takeover
+   * can land right after the first host saved STEP_STARTED or STEP_FINISHED and
+   * before the next adapter chunk, so chat() emits that step event unmarked.
+   * Each stored step name is consumed at most once here to avoid duplicates on
+   * both the live stream and the event log.
+   */
+  storedSteps?: { started: Set<string>; finished: Set<string> }
   /**
    * Records the harness's own tool calls into the transcript, so a finished run
    * restores its tool cards from the message store instead of only from the (live,
@@ -817,6 +826,22 @@ export function withSandbox<TOffset extends string = string>(
       // `createOrResume` is idempotent and never resurrects a finished run, so
       // persistence's own later call stays correct and simply finds this record.
       if (durability !== undefined) {
+        if (durability.attach === true) {
+          const entries = await durability.adapter.snapshot()
+          const started = new Set<string>()
+          const finished = new Set<string>()
+          for (const entry of entries) {
+            if (entry.chunk.type === EventType.STEP_STARTED) {
+              started.add(entry.chunk.stepName)
+            } else if (entry.chunk.type === EventType.STEP_FINISHED) {
+              finished.add(entry.chunk.stepName)
+            }
+          }
+          if (started.size > 0 || finished.size > 0) {
+            state.storedSteps = { started, finished }
+          }
+        }
+
         let durableRecordReady = false
         try {
           await durability.runs.createOrResume({
@@ -1246,6 +1271,19 @@ export function withSandbox<TOffset extends string = string>(
         state.interrupted = true
         await drainWatcher(state, 'pause')
         await stopSnapshotLease(state, { closePortable: true })
+      }
+      if (
+        state?.storedSteps &&
+        (chunk.type === EventType.STEP_STARTED ||
+          chunk.type === EventType.STEP_FINISHED)
+      ) {
+        const set =
+          chunk.type === EventType.STEP_STARTED
+            ? state.storedSteps.started
+            : state.storedSteps.finished
+        if (set.delete(chunk.stepName)) {
+          return null
+        }
       }
       return isStoredReplayChunk(chunk) ? null : undefined
     },

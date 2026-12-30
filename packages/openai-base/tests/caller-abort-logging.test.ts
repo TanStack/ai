@@ -151,3 +151,60 @@ describe.each(adapters)('$name: a caller abort mid-stream', ({ make }) => {
     expect(vi.mocked(logger.error).mock.calls).toEqual([])
   })
 })
+
+it.each(['chatStream', 'structuredOutputStream'] as const)(
+  'a caller abort during a streamed refusal ends %s as an abort',
+  async (method) => {
+    const ids = { item_id: 'msg_1', output_index: 0, content_index: 0 }
+    const fetch = openStream([
+      {
+        type: 'response.created',
+        response: { id: 'resp-1', model, status: 'in_progress' },
+      },
+      {
+        type: 'response.content_part.added',
+        ...ids,
+        part: { type: 'refusal', refusal: '' },
+      },
+      { type: 'response.refusal.delta', ...ids, delta: 'I cannot ' },
+    ])
+    const adapter = new Responses(
+      model,
+      'openai',
+      createOpenAIClient({ apiKey: 'test-key', maxRetries: 0, fetch }),
+      { fetch },
+    )
+    const controller = new AbortController()
+    // The adapter logs each provider event it reads. Abort after the delta.
+    const provider = vi.fn((message: string) => {
+      if (message.includes('response.refusal.delta')) {
+        setTimeout(() => controller.abort(), 10)
+      }
+    })
+    const options = {
+      threadId: 'thread-1',
+      model,
+      messages: [{ role: 'user' as const, content: 'Hello' }],
+      request: { signal: controller.signal },
+      logger: Object.assign(resolveDebugOption(false), { provider }),
+    }
+    const stream =
+      method === 'chatStream'
+        ? adapter.chatStream(options)
+        : adapter.structuredOutputStream({
+            chatOptions: options,
+            outputSchema: { type: 'object', properties: {} },
+          })
+
+    const errors: Array<AdapterYieldChunk> = []
+    for await (const event of stream) {
+      if (event.type === 'RUN_ERROR') errors.push(event)
+    }
+
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toMatchObject({
+      message: 'Request aborted',
+      code: 'aborted',
+    })
+  },
+)

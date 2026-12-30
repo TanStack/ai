@@ -24,12 +24,22 @@ function webHeaders(req: IncomingMessage) {
  * - The code `code-1` gives `access-1` and `refresh-1`.
  * - The code `code-2` gives only `access-1` (no refresh token, expiry, or scope).
  * - The refresh token `refresh-1` gives `access-2` (and no new refresh token).
+ * - With `clientSecret`, there is no client registration, and a token request
+ *   must carry this secret.
+ * - With `rotateRefreshTokens`, each refresh token works one time: `refresh-1`
+ *   gives `access-2` and `refresh-2`, and so on.
  * - `revoke(token)` makes the MCP endpoint refuse a token.
  */
 export async function startProtectedServer(
   options: {
     /** Advertise that callbacks carry `iss` (RFC 9207), as Linear does. */
     issParameter?: boolean
+    /** The secret of the one client that this server knows. */
+    clientSecret?: string
+    /** Give a new refresh token with each refresh, and refuse the old one. */
+    rotateRefreshTokens?: boolean
+    /** Advertise that a client ID can be the URL of a metadata document. */
+    clientMetadataDocument?: boolean
   } = {},
 ) {
   const seen = {
@@ -37,6 +47,8 @@ export async function startProtectedServer(
     tokenRequests: [] as Array<URLSearchParams>,
   }
   const valid = new Set(['access-1'])
+  /** The number of the refresh token that works, with `rotateRefreshTokens`. */
+  let current = 1
   let base = ''
   const readBody = async (req: IncomingMessage) => {
     const chunks: Array<Buffer> = []
@@ -61,13 +73,20 @@ export async function startProtectedServer(
           issuer: base,
           authorization_endpoint: `${base}/authorize`,
           token_endpoint: `${base}/token`,
-          registration_endpoint: `${base}/register`,
+          ...(options.clientSecret
+            ? {}
+            : { registration_endpoint: `${base}/register` }),
           response_types_supported: ['code'],
           grant_types_supported: ['authorization_code', 'refresh_token'],
           code_challenge_methods_supported: ['S256'],
-          token_endpoint_auth_methods_supported: ['none'],
+          token_endpoint_auth_methods_supported: [
+            options.clientSecret ? 'client_secret_post' : 'none',
+          ],
           ...(options.issParameter
             ? { authorization_response_iss_parameter_supported: true }
+            : {}),
+          ...(options.clientMetadataDocument
+            ? { client_id_metadata_document_supported: true }
             : {}),
         })
       }
@@ -79,6 +98,12 @@ export async function startProtectedServer(
       if (url.pathname === '/token' && req.method === 'POST') {
         const form = new URLSearchParams(await readBody(req))
         seen.tokenRequests.push(form)
+        if (
+          options.clientSecret &&
+          form.get('client_secret') !== options.clientSecret
+        ) {
+          return json(401, { error: 'invalid_client' })
+        }
         if (
           form.get('grant_type') === 'authorization_code' &&
           form.get('code') === 'code-1'
@@ -96,6 +121,21 @@ export async function startProtectedServer(
           form.get('code') === 'code-2'
         ) {
           return json(200, { access_token: 'access-1', token_type: 'Bearer' })
+        }
+        if (
+          options.rotateRefreshTokens &&
+          form.get('grant_type') === 'refresh_token'
+        ) {
+          if (form.get('refresh_token') !== `refresh-${current}`) {
+            return json(400, { error: 'invalid_grant' })
+          }
+          current++
+          valid.add(`access-${current}`)
+          return json(200, {
+            access_token: `access-${current}`,
+            refresh_token: `refresh-${current}`,
+            token_type: 'Bearer',
+          })
         }
         if (
           form.get('grant_type') === 'refresh_token' &&

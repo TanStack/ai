@@ -95,7 +95,7 @@ You must pass `threadId`. You must also pass `connection` or `fetcher`, not both
 | `activities` | Definitions from `defineActivityType()`, for types only. They type the activity parts of the messages. The built-in types need no entry. The client does not check the content. See [Activities](../chat/activities). |
 | `byok` | A keyring from [`defineByok`](#definebyok). The client sends the key in `x-byok-*` headers, never in the body. |
 | `byokProvider` | A function that returns the provider slug for this chat. If it returns nothing, the client uses `provider` from the merged `forwardedProps` and send `body`. If no slug resolves, the send throws. It does not send every stored key. |
-| `streamProcessor` | `{ chunkStrategy }`. Controls when text updates are applied. Default: `ImmediateStrategy`, every chunk. |
+| `streamProcessor` | `{ chunkStrategy }`. Controls when text updates are applied. Default: `ImmediateStrategy`, every chunk. `SmoothStrategy` shows the text word by word. See [Smooth the text](../chat/streaming#smooth-the-text). |
 | `initialResumeSnapshot` | A saved resume state. With `pendingInterrupts`, the client restores those interrupts after a reload. With only a `runId`, the client starts as loading and `attach()` rejoins that run. With `persistence: true`, `attach()` loads the thread first, and rejoins the run only if the server reports it as active. |
 | `devtools`, `devtoolsBridgeFactory` | Devtools metadata, and the bridge factory from `@tanstack/ai-client/devtools`. |
 
@@ -341,6 +341,8 @@ await generation.generate({ prompt: "A mountain at sunset" });
 - Snapshot: `result`, `isLoading`, `error`, `status` (`"idle"`, `"generating"`, `"success"`, or `"error"`), and `runId`.
 
 `VideoGenerationClient` does the same for video jobs. Its snapshot adds `jobId` and `videoStatus`, and it takes `onJobCreated` and `onStatusUpdate`.
+
+When `dispose()` runs while a mount hydration request is pending, `GenerationClient` and `VideoGenerationClient` ignore that response when it arrives. The client skips `onResult`, `onError`, and `joinRun` for the disposed mount. If the same instance mounts again before that request finishes, the late response still does not run. `dispose()` ignores the late response. It does not cancel the underlying HTTP request.
 
 ## `RealtimeClient`
 

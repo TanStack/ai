@@ -454,7 +454,12 @@ describe('makeStructuredOutputCompatible', () => {
       required: ['text', 'default'],
       // Draft-04 dependencies: the key is a property name, the value a schema.
       dependencies: {
-        default: { type: 'string', format: 'uri' },
+        default: {
+          type: 'string',
+          format: 'uri',
+          properties: { url: { type: 'string', format: 'uri' } },
+          default: { format: 'markdown' },
+        },
         other: { type: 'string', format: 'uri' },
       },
     }
@@ -470,7 +475,11 @@ describe('makeStructuredOutputCompatible', () => {
       'plain',
     ])
     expect(result.properties.default).toEqual({ type: 'string' })
-    expect(result.dependencies.default).toEqual({ type: 'string' })
+    expect(result.dependencies.default).toEqual({
+      type: 'string',
+      properties: { url: { type: 'string' } },
+      default: { format: 'markdown' },
+    })
     expect(result.dependencies.other).toEqual({ type: 'string' })
     expect(schema.properties.text.default).toEqual({ format: 'markdown' })
     expect(schema.properties.text.format).toBe('uri')

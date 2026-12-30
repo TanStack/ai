@@ -196,6 +196,13 @@ describe('createE2BIsolateDriver', () => {
     expect(result.value).toEqual([2, 4, 6])
   })
 
+  it('passes an empty object to a tool that the code calls without an argument', async () => {
+    const { result } = await run('return await external_echo()', {
+      bindings: { external_echo: binding(async (args) => args) },
+    })
+    expect(result.value).toEqual({})
+  })
+
   it('surfaces a failing tool as an error the code can catch', async () => {
     const { result } = await run(
       "try { await external_fail({}) } catch (e) { return 'caught: ' + e.message }",

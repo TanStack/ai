@@ -51,10 +51,13 @@ export default async function globalSetup() {
   mock.mount('/v1/speech-to-text', elevenLabsSTTMount())
   mock.mount('/tts/bytes', cartesiaTTSMount())
   mock.mount('/stt', cartesiaSTTMount())
+  mock.mount('/v2/audio/transcriptions', cohereTranscriptionMount())
   // Transcription uploads: answers with the name and type of the uploaded
   // file as the transcript text, so a spec can check how an adapter names a
   // Blob or a data URL on the wire.
   mock.mount('/transcription-file-name', transcriptionFileNameMount())
+  // Groq transcription config.fetch, wrapFetch, and HTTP status error paths.
+  mock.mount('/groq-transcription-fetch', groqTranscriptionFetchMount())
   // aimock has no OpenAI GPT-Live route (POST /v1/live/sessions).
   mock.mount('/v1/live/sessions', openaiLiveMount())
 
@@ -1290,22 +1293,35 @@ function ollamaEmbedMount(): Mountable {
       const bodyText = await readBody(req)
       let model = 'nomic-embed-text'
       let inputs: Array<string> = ['']
+      let dimensions: number | undefined
       try {
         const body = JSON.parse(bodyText) as {
           model?: string
           input?: string | Array<string>
+          dimensions?: number
         }
         if (body.model) model = body.model
         inputs = Array.isArray(body.input) ? body.input : [body.input ?? '']
+        if (
+          typeof body.dimensions === 'number' &&
+          Number.isInteger(body.dimensions) &&
+          body.dimensions > 0
+        ) {
+          dimensions = body.dimensions
+        }
       } catch {
         // Malformed body — respond with a single vector anyway.
       }
+      const vector =
+        dimensions !== undefined
+          ? EMBED_VECTOR.slice(0, dimensions)
+          : [...EMBED_VECTOR]
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/json')
       res.end(
         JSON.stringify({
           model,
-          embeddings: inputs.map(() => [...EMBED_VECTOR]),
+          embeddings: inputs.map(() => [...vector]),
           prompt_eval_count: inputs.length * 3,
         }),
       )
@@ -2177,6 +2193,48 @@ function cartesiaSTTMount(): Mountable {
   }
 }
 
+/** Validate the multipart request before returning a Cohere transcription. */
+function cohereTranscriptionMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (pathname !== '/' || req.method !== 'POST') return false
+      const chunks: Array<Buffer> = []
+      for await (const chunk of req) chunks.push(Buffer.from(chunk))
+      const form = await new Response(Buffer.concat(chunks), {
+        headers: { 'content-type': req.headers['content-type'] ?? '' },
+      })
+        .formData()
+        .catch(() => undefined)
+      const file = form?.get('file')
+      if (
+        !form ||
+        form.get('model') !== 'cohere-transcribe-2.0' ||
+        form.get('language') !== 'en' ||
+        form.get('response_format') !== 'verbose_json' ||
+        form.get('timestamp_granularities[]') !== 'word' ||
+        form.get('transcript_mode') !== 'clean' ||
+        !(file instanceof File) ||
+        file.name !== 'audio.mp3' ||
+        file.type !== 'audio/mpeg' ||
+        (await file.text()) !== 'Hello' ||
+        req.headers.authorization !== 'Bearer sk-e2e-test-dummy-key'
+      ) {
+        return rejectVoiceRequest(res, 'Invalid Cohere transcription request')
+      }
+      res.setHeader('Content-Type', 'application/json')
+      res.end(
+        JSON.stringify({
+          text: 'I would like to buy a Fender Stratocaster please',
+          language: 'en',
+          duration: 2.4,
+          words: [{ word: 'I', start: 0, end: 0.1 }],
+        }),
+      )
+      return true
+    },
+  }
+}
+
 /** Answer a transcription upload with the name and type of its file. */
 function transcriptionFileNameMount(): Mountable {
   return {
@@ -2201,6 +2259,41 @@ function transcriptionFileNameMount(): Mountable {
       }
       res.statusCode = 200
       res.end(JSON.stringify({ text: `${file.name} ${file.type}` }))
+      return true
+    },
+  }
+}
+
+/** Answer Groq transcription requests with echoed headers or error statuses. */
+function groqTranscriptionFetchMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (req.method !== 'POST') return false
+      if (
+        pathname !== '/ok/audio/transcriptions' &&
+        pathname !== '/rate/audio/transcriptions' &&
+        pathname !== '/bad/audio/transcriptions'
+      ) {
+        return false
+      }
+      await drainBody(req)
+      if (pathname === '/ok/audio/transcriptions') {
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/json')
+        res.end(
+          JSON.stringify({
+            text: `${req.headers['x-config'] ?? ''}/${req.headers['x-wrap'] ?? ''}`,
+          }),
+        )
+      } else if (pathname === '/rate/audio/transcriptions') {
+        res.statusCode = 429
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify({ error: { message: 'slow down' } }))
+      } else {
+        res.statusCode = 502
+        res.setHeader('Content-Type', 'text/plain')
+        res.end('Bad gateway')
+      }
       return true
     },
   }
@@ -2995,7 +3088,8 @@ function openaiLiveMount(): Mountable {
 
 /**
  * Never answers `POST /v1/embeddings`, and records per `X-Test-Id` whether the
- * client closed that request before a reply. `GET /status?testId=` reads it.
+ * client closed that request before a reply. `GET /status?testId=` reads it,
+ * and says whether the mount is `watching` the request yet.
  */
 function embeddingAbortMount(): Mountable {
   const closedByClient = new Map<string, boolean>()
@@ -3012,6 +3106,7 @@ function embeddingAbortMount(): Mountable {
         res.setHeader('Content-Type', 'application/json')
         res.end(
           JSON.stringify({
+            watching: closedByClient.has(testId ?? ''),
             closedByClient: closedByClient.get(testId ?? '') ?? false,
           }),
         )
@@ -3019,11 +3114,11 @@ function embeddingAbortMount(): Mountable {
       }
       if (req.method !== 'POST' || pathname !== '/v1/embeddings') return false
       const testId = String(req.headers['x-test-id'] ?? '')
-      closedByClient.set(testId, false)
       await drainBody(req)
       res.on('close', () => {
         if (!res.writableEnded) closedByClient.set(testId, true)
       })
+      closedByClient.set(testId, false)
       // Safety net so a broken client cannot hold the socket forever.
       setTimeout(() => {
         if (!res.writableEnded) res.end()
@@ -3295,18 +3390,27 @@ function bedrockConverseErrorMount(): Mountable {
  * Answers `POST /cut/model/{modelId}/converse-stream` with text and a tool call
  * whose input is not finished, then ends the body with no `messageStop`, as
  * when a proxy drops the stream. `/complete/...` closes the call and sends
- * `messageStop` too.
+ * `messageStop` too. `/malformed/...` sends no content, only a `messageStop`
+ * with `malformed_tool_use`.
  */
 function bedrockConverseIncompleteStreamMount(): Mountable {
   return {
     async handleRequest(req, res, pathname) {
-      const scenario = /^\/(cut|complete)\/model\/[^/]+\/converse-stream$/.exec(
-        pathname,
-      )?.[1]
+      const scenario =
+        /^\/(cut|complete|malformed)\/model\/[^/]+\/converse-stream$/.exec(
+          pathname,
+        )?.[1]
       if (req.method !== 'POST' || !scenario) return false
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
       res.write(converseFrame('messageStart', { role: 'assistant' }))
+      if (scenario === 'malformed') {
+        res.write(
+          converseFrame('messageStop', { stopReason: 'malformed_tool_use' }),
+        )
+        res.end()
+        return true
+      }
       res.write(
         converseFrame('contentBlockDelta', {
           contentBlockIndex: 0,
@@ -3394,9 +3498,9 @@ function bedrockConverseStructuredOverflowMount(): Mountable {
 /**
  * Answers `POST /model/{modelId}/converse-stream` with a fixed Converse event
  * stream. The text block carries a JSON report of where the request placed
- * `cachePoint` blocks (tools, system, last message), and the trailing
- * `metadata` event carries cache read/write counters as Bedrock returns them
- * on a cache hit.
+ * `cachePoint` blocks (tools, system, last message) and of every message text
+ * block, and the trailing `metadata` event carries cache read/write counters as
+ * Bedrock returns them on a cache hit.
  */
 function bedrockConverseCacheMount(): Mountable {
   const endsWithCachePoint = (blocks: unknown): boolean => {
@@ -3428,6 +3532,11 @@ function bedrockConverseCacheMount(): Mountable {
         system: endsWithCachePoint(body.system),
         lastMessage: endsWithCachePoint(
           messages?.[messages.length - 1]?.content,
+        ),
+        texts: messages?.flatMap(({ content }) =>
+          Array.isArray(content)
+            ? content.flatMap((block) => asRecord(block)?.text ?? [])
+            : [],
         ),
       }
 

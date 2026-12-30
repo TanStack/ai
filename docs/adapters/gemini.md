@@ -74,7 +74,7 @@ export async function POST(request: Request) {
 }
 ```
 
-`gemini-3.8-flash` takes text, images, audio, video, and documents. It supports thinking, built-in tools, structured output, and caching.
+`gemini-3.8-flash` takes text, images, audio, video, and documents. It supports thinking, built-in tools, structured output, and caching. During streaming, the adapter skips leading whitespace-only chunks before text starts or right after a tool call, and keeps subsequent whitespace-only chunks in that text segment.
 
 ## 4. Render the chat
 

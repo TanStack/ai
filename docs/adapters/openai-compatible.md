@@ -373,9 +373,11 @@ Any provider with the OpenAI Chat Completions API works. Common ones are below. 
 | DeepInfra | `https://api.deepinfra.com/v1/openai` | `meta-llama/Llama-3.3-70B-Instruct` |
 | Perplexity | `https://api.perplexity.ai` | `sonar`, `sonar-pro` |
 | Mistral | `https://api.mistral.ai/v1` | `mistral-large-latest` |
+| GreenPT (EU) | `https://api.greenpt.ai/v1` | `deepseek-v4.1-flash-1214`, `glm-5.4` |
 | Nebius | `https://api.studio.nebius.ai/v1` | `meta-llama/Llama-3.3-70B-Instruct` |
 | Z.AI (GLM) | `https://api.z.ai/api/paas/v4` | `glm-4.6` |
 | Baseten | `https://inference.baseten.co/v1` | depends on the model |
+| BF16.ai | `https://api.bf16.ai/v1` | `deepseek/deepseek-v4.1-flash-uncensored`, `zai-org/glm-5.4-uncensored` |
 | Hugging Face (router) | `https://router.huggingface.co/v1` | `meta-llama/Llama-3.3-70B-Instruct` |
 | NVIDIA NIM | `https://integrate.api.nvidia.com/v1` | `meta/llama-3.3-70b-instruct` |
 | Kilo Gateway | `https://api.kilo.ai/api/gateway` | `anthropic/claude-opus-5.5` |

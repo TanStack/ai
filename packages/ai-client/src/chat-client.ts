@@ -42,6 +42,7 @@ import { ChatPersistor } from './client-persistor'
 import { ClearedStreamTracker } from './cleared-stream-tracker'
 import { normalizeMessagesDates } from './message-date-normalizer'
 import { InterruptManager } from './interrupt-manager'
+import { TextPacer } from './text-pacer'
 import type {
   AnyActivityTypeDefinition,
   AnyClientTool,
@@ -985,7 +986,10 @@ export class ChatClient<
   private readonly activeRunIds = new Set<string>()
   /** Latched by `dispose()`; stops any late async callback starting new work. */
   private disposed = false
-  /** The error a failed mount hydration set, cleared by the next successful one. */
+  /**
+   * The error a failed mount hydration or a resume conflict set, cleared by the
+   * next successful hydration.
+   */
   private hydrationError: Error | undefined
   /** Whether a view is currently watching. See `attach` / `detach`. */
   private tailing = false
@@ -1180,9 +1184,11 @@ export class ChatClient<
       }
     }
 
+    const chunkStrategy = options.streamProcessor?.chunkStrategy
     this.processor = new StreamProcessor({
-      ...(options.streamProcessor?.chunkStrategy
-        ? { chunkStrategy: options.streamProcessor.chunkStrategy }
+      // A strategy with schedulers paces the screen, not the processor.
+      ...(chunkStrategy && !chunkStrategy.createScheduler
+        ? { chunkStrategy }
         : {}),
       ...(initialMessages ? { initialMessages } : {}),
       events: {
@@ -1193,26 +1199,13 @@ export class ChatClient<
             this.syncSubagentHandles()
           }
           this.persistor?.notifyMessagesChanged(messages)
-          const typedMessages = messages as Array<
-            UIMessage<TTools, unknown, undefined, TActivities>
-          >
-          if (this.snapshotSubscriberCount > 0) {
-            const frozen = freezeSnapshotMessages(
-              this.frozenMessages,
-              typedMessages,
-              this.prevRawSnapshotMessages,
-              this.prevFrozenSnapshotMessages,
-            )
-            this.prevRawSnapshotMessages = typedMessages
-            this.prevFrozenSnapshotMessages = frozen
-            this.pendingRawSnapshotMessages = undefined
-            this.snapshotMessagesDirty = false
-            patchAtom(this.snapshotAtom, { messages: frozen })
-          } else {
-            this.pendingRawSnapshotMessages = typedMessages
-            this.snapshotMessagesDirty = true
-          }
-          this.callbacksRef.current.onMessagesChange(messages)
+          const isTextEvent = this.processingTextEvent
+          // The UI can change messages while it takes these. Do not pace that.
+          this.processingTextEvent = false
+          this.showMessages(
+            this.textPacer?.update(messages, isTextEvent) ?? messages,
+          )
+          this.processingTextEvent = isTextEvent
           // The bridge only snapshots on status changes, and the panel draws a
           // child card from the snapshot, so without this the card would update
           // only when the parent run ends.
@@ -1413,6 +1406,13 @@ export class ChatClient<
         },
       },
     })
+    if (chunkStrategy?.createScheduler) {
+      this.textPacer = new TextPacer(
+        chunkStrategy.createScheduler.bind(chunkStrategy),
+        this.processor.getMessages(),
+        (messages) => this.showMessages(messages),
+      )
+    }
     // `initialMessages` do not fire a change event. Give their cards handles
     // and sync hydrated tool-approval parts so `approval-requested` renders.
     this.syncSubagentHandles()
@@ -1717,7 +1717,10 @@ export class ChatClient<
    * non-blocking: a failure leaves the client empty rather than throwing, and a
    * send that starts first owns the client (hydration then backs off).
    */
-  private hydrateFromServer(): void {
+  private hydrateFromServer(conflict?: {
+    interruptedRunId: string
+    attempt: number
+  }): void {
     const hydrate = this.connection.hydrate
     if (!hydrate || this.abortController || this.disposed) {
       this.syncIsHydrating()
@@ -1736,7 +1739,8 @@ export class ChatClient<
       let result: ChatHydrationResult
       const generation = this.historyGeneration
       this.hydrationInFlight = generation
-      this.syncIsHydrating()
+      // After a conflict the transcript is on screen already, so it is not loading.
+      if (!conflict) this.syncIsHydrating()
       // A send, a clear, or a newer load clears or replaces `hydrationInFlight`
       // (see `supersedeHydration`). Then this result is stale.
       const isCurrent = () =>
@@ -1745,10 +1749,25 @@ export class ChatClient<
       let current: boolean
       try {
         result = await hydrate(this.threadId, hydrateOptions)
+        // The winner can commit between reading the transcript and reading
+        // the pending batch. Confirm an idle snapshot once before applying it.
+        if (
+          conflict &&
+          result.activeRun === null &&
+          result.interrupts === null &&
+          isCurrent() &&
+          this.tailing &&
+          !this.disposed &&
+          !this.abortController
+        ) {
+          result = await hydrate(this.threadId, hydrateOptions)
+        }
       } catch (cause) {
         // Same staleness guard as the success path below: a failure from an
         // older attempt must not touch the state of a newer one.
-        if (isCurrent()) this.failHydration(cause)
+        if (isCurrent() && !this.retryConflictHydration(conflict)) {
+          this.failHydration(cause)
+        }
         return
       } finally {
         current = isCurrent()
@@ -1769,6 +1788,21 @@ export class ChatClient<
       if (this.disposed || !this.tailing) return
       // A send may have started while the fetch was in flight — don't stomp it.
       if (this.abortController) return
+      // Another client's answer is still in flight. A pending batch applied now
+      // would run the client tool again, and a transcript applied now would miss
+      // the answer, so keep the current state and ask later.
+      if (conflict) {
+        const otherRunActive =
+          result.activeRun !== null &&
+          result.activeRun.runId !== conflict.interruptedRunId
+        const stillPending =
+          result.interrupts?.runId === conflict.interruptedRunId &&
+          result.interrupts.pending.length > 0
+        if (otherRunActive || stillPending) {
+          this.retryConflictHydration(conflict, otherRunActive)
+          return
+        }
+      }
       // A retry after a failed load succeeded: drop that failure, but not an
       // error something else set since.
       if (this.hydrationError && this.error === this.hydrationError) {
@@ -1806,6 +1840,10 @@ export class ChatClient<
         this.localApprovals = null
         this.pendingLocalApprovals = []
         this.hydratedClientToolCallIds.clear()
+        // Nothing waits on the server, so an interrupt still held here is stale.
+        if (!fallbackInterrupts) {
+          this.interruptManager.reset({ source: 'hydrate' })
+        }
         this.rejoinRunId = result.activeRun.runId
         this.maybeRejoinInFlight(result.activeRun.runId, fallbackInterrupts)
       } else {
@@ -1827,6 +1865,38 @@ export class ChatClient<
       this.syncIsHydrating()
       this.settleSeededRun()
     })
+  }
+
+  /**
+   * Ask the server again, with backoff, after another client's answer won.
+   * Stops when the view detaches or the interrupt batch here changes. Returns
+   * false when no attempt is left.
+   *
+   * ponytail: gives up after about 15 s when no other run is active, which
+   * means the other client's resume failed. A remount hydrates again.
+   */
+  private retryConflictHydration(
+    conflict: { interruptedRunId: string; attempt: number } | undefined,
+    otherRunActive = false,
+  ): boolean {
+    if (!conflict || (conflict.attempt >= 5 && !otherRunActive)) return false
+    const descriptors = this.interruptManager.getDescriptors()
+    const detachGeneration = this.detachGeneration
+    setTimeout(
+      () => {
+        if (
+          this.disposed ||
+          detachGeneration !== this.detachGeneration ||
+          this.interruptManager.getResuming() ||
+          this.interruptManager.getDescriptors() !== descriptors
+        ) {
+          return
+        }
+        this.hydrateFromServer({ ...conflict, attempt: conflict.attempt + 1 })
+      },
+      Math.min(500 * 2 ** conflict.attempt, 8000),
+    )
+    return true
   }
 
   /**
@@ -2395,6 +2465,22 @@ export class ChatClient<
         this.persistResumeSnapshot(this.lastResume)
       }
       if (failure !== undefined) {
+        // Another client answered first. Its run settles this batch, so take
+        // the outcome from the server.
+        if (
+          !this.cachesMessages &&
+          this.tailing &&
+          failure.errors.some(
+            (error) => error.code === 'conflict' && error.retryable,
+          )
+        ) {
+          // The hydration that settles the conflict also drops its error.
+          this.hydrationError = this.error
+          this.hydrateFromServer({
+            interruptedRunId: submission.interruptedRunId,
+            attempt: 0,
+          })
+        }
         throw { errors: failure.errors }
       }
       // The server may have used the answers and lost the signal. With
@@ -2455,6 +2541,32 @@ export class ChatClient<
     | undefined = undefined
   private readonly devtoolsMessageCache = new WeakMap<UIMessage, UIMessage>()
   private processingNonSubagentDelta = false
+  private readonly textPacer: TextPacer | undefined
+  private processingTextEvent = false
+
+  /** Give the UI the messages to render. */
+  private showMessages(messages: Array<UIMessage>): void {
+    const typedMessages = messages as Array<
+      UIMessage<TTools, unknown, undefined, TActivities>
+    >
+    if (this.snapshotSubscriberCount > 0) {
+      const frozen = freezeSnapshotMessages(
+        this.frozenMessages,
+        typedMessages,
+        this.prevRawSnapshotMessages,
+        this.prevFrozenSnapshotMessages,
+      )
+      this.prevRawSnapshotMessages = typedMessages
+      this.prevFrozenSnapshotMessages = frozen
+      this.pendingRawSnapshotMessages = undefined
+      this.snapshotMessagesDirty = false
+      patchAtom(this.snapshotAtom, { messages: frozen })
+    } else {
+      this.pendingRawSnapshotMessages = typedMessages
+      this.snapshotMessagesDirty = true
+    }
+    this.callbacksRef.current.onMessagesChange(messages)
+  }
 
   private flushSnapshotMessagesIfDirty(): void {
     if (!this.snapshotMessagesDirty) return
@@ -2562,6 +2674,7 @@ export class ChatClient<
 
   private setIsLoading(isLoading: boolean): void {
     if (this.isLoading === isLoading) return
+    if (!isLoading) this.textPacer?.finish()
     patchAtom(this.snapshotAtom, { isLoading })
     this.callbacksRef.current.onLoadingChange(isLoading)
     this.events.loadingChanged(isLoading)
@@ -2772,6 +2885,7 @@ export class ChatClient<
       this.abortSubscriptionLoop()
     }
     this.resolveProcessing()
+    this.textPacer?.cancel()
     this.setIsLoading(false)
     // Release deliver claim so an interrupting `deliverMessage` can append
     // after abort (the superseded deliver's finally also clears the claim).
@@ -2865,6 +2979,9 @@ export class ChatClient<
         lastNow = performance.now()
       }
     } finally {
+      if (this.subscriptionAbortController?.signal === signal) {
+        this.textPacer?.finish()
+      }
       this.persistor?.setStreaming(false)
       await iterator.return?.().catch(() => {})
     }
@@ -3021,6 +3138,7 @@ export class ChatClient<
         }
         if (this.abortController === controller) {
           this.abortController = null
+          this.textPacer?.endReplay()
           this.setCurrentRunId(null)
           this.setIsLoading(false)
           if (this.status === 'streaming') this.setStatus('ready')
@@ -3053,6 +3171,14 @@ export class ChatClient<
       hydrated &&
       !shouldPreserveTrailingAssistant(hydrated, joinedRunId, chunk)
     ) {
+      this.textPacer?.expectReplay(
+        hydrated,
+        chunk.type === 'TEXT_MESSAGE_START' ||
+          chunk.type === 'TEXT_MESSAGE_CONTENT' ||
+          chunk.type === 'TEXT_MESSAGE_CHUNK'
+          ? chunk.messageId
+          : undefined,
+      )
       this.processor.setMessages(
         messages.filter((message) => message !== hydrated),
       )
@@ -3121,10 +3247,16 @@ export class ChatClient<
         chunk.type === 'TEXT_MESSAGE_CHUNK' ||
         chunk.type === 'REASONING_MESSAGE_CONTENT' ||
         chunk.type === 'TOOL_CALL_ARGS')
+    this.processingTextEvent =
+      chunk.type === 'TEXT_MESSAGE_CONTENT' ||
+      chunk.type === 'TEXT_MESSAGE_CHUNK'
     try {
       this.processor.processChunk(processorChunk)
+      // A subagent has its own messages, and their text is not paced.
+      if (!attributedId) this.textPacer?.afterChunk(chunk)
     } finally {
       this.processingNonSubagentDelta = false
+      this.processingTextEvent = false
       this.handingOverPendingToolCalls = false
     }
     this.updateRunLifecycle(chunk)
@@ -4907,7 +5039,10 @@ export class ChatClient<
     this.localApprovals = null
     this.pendingLocalApprovals = []
     this.hydratedClientToolCallIds.clear()
-    this.processor.setMessages(thawMessages(messages))
+    const nextMessages = thawMessages(messages)
+    this.processor.setMessages(
+      this.textPacer?.restoreFullText(nextMessages) ?? nextMessages,
+    )
     if (hadResume) {
       this.lastResume = null
       this.persistor?.persistResumeSnapshot(null)

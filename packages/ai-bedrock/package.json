@@ -22,6 +22,16 @@
       "import": "./dist/esm/byok.js"
     }
   },
+  "imports": {
+    "#aws-sdk-loaders": {
+      "types": "./src/utils/aws-sdk-loaders.dynamic.ts",
+      "node": {
+        "tanstack-bedrock-bundle-sdk": "./dist/esm/utils/aws-sdk-loaders.bundle.js",
+        "default": "./dist/esm/utils/aws-sdk-loaders.dynamic.js"
+      },
+      "default": "./dist/esm/utils/aws-sdk-loaders.dynamic.js"
+    }
+  },
   "sideEffects": false,
   "files": [
     "dist",
@@ -52,12 +62,12 @@
   ],
   "devDependencies": {
     "@aws-crypto/sha256-js": "^5.2.0",
-    "@aws-sdk/client-bedrock-runtime": "^3.1057.0",
-    "@aws-sdk/credential-providers": "^3.1057.0",
-    "@smithy/signature-v4": "^5.4.5",
-    "@smithy/types": "^4.14.2",
-    "@vitest/coverage-v8": "4.1.12",
-    "vite": "^8.4.0"
+    "@aws-sdk/client-bedrock-runtime": "^3.1197.0",
+    "@aws-sdk/credential-providers": "^3.1197.0",
+    "@smithy/signature-v4": "^5.7.6",
+    "@smithy/types": "^4.21.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "vite": "^8.4.6"
   },
   "peerDependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1057.0",
@@ -78,6 +88,6 @@
   },
   "dependencies": {
     "@tanstack/openai-base": "workspace:^",
-    "openai": "^7.30.0"
+    "openai": "^7.82.1"
   }
 }

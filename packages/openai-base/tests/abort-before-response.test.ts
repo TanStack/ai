@@ -34,7 +34,7 @@ const clients = [
   },
   {
     client: 'new OpenAI()',
-    make: () =>
+    make: (): OpenAIClientLike =>
       new OpenAI({ apiKey: 'test-key', maxRetries: 0, fetch: hangingFetch }),
   },
 ]

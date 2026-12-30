@@ -39,7 +39,7 @@ const TO_AI_SDK_FINISH: Record<TanStackFinishReason, FinishReason> = {
 }
 
 const FROM_AI_SDK_FINISH: Record<
-  FinishReason,
+  Exclude<FinishReason, 'interrupted'>,
   Exclude<TanStackFinishReason, 'tool_calls'> | null
 > = {
   stop: 'stop',
@@ -555,8 +555,9 @@ export interface FromUIMessageStreamOptions {
  * A tool call keeps its AI SDK provider metadata, approval signature and
  * `providerExecuted` flag in its metadata, and the message keeps the AI SDK
  * message metadata as `metadata.aiSdk`, so `toAISDKMessages` sends them back.
- * A provider-executed call is not run on the client. Steps become
- * STEP_STARTED / STEP_FINISHED. Sources, files and citations become CUSTOM
+ * A provider-executed call is not run on the client. Steps send no event:
+ * one AI SDK message spans its steps, and a STEP_FINISHED would seal it in
+ * the StreamProcessor. Sources, files and citations become CUSTOM
  * events named `source-url`, `source-document`, `file`, `reasoning-file` and
  * `citations`. A `data-<name>` part with an id and object data becomes an
  * activity of type `<name>`. Other data chunks become CUSTOM events named
@@ -580,7 +581,6 @@ export async function* fromUIMessageStream(
     { id: string; providerMetadata?: ProviderMetadata }
   >()
   let reasoningCount = 0
-  let stepCount = 0
   // `text`: the input streams as raw text, not JSON, so only the final input
   // becomes the arguments.
   const tools = new Map<
@@ -781,10 +781,8 @@ export async function* fromUIMessageStream(
 
       case 'start-step':
         if (structuredRaw !== undefined) structuredRaw = ''
-        yield { type: EventType.STEP_STARTED, stepName: `step-${++stepCount}` }
         break
       case 'finish-step':
-        yield { type: EventType.STEP_FINISHED, stepName: `step-${stepCount}` }
         break
 
       // No TanStack part holds these. The app reads them in `onCustomEvent`.
@@ -1036,6 +1034,14 @@ export async function* fromUIMessageStream(
       }
       case 'finish': {
         ended = true
+        if (chunk.finishReason === 'interrupted') {
+          yield {
+            type: EventType.RUN_ERROR,
+            message:
+              'The provider stream was interrupted. The response may be incomplete.',
+          }
+          break
+        }
         mergeMessageMetadata(chunk.messageMetadata)
         const finishReason =
           chunk.finishReason === undefined

@@ -37,6 +37,7 @@ export const providers: Provider[] = [
   'byteplus',
   'elevenlabs',
   'cartesia',
+  'cohere',
   'llmgateway',
   'cloudflare',
   'neon',
