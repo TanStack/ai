@@ -357,6 +357,8 @@ const provider = openaiCompatible({
 
 The types enforce the `input` modalities, the `modelOptions`, the provider `tools`, and the `reasoning` levels you declare. They do not read `features`. For `reasoning`, see [Reasoning levels](./openai-compatible-advanced#reasoning-levels). Function tools and structured output are always allowed on this path. If a provider rejects one of them at run time (for example, tools on a model without tool support), do not pass it for that model.
 
+If your model fills in every optional filter, [turn off strict mode for tools](./openai-compatible-advanced#keep-tool-arguments-optional).
+
 ### Providers
 
 Any provider with the OpenAI Chat Completions API works. Common ones are below. **Check the `baseURL` and the model ids in the current docs of each provider**, because they change.
