@@ -4,7 +4,7 @@ End-to-end tests for TanStack AI using Playwright and [aimock](https://github.co
 
 **Architecture:** Playwright drives a TanStack Start app (`testing/e2e/`) which routes requests through provider adapters pointing at aimock. Fixtures define mock responses. No real API keys needed. All scenarios (including tool execution flows) use aimock fixtures. Tests run in parallel with per-test `X-Test-Id` isolation.
 
-**Providers tested in CI:** openai, anthropic, gemini, vertex, vertex-grok, vertex-mistral, ollama, groq, grok, openrouter, openrouter-responses, vercel-gateway, vercel-gateway-responses, lovable, lovable-responses, bedrock, bedrock-responses, openai-compatible, openai-compatible-legacy, mistral, byteplus, elevenlabs, llmgateway, cloudflare, neon, neon-anthropic, neon-responses, zai
+**Providers tested in CI:** openai, anthropic, gemini, vertex, vertex-grok, vertex-mistral, ollama, groq, grok, openrouter, openrouter-responses, vercel-gateway, vercel-gateway-responses, lovable, lovable-responses, bedrock, bedrock-responses, bedrock-converse, openai-compatible, openai-compatible-legacy, mistral, byteplus, elevenlabs, llmgateway, cloudflare, neon, neon-anthropic, neon-responses, zai
 
 **Local `pnpm test:e2e`** runs openai, anthropic, and gemini. If none of those providers support a feature, the feature still runs on the providers that do. An explicit `E2E_PROVIDERS` list runs only those providers. Use `E2E_PROVIDERS=*` for the full matrix, or `E2E_PROVIDERS=grok` (comma-separated) to pick providers. Playwright does not retry or record video locally; CI retries twice and keeps the video of a failed test.
 
@@ -483,22 +483,29 @@ Claude on Vertex (`anthropicVertexText`) is not in this matrix. That SDK talks O
 
 Both rows reuse the existing Grok and Mistral fixtures. Image, TTS, transcription, and embedding stay off these rows.
 
-### Bedrock Converse coverage gap
+### Bedrock Converse
 
 The `bedrock` and `bedrock-responses` matrix entries call `createBedrockText` with `api: 'chat'` and `api: 'responses'`. They exercise Bedrock's OpenAI-compatible endpoints through aimock's OpenAI replay.
 
-The default `BedrockConverseTextAdapter` uses `@aws-sdk/client-bedrock-runtime` and AWS's binary `vnd.amazon.eventstream` Converse protocol. The pinned `@copilotkit/aimock` (`1.34.0`) already includes native HTTP/1.1 Converse replay on `POST /model/:id/converse` and `POST /model/:id/converse-stream`. Because the AWS SDK defaults to HTTP/2 for streaming, each Converse E2E route pins `NodeHttpHandler` for HTTP/1.1.
+The `bedrock-converse` entry runs the default Bedrock adapter against aimock. It uses a dummy key and the real AWS SDK to replay `/converse` and binary `/converse-stream` responses. Run it without AWS credentials from the repository root.
 
-Four targeted specs exercise the Converse adapter today through native aimock replay or dedicated mounts in [global-setup.ts](global-setup.ts).
+```bash
+E2E_PROVIDERS=bedrock-converse pnpm --filter @tanstack/ai-e2e test:e2e --grep bedrock-converse
+```
+
+[The test adapter](src/lib/bedrock-converse.ts) uses HTTP/1.1 because aimock does not serve HTTP/2. The matrix reuses the chat, reasoning, tool, image and structured output fixtures. For structured streams, [global setup](global-setup.ts) sends the shared JSON as input to the forced `structured_output` tool. Other providers still get the original text.
+
+To record a new response from AWS, set `BEDROCK_API_KEY` or `AWS_BEARER_TOKEN_BEDROCK`, leave `LLMOCK_URL` unset and run `pnpm --filter @tanstack/ai-e2e record`. Open `/bedrock-converse/chat` on the local app. The recorder forwards requests to Bedrock in `us-east-1`. Live requests can incur charges.
+
+Five dedicated specs cover additional cases.
 
 - Truncated tool calls at `length` and retry middleware hit native aimock replay with no mount prefix through the shared [fixtures/truncated-tool-call/basic.json](fixtures/truncated-tool-call/basic.json) fixture in [tests/bedrock-converse-truncated-tool-call.spec.ts](tests/bedrock-converse-truncated-tool-call.spec.ts).
 - Prompt cache `metadata.cachePoint` placement, cache usage counters, `requestMetadata`, and `serviceTier` run against the `/bedrock-converse-cache` mount in [tests/bedrock-converse-cache.spec.ts](tests/bedrock-converse-cache.spec.ts).
 - HTTP 400 `ValidationException` headers and `RUN_ERROR` reporting run against the `/bedrock-converse-error` mount in [tests/bedrock-converse-error.spec.ts](tests/bedrock-converse-error.spec.ts).
 - Streams that end without `messageStop` and complete streams run against the `/bedrock-converse-incomplete-stream` mount in [tests/bedrock-converse-incomplete-stream.spec.ts](tests/bedrock-converse-incomplete-stream.spec.ts).
+- Context overflow during structured streaming reports a run error and usage in [tests/bedrock-converse-structured-overflow.spec.ts](tests/bedrock-converse-structured-overflow.spec.ts).
 
 Unit tests for the Converse translation layer and adapter live in [packages/ai-bedrock/tests/converse/](../../packages/ai-bedrock/tests/converse/).
-
-Two pieces are still missing in this repo. First, `bedrock-converse` is not registered in the E2E provider matrix (`src/lib/types.ts`, `src/lib/feature-support.ts`, `src/lib/providers.ts`, `tests/test-matrix.ts`), so general feature specs do not run against it yet. Second, `pnpm record` in [src/lib/llmock-server.ts](src/lib/llmock-server.ts) has no `bedrock` provider entry.
 
 ### BytePlus (Ark) path handling and record-mode gap
 

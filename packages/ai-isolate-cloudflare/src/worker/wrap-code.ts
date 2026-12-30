@@ -97,7 +97,7 @@ export function generateToolWrappers(
           const callId = 'tc_' + (__toolCallIdx++);
           const result = __toolResults[callId];
           if (!result) {
-            __pendingToolCalls.push({ id: callId, name: '${tool.name}', args: input });
+            __pendingToolCalls.push({ id: callId, name: '${tool.name}', args: input ?? {} });
             throw new __ToolCallNeeded(callId);
           }
           if (!result.success) {
@@ -110,7 +110,7 @@ export function generateToolWrappers(
       wrappers.push(`
         async function ${tool.name}(input) {
           const callId = 'tc_' + (__toolCallIdx++);
-          __pendingToolCalls.push({ id: callId, name: '${tool.name}', args: input });
+          __pendingToolCalls.push({ id: callId, name: '${tool.name}', args: input ?? {} });
           throw new __ToolCallNeeded(callId);
         }
       `)

@@ -38,4 +38,18 @@ test.describe('useRealtimeChat with createSession', () => {
     expect(apiPaths).toEqual(['POST /api/live-session'])
     expect(pageErrors).toEqual([])
   })
+
+  test('sends "null" for a client tool that returns nothing', async ({
+    page,
+  }) => {
+    await page.goto('/realtime-relay')
+    await page.getByTestId('connect-button').click()
+    await expect(page.getByTestId('status')).toHaveText('connected')
+
+    await page.getByTestId('send-text-button').click()
+
+    await expect(page.getByTestId('tool-result')).toHaveText(
+      '{"callId":"call-1","output":"null"}',
+    )
+  })
 })
