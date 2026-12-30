@@ -162,12 +162,12 @@ async function run(
 describe('createE2BIsolateDriver', () => {
   it('returns the value and console output with the prefixes core parses', async () => {
     const { result } = await run(
-      "console.log('a', {b: 1}); console.warn('w'); console.error('e'); console.info('i'); return 42",
+      "console.log('a', {b: 1}); console.warn('w'); console.error('e', new TypeError('boom')); console.info('i'); return 42",
     )
     expect(result).toEqual({
       success: true,
       value: 42,
-      logs: ['a {"b":1}', 'WARN: w', 'ERROR: e', 'INFO: i'],
+      logs: ['a {"b":1}', 'WARN: w', 'ERROR: e TypeError: boom', 'INFO: i'],
     })
   })
 
