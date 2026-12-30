@@ -176,6 +176,7 @@ describe('wrapCode', () => {
       console.error('failed', new TypeError('boom'));
       console.warn(loop);
       console.info(1n);
+      console.log(Object.assign(new Error(), { toString() { throw 1 } }));
     `,
       [],
     )
@@ -187,6 +188,7 @@ describe('wrapCode', () => {
       'ERROR: failed TypeError: boom',
       'WARN: [object Object]',
       'INFO: 1',
+      '[object Error]',
     ])
   })
 

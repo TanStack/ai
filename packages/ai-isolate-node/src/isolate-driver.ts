@@ -163,8 +163,9 @@ export function createNodeIsolateDriver(
       // Inject console object
       await context.eval(`
         const __formatConsoleArg = (arg) => {
-          if (typeof arg !== 'object' || arg instanceof Error) return String(arg);
+          if (typeof arg !== 'object') return String(arg);
           try {
+            if (arg instanceof Error) return String(arg);
             return JSON.stringify(arg) ?? String(arg);
           } catch {
             return Object.prototype.toString.call(arg);
