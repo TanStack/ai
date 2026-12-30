@@ -5,6 +5,7 @@ import {
 } from '@tanstack/ai'
 import { BaseVideoAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
+import { mergeHeaders } from '@tanstack/ai-utils/http'
 import { getGrokApiKeyFromEnv, withGrokDefaults } from '../utils/client'
 import {
   GROK_VIDEO_MAX_REFERENCE_AUDIOS,
@@ -168,10 +169,15 @@ export class GrokVideoAdapter<
     const fetchFn = this.clientConfig.fetch ?? globalThis.fetch.bind(globalThis)
     return await fetchFn(`${this.clientConfig.baseURL}${path}`, {
       ...init,
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${this.clientConfig.apiKey}`,
-      },
+      // `defaultHeaders` merges last, as in the SDK, so a `null` value
+      // removes a header.
+      headers: mergeHeaders(
+        {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${this.clientConfig.apiKey}`,
+        },
+        this.clientConfig.defaultHeaders,
+      ),
     })
   }
 

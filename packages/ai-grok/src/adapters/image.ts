@@ -7,6 +7,7 @@ import { BaseImageAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
 import { buildImagesUsage, createOpenAIClient } from '@tanstack/openai-base'
 import { generateId } from '@tanstack/ai-utils'
+import { mergeHeaders } from '@tanstack/ai-utils/http'
 import { getGrokApiKeyFromEnv, withGrokDefaults } from '../utils/client'
 import {
   isGrokImagineImageModel,
@@ -271,14 +272,23 @@ export class GrokImageAdapter<
         { provider: this.name, model },
       )
 
-      const response = await fetch(
+      // Honor the configured `fetch` and `defaultHeaders`, like the
+      // generation path through the client and the video adapter's direct
+      // requests. `defaultHeaders` merges last, as in the SDK, so a `null`
+      // value removes a header. The global fetch is bound for workerd.
+      const fetchFn =
+        this.clientConfig.fetch ?? globalThis.fetch.bind(globalThis)
+      const response = await fetchFn(
         `${this.clientConfig.baseURL}/images/edits`,
         {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${this.clientConfig.apiKey}`,
-          },
+          headers: mergeHeaders(
+            {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${this.clientConfig.apiKey}`,
+            },
+            this.clientConfig.defaultHeaders,
+          ),
           body: JSON.stringify(request),
           signal: options.abortSignal,
         },
