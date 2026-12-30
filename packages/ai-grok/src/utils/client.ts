@@ -24,8 +24,14 @@ export function getGrokApiKeyFromEnv(): string {
  * when not already set.
  */
 export function withGrokDefaults(config: GrokClientConfig): GrokClientConfig {
+  // Direct-JSON callers append paths to `baseURL`, so a trailing slash
+  // would produce `//images/edits`. The SDK paths tolerate either form.
+  const baseURL = (config.baseURL || 'https://api.x.ai/v1').replace(
+    /\/+$/,
+    '',
+  )
   return {
     ...config,
-    baseURL: config.baseURL || 'https://api.x.ai/v1',
+    baseURL: baseURL || 'https://api.x.ai/v1',
   }
 }
