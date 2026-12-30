@@ -428,27 +428,104 @@ describe('GeminiTextInteractionsAdapter', () => {
     ])
   })
 
-  it('rejects multi-turn history without previous_interaction_id with a targeted error', async () => {
-    const adapter = createAdapter()
+  it.each([undefined, false])(
+    'replays history without an explicit id on a reused thread (store=%s)',
+    async (store) => {
+      mocks.interactionsCreateSpy.mockImplementation(() =>
+        mkStream([
+          {
+            event_type: 'interaction.completed',
+            interaction: { id: 'previous', status: 'completed' },
+          },
+        ]),
+      )
+      const adapter = createAdapter()
+      const threadId = 'thread-1'
+      await collectChunks(
+        chat({
+          adapter,
+          threadId,
+          messages: [{ role: 'user', content: 'Hello' }],
+        }),
+      )
+      const chunks = await collectChunks(
+        chat({
+          threadId,
+          adapter,
+          modelOptions: { store },
+          messages: [
+            { role: 'user', content: 'Hello' },
+            { role: 'assistant', content: 'Hi there' },
+            { role: 'user', content: 'How are you?' },
+          ],
+        }),
+      )
+      expect(runErrorEvent(chunks)).toBeUndefined()
+      const request = mocks.interactionsCreateSpy.mock.calls[1]![0]
+      expect(request.previous_interaction_id).toBeUndefined()
+      expect(request.input).toEqual([
+        { type: 'user_input', content: [{ type: 'text', text: 'Hello' }] },
+        { type: 'model_output', content: [{ type: 'text', text: 'Hi there' }] },
+        {
+          type: 'user_input',
+          content: [{ type: 'text', text: 'How are you?' }],
+        },
+      ])
+    },
+  )
+
+  it('binds consecutive thought signatures to their own reasoning messages', async () => {
+    mocks.interactionsCreateSpy.mockResolvedValueOnce(
+      mkStream([
+        {
+          event_type: 'step.start',
+          index: 0,
+          step: {
+            type: 'thought',
+            signature: 'first',
+            summary: [{ type: 'text', text: 'summary' }],
+          },
+        },
+        { event_type: 'step.stop', index: 0 },
+        {
+          event_type: 'step.delta',
+          index: 1,
+          delta: { type: 'thought_signature', signature: 'second' },
+        },
+        { event_type: 'step.stop', index: 1 },
+        {
+          event_type: 'interaction.completed',
+          interaction: { id: 'done', status: 'completed' },
+        },
+      ]),
+    )
     const chunks = await collectChunks(
       chat({
-        threadId: 'thread-1',
-        adapter,
-        messages: [
-          { role: 'user', content: 'Hello' },
-          { role: 'assistant', content: 'Hi there' },
-          { role: 'user', content: 'How are you?' },
-        ],
+        threadId: 'signed',
+        adapter: createAdapter(),
+        messages: [{ role: 'user', content: 'Think' }],
+        modelOptions: { store: false },
       }),
     )
-
-    // The Interactions API does not support stateless multi-turn replay —
-    // the adapter must error rather than send invalid Turn[] shapes that
-    // the API rejects with "value at top-level must be a list".
-    const err = chunks.find((c) => c.type === 'RUN_ERROR') as any
-    expect(err).toBeDefined()
-    expect(err.message).toMatch(/previous_interaction_id/i)
-    expect(mocks.interactionsCreateSpy).not.toHaveBeenCalled()
+    const starts = chunks.filter(
+      (chunk) => chunk.type === 'REASONING_MESSAGE_START',
+    )
+    expect(starts).toHaveLength(2)
+    expect(starts[0]!.messageId).not.toBe(starts[1]!.messageId)
+    expect(
+      chunks.filter((chunk) => chunk.type === 'REASONING_ENCRYPTED_VALUE'),
+    ).toMatchObject([
+      {
+        subtype: 'message',
+        entityId: starts[0]!.messageId,
+        encryptedValue: 'first',
+      },
+      {
+        subtype: 'message',
+        entityId: starts[1]!.messageId,
+        encryptedValue: 'second',
+      },
+    ])
   })
 
   it('sends a fresh single-text turn as a single user_input Step', async () => {
