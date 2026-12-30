@@ -226,9 +226,9 @@ describe('ChatClient.stop() stopReason', () => {
 
       client.detach()
       client.attach()
-      await vi.waitFor(() =>
-        expect(client.getMessages()).toEqual([question, assistant]),
-      )
+      expect(client.getIsHydrating()).toBe(true)
+      await vi.waitFor(() => expect(client.getIsHydrating()).toBe(false))
+      expect(client.getMessages()).toEqual([question, assistant])
       client.detach()
     },
   )
