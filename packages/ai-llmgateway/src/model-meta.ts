@@ -10,10 +10,6 @@ import type { ModelReasoningCapability } from '@tanstack/ai/adapter-internals'
 import type { LLMGatewayTextProviderOptions } from './text/text-provider-options'
 
 export const LLMGATEWAY_CHAT_MODELS = [
-  'arrow-2',
-  'arrow-2-telos',
-  'arrow-2.5',
-  'arrow-2.5-telos',
   'auto',
   'claude-fable-5',
   'claude-fable-5-1',
@@ -269,10 +265,6 @@ export type LLMGatewayChatModels = (typeof LLMGATEWAY_CHAT_MODELS)[number]
 export type LLMGatewayModelId = LLMGatewayChatModels | (string & {})
 
 export type LLMGatewayModelInputModalitiesByName = {
-  'arrow-2': readonly ['text', 'image']
-  'arrow-2-telos': readonly ['text', 'image']
-  'arrow-2.5': readonly ['text', 'image']
-  'arrow-2.5-telos': readonly ['text', 'image']
   auto: readonly ['text', 'image']
   'claude-fable-5': readonly ['text', 'image']
   'claude-fable-5-1': readonly ['text', 'image']
@@ -522,10 +514,6 @@ export type LLMGatewayModelInputModalitiesByName = {
 export const LLMGATEWAY_MODEL_INPUT_MODALITIES: Readonly<
   Record<string, ReadonlyArray<Modality>>
 > = {
-  'arrow-2': ['text', 'image'] as const,
-  'arrow-2-telos': ['text', 'image'] as const,
-  'arrow-2.5': ['text', 'image'] as const,
-  'arrow-2.5-telos': ['text', 'image'] as const,
   auto: ['text', 'image'] as const,
   'claude-fable-5': ['text', 'image'] as const,
   'claude-fable-5-1': ['text', 'image'] as const,
@@ -930,10 +918,6 @@ const EFFORT_XHIGH_MAX = {
 } as const
 
 const LLMGATEWAY_REASONING = {
-  'arrow-2': EFFORT_LOW_TO_MAX,
-  'arrow-2-telos': EFFORT_LOW_TO_MAX,
-  'arrow-2.5': EFFORT_LOW_TO_MAX,
-  'arrow-2.5-telos': EFFORT_LOW_TO_MAX,
   'claude-fable-5': EFFORT_LOW_TO_MAX,
   'claude-fable-5-1': EFFORT_LOW_TO_MAX,
   'claude-fable-5-2': EFFORT_LOW_TO_MAX,
