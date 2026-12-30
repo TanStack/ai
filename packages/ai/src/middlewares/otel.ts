@@ -141,7 +141,6 @@ interface RequestState {
   rootSpan: Span
   currentIterationSpan: Span | null
   toolSpans: Map<string, { span: Span; toolName: string }>
-  wrappedExecutions: WeakSet<NonNullable<Tool['execute']>>
   iterationCount: number
   assistantTextBuffer: string
   assistantTextBufferTruncated: boolean
@@ -642,22 +641,22 @@ export function otelMiddleware(
   // A harness can call execute() through the sandbox bridge while the model
   // streams. The bridge has no provider call id and never enters the engine's
   // tool hooks. Bind the span where the tool runs, even on a separate MCP request.
+  // The mark is on the tool, so it survives a later middleware that copies the
+  // tool and replaces execute(). Its value is the request state of the wrap.
+  const TRACED = Symbol('otel.traced')
   const traceAdapterTool = (
     ctx: ChatMiddlewareContext,
     state: RequestState,
     tool: Tool,
   ): Tool => {
     const execute = tool.execute
-    if (!execute || state.wrappedExecutions.has(execute)) return tool
-    const wrapped: NonNullable<Tool['execute']> = function (
-      this: Tool,
-      args,
-      context,
-    ) {
+    if (!execute || Reflect.get(tool, TRACED) === state) return tool
+    // The receiver is the caller's tool. The copy below has no prototype.
+    const wrapped: NonNullable<Tool['execute']> = (args, context) => {
       // Engine calls have their own span and may carry transformed arguments.
       const bind = middleware[BIND_EXECUTION_SCOPE]?.tool
       if (context?.toolCallId !== undefined || !bind)
-        return execute.call(this, args, context)
+        return execute.call(tool, args, context)
 
       const toolCallId = ctx.createId('bridge')
       const toolCall: ToolCall = {
@@ -689,7 +688,7 @@ export function otelMiddleware(
         throw error
       }
       try {
-        const result = bind(ctx, call, () => execute.call(this, args, context))
+        const result = bind(ctx, call, () => execute.call(tool, args, context))
         return result &&
           typeof result === 'object' &&
           'then' in result &&
@@ -700,8 +699,9 @@ export function otelMiddleware(
         return failure(error)
       }
     }
-    state.wrappedExecutions.add(wrapped)
-    return { ...tool, execute: wrapped }
+    const traced: Tool = { ...tool, execute: wrapped }
+    Object.defineProperty(traced, TRACED, { value: state, enumerable: true })
+    return traced
   }
 
   const middleware: WithExecutionScope<GenerationMiddleware & ChatMiddleware> =
@@ -754,7 +754,6 @@ export function otelMiddleware(
             rootSpan,
             currentIterationSpan: null,
             toolSpans: new Map(),
-            wrappedExecutions: new WeakSet(),
             iterationCount: 0,
             assistantTextBuffer: '',
             assistantTextBufferTruncated: false,

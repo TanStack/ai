@@ -2016,6 +2016,59 @@ describe('otelMiddleware — semconv & active span propagation', () => {
     )
   })
 
+  it('traces a bridge call once after a later middleware replaces execute()', async () => {
+    const { tracer, spans } = createFakeTracer()
+    const middleware = otelMiddleware({ tracer })
+    const ctx = makeCtx({ phase: 'beforeModel' })
+    const config = { messages: [], systemPrompts: [] }
+    let tools = [serverTool('wait', () => 'done')]
+    await middleware.onStart?.(ctx)
+    for (let pass = 0; pass < 2; pass++) {
+      tools =
+        (await middleware.onConfig?.(ctx, { ...config, tools }))?.tools ?? tools
+      tools = tools.map((tool) => ({
+        ...tool,
+        execute: (args, context) => tool.execute!(args, context),
+      }))
+    }
+    expect(await tools[0]!.execute!({})).toBe('done')
+    expect(spans.filter((s) => s.name === 'execute_tool wait')).toHaveLength(1)
+  })
+
+  it('runs a class tool with its instance as the receiver', async () => {
+    const { tracer } = createFakeTracer()
+    const seen: Array<string> = []
+    class Lookup {
+      name = 'lookup'
+      description = 'Test tool: lookup'
+      prefix = 'value'
+      label(args: unknown) {
+        return `${this.prefix}:${JSON.stringify(args)}`
+      }
+      execute(args: unknown) {
+        seen.push(this.label(args))
+        return 'ok'
+      }
+    }
+    const adapter = fakeText()
+    adapter.setResponses([
+      async ({ request }) => {
+        await request.tools![0]!.execute!({ from: 'bridge' })
+        return { toolCalls: [{ name: 'lookup', input: { from: 'engine' } }] }
+      },
+      { text: 'done' },
+    ])
+    await chat({
+      adapter,
+      threadId: 'class-tool',
+      messages: [{ role: 'user', content: 'Look up' }],
+      tools: [new Lookup()],
+      middleware: [otelMiddleware({ tracer })],
+      stream: false,
+    })
+    expect(seen).toEqual(['value:{"from":"bridge"}', 'value:{"from":"engine"}'])
+  })
+
   it('emits gen_ai.provider.name, gen_ai.conversation.id, and execute_tool semconv attributes', async () => {
     const { tracer, spans } = createFakeTracer()
     const { meter, records } = createFakeMeter()

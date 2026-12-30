@@ -30,6 +30,10 @@ const weatherTool = toolDefinition({
  * - `provider: 'multimodal'` → the `/openai-usage-details` mount with an
  *   image part and `captureContent: true`, so the spec can check the image
  *   URL survives into `gen_ai.input.messages` (#1525).
+ * - `provider: 'sandbox-bridge'` → no aimock mount. A `fakeText` adapter calls
+ *   `get_weather` through `createToolBridgeCore`, so the spec can check that
+ *   the bridged call gets an `execute_tool` span. Exempt from the aimock
+ *   policy: `fakeText` answers, never an LLM provider.
  *
  * The spec asserts the corresponding `gen_ai.usage.*` / `tanstack.ai.usage.*`
  * attributes land on the iteration and root spans.
@@ -62,7 +66,9 @@ export const Route = createFileRoute('/api/otel-usage')({
               const reply = await bridge.callTool('get_weather', {
                 city: 'Paris',
               })
-              return { text: reply.content[0]!.text }
+              const text = reply.content[0]!.text
+              if (reply.isError) throw new Error(text)
+              return { text }
             },
           ])
           const { text } = await chat({
