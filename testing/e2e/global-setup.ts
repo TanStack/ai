@@ -645,16 +645,22 @@ function geminiJsonSchemaToolMount(): Mountable {
   }
 }
 
-// OpenRouter supplies signed, fragmented and malformed reasoning_details as
-// raw SSE. The native fixture builder only emits plain reasoning text.
+// Serves two first calls of a tool loop, then a plain reply for the second
+// call. aimock's fixture builder cannot send `reasoning_details`.
+// - `recorded`: a real stream from `anthropic/claude-haiku-5.5`, byte for byte.
+//   It has 20 reasoning fragments, a signature, text, then a `lookup` call.
+// - `text`: plain `reasoning` with no details.
 function openRouterReasoningReplayMount(): Mountable {
+  const recorded = fs.readFileSync(
+    path.resolve(
+      __dirname,
+      'fixtures/openrouter-reasoning-replay/claude-haiku-tool-call.sse',
+    ),
+  )
   return {
     async handleRequest(req, res, pathname) {
-      const match = pathname.match(
-        /^\/(recorded|details|text|malformed|fallback|conflict|null-entry)\/v1\/chat\/completions$/,
-      )
+      const match = pathname.match(/^\/(recorded|text)\/v1\/chat\/completions$/)
       if (req.method !== 'POST' || !match) return false
-      const scenario = match[1]
       const body = await readJsonRequestBody(req)
       const model = body?.model
       if (typeof model !== 'string' || !Array.isArray(body?.messages)) {
@@ -665,81 +671,17 @@ function openRouterReasoningReplayMount(): Mountable {
       const first = !body.messages.some(
         (message) => asRecord(message)?.role === 'tool',
       )
-      // A real stream from `anthropic/claude-haiku-5.5`, byte for byte: 20
-      // reasoning fragments, a signature, text, then a `lookup` tool call.
-      if (first && scenario === 'recorded') {
-        res.setHeader('Content-Type', 'text/event-stream')
-        res.end(
-          fs.readFileSync(
-            path.resolve(
-              __dirname,
-              'fixtures/openrouter-reasoning-replay/claude-haiku-tool-call.sse',
-            ),
-          ),
-        )
+      res.setHeader('Content-Type', 'text/event-stream')
+      if (first && match[1] === 'recorded') {
+        res.end(recorded)
         return true
       }
       const choices = first
         ? [
-            {
-              delta:
-                scenario !== 'text'
-                  ? {
-                      reasoning: 'Look up ',
-                      reasoning_details: [
-                        ...(scenario === 'null-entry' ? [null] : []),
-                        {
-                          type: 'reasoning.text',
-                          index: 0,
-                          id: 'reason-1',
-                          format: 'anthropic-claude-v1',
-                          text: 'Look up ',
-                        },
-                      ],
-                    }
-                  : { reasoning: 'Look up ' },
-            },
-            {
-              delta:
-                scenario !== 'text'
-                  ? {
-                      reasoning: 'Boston',
-                      reasoning_details: [
-                        {
-                          type: 'reasoning.text',
-                          index: 0,
-                          id: scenario === 'conflict' ? 'reason-2' : '',
-                          text: 'Boston',
-                          signature: 'opaque-signature',
-                        },
-                        {
-                          type: 'reasoning.encrypted',
-                          index: 1,
-                          data: 'opaque-reasoning',
-                        },
-                        {
-                          type: 'reasoning.summary',
-                          id: 'summary-1',
-                          summary: 'Use ',
-                        },
-                      ],
-                    }
-                  : { reasoning: 'Boston' },
-            },
+            { delta: { reasoning: 'Look up ' } },
+            { delta: { reasoning: 'Boston' } },
             {
               delta: {
-                ...(scenario !== 'text' && {
-                  reasoning_details: [
-                    {
-                      type: 'reasoning.summary',
-                      id: 'summary-1',
-                      summary: 'the city',
-                    },
-                    ...(scenario === 'malformed'
-                      ? [{ type: 'reasoning.unknown', value: 'unknown-frame' }]
-                      : []),
-                  ],
-                }),
                 tool_calls: [
                   {
                     index: 0,
@@ -756,17 +698,19 @@ function openRouterReasoningReplayMount(): Mountable {
             },
           ]
         : [{ delta: { content: 'Done' }, finish_reason: 'stop' }]
-      const events = choices.map((choice) => ({
-        id: first ? 'gen-1' : 'gen-2',
-        object: 'chat.completion.chunk',
-        created: 1,
-        model: first && scenario === 'fallback' ? 'openai/gpt-5.4' : model,
-        choices: [{ index: 0, ...choice }],
-      }))
-      res.setHeader('Content-Type', 'text/event-stream')
       res.end(
-        events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('') +
-          'data: [DONE]\n\n',
+        choices
+          .map(
+            (choice) =>
+              `data: ${JSON.stringify({
+                id: first ? 'gen-1' : 'gen-2',
+                object: 'chat.completion.chunk',
+                created: 1,
+                model,
+                choices: [{ index: 0, ...choice }],
+              })}\n\n`,
+          )
+          .join('') + 'data: [DONE]\n\n',
       )
       return true
     },

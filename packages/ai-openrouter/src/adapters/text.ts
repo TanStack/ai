@@ -1112,11 +1112,8 @@ export class OpenRouterTextAdapter<
           if (!isReplayableReasoningDetail(detail)) {
             // A signed sequence must stay intact. A partial replay can be rejected.
             canReplayReasoningDetails = false
-          } else if (
-            canReplayReasoningDetails &&
-            !appendReasoningDetail(reasoningDetails, reasoningIndexes, detail)
-          ) {
-            canReplayReasoningDetails = false
+          } else if (canReplayReasoningDetails) {
+            appendReasoningDetail(reasoningDetails, reasoningIndexes, detail)
           }
         }
 
@@ -1470,7 +1467,7 @@ export class OpenRouterTextAdapter<
 
         if (!canReplayReasoningDetails)
           options.logger.warn(
-            `${this.name}.processStreamChunks dropped reasoning_details: a block is unknown, malformed, or conflicts with another block. The next request omits this reasoning.`,
+            `${this.name}.processStreamChunks dropped reasoning_details: a block is unknown or malformed. The next request omits this reasoning.`,
             { source: `${this.name}.processStreamChunks`, model: lastModel },
           )
         if (reasoningAfterToolCall)
@@ -2012,84 +2009,58 @@ function isReplayableReasoningDetail(
   }
 }
 
-/** Join fragments of the same block and keep blocks in their first-seen order. */
+/**
+ * Join the fragments of one block and keep the blocks in first-seen order.
+ * A block is its type plus its index, or its id when it has no index.
+ */
 function appendReasoningDetail(
   details: Array<ReplayableReasoningDetail>,
-  indexes: Map<string, number>,
+  positions: Map<string, number>,
   incoming: ReplayableReasoningDetail,
-): boolean {
-  const indexKey =
-    incoming.index === undefined
-      ? undefined
-      : `${incoming.type}:index:${incoming.index}`
-  const idKey = incoming.id ? `${incoming.type}:id:${incoming.id}` : undefined
-  const byIndex = indexKey === undefined ? undefined : indexes.get(indexKey)
-  const byId = idKey === undefined ? undefined : indexes.get(idKey)
-  if (byIndex !== undefined && byId !== undefined && byIndex !== byId) {
-    return false
-  }
-  const index = byIndex ?? byId ?? details.length
-  const previous = details[index]
-  if (previous === undefined) {
-    if (indexKey !== undefined) indexes.set(indexKey, index)
-    if (idKey !== undefined) indexes.set(idKey, index)
+): void {
+  const key = `${incoming.type}:${incoming.index ?? incoming.id ?? details.length}`
+  const position = positions.get(key)
+  const previous = position === undefined ? undefined : details[position]
+  if (position === undefined || previous === undefined) {
+    positions.set(key, details.length)
     details.push(incoming)
-    return true
+    return
   }
-  if (
-    previous.type !== incoming.type ||
-    (previous.index !== undefined &&
-      incoming.index !== undefined &&
-      previous.index !== incoming.index) ||
-    (previous.id && incoming.id && previous.id !== incoming.id)
-  ) {
-    return false
+  const index = incoming.index ?? previous.index
+  const common = {
+    ...(index !== undefined ? { index } : {}),
+    id: incoming.id || previous.id,
+    format: incoming.format || previous.format,
   }
-  if (indexKey !== undefined) indexes.set(indexKey, index)
-  if (idKey !== undefined) indexes.set(idKey, index)
-  const mergedIndex = incoming.index ?? previous.index
-  const mergedId = incoming.id || previous.id
-  const mergedFormat = incoming.format || previous.format
-
   if (previous.type === 'reasoning.text' && incoming.type === previous.type) {
-    details[index] = {
+    details[position] = {
       ...previous,
-      ...incoming,
-      ...(mergedIndex !== undefined ? { index: mergedIndex } : {}),
+      ...common,
       text:
         incoming.text == null
           ? previous.text
           : (previous.text ?? '') + incoming.text,
       signature: incoming.signature || previous.signature,
-      id: mergedId,
-      format: mergedFormat,
     }
   } else if (
     previous.type === 'reasoning.summary' &&
     incoming.type === previous.type
   ) {
-    details[index] = {
+    details[position] = {
       ...previous,
-      ...incoming,
-      ...(mergedIndex !== undefined ? { index: mergedIndex } : {}),
+      ...common,
       summary: previous.summary + incoming.summary,
-      id: mergedId,
-      format: mergedFormat,
     }
   } else if (
     previous.type === 'reasoning.encrypted' &&
     incoming.type === previous.type
   ) {
-    details[index] = {
+    details[position] = {
       ...previous,
-      ...incoming,
-      ...(mergedIndex !== undefined ? { index: mergedIndex } : {}),
+      ...common,
       data: previous.data + incoming.data,
-      id: mergedId,
-      format: mergedFormat,
     }
   }
-  return true
 }
 
 /**
