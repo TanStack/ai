@@ -65,6 +65,10 @@ export const FAL_IMAGE_FIELD_OVERRIDES = {
   'alibaba/happy-wan/us/prime/reference-to-video': {
     multi: 'reference_image_urls',
   },
+  'alibaba/qwen-image-3.5/edit': {
+    single: 'image_urls',
+    reference: 'image_urls',
+  },
   'alibaba/qwen-image-3/edit': {
     single: 'image_urls',
     reference: 'image_urls',

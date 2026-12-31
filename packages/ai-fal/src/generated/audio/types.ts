@@ -19117,6 +19117,76 @@ export type OutputGoogleLyria35 = {
   lyrics?: string | null
 }
 
+export const inputGoogleLyria4OutputFormatEnum = {
+  mp3: 'mp3',
+  wav: 'wav',
+} as const
+
+export type InputGoogleLyria4OutputFormatEnumKey =
+  (typeof inputGoogleLyria4OutputFormatEnum)[keyof typeof inputGoogleLyria4OutputFormatEnum]
+
+export type InputGoogleLyria4 = {
+  /**
+   * @description The text prompt describing the music to generate. Include genre, mood, instrumentation, tempo (BPM), vocals, and structure. Guide the length in the prompt (roughly 45 seconds to 5 minutes), use timestamps like '[0:00 - 0:15]' or section tags like '[Verse]' and '[Chorus]', include custom lyrics under section tags, or say 'Instrumental only, no vocals.'
+   * @minLength 1
+   * @maxLength 5000
+   * @example Create a 60-second retro-futuristic electro-pop track at 116 BPM in A minor with pulsing analog bass, crisp sidechained drums, bright synth leads, and expressive female vocals about midnight skateboards under city lights.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Audio format of the generated song: MP3, or uncompressed WAV.
+   * @default 'mp3'
+   * @type string | undefined
+   */
+  output_format?: InputGoogleLyria4OutputFormatEnumKey
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+}
+
+export type File48D05311 = {
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
+export type OutputGoogleLyria4 = {
+  /**
+   * @description The generated song structure and lyrics, if returned.
+   * @example [Verse 1]
+   * Dust motes dancing in the light,
+   * Morning breaks so soft and white.
+   */
+  lyrics?: string | null
+  /**
+   * @description The generated music as an MP3 or WAV file.
+   * @example https://v3b.fal.media/files/b/0a93b550/klduxmeWsmi304M3zsAlr_output.mp3
+   * @type object
+   */
+  audio: File48D05311
+}
+
 export const inputHeygenHeygenVoiceLanguage = {
   ar: 'ar',
   be: 'be',
@@ -28123,6 +28193,10 @@ export type FalAudioEndpoints = {
     input: InputGoogleLyria35
     output: OutputGoogleLyria35
   }
+  'google/lyria-4': {
+    input: InputGoogleLyria4
+    output: OutputGoogleLyria4
+  }
   'heygen/heygen-voice': {
     input: InputHeygenHeygenVoice
     output: OutputHeygenHeygenVoice
@@ -28814,6 +28888,7 @@ export const falPostEndpointIdEndpointId = {
   'google/gemini-3.8-flash-lite-tts': 'google/gemini-3.8-flash-lite-tts',
   'google/gemini-3.8-flash-tts': 'google/gemini-3.8-flash-tts',
   'google/lyria-3.5': 'google/lyria-3.5',
+  'google/lyria-4': 'google/lyria-4',
   'heygen/heygen-voice': 'heygen/heygen-voice',
   'heygen/heygen-voice/turbo': 'heygen/heygen-voice/turbo',
   'kotoba-technologies/kotoba-stt/v1/speech-to-text':
@@ -29045,6 +29120,7 @@ export type FalPostEndpointIdBody =
   | InputGoogleGemini38FlashLiteTts
   | InputGoogleGemini38FlashTts
   | InputGoogleLyria35
+  | InputGoogleLyria4
   | InputHeygenHeygenVoice
   | InputHeygenHeygenVoiceTurbo
   | InputKotobaTechnologiesKotobaSttV1SpeechToText
@@ -29309,6 +29385,7 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'google/gemini-3.8-flash-lite-tts': 'google/gemini-3.8-flash-lite-tts',
   'google/gemini-3.8-flash-tts': 'google/gemini-3.8-flash-tts',
   'google/lyria-3.5': 'google/lyria-3.5',
+  'google/lyria-4': 'google/lyria-4',
   'heygen/heygen-voice': 'heygen/heygen-voice',
   'heygen/heygen-voice/turbo': 'heygen/heygen-voice/turbo',
   'kotoba-technologies/kotoba-stt/v1/speech-to-text':
@@ -29539,6 +29616,7 @@ export type FalGetEndpointIdRequestsRequestIdStatus200 =
   | OutputGoogleGemini38FlashLiteTts
   | OutputGoogleGemini38FlashTts
   | OutputGoogleLyria35
+  | OutputGoogleLyria4
   | OutputHeygenHeygenVoice
   | OutputHeygenHeygenVoiceTurbo
   | OutputKotobaTechnologiesKotobaSttV1SpeechToText

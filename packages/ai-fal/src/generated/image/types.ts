@@ -20,6 +20,310 @@ export type ImageSize = {
   height?: number
 }
 
+export const inputAlibabaQwenImage35EditImageSize = {
+  square_hd: 'square_hd',
+  square: 'square',
+  portrait_4_3: 'portrait_4_3',
+  portrait_16_9: 'portrait_16_9',
+  landscape_4_3: 'landscape_4_3',
+  landscape_16_9: 'landscape_16_9',
+} as const
+
+export type InputAlibabaQwenImage35EditImageSizeKey =
+  (typeof inputAlibabaQwenImage35EditImageSize)[keyof typeof inputAlibabaQwenImage35EditImageSize]
+
+export const inputAlibabaQwenImage35EditBackgroundEnum = {
+  auto: 'auto',
+  transparent: 'transparent',
+} as const
+
+export type InputAlibabaQwenImage35EditBackgroundEnumKey =
+  (typeof inputAlibabaQwenImage35EditBackgroundEnum)[keyof typeof inputAlibabaQwenImage35EditBackgroundEnum]
+
+export const inputAlibabaQwenImage35EditPromptExpansionModeEnum = {
+  direct: 'direct',
+  agent: 'agent',
+} as const
+
+export type InputAlibabaQwenImage35EditPromptExpansionModeEnumKey =
+  (typeof inputAlibabaQwenImage35EditPromptExpansionModeEnum)[keyof typeof inputAlibabaQwenImage35EditPromptExpansionModeEnum]
+
+export const inputAlibabaQwenImage35EditOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
+} as const
+
+export type InputAlibabaQwenImage35EditOutputFormatEnumKey =
+  (typeof inputAlibabaQwenImage35EditOutputFormatEnum)[keyof typeof inputAlibabaQwenImage35EditOutputFormatEnum]
+
+/**
+ * @description Input for Qwen Image 3.5 image editing with reference images.
+ * @type object
+ */
+export type InputAlibabaQwenImage35Edit = {
+  /**
+   * @description Text prompt describing the desired edit. Reference input images in order as 'image 1', 'image 2', 'image 3'. Max 5000 characters.
+   * @minLength 1
+   * @maxLength 5000
+   * @example Keep the mountain silhouettes and turn the daylight scene into a snowy moonlit landscape.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The size of the generated image. Total pixels must be between 512x512 and 2048x2048, with an aspect ratio from 1:8 to 8:1. Omit to let the model choose automatically.
+   */
+  image_size?: ImageSize | InputAlibabaQwenImage35EditImageSizeKey | null
+  /**
+   * @description Reference images for editing (1-10 images required). Order matters: describe each image's role in input order in the prompt. Resolution: 384-2048px per side. Max decoded size: 10 MiB each.
+   * @example ["https://v3b.fal.media/files/b/0a8bf01f/TUehdcnBygWa1-SnEbp3K_image_123.png"]
+   * @type array
+   */
+  image_urls: string[]
+  /**
+   * @description Set to `transparent` to generate an image with an alpha channel, and describe the transparent areas in the prompt. Requires `png` or `webp` output.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  background?: InputAlibabaQwenImage35EditBackgroundEnumKey
+  /**
+   * @description Enable content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Prompt rewriting mode. Applies only when prompt expansion is enabled.
+   * @default 'agent'
+   * @type string | undefined
+   */
+  prompt_expansion_mode?: InputAlibabaQwenImage35EditPromptExpansionModeEnumKey
+  /**
+   * @description The number of images to generate (1-6).
+   * @minimum 1
+   * @maximum 6
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
+  /**
+   * @description Whether to think while rewriting the prompt, which can improve quality but takes longer. Applies only when prompt expansion is enabled. Enabled when unset.
+   */
+  enable_thinking?: boolean | null
+  /**
+   * @description Preserve the areas outside the requested edit. For step-by-step editing, pass the previous result as the only reference image. Cannot be combined with a transparent background.
+   * @default false
+   * @type boolean | undefined
+   */
+  consistent_edit?: boolean
+  /**
+   * @description Optional random seed for reproducibility (0-2147483647).
+   */
+  seed?: number | null
+  /**
+   * @description The format of the generated image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputAlibabaQwenImage35EditOutputFormatEnumKey
+  /**
+   * @description Whether to rewrite the prompt before generation. Enabled when unset.
+   */
+  enable_prompt_expansion?: boolean | null
+}
+
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image = {
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+}
+
+export type OutputAlibabaQwenImage35Edit = {
+  /**
+   * @description Generated images.
+   * @example [{"url":"https://v3b.fal.media/files/b/0a8bf02b/bKyzcdmA_kYq4ru5s9H7k_sQ893ydD.png"}]
+   * @type array
+   */
+  images: Image[]
+  /**
+   * @description The seed used for generation, when provided.
+   * @example 42
+   */
+  seed?: number | null
+}
+
+export const inputAlibabaQwenImage35TextToImageImageSize = {
+  square_hd: 'square_hd',
+  square: 'square',
+  portrait_4_3: 'portrait_4_3',
+  portrait_16_9: 'portrait_16_9',
+  landscape_4_3: 'landscape_4_3',
+  landscape_16_9: 'landscape_16_9',
+} as const
+
+export type InputAlibabaQwenImage35TextToImageImageSizeKey =
+  (typeof inputAlibabaQwenImage35TextToImageImageSize)[keyof typeof inputAlibabaQwenImage35TextToImageImageSize]
+
+export const inputAlibabaQwenImage35TextToImageBackgroundEnum = {
+  auto: 'auto',
+  transparent: 'transparent',
+} as const
+
+export type InputAlibabaQwenImage35TextToImageBackgroundEnumKey =
+  (typeof inputAlibabaQwenImage35TextToImageBackgroundEnum)[keyof typeof inputAlibabaQwenImage35TextToImageBackgroundEnum]
+
+export const inputAlibabaQwenImage35TextToImagePromptExpansionModeEnum = {
+  direct: 'direct',
+  agent: 'agent',
+} as const
+
+export type InputAlibabaQwenImage35TextToImagePromptExpansionModeEnumKey =
+  (typeof inputAlibabaQwenImage35TextToImagePromptExpansionModeEnum)[keyof typeof inputAlibabaQwenImage35TextToImagePromptExpansionModeEnum]
+
+export const inputAlibabaQwenImage35TextToImageOutputFormatEnum = {
+  jpeg: 'jpeg',
+  png: 'png',
+  webp: 'webp',
+} as const
+
+export type InputAlibabaQwenImage35TextToImageOutputFormatEnumKey =
+  (typeof inputAlibabaQwenImage35TextToImageOutputFormatEnum)[keyof typeof inputAlibabaQwenImage35TextToImageOutputFormatEnum]
+
+export type InputAlibabaQwenImage35TextToImage = {
+  /**
+   * @description Text prompt describing the desired image. Supports Chinese and English. Max 5000 characters.
+   * @minLength 1
+   * @maxLength 5000
+   * @example A red apple resting on a clean white ceramic table in soft morning window light
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description If `True`, the media will be returned as a data URI and the output data won't be available in the request history.
+   * @default false
+   * @type boolean | undefined
+   */
+  sync_mode?: boolean
+  /**
+   * @description The size of the generated image. Total pixels must be between 512x512 and 2048x2048, with an aspect ratio from 1:8 to 8:1. Set to `null` to let the model choose automatically.
+   * @default square_hd
+   * @example {"width":1024,"height":1024}
+   */
+  image_size?: ImageSize | InputAlibabaQwenImage35TextToImageImageSizeKey | null
+  /**
+   * @description Enable content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Set to `transparent` to generate an image with an alpha channel, and describe the transparent areas in the prompt. Requires `png` or `webp` output.
+   * @default 'auto'
+   * @type string | undefined
+   */
+  background?: InputAlibabaQwenImage35TextToImageBackgroundEnumKey
+  /**
+   * @description Prompt rewriting mode. Applies only when prompt expansion is enabled.
+   * @default 'agent'
+   * @type string | undefined
+   */
+  prompt_expansion_mode?: InputAlibabaQwenImage35TextToImagePromptExpansionModeEnumKey
+  /**
+   * @description The number of images to generate (1-6).
+   * @minimum 1
+   * @maximum 6
+   * @default 1
+   * @type integer | undefined
+   */
+  num_images?: number
+  /**
+   * @description Whether to think while rewriting the prompt, which can improve quality but takes longer. Applies only when prompt expansion is enabled. Enabled when unset.
+   */
+  enable_thinking?: boolean | null
+  /**
+   * @description The format of the generated image.
+   * @default 'png'
+   * @type string | undefined
+   */
+  output_format?: InputAlibabaQwenImage35TextToImageOutputFormatEnumKey
+  /**
+   * @description Optional random seed for reproducibility (0-2147483647).
+   */
+  seed?: number | null
+  /**
+   * @description Whether to rewrite the prompt before generation. Enabled when unset.
+   */
+  enable_prompt_expansion?: boolean | null
+}
+
+export type OutputAlibabaQwenImage35TextToImage = {
+  /**
+   * @description Generated images.
+   * @example [{"url":"https://v3b.fal.media/files/b/0a8bf02b/bKyzcdmA_kYq4ru5s9H7k_sQ893ydD.png"}]
+   * @type array
+   */
+  images: Image[]
+  /**
+   * @description The seed used for generation, when provided.
+   * @example 42
+   */
+  seed?: number | null
+}
+
+export type ImageSizeDc689D1E = {
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+}
+
 export const inputAlibabaQwenImage3EditImageSize = {
   square_hd: 'square_hd',
   square: 'square',
@@ -69,7 +373,7 @@ export type InputAlibabaQwenImage3Edit = {
   /**
    * @description The size of the generated image. If not provided, the model determines the resolution automatically. Total number of pixels must be between 512x512 and 2048x2048.
    */
-  image_size?: ImageSize | InputAlibabaQwenImage3EditImageSizeKey | null
+  image_size?: ImageSizeDc689D1E | InputAlibabaQwenImage3EditImageSizeKey | null
   /**
    * @description Random seed for reproducibility (0-2147483647).
    */
@@ -146,6 +450,23 @@ export type OutputAlibabaQwenImage3Edit = {
   seed: number
 }
 
+export type ImageSizeC7849973 = {
+  /**
+   * @description The width of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  width?: number
+  /**
+   * @description The height of the generated image.
+   * @maximum 14142
+   * @default 512
+   * @type integer | undefined
+   */
+  height?: number
+}
+
 export const inputAlibabaQwenImage3TextToImageImageSize = {
   square_hd: 'square_hd',
   square: 'square',
@@ -193,7 +514,7 @@ export type InputAlibabaQwenImage3TextToImage = {
    * @default square_hd
    * @example {"width":1024,"height":1024}
    */
-  image_size?: ImageSize | InputAlibabaQwenImage3TextToImageImageSizeKey
+  image_size?: ImageSizeC7849973 | InputAlibabaQwenImage3TextToImageImageSizeKey
   /**
    * @description Random seed for reproducibility (0-2147483647).
    */
@@ -488,7 +809,7 @@ export type InputBlackforestlabsFlux31EditImage = {
  * @description Represents an image file.
  * @type object
  */
-export type Image = {
+export type ImageFac6E03C = {
   /**
    * @description The width of the image in pixels.
    * @example 1024
@@ -526,7 +847,7 @@ export type OutputBlackforestlabsFlux31EditImage = {
    * @description The generated image.
    * @type array
    */
-  images: Image[]
+  images: ImageFac6E03C[]
 }
 
 export const inputBlackforestlabsFlux31FastEditImageAspectRatioEnum = {
@@ -630,12 +951,49 @@ export type InputBlackforestlabsFlux31FastEditImage = {
   resolution?: InputBlackforestlabsFlux31FastEditImageResolutionEnumKey
 }
 
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image3B52C411 = {
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
 export type OutputBlackforestlabsFlux31FastEditImage = {
   /**
    * @description The generated image.
    * @type array
    */
-  images: Image[]
+  images: Image3B52C411[]
 }
 
 export type BoundingBox = {
@@ -753,12 +1111,49 @@ export type InputBlackforestlabsFlux31FastTextToImage = {
   resolution?: InputBlackforestlabsFlux31FastTextToImageResolutionEnumKey
 }
 
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type Image2A8Df49E = {
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
 export type OutputBlackforestlabsFlux31FastTextToImage = {
   /**
    * @description The generated image.
    * @type array
    */
-  images: Image[]
+  images: Image2A8Df49E[]
 }
 
 export const inputBlackforestlabsFlux31TextToImageAspectRatioEnum = {
@@ -856,12 +1251,49 @@ export type InputBlackforestlabsFlux31TextToImage = {
   resolution?: InputBlackforestlabsFlux31TextToImageResolutionEnumKey
 }
 
+/**
+ * @description Represents an image file.
+ * @type object
+ */
+export type ImageCfc9Be3D = {
+  /**
+   * @description The width of the image in pixels.
+   * @example 1024
+   */
+  width?: number | null
+  /**
+   * @description The size of the file in bytes.
+   * @example 4404019
+   */
+  file_size?: number | null
+  /**
+   * @description The height of the image in pixels.
+   * @example 1024
+   */
+  height?: number | null
+  /**
+   * @description The mime type of the file.
+   * @example image/png
+   */
+  content_type?: string | null
+  /**
+   * @description The name of the file. It will be auto-generated if not provided.
+   * @example z9RV14K95DvU.png
+   */
+  file_name?: string | null
+  /**
+   * @description The URL where the file can be downloaded from.
+   * @type string
+   */
+  url: string
+}
+
 export type OutputBlackforestlabsFlux31TextToImage = {
   /**
    * @description The generated image.
    * @type array
    */
-  images: Image[]
+  images: ImageCfc9Be3D[]
 }
 
 export type Box2F69C54B = {
@@ -2940,71 +3372,36 @@ export type OutputBriaExtractObject = {
   mask: Image6A9Dfcb4
 }
 
-export type Aesthetics = {
-  /**
-   * @description The composition of the image to be generated.
-   */
-  composition?: string | null
-  /**
-   * @description The mood and atmosphere of the image to be generated.
-   */
-  mood_atmosphere?: string | null
-  /**
-   * @description The color scheme of the image to be generated.
-   */
-  color_scheme?: string | null
-}
-
 export type PromptObject = {
-  /**
-   * @description The number of objects in the image.
-   */
-  number_of_objects?: number | null
-  /**
-   * @description The clothing of the object in the image.
-   */
-  clothing?: string | null
-  /**
-   * @description The location of the object in the image.
-   */
-  location?: string | null
-  /**
-   * @description The texture of the object.
-   */
-  texture?: string | null
-  /**
-   * @description The gender of the object in the image.
-   */
-  gender?: string | null
-  /**
-   * @description The action of the object in the image.
-   */
-  action?: string | null
-  /**
-   * @description The pose of the object in the image.
-   */
-  pose?: string | null
-  /**
-   * @description The relative size of the object in the image.
-   */
-  relative_size?: string | null
-  /**
-   * @description A description of the object to be generated.
-   */
-  description?: string | null
-  /**
-   * @description The orientation of the object in the image.
-   */
-  orientation?: string | null
   /**
    * @description The relationship of the object to other objects in the image.
    * @type string
    */
   relationship: string
   /**
+   * @description The orientation of the object in the image.
+   */
+  orientation?: string | null
+  /**
+   * @description The number of objects in the image.
+   */
+  number_of_objects?: number | null
+  /**
    * @description The shape and color of the object.
    */
   shape_and_color?: string | null
+  /**
+   * @description The relative size of the object in the image.
+   */
+  relative_size?: string | null
+  /**
+   * @description The clothing of the object in the image.
+   */
+  clothing?: string | null
+  /**
+   * @description The gender of the object in the image.
+   */
+  gender?: string | null
   /**
    * @description The appearance details of the object.
    */
@@ -3014,37 +3411,87 @@ export type PromptObject = {
    */
   expression?: string | null
   /**
+   * @description The texture of the object.
+   */
+  texture?: string | null
+  /**
+   * @description The pose of the object in the image.
+   */
+  pose?: string | null
+  /**
+   * @description A description of the object to be generated.
+   */
+  description?: string | null
+  /**
+   * @description The action of the object in the image.
+   */
+  action?: string | null
+  /**
    * @description The skin tone and texture of the object in the image.
    */
   skin_tone_and_texture?: string | null
+  /**
+   * @description The location of the object in the image.
+   */
+  location?: string | null
 }
 
 export type TextRender = {
-  /**
-   * @description Where the text sits in the image.
-   */
-  location?: string | null
-  /**
-   * @description Any other notable visual details of the text.
-   */
-  appearance_details?: string | null
-  /**
-   * @description The color of the text.
-   */
-  color?: string | null
   /**
    * @description The text to render. fibo-2 is also shown an image of it, so it renders as written.
    * @type string
    */
   text: string
   /**
+   * @description The style of the font.
+   */
+  font?: string | null
+  /**
+   * @description Where the text sits in the image.
+   */
+  location?: string | null
+  /**
+   * @description The color of the text.
+   */
+  color?: string | null
+  /**
    * @description The size of the text in the image.
    */
   size?: string | null
   /**
-   * @description The style of the font.
+   * @description Any other notable visual details of the text.
    */
-  font?: string | null
+  appearance_details?: string | null
+}
+
+export type Lighting = {
+  /**
+   * @description The direction of the lighting in the image to be generated.
+   */
+  direction?: string | null
+  /**
+   * @description The shadows in the image to be generated.
+   */
+  shadows?: string | null
+  /**
+   * @description The conditions of the lighting in the image to be generated.
+   */
+  conditions?: string | null
+}
+
+export type Aesthetics = {
+  /**
+   * @description The color scheme of the image to be generated.
+   */
+  color_scheme?: string | null
+  /**
+   * @description The composition of the image to be generated.
+   */
+  composition?: string | null
+  /**
+   * @description The mood and atmosphere of the image to be generated.
+   */
+  mood_atmosphere?: string | null
 }
 
 export type PhotographicCharacteristics = {
@@ -3066,40 +3513,45 @@ export type PhotographicCharacteristics = {
   lens_focal_length?: string | null
 }
 
-export type Lighting = {
-  /**
-   * @description The direction of the lighting in the image to be generated.
-   */
-  direction?: string | null
-  /**
-   * @description The shadows in the image to be generated.
-   */
-  shadows?: string | null
-  /**
-   * @description The conditions of the lighting in the image to be generated.
-   */
-  conditions?: string | null
-}
-
 export type VglEdit = {
-  /**
-   * @description The aesthetics of the image to be generated.
-   */
-  aesthetics?: Aesthetics | null
-  /**
-   * @description The background setting of the image to be generated.
-   */
-  background_setting?: string | null
   /**
    * @description A list of objects in the image to be generated, along with their attributes and relationships to other objects in the image.
    * @default []
    */
   objects?: PromptObject[] | null
   /**
+   * @description The artistic style of the image to be generated.
+   */
+  artistic_style?: string | null
+  /**
    * @description A list of text to be rendered in the image.
    * @default []
    */
   text_render?: TextRender[] | null
+  /**
+   * @description A short description of the image to be generated.
+   */
+  short_description?: string | null
+  /**
+   * @description The lighting of the image to be generated.
+   */
+  lighting?: Lighting | null
+  /**
+   * @description The style medium of the image to be generated.
+   */
+  style_medium?: string | null
+  /**
+   * @description The background setting of the image to be generated.
+   */
+  background_setting?: string | null
+  /**
+   * @description The context of the image to be generated.
+   */
+  context?: string | null
+  /**
+   * @description The aesthetics of the image to be generated.
+   */
+  aesthetics?: Aesthetics | null
   /**
    * @description The photographic characteristics of the image to be generated.
    */
@@ -3108,26 +3560,6 @@ export type VglEdit = {
    * @description The edit instruction for the image.
    */
   edit_instruction?: string | null
-  /**
-   * @description The context of the image to be generated.
-   */
-  context?: string | null
-  /**
-   * @description The artistic style of the image to be generated.
-   */
-  artistic_style?: string | null
-  /**
-   * @description The style medium of the image to be generated.
-   */
-  style_medium?: string | null
-  /**
-   * @description The lighting of the image to be generated.
-   */
-  lighting?: Lighting | null
-  /**
-   * @description A short description of the image to be generated.
-   */
-  short_description?: string | null
   [key: string]: unknown
 }
 
@@ -3158,12 +3590,16 @@ export const inputBriaFibo2EditAspectRatio = {
 export type InputBriaFibo2EditAspectRatioKey =
   (typeof inputBriaFibo2EditAspectRatio)[keyof typeof inputBriaFibo2EditAspectRatio]
 
+export const inputBriaFibo2EditResolutionEnum = {
+  '1K': '1K',
+  '2K': '2K',
+  '4K': '4K',
+} as const
+
+export type InputBriaFibo2EditResolutionEnumKey =
+  (typeof inputBriaFibo2EditResolutionEnum)[keyof typeof inputBriaFibo2EditResolutionEnum]
+
 export type InputBriaFibo2Edit = {
-  /**
-   * @description The edit, in free-form text. It is expanded into a VGL, which is returned. With 'vgl', the change to make to it. 'prompt' is accepted as an alias.
-   * @example Create a luxury fragrance poster by placing the perfume bottle from <image_2> upright on the grey boulder in the misty water from <image_3>, and add the minimalist typography from <image_1> in the upper sky.
-   */
-  instruction?: string | null
   /**
    * @description A VGL (Visual Generation Language) document. Alone, it is the edit as-is and must carry its 'edit_instruction'. With 'instruction', it is the first image's VGL, the baseline the edit is written from. Accepts what a previous request returned.
    */
@@ -3175,6 +3611,31 @@ export type InputBriaFibo2Edit = {
    */
   sync_mode?: boolean
   /**
+   * @description 1-4 images to edit (files or URLs). The instruction refers to them as <image_1>, <image_2> and so on, in the order they are sent.
+   * @example ["https://v3b.fal.media/files/b/0aaf2399/7tuRY3UT9tpKwYE1wX_SP_still-logo.png","https://v3b.fal.media/files/b/0aaf2399/T8kchxC_KKNEEkl-sK-Ge_still-perfume.png","https://v3b.fal.media/files/b/0aaf2399/9GKzb93bJ0SDaxAQlG0mr_still-background.png"]
+   * @type array
+   */
+  image_urls: string[]
+  /**
+   * @description Output aspect ratio, at about one megapixel. Left unset, the output keeps the ratio of the first image. A single image always keeps its own ratio.
+   */
+  aspect_ratio?: InputBriaFibo2EditAspectRatioKey | null
+  /**
+   * @description Mask (file or URL) marking the region to regenerate: white where the model should edit, black elsewhere. Single-image requests at resolution 1K only, at that image's size. A masked edit comes back at the image's own size, with its own pixels outside the mask. To change an object's shadow or reflection as well, include it in the mask.
+   */
+  mask_url?: string | null
+  /**
+   * @description 1K is about one megapixel, 1024x1024 at 1:1. 2K and 4K are the same edit enlarged 2x or 4x on each side by Bria's upscaler (4096x4096 at 1:1). A masked edit is 1K for now.
+   * @default '1K'
+   * @type string | undefined
+   */
+  resolution?: InputBriaFibo2EditResolutionEnumKey
+  /**
+   * @description The edit, in free-form text. It is expanded into a VGL, which is returned. With 'vgl', the change to make to it. 'prompt' is accepted as an alias.
+   * @example Create a luxury fragrance poster by placing the perfume bottle from <image_2> upright on the grey boulder in the misty water from <image_3>, and add the minimalist typography from <image_1> in the upper sky.
+   */
+  instruction?: string | null
+  /**
    * @description Random seed for reproducibility, 0 to 2147483647.
    * @minimum 0
    * @maximum 2147483647
@@ -3182,20 +3643,6 @@ export type InputBriaFibo2Edit = {
    * @type integer | undefined
    */
   seed?: number
-  /**
-   * @description Output aspect ratio, at about one megapixel. Left unset, the output keeps the ratio of the first image. A single image always keeps its own ratio.
-   */
-  aspect_ratio?: InputBriaFibo2EditAspectRatioKey | null
-  /**
-   * @description 1-4 images to edit (files or URLs). The instruction refers to them as <image_1>, <image_2> and so on, in the order they are sent.
-   * @example ["https://v3b.fal.media/files/b/0aaf2399/7tuRY3UT9tpKwYE1wX_SP_still-logo.png","https://v3b.fal.media/files/b/0aaf2399/T8kchxC_KKNEEkl-sK-Ge_still-perfume.png","https://v3b.fal.media/files/b/0aaf2399/9GKzb93bJ0SDaxAQlG0mr_still-background.png"]
-   * @type array
-   */
-  image_urls: string[]
-  /**
-   * @description Mask (file or URL) marking the region to regenerate: white where the model should edit, black elsewhere. Single-image requests only, at that image's size. A masked edit comes back at the image's own size, with its own pixels outside the mask.
-   */
-  mask_url?: string | null
 }
 
 /**
@@ -115418,6 +115865,18 @@ export type OutputXaiGrokImagineImageV20TextToImage = {
 }
 
 export type FalImageEndpoints = {
+  'alibaba/qwen-image-3.5/edit': {
+    /**
+     * @description Input for Qwen Image 3.5 image editing with reference images.
+     * @type object
+     */
+    input: InputAlibabaQwenImage35Edit
+    output: OutputAlibabaQwenImage35Edit
+  }
+  'alibaba/qwen-image-3.5/text-to-image': {
+    input: InputAlibabaQwenImage35TextToImage
+    output: OutputAlibabaQwenImage35TextToImage
+  }
   'alibaba/qwen-image-3/edit': {
     /**
      * @description Input for Qwen Image 3 image editing with reference images.
@@ -118630,6 +119089,9 @@ export type FalImageEndpoints = {
 }
 
 export const falPostEndpointIdEndpointId = {
+  'alibaba/qwen-image-3.5/edit': 'alibaba/qwen-image-3.5/edit',
+  'alibaba/qwen-image-3.5/text-to-image':
+    'alibaba/qwen-image-3.5/text-to-image',
   'alibaba/qwen-image-3/edit': 'alibaba/qwen-image-3/edit',
   'alibaba/qwen-image-3/text-to-image': 'alibaba/qwen-image-3/text-to-image',
   'baidu/unlimited-svg': 'baidu/unlimited-svg',
@@ -119507,6 +119969,8 @@ export type FalPostEndpointIdPath = {
 export type FalPostEndpointIdStatus200 = unknown
 
 export type FalPostEndpointIdBody =
+  | InputAlibabaQwenImage35Edit
+  | InputAlibabaQwenImage35TextToImage
   | InputAlibabaQwenImage3Edit
   | InputAlibabaQwenImage3TextToImage
   | InputBaiduUnlimitedSvg
@@ -120225,6 +120689,9 @@ export type FalPostEndpointIdResponses = {
 export type FalPostEndpointIdResponse = FalPostEndpointIdStatus200
 
 export const falGetEndpointIdRequestsRequestIdEndpointId = {
+  'alibaba/qwen-image-3.5/edit': 'alibaba/qwen-image-3.5/edit',
+  'alibaba/qwen-image-3.5/text-to-image':
+    'alibaba/qwen-image-3.5/text-to-image',
   'alibaba/qwen-image-3/edit': 'alibaba/qwen-image-3/edit',
   'alibaba/qwen-image-3/text-to-image': 'alibaba/qwen-image-3/text-to-image',
   'baidu/unlimited-svg': 'baidu/unlimited-svg',
@@ -121101,6 +121568,8 @@ export type FalGetEndpointIdRequestsRequestIdPath = {
 }
 
 export type FalGetEndpointIdRequestsRequestIdStatus200 =
+  | OutputAlibabaQwenImage35Edit
+  | OutputAlibabaQwenImage35TextToImage
   | OutputAlibabaQwenImage3Edit
   | OutputAlibabaQwenImage3TextToImage
   | OutputBaiduUnlimitedSvg
