@@ -22,7 +22,10 @@ vi.mock('../src/client', () => ({
   }),
 }))
 
-import { elevenlabsSpeech } from '../src/adapters/speech'
+import {
+  elevenlabsSpeech,
+  type ElevenLabsSpeechProviderOptions,
+} from '../src/adapters/speech'
 
 function makeLogger() {
   return {
@@ -439,7 +442,10 @@ describe('elevenlabsSpeech option validation', () => {
     dialogueConvertWithTimestampsMock.mockReset()
   })
 
-  function generate(modelOptions: Record<string, unknown>, speed?: number) {
+  function generate(
+    modelOptions: ElevenLabsSpeechProviderOptions,
+    speed?: number,
+  ) {
     const adapter = elevenlabsSpeech('eleven_v3', { apiKey: 'k' })
     return adapter.generateSpeech({
       model: 'eleven_v3',
@@ -448,7 +454,7 @@ describe('elevenlabsSpeech option validation', () => {
       ...(speed !== undefined ? { speed } : {}),
       modelOptions,
       logger: makeLogger(),
-    } as Parameters<typeof adapter.generateSpeech>[0])
+    })
   }
 
   it('rejects a NaN stability instead of sending it as JSON null', async () => {
@@ -462,9 +468,9 @@ describe('elevenlabsSpeech option validation', () => {
     await expect(
       generate({ voiceSettings: { similarityBoost: 1.5 } }),
     ).rejects.toThrow(/voiceSettings\.similarityBoost/)
-    await expect(
-      generate({ voiceSettings: { style: -0.1 } }),
-    ).rejects.toThrow(/voiceSettings\.style/)
+    await expect(generate({ voiceSettings: { style: -0.1 } })).rejects.toThrow(
+      /voiceSettings\.style/,
+    )
     await expect(
       generate({ voiceSettings: { stability: Number.POSITIVE_INFINITY } }),
     ).rejects.toThrow(/voiceSettings\.stability/)
@@ -523,7 +529,12 @@ describe('elevenlabsSpeech option validation', () => {
   it('accepts boundary values and forwards them', async () => {
     convertMock.mockResolvedValue(makeStream(new Uint8Array()))
     await generate({
-      voiceSettings: { stability: 0, similarityBoost: 1, style: 0 },
+      voiceSettings: {
+        stability: 0,
+        similarityBoost: 1,
+        style: 0,
+        useSpeakerBoost: false,
+      },
       seed: 4294967295,
       optimizeStreamingLatency: 4,
       previousRequestIds: ['a', 'b', 'c'],
@@ -535,6 +546,7 @@ describe('elevenlabsSpeech option validation', () => {
       stability: 0,
       similarity_boost: 1,
       style: 0,
+      use_speaker_boost: false,
     })
     expect(convertMock.mock.calls[0]![2].optimize_streaming_latency).toBe(4)
   })
