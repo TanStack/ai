@@ -126,11 +126,7 @@ describe('deepgramLiveTranscription', () => {
       ['nova-3', { utteranceEndMs: Number.NaN }, 'utteranceEndMs must be'],
       ['flux-general-en', { eotThreshold: 0.49 }, 'eotThreshold must be'],
       ['flux-general-en', { eotThreshold: 1.01 }, 'eotThreshold must be'],
-      [
-        'flux-general-en',
-        { eotThreshold: Number.NaN },
-        'eotThreshold must be',
-      ],
+      ['flux-general-en', { eotThreshold: Number.NaN }, 'eotThreshold must be'],
       ['flux-general-en', { eotTimeoutMs: 499 }, 'eotTimeoutMs must be'],
       ['flux-general-en', { eotTimeoutMs: 60001 }, 'eotTimeoutMs must be'],
       ['flux-general-en', { eotTimeoutMs: 1500.5 }, 'eotTimeoutMs must be'],
@@ -157,7 +153,7 @@ describe('deepgramLiveTranscription', () => {
     }
   })
 
-  it('accepts boundary numeric options', async () => {
+  it('accepts boundary values and ignores options for the other model family', async () => {
     const cases: Array<
       [
         'nova-3' | 'flux-general-en',
@@ -167,7 +163,7 @@ describe('deepgramLiveTranscription', () => {
     > = [
       [
         'nova-3',
-        { endpointing: 0, utteranceEndMs: 1000 },
+        { endpointing: 0, utteranceEndMs: 1000, eotThreshold: -1 },
         { endpointing: '0', utterance_end_ms: '1000' },
       ],
       [
@@ -177,7 +173,7 @@ describe('deepgramLiveTranscription', () => {
       ],
       [
         'flux-general-en',
-        { eotThreshold: 0.5, eotTimeoutMs: 500 },
+        { eotThreshold: 0.5, eotTimeoutMs: 500, endpointing: -1 },
         { eot_threshold: '0.5', eot_timeout_ms: '500' },
       ],
       [

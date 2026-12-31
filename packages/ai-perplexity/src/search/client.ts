@@ -1,3 +1,4 @@
+import { searchRequest } from './schema'
 import { getPerplexityApiKeyFromEnv } from '../utils/api-key'
 import { getPerplexityIntegrationHeaders } from '../utils/attribution'
 
@@ -47,8 +48,6 @@ export interface PerplexitySearchResponse {
 }
 
 const DEFAULT_BASE_URL = 'https://api.perplexity.ai'
-const MAX_QUERY_BATCH = 5
-const MAX_DOMAIN_FILTER = 20
 
 /**
  * Low-level HTTP client for the Perplexity Search API.
@@ -76,23 +75,13 @@ export class PerplexitySearchClient {
     request: PerplexitySearchRequest,
     init: { signal?: AbortSignal } = {},
   ): Promise<PerplexitySearchResponse> {
-    const query = normalizeQuery(request.query)
-    const domainFilter = validateDomainFilter(request.search_domain_filter)
-
-    const body: Record<string, unknown> = { query }
-    if (request.max_results !== undefined)
-      body.max_results = requireMaxResults(request.max_results)
-    if (request.max_tokens_per_page !== undefined)
-      body.max_tokens_per_page = requireMaxTokensPerPage(
-        request.max_tokens_per_page,
-      )
-    if (domainFilter) body.search_domain_filter = domainFilter
-    if (request.search_recency_filter)
-      body.search_recency_filter = request.search_recency_filter
-    if (request.search_after_date_filter)
-      body.search_after_date_filter = request.search_after_date_filter
-    if (request.search_before_date_filter)
-      body.search_before_date_filter = request.search_before_date_filter
+    const result = searchRequest.safeParse(request)
+    if (!result.success)
+      throw new Error(result.error.issues[0]?.message ?? result.error.message)
+    const body = result.data
+    if (!body.search_domain_filter?.length) delete body.search_domain_filter
+    if (!body.search_after_date_filter) delete body.search_after_date_filter
+    if (!body.search_before_date_filter) delete body.search_before_date_filter
 
     const response = await this.fetchImpl(`${this.baseURL}/search`, {
       method: 'POST',
@@ -117,89 +106,6 @@ export class PerplexitySearchClient {
 
     return parseSearchResponse(await response.json())
   }
-}
-
-function normalizeQuery(
-  query: string | ReadonlyArray<string>,
-): string | Array<string> {
-  if (typeof query === 'string') {
-    const trimmed = query.trim()
-    if (trimmed.length === 0) {
-      throw new Error(
-        'PerplexitySearchClient.search requires a non-empty `query`.',
-      )
-    }
-    return trimmed
-  }
-
-  if (query.length === 0) {
-    throw new Error(
-      'PerplexitySearchClient.search requires a non-empty `query`.',
-    )
-  }
-  if (query.length > MAX_QUERY_BATCH) {
-    throw new Error(
-      `query array must contain at most ${MAX_QUERY_BATCH} entries.`,
-    )
-  }
-
-  return query.map((entry) => {
-    if (typeof entry !== 'string' || entry.trim().length === 0) {
-      throw new Error(
-        'PerplexitySearchClient.search requires a non-empty `query`.',
-      )
-    }
-    return entry.trim()
-  })
-}
-
-function requireMaxResults(maxResults: number): number {
-  if (!Number.isInteger(maxResults) || maxResults < 1 || maxResults > 20) {
-    throw new Error('max_results must be an integer between 1 and 20.')
-  }
-  return maxResults
-}
-
-function requireMaxTokensPerPage(maxTokensPerPage: number): number {
-  if (!Number.isInteger(maxTokensPerPage) || maxTokensPerPage < 1) {
-    throw new Error('max_tokens_per_page must be a positive integer.')
-  }
-  return maxTokensPerPage
-}
-
-function validateDomainFilter(
-  filter: Array<string> | undefined,
-): Array<string> | undefined {
-  if (!filter || filter.length === 0) return undefined
-  if (filter.length > MAX_DOMAIN_FILTER) {
-    throw new Error(
-      `search_domain_filter must contain at most ${MAX_DOMAIN_FILTER} entries.`,
-    )
-  }
-  const entries = filter.map((entry) =>
-    typeof entry === 'string' ? entry.trim() : entry,
-  )
-  let hasAllow = false
-  let hasDeny = false
-  for (const entry of entries) {
-    const domain =
-      typeof entry === 'string' && entry.startsWith('-')
-        ? entry.slice(1).trim()
-        : entry
-    if (typeof domain !== 'string' || domain.length === 0) {
-      throw new Error(
-        'search_domain_filter entries must be non-empty domains, optionally prefixed with `-`.',
-      )
-    }
-    if (entry.startsWith('-')) hasDeny = true
-    else hasAllow = true
-  }
-  if (hasAllow && hasDeny) {
-    throw new Error(
-      'search_domain_filter cannot mix allowlist and denylist entries. Use only `-domain.com` for negation, or only bare domains for allowlist.',
-    )
-  }
-  return entries
 }
 
 function isSearchResult(value: unknown): value is PerplexitySearchResult {

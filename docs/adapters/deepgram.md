@@ -19,14 +19,14 @@ keywords:
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai @tanstack/ai-deepgram
-vue: @tanstack/ai @tanstack/ai-deepgram
-solid: @tanstack/ai @tanstack/ai-deepgram
-svelte: @tanstack/ai @tanstack/ai-deepgram
-preact: @tanstack/ai @tanstack/ai-deepgram
-angular: @tanstack/ai @tanstack/ai-deepgram
-vanilla: @tanstack/ai @tanstack/ai-deepgram
-octane: @tanstack/ai @tanstack/ai-deepgram
+react: @tanstack/ai @tanstack/ai-deepgram zod@4
+vue: @tanstack/ai @tanstack/ai-deepgram zod@4
+solid: @tanstack/ai @tanstack/ai-deepgram zod@4
+svelte: @tanstack/ai @tanstack/ai-deepgram zod@4
+preact: @tanstack/ai @tanstack/ai-deepgram zod@4
+angular: @tanstack/ai @tanstack/ai-deepgram zod@4
+vanilla: @tanstack/ai @tanstack/ai-deepgram zod@4
+octane: @tanstack/ai @tanstack/ai-deepgram zod@4
 
 <!-- ::end:tabs -->
 
