@@ -149,17 +149,14 @@ describe('fal adapters abort the provider request', () => {
   })
 
   it('speech: audio download', async () => {
-    const queue = falQueue({
-      result: { audio: { url: 'https://fal.media/files/speech.mp3' } },
-    })
+    const audioUrl = 'https://fal.media/files/speech.mp3'
+    const queue = falQueue({ result: { audio: { url: audioUrl } } })
     const download: Array<AbortSignal> = []
-    const downloadFetch = vi.fn(
-      (_input: RequestInfo | URL, init?: RequestInit) => hang(download, init),
-    )
-    vi.stubGlobal('fetch', downloadFetch)
+    vi.stubGlobal('fetch', vi.fn())
     const adapter = falSpeech('fal-ai/index-tts-2/text-to-speech', {
       apiKey: 'test-key',
-      fetch: queue.fetch,
+      fetch: (input, init) =>
+        input === audioUrl ? hang(download, init) : queue.fetch(input, init),
     })
     const controller = new AbortController()
     const run = adapter.generateSpeech({
@@ -169,7 +166,7 @@ describe('fal adapters abort the provider request', () => {
       logger,
     })
     run.catch(() => {})
-    await vi.waitFor(() => expect(downloadFetch).toHaveBeenCalled())
+    await vi.waitFor(() => expect(download).toHaveLength(1))
     controller.abort()
     await vi.waitFor(
       () => expect(download.at(-1)?.aborted, 'download aborted').toBe(true),
