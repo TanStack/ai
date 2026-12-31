@@ -87,6 +87,21 @@ describe('generateToolWrappers', () => {
     expect(code).toContain('return result.value')
   })
 
+  it.each([undefined, {}])(
+    'collects an empty object for a call without an argument (tool results: %j)',
+    async (toolResults) => {
+      const run = new Function(`
+        const __pendingToolCalls = [];
+        const __toolResults = {};
+        let __toolCallIdx = 0;
+        class __ToolCallNeeded extends Error {}
+        ${generateToolWrappers(tools, toolResults)}
+        return fetchData().catch(() => __pendingToolCalls);
+      `)
+      expect(await run()).toEqual([{ id: 'tc_0', name: 'fetchData', args: {} }])
+    },
+  )
+
   it('rejects tool names that would break out of the function identifier', () => {
     const malicious: ToolSchema = {
       name: "foo'); process.exit(1); (function bar() {",
@@ -165,6 +180,35 @@ describe('wrapCode', () => {
     expect(wrapped).toContain('"greet_1"')
     expect(wrapped).toContain('"success":true')
     expect(wrapped).toContain('"value":"Hi"')
+  })
+
+  it('prints errors, and values that JSON cannot hold', async () => {
+    const wrapped = wrapCode(
+      `
+      const loop = {};
+      loop.self = loop;
+      console.log('user', { id: 1 }, [2], null, undefined);
+      console.error('failed', new TypeError('boom'));
+      console.warn(loop);
+      console.info(1n);
+      class Unprintable extends Error {
+        toString() { throw 1 }
+        get [Symbol.toStringTag]() { throw 1 }
+      }
+      console.log(new Unprintable(), Object.assign(() => {}, { toString() { throw 1 } }));
+    `,
+      [],
+    )
+    const result = await new Function(`return ${wrapped.trim()}`)()
+
+    expect(result).toMatchObject({ status: 'done', success: true })
+    expect(result.logs).toEqual([
+      'user {"id":1} [2] null undefined',
+      'ERROR: failed TypeError: boom',
+      'WARN: [object Object]',
+      'INFO: 1',
+      '[Unserializable] [Unserializable]',
+    ])
   })
 
   it('includes console capture and __logs', () => {

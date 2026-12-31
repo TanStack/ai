@@ -30,6 +30,7 @@ import type {
   AnyTool,
   MidConversationChannels,
   Modality,
+  ModelReasoning,
   ReasoningCapability,
   TextOptions,
 } from '@tanstack/ai'
@@ -153,6 +154,10 @@ export class OpenAITextAdapter<
   // — which have no such surface — fail closed in preflight.
   override readonly supportsFileSources = true
   override readonly inputModalities = OPENAI_MODEL_INPUT_MODALITIES[this.model]
+  // Only unlisted models can supply their own reasoning levels.
+  '~customReasoning': ModelReasoning | undefined = this.inputModalities
+    ? false
+    : undefined
   /** Set from `OPENAI_MODEL_MID_CONVERSATION_CHANNELS` in the constructor. */
   override readonly midConversationChannels:
     | MidConversationChannels
@@ -183,7 +188,7 @@ export class OpenAITextAdapter<
 
   /** `chat({ reasoning })` goes out as `reasoning: { effort, summary }`. */
   protected override modelReasoning(model: string) {
-    return OPENAI_MODEL_REASONING[model]
+    return OPENAI_MODEL_REASONING[model] ?? this['~customReasoning']
   }
 
   /**

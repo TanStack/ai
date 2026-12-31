@@ -308,6 +308,29 @@ describe('a client tool answer that the server did not commit', () => {
     return connection
   }
 
+  it('ignores a client tool answer after disposal with a pending interrupt', async () => {
+    const connection = clientToolConnection(['ok'])
+    const connect = vi.spyOn(connection, 'connect')
+    const client = new ChatClient({
+      connection,
+      threadId: 't1',
+      tools: [askTool],
+    })
+    await client.sendMessage('Go.')
+    expect(client.getInterruptDescriptors()).toMatchObject([
+      { reason: 'tanstack:client_tool_execution', toolCallId: 'tc_ask' },
+    ])
+    client.dispose()
+    const messages = structuredClone(client.getMessages())
+    await client.addToolResult({
+      toolCallId: 'tc_ask',
+      tool: 'ask',
+      output: { answer: 'Nowhere' },
+    })
+    expect(client.getMessages()).toEqual(messages)
+    expect(connect).toHaveBeenCalledTimes(1)
+  })
+
   async function answerAndSettle(attempts: Array<Attempt>) {
     const client = new ChatClient({
       connection: clientToolConnection(attempts),

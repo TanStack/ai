@@ -92,6 +92,27 @@ describe('mergeHeaders', () => {
     expect(merged.get('x-beta')).toBe('b')
   })
 
+  it('deletes a name set earlier in the same source when a later entry is null', () => {
+    const fromRecord = mergeHeaders({
+      'X-Removed': 'gone',
+      'x-removed': null,
+      'x-keep': '1',
+    })
+    expect(fromRecord.has('x-removed')).toBe(false)
+    expect(fromRecord.get('x-keep')).toBe('1')
+
+    const fromEntries = mergeHeaders([
+      ['X-Removed', 'gone'],
+      ['x-removed', null],
+    ])
+    expect(fromEntries.has('x-removed')).toBe(false)
+  })
+
+  it('lets a value after a null in the same source set the header again', () => {
+    const merged = mergeHeaders({ 'x-removed': null, 'X-Removed': 'back' })
+    expect(merged.get('x-removed')).toBe('back')
+  })
+
   it('appends repeated values inside one source', () => {
     const merged = mergeHeaders(
       { 'x-tag': 'old' },

@@ -738,16 +738,31 @@ export type InputAlibabaHappyWanEditVideoResolutionEnumKey =
 
 export type InputAlibabaHappyWanEditVideo = {
   /**
-   * @description Up to 10 reference audio URLs (wav or mp3), each 2-45 seconds and at most 15 MB, totaling at most 45 seconds. Audio 1 is the first URL.
-   * @type array | undefined
+   * @description What to change. For example, 'convert the scene to claymation'.
+   * @minLength 1
+   * @maxLength 25000
+   * @pattern \S
+   * @example Convert the entire scene to a clay style
+   * @type string
    */
-  reference_audio_urls?: string[]
+  prompt: string
   /**
    * @description Output video resolution tier.
    * @default '1080p'
    * @type string | undefined
    */
   resolution?: InputAlibabaHappyWanEditVideoResolutionEnumKey
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. The upstream safety check cannot be disabled.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Video to edit. This is Video 1 in the prompt. Its duration is billed in addition to the output, which follows the source length.
+   * @type string
+   */
+  video_url: string
   /**
    * @description Up to 50 reference image URLs. Image 1 is the first URL.
    * @type array | undefined
@@ -759,31 +774,16 @@ export type InputAlibabaHappyWanEditVideo = {
    */
   reference_video_urls?: string[]
   /**
-   * @description Video to edit. This is Video 1 in the prompt. Its duration is billed in addition to the output, which follows the source length.
-   * @type string
+   * @description Up to 10 reference audio URLs (wav or mp3), each 2-45 seconds and at most 15 MB, totaling at most 45 seconds. Audio 1 is the first URL.
+   * @type array | undefined
    */
-  video_url: string
-  /**
-   * @description What to change. For example, 'convert the scene to claymation'.
-   * @minLength 1
-   * @maxLength 25000
-   * @pattern \S
-   * @example Convert the entire scene to a clay style
-   * @type string
-   */
-  prompt: string
+  reference_audio_urls?: string[]
   /**
    * @description Include an audio track on the output video.
    * @default true
    * @type boolean | undefined
    */
   audio?: boolean
-  /**
-   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
 }
 
 export type VideoFileBe26C5F8 = {
@@ -857,6 +857,11 @@ export type InputAlibabaHappyWanExtendVideoResolutionEnumKey =
  */
 export type InputAlibabaHappyWanExtendVideo = {
   /**
+   * @description Length of the new segment in seconds. Null lets the model choose. The original clip is not included in the output, but its duration is still billed.
+   * @default 5
+   */
+  duration?: number | null
+  /**
    * @description How to continue the video. The result is only the new segment, not the original clip.
    * @minLength 1
    * @maxLength 25000
@@ -866,22 +871,17 @@ export type InputAlibabaHappyWanExtendVideo = {
    */
   prompt: string
   /**
-   * @description Output video resolution tier.
-   * @default '1080p'
-   * @type string | undefined
-   */
-  resolution?: InputAlibabaHappyWanExtendVideoResolutionEnumKey
-  /**
    * @description Include an audio track on the output video.
    * @default true
    * @type boolean | undefined
    */
   audio?: boolean
   /**
-   * @description Length of the new segment in seconds. Null lets the model choose. The original clip is not included in the output, but its duration is still billed.
-   * @default 5
+   * @description Output video resolution tier.
+   * @default '1080p'
+   * @type string | undefined
    */
-  duration?: number | null
+  resolution?: InputAlibabaHappyWanExtendVideoResolutionEnumKey
   /**
    * @description Extra reference videos. Video 1 is video_url; these continue from Video 2. All clips together must total at most 45 seconds.
    * @type array | undefined
@@ -893,7 +893,7 @@ export type InputAlibabaHappyWanExtendVideo = {
    */
   video_url: string
   /**
-   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. The upstream safety check cannot be disabled.
    * @default true
    * @type boolean | undefined
    */
@@ -980,10 +980,14 @@ export type InputAlibabaHappyWanImageToVideoAspectRatioEnumKey =
 
 export type InputAlibabaHappyWanImageToVideo = {
   /**
-   * @description First frame of the generated video.
-   * @example https://storage.googleapis.com/falserverless/model_tests/wan/dragon-warrior.jpg
+   * @description Text prompt describing the motion to generate.
+   * @minLength 1
+   * @maxLength 25000
+   * @pattern \S
+   * @example The warrior raises their sword as embers drift past
+   * @type string
    */
-  start_image_url?: string | null
+  prompt: string
   /**
    * @description Last frame of the generated video.
    */
@@ -995,25 +999,11 @@ export type InputAlibabaHappyWanImageToVideo = {
    */
   resolution?: InputAlibabaHappyWanImageToVideoResolutionEnumKey
   /**
-   * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
-   * @default 5
-   */
-  duration?: number | null
-  /**
-   * @description Text prompt describing the motion to generate.
-   * @minLength 1
-   * @maxLength 25000
-   * @pattern \S
-   * @example The warrior raises their sword as embers drift past
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description Include an audio track on the output video.
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. The upstream safety check cannot be disabled.
    * @default true
    * @type boolean | undefined
    */
-  audio?: boolean
+  enable_safety_checker?: boolean
   /**
    * @description Output aspect ratio. Adaptive follows the input media when there is any.
    * @default 'adaptive'
@@ -1021,11 +1011,21 @@ export type InputAlibabaHappyWanImageToVideo = {
    */
   aspect_ratio?: InputAlibabaHappyWanImageToVideoAspectRatioEnumKey
   /**
-   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
+   * @default 5
+   */
+  duration?: number | null
+  /**
+   * @description Include an audio track on the output video.
    * @default true
    * @type boolean | undefined
    */
-  enable_safety_checker?: boolean
+  audio?: boolean
+  /**
+   * @description First frame of the generated video.
+   * @example https://storage.googleapis.com/falserverless/model_tests/wan/dragon-warrior.jpg
+   */
+  start_image_url?: string | null
 }
 
 export type VideoFileF9411785 = {
@@ -1096,38 +1096,6 @@ export type InputAlibabaHappyWanPrimeEditVideoResolutionEnumKey =
 
 export type InputAlibabaHappyWanPrimeEditVideo = {
   /**
-   * @description Up to 10 reference audio URLs (wav or mp3), each 2-45 seconds and at most 15 MB, totaling at most 45 seconds. Audio 1 is the first URL.
-   * @type array | undefined
-   */
-  reference_audio_urls?: string[]
-  /**
-   * @description Output video resolution tier. HDR requires 4k.
-   * @default '1080p'
-   * @type string | undefined
-   */
-  resolution?: InputAlibabaHappyWanPrimeEditVideoResolutionEnumKey
-  /**
-   * @description Up to 50 reference image URLs. Image 1 is the first URL.
-   * @type array | undefined
-   */
-  reference_image_urls?: string[]
-  /**
-   * @description Extra reference videos. Video 1 is video_url; these continue from Video 2. All clips together must total at most 45 seconds.
-   * @type array | undefined
-   */
-  reference_video_urls?: string[]
-  /**
-   * @description Video to edit. This is Video 1 in the prompt. Its duration is billed in addition to the output, which follows the source length.
-   * @type string
-   */
-  video_url: string
-  /**
-   * @description Output HDR video. Requires 4k resolution.
-   * @default false
-   * @type boolean | undefined
-   */
-  hdr?: boolean
-  /**
    * @description What to change. For example, 'convert the scene to claymation'.
    * @minLength 1
    * @maxLength 25000
@@ -1137,17 +1105,49 @@ export type InputAlibabaHappyWanPrimeEditVideo = {
    */
   prompt: string
   /**
+   * @description Video to edit. This is Video 1 in the prompt. Its duration is billed in addition to the output, which follows the source length.
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Extra reference videos. Video 1 is video_url; these continue from Video 2. All clips together must total at most 45 seconds.
+   * @type array | undefined
+   */
+  reference_video_urls?: string[]
+  /**
+   * @description Up to 50 reference image URLs. Image 1 is the first URL.
+   * @type array | undefined
+   */
+  reference_image_urls?: string[]
+  /**
+   * @description Up to 10 reference audio URLs (wav or mp3), each 2-45 seconds and at most 15 MB, totaling at most 45 seconds. Audio 1 is the first URL.
+   * @type array | undefined
+   */
+  reference_audio_urls?: string[]
+  /**
+   * @description Output HDR video. Requires 4k resolution.
+   * @default false
+   * @type boolean | undefined
+   */
+  hdr?: boolean
+  /**
    * @description Include an audio track on the output video.
    * @default true
    * @type boolean | undefined
    */
   audio?: boolean
   /**
-   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. The upstream safety check cannot be disabled.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description Output video resolution tier. HDR requires 4k.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputAlibabaHappyWanPrimeEditVideoResolutionEnumKey
 }
 
 export type VideoFile3186Ac68 = {
@@ -1218,32 +1218,11 @@ export type InputAlibabaHappyWanPrimeExtendVideoResolutionEnumKey =
 
 export type InputAlibabaHappyWanPrimeExtendVideo = {
   /**
-   * @description Output video resolution tier. HDR requires 4k.
-   * @default '1080p'
-   * @type string | undefined
-   */
-  resolution?: InputAlibabaHappyWanPrimeExtendVideoResolutionEnumKey
-  /**
-   * @description Length of the new segment in seconds. Null lets the model choose. The original clip is not included in the output, but its duration is still billed.
-   * @default 5
-   */
-  duration?: number | null
-  /**
-   * @description Extra reference videos. Video 1 is video_url; these continue from Video 2. All clips together must total at most 45 seconds.
-   * @type array | undefined
-   */
-  reference_video_urls?: string[]
-  /**
-   * @description Video to extend. This is Video 1. The original clip is billed, and the output is only the newly generated segment.
-   * @type string
-   */
-  video_url: string
-  /**
-   * @description Output HDR video. Requires 4k resolution.
-   * @default false
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. The upstream safety check cannot be disabled.
+   * @default true
    * @type boolean | undefined
    */
-  hdr?: boolean
+  enable_safety_checker?: boolean
   /**
    * @description How to continue the video. The result is only the new segment, not the original clip.
    * @minLength 1
@@ -1254,17 +1233,38 @@ export type InputAlibabaHappyWanPrimeExtendVideo = {
    */
   prompt: string
   /**
+   * @description Video to extend. This is Video 1. The original clip is billed, and the output is only the newly generated segment.
+   * @type string
+   */
+  video_url: string
+  /**
+   * @description Extra reference videos. Video 1 is video_url; these continue from Video 2. All clips together must total at most 45 seconds.
+   * @type array | undefined
+   */
+  reference_video_urls?: string[]
+  /**
+   * @description Output HDR video. Requires 4k resolution.
+   * @default false
+   * @type boolean | undefined
+   */
+  hdr?: boolean
+  /**
    * @description Include an audio track on the output video.
    * @default true
    * @type boolean | undefined
    */
   audio?: boolean
   /**
-   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
-   * @default true
-   * @type boolean | undefined
+   * @description Length of the new segment in seconds. Null lets the model choose. The original clip is not included in the output, but its duration is still billed.
+   * @default 5
    */
-  enable_safety_checker?: boolean
+  duration?: number | null
+  /**
+   * @description Output video resolution tier. HDR requires 4k.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputAlibabaHappyWanPrimeExtendVideoResolutionEnumKey
 }
 
 export type VideoFileB0258Cc4 = {
@@ -1323,16 +1323,6 @@ export type OutputAlibabaHappyWanPrimeExtendVideo = {
   video: VideoFileB0258Cc4
 }
 
-export const inputAlibabaHappyWanPrimeImageToVideoResolutionEnum = {
-  '480p': '480p',
-  '720p': '720p',
-  '1080p': '1080p',
-  '4k': '4k',
-} as const
-
-export type InputAlibabaHappyWanPrimeImageToVideoResolutionEnumKey =
-  (typeof inputAlibabaHappyWanPrimeImageToVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanPrimeImageToVideoResolutionEnum]
-
 export const inputAlibabaHappyWanPrimeImageToVideoAspectRatioEnum = {
   adaptive: 'adaptive',
   '21:9': '21:9',
@@ -1346,35 +1336,28 @@ export const inputAlibabaHappyWanPrimeImageToVideoAspectRatioEnum = {
 export type InputAlibabaHappyWanPrimeImageToVideoAspectRatioEnumKey =
   (typeof inputAlibabaHappyWanPrimeImageToVideoAspectRatioEnum)[keyof typeof inputAlibabaHappyWanPrimeImageToVideoAspectRatioEnum]
 
+export const inputAlibabaHappyWanPrimeImageToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type InputAlibabaHappyWanPrimeImageToVideoResolutionEnumKey =
+  (typeof inputAlibabaHappyWanPrimeImageToVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanPrimeImageToVideoResolutionEnum]
+
 export type InputAlibabaHappyWanPrimeImageToVideo = {
   /**
-   * @description First frame of the generated video.
-   * @example https://storage.googleapis.com/falserverless/model_tests/wan/dragon-warrior.jpg
-   */
-  start_image_url?: string | null
-  /**
-   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @description Include an audio track on the output video.
    * @default true
    * @type boolean | undefined
    */
-  enable_safety_checker?: boolean
-  /**
-   * @description Output video resolution tier. HDR requires 4k.
-   * @default '1080p'
-   * @type string | undefined
-   */
-  resolution?: InputAlibabaHappyWanPrimeImageToVideoResolutionEnumKey
+  audio?: boolean
   /**
    * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
    * @default 5
    */
   duration?: number | null
-  /**
-   * @description Output HDR video. Requires 4k resolution.
-   * @default false
-   * @type boolean | undefined
-   */
-  hdr?: boolean
   /**
    * @description Text prompt describing the motion to generate.
    * @minLength 1
@@ -1385,11 +1368,26 @@ export type InputAlibabaHappyWanPrimeImageToVideo = {
    */
   prompt: string
   /**
-   * @description Include an audio track on the output video.
+   * @description Output HDR video. Requires 4k resolution.
+   * @default false
+   * @type boolean | undefined
+   */
+  hdr?: boolean
+  /**
+   * @description First frame of the generated video.
+   * @example https://storage.googleapis.com/falserverless/model_tests/wan/dragon-warrior.jpg
+   */
+  start_image_url?: string | null
+  /**
+   * @description Last frame of the generated video.
+   */
+  end_image_url?: string | null
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. The upstream safety check cannot be disabled.
    * @default true
    * @type boolean | undefined
    */
-  audio?: boolean
+  enable_safety_checker?: boolean
   /**
    * @description Output aspect ratio. Adaptive follows the input media when there is any.
    * @default 'adaptive'
@@ -1397,9 +1395,11 @@ export type InputAlibabaHappyWanPrimeImageToVideo = {
    */
   aspect_ratio?: InputAlibabaHappyWanPrimeImageToVideoAspectRatioEnumKey
   /**
-   * @description Last frame of the generated video.
+   * @description Output video resolution tier. HDR requires 4k.
+   * @default '1080p'
+   * @type string | undefined
    */
-  end_image_url?: string | null
+  resolution?: InputAlibabaHappyWanPrimeImageToVideoResolutionEnumKey
 }
 
 export type VideoFile420C63F5 = {
@@ -1458,16 +1458,6 @@ export type OutputAlibabaHappyWanPrimeImageToVideo = {
   video: VideoFile420C63F5
 }
 
-export const inputAlibabaHappyWanPrimeReferenceToVideoResolutionEnum = {
-  '480p': '480p',
-  '720p': '720p',
-  '1080p': '1080p',
-  '4k': '4k',
-} as const
-
-export type InputAlibabaHappyWanPrimeReferenceToVideoResolutionEnumKey =
-  (typeof inputAlibabaHappyWanPrimeReferenceToVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanPrimeReferenceToVideoResolutionEnum]
-
 export const inputAlibabaHappyWanPrimeReferenceToVideoAspectRatioEnum = {
   adaptive: 'adaptive',
   '21:9': '21:9',
@@ -1481,18 +1471,23 @@ export const inputAlibabaHappyWanPrimeReferenceToVideoAspectRatioEnum = {
 export type InputAlibabaHappyWanPrimeReferenceToVideoAspectRatioEnumKey =
   (typeof inputAlibabaHappyWanPrimeReferenceToVideoAspectRatioEnum)[keyof typeof inputAlibabaHappyWanPrimeReferenceToVideoAspectRatioEnum]
 
+export const inputAlibabaHappyWanPrimeReferenceToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type InputAlibabaHappyWanPrimeReferenceToVideoResolutionEnumKey =
+  (typeof inputAlibabaHappyWanPrimeReferenceToVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanPrimeReferenceToVideoResolutionEnum]
+
 export type InputAlibabaHappyWanPrimeReferenceToVideo = {
   /**
-   * @description Up to 10 reference audio URLs (wav or mp3), each 2-45 seconds and at most 15 MB, totaling at most 45 seconds. Audio 1 is the first URL.
-   * @type array | undefined
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. The upstream safety check cannot be disabled.
+   * @default true
+   * @type boolean | undefined
    */
-  reference_audio_urls?: string[]
-  /**
-   * @description Output video resolution tier. HDR requires 4k.
-   * @default '1080p'
-   * @type string | undefined
-   */
-  resolution?: InputAlibabaHappyWanPrimeReferenceToVideoResolutionEnumKey
+  enable_safety_checker?: boolean
   /**
    * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
    * @default 5
@@ -1508,12 +1503,6 @@ export type InputAlibabaHappyWanPrimeReferenceToVideo = {
    */
   prompt: string
   /**
-   * @description Output HDR video. Requires 4k resolution.
-   * @default false
-   * @type boolean | undefined
-   */
-  hdr?: boolean
-  /**
    * @description Up to 10 reference video URLs totaling at most 45 seconds. Each clip must be 2-45 seconds, 24-60 fps, and at most 100 MB. Input video duration is billed in addition to the output.
    * @type array | undefined
    */
@@ -1523,6 +1512,17 @@ export type InputAlibabaHappyWanPrimeReferenceToVideo = {
    * @type array | undefined
    */
   reference_image_urls?: string[]
+  /**
+   * @description Up to 10 reference audio URLs (wav or mp3), each 2-45 seconds and at most 15 MB, totaling at most 45 seconds. Audio 1 is the first URL.
+   * @type array | undefined
+   */
+  reference_audio_urls?: string[]
+  /**
+   * @description Output HDR video. Requires 4k resolution.
+   * @default false
+   * @type boolean | undefined
+   */
+  hdr?: boolean
   /**
    * @description Include an audio track on the output video.
    * @default true
@@ -1536,11 +1536,11 @@ export type InputAlibabaHappyWanPrimeReferenceToVideo = {
    */
   aspect_ratio?: InputAlibabaHappyWanPrimeReferenceToVideoAspectRatioEnumKey
   /**
-   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
-   * @default true
-   * @type boolean | undefined
+   * @description Output video resolution tier. HDR requires 4k.
+   * @default '1080p'
+   * @type string | undefined
    */
-  enable_safety_checker?: boolean
+  resolution?: InputAlibabaHappyWanPrimeReferenceToVideoResolutionEnumKey
 }
 
 export type VideoFile35032905 = {
@@ -1599,16 +1599,6 @@ export type OutputAlibabaHappyWanPrimeReferenceToVideo = {
   video: VideoFile35032905
 }
 
-export const inputAlibabaHappyWanPrimeTextToVideoResolutionEnum = {
-  '480p': '480p',
-  '720p': '720p',
-  '1080p': '1080p',
-  '4k': '4k',
-} as const
-
-export type InputAlibabaHappyWanPrimeTextToVideoResolutionEnumKey =
-  (typeof inputAlibabaHappyWanPrimeTextToVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanPrimeTextToVideoResolutionEnum]
-
 export const inputAlibabaHappyWanPrimeTextToVideoAspectRatioEnum = {
   adaptive: 'adaptive',
   '21:9': '21:9',
@@ -1622,30 +1612,34 @@ export const inputAlibabaHappyWanPrimeTextToVideoAspectRatioEnum = {
 export type InputAlibabaHappyWanPrimeTextToVideoAspectRatioEnumKey =
   (typeof inputAlibabaHappyWanPrimeTextToVideoAspectRatioEnum)[keyof typeof inputAlibabaHappyWanPrimeTextToVideoAspectRatioEnum]
 
+export const inputAlibabaHappyWanPrimeTextToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '4k': '4k',
+} as const
+
+export type InputAlibabaHappyWanPrimeTextToVideoResolutionEnumKey =
+  (typeof inputAlibabaHappyWanPrimeTextToVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanPrimeTextToVideoResolutionEnum]
+
 export type InputAlibabaHappyWanPrimeTextToVideo = {
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. The upstream safety check cannot be disabled.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
+   * @default 5
+   */
+  duration?: number | null
   /**
    * @description Output HDR video. Requires 4k resolution.
    * @default false
    * @type boolean | undefined
    */
   hdr?: boolean
-  /**
-   * @description Output video resolution tier. HDR requires 4k.
-   * @default '1080p'
-   * @type string | undefined
-   */
-  resolution?: InputAlibabaHappyWanPrimeTextToVideoResolutionEnumKey
-  /**
-   * @description Include an audio track on the output video.
-   * @default true
-   * @type boolean | undefined
-   */
-  audio?: boolean
-  /**
-   * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
-   * @default 5
-   */
-  duration?: number | null
   /**
    * @description Text prompt for the generated video.
    * @minLength 1
@@ -1656,17 +1650,23 @@ export type InputAlibabaHappyWanPrimeTextToVideo = {
    */
   prompt: string
   /**
+   * @description Include an audio track on the output video.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
+  /**
    * @description Output aspect ratio. Adaptive follows the input media when there is any.
    * @default 'adaptive'
    * @type string | undefined
    */
   aspect_ratio?: InputAlibabaHappyWanPrimeTextToVideoAspectRatioEnumKey
   /**
-   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
-   * @default true
-   * @type boolean | undefined
+   * @description Output video resolution tier. HDR requires 4k.
+   * @default '1080p'
+   * @type string | undefined
    */
-  enable_safety_checker?: boolean
+  resolution?: InputAlibabaHappyWanPrimeTextToVideoResolutionEnumKey
 }
 
 export type VideoFile648D6891 = {
@@ -1749,22 +1749,6 @@ export type InputAlibabaHappyWanReferenceToVideoAspectRatioEnumKey =
 
 export type InputAlibabaHappyWanReferenceToVideo = {
   /**
-   * @description Up to 10 reference audio URLs (wav or mp3), each 2-45 seconds and at most 15 MB, totaling at most 45 seconds. Audio 1 is the first URL.
-   * @type array | undefined
-   */
-  reference_audio_urls?: string[]
-  /**
-   * @description Output video resolution tier.
-   * @default '1080p'
-   * @type string | undefined
-   */
-  resolution?: InputAlibabaHappyWanReferenceToVideoResolutionEnumKey
-  /**
-   * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
-   * @default 5
-   */
-  duration?: number | null
-  /**
    * @description How to use the reference media. Address items in list order, for example 'the subject in Image 1 walks past Video 1'.
    * @minLength 1
    * @maxLength 25000
@@ -1774,21 +1758,16 @@ export type InputAlibabaHappyWanReferenceToVideo = {
    */
   prompt: string
   /**
-   * @description Up to 10 reference video URLs totaling at most 45 seconds. Each clip must be 2-45 seconds, 24-60 fps, and at most 100 MB. Input video duration is billed in addition to the output.
-   * @type array | undefined
+   * @description Output video resolution tier.
+   * @default '1080p'
+   * @type string | undefined
    */
-  reference_video_urls?: string[]
+  resolution?: InputAlibabaHappyWanReferenceToVideoResolutionEnumKey
   /**
    * @description Up to 50 reference image URLs. Image 1 is the first URL.
    * @type array | undefined
    */
   reference_image_urls?: string[]
-  /**
-   * @description Include an audio track on the output video.
-   * @default true
-   * @type boolean | undefined
-   */
-  audio?: boolean
   /**
    * @description Output aspect ratio. Adaptive follows the input media when there is any.
    * @default 'adaptive'
@@ -1796,11 +1775,32 @@ export type InputAlibabaHappyWanReferenceToVideo = {
    */
   aspect_ratio?: InputAlibabaHappyWanReferenceToVideoAspectRatioEnumKey
   /**
-   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @description Up to 10 reference video URLs totaling at most 45 seconds. Each clip must be 2-45 seconds, 24-60 fps, and at most 100 MB. Input video duration is billed in addition to the output.
+   * @type array | undefined
+   */
+  reference_video_urls?: string[]
+  /**
+   * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
+   * @default 5
+   */
+  duration?: number | null
+  /**
+   * @description Up to 10 reference audio URLs (wav or mp3), each 2-45 seconds and at most 15 MB, totaling at most 45 seconds. Audio 1 is the first URL.
+   * @type array | undefined
+   */
+  reference_audio_urls?: string[]
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. The upstream safety check cannot be disabled.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description Include an audio track on the output video.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
 }
 
 export type VideoFileB2F5Abd5 = {
@@ -1883,18 +1883,6 @@ export type InputAlibabaHappyWanTextToVideoAspectRatioEnumKey =
 
 export type InputAlibabaHappyWanTextToVideo = {
   /**
-   * @description Output video resolution tier.
-   * @default '1080p'
-   * @type string | undefined
-   */
-  resolution?: InputAlibabaHappyWanTextToVideoResolutionEnumKey
-  /**
-   * @description Include an audio track on the output video.
-   * @default true
-   * @type boolean | undefined
-   */
-  audio?: boolean
-  /**
    * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
    * @default 5
    */
@@ -1909,17 +1897,29 @@ export type InputAlibabaHappyWanTextToVideo = {
    */
   prompt: string
   /**
+   * @description Include an audio track on the output video.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
+  /**
+   * @description Output video resolution tier.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputAlibabaHappyWanTextToVideoResolutionEnumKey
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. The upstream safety check cannot be disabled.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
    * @description Output aspect ratio. Adaptive follows the input media when there is any.
    * @default 'adaptive'
    * @type string | undefined
    */
   aspect_ratio?: InputAlibabaHappyWanTextToVideoAspectRatioEnumKey
-  /**
-   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
 }
 
 export type VideoFileAcfc73A1 = {
@@ -1993,6 +1993,18 @@ export type InputAlibabaHappyWanUsPrimeExtendVideoResolutionEnumKey =
  */
 export type InputAlibabaHappyWanUsPrimeExtendVideo = {
   /**
+   * @description Output video resolution tier.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputAlibabaHappyWanUsPrimeExtendVideoResolutionEnumKey
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. The upstream safety check cannot be disabled.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
    * @description How to continue the video. The result is only the new segment, not the original clip.
    * @minLength 1
    * @maxLength 25000
@@ -2002,17 +2014,16 @@ export type InputAlibabaHappyWanUsPrimeExtendVideo = {
    */
   prompt: string
   /**
-   * @description Output video resolution tier.
-   * @default '1080p'
-   * @type string | undefined
-   */
-  resolution?: InputAlibabaHappyWanUsPrimeExtendVideoResolutionEnumKey
-  /**
    * @description Include an audio track on the output video.
    * @default true
    * @type boolean | undefined
    */
   audio?: boolean
+  /**
+   * @description Video to extend. This is Video 1. The original clip is billed, and the output is only the newly generated segment.
+   * @type string
+   */
+  video_url: string
   /**
    * @description Length of the new segment in seconds. Null lets the model choose. The original clip is not included in the output, but its duration is still billed.
    * @default 5
@@ -2023,17 +2034,6 @@ export type InputAlibabaHappyWanUsPrimeExtendVideo = {
    * @type array | undefined
    */
   reference_video_urls?: string[]
-  /**
-   * @description Video to extend. This is Video 1. The original clip is billed, and the output is only the newly generated segment.
-   * @type string
-   */
-  video_url: string
-  /**
-   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
 }
 
 export type VideoFileD2D77Ddd = {
@@ -2092,15 +2092,6 @@ export type OutputAlibabaHappyWanUsPrimeExtendVideo = {
   duration: number
 }
 
-export const inputAlibabaHappyWanUsPrimeImageToVideoResolutionEnum = {
-  '480p': '480p',
-  '720p': '720p',
-  '1080p': '1080p',
-} as const
-
-export type InputAlibabaHappyWanUsPrimeImageToVideoResolutionEnumKey =
-  (typeof inputAlibabaHappyWanUsPrimeImageToVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanUsPrimeImageToVideoResolutionEnum]
-
 export const inputAlibabaHappyWanUsPrimeImageToVideoAspectRatioEnum = {
   adaptive: 'adaptive',
   '21:9': '21:9',
@@ -2114,16 +2105,52 @@ export const inputAlibabaHappyWanUsPrimeImageToVideoAspectRatioEnum = {
 export type InputAlibabaHappyWanUsPrimeImageToVideoAspectRatioEnumKey =
   (typeof inputAlibabaHappyWanUsPrimeImageToVideoAspectRatioEnum)[keyof typeof inputAlibabaHappyWanUsPrimeImageToVideoAspectRatioEnum]
 
+export const inputAlibabaHappyWanUsPrimeImageToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+} as const
+
+export type InputAlibabaHappyWanUsPrimeImageToVideoResolutionEnumKey =
+  (typeof inputAlibabaHappyWanUsPrimeImageToVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanUsPrimeImageToVideoResolutionEnum]
+
 export type InputAlibabaHappyWanUsPrimeImageToVideo = {
+  /**
+   * @description Include an audio track on the output video.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
+  /**
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. The upstream safety check cannot be disabled.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description Output aspect ratio. Adaptive follows the input media when there is any.
+   * @default 'adaptive'
+   * @type string | undefined
+   */
+  aspect_ratio?: InputAlibabaHappyWanUsPrimeImageToVideoAspectRatioEnumKey
+  /**
+   * @description Text prompt describing the motion to generate.
+   * @minLength 1
+   * @maxLength 25000
+   * @pattern \S
+   * @example The warrior raises their sword as embers drift past
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Last frame of the generated video.
+   */
+  end_image_url?: string | null
   /**
    * @description First frame of the generated video.
    * @example https://storage.googleapis.com/falserverless/model_tests/wan/dragon-warrior.jpg
    */
   start_image_url?: string | null
-  /**
-   * @description Last frame of the generated video.
-   */
-  end_image_url?: string | null
   /**
    * @description Output video resolution tier.
    * @default '1080p'
@@ -2135,33 +2162,6 @@ export type InputAlibabaHappyWanUsPrimeImageToVideo = {
    * @default 5
    */
   duration?: number | null
-  /**
-   * @description Text prompt describing the motion to generate.
-   * @minLength 1
-   * @maxLength 25000
-   * @pattern \S
-   * @example The warrior raises their sword as embers drift past
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description Include an audio track on the output video.
-   * @default true
-   * @type boolean | undefined
-   */
-  audio?: boolean
-  /**
-   * @description Output aspect ratio. Adaptive follows the input media when there is any.
-   * @default 'adaptive'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputAlibabaHappyWanUsPrimeImageToVideoAspectRatioEnumKey
-  /**
-   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
 }
 
 export type VideoFile1Fdc4798 = {
@@ -2220,15 +2220,6 @@ export type OutputAlibabaHappyWanUsPrimeImageToVideo = {
   duration: number
 }
 
-export const inputAlibabaHappyWanUsPrimeReferenceToVideoResolutionEnum = {
-  '480p': '480p',
-  '720p': '720p',
-  '1080p': '1080p',
-} as const
-
-export type InputAlibabaHappyWanUsPrimeReferenceToVideoResolutionEnumKey =
-  (typeof inputAlibabaHappyWanUsPrimeReferenceToVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanUsPrimeReferenceToVideoResolutionEnum]
-
 export const inputAlibabaHappyWanUsPrimeReferenceToVideoAspectRatioEnum = {
   adaptive: 'adaptive',
   '21:9': '21:9',
@@ -2242,32 +2233,16 @@ export const inputAlibabaHappyWanUsPrimeReferenceToVideoAspectRatioEnum = {
 export type InputAlibabaHappyWanUsPrimeReferenceToVideoAspectRatioEnumKey =
   (typeof inputAlibabaHappyWanUsPrimeReferenceToVideoAspectRatioEnum)[keyof typeof inputAlibabaHappyWanUsPrimeReferenceToVideoAspectRatioEnum]
 
+export const inputAlibabaHappyWanUsPrimeReferenceToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+} as const
+
+export type InputAlibabaHappyWanUsPrimeReferenceToVideoResolutionEnumKey =
+  (typeof inputAlibabaHappyWanUsPrimeReferenceToVideoResolutionEnum)[keyof typeof inputAlibabaHappyWanUsPrimeReferenceToVideoResolutionEnum]
+
 export type InputAlibabaHappyWanUsPrimeReferenceToVideo = {
-  /**
-   * @description Up to 10 reference audio URLs (wav or mp3), each 2-45 seconds and at most 15 MB, totaling at most 45 seconds. Audio 1 is the first URL.
-   * @type array | undefined
-   */
-  reference_audio_urls?: string[]
-  /**
-   * @description Output video resolution tier.
-   * @default '1080p'
-   * @type string | undefined
-   */
-  resolution?: InputAlibabaHappyWanUsPrimeReferenceToVideoResolutionEnumKey
-  /**
-   * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
-   * @default 5
-   */
-  duration?: number | null
-  /**
-   * @description How to use the reference media. Address items in list order, for example 'the subject in Image 1 walks past Video 1'.
-   * @minLength 1
-   * @maxLength 25000
-   * @pattern \S
-   * @example Image 1 walks through the scene in Video 1 and waves at the camera.
-   * @type string
-   */
-  prompt: string
   /**
    * @description Up to 10 reference video URLs totaling at most 45 seconds. Each clip must be 2-45 seconds, 24-60 fps, and at most 100 MB. Input video duration is billed in addition to the output.
    * @type array | undefined
@@ -2279,11 +2254,10 @@ export type InputAlibabaHappyWanUsPrimeReferenceToVideo = {
    */
   reference_image_urls?: string[]
   /**
-   * @description Include an audio track on the output video.
-   * @default true
-   * @type boolean | undefined
+   * @description Up to 10 reference audio URLs (wav or mp3), each 2-45 seconds and at most 15 MB, totaling at most 45 seconds. Audio 1 is the first URL.
+   * @type array | undefined
    */
-  audio?: boolean
+  reference_audio_urls?: string[]
   /**
    * @description Output aspect ratio. Adaptive follows the input media when there is any.
    * @default 'adaptive'
@@ -2291,11 +2265,37 @@ export type InputAlibabaHappyWanUsPrimeReferenceToVideo = {
    */
   aspect_ratio?: InputAlibabaHappyWanUsPrimeReferenceToVideoAspectRatioEnumKey
   /**
-   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. The upstream safety check cannot be disabled.
    * @default true
    * @type boolean | undefined
    */
   enable_safety_checker?: boolean
+  /**
+   * @description How to use the reference media. Address items in list order, for example 'the subject in Image 1 walks past Video 1'.
+   * @minLength 1
+   * @maxLength 25000
+   * @pattern \S
+   * @example Image 1 walks through the scene in Video 1 and waves at the camera.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Include an audio track on the output video.
+   * @default true
+   * @type boolean | undefined
+   */
+  audio?: boolean
+  /**
+   * @description Output video resolution tier.
+   * @default '1080p'
+   * @type string | undefined
+   */
+  resolution?: InputAlibabaHappyWanUsPrimeReferenceToVideoResolutionEnumKey
+  /**
+   * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
+   * @default 5
+   */
+  duration?: number | null
 }
 
 export type VideoFile64D84240 = {
@@ -2384,16 +2384,17 @@ export type InputAlibabaHappyWanUsPrimeTextToVideo = {
    */
   resolution?: InputAlibabaHappyWanUsPrimeTextToVideoResolutionEnumKey
   /**
-   * @description Include an audio track on the output video.
+   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. The upstream safety check cannot be disabled.
    * @default true
    * @type boolean | undefined
    */
-  audio?: boolean
+  enable_safety_checker?: boolean
   /**
-   * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
-   * @default 5
+   * @description Output aspect ratio. Adaptive follows the input media when there is any.
+   * @default 'adaptive'
+   * @type string | undefined
    */
-  duration?: number | null
+  aspect_ratio?: InputAlibabaHappyWanUsPrimeTextToVideoAspectRatioEnumKey
   /**
    * @description Text prompt for the generated video.
    * @minLength 1
@@ -2404,17 +2405,16 @@ export type InputAlibabaHappyWanUsPrimeTextToVideo = {
    */
   prompt: string
   /**
-   * @description Output aspect ratio. Adaptive follows the input media when there is any.
-   * @default 'adaptive'
-   * @type string | undefined
-   */
-  aspect_ratio?: InputAlibabaHappyWanUsPrimeTextToVideoAspectRatioEnumKey
-  /**
-   * @description Enable fal content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. On DashScope routes, disabling also requests the upstream DataInspection opt-out; MiniMax moderation is independent.
+   * @description Include an audio track on the output video.
    * @default true
    * @type boolean | undefined
    */
-  enable_safety_checker?: boolean
+  audio?: boolean
+  /**
+   * @description Output duration in seconds. Null lets the model choose a length from the prompt and any reference media.
+   * @default 5
+   */
+  duration?: number | null
 }
 
 export type VideoFile0C2Fe7B6 = {
@@ -105921,12 +105921,12 @@ export type InputPixverseV7ImageToVideo = {
   generate_audio_switch?: boolean
 }
 
-export type File43Adbe09 = {
+export type File3C8A1799 = {
   /**
-   * @description The mime type of the file.
-   * @example image/png
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  content_type?: string | null
+  file_size?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
@@ -105938,38 +105938,39 @@ export type File43Adbe09 = {
    */
   file_name?: string | null
   /**
-   * @description The size of the file in bytes.
-   * @example 4404019
+   * @description The mime type of the file.
+   * @example image/png
    */
-  file_size?: number | null
+  content_type?: string | null
 }
 
 export type OutputPixverseV7ImageToVideo = {
   /**
    * @description The generated video
-   * @example {"content_type":"video/mp4","url":"https://storage.googleapis.com/falserverless/model_tests/video_models/output-3.mp4","file_name":"output.mp4","file_size":6420765}
+   * @example {"file_size":7306002,"url":"https://v3b.fal.media/files/b/0ab676c8/gmQTtjy-5jTiWQWjTA8I9_output.mp4","file_name":"output.mp4","content_type":"video/mp4"}
    * @type object
    */
-  video: File43Adbe09
+  video: File3C8A1799
 }
 
 export type VideoReferenceV7 = {
-  /**
-   * @description A unique name for this reference. Use @ref_name in the prompt to refer to it.
-   * @example motion
-   */
-  ref_name?: string | null
   /**
    * @description URL of the reference video (MP4 or MOV, 3 to 30 seconds, at most 1920px per side, at most 50MB)
    * @example https://v3.fal.media/files/rabbit/88-jI3VWXU4Q8kSNrWo3c_output.mp4
    * @type string
    */
   video_url: string
+  /**
+   * @description A unique name for this reference. Use @ref_name in the prompt to refer to it.
+   * @example motion
+   */
+  ref_name?: string | null
 }
 
 export type AudioReferenceV7 = {
   /**
    * @description URL of the reference audio (MP3, M4A, or WAV, 3 to 30 seconds, at most 15MB)
+   * @example https://storage.googleapis.com/falserverless/model_tests/diffrythm/rock_en.wav
    * @type string
    */
   audio_url: string
@@ -105982,7 +105983,7 @@ export type AudioReferenceV7 = {
 
 export type ImageReferenceV7 = {
   /**
-   * @description URL of the reference image
+   * @description URL of the reference image (at most 4000px per side, at most 20MB)
    * @example https://v3.fal.media/files/zebra/qL93Je8ezvzQgDOEzTjKF_KhGKZTEebZcDw6T5rwQPK_output.png
    * @type string
    */
@@ -105993,6 +105994,16 @@ export type ImageReferenceV7 = {
    */
   ref_name?: string | null
 }
+
+export const inputPixverseV7ReferenceToVideoResolutionEnum = {
+  '480p': '480p',
+  '720p': '720p',
+  '1080p': '1080p',
+  '2k': '2k',
+} as const
+
+export type InputPixverseV7ReferenceToVideoResolutionEnumKey =
+  (typeof inputPixverseV7ReferenceToVideoResolutionEnum)[keyof typeof inputPixverseV7ReferenceToVideoResolutionEnum]
 
 export const inputPixverseV7ReferenceToVideoAspectRatioEnum = {
   auto: 'auto',
@@ -106009,17 +106020,50 @@ export const inputPixverseV7ReferenceToVideoAspectRatioEnum = {
 export type InputPixverseV7ReferenceToVideoAspectRatioEnumKey =
   (typeof inputPixverseV7ReferenceToVideoAspectRatioEnum)[keyof typeof inputPixverseV7ReferenceToVideoAspectRatioEnum]
 
-export const inputPixverseV7ReferenceToVideoResolutionEnum = {
-  '480p': '480p',
-  '720p': '720p',
-  '1080p': '1080p',
-  '2k': '2k',
-} as const
-
-export type InputPixverseV7ReferenceToVideoResolutionEnumKey =
-  (typeof inputPixverseV7ReferenceToVideoResolutionEnum)[keyof typeof inputPixverseV7ReferenceToVideoResolutionEnum]
-
 export type InputPixverseV7ReferenceToVideo = {
+  /**
+   * @description Describe the role of each reference, using @ref_name to refer to it. Limited to 20000 characters.
+   * @example Use @subject as the character reference, follow the camera movement of @motion, and sync the action to the beat of @sound.
+   * @type string
+   */
+  prompt: string
+  /**
+   * @description Reference videos, each at least 3 seconds and 30 seconds combined. Provide at least one image or video reference.
+   * @example [{"video_url":"https://v3.fal.media/files/rabbit/88-jI3VWXU4Q8kSNrWo3c_output.mp4","ref_name":"motion"}]
+   * @type array | undefined
+   */
+  video_references?: VideoReferenceV7[]
+  /**
+   * @description Reference audio clips, each at least 3 seconds and 30 seconds combined.
+   * @example [{"audio_url":"https://storage.googleapis.com/falserverless/model_tests/diffrythm/rock_en.wav","ref_name":"sound"}]
+   * @type array | undefined
+   */
+  audio_references?: AudioReferenceV7[]
+  /**
+   * @description Enable audio generation (BGM, SFX, dialogue)
+   * @default false
+   * @type boolean | undefined
+   */
+  generate_audio_switch?: boolean
+  /**
+   * @description Authorized callers may set false to request relaxed screening.
+   * @default true
+   * @type boolean | undefined
+   */
+  enable_safety_checker?: boolean
+  /**
+   * @description The resolution of the generated video
+   * @default '720p'
+   * @type string | undefined
+   */
+  resolution?: InputPixverseV7ReferenceToVideoResolutionEnumKey
+  /**
+   * @description
+   *             The same seed and the same prompt given to the same version of the model
+   *             will output the same video every time.
+   *
+   */
+  seed?: number | null
   /**
    * @description The duration of the generated video in seconds. v7 supports values from 3 to 60 seconds
    * @minimum 3
@@ -106029,66 +106073,25 @@ export type InputPixverseV7ReferenceToVideo = {
    */
   duration?: number
   /**
-   * @description Reference videos, each at least 3 seconds and 30 seconds combined. Provide at least one image or video reference.
-   * @type array | undefined
-   */
-  video_references?: VideoReferenceV7[]
-  /**
    * @description The aspect ratio of the generated video. 'auto' lets the model choose.
    * @default 'auto'
    * @type string | undefined
    */
   aspect_ratio?: InputPixverseV7ReferenceToVideoAspectRatioEnumKey
   /**
-   * @description
-   *             The same seed and the same prompt given to the same version of the model
-   *             will output the same video every time.
-   *
-   */
-  seed?: number | null
-  /**
-   * @description Reference audio clips, each at least 3 seconds and 30 seconds combined.
-   * @type array | undefined
-   */
-  audio_references?: AudioReferenceV7[]
-  /**
    * @description Reference images. Provide at least one image or video reference.
    * @example [{"image_url":"https://v3.fal.media/files/zebra/qL93Je8ezvzQgDOEzTjKF_KhGKZTEebZcDw6T5rwQPK_output.png","ref_name":"subject"}]
    * @type array | undefined
    */
   image_references?: ImageReferenceV7[]
-  /**
-   * @description Describe the role of each reference, using @ref_name to refer to it. Limited to 20000 characters.
-   * @example Use @subject as the character reference, follow the camera movement of @motion, and sync the action to the beat of @sound.
-   * @type string
-   */
-  prompt: string
-  /**
-   * @description The resolution of the generated video
-   * @default '720p'
-   * @type string | undefined
-   */
-  resolution?: InputPixverseV7ReferenceToVideoResolutionEnumKey
-  /**
-   * @description Authorized callers may set false to request relaxed screening.
-   * @default true
-   * @type boolean | undefined
-   */
-  enable_safety_checker?: boolean
-  /**
-   * @description Enable audio generation (BGM, SFX, dialogue)
-   * @default false
-   * @type boolean | undefined
-   */
-  generate_audio_switch?: boolean
 }
 
-export type FileDd0Bf5D1 = {
+export type FileF02Fb321 = {
   /**
-   * @description The mime type of the file.
-   * @example image/png
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  content_type?: string | null
+  file_size?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
@@ -106100,19 +106103,19 @@ export type FileDd0Bf5D1 = {
    */
   file_name?: string | null
   /**
-   * @description The size of the file in bytes.
-   * @example 4404019
+   * @description The mime type of the file.
+   * @example image/png
    */
-  file_size?: number | null
+  content_type?: string | null
 }
 
 export type OutputPixverseV7ReferenceToVideo = {
   /**
    * @description The generated video
-   * @example {"content_type":"video/mp4","url":"https://storage.googleapis.com/falserverless/model_tests/video_models/output-4.mp4","file_name":"output.mp4","file_size":5485412}
+   * @example {"file_size":3189479,"url":"https://v3b.fal.media/files/b/0ab676d1/cjvBUXrL5aZAJtSB32-EP_output.mp4","file_name":"output.mp4","content_type":"video/mp4"}
    * @type object
    */
-  video: FileDd0Bf5D1
+  video: FileF02Fb321
 }
 
 export const inputPixverseV7TextToVideoAspectRatioEnum = {
@@ -106187,12 +106190,12 @@ export type InputPixverseV7TextToVideo = {
   generate_audio_switch?: boolean
 }
 
-export type File13Fc5Efd = {
+export type File8C18078D = {
   /**
-   * @description The mime type of the file.
-   * @example image/png
+   * @description The size of the file in bytes.
+   * @example 4404019
    */
-  content_type?: string | null
+  file_size?: number | null
   /**
    * @description The URL where the file can be downloaded from.
    * @type string
@@ -106204,19 +106207,19 @@ export type File13Fc5Efd = {
    */
   file_name?: string | null
   /**
-   * @description The size of the file in bytes.
-   * @example 4404019
+   * @description The mime type of the file.
+   * @example image/png
    */
-  file_size?: number | null
+  content_type?: string | null
 }
 
 export type OutputPixverseV7TextToVideo = {
   /**
    * @description The generated video
-   * @example {"content_type":"video/mp4","url":"https://storage.googleapis.com/falserverless/model_tests/video_models/output-4.mp4","file_name":"output.mp4","file_size":5485412}
+   * @example {"file_size":3555849,"url":"https://v3b.fal.media/files/b/0ab676bf/2bMAXja32aKCzZgRldCHY_output.mp4","file_name":"output.mp4","content_type":"video/mp4"}
    * @type object
    */
-  video: File13Fc5Efd
+  video: File8C18078D
 }
 
 export const inputSandAiMagi2ImageToVideoAspectRatioEnum = {

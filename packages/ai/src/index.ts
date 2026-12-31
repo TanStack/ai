@@ -672,6 +672,7 @@ export {
   PunctuationStrategy,
   BatchStrategy,
   WordBoundaryStrategy,
+  SmoothStrategy,
   CompositeStrategy,
   PartialJSONParser,
   defaultJSONParser,
@@ -679,6 +680,8 @@ export {
 } from './activities/chat/stream/index'
 export type {
   ChunkStrategy,
+  SmoothStrategyOptions,
+  TextSegmenter,
   ChunkRecording,
   InternalToolCallState,
   ProcessorResult,

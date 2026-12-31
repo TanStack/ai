@@ -80,6 +80,21 @@ describe('elevenlabsTranscription adapter', () => {
     expect(body.cloud_storage_url).toBeUndefined()
   })
 
+  it('decodes a plain base64 string to a Blob file upload', async () => {
+    convertMock.mockResolvedValue({ text: '', words: [] })
+    const adapter = elevenlabsTranscription('scribe_v1', { apiKey: 'k' })
+
+    await adapter.transcribe({
+      model: 'scribe_v1',
+      audio: 'QUJD',
+      logger: makeLogger(),
+    })
+
+    const body = convertMock.mock.calls[0]![0]
+    expect(await body.file.text()).toBe('ABC')
+    expect(body.cloud_storage_url).toBeUndefined()
+  })
+
   it('treats a plain https string as cloud_storage_url', async () => {
     convertMock.mockResolvedValue({ text: '', words: [] })
     const adapter = elevenlabsTranscription('scribe_v1', { apiKey: 'k' })

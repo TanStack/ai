@@ -961,8 +961,15 @@ export function runReaperConformance(config: ReaperConformanceConfig): void {
           const detachedSince = Date.now()
           await detachedRun(store.runs, runId, threadId, detachedSince)
           await waitForJournal(handle, paths)
-          const read = await handle.process.exec(journalReadCommand(paths, 0))
-          const text = decodeJournalRead(read.stdout)
+          // The redirect creates the journal before printf writes the line.
+          const deadline = Date.now() + 15_000
+          let text = ''
+          for (;;) {
+            const read = await handle.process.exec(journalReadCommand(paths, 0))
+            text = decodeJournalRead(read.stdout)
+            if (text.includes('{"delta":"1"}') || Date.now() > deadline) break
+            await sleep(100)
+          }
           // Producing, provably: the first line is there and the sentinel is not.
           expect(text).toContain('{"delta":"1"}')
           expect(text).not.toContain('__exit')

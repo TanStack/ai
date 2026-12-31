@@ -196,6 +196,8 @@ export type ChatUIChromeComponents<
 export type ChatUIPartsComponents<TOptions> = {
   [K in ChatUIPartKey]?: ComponentType<PartProps<TOptions, K>>
 } & {
+  /** Render a tool call with no matching entry in toolsComponents. */
+  unknownTool?: ComponentType<{ part: ToolCallPart; result?: ToolResultPart }>
   fallback?: ComponentType<PartProps<TOptions>>
 }
 
@@ -390,6 +392,21 @@ function withWidgets(
     if (component) out[key] = component
   }
   return out
+}
+
+/**
+ * The entry for `name`, without what a plain object inherits, such as
+ * `constructor`. It compares values because a `Proxy` map can answer for
+ * names that it does not own, so `Object.hasOwn` would skip its components.
+ */
+function widgetFor(
+  map: Record<string, ComponentType<any> | undefined>,
+  name: string,
+) {
+  const widget = map[name]
+  // `map` as the receiver makes `__proto__` resolve as it does on `map`.
+  const inherited: unknown = Reflect.get(Object.prototype, name, map)
+  return widget === inherited ? undefined : widget
 }
 
 function bindMap(
@@ -827,10 +844,14 @@ export function createChatUI<
     const widgets = useContext(WidgetsContext)
     if (selected.key === 'toolCall') {
       const name = selected.part.name
-      const Tool = widgets.tools[name] as
+      const Tool = widgetFor(widgets.tools, name) as
         | ComponentType<ToolProps<TOptions>>
         | undefined
       if (!Tool) {
+        const UnknownTool = widgets.parts.unknownTool
+        if (UnknownTool) {
+          return <UnknownTool part={selected.part} result={selected.result} />
+        }
         warn(`tool:${name}`, `[tanstack-ai-ui] Missing tools.${name} component`)
         return null
       }
