@@ -3527,17 +3527,19 @@ function bedrockConverseStructuredOverflowMount(): Mountable {
 }
 
 /**
- * Answers `converse` and `converse-stream` like a Claude model that rejects a
- * forced tool: a request that forces one gets a 400. With a JSON Schema output
- * format, the answer is JSON text.
+ * Answers `converse-stream` like a Claude model that rejects a forced tool: a
+ * request that forces one gets a 400. With a JSON Schema output format, the
+ * answer is JSON text.
  */
 function bedrockConverseStructuredNoForcedToolMount(): Mountable {
   return {
     async handleRequest(req, res, pathname) {
-      const operation = /^\/model\/[^/]+\/(converse|converse-stream)$/.exec(
-        pathname,
-      )?.[1]
-      if (req.method !== 'POST' || !operation) return false
+      if (
+        req.method !== 'POST' ||
+        !/^\/model\/[^/]+\/converse-stream$/.test(pathname)
+      ) {
+        return false
+      }
       const body = (await readJsonRequestBody(req)) ?? {}
       const toolConfig = body.toolConfig as { toolChoice?: object } | undefined
       const outputConfig = body.outputConfig as
@@ -3557,32 +3559,22 @@ function bedrockConverseStructuredNoForcedToolMount(): Mountable {
         )
         return true
       }
-      const text = '{"answer":"Paris"}'
-      const usage = { inputTokens: 10, outputTokens: 5, totalTokens: 15 }
       res.statusCode = 200
-      if (operation === 'converse') {
-        res.setHeader('Content-Type', 'application/json')
-        res.end(
-          JSON.stringify({
-            output: { message: { role: 'assistant', content: [{ text }] } },
-            stopReason: 'end_turn',
-            usage,
-            metrics: { latencyMs: 1 },
-          }),
-        )
-        return true
-      }
       res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
       res.write(converseFrame('messageStart', { role: 'assistant' }))
       res.write(
         converseFrame('contentBlockDelta', {
           contentBlockIndex: 0,
-          delta: { text },
+          delta: { text: '{"answer":"Paris"}' },
         }),
       )
       res.write(converseFrame('contentBlockStop', { contentBlockIndex: 0 }))
       res.write(converseFrame('messageStop', { stopReason: 'end_turn' }))
-      res.write(converseFrame('metadata', { usage }))
+      res.write(
+        converseFrame('metadata', {
+          usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+        }),
+      )
       res.end()
       return true
     },

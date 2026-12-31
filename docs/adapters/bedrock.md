@@ -373,7 +373,7 @@ The other models take no `reasoning`. `us.deepseek.r1-v1:0` always thinks, and h
 
 On Converse, structured output forces a tool, and Claude cannot think while a tool is forced. So the structured output call sends no thinking.
 
-Claude Opus and Sonnet 5.5 and 5.6, and Fable and Mythos 5.1 and 5.2, reject a forced tool. For these models, the adapter sends your schema as Bedrock's [JSON Schema output format](https://docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html) instead. This call sends no thinking either.
+Claude Opus and Sonnet 5.5 and 5.6, and Fable and Mythos 5.1 and 5.2, reject a forced tool. For these models, the adapter sends your schema as Bedrock's [JSON Schema output format](https://docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html) instead. They are not in the catalog yet, so use them with `createBedrockConverse`.
 
 ### Models
 

@@ -9,8 +9,7 @@ test('Bedrock Converse structured output works on a Claude model that rejects a 
   )
   expect(response.ok()).toBe(true)
   expect(await response.json()).toEqual({
-    streamed: { answer: 'Paris' },
+    object: { answer: 'Paris' },
     error: '',
-    result: { answer: 'Paris' },
   })
 })

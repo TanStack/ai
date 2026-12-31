@@ -750,18 +750,20 @@ export class BedrockConverseTextAdapter<
     options: TextOptions<TProviderOptions>,
     outputSchema: JSONSchema,
   ): ConverseCommandInput {
-    // Claude rejects a forced tool while thinking is on, so the structured
-    // output request goes without `chat({ reasoning })`.
-    const { reasoning: _reasoning, ...requestOptions } = options
-    const input = this.buildInput(requestOptions)
     if (this.canForceTool()) {
-      return { ...input, toolConfig: buildStructuredToolConfig(outputSchema) }
+      // Claude rejects a forced tool while thinking is on, so the forced
+      // structured-output tool goes without `chat({ reasoning })`.
+      const { reasoning: _reasoning, ...requestOptions } = options
+      return {
+        ...this.buildInput(requestOptions),
+        toolConfig: buildStructuredToolConfig(outputSchema),
+      }
     }
     // The model must answer now, so the request has no tools. Bedrock then
     // takes tool history only as text.
-    const { toolConfig: _toolConfig, ...rest } = input
+    const { toolConfig: _toolConfig, ...input } = this.buildInput(options)
     return {
-      ...rest,
+      ...input,
       messages: toolBlocksToText(input.messages ?? []),
       outputConfig: buildStructuredOutputConfig(outputSchema),
     }

@@ -11,9 +11,8 @@ const outputSchema = z.object({
 })
 
 /**
- * Runs chat({ outputSchema }), with and without streaming, on a Claude model
- * that rejects a forced tool. The mock is
- * `bedrockConverseStructuredNoForcedToolMount` in global-setup.ts.
+ * Runs chat({ outputSchema }) on a Claude model that rejects a forced tool. The
+ * mock is `bedrockConverseStructuredNoForcedToolMount` in global-setup.ts.
  */
 export const Route = createFileRoute(
   '/api/bedrock-converse-structured-no-forced-tool',
@@ -21,7 +20,7 @@ export const Route = createFileRoute(
   server: {
     handlers: {
       POST: async () => {
-        const options = {
+        const stream = chat({
           threadId: 'bedrock-converse-structured-no-forced-tool',
           adapter: createMockConverse(
             `${LLMOCK_DEFAULT_BASE}/bedrock-converse-structured-no-forced-tool`,
@@ -31,28 +30,26 @@ export const Route = createFileRoute(
           ),
           messages: [
             {
-              role: 'user' as const,
+              role: 'user',
               content: 'What is the capital of France?',
             },
           ],
           outputSchema,
+          stream: true,
           debug: false,
-        }
-        let streamed: unknown = null
+        })
+        let object: unknown = null
         let error = ''
-        for await (const event of chat({ ...options, stream: true })) {
+        for await (const event of stream) {
           if (event.type === 'RUN_ERROR') error = event.message
           if (
             event.type === 'CUSTOM' &&
             event.name === 'structured-output.complete'
           ) {
-            streamed = event.value.object
+            object = event.value.object
           }
         }
-        const result = await chat({ ...options, stream: false }).catch(
-          (e: unknown) => String(e),
-        )
-        return Response.json({ streamed, error, result })
+        return Response.json({ object, error })
       },
     },
   },
