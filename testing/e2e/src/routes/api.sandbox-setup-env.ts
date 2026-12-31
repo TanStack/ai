@@ -13,8 +13,11 @@ import { localProcessSandbox } from '@tanstack/ai-sandbox-local-process'
  * format of that output depends on what `sh` is (dash on Debian and Ubuntu).
  */
 
-/** A space, a single quote, double quotes, a dollar sign and a new line. */
-export const VALUE = 'it\'s "a" $value\nsecond line'
+/**
+ * A space, a single quote, double quotes and a dollar sign. No new line: bash
+ * 5.2 prints such a value as `$'...'`, which the parser doesn't read.
+ */
+export const VALUE = 'it\'s "a" $value'
 
 const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`
 

@@ -771,7 +771,11 @@ export class LocalProcessHandle implements SandboxHandle {
    * the one that `pwd` prints in a sandbox shell (with symlinks resolved).
    */
   private fromHostRoot(p: string): string | undefined {
-    for (const root of [this.root, realpathSync(this.root)]) {
+    // A removed root has no real path, and a later write creates it again.
+    const roots = existsSync(this.root)
+      ? [this.root, realpathSync(this.root)]
+      : [this.root]
+    for (const root of roots) {
       if (p === root || p.startsWith(root + path.sep)) {
         return path.relative(root, p)
       }

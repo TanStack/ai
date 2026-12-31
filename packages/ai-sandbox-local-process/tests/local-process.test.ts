@@ -504,6 +504,14 @@ describe('local-process + bootstrap + ensure', () => {
     await sbx.destroy()
   }, 30_000)
 
+  it('writes to an absolute path after the workspace was removed', async () => {
+    const sbx = await fresh()
+    await sbx.fs.remove('/workspace')
+    await sbx.fs.write('/result.txt', 'ok')
+    expect(await sbx.fs.read('/workspace/result.txt')).toBe('ok')
+    await sbx.destroy()
+  })
+
   it('ensure() creates a sandbox and resumes it on a second run', async () => {
     const def = defineSandbox({
       id: 'lp-repo',
