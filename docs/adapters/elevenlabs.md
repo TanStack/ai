@@ -21,14 +21,14 @@ The quick setup below builds a live voice conversation with an ElevenLabs agent.
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs
-vue: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs
-solid: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs
-svelte: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs
-preact: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs
-angular: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs
-vanilla: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs
-octane: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs
+react: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs zod@4
+vue: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs zod@4
+solid: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs zod@4
+svelte: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs zod@4
+preact: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs zod@4
+angular: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs zod@4
+vanilla: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs zod@4
+octane: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs zod@4
 
 <!-- ::end:tabs -->
 
@@ -168,6 +168,16 @@ console.log(result.audio); // Base64-encoded audio
 
 - `format` takes `mp3` (the default), `pcm`, `opus`, or `wav`. The adapter throws for `aac` and `flac` before it calls the API.
 - For a dialogue with several voices, or for timings, see [Dialogue and timings](#dialogue-and-timings).
+
+If a speech option falls outside these limits, `generateSpeech()` throws before it calls ElevenLabs. All numbers must be finite.
+
+| Option | Allowed values |
+| --- | --- |
+| `voiceSettings.stability`, `voiceSettings.similarityBoost`, `voiceSettings.style` | 0 to 1 |
+| `speed`, `voiceSettings.speed` | Greater than 0 |
+| `seed` | Integer from 0 to 4294967295 |
+| `optimizeStreamingLatency` | Integer from 0 to 4 |
+| `previousRequestIds`, `nextRequestIds` | Up to 3 IDs per list |
 
 See [Text-to-Speech](../media/text-to-speech).
 
