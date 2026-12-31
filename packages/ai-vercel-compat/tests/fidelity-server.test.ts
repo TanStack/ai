@@ -113,7 +113,6 @@ function textStep(text: string): Step {
         tanstack: {
           responseItems: [{ id: `msg-${text}` }],
           reasoningItem: true,
-          openRouterReasoning: { text: `why-${text}` },
         },
       },
     },
@@ -221,10 +220,6 @@ describe('TanStack server, AI SDK client: fidelity', () => {
     ])
     // The response items name one model call, so a two-step message drops them.
     expect(assistant[0]?.metadata?.tanstack).not.toHaveProperty('responseItems')
-    // The reasoning is the last step's, so it must not go on every step.
-    expect(assistant[0]?.metadata?.tanstack).not.toHaveProperty(
-      'openRouterReasoning',
-    )
     expect(assistant[0]?.metadata?.tanstack).toMatchObject({
       reasoningItem: true,
     })

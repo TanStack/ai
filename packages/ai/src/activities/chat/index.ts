@@ -2949,8 +2949,6 @@ class TextEngine<
         metadata.responseItems = incoming.responseItems
       if (incoming?.reasoningItem !== undefined)
         metadata.reasoningItem = incoming.reasoningItem
-      if (incoming?.openRouterReasoning !== undefined)
-        metadata.openRouterReasoning = incoming.openRouterReasoning
     }
     if (chunk.type === EventType.RUN_ERROR) {
       metadata.stopReason ??= 'error'

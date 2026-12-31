@@ -456,7 +456,7 @@ const stream = chat({
 - `openRouterText` takes no `budgetTokens`. `openRouterResponsesText` sends `budgetTokens` as `reasoning.maxTokens`, and adds `summary: "auto"` so that the thinking text streams.
 - The types know the levels of each model. Your editor shows them when you type `reasoning`.
 
-`openRouterText` sends the reasoning of an assistant message back when the next request uses the same model and the same `variant`. It keeps structured reasoning in order, with its signatures and encrypted data. A `~` alias such as `~anthropic/claude-haiku-latest` sends its reasoning back too.
+After a tool call, `openRouterText` sends the reasoning of the model back with the tool result. The next request must use the same model and the same `variant`. It keeps structured reasoning in order, with its signatures and encrypted data. A `~` alias such as `~anthropic/claude-haiku-latest` sends its reasoning back too.
 
 The adapter does not send the reasoning back in these cases:
 

@@ -55,6 +55,30 @@ const responseEvent = (text = 'Done') => ({
   sequence_number: 1,
   response: response(text),
 })
+const toolCallDelta = [
+  {
+    index: 0,
+    id: 'call_1',
+    type: 'function',
+    function: { name: 'lookup', arguments: '{}' },
+  },
+]
+/** A restored tool call that carries the reasoning of its model call. */
+const toolCallWith = (reasoning: unknown) => [
+  {
+    id: 'call_1',
+    type: 'function' as const,
+    function: { name: 'lookup', arguments: '{}' },
+    metadata: { reasoning },
+  },
+]
+const toolResult = {
+  role: 'tool' as const,
+  toolCallId: 'call_1',
+  content: 'ok',
+}
+const toolCallStart = (chunks: Array<AdapterYieldChunk>) =>
+  chunks.find((c) => c.type === EventType.TOOL_CALL_START)
 const collect = async (stream: AsyncIterable<AdapterYieldChunk>) => {
   const chunks: Array<AdapterYieldChunk> = []
   for await (const chunk of stream) chunks.push(chunk)
@@ -139,6 +163,9 @@ describe('native OpenRouter replay parity', () => {
         messages: [
           {
             role: 'assistant',
+            toolCalls: toolCallWith({
+              details: [{ type: 'reasoning.text', text: 'Earlier reasoning' }],
+            }),
             content: 'Earlier reply',
             thinking: [{ content: 'Earlier reasoning' }],
             metadata: {
@@ -149,20 +176,16 @@ describe('native OpenRouter replay parity', () => {
                   model,
                 },
                 model: fallback,
-                openRouterReasoning: {
-                  details: [
-                    { type: 'reasoning.text', text: 'Earlier reasoning' },
-                  ],
-                },
               },
             },
           },
+          toolResult,
           { role: 'user', content: 'Continue' },
         ],
       }),
     )
     expect(mock.bodies[0]).toMatchObject({
-      messages: [{ role: 'assistant' }, { role: 'user' }],
+      messages: [{ role: 'assistant' }, { role: 'tool' }, { role: 'user' }],
     })
     expect(JSON.stringify(mock.bodies[0])).not.toContain('"reasoning_details"')
   })
@@ -179,6 +202,7 @@ describe('native OpenRouter replay parity', () => {
         messages: [
           {
             role: 'assistant',
+            toolCalls: toolCallWith({ details }),
             content: 'Earlier reply',
             metadata: {
               tanstack: {
@@ -188,10 +212,10 @@ describe('native OpenRouter replay parity', () => {
                   model,
                 },
                 model: model + ':thinking',
-                openRouterReasoning: { details },
               },
             },
           },
+          toolResult,
           { role: 'user', content: 'Continue' },
         ],
       }),
@@ -200,6 +224,7 @@ describe('native OpenRouter replay parity', () => {
       model: model + ':thinking',
       messages: [
         { role: 'assistant', reasoning_details: details },
+        { role: 'tool' },
         { role: 'user' },
       ],
     })
@@ -215,6 +240,13 @@ describe('native OpenRouter replay parity', () => {
         messages: [
           {
             role: 'assistant',
+            toolCalls: toolCallWith({
+              details: [
+                { type: 'reasoning.text', text: 'valid-fragment' },
+                { type: 'reasoning.encrypted', data: { invalid: true } },
+              ],
+              text: 'fallback-reasoning',
+            }),
             content: 'Earlier reply',
             metadata: {
               tanstack: {
@@ -223,16 +255,10 @@ describe('native OpenRouter replay parity', () => {
                   api: 'openai-completions',
                   model,
                 },
-                openRouterReasoning: {
-                  details: [
-                    { type: 'reasoning.text', text: 'valid-fragment' },
-                    { type: 'reasoning.encrypted', data: { invalid: true } },
-                  ],
-                  text: 'fallback-reasoning',
-                },
               },
             },
           },
+          toolResult,
           { role: 'user', content: 'Continue' },
         ],
       }),
@@ -240,6 +266,7 @@ describe('native OpenRouter replay parity', () => {
     expect(mock.bodies[0]).toMatchObject({
       messages: [
         { role: 'assistant', content: 'Earlier reply' },
+        { role: 'tool' },
         { role: 'user', content: 'Continue' },
       ],
     })
@@ -257,6 +284,7 @@ describe('native OpenRouter replay parity', () => {
         messages: [
           {
             role: 'assistant',
+            toolCalls: toolCallWith({ details: [], text: 'plain-reasoning' }),
             content: 'Earlier reply',
             metadata: {
               tanstack: {
@@ -265,13 +293,10 @@ describe('native OpenRouter replay parity', () => {
                   api: 'openai-completions',
                   model,
                 },
-                openRouterReasoning: {
-                  details: [],
-                  text: 'plain-reasoning',
-                },
               },
             },
           },
+          toolResult,
           { role: 'user', content: 'Continue' },
         ],
       }),
@@ -283,19 +308,21 @@ describe('native OpenRouter replay parity', () => {
           content: 'Earlier reply',
           reasoning: 'plain-reasoning',
         },
+        { role: 'tool' },
         { role: 'user', content: 'Continue' },
       ],
     })
     expect(JSON.stringify(mock.bodies[0])).not.toContain('"reasoning_details"')
   })
 
-  it('drops openRouterReasoning when streamed reasoning_details is not an array', async () => {
+  it('drops reasoning when streamed reasoning_details is not an array', async () => {
     const mock = sdk('chat', [
       chatChunk(
         {
           reasoning: 'plain-fallback',
           reasoning_details: { type: 'reasoning.text', text: 'not-an-array' },
           content: 'Done',
+          tool_calls: toolCallDelta,
         },
         'stop',
       ),
@@ -308,9 +335,8 @@ describe('native OpenRouter replay parity', () => {
         messages: [{ role: 'user', content: 'Hi' }],
       }),
     )
-    const finished = chunks.find((c) => c.type === EventType.RUN_FINISHED)
-    expect(finished).toBeDefined()
-    expect(tanstackMetadata(finished)?.openRouterReasoning).toBeUndefined()
+    expect(toolCallStart(chunks)).toBeDefined()
+    expect(toolCallStart(chunks)?.metadata?.reasoning).toBeUndefined()
   })
 
   it('ignores null entries during reasoning text extraction while still dropping malformed replay', async () => {
@@ -320,6 +346,7 @@ describe('native OpenRouter replay parity', () => {
           reasoning: 'plain-fallback',
           reasoning_details: [null, { type: 'reasoning.text', text: 'Plan' }],
           content: 'Done',
+          tool_calls: toolCallDelta,
         },
         'stop',
       ),
@@ -339,12 +366,11 @@ describe('native OpenRouter replay parity', () => {
     expect(
       chunks.find((c) => c.type === EventType.TEXT_MESSAGE_CONTENT),
     ).toMatchObject({ delta: 'Done' })
-    const finished = chunks.find((c) => c.type === EventType.RUN_FINISHED)
-    expect(finished).toBeDefined()
-    expect(tanstackMetadata(finished)?.openRouterReasoning).toBeUndefined()
+    expect(toolCallStart(chunks)).toBeDefined()
+    expect(toolCallStart(chunks)?.metadata?.reasoning).toBeUndefined()
   })
 
-  it('joins streamed reasoning fragments and stores them for replay', async () => {
+  it('joins streamed reasoning fragments and stores them on the tool call', async () => {
     const mock = sdk('chat', [
       chatChunk(
         {
@@ -367,6 +393,7 @@ describe('native OpenRouter replay parity', () => {
             { type: 'reasoning.encrypted', index: 1, data: 'data' },
           ],
           content: 'Done',
+          tool_calls: toolCallDelta,
         },
         'stop',
       ),
@@ -379,17 +406,18 @@ describe('native OpenRouter replay parity', () => {
         messages: [{ role: 'user', content: 'Hi' }],
       }),
     )
-    const finished = chunks.find((c) => c.type === EventType.RUN_FINISHED)
-    expect(tanstackMetadata(finished)?.openRouterReasoning).toEqual({
-      details: [
-        {
-          type: 'reasoning.text',
-          index: 0,
-          text: 'Look up Boston',
-          signature: 'sig',
-        },
-        { type: 'reasoning.encrypted', index: 1, data: 'opaque-data' },
-      ],
+    expect(toolCallStart(chunks)?.metadata).toMatchObject({
+      reasoning: {
+        details: [
+          {
+            type: 'reasoning.text',
+            index: 0,
+            text: 'Look up Boston',
+            signature: 'sig',
+          },
+          { type: 'reasoning.encrypted', index: 1, data: 'opaque-data' },
+        ],
+      },
     })
   })
 
@@ -405,6 +433,7 @@ describe('native OpenRouter replay parity', () => {
         messages: [
           {
             role: 'assistant',
+            toolCalls: toolCallWith({ details }),
             content: 'Earlier reply',
             metadata: {
               tanstack: {
@@ -414,10 +443,10 @@ describe('native OpenRouter replay parity', () => {
                   model: alias,
                 },
                 model: 'anthropic/claude-haiku-5.5',
-                openRouterReasoning: { details },
               },
             },
           },
+          toolResult,
           { role: 'user', content: 'Continue' },
         ],
       }),
@@ -425,6 +454,7 @@ describe('native OpenRouter replay parity', () => {
     expect(mock.bodies[0]).toMatchObject({
       messages: [
         { role: 'assistant', reasoning_details: details },
+        { role: 'tool' },
         { role: 'user' },
       ],
     })
@@ -456,6 +486,7 @@ describe('native OpenRouter replay parity', () => {
               },
             ],
             content: 'Done',
+            tool_calls: toolCallDelta,
           },
           'stop',
         ),
@@ -478,6 +509,7 @@ describe('native OpenRouter replay parity', () => {
               { type: 'reasoning.text', index: 1, id: 'r-a', text: 'Part B' },
             ],
             content: 'Done',
+            tool_calls: toolCallDelta,
           },
           'stop',
         ),
@@ -501,28 +533,25 @@ describe('native OpenRouter replay parity', () => {
               { type: 'reasoning.text', index: 0, id: 'r-b', text: 'Conflict' },
             ],
             content: 'Done',
+            tool_calls: toolCallDelta,
           },
           'stop',
         ),
       ],
     },
-  ])(
-    'drops openRouterReasoning on $name during stream assembly',
-    async ({ events }) => {
-      const mock = sdk('chat', events)
-      const chunks = await collect(
-        mock.adapter.chatStream({
-          threadId: 'thread-1',
-          logger,
-          model,
-          messages: [{ role: 'user', content: 'Hi' }],
-        }),
-      )
-      const finished = chunks.find((c) => c.type === EventType.RUN_FINISHED)
-      expect(finished).toBeDefined()
-      expect(tanstackMetadata(finished)?.openRouterReasoning).toBeUndefined()
-    },
-  )
+  ])('drops reasoning on $name during stream assembly', async ({ events }) => {
+    const mock = sdk('chat', events)
+    const chunks = await collect(
+      mock.adapter.chatStream({
+        threadId: 'thread-1',
+        logger,
+        model,
+        messages: [{ role: 'user', content: 'Hi' }],
+      }),
+    )
+    expect(toolCallStart(chunks)).toBeDefined()
+    expect(toolCallStart(chunks)?.metadata?.reasoning).toBeUndefined()
+  })
 
   it.each(['chat', 'responses'] as const)(
     'replays foreign ordered thinking and IDs through %s',
@@ -539,11 +568,6 @@ describe('native OpenRouter replay parity', () => {
           metadata: {
             tanstack: {
               source: { provider: 'other', api: 'other', model: 'other' },
-              openRouterReasoning: {
-                details: [
-                  { type: 'reasoning.encrypted', data: 'foreign-state' },
-                ],
-              },
             },
           },
           toolCalls: [
@@ -554,7 +578,15 @@ describe('native OpenRouter replay parity', () => {
                 name: 'inspect',
                 arguments: '{ "n":9007199254740993,"nested":{"s":"ok"} }',
               },
-              metadata: { itemId: 'stale-item', namespace: 'tools' },
+              metadata: {
+                itemId: 'stale-item',
+                namespace: 'tools',
+                reasoning: {
+                  details: [
+                    { type: 'reasoning.encrypted', data: 'foreign-state' },
+                  ],
+                },
+              },
             },
           ],
           blockOrder: [

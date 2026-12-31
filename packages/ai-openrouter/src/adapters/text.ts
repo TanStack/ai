@@ -170,8 +170,8 @@ export class OpenRouterTextAdapter<
   ResolveInputModalities<TModel>,
   OpenRouterMessageMetadataByModality,
   TToolCapabilities,
-  // TToolCallMetadata — OpenRouter has no tool-call metadata round-tripping.
-  unknown,
+  // TToolCallMetadata — a tool call carries the reasoning of its model call.
+  OpenRouterToolCallMetadata,
   // TSystemPromptMetadata — narrows `systemPrompts[i].metadata` at the chat()
   // call site so users get `cache_control` autocomplete.
   OpenRouterSystemPromptMetadata,
@@ -955,8 +955,18 @@ export class OpenRouterTextAdapter<
     const reasoningDetails: Array<ReplayableReasoningDetail> = []
     const reasoningIndexes = new Map<string, number>()
     const plainReasoning: Array<string> = []
-    let sawReasoningDetails = false
     let canReplayReasoningDetails = true
+    // The reasoning so far, for the metadata of the next tool call. One
+    // unknown or conflicting detail stops replay for the whole model call.
+    const replayReasoning = (): OpenRouterToolCallMetadata['reasoning'] => {
+      if (!canReplayReasoningDetails) return undefined
+      if (reasoningDetails.length > 0) return { details: [...reasoningDetails] }
+      return plainReasoning.length > 0
+        ? { text: plainReasoning.join('') }
+        : undefined
+    }
+    let toolCallStarted = false
+    let reasoningAfterToolCall = false
 
     // Track tool calls being streamed (arguments come in chunks).
     const toolCallsInProgress = new Map<
@@ -1094,12 +1104,11 @@ export class OpenRouterTextAdapter<
         if (typeof delta.reasoning === 'string' && delta.reasoning !== '')
           plainReasoning.push(delta.reasoning)
         const details: unknown = delta.reasoningDetails
-        if (details != null && !Array.isArray(details)) {
-          sawReasoningDetails = true
+        if (toolCallStarted && (delta.reasoning || details != null))
+          reasoningAfterToolCall = true
+        if (details != null && !Array.isArray(details))
           canReplayReasoningDetails = false
-        }
         for (const detail of Array.isArray(details) ? details : []) {
-          sawReasoningDetails = true
           if (!isReplayableReasoningDetail(detail)) {
             // A signed sequence must stay intact. A partial replay can be rejected.
             canReplayReasoningDetails = false
@@ -1187,6 +1196,8 @@ export class OpenRouterTextAdapter<
             // Emit TOOL_CALL_START when we have id and name
             if (toolCall.id && toolCall.name && !toolCall.started) {
               toolCall.started = true
+              toolCallStarted = true
+              const reasoning = replayReasoning()
               yield {
                 type: EventType.TOOL_CALL_START,
                 toolCallId: toolCall.id,
@@ -1195,6 +1206,7 @@ export class OpenRouterTextAdapter<
                 model: chunk.model || options.model,
                 timestamp: Date.now(),
                 index,
+                ...(reasoning && { metadata: { reasoning } }),
               }
             }
 
@@ -1461,6 +1473,11 @@ export class OpenRouterTextAdapter<
             `${this.name}.processStreamChunks dropped reasoning_details: a block is unknown, malformed, or conflicts with another block. The next request omits this reasoning.`,
             { source: `${this.name}.processStreamChunks`, model: lastModel },
           )
+        if (reasoningAfterToolCall)
+          options.logger.warn(
+            `${this.name}.processStreamChunks received reasoning after a tool call started. The next request sends only the reasoning from before that tool call.`,
+            { source: `${this.name}.processStreamChunks`, model: lastModel },
+          )
 
         yield {
           type: EventType.RUN_FINISHED,
@@ -1469,11 +1486,6 @@ export class OpenRouterTextAdapter<
             tanstack: {
               ...(responseId && { responseId }),
               ...(lastModel && { model: lastModel }),
-              ...(canReplayReasoningDetails && reasoningDetails.length > 0
-                ? { openRouterReasoning: { details: reasoningDetails } }
-                : !sawReasoningDetails && plainReasoning.length > 0
-                  ? { openRouterReasoning: { text: plainReasoning.join('') } }
-                  : {}),
             },
           },
           runId: aguiState.runId,
@@ -1760,7 +1772,7 @@ export class OpenRouterTextAdapter<
         (servedModel === model ||
           servedModel === requestModel ||
           model.startsWith('~'))
-          ? metadata?.openRouterReasoning
+          ? storedReasoning(message.toolCalls)
           : undefined
       const details = reasoning?.details
       const hasStructuredDetails =
@@ -1939,10 +1951,39 @@ export class OpenRouterTextAdapter<
   }
 }
 
-type ReplayableReasoningDetail = Exclude<
+export type ReplayableReasoningDetail = Exclude<
   ReasoningDetailUnion,
   { type: 'UNKNOWN' }
 >
+
+/**
+ * The metadata of a tool call from `openRouterText`: the reasoning of the
+ * model call that made it. The adapter sends it back with the tool result.
+ */
+export interface OpenRouterToolCallMetadata {
+  reasoning?: { details: Array<ReplayableReasoningDetail> } | { text: string }
+}
+
+/**
+ * The reasoning on the last tool call that has it. Each tool call holds the
+ * reasoning up to its start, so the last one is the most complete.
+ */
+function storedReasoning(
+  toolCalls: ModelMessage['toolCalls'],
+): { details?: unknown; text?: unknown } | undefined {
+  for (const toolCall of toolCalls?.toReversed() ?? []) {
+    const metadata: unknown = toolCall.metadata
+    if (
+      metadata !== null &&
+      typeof metadata === 'object' &&
+      'reasoning' in metadata &&
+      metadata.reasoning !== null &&
+      typeof metadata.reasoning === 'object'
+    )
+      return metadata.reasoning
+  }
+  return undefined
+}
 
 function isReplayableReasoningDetail(
   value: unknown,
