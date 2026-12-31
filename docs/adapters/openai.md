@@ -87,6 +87,8 @@ export async function POST(request: Request) {
 }
 ```
 
+If the model refuses to answer, the run ends with a `RUN_ERROR` that has `code: 'refusal'`. Its `message` is the refusal text from the model, also when the refusal is streamed.
+
 ## 4. Render the chat
 
 The client is the same for every provider. Point `useChat` at your route:
@@ -181,6 +183,8 @@ console.log(result.format); // "mp3"
 
 See [Text-to-Speech](../media/text-to-speech).
 
+`tts-1`, `tts-1-hd`, and `gpt-4o-mini-tts` shut down on January 6, 2027. OpenAI's replacement, `gpt-realtime-2.1-mini`, cannot run on `/v1/audio/speech`. To use it, switch to the Realtime API through `openaiRealtime()` and `openaiRealtimeToken()`. See [Realtime Voice Chat](../media/realtime-chat).
+
 ## Transcription
 
 ```typescript
@@ -199,6 +203,32 @@ console.log(result.text);
 ```
 
 For speaker labels, use `gpt-4o-transcribe-diarize`. See [Speaker diarization](./openai-advanced#speaker-diarization).
+
+
+## Live transcription
+
+`openaiLiveTranscription` streams speech-to-text for [`transcriptionSession()`](../media/live-transcription). Send audio as it arrives, for example from a phone call:
+
+```typescript
+import { transcriptionSession } from '@tanstack/ai'
+import { openaiLiveTranscription } from '@tanstack/ai-openai'
+
+export async function transcribe(audio: AsyncIterable<Uint8Array>) {
+  const session = await transcriptionSession({
+    adapter: openaiLiveTranscription('gpt-transcribe'),
+    audio: { encoding: 'mulaw', sampleRate: 8000 },
+  })
+
+  session.on('final', (event) => console.log(event.text))
+  try {
+    for await (const chunk of audio) session.send(chunk)
+  } finally {
+    await session.close()
+  }
+}
+```
+
+It takes 24 kHz PCM, μ-law, and A-law. `gpt-transcribe` sends a `turn-end` when the speaker pauses. `gpt-live-transcribe` streams text with lower delay and has no `turn-end` while audio flows. It sends one `final` and one `turn-end` when the session closes.
 
 ## Embeddings
 
@@ -466,7 +496,7 @@ const stream = chat({
 
 - On a reasoning model, `temperature`, `top_p`, and `top_logprobs` type-check only with `reasoning: "off"`. OpenAI rejects them at other efforts.
 - This rule applies to these model ids:
-  - The `o` models (`o1`, `o3`, `o4-mini`, and more).
+  - The `o` models (`o3`, `o3-pro`, and more).
   - Every `gpt-5` and `gpt-6` model, except ids that end in `-chat-latest`.
 - Some models have no `"off"` level (for example `gpt-6.1-sol`, `o3-deep-research`, and `o4-mini-deep-research`). On these models, the three options are always a type error.
 - `service_tier` takes the tiers of the OpenAI SDK: `"auto"`, `"default"`, `"flex"`, `"scale"`, `"priority"`, `"fast"`, and `"ultrafast"`. Not every model has every tier.
@@ -495,6 +525,8 @@ What goes to OpenAI:
 - `openaiChatCompletions`: `reasoning_effort`. No thinking text streams back.
 - `off` sends `effort: "none"` on the models that can stop thinking.
 
+For a custom model with `openaiText` or `openaiChatCompletions`, [declare its levels with `createModel`](../advanced/extend-adapter#set-reasoning-levels-for-a-custom-model).
+
 The levels of each model:
 
 | Model | Levels |
@@ -518,7 +550,7 @@ Newest first. The package exports the full lists, for example `OPENAI_CHAT_MODEL
 | Activity | Factory | Models |
 | --- | --- | --- |
 | Chat | `openaiText` | `gpt-6.1-sol`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna`, the `gpt-5.6` models, `gpt-5.5`, `gpt-4.1`, `gpt-4o`, the `o` models, and more |
-| Images | `openaiImage` | `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`, `gpt-image-2.5-flare`, `gpt-image-2.5-sunburst`, `gpt-image-2`, `gpt-image-1`, `gpt-image-1-mini` |
+| Images | `openaiImage` | `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`, `gpt-image-2.5-flare`, `gpt-image-2.5-sunburst`, `gpt-image-2` |
 | Speech | `openaiSpeech` | `tts-1`, `tts-1-hd`, `gpt-4o-mini-tts` |
 | Transcription | `openaiTranscription` | `whisper-1`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`, `gpt-4o-transcribe-diarize` |
 | Embeddings | `openaiEmbedding` | `text-embedding-3-small`, `text-embedding-3-large` |

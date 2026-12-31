@@ -31,7 +31,7 @@
     "@tanstack/react-router": "^1.172.1",
     "@tanstack/react-start": "^1.170.3",
     "highlight.js": "^11.13.0",
-    "lucide-react": "^0.561.0",
+    "lucide-react": "^1.96.0",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "react-markdown": "^10.1.0",
@@ -44,12 +44,12 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
-    "@types/node": "^24.10.1",
-    "@types/react": "^19.2.7",
-    "@types/react-dom": "^19.2.3",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "dotenv": "^17.4.2",
-    "typescript": "5.9.3",
+    "typescript": "7.0.2",
     "vite": "^8.4.6"
   }
 }

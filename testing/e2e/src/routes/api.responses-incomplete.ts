@@ -15,7 +15,7 @@ export const Route = createFileRoute('/api/responses-incomplete')({
     handlers: {
       POST: async ({ request }) => {
         const { baseURL } = (await request.json()) as { baseURL: string }
-        const adapter = createOpenaiChat('gpt-4.1-nano', DUMMY_KEY, { baseURL })
+        const adapter = createOpenaiChat('gpt-4.1-mini', DUMMY_KEY, { baseURL })
 
         const hooks: Array<string> = []
         const usage: Array<unknown> = []
@@ -42,7 +42,14 @@ export const Route = createFileRoute('/api/responses-incomplete')({
             ],
           })) {
             if (chunk.type === 'RUN_FINISHED' || chunk.type === 'RUN_ERROR') {
-              terminal = { type: chunk.type, usage: chunk.usage }
+              terminal = {
+                type: chunk.type,
+                usage: chunk.usage,
+                ...(chunk.type === 'RUN_ERROR' && {
+                  code: chunk.code,
+                  message: chunk.message,
+                }),
+              }
             }
           }
         } catch (error) {

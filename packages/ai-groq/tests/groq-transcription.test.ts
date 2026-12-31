@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { generateTranscription } from '@tanstack/ai'
 import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
 import { createGroqTranscription } from '../src/adapters/transcription'
+import type { FetchWrapper } from '@tanstack/ai'
 
 const testLogger = resolveDebugOption(false)
 
@@ -91,5 +93,161 @@ describe('Groq transcription usage', () => {
         expect(file.type).toBe(type)
       },
     )
+  })
+})
+
+describe('Groq transcription config.fetch and HTTP error status', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('uses config.fetch instead of globalThis.fetch when configured', async () => {
+    const globalFetch = vi.fn<typeof fetch>(async () => {
+      throw new Error('globalThis.fetch should not be called')
+    })
+    vi.stubGlobal('fetch', globalFetch)
+
+    const customFetch = vi.fn<typeof fetch>(async () =>
+      Response.json({ text: 'hello from config.fetch' }),
+    )
+    const adapter = createGroqTranscription(
+      'whisper-large-v3-turbo',
+      'test-api-key',
+      { fetch: customFetch },
+    )
+
+    const result = await generateTranscription({
+      adapter,
+      audio: 'https://example.com/clip.mp3',
+      responseFormat: 'json',
+      threadId: 'thread-config-fetch',
+    })
+
+    expect(result.text).toBe('hello from config.fetch')
+    expect(customFetch).toHaveBeenCalledTimes(1)
+    expect(globalFetch).not.toHaveBeenCalled()
+  })
+
+  it('composes per-call wrapFetch around config.fetch', async () => {
+    const globalFetch = vi.fn<typeof fetch>(async () => {
+      throw new Error('globalThis.fetch should not be called')
+    })
+    vi.stubGlobal('fetch', globalFetch)
+
+    const sentHeaders: Array<Headers> = []
+    const customFetch = vi.fn<typeof fetch>(async (input, init) => {
+      sentHeaders.push(new Request(input, init).headers)
+      return Response.json({ text: 'hello from wrapped config.fetch' })
+    })
+    const addTraceHeader: FetchWrapper = (next) => (input, init) => {
+      const headers = new Headers(init?.headers)
+      headers.set('x-trace-id', 'trace-config-1')
+      return next(input, { ...init, headers })
+    }
+
+    const adapter = createGroqTranscription(
+      'whisper-large-v3-turbo',
+      'test-api-key',
+      { fetch: customFetch },
+    )
+
+    const result = await generateTranscription({
+      adapter,
+      audio: 'https://example.com/clip.mp3',
+      responseFormat: 'json',
+      threadId: 'thread-config-wrap-fetch',
+      wrapFetch: addTraceHeader,
+    })
+
+    expect(result.text).toBe('hello from wrapped config.fetch')
+    expect(customFetch).toHaveBeenCalledTimes(1)
+    expect(sentHeaders[0]?.get('x-trace-id')).toBe('trace-config-1')
+    expect(globalFetch).not.toHaveBeenCalled()
+  })
+
+  it('attaches HTTP status on a non-2xx JSON error response', async () => {
+    const adapter = createGroqTranscription(
+      'whisper-large-v3-turbo',
+      'test-api-key',
+    )
+
+    let caught: unknown
+    try {
+      await generateTranscription({
+        adapter,
+        audio: 'https://example.com/clip.mp3',
+        responseFormat: 'json',
+        threadId: 'thread-error-429',
+        wrapFetch: () => async () =>
+          Response.json(
+            { error: { message: 'Rate limit exceeded' } },
+            { status: 429, statusText: 'Too Many Requests' },
+          ),
+      })
+    } catch (error) {
+      caught = error
+    }
+
+    expect(caught).toBeInstanceOf(Error)
+    expect((caught as Error).message).toBe('Rate limit exceeded')
+    expect((caught as { status?: number }).status).toBe(429)
+  })
+
+  it('attaches HTTP status on a non-2xx plain-text error response', async () => {
+    const adapter = createGroqTranscription(
+      'whisper-large-v3-turbo',
+      'test-api-key',
+    )
+
+    let caught: unknown
+    try {
+      await generateTranscription({
+        adapter,
+        audio: 'https://example.com/clip.mp3',
+        responseFormat: 'json',
+        threadId: 'thread-error-502',
+        wrapFetch: () => async () =>
+          new Response('Bad Gateway', {
+            status: 502,
+            headers: { 'content-type': 'text/plain' },
+          }),
+      })
+    } catch (error) {
+      caught = error
+    }
+
+    expect(caught).toBeInstanceOf(Error)
+    expect((caught as Error).message).toBe('Groq API error 502')
+    expect((caught as { status?: number }).status).toBe(502)
+  })
+
+  it('propagates HTTP status as RUN_ERROR code when streaming', async () => {
+    const adapter = createGroqTranscription(
+      'whisper-large-v3-turbo',
+      'test-api-key',
+    )
+
+    let runError: { message?: string; code?: string } | undefined
+    for await (const chunk of generateTranscription({
+      adapter,
+      audio: 'https://example.com/clip.mp3',
+      responseFormat: 'json',
+      threadId: 'thread-stream-error-429',
+      stream: true,
+      wrapFetch: () => async () =>
+        Response.json(
+          { error: { message: 'Rate limit exceeded' } },
+          { status: 429 },
+        ),
+    })) {
+      if (chunk.type === 'RUN_ERROR') {
+        runError = { message: chunk.message, code: chunk.code }
+      }
+    }
+
+    expect(runError).toEqual({
+      message: 'Rate limit exceeded',
+      code: '429',
+    })
   })
 })

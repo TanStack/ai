@@ -62,6 +62,26 @@ test.describe('withCompaction — wire format', () => {
     expect(wire).not.toContain('SECRET_TOOL_ALPHA')
   })
 
+  test('clearToolResults({ keepRecentToolResults: 0 }) stubs every tool output', async ({
+    request,
+  }) => {
+    const response = await request.post(
+      '/api/compaction-wire?strategy=clear-zero',
+    )
+    expect(response.ok()).toBe(true)
+    const result = (await response.json()) as {
+      ok: boolean
+      error?: string
+      firstRequestBody: unknown
+    }
+    if (!result.ok) throw new Error(`Route failed: ${result.error}`)
+
+    const wire = JSON.stringify(result.firstRequestBody)
+    expect(wire).toContain('tool output cleared')
+    expect(wire).not.toContain('SECRET_TOOL_ALPHA')
+    expect(wire).not.toContain('KEEP_TOOL_BETA')
+  })
+
   test('an empty summary fails the compaction and sends no request', async ({
     request,
   }) => {

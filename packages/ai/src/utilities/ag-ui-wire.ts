@@ -24,7 +24,11 @@ import type { MetadataRecord } from './merge-metadata'
 import { tanstackMetadata } from './merge-metadata'
 import { isProviderExecutedToolCall } from './provider-executed'
 import { REDACTED_THINKING_ID_PREFIX } from './reasoning-encrypted-value'
-import { normalizeToolResult } from './tool-result'
+import {
+  APPROVAL_REPLY_MARK,
+  approvalReplyContent,
+  normalizeToolResult,
+} from './tool-result'
 import { wireSubagentInfo, wireSubagentRunId } from './subagent-wire'
 import type { SubagentWireInfo } from './subagent-wire'
 import {
@@ -347,16 +351,11 @@ export function uiMessagesToWire(
           ) {
             continue
           }
+          const isApprovedReply = part.output === undefined && approved === true
           const result =
             part.output !== undefined
               ? normalizeToolResult(part.output)
-              : JSON.stringify({
-                  approved,
-                  ...(approved && { pendingExecution: true }),
-                  message: approved
-                    ? 'User approved this action'
-                    : 'User denied this action',
-                })
+              : approvalReplyContent(approved === true)
           const content =
             typeof result === 'string' ? result : JSON.stringify(result)
           wire.push({
@@ -365,7 +364,7 @@ export function uiMessagesToWire(
             toolCallId: part.id,
             content,
             metadata: rebuiltToolMetadata(
-              undefined,
+              isApprovedReply ? { tanstack: APPROVAL_REPLY_MARK } : undefined,
               undefined,
               undefined,
               result,
@@ -689,7 +688,9 @@ function collectUserContent(
       p.type === 'video' ||
       p.type === 'document',
   )
-  if (!hasMultimodal) {
+  // One text part is a string. Several stay parts, so a reload shows them.
+  const textParts = parts.filter((p) => p.type === 'text').length
+  if (!hasMultimodal && textParts <= 1) {
     return collectText(parts)
   }
   const out: Array<InputContent> = []

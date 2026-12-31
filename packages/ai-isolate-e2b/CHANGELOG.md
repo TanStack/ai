@@ -1,5 +1,16 @@
 # @tanstack/ai-isolate-e2b
 
+## 1.1.2
+
+### Patch Changes
+
+- [#2746](https://github.com/TanStack/ai/pull/2746) [`1fff6ac`](https://github.com/TanStack/ai/commit/1fff6acf67c19dd93ce2af2b0448575a3986e5bb) - Print an error that a Code Mode program logs as `Error: message`, not as `{}`. In the Node and Cloudflare drivers, `console.log()` of a circular object no longer fails the program.
+
+- [#2737](https://github.com/TanStack/ai/pull/2737) [`9911a6f`](https://github.com/TanStack/ai/commit/9911a6f2818cb12e1b644cda4fe13ecec1476a68) - Pass an empty object to the tool when Code Mode calls it without an argument, such as `await external_getUser()`
+
+- Updated dependencies [[`4d25618`](https://github.com/TanStack/ai/commit/4d2561846b5e3d5889eb42d5ada8d8de1e92dae3)]:
+  - @tanstack/ai-isolate@1.3.0
+
 ## 1.1.1
 
 ### Patch Changes

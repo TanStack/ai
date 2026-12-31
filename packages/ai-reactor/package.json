@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-reactor",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Reactor adapter for TanStack AI live world and video generation (Orbis, Happy Oyster, LingBot, Helios, FastH3).",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -63,7 +63,7 @@
   },
   "devDependencies": {
     "@tanstack/ai": "workspace:*",
-    "@vitest/coverage-v8": "4.1.12",
+    "@vitest/coverage-v8": "5.1.2",
     "vite": "^8.4.6"
   },
   "peerDependencies": {

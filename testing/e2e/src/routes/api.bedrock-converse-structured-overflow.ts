@@ -1,25 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { chat } from '@tanstack/ai'
-import { BedrockConverseTextAdapter } from '@tanstack/ai-bedrock'
-import { NodeHttpHandler } from '@smithy/node-http-handler'
+import { createMockConverse } from '@/lib/bedrock-converse'
 import { z } from 'zod'
-import type { ResolvedBedrockAuth } from '@tanstack/ai-bedrock'
 
 const LLMOCK_DEFAULT_BASE = process.env.LLMOCK_URL || 'http://127.0.0.1:4010'
-const MODEL = 'us.anthropic.claude-haiku-4-5-20251001-v1:0'
-
-class Http1ConverseAdapter extends BedrockConverseTextAdapter<typeof MODEL> {
-  protected override buildClientConfig(
-    resolved: ResolvedBedrockAuth,
-    region: string,
-    endpoint: string | undefined,
-  ) {
-    return {
-      ...super.buildClientConfig(resolved, region, endpoint),
-      requestHandler: new NodeHttpHandler(),
-    }
-  }
-}
 
 const outputSchema = z.object({
   answer: z.string(),
@@ -36,13 +20,8 @@ export const Route = createFileRoute(
   server: {
     handlers: {
       POST: async () => {
-        const adapter = new Http1ConverseAdapter(
-          {
-            apiKey: 'sk-e2e-test-dummy-key',
-            baseURL: `${LLMOCK_DEFAULT_BASE}/bedrock-converse-structured-overflow`,
-            region: 'us-east-1',
-          },
-          MODEL,
+        const adapter = createMockConverse(
+          `${LLMOCK_DEFAULT_BASE}/bedrock-converse-structured-overflow`,
         )
         const events: Array<string> = []
         let errorCode = ''

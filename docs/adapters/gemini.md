@@ -74,7 +74,7 @@ export async function POST(request: Request) {
 }
 ```
 
-`gemini-3.8-flash` takes text, images, audio, video, and documents. It supports thinking, built-in tools, structured output, and caching.
+`gemini-3.8-flash` takes text, images, audio, video, and documents. It supports thinking, built-in tools, structured output, and caching. During streaming, the adapter skips leading whitespace-only chunks before text starts or right after a tool call, and keeps subsequent whitespace-only chunks in that text segment.
 
 ## 4. Render the chat
 
@@ -189,6 +189,25 @@ console.log(result.audio); // Base64 encoded audio
 ```
 
 For a dialogue with two voices, see [Speech with two speakers](./gemini-advanced#speech-with-two-speakers).
+
+
+## Live transcription
+
+`geminiLiveTranscription` streams speech-to-text for [`transcriptionSession()`](../media/live-transcription). Send audio as it arrives, for example from a phone call:
+
+```typescript
+import { transcriptionSession } from '@tanstack/ai'
+import { geminiLiveTranscription } from '@tanstack/ai-gemini'
+
+const session = await transcriptionSession({
+  adapter: geminiLiveTranscription('gemini-3.5-transcribe-live'),
+  audio: { encoding: 'mulaw', sampleRate: 8000 },
+})
+
+session.on('final', (event) => console.log(event.text))
+```
+
+It takes 16 kHz PCM, so the session converts phone audio for you. A session lasts up to 10 minutes.
 
 ## Embeddings
 
@@ -403,6 +422,8 @@ What goes to Gemini:
 - `summary` sets `thinkingConfig.includeThoughts`, so the thinking text streams.
 - `geminiTextInteractions`: `generation_config.thinking_level` and `thinking_summaries`.
 
+For a custom model with `geminiText`, [declare its levels with `createModel`](../advanced/extend-adapter#set-reasoning-levels-for-a-custom-model).
+
 The levels of each model:
 
 | Model | Levels | `budgetTokens` |
@@ -484,7 +505,7 @@ Newest first. The package exports the full lists, for example `GeminiTextModels`
 These topics are on [Gemini: Advanced](./gemini-advanced):
 
 - Configuration and a proxy or gateway.
-- Stateful conversations with the Interactions API (experimental).
+- Conversation history with the experimental Interactions adapter.
 - Image sizes, image edits, and image options.
 - Video understanding options and speech with two speakers.
 - Every provider tool, with a full sample, and the API reference.

@@ -160,7 +160,73 @@ A pending record expires after 10 minutes. If the callback fails, start a new au
 
 If you pass individual callback fields, pass `code`, `state`, and any `iss` from the callback.
 
+If the server refuses the saved tokens, the helper returns a redirect and keeps the old tokens in your store. The new sign-in replaces them. Call `tokenStore.clear()` when the user signs out.
+
 Pass `connection: 'keep-alive'` on `chat({ mcp })` when you reuse the client across requests.
+
+#### Client ID metadata document
+
+By default, the helper registers a client with the authorization server for a new sign-in. To use one client ID for all sign-ins, host a [client ID metadata document](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration#client-id-metadata-documents) and pass its URL as `clientMetadataUrl`.
+
+1. Serve the document at a public `https` URL. `client_id` is the URL of the document itself.
+
+```ts
+// GET https://app.example.com/oauth/client.json
+export function GET() {
+  return Response.json({
+    client_id: 'https://app.example.com/oauth/client.json',
+    client_name: 'My app',
+    redirect_uris: ['https://app.example.com/oauth/mcp/callback'],
+    grant_types: ['authorization_code', 'refresh_token'],
+    response_types: ['code'],
+    token_endpoint_auth_method: 'none',
+  })
+}
+```
+
+2. Pass the URL to the helper.
+
+```ts
+import { createMCPClientWithOAuthRedirect } from '@tanstack/ai-mcp'
+import type { McpTokenStore } from '@tanstack/ai-mcp'
+
+declare const tokenStore: McpTokenStore
+
+const result = await createMCPClientWithOAuthRedirect({
+  url: 'https://mcp.notion.com/mcp',
+  callbackUrl: 'https://app.example.com/oauth/mcp/callback',
+  clientMetadataUrl: 'https://app.example.com/oauth/client.json',
+  tokenStore,
+})
+```
+
+If the authorization server does not support these documents, the helper registers a client. A sign-in that is already saved or started keeps its client.
+
+#### Registered OAuth client
+
+Some authorization servers, for example Google and GitHub, do not let the helper register a client. Create an OAuth client in the settings of that service, with your `callbackUrl` as its redirect URI. Then pass it as `registeredClient`, in the start route and in the callback route.
+
+```ts
+import { createMCPClientWithOAuthRedirect } from '@tanstack/ai-mcp'
+import type { McpTokenStore } from '@tanstack/ai-mcp'
+
+declare const tokenStore: McpTokenStore
+
+const result = await createMCPClientWithOAuthRedirect({
+  url: 'https://mcp.example.com/mcp',
+  callbackUrl: 'https://app.example.com/oauth/mcp/callback',
+  registeredClient: {
+    clientId: process.env.MCP_CLIENT_ID ?? '',
+    clientSecret: process.env.MCP_CLIENT_SECRET,
+    issuer: 'https://auth.example.com',
+  },
+  tokenStore,
+})
+```
+
+- `issuer` is the `issuer` value in the [metadata of the authorization server](https://datatracker.ietf.org/doc/html/rfc8414#section-3).
+- If a sign-in or a refresh finds a different `issuer`, the helper throws and does not send the secret. The error or its `cause` shows both values.
+- The helper does not write the secret to your token store.
 
 For a harness session with OAuth built in, prefer [`mcpConnector`](../harness/mcp).
 

@@ -6,6 +6,7 @@ import type {
   StoredOAuthClientInformation,
 } from '@modelcontextprotocol/client'
 import { createMCPClient } from './client'
+import { shareRefreshes } from './oauth-refresh'
 import type { MCPClient } from './client'
 import type { MCPClientOptions } from './types'
 
@@ -68,6 +69,7 @@ export type McpOAuthPending = {
 export type McpTokenStore = {
   load: () => Promise<McpTokenSet | undefined>
   save: (tokens: McpTokenSet) => Promise<void>
+  /** For your sign-out. The helper never calls it: a new sign-in calls `save`. */
   clear: () => Promise<void>
   loadPending: () => Promise<McpOAuthPending | undefined>
   /** Save every field. The callback needs all of them. */
@@ -87,8 +89,25 @@ export type CreateMCPClientWithOAuthRedirectOptions = {
   /** Must match the redirect URI registered with the authorization server. */
   callbackUrl: string
   tokenStore: McpTokenStore
+  /**
+   * An OAuth client that you registered with the authorization server. The
+   * helper then registers no client. `issuer` is the `issuer` in the metadata
+   * of that server. When a sign-in or a refresh finds another issuer, the
+   * helper throws and does not send the secret.
+   */
+  registeredClient?: {
+    clientId: string
+    clientSecret?: string
+    issuer: string
+  }
   /** Shown on the consent screen. Default `'TanStack AI'`. */
   clientName?: string
+  /**
+   * The `https` URL of your client ID metadata document. When the
+   * authorization server supports these documents, this URL is the client ID.
+   * Otherwise the helper registers a client.
+   */
+  clientMetadataUrl?: string
   /** OAuth scopes. Default: whatever the server offers. */
   scopes?: ReadonlyArray<string>
   /** Extra MCP client options (prefix, toolFilter, …). `transport` is set by this helper. */
@@ -116,20 +135,40 @@ async function tokenStoreProvider(
   options: {
     redirectUri: string
     clientName: string
+    registeredClient: CreateMCPClientWithOAuthRedirectOptions['registeredClient']
+    clientMetadataUrl: string | undefined
     scopes: ReadonlyArray<string> | undefined
     tokenStore: McpTokenStore
     /** When true, `tokens()` returns saved credentials (reconnect path). */
     useSavedTokens: boolean
     pending?: McpOAuthPending
+    refreshes: ReturnType<typeof shareRefreshes>
   },
   hooks: {
-    onRedirect?: (url: URL) => void
+    onRedirect?: (
+      url: URL,
+      client: StoredOAuthClientInformation | undefined,
+    ) => void
     state?: () => string
   },
 ): Promise<OAuthClientProvider> {
+  if (
+    options.registeredClient &&
+    // Without an issuer, the SDK sends the secret to any server.
+    !(options.registeredClient.clientId && options.registeredClient.issuer)
+  ) {
+    throw new Error('registeredClient needs a clientId and an issuer')
+  }
+  const registered =
+    options.registeredClient &&
+    storedClientFromPending(options.registeredClient)
   let client: StoredOAuthClientInformation | undefined
   let verifier = ''
   let discovery: OAuthDiscoveryState | undefined
+  /** The saved refresh token that the server refused. */
+  let refusedToken: string | undefined
+  const isRefused = (saved: McpTokenSet) =>
+    refusedToken !== undefined && saved.refreshToken === refusedToken
   // Fresh-auth / callback start: hide pre-existing store tokens so the SDK
   // begins authorization. After `saveTokens`, flip this so the new bearer is
   // available for the post-callback connection.
@@ -155,6 +194,7 @@ async function tokenStoreProvider(
       return options.redirectUri
     },
     state: hooks.state,
+    clientMetadataUrl: options.clientMetadataUrl,
     get clientMetadata() {
       return {
         client_name: options.clientName,
@@ -166,25 +206,43 @@ async function tokenStoreProvider(
       }
     },
     clientInformation: async () => {
-      if (client) return client
+      if (registered) return registered
       const saved = await options.tokenStore.load()
-      if (!saved?.client) return undefined
-      client = {
-        client_id: saved.client.clientId,
-        ...(saved.client.clientSecret
-          ? { client_secret: saved.client.clientSecret }
-          : {}),
-        ...(saved.client.issuer ? { issuer: saved.client.issuer } : {}),
+      const savedClient =
+        saved?.client && !isRefused(saved)
+          ? storedClientFromPending(saved.client)
+          : undefined
+      // Another sign-in can save tokens that belong to another client.
+      if (allowStoredTokens && savedClient) client = savedClient
+      if (client) return client
+      if (refusedToken !== undefined) {
+        const pendingNow = await options.tokenStore.loadPending()
+        if (pendingNow?.client && pendingNow.expiresAt > Date.now()) {
+          client = storedClientFromPending(pendingNow.client)
+          return client
+        }
       }
+      client = savedClient
       return client
     },
-    saveClientInformation: (information) => {
-      client = information
-    },
+    // Without this method, the SDK registers no client, and it throws when
+    // `registered` belongs to another authorization server.
+    saveClientInformation: registered
+      ? undefined
+      : (information) => {
+          client = information
+        },
     tokens: async () => {
       if (!allowStoredTokens) return undefined
       const saved = await options.tokenStore.load()
-      if (!saved) return undefined
+      if (!saved || isRefused(saved)) return undefined
+      // The same store may outlive a change in application registration.
+      if (
+        registered &&
+        (saved.client?.clientId !== registered.client_id ||
+          saved.client.issuer !== registered.issuer)
+      )
+        return undefined
       return {
         access_token: saved.accessToken,
         token_type: 'Bearer',
@@ -202,7 +260,7 @@ async function tokenStoreProvider(
       } satisfies OAuthTokens
     },
     saveTokens: async (tokens) => {
-      const information = client
+      const information = registered ?? client
       if (!information) {
         throw new Error('The MCP SDK saved OAuth tokens before the client.')
       }
@@ -229,21 +287,30 @@ async function tokenStoreProvider(
         ...(tokens.scope ? { scope: tokens.scope } : {}),
         client: {
           clientId: information.client_id,
-          ...(information.client_secret
+          // The secret of a registered client stays in the app config.
+          ...(information.client_secret && !registered
             ? { clientSecret: information.client_secret }
             : {}),
           ...(stampedIssuer ? { issuer: stampedIssuer } : {}),
         },
       })
+      options.refreshes.saved()
       allowStoredTokens = true
     },
+    // The SDK calls this when the server refuses a refresh or a code. The
+    // store keeps its tokens: another request or process can save new ones at
+    // the same time, and a delete here would remove them. This connection
+    // ignores a refused refresh token, so the user signs in again, and that
+    // sign-in replaces the tokens.
     invalidateCredentials: async () => {
       // A rejected code exchange says nothing about the saved tokens, which
       // another session can own. The SDK then retries: keep the callback client
       // so the retry reports the server's error, not a missing client.
       if (options.pending && !allowStoredTokens) return
-      await options.tokenStore.clear()
-      if (!options.pending) client = undefined
+      const saved = await options.tokenStore.load()
+      if (!options.refreshes.hasFailed(saved?.refreshToken)) return
+      refusedToken = saved?.refreshToken
+      client = undefined
     },
     redirectToAuthorization: (url) => {
       if (!hooks.onRedirect) {
@@ -251,7 +318,7 @@ async function tokenStoreProvider(
           'MCP OAuth requires a browser redirect, but no redirect handler is set.',
         )
       }
-      hooks.onRedirect(url)
+      hooks.onRedirect(url, client)
     },
     saveCodeVerifier: (value) => {
       verifier = value
@@ -280,10 +347,10 @@ async function persistPending(
   tokenStore: McpTokenStore,
   provider: OAuthClientProvider,
   state: string,
+  information: StoredOAuthClientInformation | undefined,
 ): Promise<void> {
   const verifier =
     typeof provider.codeVerifier === 'function' ? provider.codeVerifier() : ''
-  const information = await provider.clientInformation?.()
   const discovery = await provider.discoveryState?.()
   await tokenStore.savePending({
     codeVerifier: typeof verifier === 'string' ? verifier : await verifier,
@@ -304,6 +371,19 @@ async function persistPending(
   })
 }
 
+// The SDK validates the initial token endpoint. A redirect could replay
+// the form (including a client secret) at a different destination.
+function oauthFetch(
+  options: CreateMCPClientWithOAuthRedirectOptions,
+): typeof fetch {
+  const send = options.fetch ?? fetch
+  if (!options.registeredClient?.clientSecret) return send
+  return (input, init) =>
+    init?.body instanceof URLSearchParams && init.body.has('grant_type')
+      ? send(input, { ...init, redirect: 'error' })
+      : send(input, init)
+}
+
 /**
  * Connect to an OAuth-protected MCP server.
  *
@@ -321,17 +401,23 @@ export async function createMCPClientWithOAuthRedirect(
   const saved = await options.tokenStore.load()
   let authorizationUrl: string | undefined
   let state: string | undefined
+  let redirectClient: StoredOAuthClientInformation | undefined
+  const refreshes = shareRefreshes(oauthFetch(options))
   const provider = await tokenStoreProvider(
     {
       redirectUri: options.callbackUrl,
       clientName: options.clientName ?? 'TanStack AI',
+      registeredClient: options.registeredClient,
+      clientMetadataUrl: options.clientMetadataUrl,
       scopes: options.scopes,
       tokenStore: options.tokenStore,
       useSavedTokens: Boolean(saved?.accessToken),
+      refreshes,
     },
     {
       state: () => (state ??= createOAuthState()),
-      onRedirect: (url) => {
+      onRedirect: (url, client) => {
+        redirectClient = options.registeredClient ? undefined : client
         authorizationUrl = url.href
       },
     },
@@ -344,7 +430,7 @@ export async function createMCPClientWithOAuthRedirect(
         type: 'http',
         url: options.url,
         authProvider: provider,
-        ...(options.fetch ? { fetch: options.fetch } : {}),
+        fetch: refreshes.fetch,
       },
     })
     return { status: 'connected', client }
@@ -354,7 +440,8 @@ export async function createMCPClientWithOAuthRedirect(
     if (!authorizationUrl) throw error
   }
   if (!state) throw new Error('MCP OAuth redirect is missing state')
-  await persistPending(options.tokenStore, provider, state)
+  // Keep the client that built the URL even if the token store changes.
+  await persistPending(options.tokenStore, provider, state, redirectClient)
   return { status: 'redirect', authorizationUrl }
 }
 
@@ -409,20 +496,24 @@ export async function finishMCPOAuthRedirect(
     )
   }
 
+  const refreshes = shareRefreshes(oauthFetch(options))
   const provider = await tokenStoreProvider(
     {
       redirectUri: options.callbackUrl,
       clientName: options.clientName ?? 'TanStack AI',
+      registeredClient: options.registeredClient,
+      clientMetadataUrl: options.clientMetadataUrl,
       scopes: options.scopes,
       tokenStore,
       useSavedTokens: false,
       pending,
+      refreshes,
     },
     {},
   )
   const transport = new StreamableHTTPClientTransport(serverUrl, {
     authProvider: provider,
-    fetch: options.fetch,
+    fetch: refreshes.fetch,
   })
   if (callbackParams) {
     await transport.finishAuth(callbackParams)

@@ -5,7 +5,7 @@ import {
   generateId as utilGenerateId,
 } from '../utils/client'
 import { buildFalUsage, takeBillableUnits } from '../utils/billing'
-import type { OutputType, Result } from '@fal-ai/client'
+import type { Result } from '@fal-ai/client'
 import type {
   TranscriptionOptions,
   TranscriptionResult,
@@ -13,7 +13,7 @@ import type {
 } from '@tanstack/ai'
 import type { FalAdapterConfig } from '../utils/client'
 import type { FalClient } from '../client/index'
-import type { FalModel, FalModelInput } from '../model-meta'
+import type { FalModel, FalModelInput, FalModelOutput } from '../model-meta'
 
 /**
  * Provider options for transcription, excluding fields TanStack AI handles.
@@ -128,11 +128,12 @@ export class FalTranscriptionAdapter<
   }
 
   private transformResponse(
-    response: Result<OutputType<TModel>>,
+    response: Result<FalModelOutput<TModel>>,
   ): TranscriptionResult {
     const data = response.data as Record<string, unknown>
 
-    const text = (data.text as string) || ''
+    const transcript = typeof data.text === 'string' ? data.text : data.output
+    const text = typeof transcript === 'string' ? transcript : ''
 
     // Map fal chunks to TanStack segments. fal whisper can return
     // `timestamp: null` on some chunks (e.g. when word-level timing is

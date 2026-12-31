@@ -17,7 +17,7 @@ export const Route = createFileRoute('/api/image')({
         const provider: Provider = data.provider || body.provider || 'openai'
 
         const defaultModels: Record<Provider, string> = {
-          openai: 'gpt-image-1',
+          openai: 'gpt-image-2',
           gemini: 'gemini-3.1-flash-image',
           openrouter: 'google/gemini-3.1-flash-image',
         }

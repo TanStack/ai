@@ -135,13 +135,9 @@ describe.each(PROVIDERS)('$provider model-meta.ts', (config) => {
   )
 
   it.runIf(config.provider === 'anthropic')(
-    'has sampling options only for models that OpenRouter says take them',
+    'does not offer sampling options on any model',
     () => {
       const wrong = models.flatMap((meta) => {
-        if (EXCEPTIONS[`anthropic:${meta.model}:sampling`]) return []
-        const expected = ['temperature', 'top_p', 'top_k'].some((param) =>
-          meta.params.includes(param),
-        )
         const entry = typeMapEntry(
           config.file,
           config.optionsType,
@@ -154,13 +150,10 @@ describe.each(PROVIDERS)('$provider model-meta.ts', (config) => {
           ['constant', meta.source],
           ['type map', entry],
         ]
-          .filter(
-            ([, source]) =>
-              source!.includes('AnthropicSamplingOptions') !== expected,
-          )
+          .filter(([, source]) => source!.includes('AnthropicSamplingOptions'))
           .map(
             ([where]) =>
-              `${meta.model} (${where}): ${expected ? 'needs' : 'must not have'} AnthropicSamplingOptions`,
+              `${meta.model} (${where}): must not have AnthropicSamplingOptions`,
           )
       })
       expect(wrong).toEqual([])

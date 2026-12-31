@@ -498,7 +498,13 @@ async function* translate(
   yield runFinishedChunk(runId, threadId)
 }
 
-/** The chunks a previous host would have delivered for `lines` journal lines. */
+/**
+ * The chunks a previous host would have delivered for `lines` journal lines.
+ *
+ * The log holds what `chat()` sent, not what the adapter sent, so it includes
+ * the `STEP_STARTED` that `chat()` sends before the model call's first output.
+ * The adapter replay does not have it; alignment skips it.
+ */
 function deliveredPrefix(
   runId: string,
   threadId: string,
@@ -508,6 +514,11 @@ function deliveredPrefix(
   const messageId = genId()
   const chunks: Array<StreamChunk> = [
     runStartedChunk(runId, threadId),
+    {
+      type: EventType.STEP_STARTED,
+      stepName: 'model-call-1',
+      timestamp: Date.now(),
+    },
     messageStartChunk(messageId),
   ]
   for (let line = 1; line <= lines; line += 1) {

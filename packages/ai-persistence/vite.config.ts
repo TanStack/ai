@@ -13,6 +13,8 @@ const config = defineConfig({
     ],
   },
   test: {
+    // Use the suite collector of this package's Vitest instance.
+    server: { deps: { inline: ['@tanstack/oracles'] } },
     name: packageJson.name,
     dir: './',
     watch: false,

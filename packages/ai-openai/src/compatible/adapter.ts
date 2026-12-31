@@ -13,7 +13,7 @@ import type {
 } from '@tanstack/ai'
 import type { OpenAIMessageMetadataByModality } from '../message-types'
 import type {
-  OpenAIBaseTextAdapterOptions,
+  OpenAICompatibleTextAdapterOptions,
   OpenAIClientLike,
 } from '@tanstack/openai-base'
 
@@ -38,7 +38,7 @@ export interface ReplayReasoningOption {
 export type OpenAICompatibleAdapterOptions<
   TReasoning extends ReasoningCapability = never,
   TProviderOptions extends Record<string, any> = Record<string, any>,
-> = OpenAIBaseTextAdapterOptions &
+> = OpenAICompatibleTextAdapterOptions &
   Pick<ClientOptions, 'fetch'> &
   ReplayReasoningOption &
   DefaultModelOptionsConfig<TProviderOptions> &
@@ -60,7 +60,7 @@ export type OptionsArg<
   ? [options?: OpenAICompatibleAdapterOptions<never, TProviderOptions>]
   : [options: OpenAICompatibleAdapterOptions<TReasoning, TProviderOptions>]
 
-type UntypedOptions<TProviderOptions> = OpenAIBaseTextAdapterOptions &
+type UntypedOptions<TProviderOptions> = OpenAICompatibleTextAdapterOptions &
   Pick<ClientOptions, 'fetch'> &
   ReplayReasoningOption &
   DefaultModelOptionsConfig<TProviderOptions> & {

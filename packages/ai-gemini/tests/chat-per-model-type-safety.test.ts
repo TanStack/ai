@@ -8,7 +8,7 @@
  * `tools` array; this file covers `modelOptions`. Compile-time only.
  */
 import { beforeAll, describe, expectTypeOf, it } from 'vitest'
-import { chat } from '@tanstack/ai'
+import { chat, createModel, extendAdapter } from '@tanstack/ai'
 import { geminiText } from '../src'
 import type { GeminiChatModelProviderOptionsByName } from '../src'
 
@@ -223,4 +223,38 @@ describe('Gemini provider options shape assertions', () => {
       expectTypeOf<Options>().toHaveProperty('cachedContent')
     })
   })
+})
+
+it('checks reasoning against the selected extended model', () => {
+  const extended = extendAdapter(geminiText, [
+    createModel('effort', {
+      reasoning: { levels: { high: 'high' }, budget: false },
+    }),
+    createModel('budget', {
+      reasoning: { levels: { low: 'low' }, budget: true },
+    }),
+    createModel('plain', ['text']),
+    createModel('features-only', { features: ['reasoning'] }),
+  ])
+  const opts = { threadId: 'thread-1', messages: [] }
+  chat({ ...opts, adapter: extended('effort'), reasoning: 'high' })
+  chat({
+    ...opts,
+    adapter: extended('budget'),
+    reasoning: { level: 'low', budgetTokens: 2048 },
+  })
+  // @ts-expect-error Only the budget model declares low
+  chat({ ...opts, adapter: extended('effort'), reasoning: 'low' })
+  chat({
+    ...opts,
+    adapter: extended('effort'),
+    // @ts-expect-error The effort model takes no budget
+    reasoning: { level: 'high', budgetTokens: 2048 },
+  })
+  // @ts-expect-error The positional form declares no reasoning
+  chat({ ...opts, adapter: extended('plain'), reasoning: 'high' })
+  // @ts-expect-error A feature flag alone gives no provider mapping
+  chat({ ...opts, adapter: extended('features-only'), reasoning: 'high' })
+  // @ts-expect-error Built-in models keep their own levels
+  chat({ ...opts, adapter: extended('gemini-2.5-flash'), reasoning: 'low' })
 })

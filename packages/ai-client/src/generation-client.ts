@@ -166,6 +166,7 @@ export class GenerationClient<
   private devtoolsMounted = false
   private disposed = false
   private serverHydrationStarted = false
+  private hydrationEpoch = 0
 
   constructor(
     options: Omit<
@@ -579,6 +580,7 @@ export class GenerationClient<
 
   dispose(): void {
     this.disposed = true
+    this.hydrationEpoch += 1
     // Teardown, NOT a user cancel: abort in-flight DELIVERY (this reader) but
     // do NOT call `stop()` — `stop()` marks the run non-resumable and wipes the
     // `running` snapshot, which is correct for a Stop button but wrong for an
@@ -1094,11 +1096,13 @@ export class GenerationClient<
     if (!hydrate) return
     // A send that already started owns the client; don't stomp it.
     if (this.resumeSnapshot || this.isLoading || this.status !== 'idle') return
+    const epoch = this.hydrationEpoch
     void (async () => {
       let res: GenerationHydrationResult
       try {
         res = await hydrate(this.threadId)
       } catch (cause) {
+        if (this.disposed || this.hydrationEpoch !== epoch) return
         this.failHydration(
           createGenerationHydrationError(
             'the request to the server did not succeed',
@@ -1107,6 +1111,7 @@ export class GenerationClient<
         )
         return
       }
+      if (this.disposed || this.hydrationEpoch !== epoch) return
       // No record for this thread — a fresh thread, not a failure.
       if (!res.resumeSnapshot) return
       const snapshot = parseGenerationResumeSnapshot(res.resumeSnapshot)
@@ -1162,7 +1167,7 @@ export class GenerationClient<
     if (!joinRun) return
     if (this.rejoinedRunId === runId) return
     // A fresh send (or an in-progress rejoin) owns the client.
-    if (this.isLoading || this.abortController) return
+    if (this.disposed || this.isLoading || this.abortController) return
     this.rejoinedRunId = runId
     const controller = new AbortController()
     this.abortController = controller

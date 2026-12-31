@@ -174,6 +174,15 @@ export function retryDelay(
 const normalizeRetries = (value: number | undefined) =>
   value !== undefined && Number.isSafeInteger(value) && value >= 0 ? value : 2
 
+// `setTimeout` clamps a NaN, negative, or over-`2 ** 31 - 1` delay to about
+// 1 ms, so an invalid timeout would abort every attempt at once instead of
+// timing out. Fall back like `normalizeRetries`, and cap a huge finite value
+// at the largest delay timers accept.
+const normalizeTimeout = (value: number | undefined, fallback: number) =>
+  value !== undefined && Number.isFinite(value) && value > 0
+    ? Math.min(value, 2 ** 31 - 1)
+    : fallback
+
 /**
  * Creates a small fetch client with the Stainless SDK request rules:
  * retries, per-attempt timeout, abort, JSON bodies, and provider errors.
@@ -233,7 +242,10 @@ export function createHttpClient(options: HttpClientOptions) {
 
   const request = async (req: HttpRequest) => {
     const maxRetries = normalizeRetries(req.maxRetries ?? options.maxRetries)
-    const timeout = req.timeout ?? options.timeout ?? 600000
+    const timeout = normalizeTimeout(
+      req.timeout,
+      normalizeTimeout(options.timeout, 600000),
+    )
     const fetchImpl = options.fetch ?? fetch
     const url = buildURL(req.path, req.query)
     const { body } = req
