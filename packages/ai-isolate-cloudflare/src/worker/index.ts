@@ -21,7 +21,7 @@
  * https://developers.cloudflare.com/dynamic-workers/ for the supported API.
  */
 
-import { wrapCode } from './wrap-code'
+import { wrapReplayCode } from '@tanstack/ai-isolate'
 import type { ExecuteRequest, ExecuteResponse, ToolCallRequest } from '../types'
 
 /**
@@ -73,7 +73,7 @@ function wrapAsSandboxModule(wrappedCode: string): string {
 export default {
   async fetch() {
     const __result = await ${wrappedCode};
-    return new Response(JSON.stringify(__result), {
+    return new Response(__result.json, {
       headers: { 'Content-Type': 'application/json' },
     });
   }
@@ -105,7 +105,7 @@ async function executeCode(
   }
 
   try {
-    const wrappedCode = wrapCode(code, tools, toolResults)
+    const wrappedCode = wrapReplayCode(code, tools, toolResults)
     const moduleSource = wrapAsSandboxModule(wrappedCode)
 
     // AbortController propagates into the loaded Worker via Request.signal so
@@ -145,6 +145,10 @@ async function executeCode(
         logs: Array<string>
         toolCalls?: Array<ToolCallRequest>
       } = await response.json()
+
+      if (result.status === 'error' && result.error) {
+        return { status: 'error', error: result.error }
+      }
 
       if (result.status === 'need_tools') {
         return {

@@ -382,6 +382,7 @@ Any provider with the OpenAI Chat Completions API works. Common ones are below. 
 | BF16.ai | `https://api.bf16.ai/v1` | `deepseek/deepseek-v4.1-flash-uncensored`, `zai-org/glm-5.4-uncensored` |
 | MartLLM | `https://api.martllm.com/v1` | `deepseek/deepseek-v4.1-flash`, `moonshotai/kimi-k3` |
 | OakLM | `https://api.oaklm.com/v1` | `deepseek-v4.1-flash-1214`, `glm-5.4` |
+| GMI Cloud | `https://api.gmi-serving.com/v1` | `deepseek-ai/DeepSeek-V4.1-Flash`, `zai-org/GLM-5.4` |
 | Hugging Face (router) | `https://router.huggingface.co/v1` | `meta-llama/Llama-3.3-70B-Instruct` |
 | NVIDIA NIM | `https://integrate.api.nvidia.com/v1` | `meta/llama-3.3-70b-instruct` |
 | Kilo Gateway | `https://api.kilo.ai/api/gateway` | `anthropic/claude-opus-5.5` |
