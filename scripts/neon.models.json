@@ -1,5 +1,56 @@
 [
   {
+    "id": "amazon-ergo-1-0",
+    "name": "Amazon Ergo 1.0",
+    "lab": "amazon",
+    "provider": "databricks",
+    "family": "ergo",
+    "released": true,
+    "attachment": false,
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": ["low", "medium", "high", "xhigh", "max"]
+      }
+    ],
+    "tool_call": true,
+    "temperature": false,
+    "structured_output": true,
+    "open_weights": true,
+    "knowledge": "2026-05",
+    "release_date": "2026-12-04",
+    "last_updated": "2026-12-04",
+    "modalities": {
+      "input": ["text"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 1000000,
+      "output": 131072
+    },
+    "cost": {
+      "input": 1,
+      "output": 3,
+      "cache_read": 0.03,
+      "cache_write": 1.25
+    },
+    "blended_cost": 1.5,
+    "capabilities": {
+      "entitled": true,
+      "chat": "conforms",
+      "deviations": [],
+      "native_dialect": "anthropic",
+      "responses": true,
+      "web_search": false,
+      "image_generation": false,
+      "image_output": false,
+      "embeddings": false,
+      "decision": false
+    },
+    "use_case": "chat"
+  },
+  {
     "id": "bge-large-en",
     "name": "BGE Large (En)",
     "lab": "baai",
@@ -696,6 +747,57 @@
     "use_case": "chat"
   },
   {
+    "id": "claude-opus-5-6",
+    "name": "Claude Opus 5.6",
+    "lab": "anthropic",
+    "provider": "databricks",
+    "family": "claude-opus",
+    "released": true,
+    "attachment": true,
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": ["low", "medium", "high", "xhigh", "max"]
+      }
+    ],
+    "tool_call": true,
+    "temperature": false,
+    "structured_output": false,
+    "open_weights": false,
+    "knowledge": "2026-10",
+    "release_date": "2026-12-21",
+    "last_updated": "2026-12-21",
+    "modalities": {
+      "input": ["text", "image"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 1000000,
+      "output": 128000
+    },
+    "cost": {
+      "input": 4,
+      "output": 20,
+      "cache_read": 0.2,
+      "cache_write": 5
+    },
+    "blended_cost": 8,
+    "capabilities": {
+      "entitled": true,
+      "chat": "conforms",
+      "deviations": [],
+      "native_dialect": "anthropic",
+      "responses": false,
+      "web_search": false,
+      "image_generation": false,
+      "image_output": false,
+      "embeddings": false,
+      "decision": false
+    },
+    "use_case": "chat"
+  },
+  {
     "id": "claude-sonnet-4-5",
     "name": "Claude Sonnet 4.5",
     "lab": "anthropic",
@@ -913,6 +1015,59 @@
     "use_case": "chat"
   },
   {
+    "id": "claude-sonnet-5-6",
+    "name": "Claude Sonnet 5.6",
+    "lab": "anthropic",
+    "provider": "databricks",
+    "family": "claude-sonnet",
+    "released": true,
+    "attachment": true,
+    "reasoning": true,
+    "reasoning_options": [
+      {
+        "type": "effort",
+        "values": ["low", "medium", "high", "xhigh", "max"]
+      }
+    ],
+    "tool_call": true,
+    "temperature": false,
+    "structured_output": false,
+    "open_weights": false,
+    "knowledge": "2026-10",
+    "release_date": "2026-12-21",
+    "last_updated": "2026-12-21",
+    "modalities": {
+      "input": ["text", "image"],
+      "output": ["text"]
+    },
+    "limit": {
+      "context": 1000000,
+      "output": 128000
+    },
+    "cost": {
+      "input": 2,
+      "output": 10,
+      "cache_read": 0.1,
+      "cache_write": 2.5
+    },
+    "blended_cost": 4,
+    "capabilities": {
+      "entitled": true,
+      "chat": "array-content",
+      "deviations": [
+        "`content` is an array[2] of {reasoning, text} with keys {summary, text, type}; the spec requires a string"
+      ],
+      "native_dialect": "anthropic",
+      "responses": false,
+      "web_search": false,
+      "image_generation": false,
+      "image_output": false,
+      "embeddings": false,
+      "decision": false
+    },
+    "use_case": "chat"
+  },
+  {
     "id": "deepseek-v4-1-flash-1017",
     "name": "DeepSeek V4.1 Flash (1017)",
     "lab": "deepseek",
@@ -945,11 +1100,11 @@
       "output": 384000
     },
     "cost": {
-      "input": 0,
-      "output": 0,
-      "cache_read": 0
+      "input": 0.3,
+      "output": 1.2,
+      "cache_read": 0.01
     },
-    "blended_cost": 0,
+    "blended_cost": 0.525,
     "capabilities": {
       "entitled": true,
       "chat": "conforms",
@@ -997,11 +1152,11 @@
       "output": 384000
     },
     "cost": {
-      "input": 0,
-      "output": 0,
-      "cache_read": 0
+      "input": 0.6,
+      "output": 2.4,
+      "cache_read": 0.014
     },
-    "blended_cost": 0,
+    "blended_cost": 1.05,
     "capabilities": {
       "entitled": true,
       "chat": "conforms",
@@ -1327,57 +1482,6 @@
       "cache_read": 0.03
     },
     "blended_cost": 0.85,
-    "capabilities": {
-      "entitled": true,
-      "chat": "conforms",
-      "deviations": [],
-      "native_dialect": "gemini",
-      "responses": false,
-      "web_search": false,
-      "image_generation": false,
-      "image_output": false,
-      "embeddings": false,
-      "decision": false
-    },
-    "use_case": "chat"
-  },
-  {
-    "id": "gemini-3-6-flash",
-    "name": "Gemini 3.6 Flash",
-    "lab": "google",
-    "provider": "databricks",
-    "family": "gemini-flash",
-    "released": true,
-    "attachment": true,
-    "reasoning": true,
-    "reasoning_options": [
-      {
-        "type": "effort",
-        "values": ["minimal", "low", "medium", "high"]
-      }
-    ],
-    "tool_call": true,
-    "temperature": false,
-    "structured_output": true,
-    "open_weights": false,
-    "knowledge": "2026-03",
-    "release_date": "2026-07-21",
-    "last_updated": "2026-07-21",
-    "modalities": {
-      "input": ["text", "image", "video", "audio", "pdf"],
-      "output": ["text"]
-    },
-    "limit": {
-      "context": 1048576,
-      "output": 65536
-    },
-    "cost": {
-      "input": 1.5,
-      "output": 7.5,
-      "cache_read": 0.15,
-      "input_audio": 1.5
-    },
-    "blended_cost": 3,
     "capabilities": {
       "entitled": true,
       "chat": "conforms",
@@ -1829,11 +1933,11 @@
       "output": 8192
     },
     "cost": {
-      "input": 0,
-      "output": 0,
-      "cache_read": 0
+      "input": 1.5,
+      "output": 7.5,
+      "cache_read": 0.075
     },
-    "blended_cost": 0,
+    "blended_cost": 3,
     "capabilities": {
       "entitled": true,
       "chat": "array-content",
@@ -1926,12 +2030,12 @@
       "output": 65536
     },
     "cost": {
-      "input": 0,
-      "output": 0,
-      "cache_read": 0,
-      "output_image": 0
+      "input": 1.5,
+      "output": 7.5,
+      "cache_read": 0.15,
+      "output_image": 30
     },
-    "blended_cost": 0,
+    "blended_cost": 3,
     "capabilities": {
       "entitled": true,
       "chat": "array-content",
@@ -2174,11 +2278,11 @@
       "output": 262144
     },
     "cost": {
-      "input": 0,
-      "output": 0,
-      "cache_read": 0
+      "input": 1.4,
+      "output": 4.4,
+      "cache_read": 0.26
     },
-    "blended_cost": 0,
+    "blended_cost": 2.15,
     "capabilities": {
       "entitled": true,
       "chat": "conforms",
@@ -4138,5 +4242,34 @@
     },
     "use_case": "chat",
     "unsupported": "typesafeai-jev-1-14-0 is a System One decision model served only on /typesafe/v1/systemone — see the systemone use case."
+  },
+  {
+    "id": "typesafeai-jev-1-16-0",
+    "name": "Jev 1.16",
+    "lab": "typesafe",
+    "provider": "typesafe",
+    "family": "jev",
+    "released": true,
+    "type": "decision",
+    "open_weights": false,
+    "release_date": "2026-12-16",
+    "last_updated": "2026-12-16",
+    "cost": {
+      "input": 0.042
+    },
+    "capabilities": {
+      "entitled": true,
+      "chat": "not-served",
+      "deviations": [],
+      "native_dialect": "none",
+      "responses": false,
+      "web_search": false,
+      "image_generation": false,
+      "image_output": false,
+      "embeddings": false,
+      "decision": true
+    },
+    "use_case": "chat",
+    "unsupported": "typesafeai-jev-1-16-0 is a System One decision model served only on /typesafe/v1/systemone — see the systemone use case."
   }
 ]

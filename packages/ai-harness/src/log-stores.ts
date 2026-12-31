@@ -1,3 +1,5 @@
+import { isTerminalRunStatus } from '@tanstack/ai'
+import { createRunRecord } from '@tanstack/ai/adapter-internals'
 import type {
   InterruptCommitEntry,
   InterruptRecord,
@@ -50,7 +52,16 @@ export function runUpdateRecords(
   runId: string,
   patch: RunPatch,
 ): Array<ThreadRecord> {
-  if (!runs.has(runId)) return []
+  const current = runs.get(runId)
+  if (!current) return []
+  // Save the time once so replay never reads the clock.
+  if (
+    patch.status &&
+    isTerminalRunStatus(patch.status) &&
+    patch.finishedAt === undefined
+  ) {
+    patch = { ...patch, finishedAt: current.finishedAt ?? Date.now() }
+  }
   const unset = clearedFields(patch)
   return [
     {
@@ -73,7 +84,7 @@ const byRequestedAt = (a: InterruptRecord, b: InterruptRecord) =>
 export function activeRunIn(
   runs: ReadonlyMap<string, RunRecord>,
   threadId: string,
-) {
+): RunRecord | null {
   let active: RunRecord | null = null
   for (const run of runs.values()) {
     if (run.threadId !== threadId || run.status !== 'running') continue
@@ -112,8 +123,7 @@ export function logChatStores(writer: LogView) {
     createOrResume: async (input) => {
       const known = runsOf().get(input.runId)
       if (known) return known
-      const { status, ...fields } = input
-      const run: RunRecord = { ...fields, status: status ?? 'running' }
+      const run = createRunRecord(input)
       await writer.append([{ type: 'harness.run', run }])
       // A closed view writes nothing, so the fold can be without it.
       return runsOf().get(input.runId) ?? run

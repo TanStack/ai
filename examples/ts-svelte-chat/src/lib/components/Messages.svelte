@@ -70,14 +70,12 @@
             <!-- Render parts in order -->
             {#each message.parts as part, index}
               {#if part.type === 'thinking'}
-                <!-- Check if thinking is complete (if there's a text part after) -->
-                {@const isComplete = message.parts
-                  .slice(index + 1)
-                  .some((p) => p.type === 'text')}
                 <div class="mt-2 mb-2">
                   <ThinkingPart
                     content={part.content}
-                    {isComplete}
+                    isComplete={message.parts
+                      .slice(index + 1)
+                      .some((p) => p.type === 'text')}
                     class="p-4 bg-gray-800/50 border border-gray-700/50 rounded-lg"
                   />
                 </div>

@@ -11,7 +11,6 @@ const MODEL_MAPPING: Record<string, string> = {
   'claude-haiku-4-20250514': 'claude-haiku-4',
   'claude-haiku': 'claude-haiku',
   'gpt-4o': 'gpt-4o',
-  'gemini-2.5-flash': 'gemini-2.5-flash',
 }
 
 export const EFFICIENCY_CONSTANTS = {
@@ -27,13 +26,17 @@ export const EFFICIENCY_CONSTANTS = {
   AVG_ROUND_TRIP_MS: 3000, // Average LLM round-trip time
   CODE_EXECUTION_OVERHEAD_MS: 500, // Sandbox startup + execution overhead
 
-  // Pricing (per million tokens, as of 2025)
+  // Pricing (per million tokens)
   PRICING: {
     'claude-haiku-4.5': { input: 3, output: 15 },
     'claude-haiku-4': { input: 3, output: 15 },
     'claude-haiku': { input: 0.25, output: 1.25 },
     'gpt-4o': { input: 2.5, output: 10 },
-    'gemini-2.5-flash': { input: 0.15, output: 0.6 },
+    // Standard text rates from https://aistudio.google.com/docs/latest-model
+    'gemini-helium': { input: 1.5, output: 7.5 },
+    'gemini-4-neon': { input: 3, output: 15 },
+    'gemini-4-carbon': { input: 4, output: 20 },
+    'gemini-3.5-flash-lite': { input: 0.3, output: 2.5 },
   } as Record<string, { input: number; output: number }>,
 }
 

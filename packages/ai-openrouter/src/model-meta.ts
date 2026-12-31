@@ -9,10 +9,6 @@ import type {
 
 // Reasoning shapes: the levels a model has for `chat({ reasoning })`, and
 // the provider value to send for each. Each model points at one of them.
-const BUDGET_MINIMAL_TO_HIGH = {
-  levels: { minimal: 'minimal', low: 'low', medium: 'medium', high: 'high' },
-  budget: true,
-} as const
 const BUDGET_NONE_LOW_MEDIUM = {
   levels: { off: 'none', low: 'low', medium: 'medium' },
   budget: true,
@@ -236,6 +232,7 @@ const _ANTHROPIC_CLAUDE_FABLE_LATEST = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'stop',
@@ -255,6 +252,7 @@ const _ANTHROPIC_CLAUDE_HAIKU_LATEST = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'stop',
@@ -274,6 +272,7 @@ const _ANTHROPIC_CLAUDE_OPUS_LATEST = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'stop',
@@ -293,6 +292,7 @@ const _ANTHROPIC_CLAUDE_SONNET_LATEST = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'stop',
@@ -329,7 +329,7 @@ const _DEEPSEEK_DEEPSEEK_FLASH_LATEST = {
     ],
   },
   context_window: 1048576,
-  max_output_tokens: 393216,
+  max_output_tokens: 943718,
   reasoning: EFFORT_NONE_LOW_HIGH_MAX,
 } as const
 const _DEEPSEEK_DEEPSEEK_FLASH_LATEST_TEE = {
@@ -340,8 +340,10 @@ const _DEEPSEEK_DEEPSEEK_FLASH_LATEST_TEE = {
     output: ['text'],
     supports: [
       'frequencyPenalty',
+      'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -354,7 +356,7 @@ const _DEEPSEEK_DEEPSEEK_FLASH_LATEST_TEE = {
     ],
   },
   context_window: 1048576,
-  max_output_tokens: 393216,
+  max_output_tokens: 65536,
   reasoning: EFFORT_NONE_LOW_HIGH_MAX,
 } as const
 const _DEEPSEEK_DEEPSEEK_PRO_LATEST = {
@@ -543,30 +545,6 @@ const _MOONSHOTAI_KIMI_LATEST = {
   max_output_tokens: 943718,
   reasoning: EFFORT_NONE_LOW_HIGH_MAX,
 } as const
-const _MOONSHOTAI_KIMI_LATEST_TEE = {
-  id: '~moonshotai/kimi-latest:tee',
-  name: 'MoonshotAI: Kimi Latest (TEE)',
-  supports: {
-    input: ['text', 'image', 'video'],
-    output: ['text'],
-    supports: [
-      'frequencyPenalty',
-      'logprobs',
-      'maxCompletionTokens',
-      'presencePenalty',
-      'reasoning',
-      'responseFormat',
-      'seed',
-      'stop',
-      'temperature',
-      'topLogprobs',
-      'topP',
-    ],
-  },
-  context_window: 1048576,
-  max_output_tokens: 65535,
-  reasoning: EFFORT_NONE_LOW_HIGH_MAX,
-} as const
 const _MOONSHOTAI_KIMI_PRO_LATEST = {
   id: '~moonshotai/kimi-pro-latest',
   name: 'MoonshotAI: Kimi Pro Latest',
@@ -602,16 +580,23 @@ const _MOONSHOTAI_KIMI_PRO_LATEST_TEE = {
     input: ['text', 'image', 'video'],
     output: ['text'],
     supports: [
+      'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
+      'presencePenalty',
       'reasoning',
       'responseFormat',
+      'seed',
+      'stop',
+      'temperature',
       'toolChoice',
       'topLogprobs',
+      'topP',
     ],
   },
   context_window: 1048576,
-  max_output_tokens: 943718,
+  max_output_tokens: 65535,
   reasoning: EFFORT_NONE_LOW_HIGH_MAX,
 } as const
 const _OPENAI_GPT_ASTRA_LATEST = {
@@ -661,6 +646,7 @@ const _OPENAI_GPT_MINI_LATEST = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -699,6 +685,7 @@ const _OPENAI_GPT_TERRA_LATEST = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -739,6 +726,7 @@ const _X_AI_GROK_LATEST = {
     supports: [
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -763,7 +751,6 @@ const _Z_AI_GLM_FLASH_LATEST = {
       'frequencyPenalty',
       'logitBias',
       'logprobs',
-      'maxCompletionTokens',
       'maxCompletionTokens',
       'parallelToolCalls',
       'presencePenalty',
@@ -792,6 +779,7 @@ const _Z_AI_GLM_FLASH_LATEST_TEE = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -818,6 +806,7 @@ const _Z_AI_GLM_LATEST = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -866,6 +855,7 @@ const _Z_AI_GLM_LATEST_TEE = {
     supports: [
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'toolChoice',
@@ -1042,6 +1032,7 @@ const AMAZON_ERGO_1_0_TEE = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -1117,6 +1108,7 @@ const ANTHROPIC_CLAUDE_FABLE_5 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'stop',
@@ -1154,6 +1146,7 @@ const ANTHROPIC_CLAUDE_FABLE_5_1 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'stop',
@@ -1191,6 +1184,7 @@ const ANTHROPIC_CLAUDE_FABLE_5_2 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'stop',
@@ -1228,6 +1222,7 @@ const ANTHROPIC_CLAUDE_HAIKU_4_5 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'stop',
@@ -1269,6 +1264,7 @@ const ANTHROPIC_CLAUDE_HAIKU_5_5 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'stop',
@@ -1372,25 +1368,6 @@ const ANTHROPIC_CLAUDE_OPUS_4_1 = {
   max_output_tokens: 32000,
   reasoning: EFFORT_OFF_HIGH,
 } as const
-const ANTHROPIC_CLAUDE_OPUS_4_1_BATCH = {
-  id: 'anthropic/claude-opus-4.1:batch',
-  name: 'Anthropic: Claude Opus 4.1 (batch)',
-  supports: {
-    input: ['image', 'text', 'document'],
-    output: ['text'],
-    supports: [
-      'maxCompletionTokens',
-      'reasoning',
-      'responseFormat',
-      'stop',
-      'temperature',
-      'toolChoice',
-    ],
-  },
-  context_window: 200000,
-  max_output_tokens: 32000,
-  reasoning: EFFORT_OFF_TO_HIGH,
-} as const
 const ANTHROPIC_CLAUDE_OPUS_4_5 = {
   id: 'anthropic/claude-opus-4.5',
   name: 'Anthropic: Claude Opus 4.5',
@@ -1400,6 +1377,7 @@ const ANTHROPIC_CLAUDE_OPUS_4_5 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'stop',
@@ -1439,6 +1417,7 @@ const ANTHROPIC_CLAUDE_OPUS_4_6 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'stop',
@@ -1480,6 +1459,7 @@ const ANTHROPIC_CLAUDE_OPUS_4_7 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'stop',
@@ -1517,6 +1497,7 @@ const ANTHROPIC_CLAUDE_OPUS_4_8 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'stop',
@@ -1554,6 +1535,7 @@ const ANTHROPIC_CLAUDE_OPUS_5 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'stop',
@@ -1591,6 +1573,7 @@ const ANTHROPIC_CLAUDE_OPUS_5_5 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'stop',
@@ -1628,6 +1611,7 @@ const ANTHROPIC_CLAUDE_OPUS_5_6 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'stop',
@@ -1685,6 +1669,7 @@ const ANTHROPIC_CLAUDE_SONNET_4_6 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'stop',
@@ -1726,6 +1711,7 @@ const ANTHROPIC_CLAUDE_SONNET_5 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'stop',
@@ -1763,6 +1749,7 @@ const ANTHROPIC_CLAUDE_SONNET_5_5 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'stop',
@@ -1800,6 +1787,7 @@ const ANTHROPIC_CLAUDE_SONNET_5_6 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'stop',
@@ -2200,6 +2188,7 @@ const DEEPSEEK_DEEPSEEK_V3_2 = {
       'frequencyPenalty',
       'logitBias',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -2233,6 +2222,31 @@ const DEEPSEEK_DEEPSEEK_V3_2_EXP = {
   context_window: 163840,
   max_output_tokens: 147456,
   reasoning: EFFORT_OFF_HIGH,
+} as const
+const DEEPSEEK_DEEPSEEK_V3_2_TEE = {
+  id: 'deepseek/deepseek-v3.2:tee',
+  name: 'DeepSeek: DeepSeek V3.2 (TEE)',
+  supports: {
+    input: ['text'],
+    output: ['text'],
+    supports: [
+      'frequencyPenalty',
+      'logprobs',
+      'maxCompletionTokens',
+      'parallelToolCalls',
+      'presencePenalty',
+      'reasoning',
+      'responseFormat',
+      'seed',
+      'stop',
+      'temperature',
+      'toolChoice',
+      'topLogprobs',
+      'topP',
+    ],
+  },
+  context_window: 163840,
+  max_output_tokens: 65536,
 } as const
 const DEEPSEEK_DEEPSEEK_V4_FLASH = {
   id: 'deepseek/deepseek-v4-flash',
@@ -2323,6 +2337,7 @@ const DEEPSEEK_DEEPSEEK_V4_FLASH_VISION_EXP = {
       'frequencyPenalty',
       'logitBias',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -2346,7 +2361,6 @@ const DEEPSEEK_DEEPSEEK_V4_PRO = {
     supports: [
       'frequencyPenalty',
       'logitBias',
-      'logprobs',
       'maxCompletionTokens',
       'maxCompletionTokens',
       'parallelToolCalls',
@@ -2357,7 +2371,6 @@ const DEEPSEEK_DEEPSEEK_V4_PRO = {
       'stop',
       'temperature',
       'toolChoice',
-      'topLogprobs',
       'topP',
     ],
   },
@@ -2445,7 +2458,7 @@ const DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017 = {
     ],
   },
   context_window: 1048576,
-  max_output_tokens: 393216,
+  max_output_tokens: 943718,
   reasoning: EFFORT_NONE_LOW_HIGH_MAX,
 } as const
 const DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017_BATCH = {
@@ -2484,6 +2497,7 @@ const DEEPSEEK_DEEPSEEK_V4_1_FLASH_1017_TEE = {
     supports: [
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'toolChoice',
@@ -2520,7 +2534,7 @@ const DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214 = {
     ],
   },
   context_window: 1048576,
-  max_output_tokens: 393216,
+  max_output_tokens: 943718,
   reasoning: EFFORT_NONE_LOW_HIGH_MAX,
 } as const
 const DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214_BATCH = {
@@ -2556,8 +2570,10 @@ const DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214_TEE = {
     output: ['text'],
     supports: [
       'frequencyPenalty',
+      'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -2570,7 +2586,7 @@ const DEEPSEEK_DEEPSEEK_V4_1_FLASH_1214_TEE = {
     ],
   },
   context_window: 1048576,
-  max_output_tokens: 393216,
+  max_output_tokens: 65536,
   reasoning: EFFORT_NONE_LOW_HIGH_MAX,
 } as const
 const DEEPSEEK_DEEPSEEK_V4_1_FLASH_BATCH = {
@@ -2610,6 +2626,7 @@ const ELORIAN_GLIMPSE = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -2634,6 +2651,7 @@ const FIREWORKS_EMBER_1 = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -2686,27 +2704,6 @@ const GOOGLE_GEMINI_2_5_FLASH_LITE = {
   context_window: 1048576,
   max_output_tokens: 65535,
   reasoning: EFFORT_OFF_HIGH,
-} as const
-const GOOGLE_GEMINI_2_5_PRO_PREVIEW = {
-  id: 'google/gemini-2.5-pro-preview',
-  name: 'Google: Gemini 2.5 Pro Preview 06-05',
-  supports: {
-    input: ['document', 'image', 'text', 'audio'],
-    output: ['text'],
-    supports: [
-      'maxCompletionTokens',
-      'reasoning',
-      'responseFormat',
-      'seed',
-      'stop',
-      'temperature',
-      'toolChoice',
-      'topP',
-    ],
-  },
-  context_window: 1048576,
-  max_output_tokens: 65536,
-  reasoning: BUDGET_MINIMAL_TO_HIGH,
 } as const
 const GOOGLE_GEMINI_3_FLASH_PREVIEW = {
   id: 'google/gemini-3-flash-preview',
@@ -2771,26 +2768,6 @@ const GOOGLE_GEMINI_3_PRO_IMAGE = {
   max_output_tokens: 32768,
   reasoning: EFFORT_MINIMAL_TO_HIGH,
 } as const
-const GOOGLE_GEMINI_3_PRO_IMAGE_PREVIEW = {
-  id: 'google/gemini-3-pro-image-preview',
-  name: 'Google: Nano Banana Pro (Gemini 3 Pro Image Preview)',
-  supports: {
-    input: ['image', 'text'],
-    output: ['image', 'text'],
-    supports: [
-      'maxCompletionTokens',
-      'reasoning',
-      'responseFormat',
-      'seed',
-      'stop',
-      'temperature',
-      'topP',
-    ],
-  },
-  context_window: 65536,
-  max_output_tokens: 32768,
-  reasoning: EFFORT_MINIMAL_TO_HIGH,
-} as const
 const GOOGLE_GEMINI_3_1_FLASH_IMAGE = {
   id: 'google/gemini-3.1-flash-image',
   name: 'Google: Nano Banana 2 (Gemini 3.1 Flash Image)',
@@ -2807,25 +2784,6 @@ const GOOGLE_GEMINI_3_1_FLASH_IMAGE = {
     ],
   },
   context_window: 131072,
-  max_output_tokens: 58982,
-  reasoning: EFFORT_NONE_MINIMAL_HIGH,
-} as const
-const GOOGLE_GEMINI_3_1_FLASH_IMAGE_PREVIEW = {
-  id: 'google/gemini-3.1-flash-image-preview',
-  name: 'Google: Nano Banana 2 (Gemini 3.1 Flash Image Preview)',
-  supports: {
-    input: ['image', 'text'],
-    output: ['image', 'text'],
-    supports: [
-      'maxCompletionTokens',
-      'reasoning',
-      'responseFormat',
-      'seed',
-      'temperature',
-      'topP',
-    ],
-  },
-  context_window: 65536,
   max_output_tokens: 58982,
   reasoning: EFFORT_NONE_MINIMAL_HIGH,
 } as const
@@ -2887,26 +2845,6 @@ const GOOGLE_GEMINI_3_1_FLASH_LITE_IMAGE_BATCH = {
   context_window: 65536,
   max_output_tokens: 58982,
   reasoning: EFFORT_NONE_MINIMAL_HIGH,
-} as const
-const GOOGLE_GEMINI_3_1_FLASH_LITE_PREVIEW = {
-  id: 'google/gemini-3.1-flash-lite-preview',
-  name: 'Google: Gemini 3.1 Flash Lite Preview',
-  supports: {
-    input: ['text', 'image', 'video', 'document', 'audio'],
-    output: ['text'],
-    supports: [
-      'maxCompletionTokens',
-      'reasoning',
-      'responseFormat',
-      'seed',
-      'temperature',
-      'toolChoice',
-      'topP',
-    ],
-  },
-  context_window: 1048576,
-  max_output_tokens: 65536,
-  reasoning: EFFORT_NONE_MINIMAL_TO_HIGH,
 } as const
 const GOOGLE_GEMINI_3_1_FLASH_LITE_BATCH = {
   id: 'google/gemini-3.1-flash-lite:batch',
@@ -3462,6 +3400,18 @@ const GOOGLE_GEMINI_NANO_BANANA_3 = {
   max_output_tokens: 65536,
   reasoning: EFFORT_NONE_MINIMAL_HIGH,
 } as const
+const GOOGLE_GEMINI_NANO_BANANA_3_BATCH = {
+  id: 'google/gemini-nano-banana-3:batch',
+  name: 'Google: Nano Banana 3 (batch)',
+  supports: {
+    input: ['image', 'text'],
+    output: ['image', 'text'],
+    supports: ['reasoning', 'seed', 'temperature', 'toolChoice', 'topP'],
+  },
+  context_window: 131072,
+  max_output_tokens: 65536,
+  reasoning: EFFORT_NONE_MINIMAL_HIGH,
+} as const
 const GOOGLE_GEMINI_OMNI_1_1_FLASH = {
   id: 'google/gemini-omni-1.1-flash',
   name: 'Google: Gemini Omni 1.1 Flash',
@@ -3528,6 +3478,7 @@ const GOOGLE_GEMMA_3_12B_IT = {
       'frequencyPenalty',
       'logitBias',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -3551,6 +3502,7 @@ const GOOGLE_GEMMA_3_27B_IT = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -3585,7 +3537,7 @@ const GOOGLE_GEMMA_3_4B_IT = {
     ],
   },
   context_window: 131072,
-  max_output_tokens: 117964,
+  max_output_tokens: 16384,
 } as const
 const GOOGLE_GEMMA_4_26B_A4B_IT = {
   id: 'google/gemma-4-26b-a4b-it',
@@ -3672,6 +3624,7 @@ const GOOGLE_GEMMA_4_31B_IT = {
       'logprobs',
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -3731,7 +3684,7 @@ const GOOGLE_GEMMA_4_31B_IT_TEE = {
     ],
   },
   context_window: 262144,
-  max_output_tokens: 235929,
+  max_output_tokens: 65536,
 } as const
 const GOOGLE_LYRIA_3_CLIP_PREVIEW = {
   id: 'google/lyria-3-clip-preview',
@@ -3816,6 +3769,7 @@ const IBM_GRANITE_GRANITE_4_2_8B = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -3886,6 +3840,7 @@ const INCLUSIONAI_LING_3_2_FLASH = {
       'frequencyPenalty',
       'logitBias',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -3985,9 +3940,12 @@ const KT_MIDM_K_3_0_PRO = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
+      'seed',
+      'stop',
       'temperature',
       'toolChoice',
       'topLogprobs',
@@ -4033,6 +3991,7 @@ const LIQUID_LFM_3_1_7B = {
       'logprobs',
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -4058,6 +4017,7 @@ const LIQUID_LFM_3_1_7B_FREE = {
       'logprobs',
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -4111,7 +4071,7 @@ const META_LLAMA_LLAMA_3_1_8B_INSTRUCT = {
     ],
   },
   context_window: 131072,
-  max_output_tokens: 117964,
+  max_output_tokens: 16384,
 } as const
 const META_LLAMA_LLAMA_3_2_3B_INSTRUCT = {
   id: 'meta-llama/llama-3.2-3b-instruct',
@@ -4147,6 +4107,7 @@ const META_LLAMA_LLAMA_3_3_70B_INSTRUCT = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -4171,6 +4132,7 @@ const META_LLAMA_LLAMA_4_MAVERICK = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -4194,6 +4156,7 @@ const META_LLAMA_LLAMA_4_SCOUT = {
       'frequencyPenalty',
       'logitBias',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -4254,6 +4217,7 @@ const META_MUSE_EMBER_1_1 = {
     output: ['text'],
     supports: [
       'maxCompletionTokens',
+      'maxCompletionTokens',
       'reasoning',
       'responseFormat',
       'seed',
@@ -4277,6 +4241,8 @@ const META_MUSE_GLIMMER_1_5 = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -4292,6 +4258,31 @@ const META_MUSE_GLIMMER_1_5 = {
   max_output_tokens: 943718,
   reasoning: EFFORT_LOW_TO_XHIGH,
 } as const
+const META_MUSE_GLIMMER_1_5_TEE = {
+  id: 'meta/muse-glimmer-1.5:tee',
+  name: 'Meta: Muse Glimmer 1.5 (TEE)',
+  supports: {
+    input: ['text', 'image', 'video'],
+    output: ['text'],
+    supports: [
+      'frequencyPenalty',
+      'logprobs',
+      'maxCompletionTokens',
+      'presencePenalty',
+      'reasoning',
+      'responseFormat',
+      'seed',
+      'stop',
+      'temperature',
+      'toolChoice',
+      'topLogprobs',
+      'topP',
+    ],
+  },
+  context_window: 1048576,
+  max_output_tokens: 65536,
+  reasoning: EFFORT_LOW_TO_XHIGH,
+} as const
 const META_MUSE_GLIMMER_30B = {
   id: 'meta/muse-glimmer-30b',
   name: 'Meta: Muse Glimmer 30B',
@@ -4303,6 +4294,7 @@ const META_MUSE_GLIMMER_30B = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -4388,6 +4380,7 @@ const META_MUSE_SPARK_1_3 = {
     output: ['text'],
     supports: [
       'maxCompletionTokens',
+      'maxCompletionTokens',
       'reasoning',
       'responseFormat',
       'seed',
@@ -4411,6 +4404,7 @@ const META_MUSE_SPARK_OPEN = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -4433,6 +4427,7 @@ const META_MUSE_WONDER = {
     input: ['text', 'image', 'video', 'document', 'audio'],
     output: ['text'],
     supports: [
+      'maxCompletionTokens',
       'maxCompletionTokens',
       'reasoning',
       'responseFormat',
@@ -4476,6 +4471,7 @@ const MINIMAX_MINIMAX_M2_5 = {
     supports: [
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'temperature',
@@ -4519,6 +4515,7 @@ const MINIMAX_MINIMAX_M3 = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -4595,6 +4592,7 @@ const MINIMAX_MINIMAX_M4 = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -4606,7 +4604,7 @@ const MINIMAX_MINIMAX_M4 = {
     ],
   },
   context_window: 1048576,
-  max_output_tokens: 943718,
+  max_output_tokens: 524288,
   reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const MISTRALAI_CODESTRAL_2508 = {
@@ -4660,6 +4658,7 @@ const MISTRALAI_MINISTRAL_14B_2512 = {
     supports: [
       'frequencyPenalty',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -4681,6 +4680,7 @@ const MISTRALAI_MINISTRAL_3B_2512 = {
     supports: [
       'frequencyPenalty',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -4702,6 +4702,7 @@ const MISTRALAI_MINISTRAL_8B_2512 = {
     supports: [
       'frequencyPenalty',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -4745,6 +4746,7 @@ const MISTRALAI_MISTRAL_5_FLASH = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -4769,6 +4771,7 @@ const MISTRALAI_MISTRAL_5_NANO = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -4792,6 +4795,7 @@ const MISTRALAI_MISTRAL_LARGE_2512 = {
     supports: [
       'frequencyPenalty',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -4835,6 +4839,7 @@ const MISTRALAI_MISTRAL_LARGE_4_0 = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -4859,6 +4864,7 @@ const MISTRALAI_MISTRAL_MEDIUM_3_5 = {
     supports: [
       'frequencyPenalty',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -4907,6 +4913,7 @@ const MISTRALAI_MISTRAL_NEMO = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -4919,6 +4926,30 @@ const MISTRALAI_MISTRAL_NEMO = {
   },
   context_window: 131072,
   max_output_tokens: 16384,
+} as const
+const MISTRALAI_MISTRAL_NEMO_TEE = {
+  id: 'mistralai/mistral-nemo:tee',
+  name: 'Mistral: Mistral Nemo (TEE)',
+  supports: {
+    input: ['text'],
+    output: ['text'],
+    supports: [
+      'frequencyPenalty',
+      'logprobs',
+      'maxCompletionTokens',
+      'parallelToolCalls',
+      'presencePenalty',
+      'responseFormat',
+      'seed',
+      'stop',
+      'temperature',
+      'toolChoice',
+      'topLogprobs',
+      'topP',
+    ],
+  },
+  context_window: 131072,
+  max_output_tokens: 65536,
 } as const
 const MISTRALAI_MISTRAL_SMALL_24B_INSTRUCT_2501 = {
   id: 'mistralai/mistral-small-24b-instruct-2501',
@@ -4950,6 +4981,7 @@ const MISTRALAI_MISTRAL_SMALL_2603 = {
     supports: [
       'frequencyPenalty',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -4998,6 +5030,7 @@ const MISTRALAI_MISTRAL_SMALL_3_1_24B_INSTRUCT = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'seed',
       'stop',
@@ -5021,6 +5054,7 @@ const MISTRALAI_MISTRAL_SMALL_3_2_24B_INSTRUCT = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -5196,30 +5230,6 @@ const MOONSHOTAI_KIMI_K3_BATCH = {
   max_output_tokens: 16384,
   reasoning: EFFORT_LOW_HIGH_MAX,
 } as const
-const MOONSHOTAI_KIMI_K3_TEE = {
-  id: 'moonshotai/kimi-k3:tee',
-  name: 'MoonshotAI: Kimi K3 (TEE)',
-  supports: {
-    input: ['text', 'image', 'video'],
-    output: ['text'],
-    supports: [
-      'frequencyPenalty',
-      'logprobs',
-      'maxCompletionTokens',
-      'presencePenalty',
-      'reasoning',
-      'responseFormat',
-      'seed',
-      'stop',
-      'temperature',
-      'topLogprobs',
-      'topP',
-    ],
-  },
-  context_window: 1048576,
-  max_output_tokens: 65535,
-  reasoning: EFFORT_NONE_LOW_HIGH_MAX,
-} as const
 const MOONSHOTAI_KIMI_K3_1_PRO = {
   id: 'moonshotai/kimi-k3.1-pro',
   name: 'MoonshotAI: Kimi K3.1 Pro',
@@ -5280,17 +5290,48 @@ const MOONSHOTAI_KIMI_K3_1_PRO_TEE = {
     input: ['text', 'image', 'video'],
     output: ['text'],
     supports: [
+      'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
+      'presencePenalty',
       'reasoning',
       'responseFormat',
+      'seed',
+      'stop',
+      'temperature',
       'toolChoice',
       'topLogprobs',
+      'topP',
+    ],
+  },
+  context_window: 1048576,
+  max_output_tokens: 65535,
+  reasoning: EFFORT_NONE_LOW_HIGH_MAX,
+} as const
+const MOONSHOTAI_KIMI_K3_2_FLASH = {
+  id: 'moonshotai/kimi-k3.2-flash',
+  name: 'MoonshotAI: Kimi K3.2 Flash',
+  supports: {
+    input: ['text', 'image', 'video'],
+    output: ['text'],
+    supports: [
+      'frequencyPenalty',
+      'logprobs',
+      'maxCompletionTokens',
+      'presencePenalty',
+      'reasoning',
+      'responseFormat',
+      'stop',
+      'temperature',
+      'toolChoice',
+      'topLogprobs',
+      'topP',
     ],
   },
   context_window: 1048576,
   max_output_tokens: 943718,
-  reasoning: EFFORT_NONE_LOW_HIGH_MAX,
+  reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const MORPH_MORPH_V3_FAST = {
   id: 'morph/morph-v3-fast',
@@ -5356,9 +5397,12 @@ const MOTIF_TECHNOLOGIES_MOTIF_3 = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
+      'seed',
+      'stop',
       'temperature',
       'toolChoice',
       'topLogprobs',
@@ -5378,6 +5422,7 @@ const NEX_AGI_NEX_IC = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -5421,6 +5466,7 @@ const NVIDIA_NEMOTRON_3_SUPER_120B_A12B = {
       'frequencyPenalty',
       'logitBias',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -5446,6 +5492,7 @@ const NVIDIA_NEMOTRON_3_ULTRA_550B_A55B = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -5491,6 +5538,7 @@ const NVIDIA_NEMOTRON_3_5_LIGHTNING = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -5536,6 +5584,7 @@ const NVIDIA_NEMOTRON_3_5_SUPER_VL = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -5578,6 +5627,7 @@ const OPENAI_GPT_4_1 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'responseFormat',
       'seed',
       'temperature',
@@ -5597,6 +5647,7 @@ const OPENAI_GPT_4_1_MINI = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'responseFormat',
       'seed',
       'temperature',
@@ -5673,6 +5724,7 @@ const OPENAI_GPT_4O = {
       'logprobs',
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -5722,6 +5774,7 @@ const OPENAI_GPT_4O_2024_08_06 = {
       'logprobs',
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -5746,6 +5799,7 @@ const OPENAI_GPT_4O_2024_11_20 = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -5771,6 +5825,7 @@ const OPENAI_GPT_4O_MINI = {
       'logprobs',
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -5795,6 +5850,7 @@ const OPENAI_GPT_4O_MINI_2024_07_18 = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -5919,6 +5975,7 @@ const OPENAI_GPT_5_1 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -6010,6 +6067,7 @@ const OPENAI_GPT_5_2 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -6057,6 +6115,7 @@ const OPENAI_GPT_5_2_PRO = {
     output: ['text'],
     supports: [
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -6112,6 +6171,7 @@ const OPENAI_GPT_5_3_CODEX = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -6131,6 +6191,7 @@ const OPENAI_GPT_5_4 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -6169,6 +6230,7 @@ const OPENAI_GPT_5_4_MINI = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -6206,6 +6268,7 @@ const OPENAI_GPT_5_4_NANO = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -6243,6 +6306,7 @@ const OPENAI_GPT_5_4_PRO = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -6298,6 +6362,7 @@ const OPENAI_GPT_5_5 = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -6316,6 +6381,7 @@ const OPENAI_GPT_5_5_PRO = {
     output: ['text'],
     supports: [
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -6389,6 +6455,7 @@ const OPENAI_GPT_5_6_LUNA = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -6463,6 +6530,7 @@ const OPENAI_GPT_5_6_SOL = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -6537,6 +6605,7 @@ const OPENAI_GPT_5_6_TERRA = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -6611,6 +6680,7 @@ const OPENAI_GPT_6_ASTRA = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -6759,6 +6829,7 @@ const OPENAI_GPT_6_SOL = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -6833,6 +6904,7 @@ const OPENAI_GPT_6_1_SOL = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -6907,6 +6979,7 @@ const OPENAI_GPT_6_1_TERRA = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -7000,6 +7073,7 @@ const OPENAI_GPT_6_2_ASTRA_PRO = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -7085,6 +7159,7 @@ const OPENAI_GPT_6_2_SOL_PRO = {
     supports: [
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -7222,7 +7297,13 @@ const OPENAI_GPT_CHAT_LATEST = {
   supports: {
     input: ['text', 'image', 'document'],
     output: ['text'],
-    supports: ['maxCompletionTokens', 'responseFormat', 'seed', 'toolChoice'],
+    supports: [
+      'maxCompletionTokens',
+      'parallelToolCalls',
+      'responseFormat',
+      'seed',
+      'toolChoice',
+    ],
   },
   context_window: 400000,
   max_output_tokens: 128000,
@@ -7275,6 +7356,31 @@ const OPENAI_GPT_OSS_120B_BATCH = {
   },
   context_window: 131072,
   max_output_tokens: 117964,
+  reasoning: EFFORT_LOW_TO_HIGH,
+} as const
+const OPENAI_GPT_OSS_120B_TEE = {
+  id: 'openai/gpt-oss-120b:tee',
+  name: 'OpenAI: gpt-oss-120b (TEE)',
+  supports: {
+    input: ['text'],
+    output: ['text'],
+    supports: [
+      'frequencyPenalty',
+      'logprobs',
+      'maxCompletionTokens',
+      'presencePenalty',
+      'reasoning',
+      'responseFormat',
+      'seed',
+      'stop',
+      'temperature',
+      'toolChoice',
+      'topLogprobs',
+      'topP',
+    ],
+  },
+  context_window: 131072,
+  max_output_tokens: 65536,
   reasoning: EFFORT_LOW_TO_HIGH,
 } as const
 const OPENAI_GPT_OSS_20B = {
@@ -7586,6 +7692,7 @@ const PRISM_ML_TERNARY_BONSAI_2_27B = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -7611,6 +7718,7 @@ const PRISM_ML_TERNARY_BONSAI_2_9B = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -7678,6 +7786,7 @@ const QWEN_QWEN_PLUS = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -7751,6 +7860,7 @@ const QWEN_QWEN3_235B_A22B_2507 = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -7762,7 +7872,7 @@ const QWEN_QWEN3_235B_A22B_2507 = {
     ],
   },
   context_window: 262144,
-  max_output_tokens: 235929,
+  max_output_tokens: 16384,
 } as const
 const QWEN_QWEN3_30B_A3B = {
   id: 'qwen/qwen3-30b-a3b',
@@ -7798,6 +7908,7 @@ const QWEN_QWEN3_30B_A3B_INSTRUCT_2507 = {
       'frequencyPenalty',
       'logitBias',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -7810,6 +7921,30 @@ const QWEN_QWEN3_30B_A3B_INSTRUCT_2507 = {
   context_window: 262144,
   max_output_tokens: 235929,
 } as const
+const QWEN_QWEN3_30B_A3B_INSTRUCT_2507_TEE = {
+  id: 'qwen/qwen3-30b-a3b-instruct-2507:tee',
+  name: 'Qwen: Qwen3 30B A3B Instruct 2507 (TEE)',
+  supports: {
+    input: ['text'],
+    output: ['text'],
+    supports: [
+      'frequencyPenalty',
+      'logprobs',
+      'maxCompletionTokens',
+      'parallelToolCalls',
+      'presencePenalty',
+      'responseFormat',
+      'seed',
+      'stop',
+      'temperature',
+      'toolChoice',
+      'topLogprobs',
+      'topP',
+    ],
+  },
+  context_window: 262144,
+  max_output_tokens: 65536,
+} as const
 const QWEN_QWEN3_32B = {
   id: 'qwen/qwen3-32b',
   name: 'Qwen: Qwen3 32B',
@@ -7821,6 +7956,7 @@ const QWEN_QWEN3_32B = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -7888,6 +8024,7 @@ const QWEN_QWEN3_CODER_FLASH = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -7912,6 +8049,7 @@ const QWEN_QWEN3_CODER_NEXT = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -7924,6 +8062,30 @@ const QWEN_QWEN3_CODER_NEXT = {
   },
   context_window: 262144,
   max_output_tokens: 235929,
+} as const
+const QWEN_QWEN3_CODER_NEXT_TEE = {
+  id: 'qwen/qwen3-coder-next:tee',
+  name: 'Qwen: Qwen3 Coder Next (TEE)',
+  supports: {
+    input: ['text'],
+    output: ['text'],
+    supports: [
+      'frequencyPenalty',
+      'logprobs',
+      'maxCompletionTokens',
+      'parallelToolCalls',
+      'presencePenalty',
+      'responseFormat',
+      'seed',
+      'stop',
+      'temperature',
+      'toolChoice',
+      'topLogprobs',
+      'topP',
+    ],
+  },
+  context_window: 262144,
+  max_output_tokens: 65536,
 } as const
 const QWEN_QWEN3_NEXT_80B_A3B_INSTRUCT = {
   id: 'qwen/qwen3-next-80b-a3b-instruct',
@@ -7936,6 +8098,7 @@ const QWEN_QWEN3_NEXT_80B_A3B_INSTRUCT = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -7947,7 +8110,7 @@ const QWEN_QWEN3_NEXT_80B_A3B_INSTRUCT = {
     ],
   },
   context_window: 262144,
-  max_output_tokens: 235929,
+  max_output_tokens: 16384,
 } as const
 const QWEN_QWEN3_VL_235B_A22B_INSTRUCT = {
   id: 'qwen/qwen3-vl-235b-a22b-instruct',
@@ -7960,6 +8123,7 @@ const QWEN_QWEN3_VL_235B_A22B_INSTRUCT = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -7983,12 +8147,37 @@ const QWEN_QWEN3_VL_30B_A3B_INSTRUCT = {
       'frequencyPenalty',
       'logitBias',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
       'stop',
       'temperature',
       'toolChoice',
+      'topP',
+    ],
+  },
+  context_window: 262144,
+  max_output_tokens: 16384,
+} as const
+const QWEN_QWEN3_VL_30B_A3B_INSTRUCT_TEE = {
+  id: 'qwen/qwen3-vl-30b-a3b-instruct:tee',
+  name: 'Qwen: Qwen3 VL 30B A3B Instruct (TEE)',
+  supports: {
+    input: ['text', 'image'],
+    output: ['text'],
+    supports: [
+      'frequencyPenalty',
+      'logprobs',
+      'maxCompletionTokens',
+      'parallelToolCalls',
+      'presencePenalty',
+      'responseFormat',
+      'seed',
+      'stop',
+      'temperature',
+      'toolChoice',
+      'topLogprobs',
       'topP',
     ],
   },
@@ -8006,6 +8195,7 @@ const QWEN_QWEN3_VL_8B_INSTRUCT = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'responseFormat',
       'seed',
@@ -8029,6 +8219,7 @@ const QWEN_QWEN3_5_122B_A10B = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -8055,6 +8246,7 @@ const QWEN_QWEN3_5_27B = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -8080,6 +8272,7 @@ const QWEN_QWEN3_5_27B_TEE = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -8105,32 +8298,7 @@ const QWEN_QWEN3_5_35B_A3B = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
-      'presencePenalty',
-      'reasoning',
-      'responseFormat',
-      'seed',
-      'stop',
-      'temperature',
-      'toolChoice',
-      'topLogprobs',
-      'topP',
-    ],
-  },
-  context_window: 262144,
-  max_output_tokens: 131072,
-  reasoning: EFFORT_OFF_HIGH,
-} as const
-const QWEN_QWEN3_5_397B_A17B = {
-  id: 'qwen/qwen3.5-397b-a17b',
-  name: 'Qwen: Qwen3.5 397B A17B',
-  supports: {
-    input: ['text', 'image', 'video'],
-    output: ['text'],
-    supports: [
-      'frequencyPenalty',
-      'logitBias',
-      'logprobs',
-      'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -8146,6 +8314,33 @@ const QWEN_QWEN3_5_397B_A17B = {
   max_output_tokens: 81920,
   reasoning: EFFORT_OFF_HIGH,
 } as const
+const QWEN_QWEN3_5_397B_A17B = {
+  id: 'qwen/qwen3.5-397b-a17b',
+  name: 'Qwen: Qwen3.5 397B A17B',
+  supports: {
+    input: ['text', 'image', 'video'],
+    output: ['text'],
+    supports: [
+      'frequencyPenalty',
+      'logitBias',
+      'logprobs',
+      'maxCompletionTokens',
+      'parallelToolCalls',
+      'presencePenalty',
+      'reasoning',
+      'responseFormat',
+      'seed',
+      'stop',
+      'temperature',
+      'toolChoice',
+      'topLogprobs',
+      'topP',
+    ],
+  },
+  context_window: 262144,
+  max_output_tokens: 235929,
+  reasoning: EFFORT_OFF_HIGH,
+} as const
 const QWEN_QWEN3_5_9B = {
   id: 'qwen/qwen3.5-9b',
   name: 'Qwen: Qwen3.5-9B',
@@ -8158,6 +8353,7 @@ const QWEN_QWEN3_5_9B = {
       'logprobs',
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -8206,6 +8402,7 @@ const QWEN_QWEN3_5_PLUS_02_15 = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -8231,6 +8428,7 @@ const QWEN_QWEN3_5_PLUS_20260420 = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -8257,6 +8455,7 @@ const QWEN_QWEN3_6_27B = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -8282,6 +8481,7 @@ const QWEN_QWEN3_6_27B_TEE = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -8359,6 +8559,7 @@ const QWEN_QWEN3_6_PLUS = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -8381,12 +8582,15 @@ const QWEN_QWEN3_7_FLASH = {
     input: ['text', 'image', 'video'],
     output: ['text'],
     supports: [
+      'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
       'seed',
+      'stop',
       'temperature',
       'toolChoice',
       'topLogprobs',
@@ -8394,7 +8598,7 @@ const QWEN_QWEN3_7_FLASH = {
     ],
   },
   context_window: 1000000,
-  max_output_tokens: 65536,
+  max_output_tokens: 131072,
   reasoning: BUDGET_OFF_HIGH,
 } as const
 const QWEN_QWEN3_7_MAX = {
@@ -8407,6 +8611,7 @@ const QWEN_QWEN3_7_MAX = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -8432,6 +8637,7 @@ const QWEN_QWEN3_7_PLUS = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -8482,6 +8688,7 @@ const QWEN_QWEN3_8_2_4T_A95B = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -8588,6 +8795,7 @@ const QWEN_QWEN3_8_FLASH = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -8613,6 +8821,7 @@ const QWEN_QWEN3_8_MAX_0902 = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -8688,6 +8897,7 @@ const QWEN_QWEN3_8_OMNI_FLASH = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -8793,6 +9003,7 @@ const QWEN_QWEN4_MAX = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -8864,6 +9075,7 @@ const REFLECTION_BEAM_1_0_501B_A23B = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -8889,6 +9101,7 @@ const REKAAI_REKA_EDGE = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'seed',
       'stop',
@@ -9126,6 +9339,7 @@ const STEPFUN_STEP_5 = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -9137,7 +9351,7 @@ const STEPFUN_STEP_5 = {
     ],
   },
   context_window: 1048576,
-  max_output_tokens: 64000,
+  max_output_tokens: 943718,
   reasoning: EFFORT_LOW_TO_MAX,
 } as const
 const SUBQUADRATIC_SUBQ_SAVANT_1_5 = {
@@ -9225,6 +9439,7 @@ const TENCENT_HY4 = {
       'logprobs',
       'maxCompletionTokens',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -9251,6 +9466,56 @@ const TENCENT_HY4_FLASH = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
+      'presencePenalty',
+      'reasoning',
+      'responseFormat',
+      'seed',
+      'stop',
+      'temperature',
+      'toolChoice',
+      'topLogprobs',
+      'topP',
+    ],
+  },
+  context_window: 1048576,
+  max_output_tokens: 471859,
+} as const
+const TENCENT_HY4_1_FLASH = {
+  id: 'tencent/hy4.1-flash',
+  name: 'Tencent: Hy4.1 flash',
+  supports: {
+    input: ['text', 'image'],
+    output: ['text'],
+    supports: [
+      'frequencyPenalty',
+      'logitBias',
+      'maxCompletionTokens',
+      'maxCompletionTokens',
+      'parallelToolCalls',
+      'presencePenalty',
+      'reasoning',
+      'responseFormat',
+      'seed',
+      'stop',
+      'temperature',
+      'toolChoice',
+      'topP',
+    ],
+  },
+  context_window: 1048576,
+  max_output_tokens: 65536,
+  reasoning: EFFORT_NONE_HIGH,
+} as const
+const TENCENT_HY4_1_FLASH_TEE = {
+  id: 'tencent/hy4.1-flash:tee',
+  name: 'Tencent: Hy4.1 flash (TEE)',
+  supports: {
+    input: ['text', 'image'],
+    output: ['text'],
+    supports: [
+      'frequencyPenalty',
+      'logprobs',
       'maxCompletionTokens',
       'presencePenalty',
       'reasoning',
@@ -9265,6 +9530,7 @@ const TENCENT_HY4_FLASH = {
   },
   context_window: 1048576,
   max_output_tokens: 65536,
+  reasoning: EFFORT_NONE_HIGH,
 } as const
 const THEDRUMMER_CYDONIA_24B_V4_1 = {
   id: 'thedrummer/cydonia-24b-v4.1',
@@ -9417,6 +9683,7 @@ const THINKINGMACHINES_INKLING_2_SMALL = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -9441,6 +9708,7 @@ const THINKINGMACHINES_INKLING_2_SMALL_TEE = {
     supports: [
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'toolChoice',
@@ -9450,29 +9718,6 @@ const THINKINGMACHINES_INKLING_2_SMALL_TEE = {
   context_window: 524288,
   max_output_tokens: 471859,
   reasoning: EFFORT_MINIMAL_TO_HIGH_MAX,
-} as const
-const THINKINGMACHINES_INKLING_SMALL = {
-  id: 'thinkingmachines/inkling-small',
-  name: 'Thinking Machines: Inkling Small',
-  supports: {
-    input: ['text', 'image', 'audio'],
-    output: ['text'],
-    supports: [
-      'frequencyPenalty',
-      'logitBias',
-      'maxCompletionTokens',
-      'presencePenalty',
-      'reasoning',
-      'seed',
-      'stop',
-      'temperature',
-      'toolChoice',
-      'topP',
-    ],
-  },
-  context_window: 524288,
-  max_output_tokens: 262144,
-  reasoning: EFFORT_NONE_MINIMAL_TO_HIGH_MAX,
 } as const
 const THINKINGMACHINES_INKLING_SMALL_BATCH = {
   id: 'thinkingmachines/inkling-small:batch',
@@ -9576,6 +9821,8 @@ const UPSTAGE_SOLAR_PRO4 = {
       'presencePenalty',
       'reasoning',
       'responseFormat',
+      'seed',
+      'stop',
       'temperature',
       'toolChoice',
       'topLogprobs',
@@ -9606,6 +9853,7 @@ const X_AI_GROK_4_20 = {
     supports: [
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -9649,6 +9897,7 @@ const X_AI_GROK_4_3 = {
     supports: [
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -9693,6 +9942,7 @@ const X_AI_GROK_4_5 = {
     supports: [
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -9715,6 +9965,7 @@ const X_AI_GROK_4_6 = {
     supports: [
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -9760,6 +10011,7 @@ const X_AI_GROK_4_7 = {
     supports: [
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'seed',
@@ -9806,6 +10058,7 @@ const XIAOMI_MIMO_V2_6_FLASH = {
       'frequencyPenalty',
       'logitBias',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -9854,6 +10107,7 @@ const XIAOMI_MIMO_V2_6_PRO = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -9920,6 +10174,7 @@ const Z_AI_GLM_4_6 = {
       'frequencyPenalty',
       'logitBias',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -9962,6 +10217,7 @@ const Z_AI_GLM_4_7 = {
       'frequencyPenalty',
       'logitBias',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -9987,6 +10243,7 @@ const Z_AI_GLM_4_7_FLASH = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -10012,6 +10269,7 @@ const Z_AI_GLM_5 = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -10037,6 +10295,7 @@ const Z_AI_GLM_5_1 = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -10062,6 +10321,7 @@ const Z_AI_GLM_5_1_TEE = {
       'frequencyPenalty',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -10087,6 +10347,7 @@ const Z_AI_GLM_5_2 = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -10141,7 +10402,6 @@ const Z_AI_GLM_5_3_FLASH = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
-      'maxCompletionTokens',
       'parallelToolCalls',
       'presencePenalty',
       'reasoning',
@@ -10195,6 +10455,7 @@ const Z_AI_GLM_5_3_FLASH_TEE = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -10332,6 +10593,7 @@ const Z_AI_GLM_5_3_TEE = {
     supports: [
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'reasoning',
       'responseFormat',
       'toolChoice',
@@ -10353,6 +10615,7 @@ const Z_AI_GLM_5_4 = {
       'logitBias',
       'logprobs',
       'maxCompletionTokens',
+      'parallelToolCalls',
       'presencePenalty',
       'reasoning',
       'responseFormat',
@@ -10395,6 +10658,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'stop'
       | 'toolChoice'
@@ -10404,6 +10668,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'stop'
       | 'toolChoice'
@@ -10413,6 +10678,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'stop'
       | 'toolChoice'
@@ -10422,6 +10688,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'stop'
       | 'toolChoice'
@@ -10448,8 +10715,10 @@ export type OpenRouterModelOptionsByName = {
     Pick<
       OpenRouterBaseOptions,
       | 'frequencyPenalty'
+      | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -10565,20 +10834,6 @@ export type OpenRouterModelOptionsByName = {
       | 'topLogprobs'
       | 'topP'
     >
-  [_MOONSHOTAI_KIMI_LATEST_TEE.id]: OpenRouterCommonOptions &
-    Pick<
-      OpenRouterBaseOptions,
-      | 'frequencyPenalty'
-      | 'logprobs'
-      | 'maxCompletionTokens'
-      | 'presencePenalty'
-      | 'responseFormat'
-      | 'seed'
-      | 'stop'
-      | 'temperature'
-      | 'topLogprobs'
-      | 'topP'
-    >
   [_MOONSHOTAI_KIMI_PRO_LATEST.id]: OpenRouterCommonOptions &
     Pick<
       OpenRouterBaseOptions,
@@ -10600,11 +10855,18 @@ export type OpenRouterModelOptionsByName = {
   [_MOONSHOTAI_KIMI_PRO_LATEST_TEE.id]: OpenRouterCommonOptions &
     Pick<
       OpenRouterBaseOptions,
+      | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
+      | 'presencePenalty'
       | 'responseFormat'
+      | 'seed'
+      | 'stop'
+      | 'temperature'
       | 'toolChoice'
       | 'topLogprobs'
+      | 'topP'
     >
   [_OPENAI_GPT_ASTRA_LATEST.id]: OpenRouterCommonOptions &
     Pick<
@@ -10629,6 +10891,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'toolChoice'
@@ -10647,6 +10910,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'toolChoice'
@@ -10668,6 +10932,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'stop'
@@ -10682,7 +10947,6 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logitBias'
       | 'logprobs'
-      | 'maxCompletionTokens'
       | 'maxCompletionTokens'
       | 'parallelToolCalls'
       | 'presencePenalty'
@@ -10701,6 +10965,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -10717,6 +10982,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -10744,6 +11010,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'toolChoice'
       | 'topLogprobs'
@@ -10833,6 +11100,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -10867,6 +11135,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'stop'
       | 'toolChoice'
@@ -10881,6 +11150,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'stop'
       | 'toolChoice'
@@ -10895,6 +11165,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'stop'
       | 'toolChoice'
@@ -10909,6 +11180,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'stop'
       | 'temperature'
@@ -10930,6 +11202,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'stop'
       | 'toolChoice'
@@ -10967,20 +11240,12 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       'maxCompletionTokens' | 'stop' | 'temperature' | 'toolChoice' | 'topP'
     >
-  [ANTHROPIC_CLAUDE_OPUS_4_1_BATCH.id]: OpenRouterCommonOptions &
-    Pick<
-      OpenRouterBaseOptions,
-      | 'maxCompletionTokens'
-      | 'responseFormat'
-      | 'stop'
-      | 'temperature'
-      | 'toolChoice'
-    >
   [ANTHROPIC_CLAUDE_OPUS_4_5.id]: OpenRouterCommonOptions &
     Pick<
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'stop'
       | 'temperature'
@@ -11000,6 +11265,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'stop'
       | 'temperature'
@@ -11021,6 +11287,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'stop'
       | 'toolChoice'
@@ -11035,6 +11302,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'stop'
       | 'toolChoice'
@@ -11049,6 +11317,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'stop'
       | 'toolChoice'
@@ -11063,6 +11332,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'stop'
       | 'toolChoice'
@@ -11077,6 +11347,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'stop'
       | 'toolChoice'
@@ -11101,6 +11372,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'stop'
       | 'temperature'
@@ -11122,6 +11394,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'stop'
       | 'toolChoice'
@@ -11136,6 +11409,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'stop'
       | 'toolChoice'
@@ -11150,6 +11424,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'stop'
       | 'toolChoice'
@@ -11373,6 +11648,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logitBias'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -11389,6 +11665,22 @@ export type OpenRouterModelOptionsByName = {
       | 'responseFormat'
       | 'temperature'
       | 'toolChoice'
+      | 'topP'
+    >
+  [DEEPSEEK_DEEPSEEK_V3_2_TEE.id]: OpenRouterCommonOptions &
+    Pick<
+      OpenRouterBaseOptions,
+      | 'frequencyPenalty'
+      | 'logprobs'
+      | 'maxCompletionTokens'
+      | 'parallelToolCalls'
+      | 'presencePenalty'
+      | 'responseFormat'
+      | 'seed'
+      | 'stop'
+      | 'temperature'
+      | 'toolChoice'
+      | 'topLogprobs'
       | 'topP'
     >
   [DEEPSEEK_DEEPSEEK_V4_FLASH.id]: OpenRouterCommonOptions &
@@ -11446,6 +11738,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logitBias'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -11459,7 +11752,6 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'frequencyPenalty'
       | 'logitBias'
-      | 'logprobs'
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
       | 'parallelToolCalls'
@@ -11469,7 +11761,6 @@ export type OpenRouterModelOptionsByName = {
       | 'stop'
       | 'temperature'
       | 'toolChoice'
-      | 'topLogprobs'
       | 'topP'
     >
   [DEEPSEEK_DEEPSEEK_V4_PRO_0813.id]: OpenRouterCommonOptions &
@@ -11545,6 +11836,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'toolChoice'
       | 'topLogprobs'
@@ -11586,8 +11878,10 @@ export type OpenRouterModelOptionsByName = {
     Pick<
       OpenRouterBaseOptions,
       | 'frequencyPenalty'
+      | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -11620,6 +11914,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'stop'
@@ -11635,6 +11930,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'stop'
@@ -11654,17 +11950,6 @@ export type OpenRouterModelOptionsByName = {
       | 'topP'
     >
   [GOOGLE_GEMINI_2_5_FLASH_LITE.id]: OpenRouterCommonOptions &
-    Pick<
-      OpenRouterBaseOptions,
-      | 'maxCompletionTokens'
-      | 'responseFormat'
-      | 'seed'
-      | 'stop'
-      | 'temperature'
-      | 'toolChoice'
-      | 'topP'
-    >
-  [GOOGLE_GEMINI_2_5_PRO_PREVIEW.id]: OpenRouterCommonOptions &
     Pick<
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
@@ -11708,22 +11993,7 @@ export type OpenRouterModelOptionsByName = {
       | 'toolChoice'
       | 'topP'
     >
-  [GOOGLE_GEMINI_3_PRO_IMAGE_PREVIEW.id]: OpenRouterCommonOptions &
-    Pick<
-      OpenRouterBaseOptions,
-      | 'maxCompletionTokens'
-      | 'responseFormat'
-      | 'seed'
-      | 'stop'
-      | 'temperature'
-      | 'topP'
-    >
   [GOOGLE_GEMINI_3_1_FLASH_IMAGE.id]: OpenRouterCommonOptions &
-    Pick<
-      OpenRouterBaseOptions,
-      'maxCompletionTokens' | 'responseFormat' | 'seed' | 'temperature' | 'topP'
-    >
-  [GOOGLE_GEMINI_3_1_FLASH_IMAGE_PREVIEW.id]: OpenRouterCommonOptions &
     Pick<
       OpenRouterBaseOptions,
       'maxCompletionTokens' | 'responseFormat' | 'seed' | 'temperature' | 'topP'
@@ -11748,16 +12018,6 @@ export type OpenRouterModelOptionsByName = {
     Pick<
       OpenRouterBaseOptions,
       'maxCompletionTokens' | 'responseFormat' | 'seed' | 'temperature' | 'topP'
-    >
-  [GOOGLE_GEMINI_3_1_FLASH_LITE_PREVIEW.id]: OpenRouterCommonOptions &
-    Pick<
-      OpenRouterBaseOptions,
-      | 'maxCompletionTokens'
-      | 'responseFormat'
-      | 'seed'
-      | 'temperature'
-      | 'toolChoice'
-      | 'topP'
     >
   [GOOGLE_GEMINI_3_1_FLASH_LITE_BATCH.id]: OpenRouterCommonOptions &
     Pick<
@@ -12023,6 +12283,8 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       'maxCompletionTokens' | 'seed' | 'temperature' | 'toolChoice' | 'topP'
     >
+  [GOOGLE_GEMINI_NANO_BANANA_3_BATCH.id]: OpenRouterCommonOptions &
+    Pick<OpenRouterBaseOptions, 'seed' | 'temperature' | 'toolChoice' | 'topP'>
   [GOOGLE_GEMINI_OMNI_1_1_FLASH.id]: OpenRouterCommonOptions &
     Pick<
       OpenRouterBaseOptions,
@@ -12051,6 +12313,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logitBias'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12066,6 +12329,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12142,6 +12406,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logprobs'
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12212,6 +12477,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12254,6 +12520,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logitBias'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12309,8 +12576,11 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
+      | 'seed'
+      | 'stop'
       | 'temperature'
       | 'toolChoice'
       | 'topLogprobs'
@@ -12339,6 +12609,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logprobs'
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12355,6 +12626,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logprobs'
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12407,6 +12679,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12423,6 +12696,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12438,6 +12712,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logitBias'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12472,6 +12747,7 @@ export type OpenRouterModelOptionsByName = {
     Pick<
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
+      | 'maxCompletionTokens'
       | 'responseFormat'
       | 'seed'
       | 'temperature'
@@ -12483,6 +12759,23 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'frequencyPenalty'
       | 'logitBias'
+      | 'logprobs'
+      | 'maxCompletionTokens'
+      | 'maxCompletionTokens'
+      | 'parallelToolCalls'
+      | 'presencePenalty'
+      | 'responseFormat'
+      | 'seed'
+      | 'stop'
+      | 'temperature'
+      | 'toolChoice'
+      | 'topLogprobs'
+      | 'topP'
+    >
+  [META_MUSE_GLIMMER_1_5_TEE.id]: OpenRouterCommonOptions &
+    Pick<
+      OpenRouterBaseOptions,
+      | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
       | 'presencePenalty'
@@ -12501,6 +12794,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12546,6 +12840,7 @@ export type OpenRouterModelOptionsByName = {
     Pick<
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
+      | 'maxCompletionTokens'
       | 'responseFormat'
       | 'seed'
       | 'temperature'
@@ -12559,6 +12854,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12571,6 +12867,7 @@ export type OpenRouterModelOptionsByName = {
   [META_MUSE_WONDER.id]: OpenRouterCommonOptions &
     Pick<
       OpenRouterBaseOptions,
+      | 'maxCompletionTokens'
       | 'maxCompletionTokens'
       | 'responseFormat'
       | 'seed'
@@ -12596,6 +12893,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'temperature'
       | 'toolChoice'
@@ -12619,6 +12917,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12666,6 +12965,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'stop'
@@ -12705,6 +13005,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'frequencyPenalty'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12718,6 +13019,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'frequencyPenalty'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12731,6 +13033,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'frequencyPenalty'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12758,6 +13061,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12772,6 +13076,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12785,6 +13090,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'frequencyPenalty'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12812,6 +13118,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12826,6 +13133,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'frequencyPenalty'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12854,6 +13162,23 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
+      | 'presencePenalty'
+      | 'responseFormat'
+      | 'seed'
+      | 'stop'
+      | 'temperature'
+      | 'toolChoice'
+      | 'topLogprobs'
+      | 'topP'
+    >
+  [MISTRALAI_MISTRAL_NEMO_TEE.id]: OpenRouterCommonOptions &
+    Pick<
+      OpenRouterBaseOptions,
+      | 'frequencyPenalty'
+      | 'logprobs'
+      | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12881,6 +13206,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'frequencyPenalty'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -12909,6 +13235,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'seed'
       | 'stop'
@@ -12924,6 +13251,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -13031,20 +13359,6 @@ export type OpenRouterModelOptionsByName = {
       | 'toolChoice'
       | 'topP'
     >
-  [MOONSHOTAI_KIMI_K3_TEE.id]: OpenRouterCommonOptions &
-    Pick<
-      OpenRouterBaseOptions,
-      | 'frequencyPenalty'
-      | 'logprobs'
-      | 'maxCompletionTokens'
-      | 'presencePenalty'
-      | 'responseFormat'
-      | 'seed'
-      | 'stop'
-      | 'temperature'
-      | 'topLogprobs'
-      | 'topP'
-    >
   [MOONSHOTAI_KIMI_K3_1_PRO.id]: OpenRouterCommonOptions &
     Pick<
       OpenRouterBaseOptions,
@@ -13081,11 +13395,32 @@ export type OpenRouterModelOptionsByName = {
   [MOONSHOTAI_KIMI_K3_1_PRO_TEE.id]: OpenRouterCommonOptions &
     Pick<
       OpenRouterBaseOptions,
+      | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
+      | 'presencePenalty'
       | 'responseFormat'
+      | 'seed'
+      | 'stop'
+      | 'temperature'
       | 'toolChoice'
       | 'topLogprobs'
+      | 'topP'
+    >
+  [MOONSHOTAI_KIMI_K3_2_FLASH.id]: OpenRouterCommonOptions &
+    Pick<
+      OpenRouterBaseOptions,
+      | 'frequencyPenalty'
+      | 'logprobs'
+      | 'maxCompletionTokens'
+      | 'presencePenalty'
+      | 'responseFormat'
+      | 'stop'
+      | 'temperature'
+      | 'toolChoice'
+      | 'topLogprobs'
+      | 'topP'
     >
   [MORPH_MORPH_V3_FAST.id]: OpenRouterCommonOptions &
     Pick<
@@ -13123,8 +13458,11 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
+      | 'seed'
+      | 'stop'
       | 'temperature'
       | 'toolChoice'
       | 'topLogprobs'
@@ -13136,6 +13474,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -13156,6 +13495,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logitBias'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -13171,6 +13511,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -13192,6 +13533,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -13213,6 +13555,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -13237,6 +13580,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'temperature'
@@ -13248,6 +13592,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'temperature'
@@ -13292,6 +13637,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logprobs'
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -13325,6 +13671,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logprobs'
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -13341,6 +13688,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -13358,6 +13706,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logprobs'
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -13374,6 +13723,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -13435,6 +13785,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'toolChoice'
@@ -13464,6 +13815,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'toolChoice'
@@ -13481,7 +13833,11 @@ export type OpenRouterModelOptionsByName = {
   [OPENAI_GPT_5_2_PRO.id]: OpenRouterCommonOptions &
     Pick<
       OpenRouterBaseOptions,
-      'maxCompletionTokens' | 'responseFormat' | 'seed' | 'toolChoice'
+      | 'maxCompletionTokens'
+      | 'parallelToolCalls'
+      | 'responseFormat'
+      | 'seed'
+      | 'toolChoice'
     >
   [OPENAI_GPT_5_2_PRO_BATCH.id]: OpenRouterCommonOptions &
     Pick<
@@ -13498,6 +13854,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'toolChoice'
@@ -13507,6 +13864,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'toolChoice'
@@ -13525,6 +13883,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'toolChoice'
@@ -13539,6 +13898,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'toolChoice'
@@ -13553,6 +13913,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'toolChoice'
@@ -13572,6 +13933,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'toolChoice'
@@ -13579,7 +13941,11 @@ export type OpenRouterModelOptionsByName = {
   [OPENAI_GPT_5_5_PRO.id]: OpenRouterCommonOptions &
     Pick<
       OpenRouterBaseOptions,
-      'maxCompletionTokens' | 'responseFormat' | 'seed' | 'toolChoice'
+      | 'maxCompletionTokens'
+      | 'parallelToolCalls'
+      | 'responseFormat'
+      | 'seed'
+      | 'toolChoice'
     >
   [OPENAI_GPT_5_5_PRO_BATCH.id]: OpenRouterCommonOptions &
     Pick<
@@ -13601,6 +13967,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'toolChoice'
@@ -13629,6 +13996,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'toolChoice'
@@ -13657,6 +14025,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'toolChoice'
@@ -13685,6 +14054,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'toolChoice'
@@ -13741,6 +14111,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'toolChoice'
@@ -13769,6 +14140,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'toolChoice'
@@ -13797,6 +14169,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'toolChoice'
@@ -13834,6 +14207,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'toolChoice'
@@ -13867,6 +14241,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'toolChoice'
@@ -13930,7 +14305,11 @@ export type OpenRouterModelOptionsByName = {
   [OPENAI_GPT_CHAT_LATEST.id]: OpenRouterCommonOptions &
     Pick<
       OpenRouterBaseOptions,
-      'maxCompletionTokens' | 'responseFormat' | 'seed' | 'toolChoice'
+      | 'maxCompletionTokens'
+      | 'parallelToolCalls'
+      | 'responseFormat'
+      | 'seed'
+      | 'toolChoice'
     >
   [OPENAI_GPT_OSS_120B.id]: OpenRouterCommonOptions &
     Pick<
@@ -13960,6 +14339,21 @@ export type OpenRouterModelOptionsByName = {
       | 'stop'
       | 'temperature'
       | 'toolChoice'
+      | 'topP'
+    >
+  [OPENAI_GPT_OSS_120B_TEE.id]: OpenRouterCommonOptions &
+    Pick<
+      OpenRouterBaseOptions,
+      | 'frequencyPenalty'
+      | 'logprobs'
+      | 'maxCompletionTokens'
+      | 'presencePenalty'
+      | 'responseFormat'
+      | 'seed'
+      | 'stop'
+      | 'temperature'
+      | 'toolChoice'
+      | 'topLogprobs'
       | 'topP'
     >
   [OPENAI_GPT_OSS_20B.id]: OpenRouterCommonOptions &
@@ -14131,6 +14525,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14146,6 +14541,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14188,6 +14584,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14235,6 +14632,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14264,12 +14662,29 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logitBias'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
       | 'stop'
       | 'temperature'
       | 'toolChoice'
+      | 'topP'
+    >
+  [QWEN_QWEN3_30B_A3B_INSTRUCT_2507_TEE.id]: OpenRouterCommonOptions &
+    Pick<
+      OpenRouterBaseOptions,
+      | 'frequencyPenalty'
+      | 'logprobs'
+      | 'maxCompletionTokens'
+      | 'parallelToolCalls'
+      | 'presencePenalty'
+      | 'responseFormat'
+      | 'seed'
+      | 'stop'
+      | 'temperature'
+      | 'toolChoice'
+      | 'topLogprobs'
       | 'topP'
     >
   [QWEN_QWEN3_32B.id]: OpenRouterCommonOptions &
@@ -14279,6 +14694,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14319,6 +14735,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14335,6 +14752,23 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
+      | 'presencePenalty'
+      | 'responseFormat'
+      | 'seed'
+      | 'stop'
+      | 'temperature'
+      | 'toolChoice'
+      | 'topLogprobs'
+      | 'topP'
+    >
+  [QWEN_QWEN3_CODER_NEXT_TEE.id]: OpenRouterCommonOptions &
+    Pick<
+      OpenRouterBaseOptions,
+      | 'frequencyPenalty'
+      | 'logprobs'
+      | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14351,6 +14785,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14367,6 +14802,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14382,12 +14818,29 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logitBias'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
       | 'stop'
       | 'temperature'
       | 'toolChoice'
+      | 'topP'
+    >
+  [QWEN_QWEN3_VL_30B_A3B_INSTRUCT_TEE.id]: OpenRouterCommonOptions &
+    Pick<
+      OpenRouterBaseOptions,
+      | 'frequencyPenalty'
+      | 'logprobs'
+      | 'maxCompletionTokens'
+      | 'parallelToolCalls'
+      | 'presencePenalty'
+      | 'responseFormat'
+      | 'seed'
+      | 'stop'
+      | 'temperature'
+      | 'toolChoice'
+      | 'topLogprobs'
       | 'topP'
     >
   [QWEN_QWEN3_VL_8B_INSTRUCT.id]: OpenRouterCommonOptions &
@@ -14397,6 +14850,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14412,6 +14866,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14428,6 +14883,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14443,6 +14899,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14459,6 +14916,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14475,6 +14933,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14492,6 +14951,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logprobs'
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14520,6 +14980,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14535,6 +14996,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14551,6 +15013,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14566,6 +15029,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14614,6 +15078,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14626,11 +15091,14 @@ export type OpenRouterModelOptionsByName = {
   [QWEN_QWEN3_7_FLASH.id]: OpenRouterCommonOptions &
     Pick<
       OpenRouterBaseOptions,
+      | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
+      | 'stop'
       | 'temperature'
       | 'toolChoice'
       | 'topLogprobs'
@@ -14642,6 +15110,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14657,6 +15126,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14688,6 +15158,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14751,6 +15222,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14766,6 +15238,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14811,6 +15284,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14875,6 +15349,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14917,6 +15392,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -14932,6 +15408,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'seed'
       | 'stop'
@@ -15031,6 +15508,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'stop'
@@ -15083,6 +15561,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logprobs'
       | 'maxCompletionTokens'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -15099,6 +15578,37 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
+      | 'presencePenalty'
+      | 'responseFormat'
+      | 'seed'
+      | 'stop'
+      | 'temperature'
+      | 'toolChoice'
+      | 'topLogprobs'
+      | 'topP'
+    >
+  [TENCENT_HY4_1_FLASH.id]: OpenRouterCommonOptions &
+    Pick<
+      OpenRouterBaseOptions,
+      | 'frequencyPenalty'
+      | 'logitBias'
+      | 'maxCompletionTokens'
+      | 'maxCompletionTokens'
+      | 'parallelToolCalls'
+      | 'presencePenalty'
+      | 'responseFormat'
+      | 'seed'
+      | 'stop'
+      | 'temperature'
+      | 'toolChoice'
+      | 'topP'
+    >
+  [TENCENT_HY4_1_FLASH_TEE.id]: OpenRouterCommonOptions &
+    Pick<
+      OpenRouterBaseOptions,
+      | 'frequencyPenalty'
+      | 'logprobs'
       | 'maxCompletionTokens'
       | 'presencePenalty'
       | 'responseFormat'
@@ -15198,6 +15708,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -15212,22 +15723,10 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'toolChoice'
       | 'topLogprobs'
-    >
-  [THINKINGMACHINES_INKLING_SMALL.id]: OpenRouterCommonOptions &
-    Pick<
-      OpenRouterBaseOptions,
-      | 'frequencyPenalty'
-      | 'logitBias'
-      | 'maxCompletionTokens'
-      | 'presencePenalty'
-      | 'seed'
-      | 'stop'
-      | 'temperature'
-      | 'toolChoice'
-      | 'topP'
     >
   [THINKINGMACHINES_INKLING_SMALL_BATCH.id]: OpenRouterCommonOptions &
     Pick<
@@ -15287,6 +15786,8 @@ export type OpenRouterModelOptionsByName = {
       | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
+      | 'seed'
+      | 'stop'
       | 'temperature'
       | 'toolChoice'
       | 'topLogprobs'
@@ -15302,6 +15803,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'temperature'
@@ -15325,6 +15827,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'temperature'
@@ -15349,6 +15852,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'temperature'
@@ -15361,6 +15865,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'stop'
@@ -15386,6 +15891,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'seed'
       | 'stop'
@@ -15412,6 +15918,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logitBias'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -15440,6 +15947,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -15476,6 +15984,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logitBias'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -15495,6 +16004,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logitBias'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -15510,6 +16020,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -15525,6 +16036,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -15540,6 +16052,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -15555,6 +16068,7 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -15571,6 +16085,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -15603,7 +16118,6 @@ export type OpenRouterModelOptionsByName = {
       | 'frequencyPenalty'
       | 'logitBias'
       | 'logprobs'
-      | 'maxCompletionTokens'
       | 'maxCompletionTokens'
       | 'parallelToolCalls'
       | 'presencePenalty'
@@ -15638,6 +16152,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -15714,6 +16229,7 @@ export type OpenRouterModelOptionsByName = {
       OpenRouterBaseOptions,
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'responseFormat'
       | 'toolChoice'
       | 'topLogprobs'
@@ -15725,6 +16241,7 @@ export type OpenRouterModelOptionsByName = {
       | 'logitBias'
       | 'logprobs'
       | 'maxCompletionTokens'
+      | 'parallelToolCalls'
       | 'presencePenalty'
       | 'responseFormat'
       | 'seed'
@@ -15779,7 +16296,6 @@ export type OpenRouterModelInputModalitiesByName = {
     'audio' | 'document' | 'image' | 'text' | 'video'
   >
   [_MOONSHOTAI_KIMI_LATEST.id]: ReadonlyArray<'text' | 'image' | 'video'>
-  [_MOONSHOTAI_KIMI_LATEST_TEE.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [_MOONSHOTAI_KIMI_PRO_LATEST.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [_MOONSHOTAI_KIMI_PRO_LATEST_TEE.id]: ReadonlyArray<
     'text' | 'image' | 'video'
@@ -15837,9 +16353,6 @@ export type OpenRouterModelInputModalitiesByName = {
   [ANTHROPIC_CLAUDE_MYTHOS_5_1.id]: ReadonlyArray<'text' | 'image' | 'document'>
   [ANTHROPIC_CLAUDE_MYTHOS_5_2.id]: ReadonlyArray<'text' | 'image' | 'document'>
   [ANTHROPIC_CLAUDE_OPUS_4_1.id]: ReadonlyArray<'image' | 'text' | 'document'>
-  [ANTHROPIC_CLAUDE_OPUS_4_1_BATCH.id]: ReadonlyArray<
-    'image' | 'text' | 'document'
-  >
   [ANTHROPIC_CLAUDE_OPUS_4_5.id]: ReadonlyArray<'document' | 'image' | 'text'>
   [ANTHROPIC_CLAUDE_OPUS_4_5_BATCH.id]: ReadonlyArray<
     'document' | 'image' | 'text'
@@ -15904,6 +16417,7 @@ export type OpenRouterModelInputModalitiesByName = {
   [DEEPSEEK_DEEPSEEK_V3_1_TERMINUS.id]: ReadonlyArray<'text'>
   [DEEPSEEK_DEEPSEEK_V3_2.id]: ReadonlyArray<'text'>
   [DEEPSEEK_DEEPSEEK_V3_2_EXP.id]: ReadonlyArray<'text'>
+  [DEEPSEEK_DEEPSEEK_V3_2_TEE.id]: ReadonlyArray<'text'>
   [DEEPSEEK_DEEPSEEK_V4_FLASH.id]: ReadonlyArray<'text'>
   [DEEPSEEK_DEEPSEEK_V4_FLASH_0731.id]: ReadonlyArray<'text'>
   [DEEPSEEK_DEEPSEEK_V4_FLASH_0731_BATCH.id]: ReadonlyArray<'text'>
@@ -15924,9 +16438,6 @@ export type OpenRouterModelInputModalitiesByName = {
   [GOOGLE_GEMINI_2_5_FLASH_LITE.id]: ReadonlyArray<
     'text' | 'image' | 'document' | 'audio' | 'video'
   >
-  [GOOGLE_GEMINI_2_5_PRO_PREVIEW.id]: ReadonlyArray<
-    'document' | 'image' | 'text' | 'audio'
-  >
   [GOOGLE_GEMINI_3_FLASH_PREVIEW.id]: ReadonlyArray<
     'text' | 'image' | 'document' | 'audio' | 'video'
   >
@@ -15934,17 +16445,12 @@ export type OpenRouterModelInputModalitiesByName = {
     'text' | 'image' | 'document' | 'audio' | 'video'
   >
   [GOOGLE_GEMINI_3_PRO_IMAGE.id]: ReadonlyArray<'image' | 'text'>
-  [GOOGLE_GEMINI_3_PRO_IMAGE_PREVIEW.id]: ReadonlyArray<'image' | 'text'>
   [GOOGLE_GEMINI_3_1_FLASH_IMAGE.id]: ReadonlyArray<'image' | 'text'>
-  [GOOGLE_GEMINI_3_1_FLASH_IMAGE_PREVIEW.id]: ReadonlyArray<'image' | 'text'>
   [GOOGLE_GEMINI_3_1_FLASH_LITE.id]: ReadonlyArray<
     'text' | 'image' | 'video' | 'document' | 'audio'
   >
   [GOOGLE_GEMINI_3_1_FLASH_LITE_IMAGE.id]: ReadonlyArray<'image' | 'text'>
   [GOOGLE_GEMINI_3_1_FLASH_LITE_IMAGE_BATCH.id]: ReadonlyArray<'image' | 'text'>
-  [GOOGLE_GEMINI_3_1_FLASH_LITE_PREVIEW.id]: ReadonlyArray<
-    'text' | 'image' | 'video' | 'document' | 'audio'
-  >
   [GOOGLE_GEMINI_3_1_FLASH_LITE_BATCH.id]: ReadonlyArray<
     'text' | 'image' | 'video' | 'document' | 'audio'
   >
@@ -16020,6 +16526,7 @@ export type OpenRouterModelInputModalitiesByName = {
   [GOOGLE_GEMINI_NANO_BANANA_2_1.id]: ReadonlyArray<'image' | 'text'>
   [GOOGLE_GEMINI_NANO_BANANA_2_1_BATCH.id]: ReadonlyArray<'image' | 'text'>
   [GOOGLE_GEMINI_NANO_BANANA_3.id]: ReadonlyArray<'image' | 'text'>
+  [GOOGLE_GEMINI_NANO_BANANA_3_BATCH.id]: ReadonlyArray<'image' | 'text'>
   [GOOGLE_GEMINI_OMNI_1_1_FLASH.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [GOOGLE_GEMINI_OMNI_1_2_FLASH.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [GOOGLE_GEMMA_2_27B_IT.id]: ReadonlyArray<'text'>
@@ -16062,6 +16569,7 @@ export type OpenRouterModelInputModalitiesByName = {
     'text' | 'image' | 'video' | 'document' | 'audio'
   >
   [META_MUSE_GLIMMER_1_5.id]: ReadonlyArray<'text' | 'image' | 'video'>
+  [META_MUSE_GLIMMER_1_5_TEE.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [META_MUSE_GLIMMER_30B.id]: ReadonlyArray<'text' | 'image'>
   [META_MUSE_GLIMMER_30B_BATCH.id]: ReadonlyArray<'text' | 'image'>
   [META_MUSE_SPARK_1_1.id]: ReadonlyArray<
@@ -16108,6 +16616,7 @@ export type OpenRouterModelInputModalitiesByName = {
     'text' | 'image' | 'document'
   >
   [MISTRALAI_MISTRAL_NEMO.id]: ReadonlyArray<'text'>
+  [MISTRALAI_MISTRAL_NEMO_TEE.id]: ReadonlyArray<'text'>
   [MISTRALAI_MISTRAL_SMALL_24B_INSTRUCT_2501.id]: ReadonlyArray<'text'>
   [MISTRALAI_MISTRAL_SMALL_2603.id]: ReadonlyArray<'text' | 'image'>
   [MISTRALAI_MISTRAL_SMALL_2603_BATCH.id]: ReadonlyArray<'text' | 'image'>
@@ -16122,10 +16631,10 @@ export type OpenRouterModelInputModalitiesByName = {
   [MOONSHOTAI_KIMI_K2_7_CODE.id]: ReadonlyArray<'text' | 'image'>
   [MOONSHOTAI_KIMI_K3.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [MOONSHOTAI_KIMI_K3_BATCH.id]: ReadonlyArray<'text' | 'image' | 'video'>
-  [MOONSHOTAI_KIMI_K3_TEE.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [MOONSHOTAI_KIMI_K3_1_PRO.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [MOONSHOTAI_KIMI_K3_1_PRO_BATCH.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [MOONSHOTAI_KIMI_K3_1_PRO_TEE.id]: ReadonlyArray<'text' | 'image' | 'video'>
+  [MOONSHOTAI_KIMI_K3_2_FLASH.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [MORPH_MORPH_V3_FAST.id]: ReadonlyArray<'text'>
   [MORPH_MORPH_V3_LARGE.id]: ReadonlyArray<'text'>
   [MORPH_MORPH_V3_LARGE_BATCH.id]: ReadonlyArray<'text'>
@@ -16255,6 +16764,7 @@ export type OpenRouterModelInputModalitiesByName = {
   [OPENAI_GPT_CHAT_LATEST.id]: ReadonlyArray<'text' | 'image' | 'document'>
   [OPENAI_GPT_OSS_120B.id]: ReadonlyArray<'text'>
   [OPENAI_GPT_OSS_120B_BATCH.id]: ReadonlyArray<'text'>
+  [OPENAI_GPT_OSS_120B_TEE.id]: ReadonlyArray<'text'>
   [OPENAI_GPT_OSS_20B.id]: ReadonlyArray<'text'>
   [OPENAI_GPT_OSS_20B_BATCH.id]: ReadonlyArray<'text'>
   [OPENAI_GPT_OSS_SAFEGUARD_20B.id]: ReadonlyArray<'text'>
@@ -16281,14 +16791,17 @@ export type OpenRouterModelInputModalitiesByName = {
   [QWEN_QWEN3_235B_A22B_2507.id]: ReadonlyArray<'text'>
   [QWEN_QWEN3_30B_A3B.id]: ReadonlyArray<'text'>
   [QWEN_QWEN3_30B_A3B_INSTRUCT_2507.id]: ReadonlyArray<'text'>
+  [QWEN_QWEN3_30B_A3B_INSTRUCT_2507_TEE.id]: ReadonlyArray<'text'>
   [QWEN_QWEN3_32B.id]: ReadonlyArray<'text'>
   [QWEN_QWEN3_CODER.id]: ReadonlyArray<'text'>
   [QWEN_QWEN3_CODER_30B_A3B_INSTRUCT.id]: ReadonlyArray<'text'>
   [QWEN_QWEN3_CODER_FLASH.id]: ReadonlyArray<'text'>
   [QWEN_QWEN3_CODER_NEXT.id]: ReadonlyArray<'text'>
+  [QWEN_QWEN3_CODER_NEXT_TEE.id]: ReadonlyArray<'text'>
   [QWEN_QWEN3_NEXT_80B_A3B_INSTRUCT.id]: ReadonlyArray<'text'>
   [QWEN_QWEN3_VL_235B_A22B_INSTRUCT.id]: ReadonlyArray<'text' | 'image'>
   [QWEN_QWEN3_VL_30B_A3B_INSTRUCT.id]: ReadonlyArray<'text' | 'image'>
+  [QWEN_QWEN3_VL_30B_A3B_INSTRUCT_TEE.id]: ReadonlyArray<'text' | 'image'>
   [QWEN_QWEN3_VL_8B_INSTRUCT.id]: ReadonlyArray<'image' | 'text'>
   [QWEN_QWEN3_5_122B_A10B.id]: ReadonlyArray<'text' | 'image' | 'video'>
   [QWEN_QWEN3_5_27B.id]: ReadonlyArray<'text' | 'image' | 'video'>
@@ -16350,6 +16863,8 @@ export type OpenRouterModelInputModalitiesByName = {
   [TENCENT_HY_MT2_7B.id]: ReadonlyArray<'text'>
   [TENCENT_HY4.id]: ReadonlyArray<'text' | 'image'>
   [TENCENT_HY4_FLASH.id]: ReadonlyArray<'text' | 'image'>
+  [TENCENT_HY4_1_FLASH.id]: ReadonlyArray<'text' | 'image'>
+  [TENCENT_HY4_1_FLASH_TEE.id]: ReadonlyArray<'text' | 'image'>
   [THEDRUMMER_CYDONIA_24B_V4_1.id]: ReadonlyArray<'text'>
   [THEDRUMMER_SKYFALL_36B_V2.id]: ReadonlyArray<'text'>
   [THEDRUMMER_UNSLOPNEMO_12B.id]: ReadonlyArray<'text'>
@@ -16358,7 +16873,6 @@ export type OpenRouterModelInputModalitiesByName = {
   [THINKINGMACHINES_INKLING_2_MINI_TEE.id]: ReadonlyArray<'text' | 'image'>
   [THINKINGMACHINES_INKLING_2_SMALL.id]: ReadonlyArray<'text' | 'image'>
   [THINKINGMACHINES_INKLING_2_SMALL_TEE.id]: ReadonlyArray<'text' | 'image'>
-  [THINKINGMACHINES_INKLING_SMALL.id]: ReadonlyArray<'text' | 'image' | 'audio'>
   [THINKINGMACHINES_INKLING_SMALL_BATCH.id]: ReadonlyArray<
     'text' | 'image' | 'audio'
   >
@@ -16427,7 +16941,6 @@ export const OPENROUTER_CHAT_MODELS = [
   _GOOGLE_GEMINI_NEON_LATEST.id,
   _GOOGLE_GEMINI_PRO_LATEST.id,
   _MOONSHOTAI_KIMI_LATEST.id,
-  _MOONSHOTAI_KIMI_LATEST_TEE.id,
   _MOONSHOTAI_KIMI_PRO_LATEST.id,
   _MOONSHOTAI_KIMI_PRO_LATEST_TEE.id,
   _OPENAI_GPT_ASTRA_LATEST.id,
@@ -16469,7 +16982,6 @@ export const OPENROUTER_CHAT_MODELS = [
   ANTHROPIC_CLAUDE_MYTHOS_5_1.id,
   ANTHROPIC_CLAUDE_MYTHOS_5_2.id,
   ANTHROPIC_CLAUDE_OPUS_4_1.id,
-  ANTHROPIC_CLAUDE_OPUS_4_1_BATCH.id,
   ANTHROPIC_CLAUDE_OPUS_4_5.id,
   ANTHROPIC_CLAUDE_OPUS_4_5_BATCH.id,
   ANTHROPIC_CLAUDE_OPUS_4_6.id,
@@ -16512,6 +17024,7 @@ export const OPENROUTER_CHAT_MODELS = [
   DEEPSEEK_DEEPSEEK_V3_1_TERMINUS.id,
   DEEPSEEK_DEEPSEEK_V3_2.id,
   DEEPSEEK_DEEPSEEK_V3_2_EXP.id,
+  DEEPSEEK_DEEPSEEK_V3_2_TEE.id,
   DEEPSEEK_DEEPSEEK_V4_FLASH.id,
   DEEPSEEK_DEEPSEEK_V4_FLASH_0731.id,
   DEEPSEEK_DEEPSEEK_V4_FLASH_0731_BATCH.id,
@@ -16530,17 +17043,13 @@ export const OPENROUTER_CHAT_MODELS = [
   FIREWORKS_EMBER_1.id,
   GOOGLE_GEMINI_2_5_FLASH_IMAGE.id,
   GOOGLE_GEMINI_2_5_FLASH_LITE.id,
-  GOOGLE_GEMINI_2_5_PRO_PREVIEW.id,
   GOOGLE_GEMINI_3_FLASH_PREVIEW.id,
   GOOGLE_GEMINI_3_FLASH_PREVIEW_BATCH.id,
   GOOGLE_GEMINI_3_PRO_IMAGE.id,
-  GOOGLE_GEMINI_3_PRO_IMAGE_PREVIEW.id,
   GOOGLE_GEMINI_3_1_FLASH_IMAGE.id,
-  GOOGLE_GEMINI_3_1_FLASH_IMAGE_PREVIEW.id,
   GOOGLE_GEMINI_3_1_FLASH_LITE.id,
   GOOGLE_GEMINI_3_1_FLASH_LITE_IMAGE.id,
   GOOGLE_GEMINI_3_1_FLASH_LITE_IMAGE_BATCH.id,
-  GOOGLE_GEMINI_3_1_FLASH_LITE_PREVIEW.id,
   GOOGLE_GEMINI_3_1_FLASH_LITE_BATCH.id,
   GOOGLE_GEMINI_3_1_PRO_PREVIEW.id,
   GOOGLE_GEMINI_3_1_PRO_PREVIEW_CUSTOMTOOLS.id,
@@ -16568,6 +17077,7 @@ export const OPENROUTER_CHAT_MODELS = [
   GOOGLE_GEMINI_NANO_BANANA_2_1.id,
   GOOGLE_GEMINI_NANO_BANANA_2_1_BATCH.id,
   GOOGLE_GEMINI_NANO_BANANA_3.id,
+  GOOGLE_GEMINI_NANO_BANANA_3_BATCH.id,
   GOOGLE_GEMINI_OMNI_1_1_FLASH.id,
   GOOGLE_GEMINI_OMNI_1_2_FLASH.id,
   GOOGLE_GEMMA_2_27B_IT.id,
@@ -16603,6 +17113,7 @@ export const OPENROUTER_CHAT_MODELS = [
   META_MUSE_EMBER.id,
   META_MUSE_EMBER_1_1.id,
   META_MUSE_GLIMMER_1_5.id,
+  META_MUSE_GLIMMER_1_5_TEE.id,
   META_MUSE_GLIMMER_30B.id,
   META_MUSE_GLIMMER_30B_BATCH.id,
   META_MUSE_SPARK_1_1.id,
@@ -16631,6 +17142,7 @@ export const OPENROUTER_CHAT_MODELS = [
   MISTRALAI_MISTRAL_MEDIUM_3_5.id,
   MISTRALAI_MISTRAL_MEDIUM_3_5_BATCH.id,
   MISTRALAI_MISTRAL_NEMO.id,
+  MISTRALAI_MISTRAL_NEMO_TEE.id,
   MISTRALAI_MISTRAL_SMALL_24B_INSTRUCT_2501.id,
   MISTRALAI_MISTRAL_SMALL_2603.id,
   MISTRALAI_MISTRAL_SMALL_2603_BATCH.id,
@@ -16643,10 +17155,10 @@ export const OPENROUTER_CHAT_MODELS = [
   MOONSHOTAI_KIMI_K2_7_CODE.id,
   MOONSHOTAI_KIMI_K3.id,
   MOONSHOTAI_KIMI_K3_BATCH.id,
-  MOONSHOTAI_KIMI_K3_TEE.id,
   MOONSHOTAI_KIMI_K3_1_PRO.id,
   MOONSHOTAI_KIMI_K3_1_PRO_BATCH.id,
   MOONSHOTAI_KIMI_K3_1_PRO_TEE.id,
+  MOONSHOTAI_KIMI_K3_2_FLASH.id,
   MORPH_MORPH_V3_FAST.id,
   MORPH_MORPH_V3_LARGE.id,
   MORPH_MORPH_V3_LARGE_BATCH.id,
@@ -16750,6 +17262,7 @@ export const OPENROUTER_CHAT_MODELS = [
   OPENAI_GPT_CHAT_LATEST.id,
   OPENAI_GPT_OSS_120B.id,
   OPENAI_GPT_OSS_120B_BATCH.id,
+  OPENAI_GPT_OSS_120B_TEE.id,
   OPENAI_GPT_OSS_20B.id,
   OPENAI_GPT_OSS_20B_BATCH.id,
   OPENAI_GPT_OSS_SAFEGUARD_20B.id,
@@ -16774,14 +17287,17 @@ export const OPENROUTER_CHAT_MODELS = [
   QWEN_QWEN3_235B_A22B_2507.id,
   QWEN_QWEN3_30B_A3B.id,
   QWEN_QWEN3_30B_A3B_INSTRUCT_2507.id,
+  QWEN_QWEN3_30B_A3B_INSTRUCT_2507_TEE.id,
   QWEN_QWEN3_32B.id,
   QWEN_QWEN3_CODER.id,
   QWEN_QWEN3_CODER_30B_A3B_INSTRUCT.id,
   QWEN_QWEN3_CODER_FLASH.id,
   QWEN_QWEN3_CODER_NEXT.id,
+  QWEN_QWEN3_CODER_NEXT_TEE.id,
   QWEN_QWEN3_NEXT_80B_A3B_INSTRUCT.id,
   QWEN_QWEN3_VL_235B_A22B_INSTRUCT.id,
   QWEN_QWEN3_VL_30B_A3B_INSTRUCT.id,
+  QWEN_QWEN3_VL_30B_A3B_INSTRUCT_TEE.id,
   QWEN_QWEN3_VL_8B_INSTRUCT.id,
   QWEN_QWEN3_5_122B_A10B.id,
   QWEN_QWEN3_5_27B.id,
@@ -16839,6 +17355,8 @@ export const OPENROUTER_CHAT_MODELS = [
   TENCENT_HY_MT2_7B.id,
   TENCENT_HY4.id,
   TENCENT_HY4_FLASH.id,
+  TENCENT_HY4_1_FLASH.id,
+  TENCENT_HY4_1_FLASH_TEE.id,
   THEDRUMMER_CYDONIA_24B_V4_1.id,
   THEDRUMMER_SKYFALL_36B_V2.id,
   THEDRUMMER_UNSLOPNEMO_12B.id,
@@ -16847,7 +17365,6 @@ export const OPENROUTER_CHAT_MODELS = [
   THINKINGMACHINES_INKLING_2_MINI_TEE.id,
   THINKINGMACHINES_INKLING_2_SMALL.id,
   THINKINGMACHINES_INKLING_2_SMALL_TEE.id,
-  THINKINGMACHINES_INKLING_SMALL.id,
   THINKINGMACHINES_INKLING_SMALL_BATCH.id,
   TNGTECH_DEEPSEEK_R1T2_CHIMERA.id,
   UPSTAGE_SOLAR_MINI_4_5.id,
@@ -16923,7 +17440,6 @@ export const OPENROUTER_MODEL_INPUT_MODALITIES: Readonly<
   [_GOOGLE_GEMINI_NEON_LATEST.id]: _GOOGLE_GEMINI_NEON_LATEST.supports.input,
   [_GOOGLE_GEMINI_PRO_LATEST.id]: _GOOGLE_GEMINI_PRO_LATEST.supports.input,
   [_MOONSHOTAI_KIMI_LATEST.id]: _MOONSHOTAI_KIMI_LATEST.supports.input,
-  [_MOONSHOTAI_KIMI_LATEST_TEE.id]: _MOONSHOTAI_KIMI_LATEST_TEE.supports.input,
   [_MOONSHOTAI_KIMI_PRO_LATEST.id]: _MOONSHOTAI_KIMI_PRO_LATEST.supports.input,
   [_MOONSHOTAI_KIMI_PRO_LATEST_TEE.id]:
     _MOONSHOTAI_KIMI_PRO_LATEST_TEE.supports.input,
@@ -16973,8 +17489,6 @@ export const OPENROUTER_MODEL_INPUT_MODALITIES: Readonly<
   [ANTHROPIC_CLAUDE_MYTHOS_5_1.id]: ANTHROPIC_CLAUDE_MYTHOS_5_1.supports.input,
   [ANTHROPIC_CLAUDE_MYTHOS_5_2.id]: ANTHROPIC_CLAUDE_MYTHOS_5_2.supports.input,
   [ANTHROPIC_CLAUDE_OPUS_4_1.id]: ANTHROPIC_CLAUDE_OPUS_4_1.supports.input,
-  [ANTHROPIC_CLAUDE_OPUS_4_1_BATCH.id]:
-    ANTHROPIC_CLAUDE_OPUS_4_1_BATCH.supports.input,
   [ANTHROPIC_CLAUDE_OPUS_4_5.id]: ANTHROPIC_CLAUDE_OPUS_4_5.supports.input,
   [ANTHROPIC_CLAUDE_OPUS_4_5_BATCH.id]:
     ANTHROPIC_CLAUDE_OPUS_4_5_BATCH.supports.input,
@@ -17037,6 +17551,7 @@ export const OPENROUTER_MODEL_INPUT_MODALITIES: Readonly<
     DEEPSEEK_DEEPSEEK_V3_1_TERMINUS.supports.input,
   [DEEPSEEK_DEEPSEEK_V3_2.id]: DEEPSEEK_DEEPSEEK_V3_2.supports.input,
   [DEEPSEEK_DEEPSEEK_V3_2_EXP.id]: DEEPSEEK_DEEPSEEK_V3_2_EXP.supports.input,
+  [DEEPSEEK_DEEPSEEK_V3_2_TEE.id]: DEEPSEEK_DEEPSEEK_V3_2_TEE.supports.input,
   [DEEPSEEK_DEEPSEEK_V4_FLASH.id]: DEEPSEEK_DEEPSEEK_V4_FLASH.supports.input,
   [DEEPSEEK_DEEPSEEK_V4_FLASH_0731.id]:
     DEEPSEEK_DEEPSEEK_V4_FLASH_0731.supports.input,
@@ -17069,27 +17584,19 @@ export const OPENROUTER_MODEL_INPUT_MODALITIES: Readonly<
     GOOGLE_GEMINI_2_5_FLASH_IMAGE.supports.input,
   [GOOGLE_GEMINI_2_5_FLASH_LITE.id]:
     GOOGLE_GEMINI_2_5_FLASH_LITE.supports.input,
-  [GOOGLE_GEMINI_2_5_PRO_PREVIEW.id]:
-    GOOGLE_GEMINI_2_5_PRO_PREVIEW.supports.input,
   [GOOGLE_GEMINI_3_FLASH_PREVIEW.id]:
     GOOGLE_GEMINI_3_FLASH_PREVIEW.supports.input,
   [GOOGLE_GEMINI_3_FLASH_PREVIEW_BATCH.id]:
     GOOGLE_GEMINI_3_FLASH_PREVIEW_BATCH.supports.input,
   [GOOGLE_GEMINI_3_PRO_IMAGE.id]: GOOGLE_GEMINI_3_PRO_IMAGE.supports.input,
-  [GOOGLE_GEMINI_3_PRO_IMAGE_PREVIEW.id]:
-    GOOGLE_GEMINI_3_PRO_IMAGE_PREVIEW.supports.input,
   [GOOGLE_GEMINI_3_1_FLASH_IMAGE.id]:
     GOOGLE_GEMINI_3_1_FLASH_IMAGE.supports.input,
-  [GOOGLE_GEMINI_3_1_FLASH_IMAGE_PREVIEW.id]:
-    GOOGLE_GEMINI_3_1_FLASH_IMAGE_PREVIEW.supports.input,
   [GOOGLE_GEMINI_3_1_FLASH_LITE.id]:
     GOOGLE_GEMINI_3_1_FLASH_LITE.supports.input,
   [GOOGLE_GEMINI_3_1_FLASH_LITE_IMAGE.id]:
     GOOGLE_GEMINI_3_1_FLASH_LITE_IMAGE.supports.input,
   [GOOGLE_GEMINI_3_1_FLASH_LITE_IMAGE_BATCH.id]:
     GOOGLE_GEMINI_3_1_FLASH_LITE_IMAGE_BATCH.supports.input,
-  [GOOGLE_GEMINI_3_1_FLASH_LITE_PREVIEW.id]:
-    GOOGLE_GEMINI_3_1_FLASH_LITE_PREVIEW.supports.input,
   [GOOGLE_GEMINI_3_1_FLASH_LITE_BATCH.id]:
     GOOGLE_GEMINI_3_1_FLASH_LITE_BATCH.supports.input,
   [GOOGLE_GEMINI_3_1_PRO_PREVIEW.id]:
@@ -17131,6 +17638,8 @@ export const OPENROUTER_MODEL_INPUT_MODALITIES: Readonly<
   [GOOGLE_GEMINI_NANO_BANANA_2_1_BATCH.id]:
     GOOGLE_GEMINI_NANO_BANANA_2_1_BATCH.supports.input,
   [GOOGLE_GEMINI_NANO_BANANA_3.id]: GOOGLE_GEMINI_NANO_BANANA_3.supports.input,
+  [GOOGLE_GEMINI_NANO_BANANA_3_BATCH.id]:
+    GOOGLE_GEMINI_NANO_BANANA_3_BATCH.supports.input,
   [GOOGLE_GEMINI_OMNI_1_1_FLASH.id]:
     GOOGLE_GEMINI_OMNI_1_1_FLASH.supports.input,
   [GOOGLE_GEMINI_OMNI_1_2_FLASH.id]:
@@ -17178,6 +17687,7 @@ export const OPENROUTER_MODEL_INPUT_MODALITIES: Readonly<
   [META_MUSE_EMBER.id]: META_MUSE_EMBER.supports.input,
   [META_MUSE_EMBER_1_1.id]: META_MUSE_EMBER_1_1.supports.input,
   [META_MUSE_GLIMMER_1_5.id]: META_MUSE_GLIMMER_1_5.supports.input,
+  [META_MUSE_GLIMMER_1_5_TEE.id]: META_MUSE_GLIMMER_1_5_TEE.supports.input,
   [META_MUSE_GLIMMER_30B.id]: META_MUSE_GLIMMER_30B.supports.input,
   [META_MUSE_GLIMMER_30B_BATCH.id]: META_MUSE_GLIMMER_30B_BATCH.supports.input,
   [META_MUSE_SPARK_1_1.id]: META_MUSE_SPARK_1_1.supports.input,
@@ -17213,6 +17723,7 @@ export const OPENROUTER_MODEL_INPUT_MODALITIES: Readonly<
   [MISTRALAI_MISTRAL_MEDIUM_3_5_BATCH.id]:
     MISTRALAI_MISTRAL_MEDIUM_3_5_BATCH.supports.input,
   [MISTRALAI_MISTRAL_NEMO.id]: MISTRALAI_MISTRAL_NEMO.supports.input,
+  [MISTRALAI_MISTRAL_NEMO_TEE.id]: MISTRALAI_MISTRAL_NEMO_TEE.supports.input,
   [MISTRALAI_MISTRAL_SMALL_24B_INSTRUCT_2501.id]:
     MISTRALAI_MISTRAL_SMALL_24B_INSTRUCT_2501.supports.input,
   [MISTRALAI_MISTRAL_SMALL_2603.id]:
@@ -17232,12 +17743,12 @@ export const OPENROUTER_MODEL_INPUT_MODALITIES: Readonly<
   [MOONSHOTAI_KIMI_K2_7_CODE.id]: MOONSHOTAI_KIMI_K2_7_CODE.supports.input,
   [MOONSHOTAI_KIMI_K3.id]: MOONSHOTAI_KIMI_K3.supports.input,
   [MOONSHOTAI_KIMI_K3_BATCH.id]: MOONSHOTAI_KIMI_K3_BATCH.supports.input,
-  [MOONSHOTAI_KIMI_K3_TEE.id]: MOONSHOTAI_KIMI_K3_TEE.supports.input,
   [MOONSHOTAI_KIMI_K3_1_PRO.id]: MOONSHOTAI_KIMI_K3_1_PRO.supports.input,
   [MOONSHOTAI_KIMI_K3_1_PRO_BATCH.id]:
     MOONSHOTAI_KIMI_K3_1_PRO_BATCH.supports.input,
   [MOONSHOTAI_KIMI_K3_1_PRO_TEE.id]:
     MOONSHOTAI_KIMI_K3_1_PRO_TEE.supports.input,
+  [MOONSHOTAI_KIMI_K3_2_FLASH.id]: MOONSHOTAI_KIMI_K3_2_FLASH.supports.input,
   [MORPH_MORPH_V3_FAST.id]: MORPH_MORPH_V3_FAST.supports.input,
   [MORPH_MORPH_V3_LARGE.id]: MORPH_MORPH_V3_LARGE.supports.input,
   [MORPH_MORPH_V3_LARGE_BATCH.id]: MORPH_MORPH_V3_LARGE_BATCH.supports.input,
@@ -17358,6 +17869,7 @@ export const OPENROUTER_MODEL_INPUT_MODALITIES: Readonly<
   [OPENAI_GPT_CHAT_LATEST.id]: OPENAI_GPT_CHAT_LATEST.supports.input,
   [OPENAI_GPT_OSS_120B.id]: OPENAI_GPT_OSS_120B.supports.input,
   [OPENAI_GPT_OSS_120B_BATCH.id]: OPENAI_GPT_OSS_120B_BATCH.supports.input,
+  [OPENAI_GPT_OSS_120B_TEE.id]: OPENAI_GPT_OSS_120B_TEE.supports.input,
   [OPENAI_GPT_OSS_20B.id]: OPENAI_GPT_OSS_20B.supports.input,
   [OPENAI_GPT_OSS_20B_BATCH.id]: OPENAI_GPT_OSS_20B_BATCH.supports.input,
   [OPENAI_GPT_OSS_SAFEGUARD_20B.id]:
@@ -17391,18 +17903,23 @@ export const OPENROUTER_MODEL_INPUT_MODALITIES: Readonly<
   [QWEN_QWEN3_30B_A3B.id]: QWEN_QWEN3_30B_A3B.supports.input,
   [QWEN_QWEN3_30B_A3B_INSTRUCT_2507.id]:
     QWEN_QWEN3_30B_A3B_INSTRUCT_2507.supports.input,
+  [QWEN_QWEN3_30B_A3B_INSTRUCT_2507_TEE.id]:
+    QWEN_QWEN3_30B_A3B_INSTRUCT_2507_TEE.supports.input,
   [QWEN_QWEN3_32B.id]: QWEN_QWEN3_32B.supports.input,
   [QWEN_QWEN3_CODER.id]: QWEN_QWEN3_CODER.supports.input,
   [QWEN_QWEN3_CODER_30B_A3B_INSTRUCT.id]:
     QWEN_QWEN3_CODER_30B_A3B_INSTRUCT.supports.input,
   [QWEN_QWEN3_CODER_FLASH.id]: QWEN_QWEN3_CODER_FLASH.supports.input,
   [QWEN_QWEN3_CODER_NEXT.id]: QWEN_QWEN3_CODER_NEXT.supports.input,
+  [QWEN_QWEN3_CODER_NEXT_TEE.id]: QWEN_QWEN3_CODER_NEXT_TEE.supports.input,
   [QWEN_QWEN3_NEXT_80B_A3B_INSTRUCT.id]:
     QWEN_QWEN3_NEXT_80B_A3B_INSTRUCT.supports.input,
   [QWEN_QWEN3_VL_235B_A22B_INSTRUCT.id]:
     QWEN_QWEN3_VL_235B_A22B_INSTRUCT.supports.input,
   [QWEN_QWEN3_VL_30B_A3B_INSTRUCT.id]:
     QWEN_QWEN3_VL_30B_A3B_INSTRUCT.supports.input,
+  [QWEN_QWEN3_VL_30B_A3B_INSTRUCT_TEE.id]:
+    QWEN_QWEN3_VL_30B_A3B_INSTRUCT_TEE.supports.input,
   [QWEN_QWEN3_VL_8B_INSTRUCT.id]: QWEN_QWEN3_VL_8B_INSTRUCT.supports.input,
   [QWEN_QWEN3_5_122B_A10B.id]: QWEN_QWEN3_5_122B_A10B.supports.input,
   [QWEN_QWEN3_5_27B.id]: QWEN_QWEN3_5_27B.supports.input,
@@ -17463,6 +17980,8 @@ export const OPENROUTER_MODEL_INPUT_MODALITIES: Readonly<
   [TENCENT_HY_MT2_7B.id]: TENCENT_HY_MT2_7B.supports.input,
   [TENCENT_HY4.id]: TENCENT_HY4.supports.input,
   [TENCENT_HY4_FLASH.id]: TENCENT_HY4_FLASH.supports.input,
+  [TENCENT_HY4_1_FLASH.id]: TENCENT_HY4_1_FLASH.supports.input,
+  [TENCENT_HY4_1_FLASH_TEE.id]: TENCENT_HY4_1_FLASH_TEE.supports.input,
   [THEDRUMMER_CYDONIA_24B_V4_1.id]: THEDRUMMER_CYDONIA_24B_V4_1.supports.input,
   [THEDRUMMER_SKYFALL_36B_V2.id]: THEDRUMMER_SKYFALL_36B_V2.supports.input,
   [THEDRUMMER_UNSLOPNEMO_12B.id]: THEDRUMMER_UNSLOPNEMO_12B.supports.input,
@@ -17475,8 +17994,6 @@ export const OPENROUTER_MODEL_INPUT_MODALITIES: Readonly<
     THINKINGMACHINES_INKLING_2_SMALL.supports.input,
   [THINKINGMACHINES_INKLING_2_SMALL_TEE.id]:
     THINKINGMACHINES_INKLING_2_SMALL_TEE.supports.input,
-  [THINKINGMACHINES_INKLING_SMALL.id]:
-    THINKINGMACHINES_INKLING_SMALL.supports.input,
   [THINKINGMACHINES_INKLING_SMALL_BATCH.id]:
     THINKINGMACHINES_INKLING_SMALL_BATCH.supports.input,
   [TNGTECH_DEEPSEEK_R1T2_CHIMERA.id]:
@@ -17552,7 +18069,6 @@ const OPENROUTER_REASONING = {
   [_GOOGLE_GEMINI_NEON_LATEST.id]: _GOOGLE_GEMINI_NEON_LATEST.reasoning,
   [_GOOGLE_GEMINI_PRO_LATEST.id]: _GOOGLE_GEMINI_PRO_LATEST.reasoning,
   [_MOONSHOTAI_KIMI_LATEST.id]: _MOONSHOTAI_KIMI_LATEST.reasoning,
-  [_MOONSHOTAI_KIMI_LATEST_TEE.id]: _MOONSHOTAI_KIMI_LATEST_TEE.reasoning,
   [_MOONSHOTAI_KIMI_PRO_LATEST.id]: _MOONSHOTAI_KIMI_PRO_LATEST.reasoning,
   [_MOONSHOTAI_KIMI_PRO_LATEST_TEE.id]:
     _MOONSHOTAI_KIMI_PRO_LATEST_TEE.reasoning,
@@ -17591,8 +18107,6 @@ const OPENROUTER_REASONING = {
   [ANTHROPIC_CLAUDE_MYTHOS_5_1.id]: ANTHROPIC_CLAUDE_MYTHOS_5_1.reasoning,
   [ANTHROPIC_CLAUDE_MYTHOS_5_2.id]: ANTHROPIC_CLAUDE_MYTHOS_5_2.reasoning,
   [ANTHROPIC_CLAUDE_OPUS_4_1.id]: ANTHROPIC_CLAUDE_OPUS_4_1.reasoning,
-  [ANTHROPIC_CLAUDE_OPUS_4_1_BATCH.id]:
-    ANTHROPIC_CLAUDE_OPUS_4_1_BATCH.reasoning,
   [ANTHROPIC_CLAUDE_OPUS_4_5.id]: ANTHROPIC_CLAUDE_OPUS_4_5.reasoning,
   [ANTHROPIC_CLAUDE_OPUS_4_5_BATCH.id]:
     ANTHROPIC_CLAUDE_OPUS_4_5_BATCH.reasoning,
@@ -17664,23 +18178,16 @@ const OPENROUTER_REASONING = {
     DEEPSEEK_DEEPSEEK_V4_1_FLASH_BATCH.reasoning,
   [FIREWORKS_EMBER_1.id]: FIREWORKS_EMBER_1.reasoning,
   [GOOGLE_GEMINI_2_5_FLASH_LITE.id]: GOOGLE_GEMINI_2_5_FLASH_LITE.reasoning,
-  [GOOGLE_GEMINI_2_5_PRO_PREVIEW.id]: GOOGLE_GEMINI_2_5_PRO_PREVIEW.reasoning,
   [GOOGLE_GEMINI_3_FLASH_PREVIEW.id]: GOOGLE_GEMINI_3_FLASH_PREVIEW.reasoning,
   [GOOGLE_GEMINI_3_FLASH_PREVIEW_BATCH.id]:
     GOOGLE_GEMINI_3_FLASH_PREVIEW_BATCH.reasoning,
   [GOOGLE_GEMINI_3_PRO_IMAGE.id]: GOOGLE_GEMINI_3_PRO_IMAGE.reasoning,
-  [GOOGLE_GEMINI_3_PRO_IMAGE_PREVIEW.id]:
-    GOOGLE_GEMINI_3_PRO_IMAGE_PREVIEW.reasoning,
   [GOOGLE_GEMINI_3_1_FLASH_IMAGE.id]: GOOGLE_GEMINI_3_1_FLASH_IMAGE.reasoning,
-  [GOOGLE_GEMINI_3_1_FLASH_IMAGE_PREVIEW.id]:
-    GOOGLE_GEMINI_3_1_FLASH_IMAGE_PREVIEW.reasoning,
   [GOOGLE_GEMINI_3_1_FLASH_LITE.id]: GOOGLE_GEMINI_3_1_FLASH_LITE.reasoning,
   [GOOGLE_GEMINI_3_1_FLASH_LITE_IMAGE.id]:
     GOOGLE_GEMINI_3_1_FLASH_LITE_IMAGE.reasoning,
   [GOOGLE_GEMINI_3_1_FLASH_LITE_IMAGE_BATCH.id]:
     GOOGLE_GEMINI_3_1_FLASH_LITE_IMAGE_BATCH.reasoning,
-  [GOOGLE_GEMINI_3_1_FLASH_LITE_PREVIEW.id]:
-    GOOGLE_GEMINI_3_1_FLASH_LITE_PREVIEW.reasoning,
   [GOOGLE_GEMINI_3_1_FLASH_LITE_BATCH.id]:
     GOOGLE_GEMINI_3_1_FLASH_LITE_BATCH.reasoning,
   [GOOGLE_GEMINI_3_1_PRO_PREVIEW.id]: GOOGLE_GEMINI_3_1_PRO_PREVIEW.reasoning,
@@ -17713,6 +18220,8 @@ const OPENROUTER_REASONING = {
   [GOOGLE_GEMINI_NANO_BANANA_2_1_BATCH.id]:
     GOOGLE_GEMINI_NANO_BANANA_2_1_BATCH.reasoning,
   [GOOGLE_GEMINI_NANO_BANANA_3.id]: GOOGLE_GEMINI_NANO_BANANA_3.reasoning,
+  [GOOGLE_GEMINI_NANO_BANANA_3_BATCH.id]:
+    GOOGLE_GEMINI_NANO_BANANA_3_BATCH.reasoning,
   [GOOGLE_GEMINI_OMNI_1_1_FLASH.id]: GOOGLE_GEMINI_OMNI_1_1_FLASH.reasoning,
   [GOOGLE_GEMINI_OMNI_1_2_FLASH.id]: GOOGLE_GEMINI_OMNI_1_2_FLASH.reasoning,
   [GOOGLE_GEMMA_4_26B_A4B_IT.id]: GOOGLE_GEMMA_4_26B_A4B_IT.reasoning,
@@ -17723,6 +18232,7 @@ const OPENROUTER_REASONING = {
   [META_MUSE_EMBER.id]: META_MUSE_EMBER.reasoning,
   [META_MUSE_EMBER_1_1.id]: META_MUSE_EMBER_1_1.reasoning,
   [META_MUSE_GLIMMER_1_5.id]: META_MUSE_GLIMMER_1_5.reasoning,
+  [META_MUSE_GLIMMER_1_5_TEE.id]: META_MUSE_GLIMMER_1_5_TEE.reasoning,
   [META_MUSE_GLIMMER_30B.id]: META_MUSE_GLIMMER_30B.reasoning,
   [META_MUSE_GLIMMER_30B_BATCH.id]: META_MUSE_GLIMMER_30B_BATCH.reasoning,
   [META_MUSE_SPARK_1_1.id]: META_MUSE_SPARK_1_1.reasoning,
@@ -17749,10 +18259,10 @@ const OPENROUTER_REASONING = {
   [MOONSHOTAI_KIMI_K2_7_CODE.id]: MOONSHOTAI_KIMI_K2_7_CODE.reasoning,
   [MOONSHOTAI_KIMI_K3.id]: MOONSHOTAI_KIMI_K3.reasoning,
   [MOONSHOTAI_KIMI_K3_BATCH.id]: MOONSHOTAI_KIMI_K3_BATCH.reasoning,
-  [MOONSHOTAI_KIMI_K3_TEE.id]: MOONSHOTAI_KIMI_K3_TEE.reasoning,
   [MOONSHOTAI_KIMI_K3_1_PRO.id]: MOONSHOTAI_KIMI_K3_1_PRO.reasoning,
   [MOONSHOTAI_KIMI_K3_1_PRO_BATCH.id]: MOONSHOTAI_KIMI_K3_1_PRO_BATCH.reasoning,
   [MOONSHOTAI_KIMI_K3_1_PRO_TEE.id]: MOONSHOTAI_KIMI_K3_1_PRO_TEE.reasoning,
+  [MOONSHOTAI_KIMI_K3_2_FLASH.id]: MOONSHOTAI_KIMI_K3_2_FLASH.reasoning,
   [NVIDIA_NEMOTRON_3_NANO_OMNI_30B_A3B_REASONING_FREE.id]:
     NVIDIA_NEMOTRON_3_NANO_OMNI_30B_A3B_REASONING_FREE.reasoning,
   [NVIDIA_NEMOTRON_3_SUPER_120B_A12B.id]:
@@ -17836,6 +18346,7 @@ const OPENROUTER_REASONING = {
   [OPENAI_GPT_6_3_ASTRA_BATCH.id]: OPENAI_GPT_6_3_ASTRA_BATCH.reasoning,
   [OPENAI_GPT_OSS_120B.id]: OPENAI_GPT_OSS_120B.reasoning,
   [OPENAI_GPT_OSS_120B_BATCH.id]: OPENAI_GPT_OSS_120B_BATCH.reasoning,
+  [OPENAI_GPT_OSS_120B_TEE.id]: OPENAI_GPT_OSS_120B_TEE.reasoning,
   [OPENAI_GPT_OSS_20B.id]: OPENAI_GPT_OSS_20B.reasoning,
   [OPENAI_GPT_OSS_20B_BATCH.id]: OPENAI_GPT_OSS_20B_BATCH.reasoning,
   [OPENAI_GPT_OSS_SAFEGUARD_20B.id]: OPENAI_GPT_OSS_SAFEGUARD_20B.reasoning,
@@ -17892,6 +18403,8 @@ const OPENROUTER_REASONING = {
   [STEPFUN_STEP_5.id]: STEPFUN_STEP_5.reasoning,
   [SUBQUADRATIC_SUBQ_SAVANT_1_5.id]: SUBQUADRATIC_SUBQ_SAVANT_1_5.reasoning,
   [TENCENT_HY4.id]: TENCENT_HY4.reasoning,
+  [TENCENT_HY4_1_FLASH.id]: TENCENT_HY4_1_FLASH.reasoning,
+  [TENCENT_HY4_1_FLASH_TEE.id]: TENCENT_HY4_1_FLASH_TEE.reasoning,
   [THINKINGMACHINES_INKLING.id]: THINKINGMACHINES_INKLING.reasoning,
   [THINKINGMACHINES_INKLING_2_MINI.id]:
     THINKINGMACHINES_INKLING_2_MINI.reasoning,
@@ -17901,7 +18414,6 @@ const OPENROUTER_REASONING = {
     THINKINGMACHINES_INKLING_2_SMALL.reasoning,
   [THINKINGMACHINES_INKLING_2_SMALL_TEE.id]:
     THINKINGMACHINES_INKLING_2_SMALL_TEE.reasoning,
-  [THINKINGMACHINES_INKLING_SMALL.id]: THINKINGMACHINES_INKLING_SMALL.reasoning,
   [THINKINGMACHINES_INKLING_SMALL_BATCH.id]:
     THINKINGMACHINES_INKLING_SMALL_BATCH.reasoning,
   [UPSTAGE_SOLAR_MINI_4_5.id]: UPSTAGE_SOLAR_MINI_4_5.reasoning,
@@ -18645,14 +19157,13 @@ export const OPENROUTER_VIDEO_MODEL_META = {
 export const OPENROUTER_IMAGE_MODELS = [
   GOOGLE_GEMINI_2_5_FLASH_IMAGE.id,
   GOOGLE_GEMINI_3_PRO_IMAGE.id,
-  GOOGLE_GEMINI_3_PRO_IMAGE_PREVIEW.id,
   GOOGLE_GEMINI_3_1_FLASH_IMAGE.id,
-  GOOGLE_GEMINI_3_1_FLASH_IMAGE_PREVIEW.id,
   GOOGLE_GEMINI_3_1_FLASH_LITE_IMAGE.id,
   GOOGLE_GEMINI_3_1_FLASH_LITE_IMAGE_BATCH.id,
   GOOGLE_GEMINI_NANO_BANANA_2_1.id,
   GOOGLE_GEMINI_NANO_BANANA_2_1_BATCH.id,
   GOOGLE_GEMINI_NANO_BANANA_3.id,
+  GOOGLE_GEMINI_NANO_BANANA_3_BATCH.id,
   OPENAI_GPT_5_4_IMAGE_2.id,
 ] as const
 
@@ -18705,7 +19216,6 @@ export const OPENROUTER_COMBINED_TOOLS_AND_SCHEMA_MODELS: ReadonlySet<string> =
     ANTHROPIC_CLAUDE_MYTHOS_5.id,
     ANTHROPIC_CLAUDE_MYTHOS_5_1.id,
     ANTHROPIC_CLAUDE_MYTHOS_5_2.id,
-    ANTHROPIC_CLAUDE_OPUS_4_1_BATCH.id,
     ANTHROPIC_CLAUDE_OPUS_4_5.id,
     ANTHROPIC_CLAUDE_OPUS_4_5_BATCH.id,
     ANTHROPIC_CLAUDE_OPUS_4_6.id,
@@ -18746,6 +19256,7 @@ export const OPENROUTER_COMBINED_TOOLS_AND_SCHEMA_MODELS: ReadonlySet<string> =
     DEEPSEEK_DEEPSEEK_V3_1_TERMINUS.id,
     DEEPSEEK_DEEPSEEK_V3_2.id,
     DEEPSEEK_DEEPSEEK_V3_2_EXP.id,
+    DEEPSEEK_DEEPSEEK_V3_2_TEE.id,
     DEEPSEEK_DEEPSEEK_V4_FLASH.id,
     DEEPSEEK_DEEPSEEK_V4_FLASH_0731.id,
     DEEPSEEK_DEEPSEEK_V4_FLASH_0731_BATCH.id,
@@ -18763,12 +19274,10 @@ export const OPENROUTER_COMBINED_TOOLS_AND_SCHEMA_MODELS: ReadonlySet<string> =
     ELORIAN_GLIMPSE.id,
     FIREWORKS_EMBER_1.id,
     GOOGLE_GEMINI_2_5_FLASH_LITE.id,
-    GOOGLE_GEMINI_2_5_PRO_PREVIEW.id,
     GOOGLE_GEMINI_3_FLASH_PREVIEW.id,
     GOOGLE_GEMINI_3_FLASH_PREVIEW_BATCH.id,
     GOOGLE_GEMINI_3_PRO_IMAGE.id,
     GOOGLE_GEMINI_3_1_FLASH_LITE.id,
-    GOOGLE_GEMINI_3_1_FLASH_LITE_PREVIEW.id,
     GOOGLE_GEMINI_3_1_FLASH_LITE_BATCH.id,
     GOOGLE_GEMINI_3_1_PRO_PREVIEW.id,
     GOOGLE_GEMINI_3_1_PRO_PREVIEW_CUSTOMTOOLS.id,
@@ -18816,6 +19325,7 @@ export const OPENROUTER_COMBINED_TOOLS_AND_SCHEMA_MODELS: ReadonlySet<string> =
     META_MUSE_EMBER.id,
     META_MUSE_EMBER_1_1.id,
     META_MUSE_GLIMMER_1_5.id,
+    META_MUSE_GLIMMER_1_5_TEE.id,
     META_MUSE_GLIMMER_30B.id,
     META_MUSE_GLIMMER_30B_BATCH.id,
     META_MUSE_SPARK_1_1.id,
@@ -18841,6 +19351,7 @@ export const OPENROUTER_COMBINED_TOOLS_AND_SCHEMA_MODELS: ReadonlySet<string> =
     MISTRALAI_MISTRAL_MEDIUM_3_5.id,
     MISTRALAI_MISTRAL_MEDIUM_3_5_BATCH.id,
     MISTRALAI_MISTRAL_NEMO.id,
+    MISTRALAI_MISTRAL_NEMO_TEE.id,
     MISTRALAI_MISTRAL_SMALL_2603.id,
     MISTRALAI_MISTRAL_SMALL_2603_BATCH.id,
     MISTRALAI_MISTRAL_SMALL_3_1_24B_INSTRUCT.id,
@@ -18854,6 +19365,7 @@ export const OPENROUTER_COMBINED_TOOLS_AND_SCHEMA_MODELS: ReadonlySet<string> =
     MOONSHOTAI_KIMI_K3_1_PRO.id,
     MOONSHOTAI_KIMI_K3_1_PRO_BATCH.id,
     MOONSHOTAI_KIMI_K3_1_PRO_TEE.id,
+    MOONSHOTAI_KIMI_K3_2_FLASH.id,
     MOTIF_TECHNOLOGIES_MOTIF_3.id,
     NEX_AGI_NEX_IC.id,
     NVIDIA_NEMOTRON_3_SUPER_120B_A12B.id,
@@ -18949,6 +19461,7 @@ export const OPENROUTER_COMBINED_TOOLS_AND_SCHEMA_MODELS: ReadonlySet<string> =
     OPENAI_GPT_CHAT_LATEST.id,
     OPENAI_GPT_OSS_120B.id,
     OPENAI_GPT_OSS_120B_BATCH.id,
+    OPENAI_GPT_OSS_120B_TEE.id,
     OPENAI_GPT_OSS_20B.id,
     OPENAI_GPT_OSS_20B_BATCH.id,
     OPENAI_GPT_OSS_SAFEGUARD_20B.id,
@@ -18965,13 +19478,16 @@ export const OPENROUTER_COMBINED_TOOLS_AND_SCHEMA_MODELS: ReadonlySet<string> =
     QWEN_QWEN3_235B_A22B_2507.id,
     QWEN_QWEN3_30B_A3B.id,
     QWEN_QWEN3_30B_A3B_INSTRUCT_2507.id,
+    QWEN_QWEN3_30B_A3B_INSTRUCT_2507_TEE.id,
     QWEN_QWEN3_32B.id,
     QWEN_QWEN3_CODER.id,
     QWEN_QWEN3_CODER_30B_A3B_INSTRUCT.id,
     QWEN_QWEN3_CODER_NEXT.id,
+    QWEN_QWEN3_CODER_NEXT_TEE.id,
     QWEN_QWEN3_NEXT_80B_A3B_INSTRUCT.id,
     QWEN_QWEN3_VL_235B_A22B_INSTRUCT.id,
     QWEN_QWEN3_VL_30B_A3B_INSTRUCT.id,
+    QWEN_QWEN3_VL_30B_A3B_INSTRUCT_TEE.id,
     QWEN_QWEN3_VL_8B_INSTRUCT.id,
     QWEN_QWEN3_5_122B_A10B.id,
     QWEN_QWEN3_5_27B.id,
@@ -19015,6 +19531,8 @@ export const OPENROUTER_COMBINED_TOOLS_AND_SCHEMA_MODELS: ReadonlySet<string> =
     SUBQUADRATIC_SUBQ_SAVANT_1_5.id,
     TENCENT_HY4.id,
     TENCENT_HY4_FLASH.id,
+    TENCENT_HY4_1_FLASH.id,
+    TENCENT_HY4_1_FLASH_TEE.id,
     THINKINGMACHINES_INKLING_2_MINI.id,
     THINKINGMACHINES_INKLING_2_MINI_TEE.id,
     THINKINGMACHINES_INKLING_2_SMALL.id,

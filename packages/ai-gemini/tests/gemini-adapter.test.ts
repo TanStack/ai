@@ -10,6 +10,7 @@ import {
   type SafetySetting,
 } from '@google/genai'
 import { GeminiTextAdapter } from '../src/adapters/text'
+import { ApiError } from '../src/client/api'
 import { codeExecutionTool, googleSearchTool } from '../src/tools'
 import { createGeminiSummarize } from '../src/adapters/summarize'
 import type { GeminiTextProviderOptions } from '../src/adapters/text'
@@ -62,6 +63,17 @@ const createSummarizeAdapter = () =>
 const weatherTool: Tool = {
   name: 'lookup_weather',
   description: 'Return the weather for a location',
+}
+
+const computerTool: Tool = {
+  name: 'computer',
+  description: 'Use a computer',
+  metadata: {
+    __kind: 'computer_use',
+    display: { width: 100, height: 100 },
+    environment: 'browser',
+    capabilities: { zoom: false, cursorPosition: false },
+  },
 }
 
 const createStream = (chunks: Array<Record<string, unknown>>) => {
@@ -604,11 +616,12 @@ describe('GeminiAdapter through AI', () => {
     const [streamPayload] = mocks.generateContentStreamSpy.mock.calls[0]!
     expect(streamPayload.config?.topK).toBe(3)
 
-    // AG-UI events: RUN_STARTED, TEXT_MESSAGE_START, TEXT_MESSAGE_CONTENT..., TEXT_MESSAGE_END, RUN_FINISHED
+    // AG-UI events: RUN_STARTED, STEP_STARTED, TEXT_MESSAGE_START, TEXT_MESSAGE_CONTENT..., TEXT_MESSAGE_END, STEP_FINISHED, RUN_FINISHED
     expect(received[0]).toMatchObject({
       type: 'RUN_STARTED',
     })
-    expect(received[1]).toMatchObject({
+    expect(received[1]).toMatchObject({ type: 'STEP_STARTED' })
+    expect(received[2]).toMatchObject({
       type: 'TEXT_MESSAGE_START',
       role: 'assistant',
     })
@@ -776,6 +789,94 @@ describe('GeminiAdapter through AI', () => {
     const end = chunks.find((c) => c.type === 'TOOL_CALL_END')
     expect(end).toMatchObject({ args: '{"a":' })
     expect(end).not.toHaveProperty('input')
+  })
+
+  it('ends a malformed Gemini computer call without aborting the stream', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        {
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    functionCall: {
+                      id: 'call_bad',
+                      name: 'click',
+                      args: '{"a":',
+                    },
+                  },
+                ],
+              },
+              finishReason: 'STOP',
+            },
+          ],
+        },
+      ]),
+    )
+
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of createTextAdapter().chatStream({
+      threadId: 'thread-1',
+      model: 'gemini-2.5-pro',
+      logger: testLogger,
+      messages: [{ role: 'user', content: 'Go' }],
+      tools: [computerTool],
+    })) {
+      chunks.push(chunk)
+    }
+
+    expect(chunks.find((chunk) => chunk.type === 'RUN_ERROR')).toBeUndefined()
+    const end = chunks.find((chunk) => chunk.type === 'TOOL_CALL_END')
+    expect(end).toMatchObject({ toolCallName: 'computer', args: '{"a":' })
+    expect(end).not.toHaveProperty('input')
+  })
+
+  it('closes a blocked Gemini computer call with a tool error', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        {
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    functionCall: {
+                      id: 'call_block',
+                      name: 'click',
+                      args: { safety_decision: { decision: 'blocked' } },
+                    },
+                  },
+                ],
+              },
+              finishReason: 'STOP',
+            },
+          ],
+        },
+      ]),
+    )
+
+    const chunks: Array<AdapterYieldChunk> = []
+    for await (const chunk of createTextAdapter().chatStream({
+      threadId: 'thread-1',
+      model: 'gemini-2.5-pro',
+      logger: testLogger,
+      messages: [{ role: 'user', content: 'Go' }],
+      tools: [computerTool],
+    })) {
+      chunks.push(chunk)
+    }
+
+    expect(chunks.find((chunk) => chunk.type === 'RUN_ERROR')).toBeUndefined()
+    const ends = chunks.filter((chunk) => chunk.type === 'TOOL_CALL_END')
+    expect(ends).toHaveLength(1)
+    expect(ends[0]).toMatchObject({
+      toolCallName: 'computer',
+      state: 'output-error',
+      result: JSON.stringify({
+        error: 'Gemini blocked this computer action. No action was taken.',
+      }),
+    })
   })
 
   it('emits grounded web search sources and omits the provider call on the next turn', async () => {
@@ -1274,6 +1375,45 @@ describe('GeminiAdapter through AI', () => {
       expect(modelTurn.parts).toEqual([codePart, callPart, resultPart])
       expect(secondPayload.config.toolConfig).toBeUndefined()
     })
+  })
+
+  it('closes the text message when a tool call follows it', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        { candidates: [{ content: { parts: [{ text: 'Let me check.' }] } }] },
+        {
+          candidates: [
+            {
+              content: {
+                parts: [{ functionCall: { name: 'lookup_weather', args: {} } }],
+              },
+              finishReason: 'STOP',
+            },
+          ],
+        },
+      ]),
+    )
+
+    const chunks = await collectChunks(
+      createTextAdapter().chatStream({
+        threadId: 'thread-1',
+        model: 'gemini-2.5-pro',
+        messages: [{ role: 'user', content: 'What is the weather?' }],
+        tools: [weatherTool],
+        logger: testLogger,
+      }),
+    )
+
+    expect(chunks.map((c) => c.type)).toEqual([
+      EventType.RUN_STARTED,
+      EventType.TEXT_MESSAGE_START,
+      EventType.TEXT_MESSAGE_CONTENT,
+      EventType.TOOL_CALL_START,
+      EventType.TOOL_CALL_ARGS,
+      EventType.TOOL_CALL_END,
+      EventType.TEXT_MESSAGE_END,
+      EventType.RUN_FINISHED,
+    ])
   })
 
   it('emits parentMessageId on tool-first tool calls matching the assistant message id', async () => {
@@ -2257,12 +2397,15 @@ describe('Gemini adapter error handling', () => {
   })
 
   /** Runs one call that fails with an SDK error. Gives back its RUN_ERROR. */
-  async function runErrorFor(status: number, message: string) {
-    mocks.generateContentStreamSpy.mockRejectedValueOnce(
-      Object.assign(new Error(JSON.stringify({ error: { message } })), {
-        status,
-      }),
+  function runErrorFor(status: number, message: string) {
+    return runErrorWith(
+      new ApiError({ message: JSON.stringify({ error: { message } }), status }),
     )
+  }
+
+  /** Runs one call that fails with `error`. Gives back its RUN_ERROR. */
+  async function runErrorWith(error: unknown) {
+    mocks.generateContentStreamSpy.mockRejectedValueOnce(error)
     const chunks: AdapterYieldChunk[] = []
     for await (const chunk of createTextAdapter().chatStream({
       threadId: 'thread-1',
@@ -2295,6 +2438,19 @@ describe('Gemini adapter error handling', () => {
   it('does not set it on another bad request', async () => {
     const runError = await runErrorFor(400, 'Invalid JSON payload received.')
     expect(runError).not.toHaveProperty('code')
+  })
+
+  it('keeps the HTTP status of a failed request on RUN_ERROR', async () => {
+    const runError = await runErrorFor(429, 'Resource has been exhausted')
+    expect(runError).toMatchObject({ type: 'RUN_ERROR', status: 429 })
+    expect(runError).not.toHaveProperty('errorType')
+    expect(runError).not.toHaveProperty('requestId')
+  })
+
+  it('leaves status out when the error has none', async () => {
+    const runError = await runErrorWith(new Error('offline'))
+    expect(runError?.type).toBe('RUN_ERROR')
+    expect(runError).not.toHaveProperty('status')
   })
 })
 
@@ -2535,6 +2691,22 @@ describe('Gemini adapter usage on error paths', () => {
     }
   })
 
+  it('keeps the HTTP status of a failed structured stream request', async () => {
+    mocks.generateContentStreamSpy.mockRejectedValueOnce(
+      new ApiError({ message: 'Resource has been exhausted', status: 429 }),
+    )
+    const events = await collectChunks(
+      createTextAdapter().structuredOutputStream({
+        chatOptions,
+        outputSchema: cityJsonSchema,
+      }),
+    )
+    expect(runErrorEvent(events)).toMatchObject({
+      code: 'provider-error',
+      status: 429,
+    })
+  })
+
   it('attaches usage to the errors structuredOutput throws after a response', async () => {
     for (const [text, finishReason] of [
       ['{"city":', 'MAX_TOKENS'],
@@ -2659,5 +2831,347 @@ describe('Gemini stream that ends without a finishReason', () => {
     )
 
     expect(runErrorEvent(chunks)).toBeUndefined()
+  })
+})
+
+describe('Gemini mid-stream whitespace preservation', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  const chatOptions = {
+    threadId: 'thread-1',
+    model: 'gemini-2.5-pro' as const,
+    messages: [{ role: 'user' as const, content: 'hi' }],
+    logger: testLogger,
+  }
+
+  it('preserves whitespace-only text chunks in chatStream after text has started', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        { candidates: [{ content: { parts: [{ text: 'Hello' }] } }] },
+        { candidates: [{ content: { parts: [{ text: '\n\n' }] } }] },
+        { candidates: [{ content: { parts: [{ text: 'World' }] } }] },
+        { candidates: [{ content: { parts: [{ text: ' ' }] } }] },
+        { candidates: [{ content: { parts: [{ text: '!' }] } }] },
+        {
+          candidates: [
+            { content: { parts: [{ text: '\n' }] }, finishReason: 'STOP' },
+          ],
+        },
+      ]),
+    )
+
+    const chunks = await collectChunks(
+      createTextAdapter().chatStream(chatOptions),
+    )
+
+    const textStarts = chunks.filter(
+      (c) => c.type === EventType.TEXT_MESSAGE_START,
+    )
+    const contentChunks = chunks.filter(
+      (c) => c.type === EventType.TEXT_MESSAGE_CONTENT,
+    )
+
+    expect(textStarts).toHaveLength(1)
+    expect(contentChunks.map((c) => c.delta)).toEqual([
+      'Hello',
+      '\n\n',
+      'World',
+      ' ',
+      '!',
+      '\n',
+    ])
+    expect(contentChunks.at(-1)?.content).toBe('Hello\n\nWorld !\n')
+  })
+
+  it('preserves whitespace-only JSON string tokens in structuredOutputStream', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        { candidates: [{ content: { parts: [{ text: '{"city":"New' }] } }] },
+        { candidates: [{ content: { parts: [{ text: ' ' }] } }] },
+        {
+          candidates: [
+            {
+              content: { parts: [{ text: 'York"}' }] },
+              finishReason: 'STOP',
+            },
+          ],
+        },
+      ]),
+    )
+
+    const events = await collectChunks(
+      createTextAdapter().structuredOutputStream({
+        chatOptions,
+        outputSchema: cityJsonSchema,
+      }),
+    )
+
+    const complete = events.find(
+      (c) =>
+        c.type === EventType.CUSTOM && c.name === 'structured-output.complete',
+    )
+    expect(complete).toMatchObject({
+      value: { object: { city: 'New York' }, raw: '{"city":"New York"}' },
+    })
+  })
+
+  it('still skips leading whitespace-only and empty text parts while preserving thought parts', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        {
+          candidates: [
+            { content: { parts: [{ text: 'Thinking', thought: true }] } },
+          ],
+        },
+        { candidates: [{ content: { parts: [{ text: '\n' }] } }] },
+        { candidates: [{ content: { parts: [{ text: '' }] } }] },
+        { candidates: [{ content: { parts: [{ text: 'Hi' }] } }] },
+        { candidates: [{ content: { parts: [{ text: '' }] } }] },
+        { candidates: [{ content: { parts: [{ text: '\t' }] } }] },
+        {
+          candidates: [
+            { content: { parts: [{ text: 'there' }] }, finishReason: 'STOP' },
+          ],
+        },
+      ]),
+    )
+
+    const chunks = await collectChunks(
+      createTextAdapter().chatStream(chatOptions),
+    )
+
+    const contentChunks = chunks.filter(
+      (c) => c.type === EventType.TEXT_MESSAGE_CONTENT,
+    )
+    const reasoningChunks = chunks.filter(
+      (c) => c.type === EventType.REASONING_MESSAGE_CONTENT,
+    )
+
+    expect(reasoningChunks.map((c) => c.delta)).toEqual(['Thinking'])
+    expect(contentChunks.map((c) => c.delta)).toEqual(['Hi', '\t', 'there'])
+    expect(contentChunks.at(-1)?.content).toBe('Hi\tthere')
+  })
+
+  it('does not open a text message for whitespace-only text before a tool call', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        { candidates: [{ content: { parts: [{ text: '\n' }] } }] },
+        {
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    functionCall: {
+                      id: 'call-1',
+                      name: 'lookup_weather',
+                      args: { city: 'Paris' },
+                    },
+                  },
+                ],
+              },
+              finishReason: 'STOP',
+            },
+          ],
+        },
+      ]),
+    )
+
+    const chunks = await collectChunks(
+      createTextAdapter().chatStream({
+        ...chatOptions,
+        tools: [weatherTool],
+      }),
+    )
+
+    expect(chunks.map((c) => c.type)).not.toContain(
+      EventType.TEXT_MESSAGE_START,
+    )
+    expect(chunks.map((c) => c.type)).not.toContain(
+      EventType.TEXT_MESSAGE_CONTENT,
+    )
+    expect(chunks.map((c) => c.type)).toContain(EventType.TOOL_CALL_START)
+  })
+
+  it('reopens a fresh reasoning block when a thought follows a whitespace separator', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        { candidates: [{ content: { parts: [{ text: 'A' }] } }] },
+        {
+          candidates: [
+            { content: { parts: [{ text: 'plan', thought: true }] } },
+          ],
+        },
+        { candidates: [{ content: { parts: [{ text: ' ' }] } }] },
+        {
+          candidates: [
+            { content: { parts: [{ text: 'later', thought: true }] } },
+          ],
+        },
+        {
+          candidates: [
+            { content: { parts: [{ text: 'B' }] }, finishReason: 'STOP' },
+          ],
+        },
+      ]),
+    )
+
+    const chunks = await collectChunks(
+      createTextAdapter().chatStream(chatOptions),
+    )
+
+    expect(chunks.map((c) => c.type)).toEqual([
+      EventType.RUN_STARTED,
+      EventType.TEXT_MESSAGE_START,
+      EventType.TEXT_MESSAGE_CONTENT,
+      EventType.REASONING_START,
+      EventType.REASONING_MESSAGE_START,
+      EventType.REASONING_MESSAGE_CONTENT,
+      EventType.REASONING_MESSAGE_END,
+      EventType.REASONING_END,
+      EventType.TEXT_MESSAGE_CONTENT,
+      EventType.REASONING_START,
+      EventType.REASONING_MESSAGE_START,
+      EventType.REASONING_MESSAGE_CONTENT,
+      EventType.REASONING_MESSAGE_END,
+      EventType.REASONING_END,
+      EventType.TEXT_MESSAGE_CONTENT,
+      EventType.TEXT_MESSAGE_END,
+      EventType.RUN_FINISHED,
+    ])
+
+    const reasoningBlocks = chunks.filter(
+      (c) =>
+        c.type === EventType.REASONING_START ||
+        c.type === EventType.REASONING_MESSAGE_START ||
+        c.type === EventType.REASONING_MESSAGE_CONTENT ||
+        c.type === EventType.REASONING_MESSAGE_END ||
+        c.type === EventType.REASONING_END,
+    )
+    const firstBlock = reasoningBlocks.slice(0, 5)
+    const secondBlock = reasoningBlocks.slice(5, 10)
+    const firstId = firstBlock[0]!.messageId
+    const secondId = secondBlock[0]!.messageId
+
+    expect(firstId).toBeTruthy()
+    expect(secondId).toBeTruthy()
+    expect(secondId).not.toBe(firstId)
+    expect(firstBlock.every((c) => c.messageId === firstId)).toBe(true)
+    expect(secondBlock.every((c) => c.messageId === secondId)).toBe(true)
+
+    const contentChunks = chunks.filter(
+      (c) => c.type === EventType.TEXT_MESSAGE_CONTENT,
+    )
+    expect(contentChunks.map((c) => c.delta)).toEqual(['A', ' ', 'B'])
+    expect(contentChunks.at(-1)?.content).toBe('A B')
+  })
+
+  it('does not emit whitespace-only text after STOP closes the text message', async () => {
+    mocks.generateContentStreamSpy.mockResolvedValue(
+      createStream([
+        { candidates: [{ content: { parts: [{ text: 'A' }] } }] },
+        { candidates: [{ content: { parts: [] }, finishReason: 'STOP' }] },
+        { candidates: [{ content: { parts: [{ text: ' ' }] } }] },
+      ]),
+    )
+
+    const chunks = await collectChunks(
+      createTextAdapter().chatStream(chatOptions),
+    )
+
+    expect(chunks.map((c) => c.type)).toEqual([
+      EventType.RUN_STARTED,
+      EventType.TEXT_MESSAGE_START,
+      EventType.TEXT_MESSAGE_CONTENT,
+      EventType.TEXT_MESSAGE_END,
+      EventType.RUN_FINISHED,
+    ])
+  })
+
+  it('keeps built-in tool replay order when whitespace follows a function call before trailing text', async () => {
+    const fnCall = {
+      functionCall: {
+        id: 'call_1',
+        name: 'lookup_weather',
+        args: { city: 'Paris' },
+      },
+    }
+    const toolCall = {
+      toolCall: {
+        id: 'search_1',
+        toolType: 'GOOGLE_SEARCH_WEB',
+        args: { queries: ['Paris'] },
+      },
+    }
+    const toolResponse = {
+      toolResponse: {
+        id: 'search_1',
+        toolType: 'GOOGLE_SEARCH_WEB',
+        response: {},
+      },
+    }
+
+    mocks.generateContentStreamSpy
+      .mockResolvedValueOnce(
+        createStream([
+          {
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    { text: 'First' },
+                    fnCall,
+                    { text: ' ' },
+                    toolCall,
+                    toolResponse,
+                    { text: 'Hello' },
+                    { text: ' ' },
+                    { text: 'World' },
+                  ],
+                },
+                finishReason: 'STOP',
+              },
+            ],
+          },
+        ]),
+      )
+      .mockResolvedValueOnce(
+        createStream([
+          {
+            candidates: [
+              { content: { parts: [{ text: 'done' }] }, finishReason: 'STOP' },
+            ],
+          },
+        ]),
+      )
+
+    for await (const _ of chat({
+      threadId: 'thread-replay',
+      adapter: new GeminiTextAdapter(
+        { apiKey: 'test-key' },
+        'gemini-3.6-flash',
+      ),
+      tools: [
+        googleSearchTool(),
+        { ...weatherTool, execute: async () => ({ temp: 20 }) },
+      ],
+      messages: [{ role: 'user', content: 'Check Paris.' }],
+    })) {
+      // consume
+    }
+
+    const [secondPayload] = mocks.generateContentStreamSpy.mock.calls[1]!
+    const modelTurn = secondPayload.contents.find(
+      (content: any) => content.role === 'model',
+    )
+    expect(modelTurn.parts).toEqual([
+      { text: 'First' },
+      fnCall,
+      toolCall,
+      toolResponse,
+      { text: 'Hello World' },
+    ])
   })
 })

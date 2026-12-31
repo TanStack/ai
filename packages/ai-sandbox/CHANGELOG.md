@@ -1,5 +1,38 @@
 # @tanstack/ai-sandbox
 
+## 1.7.5
+
+### Patch Changes
+
+- [#2678](https://github.com/TanStack/ai/pull/2678) [`7f49255`](https://github.com/TanStack/ai/commit/7f4925586317a2f23d23dab547e05ba120f6960b) - Avoid emitting or storing duplicate `STEP_STARTED` and `STEP_FINISHED` events when a takeover attaches right after the first host saved a step event and before the next adapter chunk.
+
+- [#2522](https://github.com/TanStack/ai/pull/2522) [`0f69074`](https://github.com/TanStack/ai/commit/0f69074a50275719745b8dd2b8f76ce167c13368) - Update the MCP client and server dependencies to 2.6.
+
+- [#2514](https://github.com/TanStack/ai/pull/2514) [`f8160b5`](https://github.com/TanStack/ai/commit/f8160b5b7c4dd448c6298bdc193fa2df5b3a5563) - A takeover of a durable run now works with the model-call steps that `chat()` sends. Alignment skips the stored `STEP_STARTED` / `STEP_FINISHED` events, and `chat()` marks the step events of a replayed stored prefix as stored, so the log and the stream do not get them twice.
+
+- [#2749](https://github.com/TanStack/ai/pull/2749) [`28a5f1f`](https://github.com/TanStack/ai/commit/28a5f1ff95ed02f26f035b3ee843604f24574a4f) - A takeover that starts right after a saved `STEP_STARTED` keeps that step once in the event log.
+
+- [#2522](https://github.com/TanStack/ai/pull/2522) [`0f69074`](https://github.com/TanStack/ai/commit/0f69074a50275719745b8dd2b8f76ce167c13368) - Allow Vitest 5.1.2 and later 5.x releases for the test helpers. Vitest 4.1.10 and later 4.x releases remain supported.
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`0bddbb3`](https://github.com/TanStack/ai/commit/0bddbb3747e24731812c0c0e006d1592abdff65a), [`c3ae9e5`](https://github.com/TanStack/ai/commit/c3ae9e5d4eee76212fbb3ca1f55eb8914a6e9478), [`93dab2d`](https://github.com/TanStack/ai/commit/93dab2d8df36b4f544208c27ef54898d357f784d), [`f8160b5`](https://github.com/TanStack/ai/commit/f8160b5b7c4dd448c6298bdc193fa2df5b3a5563), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`6a18e9e`](https://github.com/TanStack/ai/commit/6a18e9e32c46b7be43b7fe92e2f56a5378990930), [`acc2a0b`](https://github.com/TanStack/ai/commit/acc2a0b441b7361e1f386d0d918a769d0fb8ddfa), [`97800bb`](https://github.com/TanStack/ai/commit/97800bb0cb951b8674f4d40279ac68d200be7211), [`f37c429`](https://github.com/TanStack/ai/commit/f37c4295b4034718eda14b1716071e0acd8731d6), [`4661097`](https://github.com/TanStack/ai/commit/46610972de4d8465edf6e06d8db164d20f174ad8), [`fc7b44e`](https://github.com/TanStack/ai/commit/fc7b44ef90d9e66f6caf11b00db0e18dc4b78ced), [`58a8848`](https://github.com/TanStack/ai/commit/58a8848d61b92dd5bf09f77b6d40435a825837ad), [`b9302a1`](https://github.com/TanStack/ai/commit/b9302a1c2f8b3c06304e5def1a5e87b3964b5d3e), [`da2b8cd`](https://github.com/TanStack/ai/commit/da2b8cd3c1a3b88dd7fc8ab7cf69f03a44c64130), [`da2b8cd`](https://github.com/TanStack/ai/commit/da2b8cd3c1a3b88dd7fc8ab7cf69f03a44c64130), [`46d0819`](https://github.com/TanStack/ai/commit/46d08190890b5193e7df4d4530552a8b87a57570), [`a109380`](https://github.com/TanStack/ai/commit/a109380f16ba62453112b683e9de39a043cdc198), [`46294dd`](https://github.com/TanStack/ai/commit/46294dd222592c414b1d1839e731cbff0da32c2a), [`56293f8`](https://github.com/TanStack/ai/commit/56293f8563ab8ef54eaaef30c9a196a1fb7b52d2), [`0f69074`](https://github.com/TanStack/ai/commit/0f69074a50275719745b8dd2b8f76ce167c13368), [`f3fae07`](https://github.com/TanStack/ai/commit/f3fae07a23b468152909e03d52a10ac6d3b5890d), [`d1d6881`](https://github.com/TanStack/ai/commit/d1d6881b7be20f078aa7c0af4a68dfdb0095fa94), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c), [`c6f5cec`](https://github.com/TanStack/ai/commit/c6f5cecbc931e1c3e1a0ab49ae9dfcbc91596c4b), [`6d1d821`](https://github.com/TanStack/ai/commit/6d1d821701cd4aa0321490f0aae987c5f19661a4), [`28a5f1f`](https://github.com/TanStack/ai/commit/28a5f1ff95ed02f26f035b3ee843604f24574a4f), [`bbcfb12`](https://github.com/TanStack/ai/commit/bbcfb12f1ef3b3b1bf9cae2240c849106604dcf2), [`0f69074`](https://github.com/TanStack/ai/commit/0f69074a50275719745b8dd2b8f76ce167c13368), [`54aa80a`](https://github.com/TanStack/ai/commit/54aa80a2a4b2f70649d0c92f41c68823fdbc423d)]:
+  - @tanstack/ai@1.17.0
+  - @tanstack/ai-utils@1.3.0
+  - @tanstack/ai-persistence@1.3.0
+  - @tanstack/ai-harness@0.11.0
+  - @tanstack/ai-skills@1.0.10
+
+## 1.7.4
+
+### Patch Changes
+
+- [#2611](https://github.com/TanStack/ai/pull/2611) [`9103f28`](https://github.com/TanStack/ai/commit/9103f287f6c9a03789d0d9b8dc85c149b7db96d8) - Restoring a sandbox workspace now works on macOS with `localProcessSandbox()`. Before, each restore failed with `chmod: --: No such file or directory`, so a thread with a checkpoint did not start in a new sandbox.
+
+- [#2603](https://github.com/TanStack/ai/pull/2603) [`eba87f6`](https://github.com/TanStack/ai/commit/eba87f62043e2625893d99846e4d59b6ca277068) - The sandbox tool bridge now sends the `metadata.annotations` of a tool to the agent as its MCP annotations. For example, Claude Code can now run the calls of a tool with `readOnlyHint: true` in parallel. The tools of a co-located bridge (`toolDescriptors`, `remoteToolStubs`) keep them too.
+
+- Updated dependencies [[`995830b`](https://github.com/TanStack/ai/commit/995830b8636bb926f98823c7c8fc71a5aad76ee3), [`829b0ef`](https://github.com/TanStack/ai/commit/829b0ef5d7c2c6bc9607cfbbbcef9a9ef5c6caf3), [`cb1c380`](https://github.com/TanStack/ai/commit/cb1c380a87f09853e616e90ad5d2557e2b37684a)]:
+  - @tanstack/ai-harness@0.10.0
+  - @tanstack/ai-skills@1.0.9
+
 ## 1.7.3
 
 ### Patch Changes

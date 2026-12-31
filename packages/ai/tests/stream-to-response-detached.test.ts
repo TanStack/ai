@@ -269,6 +269,7 @@ describe('durable delivery on a DETACHED disconnect', () => {
     expect(types).toEqual([
       EventType.CUSTOM,
       EventType.RUN_STARTED,
+      EventType.STEP_STARTED,
       EventType.TEXT_MESSAGE_START,
       EventType.TEXT_MESSAGE_CONTENT,
       EventType.TEXT_MESSAGE_CONTENT,

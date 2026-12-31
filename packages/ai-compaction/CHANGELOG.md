@@ -1,5 +1,18 @@
 # @tanstack/ai-compaction
 
+## 1.1.3
+
+### Patch Changes
+
+- [#2663](https://github.com/TanStack/ai/pull/2663) [`2ca0667`](https://github.com/TanStack/ai/commit/2ca0667af59c91294f652e1804125ef2f34613ac) - Stop `withCompaction` from keeping the tools and system prompts of every thread in memory. When two runs of one thread overlap, native compaction after the turn now uses the inputs of its own run.
+
+- [#2705](https://github.com/TanStack/ai/pull/2705) [`45a4fca`](https://github.com/TanStack/ai/commit/45a4fcabeb3a8d3528480b11f4981ffeebc76d5b) - Fix `clearToolResults` when `keepRecentToolResults` is `0` (or negative) so it clears all tool results instead of returning `null`.
+
+- [#2623](https://github.com/TanStack/ai/pull/2623) [`9a8e013`](https://github.com/TanStack/ai/commit/9a8e01325a32403e7496f3cbdf03e87e23cc5577) - Release the tools and prompts of finished runs when a server shares one compaction middleware. Keep native compaction inputs scoped to each run, even when two runs share a thread ID.
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`0bddbb3`](https://github.com/TanStack/ai/commit/0bddbb3747e24731812c0c0e006d1592abdff65a), [`f8160b5`](https://github.com/TanStack/ai/commit/f8160b5b7c4dd448c6298bdc193fa2df5b3a5563), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`6a18e9e`](https://github.com/TanStack/ai/commit/6a18e9e32c46b7be43b7fe92e2f56a5378990930), [`acc2a0b`](https://github.com/TanStack/ai/commit/acc2a0b441b7361e1f386d0d918a769d0fb8ddfa), [`97800bb`](https://github.com/TanStack/ai/commit/97800bb0cb951b8674f4d40279ac68d200be7211), [`58a8848`](https://github.com/TanStack/ai/commit/58a8848d61b92dd5bf09f77b6d40435a825837ad), [`b9302a1`](https://github.com/TanStack/ai/commit/b9302a1c2f8b3c06304e5def1a5e87b3964b5d3e), [`da2b8cd`](https://github.com/TanStack/ai/commit/da2b8cd3c1a3b88dd7fc8ab7cf69f03a44c64130), [`da2b8cd`](https://github.com/TanStack/ai/commit/da2b8cd3c1a3b88dd7fc8ab7cf69f03a44c64130), [`a109380`](https://github.com/TanStack/ai/commit/a109380f16ba62453112b683e9de39a043cdc198), [`56293f8`](https://github.com/TanStack/ai/commit/56293f8563ab8ef54eaaef30c9a196a1fb7b52d2), [`0f69074`](https://github.com/TanStack/ai/commit/0f69074a50275719745b8dd2b8f76ce167c13368), [`d1d6881`](https://github.com/TanStack/ai/commit/d1d6881b7be20f078aa7c0af4a68dfdb0095fa94), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c), [`c6f5cec`](https://github.com/TanStack/ai/commit/c6f5cecbc931e1c3e1a0ab49ae9dfcbc91596c4b), [`6d1d821`](https://github.com/TanStack/ai/commit/6d1d821701cd4aa0321490f0aae987c5f19661a4), [`28a5f1f`](https://github.com/TanStack/ai/commit/28a5f1ff95ed02f26f035b3ee843604f24574a4f), [`bbcfb12`](https://github.com/TanStack/ai/commit/bbcfb12f1ef3b3b1bf9cae2240c849106604dcf2)]:
+  - @tanstack/ai@1.17.0
+
 ## 1.1.2
 
 ### Patch Changes

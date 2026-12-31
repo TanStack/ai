@@ -5,6 +5,7 @@ import {
   createOllamaEmbedding,
   ollamaEmbedding,
 } from '../src/adapters/embedding'
+import { Ollama } from 'ollama'
 import type { Mock } from 'vitest'
 
 const testLogger = resolveDebugOption(false)
@@ -96,7 +97,7 @@ describe('OllamaEmbeddingAdapter.createEmbeddings', () => {
       ),
     )
 
-    const adapter = createOllamaEmbedding('nomic-embed-text')
+    const adapter = new OllamaEmbeddingAdapter(new Ollama(), 'nomic-embed-text')
     const result = await adapter.createEmbeddings({
       model: 'nomic-embed-text',
       input: ['a red guitar', { type: 'text', content: 'a blue drum kit' }],
@@ -119,7 +120,7 @@ describe('OllamaEmbeddingAdapter.createEmbeddings', () => {
   it('maps provider options to the SDK request (keepAlive -> keep_alive)', async () => {
     embedMock.mockResolvedValueOnce(mockResponse([[0.1]], 3))
 
-    const adapter = createOllamaEmbedding('nomic-embed-text')
+    const adapter = new OllamaEmbeddingAdapter(new Ollama(), 'nomic-embed-text')
     await adapter.createEmbeddings({
       model: 'nomic-embed-text',
       input: ['hello'],
@@ -143,7 +144,7 @@ describe('OllamaEmbeddingAdapter.createEmbeddings', () => {
   it('omits unset provider options from the request entirely', async () => {
     embedMock.mockResolvedValueOnce(mockResponse([[0.1]], 3))
 
-    const adapter = createOllamaEmbedding('nomic-embed-text')
+    const adapter = new OllamaEmbeddingAdapter(new Ollama(), 'nomic-embed-text')
     await adapter.createEmbeddings({
       model: 'nomic-embed-text',
       input: ['hello'],
@@ -151,29 +152,37 @@ describe('OllamaEmbeddingAdapter.createEmbeddings', () => {
     })
 
     const request = embedMock.mock.calls[0]?.[0] as Record<string, unknown>
+    expect(request).not.toHaveProperty('dimensions')
     expect(request).not.toHaveProperty('truncate')
     expect(request).not.toHaveProperty('keep_alive')
     expect(request).not.toHaveProperty('options')
   })
 
-  it('throws a clear error when dimensions is requested', async () => {
-    const adapter = createOllamaEmbedding('nomic-embed-text')
+  it('forwards dimensions to the SDK request when supplied', async () => {
+    embedMock.mockResolvedValueOnce(mockResponse([[0.1, 0.2, 0.3, 0.4]], 3))
 
-    await expect(
-      adapter.createEmbeddings({
-        model: 'nomic-embed-text',
-        input: ['hello'],
-        dimensions: 256,
-        logger: testLogger,
-      }),
-    ).rejects.toThrow('Ollama does not support requesting embedding dimensions')
-    expect(embedMock).not.toHaveBeenCalled()
+    const adapter = new OllamaEmbeddingAdapter(new Ollama(), 'nomic-embed-text')
+    const result = await adapter.createEmbeddings({
+      model: 'nomic-embed-text',
+      input: ['hello'],
+      dimensions: 4,
+      logger: testLogger,
+    })
+
+    expect(embedMock).toHaveBeenCalledWith({
+      model: 'nomic-embed-text',
+      input: ['hello'],
+      dimensions: 4,
+    })
+    expect(result.embeddings).toEqual([
+      { vector: [0.1, 0.2, 0.3, 0.4], index: 0 },
+    ])
   })
 
   it('includes usage when prompt_eval_count is present', async () => {
     embedMock.mockResolvedValueOnce(mockResponse([[0.1]], 9))
 
-    const adapter = createOllamaEmbedding('nomic-embed-text')
+    const adapter = new OllamaEmbeddingAdapter(new Ollama(), 'nomic-embed-text')
     const result = await adapter.createEmbeddings({
       model: 'nomic-embed-text',
       input: ['hello'],
@@ -190,7 +199,7 @@ describe('OllamaEmbeddingAdapter.createEmbeddings', () => {
   it('omits usage when prompt_eval_count is absent', async () => {
     embedMock.mockResolvedValueOnce(mockResponse([[0.1]]))
 
-    const adapter = createOllamaEmbedding('nomic-embed-text')
+    const adapter = new OllamaEmbeddingAdapter(new Ollama(), 'nomic-embed-text')
     const result = await adapter.createEmbeddings({
       model: 'nomic-embed-text',
       input: ['hello'],
@@ -202,7 +211,7 @@ describe('OllamaEmbeddingAdapter.createEmbeddings', () => {
   })
 
   it('throws a clear error for image input without calling the client', async () => {
-    const adapter = createOllamaEmbedding('nomic-embed-text')
+    const adapter = new OllamaEmbeddingAdapter(new Ollama(), 'nomic-embed-text')
 
     await expect(
       adapter.createEmbeddings({

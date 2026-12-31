@@ -11,14 +11,10 @@ export function wrapCode(code: string): string {
   // directly across the isolate boundary in isolated-vm
   return `
 (async function() {
-  try {
-    const __userResult = await (async function() {
+  const __userResult = await (async function() {
 ${code}
-    })();
-    return JSON.stringify(__userResult);
-  } catch (__error) {
-    throw __error;
-  }
+  })();
+  return JSON.stringify(__userResult);
 })()
 `
 }

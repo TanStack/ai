@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-groq",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Groq adapter for TanStack AI low-latency chat, tool calling, and structured outputs.",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -64,8 +64,8 @@
     "structured-outputs"
   ],
   "devDependencies": {
-    "@vitest/coverage-v8": "4.1.12",
-    "vite": "^8.4.0"
+    "@vitest/coverage-v8": "5.1.2",
+    "vite": "^8.4.6"
   },
   "peerDependencies": {
     "@tanstack/ai": "workspace:^"
@@ -73,6 +73,6 @@
   "dependencies": {
     "@tanstack/ai-utils": "workspace:^",
     "@tanstack/openai-base": "workspace:^",
-    "openai": "^7.30.0"
+    "openai": "^7.82.1"
   }
 }

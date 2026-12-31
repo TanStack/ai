@@ -8,6 +8,7 @@ Choose an example based on your use case:
 
 - **Want the smallest React + Start chat?** → [Basic Chat](#basic-chat)
 - **Want a chat server written with Effect?** → [Effect Chat](#effect-chat)
+- **Want a phone agent you can talk to?** → [Voice Support Agent](#voice-support-agent)
 - **Want an image from a prompt?** → [Generate Image](#generate-image)
 - **Want animation clips for a game ability?** → [Generate Motion](react/generate-motion/README.md)
 - **Want a game-ready 3D model from text?** → [Game Asset Pipeline](#game-asset-pipeline)
@@ -20,9 +21,10 @@ Choose an example based on your use case:
 - **Want an agent in the terminal?** → [Harness CLI](#harness-cli)
 - **Want a signed MCP webhook?** → [MCP Events](#mcp-events)
 - **Want the model to use a web page?** → [Computer Use](#computer-use)
+- **Want to control your computer from a prompt?** → [TanDive](#tandive)
 - **Want the model to sign in without seeing the password?** → [Computer Use Login](#computer-use-login)
 - **Want a full-stack TypeScript app?** → [TanStack Chat (ts-react-chat)](#tanstack-chat-ts-react-chat)
-- **Need a live world stream?** → [World generation (ts-react-media)](#world-generation-ts-react-media)
+- **Need a live world stream?** → [World generation (ts-react-chat)](#world-generation-ts-react-chat)
 - **Need a vanilla JS frontend?** → [Vanilla Chat](#vanilla-chat)
 - **Multi-User TypeScript chat app?** → [Group Chat (ts-group-chat)](#group-chat-ts-group-chat)
 - **Polyglot AG-UI backends (Go/Rust/PHP/Zig/Bash/Python)?** → [AG-UI Polyglot Echo (ag-ui)](#ag-ui-polyglot-echo-ag-ui)
@@ -62,6 +64,24 @@ pnpm --filter effect-chat dev
 Put `OPENAI_API_KEY` in `.env.local`. Open http://localhost:3100. Send `What is the weather in Oslo?`.
 
 📖 [Full Documentation](react/effect-chat/README.md)
+
+---
+
+### Voice Support Agent
+
+A phone support agent for TanStack AI. Talk into the microphone, and the agent answers from the docs. Point a Twilio number at it to take real calls.
+
+**Path:** `examples/react/voice-support-agent`
+
+**Getting Started:**
+
+```bash
+pnpm --filter voice-support-agent dev
+```
+
+Set `OPENAI_API_KEY` and `ELEVENLABS_API_KEY` in `.env.local`. The defaults listen and speak with ElevenLabs and think with OpenAI. Open http://localhost:3100. Click Start call and ask a question.
+
+📖 [Full Documentation](react/voice-support-agent/README.md)
 
 ---
 
@@ -282,6 +302,18 @@ Set `OPENAI_API_KEY` in `.env.local`. Open http://localhost:3100. Click Send.
 
 ---
 
+### TanDive
+
+A chat with your own Mac or Windows desktop plugged in. Set `OPENAI_API_KEY` in `examples/react/tandive/.env.local`. Open http://localhost:3100 and send a task.
+
+```bash
+pnpm --filter tandive dev
+```
+
+[Example setup](react/tandive/README.md) and [TanDive tutorial](../docs/tutorials/tandive.md)
+
+---
+
 ### Computer Use Login
 
 A TanStack Start app on the harness. The model uses a Docker desktop with Chromium. When a site asks for a password, a card in the chat asks you, and the server fills the form. The model never sees the password.
@@ -416,18 +448,18 @@ pnpm dev
 
 ---
 
-### World generation (ts-react-media)
+### World generation (ts-react-chat)
 
-The media example has a **World** tab. Pick a Reactor model for a live
+Pick a Reactor model for a live
 steerable stream, or a Marble model for a finished 3D World Labs world.
 
 ```bash
-cd examples/ts-react-media
+cd examples/ts-react-chat
 pnpm install
 pnpm dev
 ```
 
-Open the World tab. Paste a Reactor key (`REACTOR_API_KEY`) or a World Labs
+Open **Media** and select the World tab. Paste a Reactor key (`REACTOR_API_KEY`) or a World Labs
 key (`WORLDLABS_API_KEY`).
 
 ---

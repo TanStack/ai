@@ -188,18 +188,17 @@ export function applyActivityDeltaToUIMessages(
   const baseContent = structuredClone(activityPart?.content ?? {})
 
   try {
-    const result = jsonPatch.applyPatch(baseContent, patch ?? [], true, false)
+    const result = jsonPatch.applyPatch(baseContent, patch ?? [], true, true)
     if (!isActivityContent(result.newDocument)) {
       console.warn(
         `ACTIVITY_DELTA: patched content for '${messageId}' is not an object`,
       )
       return messages
     }
-    const updatedContent = structuredClone(result.newDocument)
     const nextPart: ActivityPart = {
       type: 'activity',
       activityType,
-      content: updatedContent,
+      content: result.newDocument,
     }
     const parts = activityPart
       ? existing.parts.map((part) =>
@@ -221,46 +220,37 @@ export function applyActivityDeltaToUIMessages(
   }
 }
 
-function uiMessagesToActivityRecords(
-  messages: Array<UIMessage>,
-  previous: Array<ActivityRecord>,
-  nextIndex: number,
-  chunk: Extract<StreamChunk, { type: 'ACTIVITY_SNAPSHOT' | 'ACTIVITY_DELTA' }>,
-): Array<ActivityRecord> {
-  return messages.flatMap((message) => {
-    const part = message.parts.find(isActivityPart)
-    if (!part) return []
-    const prev = previous.find((record) => record.id === message.id)
-    const subagentRunId =
-      prev?.subagentRunId ??
-      (message.id === chunk.messageId ? chunk.subagentRunId : undefined)
-    return {
-      id: message.id,
-      activityType: part.activityType,
-      content: structuredClone(part.content),
-      index: prev?.index ?? nextIndex,
-      ...(subagentRunId !== undefined && { subagentRunId }),
-      ...(message.metadata != null
-        ? { metadata: structuredClone(message.metadata) }
-        : {}),
-    }
-  })
-}
-
 export function applyActivitySnapshotToRecords(
   records: Array<ActivityRecord>,
   chunk: Extract<StreamChunk, { type: 'ACTIVITY_SNAPSHOT' }>,
   nextIndex: number,
 ): Array<ActivityRecord> {
-  return uiMessagesToActivityRecords(
-    applyActivitySnapshotToUIMessages(
-      records.map(activityRecordToUIMessage),
-      chunk,
-    ),
-    records,
-    nextIndex,
-    chunk,
-  )
+  const { messageId, activityType, content } = chunk
+  const replace = chunk.replace ?? true
+  const existingIndex = records.findIndex((record) => record.id === messageId)
+  const existing = existingIndex >= 0 ? records[existingIndex] : undefined
+
+  if (existing && !replace) {
+    return records
+  }
+
+  const metadata = mergeMetadata(existing?.metadata, chunk.metadata)
+  const subagentRunId = existing?.subagentRunId ?? chunk.subagentRunId
+  const nextRecord: ActivityRecord = {
+    id: messageId,
+    activityType,
+    content: structuredClone(content ?? {}),
+    index: existing?.index ?? nextIndex,
+    ...(subagentRunId !== undefined && { subagentRunId }),
+    ...(metadata != null ? { metadata } : {}),
+  }
+
+  if (existingIndex === -1) {
+    return [...records, nextRecord]
+  }
+  const next = records.slice()
+  next[existingIndex] = nextRecord
+  return next
 }
 
 /**
@@ -280,33 +270,92 @@ export function mergeActivityRecords(
   return [...byId.values()]
 }
 
+function patchSingleActivityRecord(
+  existing: ActivityRecord,
+  chunk: Extract<StreamChunk, { type: 'ACTIVITY_DELTA' }>,
+): ActivityRecord | undefined {
+  const { messageId, activityType, patch } = chunk
+  if (existing.activityType !== activityType) {
+    console.warn(
+      `ACTIVITY_DELTA: activityType '${activityType}' does not match '${existing.activityType}' for '${messageId}'`,
+    )
+    return undefined
+  }
+  const baseContent = structuredClone(existing.content)
+  try {
+    const result = jsonPatch.applyPatch(baseContent, patch ?? [], true, true)
+    if (!isActivityContent(result.newDocument)) {
+      console.warn(
+        `ACTIVITY_DELTA: patched content for '${messageId}' is not an object`,
+      )
+      return undefined
+    }
+    const metadata = mergeMetadata(existing.metadata, chunk.metadata)
+    const nextRecord: ActivityRecord = {
+      id: existing.id,
+      activityType: existing.activityType,
+      content: result.newDocument,
+      index: existing.index,
+      ...(existing.subagentRunId !== undefined && {
+        subagentRunId: existing.subagentRunId,
+      }),
+      ...(metadata != null ? { metadata } : {}),
+    }
+    return nextRecord
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : String(error)
+    console.warn(
+      `Failed to apply activity patch for '${messageId}': ${errorMessage}`,
+    )
+    return undefined
+  }
+}
+
 /**
- * Returns `true` when a delta leaves the content of its row as it is. For a
- * row that `records` does not have, it returns `false`, because a client can
- * have that row.
+ * Apply an `ACTIVITY_DELTA` and report whether an existing record's content
+ * actually changed (reused by TextEngine so the patch is never applied twice).
  */
-export function isUnchangedActivityDelta(
+export function patchActivityDeltaRecord(
   records: Array<ActivityRecord>,
-  chunk: StreamChunk,
-): boolean {
-  if (chunk.type !== EventType.ACTIVITY_DELTA) return false
-  const before = records.find((record) => record.id === chunk.messageId)
-  if (!before) return false
-  const [after] = applyActivityDeltaToRecords([before], chunk)
-  return JSON.stringify(after?.content) === JSON.stringify(before.content)
+  chunk: Extract<StreamChunk, { type: 'ACTIVITY_DELTA' }>,
+): { changed: boolean; records: Array<ActivityRecord> } {
+  const existingIndex = records.findIndex(
+    (record) => record.id === chunk.messageId,
+  )
+  const existing = existingIndex >= 0 ? records[existingIndex] : undefined
+  if (!existing) {
+    // Unknown id may exist on the client, so propagate it downstream.
+    return { changed: true, records }
+  }
+  const patched = patchSingleActivityRecord(existing, chunk)
+  if (
+    !patched ||
+    JSON.stringify(patched.content) === JSON.stringify(existing.content)
+  ) {
+    return { changed: false, records }
+  }
+  const next = records.slice()
+  next[existingIndex] = patched
+  return { changed: true, records: next }
 }
 
 export function applyActivityDeltaToRecords(
   records: Array<ActivityRecord>,
   chunk: Extract<StreamChunk, { type: 'ACTIVITY_DELTA' }>,
 ): Array<ActivityRecord> {
-  return uiMessagesToActivityRecords(
-    applyActivityDeltaToUIMessages(
-      records.map(activityRecordToUIMessage),
-      chunk,
-    ),
-    records,
-    records.length,
-    chunk,
+  const existingIndex = records.findIndex(
+    (record) => record.id === chunk.messageId,
   )
+  const existing = existingIndex >= 0 ? records[existingIndex] : undefined
+  if (!existing) {
+    console.warn(`ACTIVITY_DELTA: No activity message '${chunk.messageId}'`)
+    return records
+  }
+  const patched = patchSingleActivityRecord(existing, chunk)
+  if (!patched) {
+    return records
+  }
+  const next = records.slice()
+  next[existingIndex] = patched
+  return next
 }

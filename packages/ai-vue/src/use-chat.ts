@@ -8,6 +8,7 @@ import {
   shallowRef,
   toValue,
   watch,
+  watchPostEffect,
 } from 'vue'
 import type {
   AnyActivityTypeDefinition,
@@ -165,9 +166,19 @@ export function useChat<
     },
   )
 
+  // `setup` also runs in a server render, which never runs the cleanup below.
+  // It does not run post effects, so the subscription starts there.
+  const isLive = shallowRef(false)
+  const readLive = () => {
+    isLive.value = Boolean(options.live)
+  }
+  watchPostEffect(readLive)
+  // Suspense holds back post effects while it waits, so watch the changes too.
+  watch(() => options.live, readLive)
+
   let subscribed = false
   watch(
-    () => options.live,
+    isLive,
     (live) => {
       if (live) {
         client.subscribe()
@@ -177,7 +188,7 @@ export function useChat<
         subscribed = false
       }
     },
-    { immediate: true },
+    { flush: 'sync' },
   )
 
   onMounted(() => {

@@ -5,6 +5,7 @@ import type {
   ToolCacheEntry,
   ToolCacheStorage,
 } from '../src/middlewares/tool-cache'
+import type { ChatMiddleware } from '../src/activities/chat/middleware/types'
 import type { StreamChunk, Tool } from '../src/types'
 import { ev, createMockAdapter, collectChunks, serverTool } from './test-utils'
 
@@ -498,6 +499,81 @@ describe('toolCacheMiddleware', () => {
 
     // Both calls should execute — failed results are not cached
     expect(callCount).toBe(2)
+  })
+
+  describe('calls that did not run the tool', () => {
+    /** Runs chat() with one getData call. Returns the tool result the model gets. */
+    async function callOnce(tool: Tool, middleware: Array<ChatMiddleware>) {
+      const { adapter, calls } = createMockAdapter({
+        iterations: [
+          [
+            ev.runStarted(),
+            ev.toolStart('tc-1', 'getData'),
+            ev.toolArgs('tc-1', '{}'),
+            ev.toolEnd('tc-1', 'getData', { input: {} }),
+            ev.runFinished('tool_calls'),
+          ],
+          [ev.runStarted(), ev.textContent('Done'), ev.runFinished('stop')],
+        ],
+      })
+      const stream = chat({
+        threadId: 'thread-1',
+        adapter,
+        messages: [{ role: 'user', content: 'Hi' }],
+        tools: [tool],
+        middleware,
+      })
+      await collectChunks(stream as AsyncIterable<StreamChunk>)
+      const messages = calls[1]!.messages as Array<{ content: string }>
+      return messages.at(-1)!.content
+    }
+
+    function countingTool() {
+      let count = 0
+      return serverTool('getData', () => ({ count: ++count }))
+    }
+
+    it('should not extend the TTL on a cache hit', async () => {
+      vi.useFakeTimers()
+
+      try {
+        const tool = countingTool()
+        const cache = toolCacheMiddleware({ ttl: 5000 })
+
+        expect(await callOnce(tool, [cache])).toBe('{"count":1}')
+        vi.advanceTimersByTime(3000)
+        expect(await callOnce(tool, [cache])).toBe('{"count":1}')
+        // 6 seconds after the tool ran, 3 seconds after the hit
+        vi.advanceTimersByTime(3000)
+        expect(await callOnce(tool, [cache])).toBe('{"count":2}')
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('should not cache a skip from an earlier middleware', async () => {
+      const tool = countingTool()
+      const cache = toolCacheMiddleware()
+      const budget: ChatMiddleware = {
+        name: 'budget',
+        onBeforeToolCall: () => ({ type: 'skip', result: 'over budget' }),
+      }
+
+      expect(await callOnce(tool, [budget, cache])).toBe('over budget')
+      expect(await callOnce(tool, [cache])).toBe('{"count":1}')
+    })
+
+    it('should not cache a skip from a guard', async () => {
+      const tool = countingTool()
+      const cache = toolCacheMiddleware()
+      const guard: ChatMiddleware = {
+        name: 'guard',
+        onGuardToolCall: () => ({ type: 'skip', result: 'denied' }),
+      }
+
+      expect(await callOnce(tool, [cache, guard])).toBe('denied')
+      expect(await callOnce(tool, [cache])).toBe('{"count":1}')
+    })
   })
 
   it('should return the middleware with name "tool-cache"', () => {

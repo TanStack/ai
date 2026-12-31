@@ -269,7 +269,7 @@ Behavior to know:
 
 - Only `stop()` sends the cancel. An unmount, a reload, or a lost connection does not, so the run keeps going for them.
 - The cancel request has the same `headers` and `credentials` as the chat request. Authorize it like the chat route.
-- `fetchHttpStream` takes `cancelUrl` too.
+- `fetchHttpStream` and `fetchJson` take `cancelUrl` too.
 - A cancel can arrive before its chat request. The sample keeps it in `earlyCancels`, so the run starts aborted.
 - `liveRuns` is in the memory of one process. The cancel request must reach the process that drives the run. For runs on other hosts, see [Detach vs cancel](../sandbox/takeover#detach-vs-cancel).
 

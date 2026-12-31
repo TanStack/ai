@@ -1,5 +1,41 @@
 # @tanstack/ai-client
 
+## 1.7.0
+
+### Minor Changes
+
+- [#2552](https://github.com/TanStack/ai/pull/2552) [`a285a33`](https://github.com/TanStack/ai/commit/a285a33a57c34294a6e0ff40f4abd86a4db654c8) - Export `selectChatInterrupts` from `@tanstack/ai-client/ui` to filter standalone list interrupts without computing full message selections, and use it in `@tanstack/ai-react` `<Interrupts />`.
+
+- [#2728](https://github.com/TanStack/ai/pull/2728) [`d1d6881`](https://github.com/TanStack/ai/commit/d1d6881b7be20f078aa7c0af4a68dfdb0095fa94) - Add `SmoothStrategy`. Pass it as `streamProcessor.chunkStrategy` to show streamed text word by word, line by line, or in the segments of an `Intl.Segmenter`, at an even pace. Only the text on screen waits: tool calls, persistence, and follow-up requests use the full text at once.
+
+  A custom `ChunkStrategy` can do the same with the new optional `createScheduler`.
+
+### Patch Changes
+
+- [#2744](https://github.com/TanStack/ai/pull/2744) [`9e45996`](https://github.com/TanStack/ai/commit/9e459966b4883ea00ab063931bd0d28f6b240952) - Stop a disposed `ChatClient` from starting another request. Late client-tool results, interrupt resolutions, and sends or reloads after `dispose()` no longer trigger a continuation, and disposal still does not cancel durable server runs.
+
+- [#2751](https://github.com/TanStack/ai/pull/2751) [`d738bad`](https://github.com/TanStack/ai/commit/d738bad33a3084867be715268a53154cf6033c8f) - `fetchJson` now uses `cancelUrl`. `ChatClient.stop()` posts `{ runId, threadId }` to it, so your server can stop the run.
+
+- [#2701](https://github.com/TanStack/ai/pull/2701) [`234ef1c`](https://github.com/TanStack/ai/commit/234ef1c0d910665cd96f48bdb511b0b200bbc6c7) - Stop `GenerationClient` and `VideoGenerationClient` from opening `joinRun` streams or firing callbacks when mount hydration settles after `dispose()`, including stale hydrations that resolve after a StrictMode remount.
+
+- [#2547](https://github.com/TanStack/ai/pull/2547) [`fae68f7`](https://github.com/TanStack/ai/commit/fae68f7b5cb85eb400606f87301a802d4642efc6) - Invalidate in-flight async interrupt validations in `InterruptManager.hydrate()` and `InterruptManager.reset()` so settled validations from a superseded or reset batch cannot mutate state or throw.
+
+- [#2733](https://github.com/TanStack/ai/pull/2733) [`66cf777`](https://github.com/TanStack/ai/commit/66cf7776e496fb437bcf1b11c69bcae5ae6f3ded) - `RealtimeClient` and `useRealtimeChat` now send `null` as the result of a client tool that returns nothing. Before, the result had no output, so the provider got an incomplete tool result.
+
+- [#2666](https://github.com/TanStack/ai/pull/2666) [`bbbda9a`](https://github.com/TanStack/ai/commit/bbbda9a1913739be829a2e9fb24b5afcd0e6b1e8) - With `persistence: true`, a client that loses a resume `conflict` to another tab or device now loads the outcome from the server and can send again. It does not run its client tool a second time. If the call stays pending with no active run, automatic retries stop after five attempts. Remount the chat once the call is resolved.
+
+- [#2523](https://github.com/TanStack/ai/pull/2523) [`7802a97`](https://github.com/TanStack/ai/commit/7802a97e34381209c32d4eb8fc021893c9db3a5f) - Check `abortSignal` before opening the socket and during the WebSocket handshake in `webSocket().send()` so aborted runs do not transmit `RunAgentInput`.
+
+- [#2662](https://github.com/TanStack/ai/pull/2662) [`539a292`](https://github.com/TanStack/ai/commit/539a292cd452f8329c1179f45e7990abfecbfd3a) - Declare `@tanstack/ai` as a peer dependency of `@tanstack/ai-client`. An app that pins an older `@tanstack/ai` now gets a peer dependency warning or error at install time instead of a second copy.
+
+- [#2550](https://github.com/TanStack/ai/pull/2550) [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7) - Improve TTFB, streaming throughput, backpressure, React render isolation, and bundle tree-shaking across `@tanstack/ai`, `@tanstack/ai-client`, and `@tanstack/ai-react`. Adds `"sideEffects": false` on `@tanstack/ai-client` and `@tanstack/ai-react` (dropping devtools and `@tanstack/ai-event-client` from production `useChat` and `@tanstack/ai-client` main bundles), secondary indexes on `InMemoryRunStore`, pull-driven SSE and WebSocket backpressure, macrotask-throttled and WeakMap-shared devtools snapshots, $O(L)$ structured-output parsing, eliminated per-delta wire metadata bloat, removed redundant durable-stream `RUN_STARTED` flush RTT, and memoized/slice-isolated React chat components.
+
+- [#2688](https://github.com/TanStack/ai/pull/2688) [`392c8ac`](https://github.com/TanStack/ai/commit/392c8ac908c79e0c4c6ebb2b0fd877ae7cbde632) - After `stop()` or an unmount, `onMessagesChange`, `partial` and the saved chat hold every structured output delta that arrived.
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`0bddbb3`](https://github.com/TanStack/ai/commit/0bddbb3747e24731812c0c0e006d1592abdff65a), [`c3ae9e5`](https://github.com/TanStack/ai/commit/c3ae9e5d4eee76212fbb3ca1f55eb8914a6e9478), [`93dab2d`](https://github.com/TanStack/ai/commit/93dab2d8df36b4f544208c27ef54898d357f784d), [`f8160b5`](https://github.com/TanStack/ai/commit/f8160b5b7c4dd448c6298bdc193fa2df5b3a5563), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`6a18e9e`](https://github.com/TanStack/ai/commit/6a18e9e32c46b7be43b7fe92e2f56a5378990930), [`acc2a0b`](https://github.com/TanStack/ai/commit/acc2a0b441b7361e1f386d0d918a769d0fb8ddfa), [`97800bb`](https://github.com/TanStack/ai/commit/97800bb0cb951b8674f4d40279ac68d200be7211), [`58a8848`](https://github.com/TanStack/ai/commit/58a8848d61b92dd5bf09f77b6d40435a825837ad), [`b9302a1`](https://github.com/TanStack/ai/commit/b9302a1c2f8b3c06304e5def1a5e87b3964b5d3e), [`da2b8cd`](https://github.com/TanStack/ai/commit/da2b8cd3c1a3b88dd7fc8ab7cf69f03a44c64130), [`da2b8cd`](https://github.com/TanStack/ai/commit/da2b8cd3c1a3b88dd7fc8ab7cf69f03a44c64130), [`46d0819`](https://github.com/TanStack/ai/commit/46d08190890b5193e7df4d4530552a8b87a57570), [`a109380`](https://github.com/TanStack/ai/commit/a109380f16ba62453112b683e9de39a043cdc198), [`56293f8`](https://github.com/TanStack/ai/commit/56293f8563ab8ef54eaaef30c9a196a1fb7b52d2), [`0f69074`](https://github.com/TanStack/ai/commit/0f69074a50275719745b8dd2b8f76ce167c13368), [`d1d6881`](https://github.com/TanStack/ai/commit/d1d6881b7be20f078aa7c0af4a68dfdb0095fa94), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c), [`c6f5cec`](https://github.com/TanStack/ai/commit/c6f5cecbc931e1c3e1a0ab49ae9dfcbc91596c4b), [`6d1d821`](https://github.com/TanStack/ai/commit/6d1d821701cd4aa0321490f0aae987c5f19661a4), [`28a5f1f`](https://github.com/TanStack/ai/commit/28a5f1ff95ed02f26f035b3ee843604f24574a4f), [`bbcfb12`](https://github.com/TanStack/ai/commit/bbcfb12f1ef3b3b1bf9cae2240c849106604dcf2)]:
+  - @tanstack/ai@1.17.0
+  - @tanstack/ai-utils@1.3.0
+
 ## 1.6.0
 
 ### Minor Changes

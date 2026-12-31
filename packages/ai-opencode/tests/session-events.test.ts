@@ -288,7 +288,9 @@ describe('startOpencodeSession with OpenCode 1.x events', () => {
           return Promise.resolve(Response.json({ id: 'ses-1' }))
         }
         if (pathname === '/event' && request.method === 'GET') {
-          sseSignal = request.signal
+          // The signal the SDK passed. `request.signal` only follows it through a
+          // weak link that garbage collection can drop.
+          sseSignal = init?.signal ?? request.signal
           const body = new ReadableStream<Uint8Array>({
             start(controller) {
               streamController = controller

@@ -112,10 +112,9 @@ describe('Grok Video Adapter', () => {
       const [url, init] = fetchMock.mock.calls[0]!
       expect(url).toBe('https://api.x.ai/v1/videos/generations')
       expect(init?.method).toBe('POST')
-      expect(init?.headers).toMatchObject({
-        'Content-Type': 'application/json',
-        Authorization: 'Bearer test-api-key',
-      })
+      const headers = new Headers(init?.headers)
+      expect(headers.get('content-type')).toBe('application/json')
+      expect(headers.get('authorization')).toBe('Bearer test-api-key')
       expect(JSON.parse(String(init?.body))).toEqual({
         model: 'grok-imagine-video-1.5',
         prompt: 'A red ball bouncing once',
@@ -1354,14 +1353,12 @@ describe('Grok Video Adapter', () => {
         kind: 'range',
         min: 1,
         max: 15,
-        step: 1,
         unit: 'seconds',
       })
       expect(getGrokVideoDurationOptions('grok-imagine-video-1.5')).toEqual({
         kind: 'range',
         min: 1,
         max: 15,
-        step: 1,
         unit: 'seconds',
       })
     })
@@ -1372,7 +1369,6 @@ describe('Grok Video Adapter', () => {
         kind: 'range',
         min: 1,
         max: 15,
-        step: 1,
         unit: 'seconds',
       })
       expect(adapter.snapDuration(0)).toBe(1)

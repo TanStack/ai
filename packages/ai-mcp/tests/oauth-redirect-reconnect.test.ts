@@ -36,10 +36,12 @@ describe('createMCPClientWithOAuthRedirect reconnect', () => {
       clear: async () => {},
       loadPending: async () => ({
         codeVerifier: 'leftover-verifier',
+        state: 'a'.repeat(64),
+        expiresAt: Date.now() + 60_000,
         client: { clientId: 'pending-client' },
       }),
       savePending: async () => {},
-      clearPending: async () => {},
+      consumePending: async () => false,
     }
 
     createMCPClient.mockImplementation(

@@ -250,6 +250,17 @@ The page shows `Sunny in Paris`, the city guide, and the trip brief.
 
 The full example is on GitHub: [TanStack/ai `examples/react/mcp-server`](https://github.com/TanStack/ai/tree/main/examples/react/mcp-server).
 
+## Try live list changes in the example
+
+In the [React example](https://github.com/TanStack/ai/tree/main/examples/react/mcp-server), open **Try live MCP lists**. This page connects two HTTP clients to `/api/live`. The sample accounts share one server.
+
+1. Ask the travel desk as Alice. The desk needs a tool to look up the hours.
+2. Turn on **Guide search**. Alice gets `search_guides` on the same connection.
+3. Ask again. The tool returns the opening time.
+4. Turn on **Kyoto guide** and **Day planner**. Bob still has empty lists.
+
+The server [publishes a change](../mcp/server#publish-list-changes) for Alice after each switch. Her client [fetches the affected list](../tools/mcp-manual#refresh-a-list). The demo uses public test identities. In your app, pass the identity from your [authentication middleware](../mcp/server-auth).
+
 ## How it works
 
 The app has three parts:

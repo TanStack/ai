@@ -1,4 +1,4 @@
-import { LLMock } from '@copilotkit/aimock'
+import { LLMock, isTextResponse, loadFixtureFile } from '@copilotkit/aimock'
 import fs from 'fs'
 import type http from 'http'
 import path from 'path'
@@ -19,14 +19,46 @@ const __dirname = path.dirname(__filename)
  * Directories to skip when loading JSON fixtures.
  * - 'recorded' is for record-mode output
  * - 'video-gen' uses programmatic registration (needs match.endpoint)
+ * - 'openrouter-reasoning-replay' holds a raw SSE recording, served by a mount
  */
-const SKIP_FIXTURE_DIRS = new Set(['recorded', 'video-gen'])
+const SKIP_FIXTURE_DIRS = new Set([
+  'recorded',
+  'video-gen',
+  'openrouter-reasoning-replay',
+])
 
 export default async function globalSetup() {
   const mock = new LLMock({ port: 4010, host: '127.0.0.1', logLevel: 'info' })
 
-  // Load all JSON fixture directories (except skipped ones)
   const fixturesDir = path.resolve(__dirname, 'fixtures')
+  // Converse streams schema results as the forced structured_output tool's
+  // input. Register that wire shape before the shared plain-text replies.
+  for (const file of [
+    'structured-output-stream/basic.json',
+    'structured-output-stream/abort.json',
+    'multi-turn-structured/conversation.json',
+  ]) {
+    for (const fixture of loadFixtureFile(path.join(fixturesDir, file))) {
+      const { response } = fixture
+      if (typeof response === 'function' || !isTextResponse(response)) {
+        throw new Error(`Expected a JSON text response in ${file}`)
+      }
+      mock.addFixture({
+        ...fixture,
+        match: {
+          ...fixture.match,
+          toolName: 'structured_output',
+          model: /^us\.anthropic\./,
+        },
+        response: {
+          toolCalls: [
+            { name: 'structured_output', arguments: response.content },
+          ],
+        },
+      })
+    }
+  }
+  // Load all JSON fixture directories (except skipped ones)
   const entries = fs.readdirSync(fixturesDir, { withFileTypes: true })
   for (const entry of entries) {
     if (entry.isDirectory() && !SKIP_FIXTURE_DIRS.has(entry.name)) {
@@ -51,10 +83,13 @@ export default async function globalSetup() {
   mock.mount('/v1/speech-to-text', elevenLabsSTTMount())
   mock.mount('/tts/bytes', cartesiaTTSMount())
   mock.mount('/stt', cartesiaSTTMount())
+  mock.mount('/v2/audio/transcriptions', cohereTranscriptionMount())
   // Transcription uploads: answers with the name and type of the uploaded
   // file as the transcript text, so a spec can check how an adapter names a
   // Blob or a data URL on the wire.
   mock.mount('/transcription-file-name', transcriptionFileNameMount())
+  // Groq transcription config.fetch, wrapFetch, and HTTP status error paths.
+  mock.mount('/groq-transcription-fetch', groqTranscriptionFetchMount())
   // aimock has no OpenAI GPT-Live route (POST /v1/live/sessions).
   mock.mount('/v1/live/sessions', openaiLiveMount())
 
@@ -80,6 +115,7 @@ export default async function globalSetup() {
   // `chat({ reasoning })` wire check for Gemini: aimock's journal normalizes
   // the body, so this mount checks `generationConfig.thinkingConfig` itself.
   mock.mount('/reasoning-wire-gemini', geminiReasoningWireMount())
+  mock.mount('/openrouter-reasoning-replay', openRouterReasoningReplayMount())
   // Gemini Veo video generation. aimock does not mock the long-running
   // `:predictLongRunning` + operations-polling pair Veo uses, so mount both
   // here. Non-Veo paths
@@ -150,6 +186,11 @@ export default async function globalSetup() {
     '/openrouter-interleaved-reasoning',
     openRouterInterleavedReasoningMount(),
   )
+  // Same stream with reasoning in `delta.reasoning`, as Vercel AI Gateway sends it.
+  mock.mount(
+    '/gateway-interleaved-reasoning',
+    interleavedReasoningMount((text) => ({ reasoning: text })),
+  )
 
   // OpenAI-compatible detailed usage capture. aimock's chat helper doesn't
   // synthesize `prompt_tokens_details` / `completion_tokens_details`, so this
@@ -194,6 +235,10 @@ export default async function globalSetup() {
   mock.mount(
     '/bedrock-converse-incomplete-stream',
     bedrockConverseIncompleteStreamMount(),
+  )
+  mock.mount(
+    '/bedrock-converse-structured-overflow',
+    bedrockConverseStructuredOverflowMount(),
   )
   mock.mount('/bedrock-converse-error', bedrockConverseErrorMount())
   mock.mount('/bedrock-rerank', bedrockRerankMount())
@@ -605,10 +650,82 @@ function geminiJsonSchemaToolMount(): Mountable {
   }
 }
 
+// Serves two first calls of a tool loop, then a plain reply for the second
+// call. aimock's fixture builder cannot send `reasoning_details`.
+// - `recorded`: a real stream from `anthropic/claude-haiku-5.5`, byte for byte.
+//   It has 20 reasoning fragments, a signature, text, then a `lookup` call.
+// - `text`: plain `reasoning` with no details.
+function openRouterReasoningReplayMount(): Mountable {
+  const recorded = fs.readFileSync(
+    path.resolve(
+      __dirname,
+      'fixtures/openrouter-reasoning-replay/claude-haiku-tool-call.sse',
+    ),
+  )
+  return {
+    async handleRequest(req, res, pathname) {
+      const match = pathname.match(/^\/(recorded|text)\/v1\/chat\/completions$/)
+      if (req.method !== 'POST' || !match) return false
+      const body = await readJsonRequestBody(req)
+      const model = body?.model
+      if (typeof model !== 'string' || !Array.isArray(body?.messages)) {
+        res.statusCode = 400
+        res.end('Expected an OpenRouter chat request')
+        return true
+      }
+      const first = !body.messages.some(
+        (message) => asRecord(message)?.role === 'tool',
+      )
+      res.setHeader('Content-Type', 'text/event-stream')
+      if (first && match[1] === 'recorded') {
+        res.end(recorded)
+        return true
+      }
+      const choices = first
+        ? [
+            { delta: { reasoning: 'Look up ' } },
+            { delta: { reasoning: 'Boston' } },
+            {
+              delta: {
+                tool_calls: [
+                  {
+                    index: 0,
+                    id: 'call_lookup',
+                    type: 'function',
+                    function: {
+                      name: 'lookup',
+                      arguments: '{"city":"Boston"}',
+                    },
+                  },
+                ],
+              },
+              finish_reason: 'tool_calls',
+            },
+          ]
+        : [{ delta: { content: 'Done' }, finish_reason: 'stop' }]
+      res.end(
+        choices
+          .map(
+            (choice) =>
+              `data: ${JSON.stringify({
+                id: first ? 'gen-1' : 'gen-2',
+                object: 'chat.completion.chunk',
+                created: 1,
+                model,
+                choices: [{ index: 0, ...choice }],
+              })}\n\n`,
+          )
+          .join('') + 'data: [DONE]\n\n',
+      )
+      return true
+    },
+  }
+}
+
 /**
  * Answers a Gemini stream request only when the reasoning request reached the
- * wire right: Gemini 4 Argon as a `MEDIUM` thinking level, any other model as
- * a thinking budget of 8192.
+ * wire right: Gemini 2.5 Flash takes a budget of 8192. The other models take
+ * a `MEDIUM` thinking level.
  */
 function geminiReasoningWireMount(): Mountable {
   return {
@@ -622,7 +739,7 @@ function geminiReasoningWireMount(): Mountable {
       const thinking = asRecord(
         asRecord(body?.generationConfig)?.thinkingConfig,
       )
-      const byLevel = pathname.includes('gemini-4-argon')
+      const byLevel = !pathname.includes('gemini-2.5-flash')
       const expected = byLevel
         ? 'a MEDIUM thinking level'
         : 'a thinking budget of 8192'
@@ -744,9 +861,26 @@ function elevenLabsSTTMount(): Mountable {
       pathname: string,
     ): Promise<boolean> {
       if (pathname !== '/' || req.method !== 'POST') return false
-      await drainBody(req)
+      const body = await readBody(req)
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/json')
+      // Scribe sends no `spacing` items for languages without spaces.
+      if (/name="language_code"\r\n\r\nja\r\n/.test(body)) {
+        res.end(
+          JSON.stringify({
+            language_code: 'jpn',
+            language_probability: 0.99,
+            text: '今日は晴れ',
+            audio_duration_secs: 0.9,
+            words: [
+              { text: '今日', start: 0, end: 0.3, type: 'word', logprob: 0 },
+              { text: 'は', start: 0.3, end: 0.4, type: 'word', logprob: 0 },
+              { text: '晴れ', start: 0.4, end: 0.9, type: 'word', logprob: 0 },
+            ],
+          }),
+        )
+        return true
+      }
       // Scribe wire format is snake_case (the SDK converts to camelCase
       // before handing the response to user code). Each word needs a
       // `logprob` field per the SDK's runtime validation. Keep "Fender
@@ -798,7 +932,14 @@ function elevenLabsSTTMount(): Mountable {
               type: 'word',
               logprob: -0.03,
             },
-          ],
+          ].flatMap((word, index) =>
+            index === 0
+              ? [word]
+              : [
+                  { ...word, text: ' ', end: word.start, type: 'spacing' },
+                  word,
+                ],
+          ),
         }),
       )
       return true
@@ -1286,22 +1427,35 @@ function ollamaEmbedMount(): Mountable {
       const bodyText = await readBody(req)
       let model = 'nomic-embed-text'
       let inputs: Array<string> = ['']
+      let dimensions: number | undefined
       try {
         const body = JSON.parse(bodyText) as {
           model?: string
           input?: string | Array<string>
+          dimensions?: number
         }
         if (body.model) model = body.model
         inputs = Array.isArray(body.input) ? body.input : [body.input ?? '']
+        if (
+          typeof body.dimensions === 'number' &&
+          Number.isInteger(body.dimensions) &&
+          body.dimensions > 0
+        ) {
+          dimensions = body.dimensions
+        }
       } catch {
         // Malformed body — respond with a single vector anyway.
       }
+      const vector =
+        dimensions !== undefined
+          ? EMBED_VECTOR.slice(0, dimensions)
+          : [...EMBED_VECTOR]
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/json')
       res.end(
         JSON.stringify({
           model,
-          embeddings: inputs.map(() => [...EMBED_VECTOR]),
+          embeddings: inputs.map(() => [...vector]),
           prompt_eval_count: inputs.length * 3,
         }),
       )
@@ -2173,6 +2327,48 @@ function cartesiaSTTMount(): Mountable {
   }
 }
 
+/** Validate the multipart request before returning a Cohere transcription. */
+function cohereTranscriptionMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (pathname !== '/' || req.method !== 'POST') return false
+      const chunks: Array<Buffer> = []
+      for await (const chunk of req) chunks.push(Buffer.from(chunk))
+      const form = await new Response(Buffer.concat(chunks), {
+        headers: { 'content-type': req.headers['content-type'] ?? '' },
+      })
+        .formData()
+        .catch(() => undefined)
+      const file = form?.get('file')
+      if (
+        !form ||
+        form.get('model') !== 'cohere-transcribe-2.0' ||
+        form.get('language') !== 'en' ||
+        form.get('response_format') !== 'verbose_json' ||
+        form.get('timestamp_granularities[]') !== 'word' ||
+        form.get('transcript_mode') !== 'clean' ||
+        !(file instanceof File) ||
+        file.name !== 'audio.mp3' ||
+        file.type !== 'audio/mpeg' ||
+        (await file.text()) !== 'Hello' ||
+        req.headers.authorization !== 'Bearer sk-e2e-test-dummy-key'
+      ) {
+        return rejectVoiceRequest(res, 'Invalid Cohere transcription request')
+      }
+      res.setHeader('Content-Type', 'application/json')
+      res.end(
+        JSON.stringify({
+          text: 'I would like to buy a Fender Stratocaster please',
+          language: 'en',
+          duration: 2.4,
+          words: [{ word: 'I', start: 0, end: 0.1 }],
+        }),
+      )
+      return true
+    },
+  }
+}
+
 /** Answer a transcription upload with the name and type of its file. */
 function transcriptionFileNameMount(): Mountable {
   return {
@@ -2197,6 +2393,41 @@ function transcriptionFileNameMount(): Mountable {
       }
       res.statusCode = 200
       res.end(JSON.stringify({ text: `${file.name} ${file.type}` }))
+      return true
+    },
+  }
+}
+
+/** Answer Groq transcription requests with echoed headers or error statuses. */
+function groqTranscriptionFetchMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname): Promise<boolean> {
+      if (req.method !== 'POST') return false
+      if (
+        pathname !== '/ok/audio/transcriptions' &&
+        pathname !== '/rate/audio/transcriptions' &&
+        pathname !== '/bad/audio/transcriptions'
+      ) {
+        return false
+      }
+      await drainBody(req)
+      if (pathname === '/ok/audio/transcriptions') {
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/json')
+        res.end(
+          JSON.stringify({
+            text: `${req.headers['x-config'] ?? ''}/${req.headers['x-wrap'] ?? ''}`,
+          }),
+        )
+      } else if (pathname === '/rate/audio/transcriptions') {
+        res.statusCode = 429
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify({ error: { message: 'slow down' } }))
+      } else {
+        res.statusCode = 502
+        res.setHeader('Content-Type', 'text/plain')
+        res.end('Bad gateway')
+      }
       return true
     },
   }
@@ -2421,6 +2652,15 @@ function openRouterCostMount(): Mountable {
  * interleaved with visible `content` deltas (#2463).
  */
 function openRouterInterleavedReasoningMount(): Mountable {
+  return interleavedReasoningMount((text, index) => ({
+    reasoning_details: [{ type: 'reasoning.text', index, text }],
+  }))
+}
+
+/** A Chat Completions SSE stream whose reasoning, sent as `reasoningDelta`, is interleaved with text. */
+function interleavedReasoningMount(
+  reasoningDelta: (text: string, index: number) => Record<string, unknown>,
+): Mountable {
   return {
     async handleRequest(
       req: http.IncomingMessage,
@@ -2449,17 +2689,9 @@ function openRouterInterleavedReasoningMount(): Mountable {
         choices: [{ index: 0, delta, finish_reason }],
       })
       const chunks = [
-        frame({
-          reasoning_details: [
-            { type: 'reasoning.text', index: 0, text: 'Plan A' },
-          ],
-        }),
+        frame(reasoningDelta('Plan A', 0)),
         frame({ content: 'First. ' }),
-        frame({
-          reasoning_details: [
-            { type: 'reasoning.text', index: 1, text: 'Check B' },
-          ],
-        }),
+        frame(reasoningDelta('Check B', 1)),
         frame({ content: 'Second.' }),
         frame({}, 'stop'),
       ]
@@ -2991,7 +3223,8 @@ function openaiLiveMount(): Mountable {
 
 /**
  * Never answers `POST /v1/embeddings`, and records per `X-Test-Id` whether the
- * client closed that request before a reply. `GET /status?testId=` reads it.
+ * client closed that request before a reply. `GET /status?testId=` reads it,
+ * and says whether the mount is `watching` the request yet.
  */
 function embeddingAbortMount(): Mountable {
   const closedByClient = new Map<string, boolean>()
@@ -3008,6 +3241,7 @@ function embeddingAbortMount(): Mountable {
         res.setHeader('Content-Type', 'application/json')
         res.end(
           JSON.stringify({
+            watching: closedByClient.has(testId ?? ''),
             closedByClient: closedByClient.get(testId ?? '') ?? false,
           }),
         )
@@ -3015,11 +3249,11 @@ function embeddingAbortMount(): Mountable {
       }
       if (req.method !== 'POST' || pathname !== '/v1/embeddings') return false
       const testId = String(req.headers['x-test-id'] ?? '')
-      closedByClient.set(testId, false)
       await drainBody(req)
       res.on('close', () => {
         if (!res.writableEnded) closedByClient.set(testId, true)
       })
+      closedByClient.set(testId, false)
       // Safety net so a broken client cannot hold the socket forever.
       setTimeout(() => {
         if (!res.writableEnded) res.end()
@@ -3291,18 +3525,27 @@ function bedrockConverseErrorMount(): Mountable {
  * Answers `POST /cut/model/{modelId}/converse-stream` with text and a tool call
  * whose input is not finished, then ends the body with no `messageStop`, as
  * when a proxy drops the stream. `/complete/...` closes the call and sends
- * `messageStop` too.
+ * `messageStop` too. `/malformed/...` sends no content, only a `messageStop`
+ * with `malformed_tool_use`.
  */
 function bedrockConverseIncompleteStreamMount(): Mountable {
   return {
     async handleRequest(req, res, pathname) {
-      const scenario = /^\/(cut|complete)\/model\/[^/]+\/converse-stream$/.exec(
-        pathname,
-      )?.[1]
+      const scenario =
+        /^\/(cut|complete|malformed)\/model\/[^/]+\/converse-stream$/.exec(
+          pathname,
+        )?.[1]
       if (req.method !== 'POST' || !scenario) return false
       res.statusCode = 200
       res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
       res.write(converseFrame('messageStart', { role: 'assistant' }))
+      if (scenario === 'malformed') {
+        res.write(
+          converseFrame('messageStop', { stopReason: 'malformed_tool_use' }),
+        )
+        res.end()
+        return true
+      }
       res.write(
         converseFrame('contentBlockDelta', {
           contentBlockIndex: 0,
@@ -3339,11 +3582,60 @@ function bedrockConverseIncompleteStreamMount(): Mountable {
 }
 
 /**
+ * Answers `POST /model/{modelId}/converse-stream` with a
+ * `model_context_window_exceeded` stopReason on a forced `structured_output`
+ * tool call.
+ */
+function bedrockConverseStructuredOverflowMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname) {
+      if (req.method !== 'POST') return false
+      if (/^\/model\/[^/]+\/converse-stream$/.test(pathname)) {
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
+        res.write(converseFrame('messageStart', { role: 'assistant' }))
+        res.write(
+          converseFrame('contentBlockStart', {
+            contentBlockIndex: 0,
+            start: {
+              toolUse: {
+                toolUseId: 'tooluse_overflow_1',
+                name: 'structured_output',
+              },
+            },
+          }),
+        )
+        res.write(
+          converseFrame('contentBlockDelta', {
+            contentBlockIndex: 0,
+            delta: { toolUse: { input: '{}' } },
+          }),
+        )
+        res.write(converseFrame('contentBlockStop', { contentBlockIndex: 0 }))
+        res.write(
+          converseFrame('messageStop', {
+            stopReason: 'model_context_window_exceeded',
+          }),
+        )
+        res.write(
+          converseFrame('metadata', {
+            usage: { inputTokens: 1000, outputTokens: 50, totalTokens: 1050 },
+          }),
+        )
+        res.end()
+        return true
+      }
+      return false
+    },
+  }
+}
+
+/**
  * Answers `POST /model/{modelId}/converse-stream` with a fixed Converse event
  * stream. The text block carries a JSON report of where the request placed
- * `cachePoint` blocks (tools, system, last message), and the trailing
- * `metadata` event carries cache read/write counters as Bedrock returns them
- * on a cache hit.
+ * `cachePoint` blocks (tools, system, last message) and of every message text
+ * block, and the trailing `metadata` event carries cache read/write counters as
+ * Bedrock returns them on a cache hit.
  */
 function bedrockConverseCacheMount(): Mountable {
   const endsWithCachePoint = (blocks: unknown): boolean => {
@@ -3375,6 +3667,11 @@ function bedrockConverseCacheMount(): Mountable {
         system: endsWithCachePoint(body.system),
         lastMessage: endsWithCachePoint(
           messages?.[messages.length - 1]?.content,
+        ),
+        texts: messages?.flatMap(({ content }) =>
+          Array.isArray(content)
+            ? content.flatMap((block) => asRecord(block)?.text ?? [])
+            : [],
         ),
       }
 

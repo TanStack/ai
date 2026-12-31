@@ -57,6 +57,19 @@ test.describe('portable skills — withSkills wire format', () => {
     expect(toolNames).toContain('load_skill')
   })
 
+  test('skillDirectory: a description on two lines reaches the model', async ({
+    request,
+  }) => {
+    const { ok, error, capturedRequest } = await post(
+      request,
+      '?provider=anthropic&mode=directory',
+    )
+    if (!ok) throw new Error(`Route failed: ${error}`)
+    expect(JSON.stringify(capturedRequest?.body?.system)).toContain(
+      'Write the weekly report and its summary',
+    )
+  })
+
   test('refuses to combine portable withSkills with hosted native skills', async ({
     request,
   }) => {

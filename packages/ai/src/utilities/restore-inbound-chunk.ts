@@ -3,6 +3,10 @@ import type { StreamChunk } from '../types'
 import type { AdapterYieldChunk } from './adapter-yield-chunk'
 import { isTanstackUsage, rebuildTokenUsage } from './ag-ui-usage'
 import { tanstackMetadata } from './merge-metadata'
+import {
+  getCachedToolEndInput,
+  hasCachedToolEndInput,
+} from './normalize-stream-chunk'
 import { parseToolArguments } from './tool-call-arguments'
 
 /**
@@ -28,11 +32,12 @@ export function restorePublicUsage(chunk: StreamChunk): StreamChunk {
 
   if (chunk.type === EventType.TOOL_CALL_END && chunk.input === undefined) {
     const tanstack = tanstackMetadata(chunk)
-    const input =
-      tanstack?.input ??
-      (typeof tanstack?.args === 'string'
-        ? parseToolArguments(tanstack.args)
-        : undefined)
+    const input = hasCachedToolEndInput(chunk)
+      ? getCachedToolEndInput(chunk)
+      : (tanstack?.input ??
+        (typeof tanstack?.args === 'string'
+          ? parseToolArguments(tanstack.args)
+          : undefined))
     if (input !== undefined) {
       chunk.input = input
     }
@@ -41,17 +46,23 @@ export function restorePublicUsage(chunk: StreamChunk): StreamChunk {
   return chunk
 }
 
+const restoredInboundChunks = new WeakSet<object>()
+
 /**
  * Rebuild the pre-wire chunk shape after SSE/HTTP/WS ingest.
  * Copies `metadata.tanstack` extras back to top-level fields and rebuilds
  * TanStack `TokenUsage` from spec `usage[]` when present.
  */
 export function restoreInboundChunk(chunk: StreamChunk): AdapterYieldChunk {
+  if (restoredInboundChunks.has(chunk)) {
+    return chunk as AdapterYieldChunk
+  }
   restorePublicUsage(chunk)
   const tanstack = tanstackMetadata(chunk)
   const next = chunk as AdapterYieldChunk & Record<string, unknown>
 
   if (tanstack == null) {
+    restoredInboundChunks.add(next)
     return next
   }
 
@@ -66,5 +77,6 @@ export function restoreInboundChunk(chunk: StreamChunk): AdapterYieldChunk {
     next['tanstack:interruptErrors'] = tanstack.interruptErrors
   }
 
+  restoredInboundChunks.add(next)
   return next
 }

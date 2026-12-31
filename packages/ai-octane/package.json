@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-octane",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Octane bindings for TanStack AI streaming chat, structured outputs, and media generation.",
   "author": "Dominic Gannaway",
   "license": "MIT",
@@ -63,15 +63,16 @@
     "octane": ">=0.12.0"
   },
   "devDependencies": {
-    "@octanejs/testing-library": "0.1.62",
+    "@octanejs/testing-library": "0.1.97",
     "@standard-schema/spec": "^1.1.0",
     "@tanstack/ai": "workspace:*",
-    "@tsrx/oxc": "0.20.0",
-    "@types/node": "^24.10.1",
-    "@vitest/coverage-v8": "4.1.12",
+    "@tsrx/oxc": "0.26.0",
+    "@types/node": "^24.19.5",
+    "@vitest/coverage-v8": "5.1.2",
     "happy-dom": "^20.14.6",
-    "octane": "0.12.1",
-    "vite": "^8.4.0",
-    "zod": "^4.2.0"
+    "jsdom": "^27.4.0",
+    "octane": "0.45.0",
+    "vite": "^8.4.6",
+    "zod": "^4.6.7"
   }
 }
