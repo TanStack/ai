@@ -155,8 +155,12 @@ describe('fal adapters abort the provider request', () => {
     vi.stubGlobal('fetch', vi.fn())
     const adapter = falSpeech('fal-ai/index-tts-2/text-to-speech', {
       apiKey: 'test-key',
-      fetch: (input, init) =>
-        input === audioUrl ? hang(download, init) : queue.fetch(input, init),
+      fetch: (input, init) => {
+        const url = input instanceof Request ? input.url : String(input)
+        return url === audioUrl
+          ? hang(download, init)
+          : queue.fetch(input, init)
+      },
     })
     const controller = new AbortController()
     const run = adapter.generateSpeech({

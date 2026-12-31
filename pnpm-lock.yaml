@@ -4964,6 +4964,9 @@ importers:
       '@tanstack/ai-harness':
         specifier: workspace:*
         version: link:../../packages/ai-harness
+      '@tanstack/ai-isolate-daytona':
+        specifier: workspace:*
+        version: link:../../packages/ai-isolate-daytona
       '@tanstack/ai-isolate-psychoscript':
         specifier: workspace:*
         version: link:../../packages/ai-isolate-psychoscript

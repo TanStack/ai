@@ -1,10 +1,8 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { createContext, runInContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
-import {
-  DAYTONA_RESULT_MARKER,
-  generateToolWrappers,
-  wrapCode,
-} from '../src/wrap-code'
+import { DAYTONA_RESULT_MARKER, wrapCode } from '../src/wrap-code'
 import type {
   DaytonaExecutionEnvelope,
   ToolResultPayload,
@@ -51,59 +49,6 @@ async function runWrappedCode(
     markedOutput.slice(DAYTONA_RESULT_MARKER.length),
   ) as DaytonaExecutionEnvelope
 }
-
-describe('generateToolWrappers', () => {
-  const tools: Array<ToolSchema> = [
-    { name: 'add', description: 'Add numbers', inputSchema: {} },
-    { name: 'fetchData', description: 'Fetch data', inputSchema: {} },
-  ]
-
-  it('generates first-pass wrappers that collect missing tool calls', () => {
-    const code = generateToolWrappers(tools)
-    expect(code).toContain('async function add(input)')
-    expect(code).toContain("__pendingToolCalls.push({ id: callId, name: 'add'")
-    expect(code).toContain('__ToolCallNeeded')
-    expect(code).toContain('async function fetchData(input)')
-  })
-
-  it('generates wrappers that return cached results when present', () => {
-    const code = generateToolWrappers(tools)
-    expect(code).toContain('const result = __toolResults[callId]')
-    expect(code).toContain('result.success')
-    expect(code).toContain('return result.value')
-  })
-
-  it('rejects unsafe tool names', () => {
-    const invalid = [
-      'has space',
-      'with`backtick',
-      "with'quote",
-      'with"quote',
-      'with;semi',
-      'with\nnewline',
-      '123tool',
-      'return',
-      'class',
-      'await',
-    ]
-
-    for (const name of invalid) {
-      expect(() =>
-        generateToolWrappers([{ name, description: '', inputSchema: {} }]),
-      ).toThrow(/Invalid tool name/)
-    }
-  })
-
-  it('accepts conventional JavaScript identifiers', () => {
-    const valid = ['camelCase', 'snake_case', '_leading', '$dollar']
-
-    for (const name of valid) {
-      expect(() =>
-        generateToolWrappers([{ name, description: '', inputSchema: {} }]),
-      ).not.toThrow()
-    }
-  })
-})
 
 describe('wrapCode', () => {
   it('prints a marked JSON envelope instead of relying on codeRun return value', () => {
@@ -254,6 +199,55 @@ describe('wrapCode', () => {
     }
   })
 
+  it('ends the process after a round, also when a timer is still active', async () => {
+    const wrapped = wrapCode(
+      `const timer = setInterval(() => {}, 1000)
+      try {
+        return await echo({ text: 'x'.repeat(200_000) })
+      } finally {
+        clearInterval(timer)
+      }`,
+      [{ name: 'echo', description: 'echo', inputSchema: {} }],
+    )
+
+    // Rejects when the process is still alive after the timeout.
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      ['-e', wrapped],
+      { timeout: 4000 },
+    )
+
+    expect(
+      JSON.parse(stdout.slice(DAYTONA_RESULT_MARKER.length)),
+    ).toMatchObject({
+      status: 'need_tools',
+      toolCalls: [{ name: 'echo', args: { text: 'x'.repeat(200_000) } }],
+    })
+  })
+
+  it('ends the process when the arguments of a call cannot be serialized', async () => {
+    const wrapped = wrapCode(
+      `const timer = setInterval(() => {}, 1000)
+      try {
+        return await echo({ size: 1n })
+      } finally {
+        clearInterval(timer)
+      }`,
+      [{ name: 'echo', description: 'echo', inputSchema: {} }],
+    )
+
+    // Rejects when the process is still alive after the timeout.
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      ['-e', wrapped],
+      { timeout: 4000 },
+    )
+
+    expect(
+      JSON.parse(stdout.slice(DAYTONA_RESULT_MARKER.length)),
+    ).toMatchObject({ status: 'error', error: { name: 'TypeError' } })
+  })
+
   it('emits an outer error envelope when the result marker cannot serialize', async () => {
     const envelope = await runWrappedCode(`
       const value = {};
@@ -265,6 +259,16 @@ describe('wrapCode', () => {
     if (envelope.status === 'error') {
       expect(envelope.error.message).toContain('circular')
     }
+  })
+
+  it('reports a serialization error even when its properties throw', async () => {
+    const envelope = await runWrappedCode(`
+      return { toJSON() { throw { get name() { throw 1 }, message: 'bad JSON' } } };
+    `)
+    expect(envelope).toEqual({
+      status: 'error',
+      error: { name: 'Error', message: 'bad JSON' },
+    })
   })
 
   it('normalizes non-Error outer serialization failures', async () => {
