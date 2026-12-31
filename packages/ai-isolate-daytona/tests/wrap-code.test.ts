@@ -352,6 +352,29 @@ describe('wrapCode', () => {
     })
   })
 
+  it('ends the process when the arguments of a call cannot be serialized', async () => {
+    const wrapped = wrapCode(
+      `const timer = setInterval(() => {}, 1000)
+      try {
+        return await echo({ size: 1n })
+      } finally {
+        clearInterval(timer)
+      }`,
+      [{ name: 'echo', description: 'echo', inputSchema: {} }],
+    )
+
+    // Rejects when the process is still alive after the timeout.
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      ['-e', wrapped],
+      { timeout: 4000 },
+    )
+
+    expect(
+      JSON.parse(stdout.slice(DAYTONA_RESULT_MARKER.length)),
+    ).toMatchObject({ status: 'error', error: { name: 'TypeError' } })
+  })
+
   it('emits an outer error envelope when the result marker cannot serialize', async () => {
     const envelope = await runWrappedCode(`
       const value = {};

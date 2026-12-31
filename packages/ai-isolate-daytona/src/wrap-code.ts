@@ -101,6 +101,7 @@ export function wrapCode(
   return `
     const __hostConsole = globalThis.console;
     const __hostProcess = globalThis.process;
+    let __waitsForTools = false;
 
     function __stringProperty(__value, __key) {
       try {
@@ -220,19 +221,21 @@ export function wrapCode(
       }
     })()
       .then((__envelope) => {
+        __waitsForTools = __envelope.status === 'need_tools';
         __hostConsole.log(${JSON.stringify(resultMarker)} + JSON.stringify(__envelope));
-
-        // The code still waits for its tools, so a \`finally\` that clears a timer
-        // does not run. End the process when the output is written.
-        if (__envelope.status === 'need_tools') {
-          __hostProcess?.stdout.write('', () => __hostProcess.exit());
-        }
       })
       .catch((__error) => {
         __hostConsole.log(${JSON.stringify(resultMarker)} + JSON.stringify({
           status: 'error',
           error: __normalizeError(__error),
         }));
+      })
+      .then(() => {
+        // The code still waits for its tools, so a \`finally\` that clears a timer
+        // does not run. End the process when the output is written.
+        if (__waitsForTools) {
+          __hostProcess?.stdout.write('', () => __hostProcess.exit());
+        }
       });
   `
 }
