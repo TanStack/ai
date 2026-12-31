@@ -457,8 +457,12 @@ It covers:
 Some output arrives as `CUSTOM` stream events, because the AG-UI chat events have no event for non-text assistant output:
 
 - `<name>.session-id`: the session id of the agent, for [resume](#session-resume).
-- `<name>.message-content`: non-text agent content (`image`, `audio`, `resource`, or `resource_link` blocks). Its `value` is `{ content: <ACP content block> }`. Non-text tool content (diffs, terminal output, images) stays inside the `TOOL_CALL_RESULT` payload.
+- `<name>.message-content`: non-text agent content (`image`, `audio`, `resource`, or `resource_link` blocks). Its `value` is `{ content: <ACP content block> }`.
 - The plan event, when you set `planEventName`.
+
+For each tool call, the adapter keeps the latest `content` and `rawOutput` separately. If an update omits either field or sends `null`, the adapter keeps its previous value. An empty `content` array clears the earlier blocks.
+
+`TOOL_CALL_RESULT` uses `rawOutput` first. Otherwise, the result uses `content`, including non-text blocks such as file diffs. A final update with only a status preserves the output.
 
 It does not implement:
 

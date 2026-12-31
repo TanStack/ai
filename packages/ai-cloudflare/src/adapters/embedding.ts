@@ -69,7 +69,7 @@ export class CloudflareEmbeddingAdapter<
         start < texts.length;
         start += CLOUDFLARE_MAX_BATCH_SIZE
       ) {
-        // The binding path ignores the signal, so check it between batches.
+        // An older runtime ignores the signal of a binding run, so check it here.
         options.abortSignal?.throwIfAborted()
         const batch = texts.slice(start, start + CLOUDFLARE_MAX_BATCH_SIZE)
         const output = (await runModel(

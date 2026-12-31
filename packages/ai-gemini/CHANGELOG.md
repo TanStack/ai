@@ -1,5 +1,65 @@
 # @tanstack/ai-gemini
 
+## 1.9.0
+
+### Minor Changes
+
+- [#2637](https://github.com/TanStack/ai/pull/2637) [`e4085ab`](https://github.com/TanStack/ai/commit/e4085ab5db85e55ba8397d9000ef2cc480e07e23) - Use `geminiText` with `createComputerUse` to control a browser or desktop. Register the same tools, middleware and interrupt in `chat()`. Gemini can request approval before an action and receives a screenshot after it runs.
+
+  The `actionResolver` option on `createComputerUse` now supports Gemini alongside OpenAI and Anthropic.
+
+- [#1964](https://github.com/TanStack/ai/pull/1964) [`da2b8cd`](https://github.com/TanStack/ai/commit/da2b8cd3c1a3b88dd7fc8ab7cf69f03a44c64130) - Add live transcription adapters for `transcriptionSession()`:
+
+  - `deepgramLiveTranscription()` in the new `@tanstack/ai-deepgram` package (Nova-3 and Flux).
+  - `elevenlabsLiveTranscription()` for Scribe realtime.
+  - `openaiLiveTranscription()` for OpenAI realtime transcription sessions.
+  - `grokLiveTranscription()` for xAI streaming speech-to-text.
+  - `geminiLiveTranscription()` for Gemini Live transcription.
+  - `mistralLiveTranscription()` for Mistral Voxtral realtime.
+  - `cloudflareLiveTranscription()` for Deepgram Nova-3 and Flux through the Workers AI binding.
+
+### Patch Changes
+
+- [#2742](https://github.com/TanStack/ai/pull/2742) [`acc2a0b`](https://github.com/TanStack/ai/commit/acc2a0b441b7361e1f386d0d918a769d0fb8ddfa) - Fix `extendAdapter` dropping the reasoning levels you declare with `createModel`. Gemini and OpenAI now send the mapped level for `chat({ reasoning })`. TypeScript checks the levels and token budget for each custom model.
+
+- [#2631](https://github.com/TanStack/ai/pull/2631) [`7c2252d`](https://github.com/TanStack/ai/commit/7c2252d14eae75985d6eb893373fb99c6df0dad4) - `geminiText` now closes the HTTP request when the consumer stops reading a stream early, also without an `abortController`. Before, the request stayed open and Gemini kept generating, and billing, the rest of the reply.
+
+- [#2560](https://github.com/TanStack/ai/pull/2560) [`d54effc`](https://github.com/TanStack/ai/commit/d54effcf7b8f48a972421efccee1d2b3379478d0) - When a Gemini request fails and the client error carries a status, the `RUN_ERROR` now carries it as `status`, like the other adapters. This covers chat, structured output, agentic video and the experimental Interactions adapter. Before, the status survived only inside the error message.
+
+- [#2699](https://github.com/TanStack/ai/pull/2699) [`f9bbf44`](https://github.com/TanStack/ai/commit/f9bbf4437ad5d85777925fc326a1c946f3ccf4ba) - If `chat()` starts from `modelOptions.previous_interaction_id`, `geminiTextInteractions` now sends a tool result to the interaction that made the call. Before, it sent the result to the interaction that you passed in.
+
+- [#2714](https://github.com/TanStack/ai/pull/2714) [`94fa230`](https://github.com/TanStack/ai/commit/94fa2305c8d1d58b8a2db1444189d865f853d840) - Keep whitespace-only text chunks (`" "`, `"\n"`, `"\n\n"`, `"\t"`) after text starts in `GeminiTextAdapter` streaming. Leading whitespace-only chunks before text starts stay skipped.
+
+- [#2743](https://github.com/TanStack/ai/pull/2743) [`75c0a2f`](https://github.com/TanStack/ai/commit/75c0a2f7de90b696d12151539b7f4f590f56d337) - Fix `geminiTextInteractions` so it replays conversation history without a previous interaction id. With `store: false`, tool calls now keep their thought signatures and send the full history with each result.
+
+- [#2716](https://github.com/TanStack/ai/pull/2716) [`6e12067`](https://github.com/TanStack/ai/commit/6e12067a6cdc8339923b61a55ff9ef224ea60712) - `geminiText` now ends a text message that is followed by a tool call. Before, `TEXT_MESSAGE_END` was missing, so strict AG-UI clients rejected the run and AI SDK clients kept the text part in the `streaming` state.
+
+- [#2554](https://github.com/TanStack/ai/pull/2554) [`3b754b6`](https://github.com/TanStack/ai/commit/3b754b6096dbc08c77e4c38a3a3f9d0601dae9e9) - Fix Gemini `generateContent` usage so `promptTokens` includes `toolUsePromptTokenCount`. With built-in tools such as URL context or Google Search, the tool results are billed as input and counted in `totalTokenCount`, but `promptTokens` left them out, so it no longer added up with `completionTokens` to `totalTokens`. The same applies to the Gemini Live (realtime) usage. Usage from the Interactions API is not changed.
+
+- [#2575](https://github.com/TanStack/ai/pull/2575) [`267c1ed`](https://github.com/TanStack/ai/commit/267c1eda1c68fdc53fe7584478540d2f710b692a) - Fix Vertex AI request formatting when a user message directly follows a tool result. On Vertex AI, `GeminiTextAdapter` now keeps `functionResponse` turns separate from adjacent plain user turns while preserving parallel `functionResponse` grouping, multimodal tool result parts, and existing Gemini Developer API merging.
+
+- [#2105](https://github.com/TanStack/ai/pull/2105) [`58a8848`](https://github.com/TanStack/ai/commit/58a8848d61b92dd5bf09f77b6d40435a825837ad) - The provider clients now build their requests with a client that Kubb generates from the modelschemas OpenAPI document of each provider. Adapter options, results, errors, retries, and headers do not change. Calls that the documents do not describe (file uploads, job status, model lists) still use the hand-written code. `@tanstack/ai-utils` has a new `@tanstack/ai-utils/kubb` entry point with the shared runtime of the generated clients and `sendWith()`, which sends a generated request through a provider's own fetch code.
+
+  `createElevenLabsClient()` takes an optional `fetch`, like the ElevenLabs SDK option of the same name.
+
+  Each request body is now type-checked against the generated OpenAPI types. Groq, Lovable, Neon, and the Vercel AI Gateway type-check those bodies the same way.
+
+  Breaking for `@tanstack/openai-base`: `OpenAIClientLike` takes the generated request body types, so an `OpenAI` or `AzureOpenAI` SDK instance type-checks as the adapter client only while the installed `openai` types agree with the generated ones. Build the client with `createOpenAIClient({ apiKey, baseURL })` instead. `@tanstack/openai-base` also exports the generated body types for speech, transcription, embeddings, image generation, image edit and video.
+
+  `@tanstack/ai-mistral` sends a `json_schema` response format in snake_case on the streaming path, as the API expects. `@tanstack/ai-elevenlabs` sends a string `entityDetection` or `entityRedaction` value in transcription requests, where before it dropped it.
+
+  Cohere (embed), Ollama (chat and embed), World Labs, Ollaya, TypeSafe and Reactor (session token) now send through generated clients too. World Labs no longer carries its own copy of the OpenAPI spec. Bedrock checks its Converse request bodies against the generated types and still sends through the AWS SDK. Muse checks its Chat Completions request against Meta's own generated types. Ollama requests built from adapter config no longer send the `ollama-js` `User-Agent`, and in Node an image string that is a local file path is sent as is, not read from disk.
+
+  Breaking for `@tanstack/ai-fal`: the per-model types (`FalModelInput`, `FalModelOutput`, image sizes and video durations) come from the fal schemas on modelschemas instead of `@fal-ai/client`. Field types follow the live schemas, so some fields change (for example a duration that the API takes as a number). `*_url` and `*_urls` fields still accept a `Blob` for the client to upload.
+
+  The Sora and Grok Imagine video duration tables are generated from the modelschemas video documents, as fal's are. The values do not change. `GROK_VIDEO_DURATIONS` now also lists `grok-imagine-video-1.5-lite` and leaves out `step`, which defaults to 1.
+
+  The media-generation skill tells you to regenerate fal image fields with `pnpm generate:provider-clients`. It says fal video `duration` comes from the activity schemas.
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`0bddbb3`](https://github.com/TanStack/ai/commit/0bddbb3747e24731812c0c0e006d1592abdff65a), [`c3ae9e5`](https://github.com/TanStack/ai/commit/c3ae9e5d4eee76212fbb3ca1f55eb8914a6e9478), [`93dab2d`](https://github.com/TanStack/ai/commit/93dab2d8df36b4f544208c27ef54898d357f784d), [`f8160b5`](https://github.com/TanStack/ai/commit/f8160b5b7c4dd448c6298bdc193fa2df5b3a5563), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`6a18e9e`](https://github.com/TanStack/ai/commit/6a18e9e32c46b7be43b7fe92e2f56a5378990930), [`acc2a0b`](https://github.com/TanStack/ai/commit/acc2a0b441b7361e1f386d0d918a769d0fb8ddfa), [`97800bb`](https://github.com/TanStack/ai/commit/97800bb0cb951b8674f4d40279ac68d200be7211), [`58a8848`](https://github.com/TanStack/ai/commit/58a8848d61b92dd5bf09f77b6d40435a825837ad), [`b9302a1`](https://github.com/TanStack/ai/commit/b9302a1c2f8b3c06304e5def1a5e87b3964b5d3e), [`da2b8cd`](https://github.com/TanStack/ai/commit/da2b8cd3c1a3b88dd7fc8ab7cf69f03a44c64130), [`da2b8cd`](https://github.com/TanStack/ai/commit/da2b8cd3c1a3b88dd7fc8ab7cf69f03a44c64130), [`46d0819`](https://github.com/TanStack/ai/commit/46d08190890b5193e7df4d4530552a8b87a57570), [`a109380`](https://github.com/TanStack/ai/commit/a109380f16ba62453112b683e9de39a043cdc198), [`56293f8`](https://github.com/TanStack/ai/commit/56293f8563ab8ef54eaaef30c9a196a1fb7b52d2), [`0f69074`](https://github.com/TanStack/ai/commit/0f69074a50275719745b8dd2b8f76ce167c13368), [`d1d6881`](https://github.com/TanStack/ai/commit/d1d6881b7be20f078aa7c0af4a68dfdb0095fa94), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c), [`c6f5cec`](https://github.com/TanStack/ai/commit/c6f5cecbc931e1c3e1a0ab49ae9dfcbc91596c4b), [`6d1d821`](https://github.com/TanStack/ai/commit/6d1d821701cd4aa0321490f0aae987c5f19661a4), [`28a5f1f`](https://github.com/TanStack/ai/commit/28a5f1ff95ed02f26f035b3ee843604f24574a4f), [`bbcfb12`](https://github.com/TanStack/ai/commit/bbcfb12f1ef3b3b1bf9cae2240c849106604dcf2)]:
+  - @tanstack/ai@1.17.0
+  - @tanstack/ai-utils@1.3.0
+
 ## 1.8.0
 
 ### Minor Changes

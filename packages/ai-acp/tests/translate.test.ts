@@ -4,6 +4,7 @@ import {
   translateAcpStream,
 } from '../src/stream/translate'
 import type { AcpStreamEvent, TranslateContext } from '../src/stream/translate'
+import type { AcpSessionUpdate } from '../src/types/acp-types'
 import type { AdapterYieldChunk } from '@tanstack/ai'
 
 const SESSION_ID_EVENT = 'test.session-id'
@@ -784,5 +785,106 @@ describe('matchBridgedToolName', () => {
     expect(matchBridgedToolName('Run shell command', names)).toBeUndefined()
     expect(matchBridgedToolName(undefined, names)).toBeUndefined()
     expect(matchBridgedToolName('lookup_user', undefined)).toBeUndefined()
+  })
+})
+
+describe('partial tool output', () => {
+  const diff = [{ type: 'diff', path: 'a.ts', oldText: 'a', newText: 'b' }]
+  const replacement = [
+    { type: 'diff', path: 'a.ts', oldText: 'a', newText: 'c' },
+  ]
+  const start = {
+    sessionUpdate: 'tool_call',
+    toolCallId: 'edit',
+    kind: 'edit',
+    content: diff,
+  } as const
+  const update = {
+    sessionUpdate: 'tool_call_update',
+    toolCallId: 'edit',
+  } as const
+  const complete = { ...update, status: 'completed' } as const
+
+  it.each<[string, Array<AcpSessionUpdate>, string]>([
+    ['keeps the initial diff', [start, complete], JSON.stringify(diff)],
+    [
+      'replaces content before completion',
+      [start, { ...update, content: replacement }, complete],
+      JSON.stringify(replacement),
+    ],
+    [
+      'keeps raw output across content updates',
+      [
+        start,
+        { ...update, rawOutput: { lines: 2 } },
+        { ...update, content: [] },
+        complete,
+      ],
+      '{"lines":2}',
+    ],
+    [
+      'ignores initial null raw output when completion supplies content',
+      [
+        { ...start, rawOutput: null },
+        { ...complete, content: replacement },
+      ],
+      JSON.stringify(replacement),
+    ],
+    [
+      'keeps the diff when completion sends null output fields',
+      [start, { ...complete, content: null, rawOutput: null }],
+      JSON.stringify(diff),
+    ],
+    [
+      'keeps false raw output when completion sends null',
+      [
+        { ...start, rawOutput: false },
+        { ...complete, rawOutput: null },
+      ],
+      'false',
+    ],
+    [
+      'clears content',
+      [start, { ...complete, content: [] }],
+      '{"status":"completed"}',
+    ],
+    [
+      'uses the final raw output',
+      [
+        { ...start, rawOutput: 'old' },
+        { ...complete, rawOutput: 'final' },
+      ],
+      'final',
+    ],
+  ])('%s', async (_, updates, expected) => {
+    const chunks = await collect([
+      session,
+      ...updates.map((update) => ({ kind: 'update' as const, update })),
+      done,
+    ])
+    expect(chunks.filter((c) => c.type === 'TOOL_CALL_RESULT')).toMatchObject([
+      { toolCallId: 'edit', content: expected },
+    ])
+  })
+
+  it('isolates overlapping calls', async () => {
+    const chunks = await collect([
+      session,
+      { kind: 'update', update: start },
+      {
+        kind: 'update',
+        update: { ...start, toolCallId: 'other', rawOutput: 'denied' },
+      },
+      {
+        kind: 'update',
+        update: { ...complete, toolCallId: 'other', status: 'failed' },
+      },
+      { kind: 'update', update: complete },
+      done,
+    ])
+    expect(chunks.filter((c) => c.type === 'TOOL_CALL_RESULT')).toMatchObject([
+      { toolCallId: 'other', content: 'denied', state: 'output-error' },
+      { toolCallId: 'edit', content: JSON.stringify(diff) },
+    ])
   })
 })

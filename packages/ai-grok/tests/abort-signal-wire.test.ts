@@ -67,8 +67,9 @@ describe('Grok adapters abort the provider request', () => {
 
   it('image edit', async () => {
     const wire = hangingFetch()
-    vi.stubGlobal('fetch', wire.fetch)
-    const adapter = createGrokImage('grok-imagine-image', 'test-key')
+    const adapter = createGrokImage('grok-imagine-image', 'test-key', {
+      fetch: wire.fetch,
+    })
     await expectAbortReachesFetch(wire, (abortSignal) =>
       adapter.generateImages({
         model: 'grok-imagine-image',

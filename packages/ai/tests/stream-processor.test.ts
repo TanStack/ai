@@ -26,7 +26,9 @@ import type {
 } from '../src/types'
 import type { Message as AGUIMessage } from '@ag-ui/core'
 import { aguiSnapshotMessageToUIMessage } from '../src/activities/chat/messages'
+import { tanstackMetadata } from '../src/utilities/merge-metadata'
 import { uiMessagesToWire } from '../src/utilities/ag-ui-wire'
+import { modelCallStepName } from '../src/utilities/model-call-step'
 
 // ============================================================================
 // Helpers
@@ -242,6 +244,16 @@ describe('StreamProcessor', () => {
       expect(processor.getMessages()[0]!.id).toBe('u1')
     })
 
+    it('keeps the sender name of a user message', () => {
+      const processor = new StreamProcessor()
+      const named = processor.addUserMessage('hi', 'u1', undefined, 'Dana')
+      const unnamed = processor.addUserMessage('hey', 'u2')
+
+      expect(named.name).toBe('Dana')
+      expect(processor.getMessages()[0]?.name).toBe('Dana')
+      expect(unnamed).not.toHaveProperty('name')
+    })
+
     it('should not mutate the initialMessages array', () => {
       const initial: Array<UIMessage> = [
         { id: 'u1', role: 'user', parts: [{ type: 'text', content: 'hi' }] },
@@ -251,6 +263,26 @@ describe('StreamProcessor', () => {
       // Original array should be unchanged
       expect(initial).toHaveLength(1)
       expect(processor.getMessages()).toHaveLength(2)
+    })
+
+    it('ends a run when an initial message has no parts', () => {
+      // Some callers pass ModelMessage-shaped history. A run end looks at
+      // every message for subagent card hosts, so it must not need parts.
+      const processor = new StreamProcessor({
+        initialMessages: [
+          { id: 'u1', role: 'user', content: 'hi' },
+        ] as unknown as Array<UIMessage>,
+      })
+      processor.processChunk(ev.runStarted())
+      processor.processChunk(ev.textStart())
+      processor.processChunk(ev.textContent('Hello'))
+      processor.processChunk(ev.textEnd())
+
+      expect(() => processor.processChunk(ev.runFinished())).not.toThrow()
+      expect(processor.getMessages().map((message) => message.id)).toEqual([
+        'u1',
+        'msg-1',
+      ])
     })
 
     it('should use custom chunkStrategy', () => {
@@ -506,23 +538,23 @@ describe('StreamProcessor', () => {
         author: { id: 'user-42', name: 'Dana' },
         tanstack: { model: 'gpt-5.5', createdAt: createdAtIso },
       })
-      expect(msg.createdAt).toBeInstanceOf(Date)
-      expect(msg.createdAt?.toISOString()).toBe(createdAtIso)
     })
 
-    it('ignores invalid tanstack.createdAt timestamps', () => {
-      const processor = new StreamProcessor()
+    it('keeps the time the message was created when an event names another time', () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2030, 0, 1) })
+      try {
+        const processor = new StreamProcessor()
+        processor.processChunk(ev.textStart('msg-1'))
+        processor.processChunk({
+          ...ev.textContent('Hello', 'msg-1'),
+          metadata: { tanstack: { createdAt: createdAtIso } },
+        })
 
-      processor.processChunk({
-        ...ev.textStart('msg-1'),
-        metadata: { tanstack: { createdAt: 'not-a-date' } },
-      })
-      processor.processChunk(ev.textContent('Hello', 'msg-1'))
-      processor.processChunk(ev.textEnd('msg-1'))
-
-      const msg = processor.getMessages()[0]!
-      expect(msg.createdAt).toBeInstanceOf(Date)
-      expect(Number.isNaN(msg.createdAt!.getTime())).toBe(false)
+        const msg = processor.getMessages()[0]!
+        expect(msg.createdAt).toEqual(new Date('2030-01-01T00:00:00.000Z'))
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('merges terminal metadata onto the current assistant message', () => {
@@ -2081,6 +2113,42 @@ describe('StreamProcessor', () => {
   // Tool results
   // ==========================================================================
   describe('tool results', () => {
+    it('keeps the approval answer on the result of an approved client tool', () => {
+      const processor = new StreamProcessor()
+      processor.setMessages([
+        {
+          id: 'a1',
+          role: 'assistant',
+          parts: [
+            {
+              type: 'tool-call',
+              id: 'gate',
+              name: 'pickFile',
+              arguments: '{}',
+              state: 'approval-responded',
+              approval: {
+                id: 'approval_gate',
+                needsApproval: true,
+                approved: true,
+              },
+            },
+          ],
+        },
+      ])
+
+      processor.addToolResult('gate', 'notes.txt')
+
+      const result = processor
+        .getMessages()[0]
+        ?.parts.find((part) => part.type === 'tool-result')
+      expect(result?.metadata).toEqual({
+        tanstack: {
+          toolResultKind: 'text',
+          approval: { id: 'approval_gate', approved: true },
+        },
+      })
+    })
+
     it('should update tool-call part output field when TOOL_CALL_RESULT arrives', () => {
       const processor = new StreamProcessor()
       processor.prepareAssistantMessage()
@@ -2219,6 +2287,21 @@ describe('StreamProcessor', () => {
         .parts.find((p) => p.type === 'tool-result') as ToolResultPart
       expect(toolResultPart.state).toBe('error')
       expect(toolResultPart.error).toBe('Network error')
+    })
+
+    it('keeps the error object as the result of a client tool that failed', () => {
+      const processor = new StreamProcessor()
+      processor.prepareAssistantMessage()
+      processor.processChunk(ev.toolStart('tc-1', 'getWeather'))
+      processor.processChunk(ev.toolEnd('tc-1', 'getWeather', { input: {} }))
+
+      processor.addToolResult('tc-1', undefined, 'Network error')
+
+      // As the row of a server tool that throws, so a reload matches.
+      const toolResultPart = processor
+        .getMessages()[0]!
+        .parts.find((p) => p.type === 'tool-result') as ToolResultPart
+      expect(toolResultPart.content).toBe('{"error":"Network error"}')
     })
 
     it('addToolResult with missing toolCallId should warn and no-op', () => {
@@ -2779,7 +2862,9 @@ describe('StreamProcessor', () => {
         toolName: 'showNotification',
         input: { message: 'done' },
       })
-      expect(order).toEqual(['tool-call'])
+      // The chat shows the assistant message, so the stream end reports it,
+      // after the client tool call.
+      expect(order).toEqual(['tool-call', 'stream-end'])
     })
 
     it('addToolApprovalResponse should approve a tool call', () => {
@@ -3574,6 +3659,372 @@ describe('StreamProcessor', () => {
   // ==========================================================================
   // finalizeStream and reset
   // ==========================================================================
+  describe('stream end contract', () => {
+    it('names a message that only reasoning opens after its reasoning message', () => {
+      const processor = new StreamProcessor()
+      processor.processChunk(ev.runStarted())
+      processor.processChunk(ev.reasoningContent('Hmm.', 'r-7'))
+      processor.processChunk(ev.runFinished('stop'))
+
+      expect(processor.getMessages().map((m) => m.id)).toEqual(['r-7'])
+    })
+
+    it('fires onStreamEnd with the earlier message when the last answer is blank', () => {
+      const ends: Array<string> = []
+      const processor = new StreamProcessor({
+        events: { onStreamEnd: (message) => ends.push(message.id) },
+      })
+      for (const event of [
+        ev.runStarted(),
+        ev.textStart('msg-1'),
+        ev.textContent('Hi', 'msg-1'),
+        ev.textEnd('msg-1'),
+        ev.textStart('msg-2'),
+        ev.textContent(' \n', 'msg-2'),
+        ev.textEnd('msg-2'),
+        ev.runFinished('stop'),
+      ])
+        processor.processChunk(event)
+
+      expect(ends).toEqual(['msg-1'])
+    })
+
+    it('does not report an earlier turn again when the next turn writes no answer', () => {
+      const ends: Array<string> = []
+      const processor = new StreamProcessor({
+        events: { onStreamEnd: (message) => ends.push(message.id) },
+      })
+      const turn = (runId: string, text: string) => {
+        processor.addUserMessage('again')
+        processor.prepareAssistantMessage()
+        for (const event of [
+          ev.runStarted(runId),
+          ev.textStart(`${runId}-msg`),
+          ev.textContent(text, `${runId}-msg`),
+          ev.textEnd(`${runId}-msg`),
+          ev.runFinished('stop', runId),
+        ])
+          processor.processChunk(event)
+        processor.finalizeStream()
+      }
+      turn('run-1', 'Hi')
+      turn('run-2', ' \n')
+
+      expect(ends).toEqual(['run-1-msg'])
+    })
+
+    it('does not report loaded history when a run writes no answer', () => {
+      const onStreamEnd = vi.fn()
+      const processor = new StreamProcessor({ events: { onStreamEnd } })
+      processor.setMessages([
+        {
+          id: 'old',
+          role: 'assistant',
+          parts: [{ type: 'text', content: 'Earlier' }],
+        },
+      ])
+      processor.processChunk(ev.runStarted())
+      processor.processChunk(ev.runFinished('stop'))
+
+      expect(onStreamEnd).not.toHaveBeenCalled()
+    })
+
+    it('fires onMessagesChange only when the messages change', () => {
+      const shown: Array<string> = []
+      const processor = new StreamProcessor({
+        events: {
+          onMessagesChange: (messages) => shown.push(JSON.stringify(messages)),
+        },
+      })
+      // chat() puts the call's metadata on every chunk: merging it again is
+      // no change.
+      const metadata = { tanstack: { model: 'fake-model' } }
+      for (const event of [
+        ev.runStarted(),
+        chunk(EventType.TEXT_MESSAGE_START, {
+          messageId: 'msg-1',
+          role: 'assistant',
+          metadata,
+        }),
+        chunk(EventType.TEXT_MESSAGE_CONTENT, {
+          messageId: 'msg-1',
+          delta: 'Hi',
+          metadata,
+        }),
+        chunk(EventType.TEXT_MESSAGE_END, { messageId: 'msg-1', metadata }),
+        ev.runFinished('stop'),
+      ])
+        processor.processChunk(event)
+
+      const repeats = shown.filter((text, i) => i > 0 && text === shown[i - 1])
+      expect(repeats).toEqual([])
+    })
+
+    it('fires no onMessagesChange for a tool result the chat already shows', () => {
+      const shown: Array<string> = []
+      const processor = new StreamProcessor({
+        events: {
+          onMessagesChange: (messages) => shown.push(JSON.stringify(messages)),
+        },
+      })
+      for (const event of [
+        ev.runStarted(),
+        ev.toolStart('call-1', 'ask'),
+        ev.toolArgs('call-1', '{}'),
+        ev.toolEnd('call-1'),
+        ev.runFinished('tool_calls'),
+      ])
+        processor.processChunk(event)
+      processor.addToolResult('call-1', 'answer')
+      const answered = shown.length
+
+      // A server that keeps the thread sends the client's own answer back
+      // when it resumes the run.
+      processor.processChunk(
+        chunk(EventType.TOOL_CALL_RESULT, {
+          messageId: 'msg-1',
+          toolCallId: 'call-1',
+          content: 'answer',
+          role: 'tool',
+          metadata: { tanstack: { toolResultKind: 'text' } },
+        }),
+      )
+
+      expect(shown).toHaveLength(answered)
+    })
+  })
+
+  describe('STEP_FINISHED ends a model call', () => {
+    /** Two model calls in one run: a tool turn, then thinking and text. */
+    function twoCalls() {
+      const processor = new StreamProcessor()
+      const stepFinished = (finishReason: string) =>
+        chunk(EventType.STEP_FINISHED, {
+          stepName: modelCallStepName(1),
+          metadata: { tanstack: { finishReason } },
+        })
+      for (const event of [
+        ev.runStarted(),
+        ev.textStart('msg-1'),
+        ev.textContent('Checking.', 'msg-1'),
+        ev.textEnd('msg-1'),
+        chunk(EventType.TOOL_CALL_START, {
+          toolCallId: 'tc-1',
+          toolCallName: 'lookup',
+          parentMessageId: 'msg-1',
+        }),
+        ev.toolEnd('tc-1'),
+        stepFinished('tool_calls'),
+        ev.reasoningContent('Hmm.', 'r-2'),
+        ev.textStart('msg-2'),
+        ev.textContent('Done.', 'msg-2'),
+        ev.textEnd('msg-2'),
+        stepFinished('stop'),
+        ev.runFinished('stop'),
+      ])
+        processor.processChunk(event)
+      return processor.getMessages()
+    }
+
+    it('ends no message at a step that chat() did not make', () => {
+      // An AG-UI server that sends a step per graph node, inside one answer.
+      const processor = new StreamProcessor()
+      for (const event of [
+        ev.runStarted(),
+        ev.textStart('msg-1'),
+        ev.textContent('Hel', 'msg-1'),
+        chunk(EventType.STEP_STARTED, { stepName: 'node' }),
+        chunk(EventType.STEP_FINISHED, { stepName: 'node' }),
+        ev.textContent('lo', 'msg-1'),
+        ev.textEnd('msg-1'),
+        ev.runFinished('stop'),
+      ])
+        processor.processChunk(event)
+
+      expect(
+        processor
+          .getMessages()
+          .map((m) => [
+            m.id,
+            m.parts.map((p) => (p.type === 'text' ? p.content : p.type)),
+            tanstackMetadata(m)?.finishReason,
+          ]),
+      ).toEqual([['msg-1', ['Hello'], 'stop']])
+    })
+
+    it('gives the thinking of the next call its own message', () => {
+      expect(twoCalls().map((m) => [m.id, m.parts.map((p) => p.type)])).toEqual(
+        [
+          ['msg-1', ['text', 'tool-call']],
+          ['msg-2', ['thinking', 'text']],
+        ],
+      )
+    })
+
+    /** One tool turn, then the RUN_FINISHED events chat() sends after it. */
+    function toolTurnThen(
+      step: Record<string, unknown>,
+      finishes: Array<Record<string, unknown>>,
+    ) {
+      const processor = new StreamProcessor()
+      for (const event of [
+        ev.runStarted(),
+        ev.textStart('msg-1'),
+        ev.textContent('Checking.', 'msg-1'),
+        ev.textEnd('msg-1'),
+        chunk(EventType.TOOL_CALL_START, {
+          toolCallId: 'tc-1',
+          toolCallName: 'lookup',
+          parentMessageId: 'msg-1',
+        }),
+        ev.toolEnd('tc-1'),
+        chunk(EventType.STEP_FINISHED, {
+          stepName: modelCallStepName(1),
+          metadata: { tanstack: step },
+        }),
+        ...finishes.map((tanstack) =>
+          chunk(EventType.RUN_FINISHED, {
+            runId: 'run-1',
+            threadId: 'thread-1',
+            metadata: { tanstack },
+          }),
+        ),
+      ])
+        processor.processChunk(event)
+      return tanstackMetadata(processor.getMessages()[0])
+    }
+
+    it('keeps reasoning that no message named open for the next call', () => {
+      // Thinking with no text, then a structured call that thinks first:
+      // one message, as the transcript stores it.
+      const processor = new StreamProcessor()
+      for (const event of [
+        ev.runStarted(),
+        ev.reasoningStart('r-1'),
+        ev.reasoningContent('Hmm.', 'r-1'),
+        chunk(EventType.STEP_FINISHED, { stepName: modelCallStepName(1) }),
+        ev.reasoningStart('r-2'),
+        ev.reasoningContent('Why.', 'r-2'),
+        ev.textStart('msg-2'),
+        ev.textContent('Done.', 'msg-2'),
+        ev.textEnd('msg-2'),
+        chunk(EventType.STEP_FINISHED, { stepName: modelCallStepName(2) }),
+        ev.runFinished('stop'),
+      ])
+        processor.processChunk(event)
+
+      expect(
+        processor.getMessages().map((m) => [m.id, m.parts.map((p) => p.type)]),
+      ).toEqual([['msg-2', ['thinking', 'thinking', 'text']]])
+    })
+
+    it("keeps the tool turn's response id when a later empty call finishes", () => {
+      const tanstack = toolTurnThen(
+        { finishReason: 'tool_calls', responseId: 'resp-1' },
+        [
+          { finishReason: 'tool_calls' },
+          { finishReason: 'stop', responseId: 'resp-2' },
+        ],
+      )
+      expect(tanstack?.responseId).toBe('resp-1')
+    })
+
+    it("names the next call's thinking after a reused reasoning id, not the sealed message", () => {
+      // An adapter that names no tool-call parent and reuses its reasoning id.
+      const processor = new StreamProcessor()
+      for (const event of [
+        ev.runStarted(),
+        ev.reasoningStart('r'),
+        ev.reasoningContent('A.', 'r'),
+        chunk(EventType.TOOL_CALL_START, {
+          toolCallId: 'tc-1',
+          toolCallName: 'lookup',
+        }),
+        ev.toolEnd('tc-1'),
+        chunk(EventType.STEP_FINISHED, { stepName: modelCallStepName(1) }),
+        ev.runFinished('tool_calls'),
+        ev.reasoningStart('r'),
+        ev.reasoningContent('B.', 'r'),
+        chunk(EventType.STEP_FINISHED, { stepName: modelCallStepName(2) }),
+        ev.runFinished('stop'),
+      ])
+        processor.processChunk(event)
+
+      expect(
+        processor
+          .getMessages()
+          .map((m) => [
+            m.id,
+            m.parts.map((p) => (p.type === 'thinking' ? p.content : p.type)),
+          ]),
+      ).toEqual([
+        ['r', ['A.', 'tool-call']],
+        ['r-2', ['B.']],
+      ])
+    })
+
+    it('marks the last assistant message when a loop stop ends a request with no model call', () => {
+      const processor = new StreamProcessor()
+      processor.processChunk(ev.runStarted('run-1'))
+      processor.processChunk({
+        type: EventType.TOOL_CALL_START,
+        toolCallId: 'gate',
+        toolCallName: 'guarded',
+        parentMessageId: 'a1',
+        timestamp: Date.now(),
+      })
+      processor.processChunk(ev.toolEnd('gate', 'guarded'))
+      processor.processChunk(ev.runFinished('tool_calls', 'run-1'))
+      processor.finalizeStream()
+      // The next request runs the gate, then middleware stops the loop.
+      processor.prepareAssistantMessage()
+      processor.processChunk(ev.runStarted('run-2'))
+      processor.processChunk({
+        type: EventType.TOOL_CALL_RESULT,
+        toolCallId: 'gate',
+        messageId: 'a1',
+        content: '"ran"',
+        role: 'tool',
+        timestamp: Date.now(),
+      })
+      processor.processChunk({
+        ...ev.runFinished('stop', 'run-2'),
+        metadata: { tanstack: { loopStopped: true } },
+      })
+      processor.finalizeStream()
+
+      // chat() marks the same message in the transcript it stores.
+      const last = processor
+        .getMessages()
+        .findLast((m) => m.role === 'assistant')
+      expect(last?.metadata?.tanstack?.loopStopped).toBe(true)
+    })
+
+    it('marks the tool turn that a loop stop ends', () => {
+      const tanstack = toolTurnThen({ finishReason: 'tool_calls' }, [
+        { finishReason: 'tool_calls' },
+        { finishReason: 'tool_calls', loopStopped: true },
+      ])
+      expect(tanstack?.loopStopped).toBe(true)
+    })
+
+    it("keeps the step's finish reason when the turn's RUN_FINISHED says tool_calls", () => {
+      const tanstack = toolTurnThen({ finishReason: 'length' }, [
+        { finishReason: 'tool_calls' },
+      ])
+      expect(tanstack?.finishReason).toBe('length')
+    })
+
+    it("puts each call's finish reason on that call's message", () => {
+      expect(
+        twoCalls().map((m) => [m.id, tanstackMetadata(m)?.finishReason]),
+      ).toEqual([
+        ['msg-1', 'tool_calls'],
+        ['msg-2', 'stop'],
+      ])
+    })
+  })
+
   describe('finalizeStream and reset', () => {
     it('finalizeStream should flush pending text not yet emitted', () => {
       // Use a strategy that buffers (never emits during streaming)
@@ -3594,6 +4045,27 @@ describe('StreamProcessor', () => {
       const msgAfter = processor.getMessages()[0]!
       expect(msgAfter.parts).toHaveLength(1)
       expect((msgAfter.parts[0] as any).content).toBe('Buffered')
+    })
+
+    it('drops a whitespace-only answer that is not the last message of the stream', () => {
+      // An outputSchema run: the agent answers only a newline, then the
+      // structured output streams on a message of its own.
+      const processor = new StreamProcessor()
+      for (const event of [
+        ev.runStarted(),
+        ev.textStart('msg-1'),
+        ev.textContent(' \n', 'msg-1'),
+        ev.textEnd('msg-1'),
+        ev.textStart('msg-2'),
+        ev.textContent('Hi', 'msg-2'),
+        ev.textEnd('msg-2'),
+        ev.runFinished('stop'),
+      ])
+        processor.processChunk(event)
+
+      expect(processor.getMessages().map((m) => [m.id, m.parts])).toEqual([
+        ['msg-2', [{ type: 'text', content: 'Hi' }]],
+      ])
     })
 
     it('finalizeStream should not fire onStreamEnd if no message was created', () => {
@@ -4141,6 +4613,82 @@ describe('StreamProcessor', () => {
   })
 
   describe('MESSAGES_SNAPSHOT', () => {
+    const askedGate: UIMessage = {
+      id: 'a1',
+      role: 'assistant',
+      parts: [
+        {
+          type: 'tool-call',
+          id: 'gate',
+          name: 'deleteFile',
+          arguments: '{}',
+          state: 'approval-requested',
+          approval: { id: 'approval_gate', needsApproval: true },
+        },
+      ],
+    }
+    const snapshotOf = (messages: Array<unknown>) =>
+      ({
+        type: EventType.MESSAGES_SNAPSHOT,
+        messages,
+        timestamp: 0,
+      }) as StreamChunk
+
+    it('keeps an approved call that has not run as an approval, not an output', () => {
+      const processor = new StreamProcessor()
+      processor.processChunk(
+        snapshotOf([
+          {
+            id: 'a1',
+            role: 'assistant',
+            content: '',
+            toolCalls: [
+              {
+                id: 'gate',
+                type: 'function',
+                function: { name: 'deleteFile', arguments: '{}' },
+              },
+            ],
+          },
+          {
+            id: 'reply',
+            role: 'tool',
+            toolCallId: 'gate',
+            content:
+              '{"approved":true,"pendingExecution":true,"message":"User approved this action"}',
+            metadata: { tanstack: { toolResultKind: 'approval' } },
+          },
+        ]),
+      )
+
+      const parts = processor.getMessages().flatMap((message) => message.parts)
+      expect(parts).toEqual([
+        expect.objectContaining({
+          type: 'tool-call',
+          id: 'gate',
+          state: 'approval-responded',
+          approval: {
+            id: 'approval_gate',
+            needsApproval: true,
+            approved: true,
+          },
+        }),
+      ])
+      expect(parts[0]).not.toHaveProperty('output')
+    })
+
+    it('does not report a change for a snapshot of the same chat', () => {
+      const onMessagesChange = vi.fn()
+      const processor = new StreamProcessor({ events: { onMessagesChange } })
+      processor.setMessages([askedGate])
+      onMessagesChange.mockClear()
+
+      processor.processChunk(snapshotOf([askedGate]))
+
+      expect(onMessagesChange).not.toHaveBeenCalled()
+      expect(processor.getMessages()).toEqual([askedGate])
+    })
+
     it('should hydrate messages and emit onMessagesChange', () => {
       const onMessagesChange = vi.fn()
       const processor = new StreamProcessor({
@@ -7911,6 +8459,40 @@ describe('StreamProcessor', () => {
       const textPart = assistants[0]!.parts.find((p) => p.type === 'text')
       expect(textPart).toBeDefined()
       expect((textPart as { content: string }).content).toBe('resumed')
+    })
+  })
+
+  describe('end of run acts only on messages the run wrote', () => {
+    const user = (id: string): UIMessage => ({
+      id,
+      role: 'user',
+      parts: [{ type: 'text', content: 'q' }],
+    })
+    const assistant = (id: string, content: string): UIMessage => ({
+      id,
+      role: 'assistant',
+      parts: [{ type: 'text', content }],
+    })
+
+    it('keeps a blank assistant message from before the run', async () => {
+      const processor = new StreamProcessor({
+        initialMessages: [user('u1'), assistant('a-old', '\n'), user('u2')],
+      })
+      await processor.process(
+        streamOf(
+          ev.runStarted('r1'),
+          ev.textStart('a-new'),
+          ev.textContent('hello', 'a-new'),
+          ev.textEnd('a-new'),
+          ev.runFinished('stop', 'r1'),
+        ),
+      )
+      expect(processor.getMessages().map((m) => m.id)).toEqual([
+        'u1',
+        'a-old',
+        'u2',
+        'a-new',
+      ])
     })
   })
 })

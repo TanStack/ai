@@ -17,10 +17,10 @@ describe('wrapCode', () => {
     expect(result).toContain('return x')
   })
 
-  it('includes try/catch for error propagation', () => {
-    const result = wrapCode('throw new Error("oops")')
-    expect(result).toContain('try {')
-    expect(result).toContain('catch (__error)')
-    expect(result).toContain('throw __error')
+  it('propagates a rejected promise from the program', async () => {
+    const run = new Function(
+      `return ${wrapCode('await Promise.reject(new Error("oops"))').trim()}`,
+    )
+    await expect(run()).rejects.toThrow('oops')
   })
 })

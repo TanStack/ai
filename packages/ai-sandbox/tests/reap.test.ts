@@ -19,7 +19,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
-import { EventType, InMemoryRunStore } from '@tanstack/ai'
+import { EventType, InMemoryRunStore, isTerminalRunStatus } from '@tanstack/ai'
 import { InMemoryLockStore } from '@tanstack/ai/locks'
 import {
   captureLogger,
@@ -36,7 +36,6 @@ import {
 import { InMemorySandboxInstanceStore } from '../src/instance-store'
 import { SandboxReclaimFailedError, sandboxReclaimer } from '../src/reclaim'
 import { exitSentinelLine, journalPaths } from '../src/journal'
-import { isTerminalRunStatus } from '@tanstack/ai'
 import type { ReapOptions, RunExitProbe } from '../src/reap'
 import type { LockStore } from '@tanstack/ai/locks'
 import type {
@@ -124,7 +123,7 @@ interface Harness {
   probedRuns: Array<string>
   reclaimed: Array<RunRecord>
   /** Store writes the SWEEP made; the fixture's own seeding is excluded. */
-  updatesOf: (runId: string) => Array<Partial<RunRecord>>
+  updatesOf: (runId: string) => Array<Parameters<InMemoryRunStore['update']>[1]>
   /** Make the terminal `update` for one run reject, as a flaky store would. */
   failTerminalWritesFor: (runId: string) => void
   /** Seed a detached, running run and answer the record as `listReclaimable` would. */
@@ -147,7 +146,10 @@ function makeHarness(): Harness {
   const driveSignals = new Map<string, AbortSignal>()
   const probedRuns: Array<string> = []
   const reclaimed: Array<RunRecord> = []
-  const updates: Array<{ runId: string; patch: Partial<RunRecord> }> = []
+  const updates: Array<{
+    runId: string
+    patch: Parameters<InMemoryRunStore['update']>[1]
+  }> = []
   const failTerminal = new Set<string>()
   const probes = new Map<string, RunExitProbe | (() => Promise<RunExitProbe>)>()
 

@@ -47,7 +47,7 @@ const messages = [{ role: 'user' as const, content: 'Hello' }]
 // e.g. 'anthropic/claude-sonnet-4' only accepts temperature/topP/
 // maxCompletionTokens/stop/toolChoice/reasoning. This model takes the full set.
 chat({
-  adapter: openRouterText('deepseek/deepseek-v4-pro'),
+  adapter: openRouterText('deepseek/deepseek-v4-pro-0813'),
   messages,
   threadId: 'thread-1',
   // Reasoning: goes out as reasoning.effort ('off' sends 'none')
@@ -73,9 +73,6 @@ chat({
     models: ['deepseek/deepseek-v4-flash'], // fallbacks, tried in order
     provider: { order: ['DeepSeek'], allowFallbacks: true },
     plugins: [{ id: 'web' }], // web search
-    // Logprobs
-    logprobs: true,
-    topLogprobs: 5,
   },
 })
 ```

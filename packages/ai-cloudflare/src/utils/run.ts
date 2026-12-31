@@ -42,13 +42,15 @@ export async function runModel(
         }
       : inputs
     const { gateway, defaultHeaders } = config
+    const signal = options?.signal
     return await run(
       model,
       bindingInputs,
-      gateway || defaultHeaders
+      gateway || defaultHeaders || signal
         ? {
             ...(gateway && { gateway }),
             ...(defaultHeaders && { extraHeaders: defaultHeaders }),
+            ...(signal && { signal }),
           }
         : undefined,
     )

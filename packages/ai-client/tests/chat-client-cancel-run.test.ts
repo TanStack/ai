@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ChatClient } from '../src/chat-client'
 import {
   fetchHttpStream,
+  fetchJson,
   fetchServerSentEvents,
 } from '../src/connection-adapters'
 
@@ -36,6 +37,7 @@ describe('ChatClient.stop() with cancelUrl', () => {
   it.each([
     ['fetchServerSentEvents', fetchServerSentEvents],
     ['fetchHttpStream', fetchHttpStream],
+    ['fetchJson', fetchJson],
   ] as const)('%s posts { runId, threadId } to cancelUrl', async (_, make) => {
     const { fetchClient, chatSignals, cancels } = fakeFetch()
     const client = new ChatClient({

@@ -162,6 +162,69 @@ async function expectStatus(status: number, statusText: string, body: string) {
   })
 }
 
+describe('TypesafeEvaluateAdapter timeout', () => {
+  // A fetch that only settles when its signal aborts, like a hung request.
+  function hangingFetch() {
+    return vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          const signal = init?.signal
+          if (!signal) return
+          if (signal.aborted) {
+            reject(signal.reason)
+            return
+          }
+          signal.addEventListener('abort', () => reject(signal.reason), {
+            once: true,
+          })
+        }),
+    )
+  }
+
+  it('aborts a request that runs past the configured timeout', async () => {
+    const fetchFn = hangingFetch()
+    const timed = createTypesafeDecider('jev-latest', 'test-key', {
+      timeout: 10,
+      fetch: fetchFn,
+    })
+
+    await expect(timed.evaluate(evaluateOptions())).rejects.toMatchObject({
+      name: 'TimeoutError',
+    })
+    expect(fetchFn.mock.calls[0]![1]?.signal).toBeInstanceOf(AbortSignal)
+  })
+
+  it('still honours the caller abortSignal alongside the timeout', async () => {
+    const fetchFn = hangingFetch()
+    const timed = createTypesafeDecider('jev-latest', 'test-key', {
+      timeout: 60_000,
+      fetch: fetchFn,
+    })
+    const controller = new AbortController()
+    controller.abort(new Error('caller stopped'))
+
+    await expect(
+      timed.evaluate({ ...evaluateOptions(), abortSignal: controller.signal }),
+    ).rejects.toThrow('caller stopped')
+  })
+
+  it('sends a timeout signal by default, and none when timeout is 0', async () => {
+    fetchMock.mockResolvedValue(typesafeResponse(successBody))
+    await adapter().evaluate(evaluateOptions())
+    const defaultSignal = fetchMock.mock.calls[0]![1]?.signal
+    expect(defaultSignal).toBeInstanceOf(AbortSignal)
+    expect(defaultSignal?.aborted).toBe(false)
+
+    fetchMock.mockClear()
+    fetchMock.mockResolvedValue(typesafeResponse(successBody))
+    const untimed = createTypesafeDecider('jev-latest', 'test-key', {
+      timeout: 0,
+    })
+    await untimed.evaluate(evaluateOptions())
+    expect(fetchMock.mock.calls[0]![1]?.signal).toBeUndefined()
+  })
+})
+
 describe('TypesafeEvaluateAdapter modelOptions', () => {
   it('sends modelOptions in the request body, and cannot replace model, state, or questions', async () => {
     fetchMock.mockResolvedValue(typesafeResponse(successBody))

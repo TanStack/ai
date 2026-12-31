@@ -48,6 +48,9 @@ function withAbort<TArg, T>(
   arg: TArg,
   abortSignal: AbortSignal | undefined,
 ): Promise<T> {
+  if (abortSignal?.aborted) {
+    return Promise.reject(abortSignal.reason)
+  }
   return raceWithAbort(
     abortSignal ? call(arg, { abortSignal }) : call(arg),
     abortSignal,

@@ -237,6 +237,10 @@ export interface MCPClientOptions {
    * `tools()` again to get the new list.
    */
   onToolListChanged?: () => void
+  /** Call `resources()` again after `notifications/resources/list_changed`. */
+  onResourceListChanged?: () => void
+  /** Call `prompts()` again after `notifications/prompts/list_changed`. */
+  onPromptListChanged?: () => void
   /**
    * MCP Events (SEP-3415). Omit for discovery-only (`list()`).
    *

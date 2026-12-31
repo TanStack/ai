@@ -15,6 +15,7 @@ for (const provider of providersFor('chat')) {
   test.describe(`${provider} — chat`, () => {
     test('sends a message and receives a streaming response', async ({
       page,
+      request,
       testId,
       aimockPort,
     }) => {
@@ -25,6 +26,22 @@ for (const provider of providersFor('chat')) {
 
       const response = await getLastAssistantMessage(page)
       expect(response).toContain('Fender Stratocaster')
+
+      // The same fixture also answers both OpenAI-compatible Bedrock paths.
+      if (provider === 'bedrock-converse') {
+        const journal = await request.get(
+          `http://127.0.0.1:${aimockPort}/v1/_requests`,
+        )
+        const entries: Array<{
+          path: string
+          headers: Record<string, string>
+        }> = await journal.json()
+        const calls = entries.filter(
+          (entry) => entry.headers['x-test-id'] === testId,
+        )
+        expect(calls).toHaveLength(1)
+        expect(calls[0]?.path).toMatch(/^\/model\/[^/]+\/converse-stream$/)
+      }
     })
 
     test('fetcher mode — streams an SSE Response through useChat({ fetcher })', async ({

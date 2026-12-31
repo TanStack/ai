@@ -93,6 +93,35 @@ test.describe('multimodal tool result — wire format', () => {
     expect(ok).toBe(true)
   })
 
+  test('anthropic: omits blank text parts in multimodal tool_result blocks', async ({
+    request,
+  }) => {
+    const res = await request.post(
+      '/api/multimodal-tool-result-wire?provider=anthropic&blankText=1',
+    )
+    const body = (await res.json()) as {
+      ok: boolean
+      toolResults: Array<{
+        type: string
+        tool_use_id: string
+        content: string | Array<{ type: string }>
+      }> | null
+    }
+    expect(body.ok).toBe(true)
+    expect(body.toolResults).toHaveLength(2)
+    expect(body.toolResults?.[0]?.tool_use_id).toBe('call_1')
+    expect(
+      Array.isArray(body.toolResults?.[0]?.content)
+        ? body.toolResults[0].content.map((b) => b.type)
+        : body.toolResults?.[0]?.content,
+    ).toEqual(['image'])
+    expect(body.toolResults?.[1]).toEqual({
+      type: 'tool_result',
+      tool_use_id: 'call_2',
+      content: '',
+    })
+  })
+
   // ──────────────────────────────────────────────────────────────────────────
   // Gemini (/v1beta/models/.../streamGenerateContent)
   //
@@ -223,5 +252,31 @@ test.describe('multimodal tool result — wire format', () => {
       true,
     )
     expect(toolMsg.content.some((p: any) => p.type === 'input_text')).toBe(true)
+  })
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // Ollama (/api/chat)
+  //
+  // Ollama takes images in the `images` field of the message, so the tool
+  // message content is only the text. aimock does not journal `images`. The
+  // unit test in packages/ai-ollama/tests/text-adapter.test.ts covers it.
+  // ──────────────────────────────────────────────────────────────────────────
+  test('ollama: tool message content is only the text', async ({
+    request,
+    aimockPort,
+    testId,
+  }) => {
+    await request.post(
+      `/api/multimodal-tool-result-wire?provider=ollama&testId=${encodeURIComponent(testId)}`,
+    )
+    const journal = await request.get(
+      `http://127.0.0.1:${aimockPort}/v1/_requests`,
+    )
+    const entries = (await journal.json()) as Array<JournalEntry>
+    const entry = entries.find((e) => e.headers?.['x-test-id'] === testId)
+    expect(entry?.body?.messages?.at(-1)).toEqual({
+      role: 'tool',
+      content: 'screenshot',
+    })
   })
 })

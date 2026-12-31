@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS runs (
   driver_epoch integer,
   parent_run_id text,
   subagent_run_id text,
+  agent text,
   name text
 );
 CREATE INDEX IF NOT EXISTS runs_parent_started
@@ -126,7 +127,8 @@ column. Do not pick single keys out of it.
 
 ## 3. Runs: idempotent create, patch, get
 
-The store has two rules:
+Check the status before you return a [run record](./store-reference#runstore).
+A failed run needs both a finish time and an error. A chat child needs all three link fields.
 
 - `createOrResume` is idempotent. If the run id already exists, return the
   stored record unchanged. A resumed run then keeps its `startedAt` and its
@@ -136,48 +138,23 @@ The store has two rules:
 ```ts
 // run-store.ts
 import { DatabaseSync } from 'node:sqlite'
+import { isRunStatus } from '@tanstack/ai'
 import { defineRunStore } from '@tanstack/ai-persistence'
 import type { RunRecord, RunStatus } from '@tanstack/ai-persistence'
 
-// The `status` column is text; validate it back into the union (no cast).
-function toRunStatus(value: unknown): RunStatus {
-  switch (value) {
-    case 'running':
-    case 'interrupted':
-    case 'completed':
-    case 'failed':
-    case 'aborted':
-      return value
-    default:
-      throw new TypeError(`Unexpected run status: ${String(value)}`)
-  }
-}
-
-// `node:sqlite` types columns as a SQL-value union, so coerce/narrow each field
-// (String / Number / typeof) rather than casting the whole row.
 function mapRun(row: Record<string, unknown>): RunRecord {
-  return {
+  const {
+    status,
+    parent_run_id: parentRunId,
+    subagent_run_id: subagentRunId,
+    name,
+    agent,
+  } = row
+  if (!isRunStatus(status)) throw new TypeError('Invalid run status')
+  const fields = {
     runId: String(row.run_id),
     threadId: String(row.thread_id),
-    status: toRunStatus(row.status),
     startedAt: Number(row.started_at),
-    ...(row.finished_at != null ? { finishedAt: Number(row.finished_at) } : {}),
-    // `error` is a `RunError`: the provider's prose in `error`, its stable
-    // classification in `error_code`. Two columns rather than one JSON blob,
-    // because `code` is the field an operator filters and groups by
-    // (`WHERE error_code = 'rate_limited'`), and this schema keeps the `_json`
-    // suffix for columns that really hold serialized JSON. Omit `code` when the
-    // column is NULL so the record matches an error that carried no code.
-    ...(typeof row.error === 'string'
-      ? {
-          error: {
-            message: row.error,
-            ...(typeof row.error_code === 'string'
-              ? { code: row.error_code }
-              : {}),
-          },
-        }
-      : {}),
     ...(typeof row.usage_json === 'string'
       ? { usage: JSON.parse(row.usage_json) }
       : {}),
@@ -198,13 +175,38 @@ function mapRun(row: Record<string, unknown>): RunRecord {
     ...(row.driver_epoch != null
       ? { driverEpoch: Number(row.driver_epoch) }
       : {}),
-    ...(typeof row.parent_run_id === 'string'
-      ? { parentRunId: row.parent_run_id }
-      : {}),
-    ...(typeof row.subagent_run_id === 'string'
-      ? { subagentRunId: row.subagent_run_id }
-      : {}),
-    ...(typeof row.name === 'string' ? { name: row.name } : {}),
+  }
+  const link =
+    typeof agent === 'string' && typeof subagentRunId === 'string'
+      ? {
+          kind: 'agent' as const,
+          agent,
+          subagentRunId,
+          ...(typeof parentRunId === 'string' ? { parentRunId } : {}),
+        }
+      : typeof parentRunId === 'string' &&
+          typeof subagentRunId === 'string' &&
+          typeof name === 'string'
+        ? { parentRunId, subagentRunId, name }
+        : {}
+  const run = { ...fields, ...link }
+  if (status === 'running' || status === 'interrupted')
+    return { ...run, status }
+  const finishedAt = row.finished_at
+  if (typeof finishedAt !== 'number')
+    throw new TypeError('Missing run finish time')
+  if (status !== 'failed') return { ...run, status, finishedAt }
+  return {
+    ...run,
+    status,
+    finishedAt,
+    error: {
+      message:
+        typeof row.error === 'string'
+          ? row.error
+          : 'The run failed without error details.',
+      ...(typeof row.error_code === 'string' ? { code: row.error_code } : {}),
+    },
   }
 }
 
@@ -212,8 +214,9 @@ export function createRunStore(db: DatabaseSync) {
   const select = db.prepare('SELECT * FROM runs WHERE run_id = ?')
   const insert = db.prepare(
     `INSERT INTO runs (
-       run_id, thread_id, status, started_at, parent_run_id, subagent_run_id, name
-     ) VALUES (?, ?, ?, ?, ?, ?, ?)
+       run_id, thread_id, status, started_at, parent_run_id, subagent_run_id, name,
+       agent, finished_at, error, error_code
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(run_id) DO NOTHING`,
   )
   const active = db.prepare(
@@ -243,20 +246,14 @@ export function createRunStore(db: DatabaseSync) {
         input.parentRunId ?? null,
         input.subagentRunId ?? null,
         input.name ?? null,
+        input.kind === 'agent' && input.name === undefined ? input.agent ?? null : null,
+        input.finishedAt ?? null,
+        input.error?.message ?? null,
+        input.error?.code ?? null,
       )
-      return {
-        runId: input.runId,
-        threadId: input.threadId,
-        status,
-        startedAt: input.startedAt,
-        ...(input.parentRunId !== undefined
-          ? { parentRunId: input.parentRunId }
-          : {}),
-        ...(input.subagentRunId !== undefined
-          ? { subagentRunId: input.subagentRunId }
-          : {}),
-        ...(input.name !== undefined ? { name: input.name } : {}),
-      }
+      const created = select.get(input.runId)
+      if (!created) throw new Error('Missing run after insert')
+      return mapRun(created)
     },
     async update(runId, patch) {
       const sets: Array<string> = []
@@ -265,13 +262,18 @@ export function createRunStore(db: DatabaseSync) {
         sets.push('status = ?')
         params.push(patch.status)
       }
-      if (patch.finishedAt !== undefined) {
+      if (patch.status === 'running' || patch.status === 'interrupted') {
+        sets.push('finished_at = NULL')
+      } else if (patch.finishedAt !== undefined) {
         sets.push('finished_at = ?')
         params.push(patch.finishedAt)
+      } else if (patch.status !== undefined) {
+        sets.push('finished_at = COALESCE(finished_at, ?)')
+        params.push(Date.now())
       }
-      if (patch.error !== undefined) {
-        // Write both halves together, so a later failure that carries no `code`
-        // cannot leave the previous failure's code behind.
+      if (patch.status !== undefined && patch.status !== 'failed') {
+        sets.push('error = NULL', 'error_code = NULL')
+      } else if (patch.error !== undefined) {
         sets.push('error = ?', 'error_code = ?')
         params.push(patch.error.message, patch.error.code ?? null)
       }
@@ -349,9 +351,8 @@ export function createRunStore(db: DatabaseSync) {
 }
 ```
 
-`update` builds its `SET` list from only the fields in the patch. An empty patch
-changes nothing, and a partial patch leaves the other columns alone. The
-`mapRun` helper leaves out absent optional fields and parses the JSON columns.
+When a run resumes, `update` clears its finish time and error. If a terminal patch omits the time, SQLite keeps the stored time or uses the current time.
+The `mapRun` helper leaves out absent optional fields and parses the JSON columns.
 
 The four sandbox columns and `listReclaimable` are only for durable sandboxed
 runs. A chat app can leave them out. See
