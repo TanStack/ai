@@ -16,8 +16,7 @@ export function wrapCode(
     ${wrapReplayCode(code, tools, toolResults)}
       .then(({ status, json }) => {
         __hostConsole.log(${JSON.stringify(resultMarker)} + json);
-        // A suspended program can still have timers. Flush stdout before exit,
-        // including when a tool argument could not be serialized.
+        // A suspended program can still have timers. Flush stdout before exit.
         if (status !== 'done') {
           __hostProcess?.stdout.write('', () => __hostProcess.exit());
         }

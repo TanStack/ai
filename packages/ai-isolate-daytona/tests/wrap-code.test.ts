@@ -249,7 +249,11 @@ describe('wrapCode', () => {
 
     expect(
       JSON.parse(stdout.slice(DAYTONA_RESULT_MARKER.length)),
-    ).toMatchObject({ status: 'error', error: { name: 'TypeError' } })
+    ).toMatchObject({
+      status: 'done',
+      success: false,
+      error: { name: 'TypeError' },
+    })
   })
 
   it('emits an outer error envelope when the result marker cannot serialize', async () => {
