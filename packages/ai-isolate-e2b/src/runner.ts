@@ -53,7 +53,7 @@ const __norm = (e) => {
 };
 const __fmt = (a) => {
   if (typeof a === 'string') return a;
-  try { const j = JSON.stringify(a); if (j !== undefined) return j } catch {}
+  try { if (a instanceof Error) return String(a); const j = JSON.stringify(a); if (j !== undefined) return j } catch {}
   try { return String(a) } catch { return '[Unserializable]' }
 };
 const __log = (prefix) => (...args) => __send({ type: 'log', line: prefix + args.map(__fmt).join(' ') });
@@ -84,7 +84,7 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
 const __tool = (name) => (args) => new Promise((resolve, reject) => {
   const id = 'tc_' + __next++;
   __pending.set(id, { resolve, reject });
-  __send({ type: 'tool', id, name, args });
+  __send({ type: 'tool', id, name, args: args ?? {} });
 });
 const __names = ${JSON.stringify(toolNames)};
 (async () => {

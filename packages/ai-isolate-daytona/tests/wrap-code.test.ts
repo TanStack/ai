@@ -166,6 +166,7 @@ describe('wrapCode', () => {
       circular.self = circular;
       console.log("circular", circular);
       console.info("bigint", 1n);
+      console.error("failed", new TypeError("boom"));
       return "ok";
     `)
 
@@ -175,6 +176,7 @@ describe('wrapCode', () => {
       expect(envelope.logs).toEqual([
         'circular [object Object]',
         'INFO: bigint 1',
+        'ERROR: failed TypeError: boom',
       ])
     }
   })
@@ -210,6 +212,16 @@ describe('wrapCode', () => {
       status: 'need_tools',
       toolCalls: [{ id: 'tc_0', name: 'add', args: { a: 2, b: 3 } }],
       logs: [],
+    })
+  })
+
+  it('sends an empty object for a tool that the code calls without an argument', async () => {
+    const envelope = await runWrappedCode('return await getUser()', [
+      { name: 'getUser', description: 'Get the user', inputSchema: {} },
+    ])
+
+    expect(envelope).toMatchObject({
+      toolCalls: [{ name: 'getUser', args: {} }],
     })
   })
 

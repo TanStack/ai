@@ -248,6 +248,103 @@ describe('Gemini replay parity', () => {
     },
   )
 
+  it('uses a placeholder only for imported function calls during Interactions replay', async () => {
+    const adapter = new GeminiTextInteractionsAdapter(
+      { apiKey: 'key' },
+      'gemini-3.7-flash',
+    )
+    const messages: Array<ModelMessage> = [
+      { role: 'user', content: 'Check' },
+      signed(source('other', 'other', 'other')),
+      { role: 'tool', toolCallId: 'call|odd', content: 'done' },
+      { role: 'user', content: 'Again' },
+      {
+        role: 'assistant',
+        content: '',
+        thinking: [{ content: '', signature: 'native' }],
+      },
+      { role: 'user', content: 'Continue' },
+    ]
+    const original = JSON.stringify(messages)
+    await collect(
+      adapter.chatStream({
+        ...options(messages),
+        modelOptions: { store: false },
+      }),
+    )
+    const input = mocks.interactions.mock.calls[0]?.[0].input
+    expect(input).toEqual([
+      { type: 'user_input', content: [{ type: 'text', text: 'Check' }] },
+      {
+        type: 'thought',
+        signature: 'skip_thought_signature_validator',
+        summary: [],
+      },
+      {
+        type: 'function_call',
+        id: 'call_odd',
+        name: 'check',
+        arguments: { nested: { text: 'ok' } },
+      },
+      {
+        type: 'model_output',
+        content: [{ type: 'text', text: 'AnswerReason' }],
+      },
+      {
+        type: 'function_result',
+        call_id: 'call_odd',
+        name: 'check',
+        result: 'done',
+      },
+      { type: 'user_input', content: [{ type: 'text', text: 'Again' }] },
+      { type: 'thought', signature: 'native', summary: [] },
+      { type: 'user_input', content: [{ type: 'text', text: 'Continue' }] },
+    ])
+    expect(JSON.stringify(messages)).toBe(original)
+  })
+
+  it.each([
+    [
+      'another Gemini model',
+      source('gemini-3.8-flash', 'google-interactions'),
+      true,
+    ],
+    ['the same model through generateContent', source(), true],
+    [
+      'the same model and API',
+      source('gemini-3.7-flash', 'google-interactions'),
+      false,
+    ],
+  ])(
+    'Interactions replay of a function call from %s',
+    async (_name, origin, imported) => {
+      const adapter = new GeminiTextInteractionsAdapter(
+        { apiKey: 'key' },
+        'gemini-3.7-flash',
+      )
+      await collect(
+        adapter.chatStream({
+          ...options([
+            { role: 'user', content: 'Check' },
+            signed(origin),
+            { role: 'tool', toolCallId: 'call|odd', content: 'done' },
+          ]),
+          modelOptions: { store: false },
+        }),
+      )
+      const input: Array<{ type: string; signature?: string }> =
+        mocks.interactions.mock.calls[0]?.[0].input
+      const signatures = input.flatMap((step) =>
+        step.type === 'thought' ? [step.signature] : [],
+      )
+      expect(signatures).toEqual(
+        imported
+          ? ['skip_thought_signature_validator']
+          : ['tool-signature', 'opaque-signature'],
+      )
+    },
+  )
+
   it('keeps the complete ordinary Interactions body and chaining options', async () => {
     mocks.interactions.mockResolvedValue(
       stream([

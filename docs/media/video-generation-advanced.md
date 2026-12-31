@@ -61,7 +61,7 @@ const videoUrl = await createAndAwaitVideo(
 console.log('Video ready:', videoUrl)
 ```
 
-`getVideoJobStatus()` returns one object: `{ status, progress?, url?, error?, usage? }`. `status` is `'pending'`, `'processing'`, `'completed'`, or `'failed'`. `progress` is from 0 to 100, when the provider reports it. `url` is set when the job is complete.
+`getVideoJobStatus()` returns one object: `{ jobId, status, progress?, url?, expiresAt?, error?, usage? }`. `status` is `'pending'`, `'processing'`, `'completed'`, or `'failed'`. `progress` is from 0 to 100, when the provider reports it. `url` is set when the job is complete. `expiresAt` is a `Date` when the provider reports a URL expiry, and stays absent for a `null` or missing timestamp.
 
 If you use middleware, such as `withGenerationPersistence`, pass the same `middleware` and `threadId` to `generateVideo()` and to `getVideoJobStatus()`. The submit call only opens the run. The poll that sees the finished job closes the run and records the result.
 
@@ -681,7 +681,7 @@ await generateVideo({
 
 ## Result types
 
-These are the adapter-level types. `getVideoJobStatus()` merges them into one object, `{ status, progress?, url?, error?, usage? }`. That object has no `jobId` and no `expiresAt`.
+These are the adapter-level types. `getVideoJobStatus()` merges them into one object, `{ jobId, status, progress?, url?, expiresAt?, error?, usage? }`. `expiresAt` is a `Date` when the provider reports a URL expiry, and stays absent for a `null` or missing timestamp.
 
 ```typescript
 import type { TokenUsage } from '@tanstack/ai'

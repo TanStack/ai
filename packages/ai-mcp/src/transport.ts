@@ -54,7 +54,7 @@ export function isTransportInstance(input: TransportInput): input is Transport {
 }
 
 /**
- * SDK 2.1.0 does not send `Mcp-Name` or `Mcp-Param-*` for `events/*`.
+ * SDK 2.6 sends `Mcp-Name`. Fill in missing event headers for custom transports and arguments.
  * SEP-3415 requires both on Streamable HTTP.
  */
 async function eventsRpc(

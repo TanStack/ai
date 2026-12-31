@@ -684,6 +684,36 @@ test.describe('Middleware Lifecycle', () => {
     }
   })
 
+  test('otel middleware traces a server tool through the sandbox bridge', async ({
+    request,
+  }) => {
+    const response = await request.post('/api/otel-usage', {
+      data: { provider: 'sandbox-bridge' },
+    })
+    expect(response.ok()).toBe(true)
+    const { text, spans } = await response.json()
+    expect(JSON.parse(text)).toMatchObject({
+      city: 'Paris',
+      condition: 'sunny',
+    })
+    const calls = spans.filter(
+      (s: { name: string }) => s.name === 'execute_tool get_weather',
+    )
+    expect(calls).toMatchObject([
+      {
+        ended: true,
+        attributes: {
+          'gen_ai.tool.name': 'get_weather',
+          'tanstack.ai.tool.outcome': 'success',
+        },
+      },
+    ])
+    expect(calls[0].attributes).not.toHaveProperty([
+      'gen_ai.tool.call.arguments',
+    ])
+    expect(calls[0].attributes).not.toHaveProperty(['gen_ai.tool.call.result'])
+  })
+
   test('otel middleware rolls up usage across a tool loop', async ({
     request,
     testId,

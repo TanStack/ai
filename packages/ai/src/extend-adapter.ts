@@ -1,4 +1,4 @@
-import type { ModelReasoning } from './reasoning'
+import type { ModelReasoning, ModelReasoningCapability } from './reasoning'
 import type { Modality } from './types'
 
 /** A model's reasoning levels: the provider value to send for each level. */
@@ -43,8 +43,8 @@ export interface ExtendedModelDef<
   /** Optional declared provider tools (e.g. 'web_search') */
   tools?: TTools
   /**
-   * Optional reasoning levels for `chat({ reasoning })`. The
-   * `openaiCompatible` factory of `@tanstack/ai-openai` reads them.
+   * Reasoning levels for `chat({ reasoning })` with Gemini, OpenAI,
+   * and `openaiCompatible`.
    */
   reasoning?: TReasoning
 }
@@ -201,18 +201,49 @@ type InferAdapterReturn<TFactory> = TFactory extends (
 type InferRestArgs<TFactory extends AnyAdapterFactory> =
   Parameters<TFactory> extends [unknown?, ...infer TRest] ? TRest : []
 
-/**
- * The factory signature produced by `extendAdapter`: accepts both original
- * and custom model names while preserving all remaining parameters and the
- * return type of the original factory.
- */
+/** The positional form of createModel has no declared reasoning levels. */
+type CustomReasoning<TDef> =
+  TDef extends ExtendedModelDef<
+    string,
+    ReadonlyArray<Modality>,
+    unknown,
+    ReadonlyArray<string>,
+    ReadonlyArray<string>,
+    infer TReasoning
+  >
+    ? [TReasoning] extends [ModelReasoningLevels]
+      ? ModelReasoningCapability<TReasoning>
+      : never
+    : never
+
+/** Only adapters that read custom reasoning opt into the matching types. */
+type ExtendedAdapter<TAdapter, TDef> = TAdapter extends {
+  '~customReasoning': ModelReasoning | undefined
+  '~types': infer TTypes
+}
+  ? Omit<TAdapter, '~types'> & {
+      '~types': Omit<TTypes, 'reasoning'> & { reasoning: CustomReasoning<TDef> }
+    }
+  : TAdapter
+
+// Keep the original overload first so built-in models keep per-model inference.
 type ExtendedFactory<
   TFactory extends AnyAdapterFactory,
   TDefs extends ReadonlyArray<ExtendedModelDef>,
-> = (
-  model: InferFactoryModels<TFactory> | ExtractCustomModelNames<TDefs>,
-  ...args: InferRestArgs<TFactory>
-) => InferAdapterReturn<TFactory>
+> = TFactory &
+  (<
+    TModel extends
+      | InferFactoryModels<TFactory>
+      | ExtractCustomModelNames<TDefs>,
+  >(
+    model: TModel,
+    ...args: InferRestArgs<TFactory>
+  ) => TModel extends InferFactoryModels<TFactory>
+    ? InferAdapterReturn<TFactory>
+    : ExtendedAdapter<
+        InferAdapterReturn<TFactory>,
+        Extract<TDefs[number], { name: TModel }>
+      >)
 
 // ===========================
 // extendAdapter Function
@@ -224,11 +255,11 @@ type ExtendedFactory<
  * The extended adapter accepts both original models (with full original type inference)
  * and custom models (with types from your definitions).
  *
- * At runtime, this simply passes through to the original factory - no validation is performed.
+ * Models with declared reasoning levels pass them to adapters that support them.
  * The original factory's signature is fully preserved, including any config parameters.
  *
  * @param factory - The original adapter factory function (e.g., `openaiText`, `anthropicText`)
- * @param models - Array of custom model definitions with `name` and `input`
+ * @param customModels - Array of custom model definitions with `name` and `input`
  * @returns A new factory function that accepts both original and custom models
  *
  * @example
@@ -264,15 +295,26 @@ type ExtendedFactory<
 export function extendAdapter<
   TFactory extends AnyAdapterFactory,
   const TDefs extends ReadonlyArray<ExtendedModelDef>,
->(factory: TFactory, _customModels: TDefs): ExtendedFactory<TFactory, TDefs>
+>(factory: TFactory, customModels: TDefs): ExtendedFactory<TFactory, TDefs>
 // The implementation signature stays at the honest `AnyAdapterFactory` width;
 // the overload above performs the deliberate model-union widening.
 export function extendAdapter(
   factory: AnyAdapterFactory,
-  _customModels: ReadonlyArray<ExtendedModelDef>,
+  customModels: ReadonlyArray<ExtendedModelDef>,
 ): AnyAdapterFactory {
-  // At runtime, we simply pass through to the original factory.
-  // The _customModels parameter is only used for type inference.
-  // No runtime validation - users are trusted to pass valid model names.
-  return factory
+  if (!customModels.some((def) => def.reasoning)) return factory
+
+  return (model, ...args) => {
+    const adapter = factory(model, ...args)
+    if (
+      adapter &&
+      typeof adapter === 'object' &&
+      '~customReasoning' in adapter
+    ) {
+      adapter['~customReasoning'] ??= customModels.find(
+        (def) => def.name === model,
+      )?.reasoning
+    }
+    return adapter
+  }
 }

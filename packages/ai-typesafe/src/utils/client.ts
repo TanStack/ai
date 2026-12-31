@@ -27,7 +27,10 @@ export interface TypesafeClientConfig {
   /** Alias of `defaultHeaders`. */
   headers?: Record<string, string>
 
-  /** Request timeout in milliseconds (default: 30_000). */
+  /**
+   * Request timeout in milliseconds (default: 30_000). Set `0` or
+   * `Infinity` to disable the deadline.
+   */
   timeout?: number
 
   /** Override `fetch`. Defaults to global `fetch`. */

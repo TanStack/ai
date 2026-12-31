@@ -59,7 +59,10 @@ import {
   subagentHostMessageId,
 } from '../../utilities/subagent-wire'
 import { withDurabilityBatchHint } from '../../utilities/durability-batch'
-import { modelCallStepName } from '../../utilities/model-call-step'
+import {
+  isModelCallStep,
+  modelCallStepName,
+} from '../../utilities/model-call-step'
 import {
   normalizeStreamChunk,
   normalizeStreamChunkSingle,
@@ -1275,7 +1278,6 @@ class TextEngine<
   /** The loop decision of a cut answer, from its tool phase (processToolCalls). */
   private cutAnswerContinues: boolean | undefined
   private streamStartTime = 0
-  private totalChunkCount = 0
   private currentMessageId: string | null = null
   private currentMessageCreatedAt: Date | null = null
   private streamIdentityCaptured = false
@@ -2541,8 +2543,6 @@ class TextEngine<
         break
       }
 
-      this.totalChunkCount++
-
       // A harness adapter sends each decision again at the start of each run.
       // A delta that changes no row is not sent and not saved again.
       let patchedActivityRecords: Array<ActivityRecord> | undefined
@@ -2553,7 +2553,16 @@ class TextEngine<
           patchedActivityRecords = patched.records
         }
       }
-      if (isAdapterStep(raw) || isChildRunEvent(raw)) continue
+      if (isAdapterStep(raw)) {
+        // A stored model-call step is the one the log already holds.
+        // An adapter's own step stays dropped, stored or not.
+        if (isStoredModelCallStep(raw)) {
+          yield* step.started(raw)
+          yield* step.finished(raw)
+        }
+        continue
+      }
+      if (isChildRunEvent(raw)) continue
 
       yield* this.startRun(raw)
       yield* step.started(raw)
@@ -2736,6 +2745,8 @@ class TextEngine<
    * with `asStoredReplay`. A step event that a stored chunk opens or closes
    * is in the event log too (it went out just before that chunk), so it gets
    * the same mark: the log and the live stream do not get it a second time.
+   * A stored model-call step (the host died before the chunk that opened
+   * it) takes the same path: the mark keeps it out of the log.
    */
   private modelStep() {
     const engine = this
@@ -5875,7 +5886,14 @@ class TextEngine<
         continue
       }
 
-      if (isAdapterStep(raw) || isChildRunEvent(raw)) continue
+      if (isAdapterStep(raw)) {
+        if (isStoredModelCallStep(raw)) {
+          yield* step.started(raw)
+          yield* step.finished(raw)
+        }
+        continue
+      }
+      if (isChildRunEvent(raw)) continue
       // A structured stream that opens with an error or text still starts
       // its run first, as streamModelResponse does. A Promise caller drops it.
       yield* this.startRun(raw)
@@ -8636,6 +8654,17 @@ function isAdapterStep(chunk: AdapterYieldChunk): boolean {
     chunk.type === EventType.STEP_STARTED ||
     chunk.type === EventType.STEP_FINISHED
   return isStep && !isSubagentChunk(chunk)
+}
+
+/** A stored `model-call-N` STEP_STARTED. Alignment yields it when the log
+ * saved it and the adapter replay has no copy. An adapter's own step, and a
+ * stored STEP_FINISHED, are not this. */
+function isStoredModelCallStep(chunk: AdapterYieldChunk): boolean {
+  return (
+    isStoredReplayChunk(chunk) &&
+    chunk.type === EventType.STEP_STARTED &&
+    isModelCallStep(chunk.stepName)
+  )
 }
 
 async function* fallbackStructuredOutputStream(

@@ -11,6 +11,7 @@ import { vertexE2eAuthClient, vertexE2eConfig } from '@/lib/vertex-e2e'
 import { createOllamaChat } from '@tanstack/ai-ollama'
 import { createGroqText } from '@tanstack/ai-groq'
 import { createGrokText } from '@tanstack/ai-grok'
+import { CONVERSE_MODEL, createMockConverse } from '@/lib/bedrock-converse'
 import { createBedrockText } from '@tanstack/ai-bedrock'
 import { openaiCompatibleText } from '@tanstack/ai-openai/compatible'
 import {
@@ -28,6 +29,7 @@ import { createMuseText } from '@tanstack/ai-muse'
 import { createZAIText } from '@tanstack/ai-zai'
 import { HTTPClient } from '@openrouter/sdk'
 import type { AnyTextAdapter } from '@tanstack/ai'
+import type { BedrockConverseModels } from '@tanstack/ai-bedrock'
 import type { BytePlusChatModel } from '@tanstack/ai-byteplus'
 import type { Feature, Provider } from '@/lib/types'
 
@@ -115,6 +117,7 @@ const defaultModels: Record<Provider, string> = {
   grok: 'grok-build-0.1',
   bedrock: 'openai.gpt-oss-120b-1:0',
   'bedrock-responses': 'openai.gpt-oss-120b-1:0',
+  'bedrock-converse': CONVERSE_MODEL,
   openrouter: 'openai/gpt-4o',
   'openrouter-responses': 'openai/gpt-4o',
   'vercel-gateway': 'openai/gpt-5.5',
@@ -279,10 +282,14 @@ export function createTextAdapter(
           defaultHeaders: testHeaders,
         }),
       }),
-    // NOTE: Only the OpenAI-compatible Bedrock paths are in the provider matrix
-    // here. The default `BedrockConverseTextAdapter` is covered by targeted
-    // specs and unit tests in packages/ai-bedrock/tests/converse/ instead.
-    // See testing/e2e/README.md § "Bedrock Converse coverage gap".
+    'bedrock-converse': () =>
+      createChatOptions({
+        adapter: createMockConverse(
+          base,
+          testHeaders,
+          model as BedrockConverseModels,
+        ),
+      }),
     bedrock: () =>
       createChatOptions({
         adapter: createBedrockText(

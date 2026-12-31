@@ -635,6 +635,44 @@ describe('transcription adapter', () => {
     })
   })
 
+  it('returns the timed words that whisper-large-v3-turbo nests in segments', async () => {
+    const { binding } = fakeBinding(() => ({
+      text: 'Hello there. Bye.',
+      word_count: 3,
+      segments: [
+        {
+          start: 0,
+          end: 0.78,
+          text: ' Hello there.',
+          words: [
+            { word: ' Hello', start: 0, end: 0.4 },
+            { word: ' there.', start: 0.4, end: 0.78 },
+          ],
+        },
+        {
+          start: 1,
+          end: 1.3,
+          text: ' Bye.',
+          words: [{ word: ' Bye.', start: 1, end: 1.3 }],
+        },
+      ],
+    }))
+    const adapter = createCloudflareTranscription(
+      '@cf/openai/whisper-large-v3-turbo',
+      { binding },
+    )
+    const result = await adapter.transcribe({
+      model: '@cf/openai/whisper-large-v3-turbo',
+      audio: new Uint8Array([65]).buffer,
+      logger,
+    })
+    expect(result.words).toEqual([
+      { word: 'Hello', start: 0, end: 0.4 },
+      { word: 'there.', start: 0.4, end: 0.78 },
+      { word: 'Bye.', start: 1, end: 1.3 },
+    ])
+  })
+
   it('reports the audio duration as billed seconds', async () => {
     const { binding } = fakeBinding(() => ({
       text: 'Hello there.',
@@ -670,6 +708,20 @@ describe('transcription adapter', () => {
         logger,
       }),
     ).rejects.toThrow(/returned no transcript/)
+  })
+
+  it('reads a data URL that has a codecs parameter', async () => {
+    const { binding, run } = fakeBinding(() => ({ text: 'Hello there.' }))
+    const adapter = createCloudflareTranscription(
+      '@cf/openai/whisper-large-v3-turbo',
+      { binding },
+    )
+    await adapter.transcribe({
+      model: '@cf/openai/whisper-large-v3-turbo',
+      audio: 'data:audio/webm;codecs=opus;base64,QUJD',
+      logger,
+    })
+    expect(run.mock.calls[0]![1]).toEqual({ audio: 'QUJD' })
   })
 
   it('fails when the audio URL cannot be fetched', async () => {

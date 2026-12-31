@@ -8,7 +8,7 @@
     "family": "quiver",
     "architecture": {
       "input_modalities": ["text", "image"],
-      "output_modalities": ["text"],
+      "output_modalities": ["text", "image"],
       "tokenizer": "GPT"
     },
     "top_provider": {
@@ -18,6 +18,19 @@
       {
         "providerId": "quiver",
         "externalId": "arrow-2",
+        "supports_custom_image_size": true,
+        "supported_image_qualities": [
+          "auto",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "max_input_images": 14,
+        "max_images_per_request": 1,
+        "supports_transparent_background": true,
+        "supports_image_edit": true,
         "pricing": {
           "prompt": "4e-6",
           "completion": "20e-6",
@@ -91,7 +104,7 @@
     "family": "quiver",
     "architecture": {
       "input_modalities": ["text", "image"],
-      "output_modalities": ["text"],
+      "output_modalities": ["text", "image"],
       "tokenizer": "GPT"
     },
     "top_provider": {
@@ -101,6 +114,19 @@
       {
         "providerId": "quiver",
         "externalId": "arrow-2-telos",
+        "supports_custom_image_size": true,
+        "supported_image_qualities": [
+          "auto",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "max_input_images": 14,
+        "max_images_per_request": 1,
+        "supports_transparent_background": true,
+        "supports_image_edit": true,
         "pricing": {
           "prompt": "6e-6",
           "completion": "30e-6",
@@ -174,7 +200,7 @@
     "family": "quiver",
     "architecture": {
       "input_modalities": ["text", "image"],
-      "output_modalities": ["text"],
+      "output_modalities": ["text", "image"],
       "tokenizer": "GPT"
     },
     "top_provider": {
@@ -184,6 +210,19 @@
       {
         "providerId": "quiver",
         "externalId": "arrow-2.5",
+        "supports_custom_image_size": true,
+        "supported_image_qualities": [
+          "auto",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "max_input_images": 14,
+        "max_images_per_request": 1,
+        "supports_transparent_background": true,
+        "supports_image_edit": true,
         "pricing": {
           "prompt": "4e-6",
           "completion": "20e-6",
@@ -255,7 +294,7 @@
     "family": "quiver",
     "architecture": {
       "input_modalities": ["text", "image"],
-      "output_modalities": ["text"],
+      "output_modalities": ["text", "image"],
       "tokenizer": "GPT"
     },
     "top_provider": {
@@ -265,6 +304,19 @@
       {
         "providerId": "quiver",
         "externalId": "arrow-2.5-telos",
+        "supports_custom_image_size": true,
+        "supported_image_qualities": [
+          "auto",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "max_input_images": 14,
+        "max_images_per_request": 1,
+        "supports_transparent_background": true,
+        "supports_image_edit": true,
         "pricing": {
           "prompt": "6e-6",
           "completion": "30e-6",
@@ -467,6 +519,150 @@
       "internal_reasoning": "0"
     },
     "context_length": 8192,
+    "supported_parameters": [
+      "temperature",
+      "max_tokens",
+      "top_p",
+      "frequency_penalty",
+      "presence_penalty",
+      "stop",
+      "seed",
+      "response_format",
+      "tools",
+      "tool_choice"
+    ],
+    "json_output": false,
+    "structured_outputs": false,
+    "free": false
+  },
+  {
+    "id": "chatterbox-multilingual",
+    "name": "Chatterbox Multilingual",
+    "display_name": "Chatterbox Multilingual",
+    "created": 1756944000,
+    "description": "Resemble AI's open-weight text-to-speech model for 23 languages. Set `language` to the language of the input. Generates speech via the /v1/audio/speech endpoint.",
+    "family": "resemble",
+    "architecture": {
+      "input_modalities": ["text"],
+      "output_modalities": ["audio"],
+      "tokenizer": "GPT"
+    },
+    "top_provider": {
+      "is_moderated": true
+    },
+    "providers": [
+      {
+        "providerId": "deepinfra",
+        "externalId": "ResembleAI/chatterbox-multilingual",
+        "pricing": {
+          "prompt": "0",
+          "completion": "0",
+          "image": "0",
+          "input_character": "1e-6",
+          "request": "0",
+          "input_cache_read": "0",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0"
+        },
+        "inference_locations": ["global"],
+        "context_length": 5000,
+        "streaming": false,
+        "vision": false,
+        "cancellation": true,
+        "tools": false,
+        "parallelToolCalls": false,
+        "json_output": false,
+        "web_search": false,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": false,
+        "supported_voices": ["default"]
+      }
+    ],
+    "pricing": {
+      "prompt": "0",
+      "completion": "0",
+      "image": "0",
+      "input_character": "1e-6",
+      "request": "0",
+      "input_cache_read": "0",
+      "input_cache_write": "0",
+      "input_cache_write_1h": "0",
+      "internal_reasoning": "0"
+    },
+    "context_length": 5000,
+    "supported_parameters": [
+      "temperature",
+      "max_tokens",
+      "top_p",
+      "frequency_penalty",
+      "presence_penalty",
+      "stop",
+      "seed",
+      "response_format",
+      "tools",
+      "tool_choice"
+    ],
+    "json_output": false,
+    "structured_outputs": false,
+    "free": false
+  },
+  {
+    "id": "chatterbox-turbo",
+    "name": "Chatterbox Turbo",
+    "display_name": "Chatterbox Turbo",
+    "created": 1765756800,
+    "description": "Resemble AI's open-weight English text-to-speech model for low-latency voice agents and narration. Renders inline tags such as [laugh], [chuckle] or [cough]. Generates speech via the /v1/audio/speech endpoint.",
+    "family": "resemble",
+    "architecture": {
+      "input_modalities": ["text"],
+      "output_modalities": ["audio"],
+      "tokenizer": "GPT"
+    },
+    "top_provider": {
+      "is_moderated": true
+    },
+    "providers": [
+      {
+        "providerId": "deepinfra",
+        "externalId": "ResembleAI/chatterbox-turbo",
+        "pricing": {
+          "prompt": "0",
+          "completion": "0",
+          "image": "0",
+          "input_character": "1e-6",
+          "request": "0",
+          "input_cache_read": "0",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0"
+        },
+        "inference_locations": ["global"],
+        "context_length": 5000,
+        "streaming": false,
+        "vision": false,
+        "cancellation": true,
+        "tools": false,
+        "parallelToolCalls": false,
+        "json_output": false,
+        "web_search": false,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": false,
+        "supported_voices": ["default"]
+      }
+    ],
+    "pricing": {
+      "prompt": "0",
+      "completion": "0",
+      "image": "0",
+      "input_character": "1e-6",
+      "request": "0",
+      "input_cache_read": "0",
+      "input_cache_write": "0",
+      "input_cache_write_1h": "0",
+      "internal_reasoning": "0"
+    },
+    "context_length": 5000,
     "supported_parameters": [
       "temperature",
       "max_tokens",
@@ -5096,6 +5292,75 @@
     "free": false
   },
   {
+    "id": "clef-2",
+    "name": "Clef 2",
+    "display_name": "Clef 2",
+    "created": 1796947200,
+    "description": "Cloudflare's open-weight multimodal decision model. Reads text and images and returns yes/no, choice and score answers with probabilities instead of generated text, for classification, routing and moderation. Served via the /v1/decisions endpoint.",
+    "family": "cloudflare",
+    "architecture": {
+      "input_modalities": ["text", "image"],
+      "output_modalities": ["decision"],
+      "tokenizer": "GPT"
+    },
+    "top_provider": {
+      "is_moderated": true
+    },
+    "providers": [
+      {
+        "providerId": "cloudflare",
+        "externalId": "@cf/cloudflare/clef-2",
+        "pricing": {
+          "prompt": "0.24e-6",
+          "completion": "0",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0"
+        },
+        "inference_locations": ["global"],
+        "context_length": 65536,
+        "streaming": false,
+        "vision": true,
+        "cancellation": true,
+        "tools": false,
+        "parallelToolCalls": false,
+        "json_output": false,
+        "web_search": false,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": false
+      }
+    ],
+    "pricing": {
+      "prompt": "0.24e-6",
+      "completion": "0",
+      "image": "0",
+      "request": "0",
+      "input_cache_read": "0",
+      "input_cache_write": "0",
+      "input_cache_write_1h": "0",
+      "internal_reasoning": "0"
+    },
+    "context_length": 65536,
+    "supported_parameters": [
+      "temperature",
+      "max_tokens",
+      "top_p",
+      "frequency_penalty",
+      "presence_penalty",
+      "stop",
+      "seed",
+      "response_format",
+      "tools",
+      "tool_choice"
+    ],
+    "json_output": false,
+    "structured_outputs": false,
+    "free": false
+  },
+  {
     "id": "codestral-2508",
     "name": "Codestral",
     "display_name": "Codestral",
@@ -6844,38 +7109,6 @@
         "stability": "stable"
       },
       {
-        "providerId": "morph",
-        "externalId": "morph-dsv4flash",
-        "pricing": {
-          "prompt": "0.000000141953125",
-          "completion": "0.000000399625",
-          "image": "0",
-          "request": "0",
-          "input_cache_read": "0.0000000359375",
-          "input_cache_write": "0",
-          "input_cache_write_1h": "0",
-          "web_search": "0.005"
-        },
-        "inference_locations": ["global"],
-        "context_length": 1048576,
-        "streaming": true,
-        "vision": false,
-        "audio": false,
-        "cancellation": false,
-        "tools": true,
-        "parallelToolCalls": false,
-        "json_output": true,
-        "structured_outputs": true,
-        "web_search": true,
-        "web_search_native": false,
-        "web_search_forced_only": false,
-        "reasoning": true,
-        "reasoning_max_tokens": true,
-        "max_output": 393216,
-        "quantization": "bf16",
-        "stability": "stable"
-      },
-      {
         "providerId": "flexai",
         "externalId": "DeepSeek-V4-Flash-0731",
         "pricing": {
@@ -6907,6 +7140,38 @@
         "reasoning_max_tokens": false,
         "max_output": 393216,
         "quantization": "fp8",
+        "stability": "stable"
+      },
+      {
+        "providerId": "morph",
+        "externalId": "morph-dsv4flash",
+        "pricing": {
+          "prompt": "0.000000141953125",
+          "completion": "0.000000399625",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.0000000359375",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": false,
+        "audio": false,
+        "cancellation": false,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_max_tokens": true,
+        "max_output": 393216,
+        "quantization": "bf16",
         "stability": "stable"
       }
     ],
@@ -8106,7 +8371,9 @@
           "max"
         ],
         "reasoning_max_tokens": true,
-        "max_output": 393216
+        "max_output": 393216,
+        "deprecated_at": "2027-01-21T16:00:00.000Z",
+        "deactivated_at": "2027-01-21T16:00:00.000Z"
       },
       {
         "providerId": "deepinfra",
@@ -8144,7 +8411,9 @@
           "max"
         ],
         "max_output": 393216,
-        "quantization": "fp8"
+        "quantization": "fp8",
+        "deprecated_at": "2027-01-21T16:00:00.000Z",
+        "deactivated_at": "2027-01-21T16:00:00.000Z"
       },
       {
         "providerId": "fireworks",
@@ -8181,7 +8450,9 @@
         "web_search_forced_only": false,
         "reasoning": true,
         "reasoning_efforts": ["none", "low", "medium", "high", "xhigh", "max"],
-        "max_output": 393216
+        "max_output": 393216,
+        "deprecated_at": "2027-01-21T16:00:00.000Z",
+        "deactivated_at": "2027-01-21T16:00:00.000Z"
       },
       {
         "providerId": "together-ai",
@@ -8210,7 +8481,9 @@
         "web_search_forced_only": false,
         "reasoning": true,
         "reasoning_efforts": ["none", "low", "high", "xhigh", "max"],
-        "max_output": 393216
+        "max_output": 393216,
+        "deprecated_at": "2027-01-21T16:00:00.000Z",
+        "deactivated_at": "2027-01-21T16:00:00.000Z"
       },
       {
         "providerId": "novita",
@@ -8248,7 +8521,9 @@
           "xhigh",
           "max"
         ],
-        "max_output": 393216
+        "max_output": 393216,
+        "deprecated_at": "2027-01-21T16:00:00.000Z",
+        "deactivated_at": "2027-01-21T16:00:00.000Z"
       },
       {
         "providerId": "baidu",
@@ -8285,7 +8560,9 @@
           "xhigh",
           "max"
         ],
-        "max_output": 393216
+        "max_output": 393216,
+        "deprecated_at": "2027-01-21T16:00:00.000Z",
+        "deactivated_at": "2027-01-21T16:00:00.000Z"
       },
       {
         "providerId": "inference.net",
@@ -8316,7 +8593,9 @@
         "reasoning": true,
         "reasoning_efforts": ["none", "low", "high", "max"],
         "max_output": 393216,
-        "max_temperature": 1.5
+        "max_temperature": 1.5,
+        "deprecated_at": "2027-01-21T16:00:00.000Z",
+        "deactivated_at": "2027-01-21T16:00:00.000Z"
       },
       {
         "providerId": "luminal",
@@ -8347,38 +8626,6 @@
         "reasoning": true,
         "reasoning_max_tokens": false,
         "max_output": 393216,
-        "stability": "stable"
-      },
-      {
-        "providerId": "morph",
-        "externalId": "morph-dsv41flash",
-        "pricing": {
-          "prompt": "0.00000012",
-          "completion": "0.0000008",
-          "image": "0",
-          "request": "0",
-          "input_cache_read": "0.000000008",
-          "input_cache_write": "0",
-          "input_cache_write_1h": "0",
-          "web_search": "0.005"
-        },
-        "inference_locations": ["global"],
-        "context_length": 1048576,
-        "streaming": true,
-        "vision": true,
-        "audio": false,
-        "cancellation": false,
-        "tools": true,
-        "parallelToolCalls": false,
-        "json_output": true,
-        "structured_outputs": true,
-        "web_search": true,
-        "web_search_native": false,
-        "web_search_forced_only": false,
-        "reasoning": true,
-        "reasoning_max_tokens": true,
-        "max_output": 393216,
-        "quantization": "fp8",
         "stability": "stable"
       },
       {
@@ -8451,6 +8698,38 @@
         "reasoning_max_tokens": false,
         "max_output": 393216,
         "quantization": "fp4",
+        "stability": "stable"
+      },
+      {
+        "providerId": "morph",
+        "externalId": "morph-dsv41flash",
+        "pricing": {
+          "prompt": "0.00000012",
+          "completion": "0.0000008",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.000000008",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": true,
+        "audio": false,
+        "cancellation": false,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_max_tokens": true,
+        "max_output": 393216,
+        "quantization": "fp8",
         "stability": "stable"
       },
       {
@@ -8585,7 +8864,8 @@
           "xhigh",
           "max"
         ],
-        "max_output": 393216
+        "max_output": 393216,
+        "deactivated_at": "2026-12-22T00:00:00.000Z"
       },
       {
         "providerId": "deepseek",
@@ -9176,7 +9456,9 @@
         "web_search_forced_only": false,
         "reasoning": true,
         "reasoning_efforts": ["minimal", "low", "medium", "high", "max"],
-        "max_output": 393216
+        "max_output": 393216,
+        "deprecated_at": "2026-12-25T00:00:00.000Z",
+        "deactivated_at": "2027-01-03T00:00:00.000Z"
       },
       {
         "providerId": "prime-intellect",
@@ -9207,6 +9489,48 @@
         "reasoning": true,
         "reasoning_efforts": ["none", "low", "high", "max"],
         "max_output": 131072
+      },
+      {
+        "providerId": "corvex-ai",
+        "externalId": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "pricing": {
+          "prompt": "0.00000008",
+          "completion": "0.0000003",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.0000000015",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005",
+          "discount": "0.05"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": false,
+        "audio": false,
+        "cancellation": false,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "reasoning_max_tokens": false,
+        "max_output": 262144,
+        "quantization": "fp8",
+        "stability": "stable"
       },
       {
         "providerId": "entrim",
@@ -9284,17 +9608,18 @@
         "stability": "stable"
       },
       {
-        "providerId": "runware",
-        "externalId": "deepseek-v4.1-flash-1017",
+        "providerId": "flexai",
+        "externalId": "DeepSeek-V4.1-Flash-1017",
         "pricing": {
-          "prompt": "0.00000015",
-          "completion": "0.0000006",
+          "prompt": "0.000000045",
+          "completion": "0.00000027",
           "image": "0",
           "request": "0",
-          "input_cache_read": "0.00000001",
+          "input_cache_read": "0.000000003",
           "input_cache_write": "0",
           "input_cache_write_1h": "0",
-          "web_search": "0.005"
+          "web_search": "0.005",
+          "discount": "0.03"
         },
         "inference_locations": ["global"],
         "context_length": 1048576,
@@ -9304,16 +9629,16 @@
         "cancellation": false,
         "tools": true,
         "parallelToolCalls": false,
-        "supported_tool_choices": ["auto", "required"],
         "json_output": true,
         "structured_outputs": true,
         "web_search": true,
         "web_search_native": false,
         "web_search_forced_only": false,
         "reasoning": true,
-        "reasoning_efforts": ["none", "low", "high", "xhigh", "max"],
+        "reasoning_efforts": ["medium", "high", "max", "low"],
         "reasoning_max_tokens": false,
         "max_output": 393216,
+        "quantization": "fp8",
         "stability": "stable"
       },
       {
@@ -9349,6 +9674,39 @@
         "stability": "stable"
       },
       {
+        "providerId": "runware",
+        "externalId": "deepseek-v4.1-flash-1017",
+        "pricing": {
+          "prompt": "0.00000015",
+          "completion": "0.0000006",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.00000001",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": true,
+        "audio": false,
+        "cancellation": false,
+        "tools": true,
+        "parallelToolCalls": false,
+        "supported_tool_choices": ["auto", "required"],
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": ["none", "low", "high", "xhigh", "max"],
+        "reasoning_max_tokens": false,
+        "max_output": 393216,
+        "stability": "stable"
+      },
+      {
         "providerId": "canopywave",
         "externalId": "deepseek/deepseek-v4.1-flash",
         "pricing": {
@@ -9375,82 +9733,6 @@
         "web_search_native": false,
         "web_search_forced_only": false,
         "reasoning": true,
-        "reasoning_max_tokens": false,
-        "max_output": 393216,
-        "quantization": "fp8",
-        "stability": "stable"
-      },
-      {
-        "providerId": "corvex-ai",
-        "externalId": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
-        "pricing": {
-          "prompt": "0.00000008",
-          "completion": "0.0000003",
-          "image": "0",
-          "request": "0",
-          "input_cache_read": "0.0000000015",
-          "input_cache_write": "0",
-          "input_cache_write_1h": "0",
-          "web_search": "0.005",
-          "discount": "0.05"
-        },
-        "inference_locations": ["global"],
-        "context_length": 1048576,
-        "streaming": true,
-        "vision": true,
-        "audio": false,
-        "cancellation": false,
-        "tools": true,
-        "parallelToolCalls": false,
-        "json_output": true,
-        "structured_outputs": true,
-        "web_search": true,
-        "web_search_native": false,
-        "web_search_forced_only": false,
-        "reasoning": true,
-        "reasoning_efforts": [
-          "none",
-          "minimal",
-          "low",
-          "medium",
-          "high",
-          "xhigh",
-          "max"
-        ],
-        "reasoning_max_tokens": false,
-        "max_output": 262144,
-        "quantization": "fp8",
-        "stability": "stable"
-      },
-      {
-        "providerId": "flexai",
-        "externalId": "DeepSeek-V4.1-Flash-1017",
-        "pricing": {
-          "prompt": "0.000000045",
-          "completion": "0.00000027",
-          "image": "0",
-          "request": "0",
-          "input_cache_read": "0.000000003",
-          "input_cache_write": "0",
-          "input_cache_write_1h": "0",
-          "web_search": "0.005",
-          "discount": "0.03"
-        },
-        "inference_locations": ["global"],
-        "context_length": 1048576,
-        "streaming": true,
-        "vision": true,
-        "audio": false,
-        "cancellation": false,
-        "tools": true,
-        "parallelToolCalls": false,
-        "json_output": true,
-        "structured_outputs": true,
-        "web_search": true,
-        "web_search_native": false,
-        "web_search_forced_only": false,
-        "reasoning": true,
-        "reasoning_efforts": ["medium", "high", "max", "low"],
         "reasoning_max_tokens": false,
         "max_output": 393216,
         "quantization": "fp8",
@@ -9486,6 +9768,39 @@
         "reasoning_efforts": ["low", "medium", "high", "none"],
         "reasoning_max_tokens": false,
         "max_output": 393216,
+        "stability": "stable"
+      },
+      {
+        "providerId": "sciforium",
+        "externalId": "/deployments/serverless/deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "pricing": {
+          "prompt": "0.0000002",
+          "completion": "0.0000008",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.000000004",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": true,
+        "audio": false,
+        "cancellation": false,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": ["none", "low", "high", "xhigh", "max"],
+        "reasoning_max_tokens": false,
+        "max_output": 393216,
+        "quantization": "fp8",
         "stability": "stable"
       },
       {
@@ -9711,6 +10026,61 @@
           "tool_choice",
           "reasoning_effort"
         ]
+      },
+      {
+        "providerId": "tencent",
+        "externalId": "deepseek/deepseek-flash",
+        "pricing": {
+          "prompt": "0.15e-6",
+          "completion": "0.6e-6",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.003e-6",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005",
+          "peak": {
+            "peak": {
+              "prompt": "0.3e-6",
+              "completion": "1.2e-6",
+              "input_cache_read": "0.006e-6"
+            },
+            "off_peak": {
+              "prompt": "0.15e-6",
+              "completion": "0.6e-6",
+              "input_cache_read": "0.003e-6"
+            },
+            "hours_utc": [
+              [1, 4],
+              [6, 10]
+            ],
+            "off_peak_days_utc": [0, 6]
+          }
+        },
+        "inference_locations": ["global"],
+        "context_length": 1000000,
+        "streaming": true,
+        "vision": true,
+        "cancellation": true,
+        "tools": true,
+        "parallelToolCalls": false,
+        "supported_tool_choices": ["auto", "none"],
+        "json_output": true,
+        "structured_outputs": false,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "max_output": 393216
       },
       {
         "providerId": "inference.net",
@@ -10094,6 +10464,35 @@
         "max_output": 131072
       },
       {
+        "providerId": "baidu",
+        "externalId": "deepseek-v4.1-flash-1214",
+        "pricing": {
+          "prompt": "0.15e-6",
+          "completion": "0.6e-6",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.003e-6",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": true,
+        "cancellation": true,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": ["none", "low", "high", "max"],
+        "max_output": 393216
+      },
+      {
         "providerId": "flexai",
         "externalId": "DeepSeek-V4.1-Flash-1214",
         "pricing": {
@@ -10132,11 +10531,11 @@
         "providerId": "canopywave",
         "externalId": "deepseek/deepseek-v4.1-flash-1214",
         "pricing": {
-          "prompt": "0.0000003",
-          "completion": "0.0000012",
+          "prompt": "0.00000009",
+          "completion": "0.00000035",
           "image": "0",
           "request": "0",
-          "input_cache_read": "0.000000006",
+          "input_cache_read": "0.000000002",
           "input_cache_write": "0",
           "input_cache_write_1h": "0",
           "web_search": "0.005"
@@ -10158,37 +10557,6 @@
         "reasoning_max_tokens": false,
         "max_output": 943718,
         "quantization": "fp8",
-        "stability": "stable"
-      },
-      {
-        "providerId": "runware",
-        "externalId": "deepseek:v4.1@flash-1214-llmgateway",
-        "pricing": {
-          "prompt": "0.00000015",
-          "completion": "0.0000006",
-          "image": "0",
-          "request": "0",
-          "input_cache_read": "0.000000003",
-          "input_cache_write": "0",
-          "input_cache_write_1h": "0",
-          "web_search": "0.005"
-        },
-        "inference_locations": ["global"],
-        "context_length": 1048576,
-        "streaming": true,
-        "vision": false,
-        "audio": false,
-        "cancellation": false,
-        "tools": false,
-        "parallelToolCalls": false,
-        "json_output": false,
-        "structured_outputs": false,
-        "web_search": true,
-        "web_search_native": false,
-        "web_search_forced_only": false,
-        "reasoning": false,
-        "reasoning_max_tokens": false,
-        "max_output": 393216,
         "stability": "stable"
       },
       {
@@ -10233,6 +10601,111 @@
         "stability": "stable"
       },
       {
+        "providerId": "scx-ai-gp",
+        "externalId": "DeepSeek-V4.1-flash-1214",
+        "pricing": {
+          "prompt": "0.0000001",
+          "completion": "0.0000004",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.0000000025",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1050000,
+        "streaming": true,
+        "vision": true,
+        "audio": false,
+        "cancellation": false,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": true,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": ["none", "low", "medium", "high"],
+        "reasoning_max_tokens": false,
+        "max_output": 393200,
+        "stability": "stable"
+      },
+      {
+        "providerId": "thaumic-ai",
+        "externalId": "deepseek-v4.1-flash-1214",
+        "pricing": {
+          "prompt": "0.00000015",
+          "completion": "0.0000006",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.000000003",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": true,
+        "audio": false,
+        "cancellation": false,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "reasoning_max_tokens": false,
+        "max_output": 393216,
+        "stability": "stable"
+      },
+      {
+        "providerId": "entrim",
+        "externalId": "deepseek-v4.1-flash-1214",
+        "pricing": {
+          "prompt": "0.0000002",
+          "completion": "0.0000006",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.000000005",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005",
+          "discount": "0.1"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": true,
+        "audio": false,
+        "cancellation": false,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": ["none", "high", "medium", "low", "xhigh", "max"],
+        "reasoning_max_tokens": false,
+        "max_output": 943718,
+        "quantization": "fp8",
+        "stability": "stable"
+      },
+      {
         "providerId": "consensusprotocol",
         "externalId": "dsv41-flash-1214",
         "pricing": {
@@ -10273,45 +10746,46 @@
         "stability": "stable"
       },
       {
-        "providerId": "scx-ai-gp",
-        "externalId": "DeepSeek-V4.1-flash-1214",
+        "providerId": "runware",
+        "externalId": "deepseek:v4.1@flash-1214-llmgateway",
         "pricing": {
-          "prompt": "0.0000001",
-          "completion": "0.0000004",
+          "prompt": "0.00000015",
+          "completion": "0.0000006",
           "image": "0",
           "request": "0",
-          "input_cache_read": "0.0000000025",
+          "input_cache_read": "0.000000003",
           "input_cache_write": "0",
-          "input_cache_write_1h": "0"
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
         },
         "inference_locations": ["global"],
-        "context_length": 1050000,
+        "context_length": 1048576,
         "streaming": true,
-        "vision": true,
+        "vision": false,
         "audio": false,
         "cancellation": false,
-        "tools": true,
+        "tools": false,
         "parallelToolCalls": false,
-        "json_output": true,
-        "structured_outputs": true,
+        "json_output": false,
+        "structured_outputs": false,
         "web_search": true,
-        "web_search_native": true,
+        "web_search_native": false,
         "web_search_forced_only": false,
-        "reasoning": true,
-        "reasoning_efforts": ["none", "low", "medium", "high"],
+        "reasoning": false,
         "reasoning_max_tokens": false,
-        "max_output": 393200,
+        "max_output": 393216,
         "stability": "stable"
       }
     ],
     "pricing": {
-      "prompt": "0.0000001",
-      "completion": "0.0000004",
+      "prompt": "0.00000009",
+      "completion": "0.00000035",
       "image": "0",
       "request": "0",
-      "input_cache_read": "0.0000000025",
+      "input_cache_read": "0.000000002",
       "input_cache_write": "0",
       "input_cache_write_1h": "0",
+      "web_search": "0.005",
       "internal_reasoning": "0"
     },
     "context_length": 1050000,
@@ -10451,6 +10925,94 @@
     ],
     "json_output": true,
     "structured_outputs": true,
+    "free": false,
+    "image_input_required": false,
+    "stability": "stable"
+  },
+  {
+    "id": "deepseek-v4.1-flash-1214-uncensored",
+    "name": "DeepSeek V4.1 Flash 1214 Uncensored (HeimdaLLM)",
+    "display_name": "DeepSeek V4.1 Flash 1214 Uncensored (HeimdaLLM)",
+    "aliases": [],
+    "created": 1798015019,
+    "description": "(empty)",
+    "family": "deepseek",
+    "architecture": {
+      "input_modalities": ["text"],
+      "output_modalities": ["text"],
+      "tokenizer": "GPT"
+    },
+    "top_provider": {
+      "is_moderated": true
+    },
+    "providers": [
+      {
+        "providerId": "consensusprotocol",
+        "externalId": "dsv41-flash-1214-uncensored",
+        "pricing": {
+          "prompt": "0.00000025",
+          "completion": "0.00000065",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.000000002",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": false,
+        "audio": false,
+        "cancellation": false,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": false,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "reasoning_max_tokens": false,
+        "stability": "stable"
+      }
+    ],
+    "pricing": {
+      "prompt": "0.00000025",
+      "completion": "0.00000065",
+      "image": "0",
+      "request": "0",
+      "input_cache_read": "0.000000002",
+      "input_cache_write": "0",
+      "input_cache_write_1h": "0",
+      "web_search": "0.005",
+      "internal_reasoning": "0"
+    },
+    "context_length": 1048576,
+    "supported_parameters": [
+      "temperature",
+      "max_tokens",
+      "top_p",
+      "frequency_penalty",
+      "presence_penalty",
+      "stop",
+      "seed",
+      "response_format",
+      "tools",
+      "tool_choice",
+      "reasoning"
+    ],
+    "json_output": true,
+    "structured_outputs": false,
     "free": false,
     "image_input_required": false,
     "stability": "stable"
@@ -10691,6 +11253,61 @@
         ]
       },
       {
+        "providerId": "tencent",
+        "externalId": "deepseek/deepseek-flash",
+        "pricing": {
+          "prompt": "0.15e-6",
+          "completion": "0.6e-6",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.003e-6",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005",
+          "peak": {
+            "peak": {
+              "prompt": "0.3e-6",
+              "completion": "1.2e-6",
+              "input_cache_read": "0.006e-6"
+            },
+            "off_peak": {
+              "prompt": "0.15e-6",
+              "completion": "0.6e-6",
+              "input_cache_read": "0.003e-6"
+            },
+            "hours_utc": [
+              [1, 4],
+              [6, 10]
+            ],
+            "off_peak_days_utc": [0, 6]
+          }
+        },
+        "inference_locations": ["global"],
+        "context_length": 1000000,
+        "streaming": true,
+        "vision": true,
+        "cancellation": true,
+        "tools": true,
+        "parallelToolCalls": false,
+        "supported_tool_choices": ["auto", "none"],
+        "json_output": true,
+        "structured_outputs": false,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "max_output": 393216
+      },
+      {
         "providerId": "inference.net",
         "externalId": "deepseek-v4.1-flash-1214",
         "pricing": {
@@ -11072,6 +11689,35 @@
         "max_output": 131072
       },
       {
+        "providerId": "baidu",
+        "externalId": "deepseek-v4.1-flash-1214",
+        "pricing": {
+          "prompt": "0.15e-6",
+          "completion": "0.6e-6",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.003e-6",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": true,
+        "cancellation": true,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": ["none", "low", "high", "max"],
+        "max_output": 393216
+      },
+      {
         "providerId": "flexai",
         "externalId": "DeepSeek-V4.1-Flash-1214",
         "pricing": {
@@ -11110,11 +11756,11 @@
         "providerId": "canopywave",
         "externalId": "deepseek/deepseek-v4.1-flash-1214",
         "pricing": {
-          "prompt": "0.0000003",
-          "completion": "0.0000012",
+          "prompt": "0.00000009",
+          "completion": "0.00000035",
           "image": "0",
           "request": "0",
-          "input_cache_read": "0.000000006",
+          "input_cache_read": "0.000000002",
           "input_cache_write": "0",
           "input_cache_write_1h": "0",
           "web_search": "0.005"
@@ -11136,37 +11782,6 @@
         "reasoning_max_tokens": false,
         "max_output": 943718,
         "quantization": "fp8",
-        "stability": "stable"
-      },
-      {
-        "providerId": "runware",
-        "externalId": "deepseek:v4.1@flash-1214-llmgateway",
-        "pricing": {
-          "prompt": "0.00000015",
-          "completion": "0.0000006",
-          "image": "0",
-          "request": "0",
-          "input_cache_read": "0.000000003",
-          "input_cache_write": "0",
-          "input_cache_write_1h": "0",
-          "web_search": "0.005"
-        },
-        "inference_locations": ["global"],
-        "context_length": 1048576,
-        "streaming": true,
-        "vision": false,
-        "audio": false,
-        "cancellation": false,
-        "tools": false,
-        "parallelToolCalls": false,
-        "json_output": false,
-        "structured_outputs": false,
-        "web_search": true,
-        "web_search_native": false,
-        "web_search_forced_only": false,
-        "reasoning": false,
-        "reasoning_max_tokens": false,
-        "max_output": 393216,
         "stability": "stable"
       },
       {
@@ -11211,6 +11826,111 @@
         "stability": "stable"
       },
       {
+        "providerId": "scx-ai-gp",
+        "externalId": "DeepSeek-V4.1-flash-1214",
+        "pricing": {
+          "prompt": "0.0000001",
+          "completion": "0.0000004",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.0000000025",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1050000,
+        "streaming": true,
+        "vision": true,
+        "audio": false,
+        "cancellation": false,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": true,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": ["none", "low", "medium", "high"],
+        "reasoning_max_tokens": false,
+        "max_output": 393200,
+        "stability": "stable"
+      },
+      {
+        "providerId": "thaumic-ai",
+        "externalId": "deepseek-v4.1-flash-1214",
+        "pricing": {
+          "prompt": "0.00000015",
+          "completion": "0.0000006",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.000000003",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": true,
+        "audio": false,
+        "cancellation": false,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "reasoning_max_tokens": false,
+        "max_output": 393216,
+        "stability": "stable"
+      },
+      {
+        "providerId": "entrim",
+        "externalId": "deepseek-v4.1-flash-1214",
+        "pricing": {
+          "prompt": "0.0000002",
+          "completion": "0.0000006",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.000000005",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005",
+          "discount": "0.1"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": true,
+        "audio": false,
+        "cancellation": false,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": ["none", "high", "medium", "low", "xhigh", "max"],
+        "reasoning_max_tokens": false,
+        "max_output": 943718,
+        "quantization": "fp8",
+        "stability": "stable"
+      },
+      {
         "providerId": "consensusprotocol",
         "externalId": "dsv41-flash-1214",
         "pricing": {
@@ -11251,45 +11971,46 @@
         "stability": "stable"
       },
       {
-        "providerId": "scx-ai-gp",
-        "externalId": "DeepSeek-V4.1-flash-1214",
+        "providerId": "runware",
+        "externalId": "deepseek:v4.1@flash-1214-llmgateway",
         "pricing": {
-          "prompt": "0.0000001",
-          "completion": "0.0000004",
+          "prompt": "0.00000015",
+          "completion": "0.0000006",
           "image": "0",
           "request": "0",
-          "input_cache_read": "0.0000000025",
+          "input_cache_read": "0.000000003",
           "input_cache_write": "0",
-          "input_cache_write_1h": "0"
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
         },
         "inference_locations": ["global"],
-        "context_length": 1050000,
+        "context_length": 1048576,
         "streaming": true,
-        "vision": true,
+        "vision": false,
         "audio": false,
         "cancellation": false,
-        "tools": true,
+        "tools": false,
         "parallelToolCalls": false,
-        "json_output": true,
-        "structured_outputs": true,
+        "json_output": false,
+        "structured_outputs": false,
         "web_search": true,
-        "web_search_native": true,
+        "web_search_native": false,
         "web_search_forced_only": false,
-        "reasoning": true,
-        "reasoning_efforts": ["none", "low", "medium", "high"],
+        "reasoning": false,
         "reasoning_max_tokens": false,
-        "max_output": 393200,
+        "max_output": 393216,
         "stability": "stable"
       }
     ],
     "pricing": {
-      "prompt": "0.0000001",
-      "completion": "0.0000004",
+      "prompt": "0.00000009",
+      "completion": "0.00000035",
       "image": "0",
       "request": "0",
-      "input_cache_read": "0.0000000025",
+      "input_cache_read": "0.000000002",
       "input_cache_write": "0",
       "input_cache_write_1h": "0",
+      "web_search": "0.005",
       "internal_reasoning": "0"
     },
     "context_length": 1050000,
@@ -12289,6 +13010,47 @@
         "max_output": 131072
       },
       {
+        "providerId": "flexai",
+        "externalId": "Ergo",
+        "pricing": {
+          "prompt": "0.00000078",
+          "completion": "0.00000234",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.00000003",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005",
+          "discount": "0.03"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": false,
+        "audio": false,
+        "cancellation": false,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": [
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "reasoning_max_tokens": false,
+        "max_output": 131072,
+        "quantization": "fp4",
+        "stability": "stable"
+      },
+      {
         "providerId": "morph",
         "externalId": "morph-ergo",
         "pricing": {
@@ -12349,47 +13111,6 @@
         "reasoning": true,
         "reasoning_efforts": [
           "none",
-          "minimal",
-          "low",
-          "medium",
-          "high",
-          "xhigh",
-          "max"
-        ],
-        "reasoning_max_tokens": false,
-        "max_output": 131072,
-        "quantization": "fp4",
-        "stability": "stable"
-      },
-      {
-        "providerId": "flexai",
-        "externalId": "Ergo",
-        "pricing": {
-          "prompt": "0.00000078",
-          "completion": "0.00000234",
-          "image": "0",
-          "request": "0",
-          "input_cache_read": "0.00000003",
-          "input_cache_write": "0",
-          "input_cache_write_1h": "0",
-          "web_search": "0.005",
-          "discount": "0.03"
-        },
-        "inference_locations": ["global"],
-        "context_length": 1048576,
-        "streaming": true,
-        "vision": false,
-        "audio": false,
-        "cancellation": false,
-        "tools": true,
-        "parallelToolCalls": false,
-        "json_output": true,
-        "structured_outputs": true,
-        "web_search": true,
-        "web_search_native": false,
-        "web_search_forced_only": false,
-        "reasoning": true,
-        "reasoning_efforts": [
           "minimal",
           "low",
           "medium",
@@ -19032,6 +19753,45 @@
         "quantization": "bf16"
       },
       {
+        "providerId": "inference.net",
+        "externalId": "google/gemma-4-26b-a4b-it",
+        "pricing": {
+          "prompt": "0.08e-6",
+          "completion": "0.24e-6",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.04e-6",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 262144,
+        "streaming": true,
+        "vision": false,
+        "cancellation": true,
+        "tools": true,
+        "parallelToolCalls": false,
+        "supported_tool_choices": ["auto", "none", "required", "function"],
+        "json_output": true,
+        "structured_outputs": false,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "max_output": 235929,
+        "quantization": "fp8"
+      },
+      {
         "providerId": "flexai",
         "externalId": "gemma-4-26B-A4B-it",
         "pricing": {
@@ -19069,25 +19829,24 @@
           "max"
         ],
         "reasoning_max_tokens": false,
-        "max_output": 32768,
+        "max_output": 235929,
         "quantization": "bf16",
         "stability": "stable"
       }
     ],
     "pricing": {
-      "prompt": "0.00000009",
-      "completion": "0.00000027",
+      "prompt": "0.08e-6",
+      "completion": "0.24e-6",
       "image": "0",
       "request": "0",
-      "input_cache_read": "0.0000000135",
+      "input_cache_read": "0.04e-6",
       "input_cache_write": "0",
       "input_cache_write_1h": "0",
       "web_search": "0.005",
-      "discount": "0.03",
       "internal_reasoning": "0"
     },
     "context_length": 262144,
-    "max_output": 32768,
+    "max_output": 235929,
     "supported_parameters": [
       "temperature",
       "max_tokens",
@@ -21810,72 +22569,6 @@
         "max_output": 128000
       },
       {
-        "providerId": "morph",
-        "externalId": "morph-glm52-744b",
-        "pricing": {
-          "prompt": "0.00000168",
-          "completion": "0.00000528",
-          "image": "0",
-          "request": "0",
-          "input_cache_read": "0.000000312",
-          "input_cache_write": "0",
-          "input_cache_write_1h": "0",
-          "web_search": "0.005"
-        },
-        "inference_locations": ["global"],
-        "context_length": 945000,
-        "streaming": true,
-        "vision": false,
-        "audio": false,
-        "cancellation": false,
-        "tools": true,
-        "parallelToolCalls": false,
-        "json_output": true,
-        "structured_outputs": true,
-        "web_search": true,
-        "web_search_native": false,
-        "web_search_forced_only": false,
-        "reasoning": true,
-        "reasoning_max_tokens": true,
-        "max_output": 131072,
-        "quantization": "fp8",
-        "stability": "stable"
-      },
-      {
-        "providerId": "flexai",
-        "externalId": "GLM-5.2",
-        "pricing": {
-          "prompt": "0.0000007",
-          "completion": "0.0000022",
-          "image": "0",
-          "request": "0",
-          "input_cache_read": "0.000000105",
-          "input_cache_write": "0",
-          "input_cache_write_1h": "0",
-          "web_search": "0.005",
-          "discount": "0.03"
-        },
-        "inference_locations": ["global"],
-        "context_length": 1048576,
-        "streaming": true,
-        "vision": false,
-        "audio": false,
-        "cancellation": false,
-        "tools": true,
-        "parallelToolCalls": false,
-        "json_output": true,
-        "structured_outputs": true,
-        "web_search": true,
-        "web_search_native": false,
-        "web_search_forced_only": false,
-        "reasoning": true,
-        "reasoning_efforts": ["medium", "high", "max"],
-        "reasoning_max_tokens": false,
-        "max_output": 131072,
-        "quantization": "fp8",
-        "stability": "stable"
-      },
-      {
         "providerId": "canopywave",
         "externalId": "zai/glm-5.2",
         "pricing": {
@@ -21904,6 +22597,38 @@
         "reasoning": true,
         "reasoning_max_tokens": false,
         "max_output": 32768,
+        "quantization": "fp8",
+        "stability": "stable"
+      },
+      {
+        "providerId": "morph",
+        "externalId": "morph-glm52-744b",
+        "pricing": {
+          "prompt": "0.00000168",
+          "completion": "0.00000528",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.000000312",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 945000,
+        "streaming": true,
+        "vision": false,
+        "audio": false,
+        "cancellation": false,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_max_tokens": true,
+        "max_output": 131072,
         "quantization": "fp8",
         "stability": "stable"
       },
@@ -22108,36 +22833,6 @@
       "is_moderated": true
     },
     "providers": [
-      {
-        "providerId": "runpod",
-        "externalId": "glm-5.3",
-        "pricing": {
-          "prompt": "0.77e-6",
-          "completion": "2.42e-6",
-          "image": "0",
-          "request": "0",
-          "input_cache_read": "0.143e-6",
-          "input_cache_write": "0",
-          "input_cache_write_1h": "0",
-          "web_search": "0.005"
-        },
-        "inference_locations": ["global"],
-        "context_length": 262144,
-        "streaming": true,
-        "vision": false,
-        "cancellation": false,
-        "tools": true,
-        "parallelToolCalls": false,
-        "supported_tool_choices": ["auto", "none", "required", "function"],
-        "json_output": true,
-        "structured_outputs": true,
-        "web_search": true,
-        "web_search_native": false,
-        "web_search_forced_only": false,
-        "reasoning": true,
-        "reasoning_efforts": ["low", "medium", "high", "xhigh", "max"],
-        "max_output": 131072
-      },
       {
         "providerId": "tencent",
         "externalId": "glm-5.3",
@@ -22423,11 +23118,11 @@
         "providerId": "inference.net",
         "externalId": "glm-5.3",
         "pricing": {
-          "prompt": "0.9e-6",
-          "completion": "3e-6",
+          "prompt": "0.32e-6",
+          "completion": "2.8e-6",
           "image": "0",
           "request": "0",
-          "input_cache_read": "0.15e-6",
+          "input_cache_read": "0.085e-6",
           "input_cache_write": "0",
           "input_cache_write_1h": "0",
           "web_search": "0.005"
@@ -22608,6 +23303,40 @@
         "quantization": "fp4"
       },
       {
+        "providerId": "entrim",
+        "externalId": "zai-org/GLM-5.3",
+        "pricing": {
+          "prompt": "0.0000005",
+          "completion": "0.000002",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.00000015",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005",
+          "discount": "0.1"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": false,
+        "audio": false,
+        "cancellation": false,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh", "max"],
+        "reasoning_max_tokens": false,
+        "max_output": 943717,
+        "quantization": "fp4",
+        "stability": "stable"
+      },
+      {
         "providerId": "canopywave",
         "externalId": "zai/glm-5.3",
         "pricing": {
@@ -22701,40 +23430,6 @@
         "reasoning_efforts": ["low", "high", "max"],
         "reasoning_max_tokens": false,
         "max_output": 131072,
-        "stability": "stable"
-      },
-      {
-        "providerId": "entrim",
-        "externalId": "zai-org/GLM-5.3",
-        "pricing": {
-          "prompt": "0.0000005",
-          "completion": "0.000002",
-          "image": "0",
-          "request": "0",
-          "input_cache_read": "0.00000015",
-          "input_cache_write": "0",
-          "input_cache_write_1h": "0",
-          "web_search": "0.005",
-          "discount": "0.1"
-        },
-        "inference_locations": ["global"],
-        "context_length": 1048576,
-        "streaming": true,
-        "vision": false,
-        "audio": false,
-        "cancellation": false,
-        "tools": true,
-        "parallelToolCalls": false,
-        "json_output": true,
-        "structured_outputs": true,
-        "web_search": true,
-        "web_search_native": false,
-        "web_search_forced_only": false,
-        "reasoning": true,
-        "reasoning_efforts": ["low", "medium", "high", "xhigh", "max"],
-        "reasoning_max_tokens": false,
-        "max_output": 943717,
-        "quantization": "fp4",
         "stability": "stable"
       },
       {
@@ -23065,11 +23760,11 @@
         "providerId": "inference.net",
         "externalId": "glm-5.3-flash",
         "pricing": {
-          "prompt": "0.09e-6",
-          "completion": "0.28e-6",
+          "prompt": "0.1e-6",
+          "completion": "0.4e-6",
           "image": "0",
           "request": "0",
-          "input_cache_read": "0.02e-6",
+          "input_cache_read": "0.026e-6",
           "input_cache_write": "0",
           "input_cache_write_1h": "0",
           "web_search": "0.005"
@@ -23346,34 +24041,67 @@
         "stability": "stable"
       },
       {
-        "providerId": "canopywave",
-        "externalId": "zai/glm-5.3-flash",
+        "providerId": "entrim",
+        "externalId": "zai-org/GLM-5.3-Flash",
         "pricing": {
-          "prompt": "0.00000005",
-          "completion": "0.0000002",
+          "prompt": "0.0000001",
+          "completion": "0.00000035",
           "image": "0",
           "request": "0",
-          "input_cache_read": "0.00000003",
+          "input_cache_read": "0.0000000175",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005",
+          "discount": "0.1"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": true,
+        "audio": false,
+        "cancellation": false,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh", "max"],
+        "reasoning_max_tokens": false,
+        "max_output": 943717,
+        "quantization": "fp4",
+        "stability": "stable"
+      },
+      {
+        "providerId": "morph",
+        "externalId": "morph-glm53flash",
+        "pricing": {
+          "prompt": "0.00000018",
+          "completion": "0.0000006",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.000000036",
           "input_cache_write": "0",
           "input_cache_write_1h": "0",
           "web_search": "0.005"
         },
         "inference_locations": ["global"],
-        "context_length": 1000000,
+        "context_length": 945000,
         "streaming": true,
         "vision": true,
         "audio": false,
-        "cancellation": true,
+        "cancellation": false,
         "tools": true,
         "parallelToolCalls": false,
         "json_output": true,
-        "structured_outputs": false,
+        "structured_outputs": true,
         "web_search": true,
         "web_search_native": false,
         "web_search_forced_only": false,
         "reasoning": true,
-        "reasoning_efforts": ["none", "low", "high", "xhigh", "max"],
-        "reasoning_max_tokens": false,
+        "reasoning_max_tokens": true,
         "max_output": 943717,
         "quantization": "fp8",
         "stability": "stable"
@@ -23413,69 +24141,36 @@
         "stability": "stable"
       },
       {
-        "providerId": "morph",
-        "externalId": "morph-glm53flash",
+        "providerId": "canopywave",
+        "externalId": "zai/glm-5.3-flash",
         "pricing": {
-          "prompt": "0.00000018",
-          "completion": "0.0000006",
+          "prompt": "0.00000005",
+          "completion": "0.0000002",
           "image": "0",
           "request": "0",
-          "input_cache_read": "0.000000036",
+          "input_cache_read": "0.00000003",
           "input_cache_write": "0",
           "input_cache_write_1h": "0",
           "web_search": "0.005"
         },
         "inference_locations": ["global"],
-        "context_length": 945000,
+        "context_length": 1000000,
         "streaming": true,
         "vision": true,
         "audio": false,
-        "cancellation": false,
+        "cancellation": true,
         "tools": true,
         "parallelToolCalls": false,
         "json_output": true,
-        "structured_outputs": true,
+        "structured_outputs": false,
         "web_search": true,
         "web_search_native": false,
         "web_search_forced_only": false,
         "reasoning": true,
-        "reasoning_max_tokens": true,
-        "max_output": 943717,
-        "quantization": "fp8",
-        "stability": "stable"
-      },
-      {
-        "providerId": "entrim",
-        "externalId": "zai-org/GLM-5.3-Flash",
-        "pricing": {
-          "prompt": "0.0000001",
-          "completion": "0.00000035",
-          "image": "0",
-          "request": "0",
-          "input_cache_read": "0.0000000175",
-          "input_cache_write": "0",
-          "input_cache_write_1h": "0",
-          "web_search": "0.005",
-          "discount": "0.1"
-        },
-        "inference_locations": ["global"],
-        "context_length": 1048576,
-        "streaming": true,
-        "vision": true,
-        "audio": false,
-        "cancellation": false,
-        "tools": true,
-        "parallelToolCalls": false,
-        "json_output": true,
-        "structured_outputs": true,
-        "web_search": true,
-        "web_search_native": false,
-        "web_search_forced_only": false,
-        "reasoning": true,
-        "reasoning_efforts": ["low", "medium", "high", "xhigh", "max"],
+        "reasoning_efforts": ["none", "low", "high", "xhigh", "max"],
         "reasoning_max_tokens": false,
         "max_output": 943717,
-        "quantization": "fp4",
+        "quantization": "fp8",
         "stability": "stable"
       },
       {
@@ -24215,6 +24910,71 @@
         "max_output": 943718
       },
       {
+        "providerId": "inference.net",
+        "externalId": "glm-5.4",
+        "pricing": {
+          "prompt": "1.35e-6",
+          "completion": "4.2e-6",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.21e-6",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": false,
+        "cancellation": true,
+        "tools": true,
+        "parallelToolCalls": false,
+        "supported_tool_choices": ["auto", "none"],
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": ["low", "high", "max"],
+        "min_cacheable_tokens": 64,
+        "max_output": 943718,
+        "max_temperature": 1,
+        "quantization": "fp8"
+      },
+      {
+        "providerId": "deepinfra",
+        "externalId": "zai-org/GLM-5.4",
+        "pricing": {
+          "prompt": "1.19e-6",
+          "completion": "3.74e-6",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.221e-6",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1000000,
+        "streaming": true,
+        "vision": true,
+        "cancellation": true,
+        "tools": true,
+        "parallelToolCalls": false,
+        "supported_tool_choices": ["auto", "none", "required", "function"],
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": ["low", "high", "max"],
+        "max_output": 131072,
+        "max_temperature": 1,
+        "quantization": "fp4"
+      },
+      {
         "providerId": "scx-ai-gp",
         "externalId": "glm-5.4",
         "pricing": {
@@ -24244,14 +25004,55 @@
         "reasoning_max_tokens": false,
         "max_output": 131072,
         "stability": "stable"
+      },
+      {
+        "providerId": "flexai",
+        "externalId": "GLM-5.4",
+        "pricing": {
+          "prompt": "0.00000135",
+          "completion": "0.0000042",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.0000002025",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005",
+          "discount": "0.03"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": false,
+        "audio": false,
+        "cancellation": false,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": [
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "reasoning_max_tokens": false,
+        "max_output": 943718,
+        "quantization": "fp8",
+        "stability": "stable"
       }
     ],
     "pricing": {
-      "prompt": "1.2e-6",
-      "completion": "4e-6",
+      "prompt": "1.19e-6",
+      "completion": "3.74e-6",
       "image": "0",
       "request": "0",
-      "input_cache_read": "0.22e-6",
+      "input_cache_read": "0.221e-6",
       "input_cache_write": "0",
       "input_cache_write_1h": "0",
       "web_search": "0.005",
@@ -37732,7 +38533,8 @@
           "xhigh",
           "max"
         ],
-        "max_output": 65536
+        "max_output": 65536,
+        "deactivated_at": "2026-12-24T06:00:00.000Z"
       },
       {
         "providerId": "deepinfra",
@@ -37770,7 +38572,9 @@
           "max"
         ],
         "max_output": 131072,
-        "quantization": "fp4"
+        "quantization": "fp4",
+        "deprecated_at": "2027-01-05T00:00:00.000Z",
+        "deactivated_at": "2027-01-05T00:00:00.000Z"
       },
       {
         "providerId": "fireworks",
@@ -37999,6 +38803,120 @@
     "free": false
   },
   {
+    "id": "hy4.1-flash",
+    "name": "Hy4.1 Flash",
+    "display_name": "Hy4.1 Flash",
+    "created": 1798070400,
+    "description": "Tencent's fast, low-cost Hy4.1 tier and the successor to Hy4 Flash, with reasoning, image understanding and a 1M context window for high-volume coding, agentic and everyday workloads.",
+    "family": "tencent",
+    "architecture": {
+      "input_modalities": ["text", "image"],
+      "output_modalities": ["text"],
+      "tokenizer": "GPT"
+    },
+    "top_provider": {
+      "is_moderated": true
+    },
+    "providers": [
+      {
+        "providerId": "tencent",
+        "externalId": "hy4-flash",
+        "pricing": {
+          "prompt": "0.07e-6",
+          "completion": "0.281e-6",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.003e-6",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1000000,
+        "streaming": true,
+        "vision": true,
+        "cancellation": true,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "max_output": 65536
+      },
+      {
+        "providerId": "deepinfra",
+        "externalId": "tencent/Hy4.1-flash",
+        "pricing": {
+          "prompt": "0.07e-6",
+          "completion": "0.281e-6",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.003e-6",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": true,
+        "cancellation": true,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": ["none", "low", "medium", "high", "xhigh"],
+        "max_output": 131072,
+        "quantization": "fp4"
+      }
+    ],
+    "pricing": {
+      "prompt": "0.07e-6",
+      "completion": "0.281e-6",
+      "image": "0",
+      "request": "0",
+      "input_cache_read": "0.003e-6",
+      "input_cache_write": "0",
+      "input_cache_write_1h": "0",
+      "web_search": "0.005",
+      "internal_reasoning": "0"
+    },
+    "context_length": 1048576,
+    "max_output": 131072,
+    "supported_parameters": [
+      "temperature",
+      "max_tokens",
+      "top_p",
+      "frequency_penalty",
+      "presence_penalty",
+      "stop",
+      "seed",
+      "response_format",
+      "tools",
+      "tool_choice",
+      "reasoning"
+    ],
+    "json_output": true,
+    "structured_outputs": true,
+    "free": false
+  },
+  {
     "id": "inkling-2-mini",
     "name": "Inkling 2 Mini",
     "display_name": "Inkling 2 Mini",
@@ -38090,6 +39008,86 @@
         ],
         "max_output": 65536,
         "quantization": "fp4"
+      },
+      {
+        "providerId": "inference.net",
+        "externalId": "thinkingmachines/inkling-2-mini",
+        "pricing": {
+          "prompt": "0.06e-6",
+          "completion": "0.24e-6",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.01e-6",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 262144,
+        "streaming": true,
+        "vision": true,
+        "cancellation": true,
+        "tools": true,
+        "parallelToolCalls": false,
+        "supported_tool_choices": ["auto", "none", "function"],
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "max_output": 65536,
+        "quantization": "fp4"
+      },
+      {
+        "providerId": "flexai",
+        "externalId": "Inkling-2-Mini",
+        "pricing": {
+          "prompt": "0.000000075",
+          "completion": "0.0000003",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.0000000112",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005",
+          "discount": "0.03"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": true,
+        "audio": false,
+        "cancellation": false,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": [
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "reasoning_max_tokens": false,
+        "max_output": 1048576,
+        "quantization": "fp4",
+        "stability": "stable"
       }
     ],
     "pricing": {
@@ -40453,51 +41451,6 @@
         ]
       },
       {
-        "providerId": "runpod",
-        "externalId": "kimi-k3",
-        "pricing": {
-          "prompt": "3.0e-6",
-          "completion": "15.0e-6",
-          "image": "0",
-          "request": "0",
-          "input_cache_read": "0.3e-6",
-          "input_cache_write": "0",
-          "input_cache_write_1h": "0",
-          "web_search": "0.005"
-        },
-        "inference_locations": ["global"],
-        "context_length": 1048576,
-        "streaming": true,
-        "vision": true,
-        "cancellation": false,
-        "tools": true,
-        "parallelToolCalls": false,
-        "supported_tool_choices": ["auto", "none", "required"],
-        "json_output": true,
-        "structured_outputs": true,
-        "web_search": true,
-        "web_search_native": false,
-        "web_search_forced_only": false,
-        "reasoning": true,
-        "reasoning_efforts": [
-          "none",
-          "minimal",
-          "low",
-          "medium",
-          "high",
-          "xhigh",
-          "max"
-        ],
-        "max_output": 1048576,
-        "supported_parameters": [
-          "max_tokens",
-          "response_format",
-          "tools",
-          "tool_choice",
-          "reasoning_effort"
-        ]
-      },
-      {
         "providerId": "novita",
         "externalId": "moonshotai/kimi-k3",
         "pricing": {
@@ -41085,51 +42038,6 @@
         "max_output": 1048576
       },
       {
-        "providerId": "runpod",
-        "externalId": "kimi-k3.1-pro",
-        "pricing": {
-          "prompt": "2.0e-6",
-          "completion": "10.0e-6",
-          "image": "0",
-          "request": "0",
-          "input_cache_read": "0.2e-6",
-          "input_cache_write": "0",
-          "input_cache_write_1h": "0",
-          "web_search": "0.005"
-        },
-        "inference_locations": ["global"],
-        "context_length": 1048576,
-        "streaming": true,
-        "vision": true,
-        "cancellation": false,
-        "tools": true,
-        "parallelToolCalls": false,
-        "supported_tool_choices": ["auto", "none", "required"],
-        "json_output": true,
-        "structured_outputs": true,
-        "web_search": true,
-        "web_search_native": false,
-        "web_search_forced_only": false,
-        "reasoning": true,
-        "reasoning_efforts": [
-          "none",
-          "minimal",
-          "low",
-          "medium",
-          "high",
-          "xhigh",
-          "max"
-        ],
-        "max_output": 1048576,
-        "supported_parameters": [
-          "max_tokens",
-          "response_format",
-          "tools",
-          "tool_choice",
-          "reasoning_effort"
-        ]
-      },
-      {
         "providerId": "moonshot",
         "externalId": "kimi-k3.1-pro",
         "pricing": {
@@ -41412,38 +42320,6 @@
         "stability": "stable"
       },
       {
-        "providerId": "morph",
-        "externalId": "morph-kimik31",
-        "pricing": {
-          "prompt": "0.0000025",
-          "completion": "0.000014",
-          "image": "0",
-          "request": "0",
-          "input_cache_read": "0.00000029",
-          "input_cache_write": "0",
-          "input_cache_write_1h": "0",
-          "web_search": "0.005"
-        },
-        "inference_locations": ["global"],
-        "context_length": 1048576,
-        "streaming": true,
-        "vision": true,
-        "audio": false,
-        "cancellation": false,
-        "tools": true,
-        "parallelToolCalls": false,
-        "json_output": true,
-        "structured_outputs": true,
-        "web_search": true,
-        "web_search_native": false,
-        "web_search_forced_only": false,
-        "reasoning": true,
-        "reasoning_max_tokens": true,
-        "max_output": 1048576,
-        "quantization": "fp8",
-        "stability": "stable"
-      },
-      {
         "providerId": "canopywave",
         "externalId": "moonshotai/kimi-k3.1-pro",
         "pricing": {
@@ -41473,6 +42349,38 @@
         "reasoning_max_tokens": false,
         "max_output": 1000000,
         "quantization": "fp16",
+        "stability": "stable"
+      },
+      {
+        "providerId": "morph",
+        "externalId": "morph-kimik31",
+        "pricing": {
+          "prompt": "0.0000025",
+          "completion": "0.000014",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.00000029",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": true,
+        "audio": false,
+        "cancellation": false,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_max_tokens": true,
+        "max_output": 1048576,
+        "quantization": "fp8",
         "stability": "stable"
       },
       {
@@ -41758,51 +42666,6 @@
     },
     "providers": [
       {
-        "providerId": "runpod",
-        "externalId": "kimi-k3.1-pro-highspeed",
-        "pricing": {
-          "prompt": "4.0e-6",
-          "completion": "20.0e-6",
-          "image": "0",
-          "request": "0",
-          "input_cache_read": "0.2e-6",
-          "input_cache_write": "0",
-          "input_cache_write_1h": "0",
-          "web_search": "0.005"
-        },
-        "inference_locations": ["global"],
-        "context_length": 1048576,
-        "streaming": true,
-        "vision": true,
-        "cancellation": false,
-        "tools": true,
-        "parallelToolCalls": false,
-        "supported_tool_choices": ["auto", "none", "required"],
-        "json_output": true,
-        "structured_outputs": true,
-        "web_search": true,
-        "web_search_native": false,
-        "web_search_forced_only": false,
-        "reasoning": true,
-        "reasoning_efforts": [
-          "none",
-          "minimal",
-          "low",
-          "medium",
-          "high",
-          "xhigh",
-          "max"
-        ],
-        "max_output": 1048576,
-        "supported_parameters": [
-          "max_tokens",
-          "response_format",
-          "tools",
-          "tool_choice",
-          "reasoning_effort"
-        ]
-      },
-      {
         "providerId": "moonshot",
         "externalId": "kimi-k3.1-pro-highspeed",
         "pricing": {
@@ -42001,6 +42864,85 @@
       "input_cache_read": "0.2e-6",
       "input_cache_write": "0",
       "input_cache_write_1h": "0",
+      "web_search": "0.005",
+      "internal_reasoning": "0"
+    },
+    "context_length": 1048576,
+    "max_output": 1048576,
+    "supported_parameters": [
+      "max_tokens",
+      "response_format",
+      "tools",
+      "tool_choice",
+      "reasoning_effort",
+      "reasoning"
+    ],
+    "json_output": true,
+    "structured_outputs": true,
+    "free": false
+  },
+  {
+    "id": "kimi-k3.2-flash",
+    "name": "Kimi K3.2 Flash",
+    "display_name": "Kimi K3.2 Flash",
+    "created": 1797897600,
+    "description": "Kimi's first Flash model, a fast and low-cost always-reasoning model with vision input, tool calling, and a 1M-token context window.",
+    "family": "moonshot",
+    "architecture": {
+      "input_modalities": ["text", "image"],
+      "output_modalities": ["text"],
+      "tokenizer": "GPT"
+    },
+    "top_provider": {
+      "is_moderated": true
+    },
+    "providers": [
+      {
+        "providerId": "moonshot",
+        "externalId": "kimi-k3.2-flash",
+        "pricing": {
+          "prompt": "0.3e-6",
+          "completion": "1.2e-6",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.006e-6",
+          "input_cache_write": "0.3e-6",
+          "input_cache_write_1h": "0.6e-6",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": true,
+        "cancellation": true,
+        "tools": true,
+        "parallelToolCalls": false,
+        "supported_tool_choices": ["auto", "none", "required"],
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh", "max"],
+        "max_output": 1048576,
+        "supported_parameters": [
+          "max_tokens",
+          "response_format",
+          "tools",
+          "tool_choice",
+          "reasoning_effort"
+        ]
+      }
+    ],
+    "pricing": {
+      "prompt": "0.3e-6",
+      "completion": "1.2e-6",
+      "image": "0",
+      "request": "0",
+      "input_cache_read": "0.006e-6",
+      "input_cache_write": "0.3e-6",
+      "input_cache_write_1h": "0.6e-6",
       "web_search": "0.005",
       "internal_reasoning": "0"
     },
@@ -43033,6 +43975,89 @@
         "reasoning": true,
         "reasoning_efforts": ["none", "low", "medium", "high"],
         "min_cacheable_tokens": 4096,
+        "max_output": 262144,
+        "quantization": "fp4",
+        "deprecated_at": "2027-01-04T00:00:00.000Z",
+        "deactivated_at": "2027-01-04T00:00:00.000Z"
+      }
+    ],
+    "pricing": {
+      "prompt": "0.3e-6",
+      "completion": "0.9e-6",
+      "image": "0",
+      "request": "0",
+      "input_cache_read": "0.06e-6",
+      "input_cache_write": "0",
+      "input_cache_write_1h": "0",
+      "web_search": "0.005",
+      "internal_reasoning": "0"
+    },
+    "context_length": 262144,
+    "max_output": 262144,
+    "supported_parameters": [
+      "temperature",
+      "max_tokens",
+      "top_p",
+      "frequency_penalty",
+      "presence_penalty",
+      "stop",
+      "seed",
+      "response_format",
+      "tools",
+      "tool_choice",
+      "reasoning"
+    ],
+    "json_output": true,
+    "structured_outputs": true,
+    "free": false,
+    "deprecated_at": "2027-01-04T00:00:00.000Z",
+    "deactivated_at": "2027-01-04T00:00:00.000Z"
+  },
+  {
+    "id": "ling-3.3-flash",
+    "name": "Ling 3.3 Flash",
+    "display_name": "Ling 3.3 Flash",
+    "created": 1798070400,
+    "description": "InclusionAI's native multimodal hybrid-reasoning MoE model (560B total, 25B active) for agentic coding, workflow automation, long documents, and image understanding.",
+    "family": "inclusionai",
+    "architecture": {
+      "input_modalities": ["text", "image"],
+      "output_modalities": ["text"],
+      "tokenizer": "GPT"
+    },
+    "top_provider": {
+      "is_moderated": true
+    },
+    "providers": [
+      {
+        "providerId": "deepinfra",
+        "externalId": "inclusionAI/Ling-3.3-flash",
+        "pricing": {
+          "prompt": "0.3e-6",
+          "completion": "0.9e-6",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.06e-6",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 262144,
+        "streaming": true,
+        "vision": true,
+        "cancellation": true,
+        "tools": true,
+        "parallelToolCalls": false,
+        "supported_tool_choices": ["auto", "none", "required", "function"],
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": ["none", "low", "medium", "high"],
+        "min_cacheable_tokens": 1920,
         "max_output": 262144,
         "quantization": "fp4"
       }
@@ -45753,39 +46778,6 @@
         "max_output": 1040384
       },
       {
-        "providerId": "canopywave",
-        "externalId": "minimax/minimax-m3.1-flash",
-        "pricing": {
-          "prompt": "0.00000015",
-          "completion": "0.0000006",
-          "image": "0",
-          "request": "0",
-          "input_cache_read": "0.000000015",
-          "input_cache_write": "0",
-          "input_cache_write_1h": "0",
-          "web_search": "0.005"
-        },
-        "inference_locations": ["global"],
-        "context_length": 1000000,
-        "streaming": true,
-        "vision": true,
-        "audio": false,
-        "cancellation": true,
-        "tools": true,
-        "parallelToolCalls": false,
-        "json_output": true,
-        "structured_outputs": false,
-        "web_search": true,
-        "web_search_native": false,
-        "web_search_forced_only": false,
-        "reasoning": true,
-        "reasoning_efforts": ["low", "medium", "high", "xhigh", "max"],
-        "reasoning_max_tokens": false,
-        "max_output": 131072,
-        "quantization": "fp16",
-        "stability": "stable"
-      },
-      {
         "providerId": "flexai",
         "externalId": "MiniMax-M3.1-Flash",
         "pricing": {
@@ -45817,6 +46809,39 @@
         "reasoning_max_tokens": false,
         "max_output": 1048576,
         "quantization": "fp4",
+        "stability": "stable"
+      },
+      {
+        "providerId": "canopywave",
+        "externalId": "minimax/minimax-m3.1-flash",
+        "pricing": {
+          "prompt": "0.00000015",
+          "completion": "0.0000006",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.000000015",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1000000,
+        "streaming": true,
+        "vision": true,
+        "audio": false,
+        "cancellation": true,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": false,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh", "max"],
+        "reasoning_max_tokens": false,
+        "max_output": 131072,
+        "quantization": "fp16",
         "stability": "stable"
       }
     ],
@@ -47409,17 +48434,98 @@
         ],
         "max_output": 1000000,
         "max_temperature": 1
+      },
+      {
+        "providerId": "prime-intellect",
+        "externalId": "meta-models/muse-glimmer-1.5-30b",
+        "pricing": {
+          "prompt": "0.3e-6",
+          "completion": "1.2e-6",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.04e-6",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": true,
+        "cancellation": true,
+        "tools": true,
+        "parallelToolCalls": false,
+        "supported_tool_choices": ["auto", "none"],
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": [
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "max_output": 32768,
+        "max_temperature": 1,
+        "quantization": "fp4"
+      },
+      {
+        "providerId": "flexai",
+        "externalId": "Muse-Glimmer-1.5-30B",
+        "pricing": {
+          "prompt": "0.0000003",
+          "completion": "0.0000012",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.00000004",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005",
+          "discount": "0.03"
+        },
+        "inference_locations": ["global"],
+        "context_length": 1048576,
+        "streaming": true,
+        "vision": true,
+        "audio": false,
+        "cancellation": false,
+        "tools": true,
+        "parallelToolCalls": false,
+        "json_output": true,
+        "structured_outputs": true,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": [
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "reasoning_max_tokens": false,
+        "max_output": 1000000,
+        "quantization": "fp4",
+        "stability": "stable"
       }
     ],
     "pricing": {
-      "prompt": "0.3e-6",
-      "completion": "1.2e-6",
+      "prompt": "0.0000003",
+      "completion": "0.0000012",
       "image": "0",
       "request": "0",
-      "input_cache_read": "0.04e-6",
+      "input_cache_read": "0.00000004",
       "input_cache_write": "0",
       "input_cache_write_1h": "0",
       "web_search": "0.005",
+      "discount": "0.03",
       "internal_reasoning": "0"
     },
     "context_length": 1048576,
@@ -48498,10 +49604,138 @@
         "web_search_native": false,
         "web_search_forced_only": false,
         "reasoning": false
+      },
+      {
+        "providerId": "prime-intellect",
+        "externalId": "nvidia/nemotron-3.5-decision-8b",
+        "pricing": {
+          "prompt": "0.042e-6",
+          "completion": "0",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0"
+        },
+        "inference_locations": ["global"],
+        "context_length": 131072,
+        "streaming": false,
+        "vision": false,
+        "cancellation": true,
+        "tools": false,
+        "parallelToolCalls": false,
+        "json_output": false,
+        "web_search": false,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": false,
+        "quantization": "bf16"
+      },
+      {
+        "providerId": "flexai",
+        "externalId": "NVIDIA-Nemotron-3.5-Decision-8B",
+        "pricing": {
+          "prompt": "0.000000042",
+          "completion": "0",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "discount": "0.03"
+        },
+        "inference_locations": ["global"],
+        "context_length": 131072,
+        "streaming": false,
+        "vision": false,
+        "audio": false,
+        "cancellation": false,
+        "tools": false,
+        "parallelToolCalls": false,
+        "json_output": false,
+        "structured_outputs": false,
+        "web_search": false,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": false,
+        "reasoning_max_tokens": false,
+        "quantization": "bf16",
+        "stability": "stable"
       }
     ],
     "pricing": {
-      "prompt": "0.042e-6",
+      "prompt": "0.000000042",
+      "completion": "0",
+      "image": "0",
+      "request": "0",
+      "input_cache_read": "0",
+      "input_cache_write": "0",
+      "input_cache_write_1h": "0",
+      "discount": "0.03",
+      "internal_reasoning": "0"
+    },
+    "context_length": 131072,
+    "supported_parameters": [
+      "temperature",
+      "max_tokens",
+      "top_p",
+      "frequency_penalty",
+      "presence_penalty",
+      "stop",
+      "seed",
+      "response_format",
+      "tools",
+      "tool_choice"
+    ],
+    "json_output": false,
+    "structured_outputs": false,
+    "free": false
+  },
+  {
+    "id": "nemotron-3.5-embed-1b",
+    "name": "Nemotron 3.5 Embed 1B",
+    "display_name": "Nemotron 3.5 Embed 1B",
+    "created": 1792454400,
+    "description": "NVIDIA's compact open-weight embedding model for multilingual retrieval over long documents. Returns 2048-dim vectors by default, 32 to 2048 via dimensions. Trained with a `query: ` prefix on search queries and `passage: ` on documents.",
+    "family": "nvidia",
+    "architecture": {
+      "input_modalities": ["text"],
+      "output_modalities": ["embedding"],
+      "tokenizer": "GPT"
+    },
+    "top_provider": {
+      "is_moderated": true
+    },
+    "providers": [
+      {
+        "providerId": "deepinfra",
+        "externalId": "nvidia/Nemotron-3.5-Embed-1B-BF16",
+        "pricing": {
+          "prompt": "0.015e-6",
+          "completion": "0",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0"
+        },
+        "inference_locations": ["global"],
+        "context_length": 32768,
+        "streaming": false,
+        "vision": false,
+        "cancellation": true,
+        "tools": false,
+        "parallelToolCalls": false,
+        "json_output": false,
+        "web_search": false,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": false,
+        "quantization": "fp16"
+      }
+    ],
+    "pricing": {
+      "prompt": "0.015e-6",
       "completion": "0",
       "image": "0",
       "request": "0",
@@ -48510,7 +49744,77 @@
       "input_cache_write_1h": "0",
       "internal_reasoning": "0"
     },
-    "context_length": 131072,
+    "context_length": 32768,
+    "supported_parameters": [
+      "temperature",
+      "max_tokens",
+      "top_p",
+      "frequency_penalty",
+      "presence_penalty",
+      "stop",
+      "seed",
+      "response_format",
+      "tools",
+      "tool_choice"
+    ],
+    "json_output": false,
+    "structured_outputs": false,
+    "free": false
+  },
+  {
+    "id": "nemotron-3.5-rerank-8b",
+    "name": "Nemotron 3.5 Rerank 8B",
+    "display_name": "Nemotron 3.5 Rerank 8B",
+    "created": 1792454400,
+    "description": "NVIDIA's open-weight multilingual reranker for retrieval and RAG. Scores documents of up to 32k tokens against a query.",
+    "family": "nvidia",
+    "architecture": {
+      "input_modalities": ["text"],
+      "output_modalities": ["rerank"],
+      "tokenizer": "GPT"
+    },
+    "top_provider": {
+      "is_moderated": true
+    },
+    "providers": [
+      {
+        "providerId": "deepinfra",
+        "externalId": "nvidia/Nemotron-3.5-Rerank-8B-BF16",
+        "pricing": {
+          "prompt": "0.05e-6",
+          "completion": "0",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0"
+        },
+        "inference_locations": ["global"],
+        "context_length": 32768,
+        "streaming": false,
+        "vision": false,
+        "cancellation": true,
+        "tools": false,
+        "parallelToolCalls": false,
+        "json_output": false,
+        "web_search": false,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": false,
+        "quantization": "fp16"
+      }
+    ],
+    "pricing": {
+      "prompt": "0.05e-6",
+      "completion": "0",
+      "image": "0",
+      "request": "0",
+      "input_cache_read": "0",
+      "input_cache_write": "0",
+      "input_cache_write_1h": "0",
+      "internal_reasoning": "0"
+    },
+    "context_length": 32768,
     "supported_parameters": [
       "temperature",
       "max_tokens",
@@ -52142,6 +53446,43 @@
           "sohee",
           "uncle_fu"
         ]
+      },
+      {
+        "providerId": "deepinfra",
+        "externalId": "Qwen/Qwen3-TTS",
+        "pricing": {
+          "prompt": "0",
+          "completion": "0",
+          "image": "0",
+          "input_character": "20e-6",
+          "request": "0",
+          "input_cache_read": "0",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0"
+        },
+        "inference_locations": ["global"],
+        "context_length": 4000,
+        "streaming": false,
+        "vision": false,
+        "cancellation": true,
+        "tools": false,
+        "parallelToolCalls": false,
+        "json_output": false,
+        "web_search": false,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": false,
+        "supported_voices": [
+          "Vivian",
+          "Serena",
+          "Ryan",
+          "Aiden",
+          "Dylan",
+          "Eric",
+          "Ono_Anna",
+          "Sohee",
+          "Uncle_Fu"
+        ]
       }
     ],
     "pricing": {
@@ -53801,21 +55142,61 @@
         "min_cacheable_tokens": 2144,
         "max_output": 65536,
         "quantization": "fp8"
+      },
+      {
+        "providerId": "inference.net",
+        "externalId": "qwen/qwen3.6-35b-a3b",
+        "pricing": {
+          "prompt": "0.1e-6",
+          "completion": "0.88e-6",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0.045e-6",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "web_search": "0.005"
+        },
+        "inference_locations": ["global"],
+        "context_length": 262144,
+        "streaming": true,
+        "vision": true,
+        "cancellation": true,
+        "tools": true,
+        "parallelToolCalls": false,
+        "supported_tool_choices": ["auto", "none", "required", "function"],
+        "json_output": true,
+        "structured_outputs": false,
+        "web_search": true,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": true,
+        "reasoning_efforts": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "min_cacheable_tokens": 2176,
+        "max_output": 235929,
+        "quantization": "fp8"
       }
     ],
     "pricing": {
-      "prompt": "0.12e-6",
-      "completion": "0.9e-6",
+      "prompt": "0.1e-6",
+      "completion": "0.88e-6",
       "image": "0",
       "request": "0",
-      "input_cache_read": "0.108e-6",
+      "input_cache_read": "0.045e-6",
       "input_cache_write": "0",
       "input_cache_write_1h": "0",
       "web_search": "0.005",
       "internal_reasoning": "0"
     },
     "context_length": 262144,
-    "max_output": 65536,
+    "max_output": 235929,
     "supported_parameters": [
       "temperature",
       "max_tokens",
@@ -61181,6 +62562,92 @@
     "free": false
   },
   {
+    "id": "titan-embed-text-v2",
+    "name": "Titan Text Embeddings V2",
+    "display_name": "Titan Text Embeddings V2",
+    "created": 1714435200,
+    "description": "Amazon's multilingual text embedding model for retrieval, search and clustering. Returns normalized 1024-dim vectors by default, 512 or 256 via dimensions. Takes one input of up to 8,192 tokens per request.",
+    "family": "amazon",
+    "architecture": {
+      "input_modalities": ["text"],
+      "output_modalities": ["embedding"],
+      "tokenizer": "GPT"
+    },
+    "top_provider": {
+      "is_moderated": true
+    },
+    "providers": [
+      {
+        "providerId": "aws-bedrock",
+        "externalId": "amazon.titan-embed-text-v2:0",
+        "pricing": {
+          "prompt": "0.02e-6",
+          "completion": "0",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0"
+        },
+        "regions": [
+          {
+            "id": "us-east-1",
+            "pricing": {
+              "prompt": "0.02e-6",
+              "completion": "0",
+              "image": "0",
+              "request": "0",
+              "input_cache_read": "0",
+              "input_cache_write": "0",
+              "input_cache_write_1h": "0"
+            },
+            "context_length": 8192,
+            "streaming": false,
+            "inference_location": "us"
+          }
+        ],
+        "inference_locations": ["global", "us"],
+        "context_length": 8192,
+        "streaming": false,
+        "vision": false,
+        "cancellation": true,
+        "tools": false,
+        "parallelToolCalls": false,
+        "json_output": false,
+        "web_search": false,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": false
+      }
+    ],
+    "pricing": {
+      "prompt": "0.02e-6",
+      "completion": "0",
+      "image": "0",
+      "request": "0",
+      "input_cache_read": "0",
+      "input_cache_write": "0",
+      "input_cache_write_1h": "0",
+      "internal_reasoning": "0"
+    },
+    "context_length": 8192,
+    "supported_parameters": [
+      "temperature",
+      "max_tokens",
+      "top_p",
+      "frequency_penalty",
+      "presence_penalty",
+      "stop",
+      "seed",
+      "response_format",
+      "tools",
+      "tool_choice"
+    ],
+    "json_output": false,
+    "structured_outputs": false,
+    "free": false
+  },
+  {
     "id": "tts-1",
     "name": "TTS-1",
     "display_name": "TTS-1",
@@ -61807,6 +63274,75 @@
     "stability": "beta"
   },
   {
+    "id": "voxtral-mini-transcribe-3-0",
+    "name": "Voxtral Mini Transcribe 3.0",
+    "display_name": "Voxtral Mini Transcribe 3.0",
+    "created": 1792454400,
+    "description": "Mistral's efficient speech-to-text model for offline transcription and speaker diarization across more than 50 languages, with context biasing, via the /v1/audio/transcriptions endpoint.",
+    "family": "mistral",
+    "architecture": {
+      "input_modalities": ["text"],
+      "output_modalities": ["transcription"],
+      "tokenizer": "GPT"
+    },
+    "top_provider": {
+      "is_moderated": true
+    },
+    "providers": [
+      {
+        "providerId": "mistral",
+        "externalId": "voxtral-mini-transcribe-3-0",
+        "pricing": {
+          "prompt": "0",
+          "completion": "0",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "input_audio_hour": "0.21"
+        },
+        "inference_locations": ["eu"],
+        "streaming": false,
+        "vision": false,
+        "cancellation": true,
+        "tools": false,
+        "parallelToolCalls": false,
+        "json_output": false,
+        "web_search": false,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": false
+      }
+    ],
+    "pricing": {
+      "prompt": "0",
+      "completion": "0",
+      "image": "0",
+      "request": "0",
+      "input_cache_read": "0",
+      "input_cache_write": "0",
+      "input_cache_write_1h": "0",
+      "input_audio_hour": "0.21",
+      "internal_reasoning": "0"
+    },
+    "supported_parameters": [
+      "temperature",
+      "max_tokens",
+      "top_p",
+      "frequency_penalty",
+      "presence_penalty",
+      "stop",
+      "seed",
+      "response_format",
+      "tools",
+      "tool_choice"
+    ],
+    "json_output": false,
+    "structured_outputs": false,
+    "free": false
+  },
+  {
     "id": "voxtral-mini-transcribe-3-1",
     "name": "Voxtral Mini Transcribe 3.1",
     "display_name": "Voxtral Mini Transcribe 3.1",
@@ -61859,6 +63395,145 @@
       "input_audio_hour": "0.21",
       "internal_reasoning": "0"
     },
+    "supported_parameters": [
+      "temperature",
+      "max_tokens",
+      "top_p",
+      "frequency_penalty",
+      "presence_penalty",
+      "stop",
+      "seed",
+      "response_format",
+      "tools",
+      "tool_choice"
+    ],
+    "json_output": false,
+    "structured_outputs": false,
+    "free": false
+  },
+  {
+    "id": "voxtral-mini-tts-3-0",
+    "name": "Voxtral Mini TTS 3.0",
+    "display_name": "Voxtral Mini TTS 3.0",
+    "created": 1792454400,
+    "description": "Mistral's expressive text-to-speech model across more than 35 languages, with preset voices including emotional variants. Generates speech via the /v1/audio/speech endpoint.",
+    "family": "mistral",
+    "architecture": {
+      "input_modalities": ["text"],
+      "output_modalities": ["audio"],
+      "tokenizer": "GPT"
+    },
+    "top_provider": {
+      "is_moderated": true
+    },
+    "providers": [
+      {
+        "providerId": "mistral",
+        "externalId": "voxtral-mini-tts-3-0",
+        "pricing": {
+          "prompt": "0",
+          "completion": "0",
+          "image": "0",
+          "input_character": "13e-6",
+          "request": "0",
+          "input_cache_read": "0",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0"
+        },
+        "inference_locations": ["eu"],
+        "context_length": 10000,
+        "streaming": false,
+        "vision": false,
+        "cancellation": true,
+        "tools": false,
+        "parallelToolCalls": false,
+        "json_output": false,
+        "web_search": false,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": false,
+        "supported_voices": [
+          "en_paul_neutral",
+          "voice_3150",
+          "voice_478",
+          "voice_447",
+          "voice_485",
+          "en_paul_sad",
+          "en_paul_happy",
+          "en_paul_frustrated",
+          "en_paul_excited",
+          "en_paul_confident",
+          "en_paul_cheerful",
+          "en_paul_angry",
+          "gb_jane_sarcasm",
+          "gb_jane_confused",
+          "gb_jane_shameful",
+          "gb_jane_sad",
+          "gb_jane_neutral",
+          "gb_jane_jealousy",
+          "gb_jane_frustrated",
+          "gb_jane_curious",
+          "gb_jane_confident",
+          "voice_3149",
+          "voice_3147",
+          "voice_591",
+          "voice_590",
+          "voice_1788",
+          "voice_1787",
+          "voice_1786",
+          "gb_oliver_neutral",
+          "gb_oliver_sad",
+          "gb_oliver_excited",
+          "gb_oliver_curious",
+          "gb_oliver_confident",
+          "gb_oliver_cheerful",
+          "gb_oliver_angry",
+          "voice_479",
+          "voice_3143",
+          "voice_481",
+          "voice_483",
+          "voice_592",
+          "voice_3137",
+          "voice_589",
+          "voice_3141",
+          "fr_marie_sad",
+          "fr_marie_neutral",
+          "fr_marie_happy",
+          "fr_marie_excited",
+          "fr_marie_curious",
+          "fr_marie_angry",
+          "voice_3153",
+          "voice_3139",
+          "voice_3146",
+          "voice_482",
+          "voice_3133",
+          "voice_3136",
+          "voice_3135",
+          "voice_3145",
+          "voice_3134",
+          "voice_3154",
+          "voice_480",
+          "voice_3155",
+          "voice_3132",
+          "voice_3138",
+          "voice_3140",
+          "voice_3144",
+          "voice_3142"
+        ]
+      }
+    ],
+    "pricing": {
+      "prompt": "0",
+      "completion": "0",
+      "image": "0",
+      "input_character": "13e-6",
+      "request": "0",
+      "input_cache_read": "0",
+      "input_cache_write": "0",
+      "input_cache_write_1h": "0",
+      "internal_reasoning": "0"
+    },
+    "context_length": 10000,
     "supported_parameters": [
       "temperature",
       "max_tokens",
@@ -61998,6 +63673,75 @@
       "internal_reasoning": "0"
     },
     "context_length": 10000,
+    "supported_parameters": [
+      "temperature",
+      "max_tokens",
+      "top_p",
+      "frequency_penalty",
+      "presence_penalty",
+      "stop",
+      "seed",
+      "response_format",
+      "tools",
+      "tool_choice"
+    ],
+    "json_output": false,
+    "structured_outputs": false,
+    "free": false
+  },
+  {
+    "id": "voxtral-small-transcribe-3-0",
+    "name": "Voxtral Small Transcribe 3.0",
+    "display_name": "Voxtral Small Transcribe 3.0",
+    "created": 1792454400,
+    "description": "Mistral's high-accuracy speech-to-text model for offline transcription and speaker diarization across more than 50 languages, with context biasing, via the /v1/audio/transcriptions endpoint.",
+    "family": "mistral",
+    "architecture": {
+      "input_modalities": ["text"],
+      "output_modalities": ["transcription"],
+      "tokenizer": "GPT"
+    },
+    "top_provider": {
+      "is_moderated": true
+    },
+    "providers": [
+      {
+        "providerId": "mistral",
+        "externalId": "voxtral-small-transcribe-3-0",
+        "pricing": {
+          "prompt": "0",
+          "completion": "0",
+          "image": "0",
+          "request": "0",
+          "input_cache_read": "0",
+          "input_cache_write": "0",
+          "input_cache_write_1h": "0",
+          "input_audio_hour": "0.24"
+        },
+        "inference_locations": ["eu"],
+        "streaming": false,
+        "vision": false,
+        "cancellation": true,
+        "tools": false,
+        "parallelToolCalls": false,
+        "json_output": false,
+        "web_search": false,
+        "web_search_native": false,
+        "web_search_forced_only": false,
+        "reasoning": false
+      }
+    ],
+    "pricing": {
+      "prompt": "0",
+      "completion": "0",
+      "image": "0",
+      "request": "0",
+      "input_cache_read": "0",
+      "input_cache_write": "0",
+      "input_cache_write_1h": "0",
+      "input_audio_hour": "0.24",
+      "internal_reasoning": "0"
+    },
     "supported_parameters": [
       "temperature",
       "max_tokens",

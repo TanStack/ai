@@ -7,7 +7,7 @@ import type {
 import type { ModelMessage, StreamChunk } from '@tanstack/ai/client'
 import type { ChatClientPersistence, UIMessage } from '../src/types'
 
-function runFinishedChunk(options: {
+export function runFinishedChunk(options: {
   runId: string
   threadId: string
   finishReason: 'stop' | 'length' | 'content_filter' | 'tool_calls' | null
