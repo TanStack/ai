@@ -11,6 +11,9 @@ export default defineWorkflow('maintainer-scorecard', {
   on: [schedule('0 21 * * *'), manual()],
 }).job('scorecard', {
   timeoutMinutes: 15,
+  // The only permission that lets a CI token read issues and pull requests (issues:read, pulls:read).
+  // It also reads the assignees. The scorecard writes nothing.
+  permissions: { issues: 'triage' },
   // setup.node() downloads Node from here when .nvmrc names another Node than the image.
   egress: ['nodejs.org'],
   steps: [
