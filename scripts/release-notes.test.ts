@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { expect, it } from 'vitest'
 import { changelogSection } from './release-notes.mjs'
 
@@ -28,4 +29,18 @@ it('returns the section for one version, without its heading', () => {
 it('returns an empty string when the version has no entry', () => {
   expect(changelogSection(changelog, '1.1')).toBe('')
   expect(changelogSection(changelog, '9.0.0')).toBe('')
+})
+
+it('links to the tagged changelog for a release over the GitHub body limit', () => {
+  const tag = '@tanstack/ai-acp@0.2.4'
+  const notes = execFileSync(
+    process.execPath,
+    ['scripts/release-notes.mjs', tag],
+    {
+      encoding: 'utf8',
+    },
+  )
+  expect(notes.trim()).toBe(
+    `[Full changelog](https://github.com/TanStack/ai/blob/${tag}/packages/ai-acp/CHANGELOG.md)`,
+  )
 })
