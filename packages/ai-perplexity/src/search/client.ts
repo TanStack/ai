@@ -77,15 +77,16 @@ export class PerplexitySearchClient {
     init: { signal?: AbortSignal } = {},
   ): Promise<PerplexitySearchResponse> {
     const query = normalizeQuery(request.query)
-    validateDomainFilter(request.search_domain_filter)
+    const domainFilter = validateDomainFilter(request.search_domain_filter)
 
     const body: Record<string, unknown> = { query }
     if (request.max_results !== undefined)
       body.max_results = requireMaxResults(request.max_results)
     if (request.max_tokens_per_page !== undefined)
-      body.max_tokens_per_page = request.max_tokens_per_page
-    if (request.search_domain_filter)
-      body.search_domain_filter = request.search_domain_filter
+      body.max_tokens_per_page = requireMaxTokensPerPage(
+        request.max_tokens_per_page,
+      )
+    if (domainFilter) body.search_domain_filter = domainFilter
     if (request.search_recency_filter)
       body.search_recency_filter = request.search_recency_filter
     if (request.search_after_date_filter)
@@ -159,17 +160,37 @@ function requireMaxResults(maxResults: number): number {
   return maxResults
 }
 
-function validateDomainFilter(filter: Array<string> | undefined): void {
-  if (!filter || filter.length === 0) return
+function requireMaxTokensPerPage(maxTokensPerPage: number): number {
+  if (!Number.isInteger(maxTokensPerPage) || maxTokensPerPage < 1) {
+    throw new Error('max_tokens_per_page must be a positive integer.')
+  }
+  return maxTokensPerPage
+}
+
+function validateDomainFilter(
+  filter: Array<string> | undefined,
+): Array<string> | undefined {
+  if (!filter || filter.length === 0) return undefined
   if (filter.length > MAX_DOMAIN_FILTER) {
     throw new Error(
       `search_domain_filter must contain at most ${MAX_DOMAIN_FILTER} entries.`,
     )
   }
+  const entries = filter.map((entry) =>
+    typeof entry === 'string' ? entry.trim() : entry,
+  )
   let hasAllow = false
   let hasDeny = false
-  for (const entry of filter) {
-    if (typeof entry !== 'string' || entry.length === 0) continue
+  for (const entry of entries) {
+    const domain =
+      typeof entry === 'string' && entry.startsWith('-')
+        ? entry.slice(1).trim()
+        : entry
+    if (typeof domain !== 'string' || domain.length === 0) {
+      throw new Error(
+        'search_domain_filter entries must be non-empty domains, optionally prefixed with `-`.',
+      )
+    }
     if (entry.startsWith('-')) hasDeny = true
     else hasAllow = true
   }
@@ -178,6 +199,7 @@ function validateDomainFilter(filter: Array<string> | undefined): void {
       'search_domain_filter cannot mix allowlist and denylist entries. Use only `-domain.com` for negation, or only bare domains for allowlist.',
     )
   }
+  return entries
 }
 
 function isSearchResult(value: unknown): value is PerplexitySearchResult {
