@@ -62,7 +62,7 @@ function resolveToolName(
 }
 
 function stringifyToolOutput(update: AcpToolCallUpdate): string {
-  if (update.rawOutput !== undefined) {
+  if (update.rawOutput != null) {
     return typeof update.rawOutput === 'string'
       ? update.rawOutput
       : JSON.stringify(update.rawOutput)
@@ -122,6 +122,10 @@ export async function* translateAcpStream(
 
   let runStarted = false
   const unresolvedToolCalls = new Set<string>()
+  const toolOutputs = new Map<
+    string,
+    Pick<AcpToolCallUpdate, 'content' | 'rawOutput'>
+  >()
   const knownToolCalls = new Set<string>()
   // Calls started without `rawInput`: their ARGS + END wait for the
   // tool_call_update that carries it, or for the call to resolve, so no
@@ -192,6 +196,7 @@ export async function* translateAcpStream(
       }
     }
     unresolvedToolCalls.clear()
+    toolOutputs.clear()
   }
 
   // ACP treats an omitted and a null rawInput alike: no input yet.
@@ -286,13 +291,15 @@ export async function* translateAcpStream(
     yield* openToolCall(update)
     yield* closeAwaitingToolCall(update)
     unresolvedToolCalls.delete(update.toolCallId)
+    const output = toolOutputs.get(update.toolCallId)
+    toolOutputs.delete(update.toolCallId)
     yield {
       type: EventType.TOOL_CALL_RESULT,
       toolCallId: update.toolCallId,
       messageId: genId(),
       model,
       timestamp: now(),
-      content: stringifyToolOutput(update),
+      content: stringifyToolOutput({ ...update, ...output }),
       ...(update.status === 'failed' && { state: 'output-error' as const }),
     }
   }
@@ -300,6 +307,20 @@ export async function* translateAcpStream(
   function* handleUpdate(
     update: AcpSessionUpdate,
   ): Generator<AdapterYieldChunk> {
+    // ACP updates can omit either output field, even on completion.
+    if (
+      update.sessionUpdate === 'tool_call' ||
+      update.sessionUpdate === 'tool_call_update'
+    ) {
+      const { toolCallId, content, rawOutput } = update
+      if (content != null || rawOutput != null) {
+        const output = toolOutputs.get(toolCallId) ?? {}
+        if (content != null) output.content = content
+        if (rawOutput != null) output.rawOutput = rawOutput
+        toolOutputs.set(toolCallId, output)
+      }
+    }
+
     if (update.sessionUpdate === 'usage_update') {
       if (update.cost) sessionCost = update.cost
     } else if (update.sessionUpdate === 'agent_message_chunk') {

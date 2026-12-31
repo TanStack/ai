@@ -123,11 +123,11 @@ describe('buildAnthropicProviderOptionsType', () => {
     expect(type).not.toMatch(/Sampling|Thinking|OutputConfig|Effort/)
   })
 
-  it('keeps sampling when temperature is true', () => {
+  it('omits sampling even when temperature is true', () => {
     const type = buildAnthropicProviderOptionsType(
       model({ capabilities: { temperature: true } }),
     )
-    expect(type).toContain('AnthropicSamplingOptions')
-    expect(type).not.toContain('AnthropicMaxTokensOptions')
+    expect(type).toContain('AnthropicMaxTokensOptions')
+    expect(type).not.toContain('AnthropicSamplingOptions')
   })
 })

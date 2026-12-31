@@ -47,9 +47,11 @@ The root names were the same for every provider. The key in `modelOptions` is di
 
 | Root option | OpenAI | Anthropic | Gemini | Grok | Groq | OpenRouter | Ollama (in `options`) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `temperature` | `temperature` | `temperature` | `temperature` | `temperature` | `temperature` | `temperature` | `options.temperature` |
-| `topP` | `top_p` | `top_p` | `topP` | `top_p` | `top_p` | `topP` | `options.top_p` |
+| `temperature` | `temperature` | omit | `temperature` | `temperature` | `temperature` | `temperature` | `options.temperature` |
+| `topP` | `top_p` | omit | `topP` | `top_p` | `top_p` | `topP` | `options.top_p` |
 | `maxTokens` | `max_output_tokens` | `max_tokens` | `maxOutputTokens` | `max_output_tokens` | `max_completion_tokens` | `maxCompletionTokens` | `options.num_predict` |
+
+Anthropic does not accept `temperature`, `top_p`, or `top_k`. Leave those keys out. Keep `max_tokens`.
 
 ## Before and after
 
@@ -100,8 +102,6 @@ chat({
   messages,
   threadId: 'thread-1',
   modelOptions: {
-    temperature: 0.3,
-    top_p: 0.9,
     max_tokens: 1024,
   },
 })
