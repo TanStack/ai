@@ -3,6 +3,7 @@ import {
   aiEventClient,
   dispatchAIDevtoolsEvent,
   emitAIDevtoolsEvent,
+  hasAIDevtoolsListeners,
 } from '../src/index'
 import type { AIDevtoolsEventMap } from '../src/index'
 
@@ -122,5 +123,51 @@ describe('AI devtools event emission', () => {
       pluginId: 'tanstack-ai-devtools',
       payload,
     })
+  })
+
+  it('tracks active listeners with hasAIDevtoolsListeners and excludes internal subscriptions', () => {
+    expect(hasAIDevtoolsListeners()).toBe(false)
+
+    const unsubInternal = aiEventClient.on('devtools:request-state', () => {}, {
+      internal: true,
+    })
+    expect(hasAIDevtoolsListeners()).toBe(false)
+
+    const unsubExternal = aiEventClient.on('hook:registered', () => {})
+    const unsubAll = aiEventClient.onAll(() => {})
+    const unsubPlugin = aiEventClient.onAllPluginEvents(() => {})
+    expect(hasAIDevtoolsListeners()).toBe(true)
+
+    // Unsubscribing twice is idempotent and must not decrement sibling listeners.
+    unsubExternal()
+    unsubExternal()
+    expect(hasAIDevtoolsListeners()).toBe(true)
+
+    unsubAll()
+    expect(hasAIDevtoolsListeners()).toBe(true)
+
+    unsubPlugin()
+    expect(hasAIDevtoolsListeners()).toBe(false)
+
+    unsubInternal()
+    expect(hasAIDevtoolsListeners()).toBe(false)
+
+    const targetKey = '__TANSTACK_EVENT_TARGET__'
+    const hadOwnTarget = Object.prototype.hasOwnProperty.call(
+      globalThis,
+      targetKey,
+    )
+    const prevTarget = Reflect.get(globalThis, targetKey)
+    try {
+      Reflect.set(globalThis, targetKey, new EventTarget())
+      expect(hasAIDevtoolsListeners()).toBe(true)
+    } finally {
+      if (hadOwnTarget) {
+        Reflect.set(globalThis, targetKey, prevTarget)
+      } else {
+        Reflect.deleteProperty(globalThis, targetKey)
+      }
+    }
+    expect(hasAIDevtoolsListeners()).toBe(false)
   })
 })
