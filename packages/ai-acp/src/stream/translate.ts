@@ -62,7 +62,7 @@ function resolveToolName(
 }
 
 function stringifyToolOutput(update: AcpToolCallUpdate): string {
-  if (update.rawOutput !== undefined) {
+  if (update.rawOutput != null) {
     return typeof update.rawOutput === 'string'
       ? update.rawOutput
       : JSON.stringify(update.rawOutput)
@@ -313,10 +313,10 @@ export async function* translateAcpStream(
       update.sessionUpdate === 'tool_call_update'
     ) {
       const { toolCallId, content, rawOutput } = update
-      if (content !== undefined || rawOutput !== undefined) {
+      if (content != null || rawOutput != null) {
         const output = toolOutputs.get(toolCallId) ?? {}
-        if (content !== undefined) output.content = content
-        if (rawOutput !== undefined) output.rawOutput = rawOutput
+        if (content != null) output.content = content
+        if (rawOutput != null) output.rawOutput = rawOutput
         toolOutputs.set(toolCallId, output)
       }
     }

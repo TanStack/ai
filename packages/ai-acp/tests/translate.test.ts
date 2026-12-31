@@ -823,6 +823,27 @@ describe('partial tool output', () => {
       '{"lines":2}',
     ],
     [
+      'ignores initial null raw output when completion supplies content',
+      [
+        { ...start, rawOutput: null },
+        { ...complete, content: replacement },
+      ],
+      JSON.stringify(replacement),
+    ],
+    [
+      'keeps the diff when completion sends null output fields',
+      [start, { ...complete, content: null, rawOutput: null }],
+      JSON.stringify(diff),
+    ],
+    [
+      'keeps false raw output when completion sends null',
+      [
+        { ...start, rawOutput: false },
+        { ...complete, rawOutput: null },
+      ],
+      'false',
+    ],
+    [
       'clears content',
       [start, { ...complete, content: [] }],
       '{"status":"completed"}',

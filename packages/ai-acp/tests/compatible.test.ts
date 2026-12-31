@@ -192,6 +192,7 @@ describe('acpCompatible in-sandbox adapter (stdio)', () => {
         kind: 'edit',
         status: 'in_progress',
         content: diff,
+        rawOutput: null,
       },
       {
         sessionUpdate: 'tool_call_update',
