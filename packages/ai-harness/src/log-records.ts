@@ -1,5 +1,6 @@
 import { EventType, sandboxStatusActivity } from '@tanstack/ai'
 import {
+  updateRunRecord,
   applyActivityDeltaToRecords,
   applyActivitySnapshotToRecords,
 } from '@tanstack/ai/adapter-internals'
@@ -883,8 +884,16 @@ export function foldThreadRecord(state: ThreadStateFold, record: LogRecord) {
     case 'harness.run.update': {
       const current = state.runs.get(record.runId)
       if (!current) return state
-      const next: RunRecord = { ...current, ...record.patch }
-      for (const field of record.unset ?? []) delete next[field]
+      // Old status-only records have no end time. The start is the only
+      // timestamp available to a replay of those records.
+      const next = updateRunRecord(
+        current,
+        record.patch,
+        () => current.startedAt,
+      )
+      for (const field of record.unset ?? []) {
+        if (field !== 'error' && field !== 'finishedAt') delete next[field]
+      }
       return {
         ...state,
         runs: withEntry(state.runs, record.runId, next),

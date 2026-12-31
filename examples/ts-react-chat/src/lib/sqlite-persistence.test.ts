@@ -381,6 +381,32 @@ describe('sqliteSandboxSnapshots fork transaction', () => {
   })
 })
 
+it('restores an agent run and clears failure fields on retry', async () => {
+  const persistence = sqlitePersistence({ url: ':memory:', migrate: true })
+  try {
+    const { runs } = persistence.stores
+    const agent = {
+      runId: 'r',
+      threadId: 't',
+      startedAt: 1,
+      kind: 'agent' as const,
+      agent: 'scout',
+      subagentRunId: 'child',
+    }
+    const failure = {
+      status: 'failed' as const,
+      finishedAt: 2,
+      error: { message: 'down', code: 'offline' },
+    }
+    await runs.createOrResume({ ...agent, ...failure })
+    expect(await runs.get('r')).toStrictEqual({ ...agent, ...failure })
+    await runs.update('r', { status: 'running' })
+    expect(await runs.get('r')).toStrictEqual({ ...agent, status: 'running' })
+  } finally {
+    persistence.close()
+  }
+})
+
 // SQL-specific case the in-memory reference backend cannot express: a real
 // query layer can get `NULL <= ?` wrong in ways JS's `undefined <= n`
 // (`NaN <= n`, always false) never surfaces. This pins the SQLite backend's
