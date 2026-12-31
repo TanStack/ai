@@ -78,6 +78,8 @@ import type {
   UIMessage,
 } from '@tanstack/ai'
 import type { AnyHarness } from '../define'
+import type { InputState } from '../log'
+import type { ToolTurn } from '../tool-turn'
 import type { AnyCommand } from '../commands'
 import type { ModelErrorContext } from '../turn'
 import type { MountedPlugins } from '../plugins'
@@ -667,10 +669,18 @@ export abstract class SessionTurn<
         return failEarly(error)
       }
     }
+    // A resolve of a `runTool()` turn. The stopped input is still `{ op:
+    // 'tool' }` in the log. Keep that tool, and the call id it used, so
+    // this turn ends when the tool has a result and no model runs.
+    const savedTool = turn.answers
+      ? resumedToolTurn(this.writer.state.inputs.values(), turn.answers.runId)
+      : undefined
+    const tool = savedTool?.tool ?? turn.tool
+    const toolCallInputId = savedTool?.inputId ?? turn.inputId
     // While a person answers the thread, no model runs. A resolve and a
     // tool turn still run: they answer work that started before.
     const isHeld =
-      this.humanHandoff() !== undefined && !turn.answers && !turn.tool
+      this.humanHandoff() !== undefined && !turn.answers && !tool
     if (turn.kind === 'operator' || isHeld) return this.runWithoutModel(turn)
     const stopTimer = this.startTimeout(turn.inputId, operation)
     this.publishStarted(operation)
@@ -876,8 +886,8 @@ export abstract class SessionTurn<
           `Unknown model ${JSON.stringify(overrides.model)}. Add it to defineHarness({ models }).`,
         )
       }
-      const model = turn.tool
-        ? new ToolTurnAdapter(turn.tool, `tool-${turn.inputId}`)
+      const model = tool
+        ? new ToolTurnAdapter(tool, `tool-${toolCallInputId}`)
         : (overrides?.adapter ??
           turnModel ??
           forced ??
@@ -1033,7 +1043,7 @@ export abstract class SessionTurn<
       // A new turn asks the router once. A resolve does not: it continues the
       // turn it answers, the main model or the saved plan of the root agents.
       let pick: SubagentRouterPick | undefined
-      if (routing && handoffs && turn.resume === undefined && !turn.tool) {
+      if (routing && handoffs && turn.resume === undefined && !tool) {
         const history = await this.messages.loadThread(this.threadId)
         const active = this.writer.state.thread.activeAgent
         // A tool turn and a resolve run while a person answers. They do not
@@ -1100,7 +1110,7 @@ export abstract class SessionTurn<
       isRootPart = rootBag !== undefined
       // A `session.runTool()` turn takes no steer and no late join: it has no
       // model to answer them. They wait and run as their own turn.
-      const isToolTurn = turn.tool !== undefined
+      const isToolTurn = tool !== undefined
       /**
        * The agent that answers the next part, when one agent does: `null`
        * for the main model. The routed message gets its name.
@@ -2154,6 +2164,30 @@ function savedRouterPick(
  * new message. The run id goes to `metadata.harness.routedRunId`, so the
  * routed history of a later turn still finds the children of the pass.
  */
+/**
+ * The `runTool()` input that started run `runId`, when the log still has it.
+ * A resolve has its own input id, so the tool call id stays `tool-<inputId>`
+ * of this input.
+ */
+function resumedToolTurn(
+  inputs: Iterable<InputState>,
+  runId: string,
+): { inputId: string; tool: ToolTurn } | undefined {
+  for (const row of inputs) {
+    if (row.operationId !== runId || row.input.op !== 'tool') continue
+    const { name, args, meta } = row.input
+    return {
+      inputId: row.inputId,
+      tool: {
+        name,
+        ...(args !== undefined ? { args } : {}),
+        ...(meta ? { meta } : {}),
+      },
+    }
+  }
+  return undefined
+}
+
 function keptAnswer(message: ModelMessage, index: number) {
   const { metadata } = message
   const tanstack = isRecord(metadata) ? metadata.tanstack : undefined

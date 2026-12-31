@@ -118,7 +118,7 @@ The three weather calls run in parallel inside the sandbox. The model gets one r
 ## How it works
 
 - `createCodeMode` turns each tool into a typed `external_<name>` function, for example `external_fetchWeather`.
-- `systemPrompt` shows the model the TypeScript types of these functions. The model sees the exact input and output shapes.
+- `systemPrompt` shows the model the TypeScript input and output types of these functions.
 - `tools` holds the `execute_typescript` tool. Give it to `chat()`.
 - When the model calls `execute_typescript`, Code Mode strips the TypeScript types and runs the code in a fresh sandbox.
 - Each `external_*` call leaves the sandbox and runs your real tool on your server. The sandbox code cannot reach the host.
@@ -139,6 +139,12 @@ Code Mode rejects tools that need approval. A tool marked `needsApproval: true` 
 - **Run in a harness session:** [Code mode in a harness](../harness/code-mode) adds code mode as a plugin.
 
 ## Advanced
+
+### Include referenced types in a custom prompt
+
+Use `generateTypeStubs(bindings)` to include all the tool signatures in one prompt. Code Mode gives each referenced type a unique name. If two fields use `#/$defs/Address`, the model sees the address fields once. Code Mode also resolves `#/definitions/Address`. An unresolved reference appears as `unknown`.
+
+If you call `jsonSchemaToTypeScript(schema, "Output")` directly, include its `declaration` in the prompt before you use its `name`. Even an array type such as `Array<Output_Address>` needs the declaration of `Output_Address`.
 
 ### Stop tool calls when the run stops
 

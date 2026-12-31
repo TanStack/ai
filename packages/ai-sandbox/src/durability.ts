@@ -306,7 +306,8 @@ export function journalOptionsFor(
  * - Step chunks (`STEP_STARTED` and `STEP_FINISHED`). `chat()` adds them
  *   around each model call, so the log holds them and the adapter replay does
  *   not. `chat()` marks the step events of the replayed prefix, so they are
- *   not sent or stored again.
+ *   not sent or stored again. A STEP_STARTED saved with no later stored chunk
+ *   is yielded marked, so the next live chunk does not open it again.
  *
  * A skip happens only on a mismatch. If a replay does send the same chunk at
  * the same place, the chunk still matches.

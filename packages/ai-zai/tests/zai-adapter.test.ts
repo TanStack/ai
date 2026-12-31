@@ -222,6 +222,38 @@ describe('ZAITextAdapter', () => {
       expect(mapped).not.toHaveProperty('tool_choice')
     })
 
+    it('sends no tool_choice from modelOptions when the request has no tools', () => {
+      const mapped = mapOptions({
+        modelOptions: { tool_choice: 'required' } as any,
+      })
+
+      expect(mapped).not.toHaveProperty('tools')
+      expect(mapped).not.toHaveProperty('tool_choice')
+    })
+
+    it('sends no tool_choice from modelOptions when toolChoice is none', () => {
+      const mapped = mapOptions({
+        tools: [weatherTool],
+        toolChoice: 'none',
+        modelOptions: { tool_choice: 'required' } as any,
+      })
+
+      expect(mapped).not.toHaveProperty('tools')
+      expect(mapped).not.toHaveProperty('tool_choice')
+    })
+
+    it('sends no tool_choice from modelOptions when tools is empty', () => {
+      const mapped = mapOptions({
+        tools: [],
+        modelOptions: {
+          tool_choice: { type: 'function', function: { name: 'get_weather' } },
+        } as any,
+      })
+
+      expect(mapped).not.toHaveProperty('tools')
+      expect(mapped).not.toHaveProperty('tool_choice')
+    })
+
     it('warns once when a forcing choice falls back to auto', () => {
       const warn = vi.fn()
       const adapter = createAdapter() as any

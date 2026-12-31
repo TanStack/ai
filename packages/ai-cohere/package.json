@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-cohere",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Cohere adapter for TanStack AI with embeddings, reranking, and audio transcription.",
   "author": "Tanner Linsley",
   "license": "MIT",

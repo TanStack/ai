@@ -16,7 +16,7 @@ import type {
   AnthropicContainerOptions,
   AnthropicContextManagementOptions,
   AnthropicMCPOptions,
-  AnthropicSamplingOptions,
+  AnthropicMaxTokensOptions,
   AnthropicServiceTierOptions,
   AnthropicStopSequencesOptions,
   AnthropicToolChoiceOptions,
@@ -73,17 +73,20 @@ type AdaptiveEraModel =
   | 'claude-haiku-5-5'
 
 describe('Anthropic Model Provider Options Type Assertions', () => {
-  describe('Pre-4.6 models — sampling options', () => {
-    it('expose service_tier, sampling, and base options', () => {
+  describe('Pre-4.6 models', () => {
+    it('expose service_tier, max_tokens, and base options', () => {
       expectTypeOf<
         AnthropicChatModelProviderOptionsByName[BudgetThinkingModel]
       >().toExtend<AnthropicServiceTierOptions>()
       expectTypeOf<
         AnthropicChatModelProviderOptionsByName[BudgetThinkingModel]
-      >().toExtend<AnthropicSamplingOptions>()
+      >().toExtend<AnthropicMaxTokensOptions>()
       expectTypeOf<
         AnthropicChatModelProviderOptionsByName[BudgetThinkingModel]
       >().toExtend<BaseOptions>()
+      expectTypeOf<
+        AnthropicChatModelProviderOptionsByName[BudgetThinkingModel]
+      >().not.toHaveProperty('temperature')
     })
 
     it('expose the individual base properties', () => {
@@ -94,18 +97,22 @@ describe('Anthropic Model Provider Options Type Assertions', () => {
       expectTypeOf<Options>().toHaveProperty('mcp_servers')
       expectTypeOf<Options>().toHaveProperty('stop_sequences')
       expectTypeOf<Options>().toHaveProperty('tool_choice')
-      expectTypeOf<Options>().toHaveProperty('top_k')
+      expectTypeOf<Options>().toHaveProperty('max_tokens')
+      expectTypeOf<Options>().not.toHaveProperty('top_k')
     })
   })
 
-  describe('4.6-generation models — sampling options', () => {
-    it('claude-opus-4-6 and claude-sonnet-4-6 expose sampling', () => {
+  describe('4.6-generation models', () => {
+    it('claude-opus-4-6 and claude-sonnet-4-6 expose max_tokens, not sampling', () => {
       type Options = AnthropicChatModelProviderOptionsByName[
         | 'claude-opus-4-6'
         | 'claude-sonnet-4-6']
       expectTypeOf<Options>().toExtend<AnthropicServiceTierOptions>()
-      expectTypeOf<Options>().toExtend<AnthropicSamplingOptions>()
+      expectTypeOf<Options>().toExtend<AnthropicMaxTokensOptions>()
       expectTypeOf<Options>().toExtend<BaseOptions>()
+      expectTypeOf<Options>().not.toHaveProperty('temperature')
+      expectTypeOf<Options>().not.toHaveProperty('top_p')
+      expectTypeOf<Options>().not.toHaveProperty('top_k')
     })
   })
 

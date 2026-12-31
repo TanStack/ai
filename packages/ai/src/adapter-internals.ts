@@ -107,3 +107,12 @@ export {
   createRunRecord,
   updateRunRecord,
 } from './activities/chat/middleware/run-store'
+export {
+  openLiveSocket,
+  bytesToBase64,
+} from './activities/transcriptionSession/socket'
+export type {
+  LiveSocket,
+  LiveSocketOptions,
+  WebSocketConstructor,
+} from './activities/transcriptionSession/socket'

@@ -33,7 +33,7 @@ describe('Anthropic per-model chat modelOptions gating', () => {
           service_tier: 'auto',
           stop_sequences: ['STOP'],
           tool_choice: { type: 'auto' },
-          top_k: 5,
+          max_tokens: 1024,
         },
       })
     })
@@ -392,8 +392,10 @@ describe('Anthropic provider options shape assertions', () => {
     it('has tool_choice', () => {
       expectTypeOf<Options>().toHaveProperty('tool_choice')
     })
-    it('has top_k', () => {
-      expectTypeOf<Options>().toHaveProperty('top_k')
+    it('has max_tokens and not top_k', () => {
+      expectTypeOf<Options>().toHaveProperty('max_tokens')
+      expectTypeOf<Options>().not.toHaveProperty('top_k')
+      expectTypeOf<Options>().not.toHaveProperty('temperature')
     })
     it('has container', () => {
       expectTypeOf<Options>().toHaveProperty('container')

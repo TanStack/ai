@@ -120,7 +120,6 @@ export type ThinkChunk = {
    */
   signature?: string | null
   /**
-   * @description Whether the thinking chunk is closed or not. Currently only used for prefixing.
    * @default true
    * @type boolean | undefined
    */
@@ -631,16 +630,18 @@ export type ChatCompletionChoice = {
 }
 
 /**
- * @description Token usage details for the prompt.
+ * @description Details of the input tokens: how many came from the cache, and how many audio tokens the input had.
  * @type object
  */
 export type PromptTokensDetails = {
   /**
+   * @description Number of `prompt_tokens` read from the cache. Cached audio tokens are not counted.
    * @default 0
    * @type integer | undefined
    */
   cached_tokens?: number
   /**
+   * @description Number of tokens for the audio in the input. They are not counted in `prompt_tokens`.
    * @default 0
    * @type integer | undefined
    */
@@ -649,20 +650,26 @@ export type PromptTokensDetails = {
 
 export type UsageInfo = {
   /**
+   * @description Number of tokens in the input, not counting audio tokens, which `prompt_tokens_details.audio_tokens` counts.
    * @default 0
    * @type integer
    */
   prompt_tokens: number
   /**
+   * @description Number of tokens the model generated.
    * @default 0
    * @type integer
    */
   completion_tokens: number
   /**
+   * @description Total number of tokens the request used.
    * @default 0
    * @type integer
    */
   total_tokens: number
+  /**
+   * @description Duration of the input audio, in whole seconds rounded down.
+   */
   prompt_audio_seconds?: number | null
   prompt_tokens_details?: PromptTokensDetails | null
   /**
@@ -826,21 +833,45 @@ export type SpeechUserTurn = {
   audio: RawAudio
 }
 
+/**
+ * @description A chunk of the generated audio.
+ * @type object
+ */
 export type SpeechStreamAudioDelta = {
   /**
+   * @description Type of the event, always `speech.audio.delta`.
    * @default 'speech.audio.delta'
    * @type string | undefined
    */
   type?: 'speech.audio.delta'
+  /**
+   * @description Next chunk of the generated audio in the requested `response_format`, base64-encoded. Decode the chunks and concatenate them in order to get the full audio. With `pcm`, each chunk holds 32-bit float little-endian samples.
+   * @type string
+   */
   audio_data: string
 }
 
+/**
+ * @description Last event of the stream, sent after the last audio chunk, with the usage of the request.
+ *
+ * For speech, `usage` counts audio samples, not tokens:
+ * - `completion_tokens` is the number of audio samples generated.
+ * - `total_tokens` is `prompt_tokens` plus `completion_tokens`.
+ *
+ * Speech is billed by the number of characters in `input`, not by these counts.
+ * @type object
+ */
 export type SpeechStreamDone = {
   /**
+   * @description Type of the event, always `speech.audio.done`.
    * @default 'speech.audio.done'
    * @type string | undefined
    */
   type?: 'speech.audio.done'
+  /**
+   * @description Usage of the request.
+   * @type object
+   */
   usage: UsageInfo
 }
 
@@ -878,14 +909,35 @@ export type TimestampGranularityKey =
 
 export type TranscriptionSegmentChunk = {
   /**
+   * @description Type of the chunk, always `transcription_segment`.
    * @default 'transcription_segment'
    * @type string | undefined
    */
   type?: 'transcription_segment'
+  /**
+   * @description Text of the segment, with its leading space if it has one: concatenate the segments in order to get the full transcript.
+   * @example Thank you for calling Mistral.
+   * @type string
+   */
   text: string
+  /**
+   * @description Start time of the segment, in seconds from the beginning of the audio. Null if the model gave none.
+   * @example 0
+   */
   start: number | null
+  /**
+   * @description End time of the segment, in seconds from the beginning of the audio. Null if the model gave none.
+   * @example 1.2
+   */
   end: number | null
+  /**
+   * @description Confidence score of the segment. Transcription responses do not set it.
+   */
   score?: number | null
+  /**
+   * @description Speaker of the segment when the audio is diarized: `speaker_1`, `speaker_2` and so on, the name given in `speaker_references` for a matching speaker, or `unknown`. Null without diarization.
+   * @example speaker_1
+   */
   speaker_id?: string | null
 }
 
@@ -1003,13 +1055,51 @@ export type ChatCompletionResponse = ChatCompletionResponseBase & {
   created: number
 }
 
+export type ModerationContentChunk =
+  | (TextChunk & {
+      type: 'text'
+    })
+  | (ImageURLChunk & {
+      type: 'image_url'
+    })
+
+export type ModerationContentChunks = ModerationContentChunk[]
+
+/**
+ * @description Last event of the stream, with the full transcription and the usage of the request.
+ * @type object
+ */
 export type TranscriptionStreamDone = {
+  /**
+   * @description Model that transcribed the audio.
+   * @example voxtral-mini-transcribe-3
+   * @type string
+   */
   model: string
+  /**
+   * @description Full transcript of the audio.
+   * @example Thank you for calling Mistral. I understand you’re having difficulty logging into AI Studio. Can I confirm your email address?
+   * @type string
+   */
   text: string
+  /**
+   * @description Language detected in the audio, as a BCP 47 language tag. Null if the language was not detected: set `return_language` to detect it.
+   * @example en
+   */
   language: string | null
+  /**
+   * @description Segments of the transcript. Empty unless timestamps or diarization are requested.
+   * @example [{"end":1.2,"speaker_id":"speaker_1","start":0,"text":"Thank you for calling Mistral.","type":"transcription_segment"},{"end":5.2,"speaker_id":"speaker_1","start":1.6,"text":" I understand you’re having difficulty logging into AI Studio.","type":"transcription_segment"}]
+   * @type array | undefined
+   */
   segments?: TranscriptionSegmentChunk[]
+  /**
+   * @description Usage of the request.
+   * @type object
+   */
   usage: UsageInfo
   /**
+   * @description Type of the event, always `transcription.done`.
    * @default 'transcription.done'
    * @type string | undefined
    */
@@ -1043,40 +1133,77 @@ export type TranscriptionStreamFlushDone = {
   type?: 'transcription.flush_done'
 }
 
+/**
+ * @description Language detected in the audio.
+ * @type object
+ */
 export type TranscriptionStreamLanguage = {
   /**
+   * @description Type of the event, always `transcription.language`.
    * @default 'transcription.language'
    * @type string | undefined
    */
   type?: 'transcription.language'
   /**
+   * @description Language detected in the audio, as a BCP 47 language tag.
    * @pattern ^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]+)*$
+   * @example en
    * @type string
    */
   audio_language: string
 }
 
+/**
+ * @description A segment of the transcript, sent instead of text deltas when timestamps or diarization are requested.
+ * @type object
+ */
 export type TranscriptionStreamSegmentDelta = {
   /**
+   * @description Type of the event, always `transcription.segment`.
    * @default 'transcription.segment'
    * @type string | undefined
    */
   type?: 'transcription.segment'
+  /**
+   * @description Text of the segment, with its leading space if it has one: concatenate the segments in order to get the full transcript.
+   * @example  I understand you’re having difficulty logging into AI Studio.
+   * @type string
+   */
   text: string
+  /**
+   * @description Start time of the segment, in seconds from the beginning of the audio. Null if the model gave none.
+   * @example 1.6
+   */
   start: number | null
+  /**
+   * @description End time of the segment, in seconds from the beginning of the audio. Null if the model gave none.
+   * @example 5.2
+   */
   end: number | null
   /**
+   * @description Speaker of the segment when the audio is diarized: `speaker_1`, `speaker_2` and so on, the name given in `speaker_references` for a matching speaker, or `unknown`. Null without diarization.
    * @default null
+   * @example speaker_1
    */
   speaker_id?: string | null
 }
 
+/**
+ * @description A piece of the transcript, sent as soon as it is generated.
+ * @type object
+ */
 export type TranscriptionStreamTextDelta = {
   /**
+   * @description Type of the event, always `transcription.text.delta`.
    * @default 'transcription.text.delta'
    * @type string | undefined
    */
   type?: 'transcription.text.delta'
+  /**
+   * @description Next piece of the transcript. Concatenate the pieces in order to get the full transcript.
+   * @example  calling
+   * @type string
+   */
   text: string
 }
 
@@ -1335,11 +1462,11 @@ export type MistralPostV1AudioSpeechBody = {
   stream?: boolean
   prompt_cache_key?: string | null
   /**
-   * @description The preset or custom voice to use for generating the speech.
+   * @description The preset or custom voice to use for generating the speech. Cannot be combined with ref_audio.
    */
   voice_id?: string | null
   /**
-   * @description The audio reference for generating the speech.
+   * @description The audio reference for generating the speech. Cannot be combined with voice_id.
    */
   ref_audio?: string | Blob | null
   /**
@@ -1416,16 +1543,51 @@ export type MistralPostV1AudioSpeechResponses = {
  */
 export type MistralPostV1AudioSpeechResponse = MistralPostV1AudioSpeechStatus200
 
+/**
+ * @description Transcription of the input audio.
+ * @type object
+ */
 export type MistralPostV1AudioTranscriptionsStatus200Json = {
+  /**
+   * @description Model that transcribed the audio.
+   * @example voxtral-mini-transcribe-3
+   * @type string
+   */
   model: string
+  /**
+   * @description Full transcript of the audio.
+   * @example Thank you for calling Mistral. I understand you’re having difficulty logging into AI Studio. Can I confirm your email address?
+   * @type string
+   */
   text: string
+  /**
+   * @description Language detected in the audio, as a BCP 47 language tag. Null if the language was not detected: set `return_language` to detect it.
+   * @example en
+   */
   language: string | null
+  /**
+   * @description Segments of the transcript. Empty unless timestamps or diarization are requested.
+   * @example [{"end":1.2,"speaker_id":"speaker_1","start":0,"text":"Thank you for calling Mistral.","type":"transcription_segment"},{"end":5.2,"speaker_id":"speaker_1","start":1.6,"text":" I understand you’re having difficulty logging into AI Studio.","type":"transcription_segment"}]
+   * @type array | undefined
+   */
   segments?: TranscriptionSegmentChunk[]
+  /**
+   * @description Usage of the request.
+   * @type object
+   */
   usage: UsageInfo
 }
 
 export type MistralPostV1AudioTranscriptionsStatus200EventStream = {
+  /**
+   * @description Name of the event, the same as the `type` of its data.
+   * @example transcription.text.delta
+   * @type string
+   */
   event: TranscriptionStreamEventTypesKey
+  /**
+   * @description Payload of the event.
+   */
   data:
     | (TranscriptionStreamTextDelta & {
         type: 'transcription.text.delta'
@@ -1593,112 +1755,146 @@ export type MistralPostV1AudioTranscriptionsRequestModelEnum2Key =
 export type MistralPostV1AudioTranscriptionsBody =
   | {
       /**
-       * @description ID of the model to be used.
-       * @example voxtral-mini-latest
-       * @example voxtral-mini-2507
+       * @description ID of the model to use. Realtime transcription models are not accepted: use the [realtime endpoint](https://docs.mistral.ai/studio/audio/speech-to-text/transcribe-in-realtime) for them.
        * @type string
        */
       model: MistralPostV1AudioTranscriptionsRequestModelEnumKey
       /**
+       * @description Audio file to transcribe. Provide exactly one of `file`, `file_url` or `file_id`.
        * @default null
        */
       file?: File | null
       /**
-       * @description Url of a file to be transcribed
+       * @description URL of the audio file to transcribe, which the server downloads. Provide exactly one of `file`, `file_url` or `file_id`.
        * @default null
        */
       file_url?: string | null
       /**
-       * @description ID of a file uploaded to /v1/files
+       * @description ID of an audio file uploaded with the [Files API](https://docs.mistral.ai/api/endpoint/files#operation-files_api_routes_upload_file). Provide exactly one of `file`, `file_url` or `file_id`.
        * @default null
        */
       file_id?: string | null
       /**
-       * @description Language of the audio, e.g. 'en'. Providing the language can boost accuracy.
+       * @description Language of the audio, as a BCP 47 language tag such as `en`. Providing it can improve accuracy. Each model supports its own [languages](https://docs.mistral.ai/studio/audio/specs-and-limits/languages), and some accept only two-letter codes. Cannot be combined with `languages` or `return_language`.
        * @default null
        */
       language?: string | null
       /**
+       * @description Distinct candidate languages of the audio, as BCP 47 language tags, when the audio is known to be in one of them. With `return_language`, the model returns the one it detects; otherwise the candidates guide the transcription. Cannot be combined with `language`. Not all models support it.
+       * @default null
+       */
+      languages?: string[] | null
+      /**
+       * @description Whether to detect the language of the audio and return it in `language`, and in a `transcription.language` event when streaming. Cannot be combined with `language`.
+       * @default false
+       * @type boolean | undefined
+       */
+      return_language?: boolean
+      /**
+       * @description Sampling temperature, from 0 to 1.5. Lower values make the output more deterministic. Leave it unset to use the model's default.
        * @default null
        */
       temperature?: number | null
       /**
+       * @description Whether to stream the transcription as server-sent events while the audio is transcribed. In the SDKs, call `transcriptions.stream` to stream.
        * @default false
        * @type boolean | undefined
        */
       stream?: false
       /**
+       * @description Whether to identify the speakers and label each segment with its `speaker_id`. Requires `timestamp_granularities` set to `["segment"]`. Not all models support it.
        * @default false
        * @type boolean | undefined
        */
       diarize?: boolean
       /**
+       * @description Words or phrases likely to appear in the audio, such as names or technical terms, to help the model transcribe them. In a multipart request, repeat the field for each item: a single field is split on commas. Some models accept only single words, without spaces or commas. Not all models support it. See [Bias context and vocabulary](https://docs.mistral.ai/studio/audio/speech-to-text/bias-context-and-vocabulary).
        * @default []
        * @type array | undefined
        */
       context_bias?: string[]
       /**
-       * @description Dictionary of speaker names and reference audios for speakers who are known to appear in the audio. When enabled, diarize must be true. Predicted speakers will be matched against reference speakers from this dictionary.
+       * @description Base64-encoded audio clips of speakers known to appear in the audio, keyed by speaker name. Segments of a matching speaker get that name as `speaker_id`. In a multipart request, send one field per speaker, such as `speaker_references[alice]`, or one field holding a JSON object. Requires `diarize`. Not all models support it.
        * @type object | undefined
        */
       speaker_references?: {
         [key: string]: string
       }
       /**
-       * @description Granularities of timestamps to include in the response.
+       * @description Timestamps to add to the response, as a list: `["segment"]` for timestamped segments of the transcript, or `["word"]` for one segment per word. Not all models support `word`. Realtime transcription has no timestamps.
        * @type array | undefined
        */
       timestamp_granularities?: TimestampGranularityKey[]
     }
   | {
+      /**
+       * @description ID of the model to use. Realtime transcription models are not accepted: use the [realtime endpoint](https://docs.mistral.ai/studio/audio/speech-to-text/transcribe-in-realtime) for them.
+       * @type string
+       */
       model: MistralPostV1AudioTranscriptionsRequestModelEnum2Key
       /**
+       * @description Audio file to transcribe. Provide exactly one of `file`, `file_url` or `file_id`.
        * @default null
        */
       file?: File | null
       /**
-       * @description Url of a file to be transcribed
+       * @description URL of the audio file to transcribe, which the server downloads. Provide exactly one of `file`, `file_url` or `file_id`.
        * @default null
        */
       file_url?: string | null
       /**
-       * @description ID of a file uploaded to /v1/files
+       * @description ID of an audio file uploaded with the [Files API](https://docs.mistral.ai/api/endpoint/files#operation-files_api_routes_upload_file). Provide exactly one of `file`, `file_url` or `file_id`.
        * @default null
        */
       file_id?: string | null
       /**
-       * @description Language of the audio, e.g. 'en'. Providing the language can boost accuracy.
+       * @description Language of the audio, as a BCP 47 language tag such as `en`. Providing it can improve accuracy. Each model supports its own [languages](https://docs.mistral.ai/studio/audio/specs-and-limits/languages), and some accept only two-letter codes. Cannot be combined with `languages` or `return_language`.
        * @default null
        */
       language?: string | null
       /**
+       * @description Distinct candidate languages of the audio, as BCP 47 language tags, when the audio is known to be in one of them. With `return_language`, the model returns the one it detects; otherwise the candidates guide the transcription. Cannot be combined with `language`. Not all models support it.
+       * @default null
+       */
+      languages?: string[] | null
+      /**
+       * @description Whether to detect the language of the audio and return it in `language`, and in a `transcription.language` event when streaming. Cannot be combined with `language`.
+       * @default false
+       * @type boolean | undefined
+       */
+      return_language?: boolean
+      /**
+       * @description Sampling temperature, from 0 to 1.5. Lower values make the output more deterministic. Leave it unset to use the model's default.
        * @default null
        */
       temperature?: number | null
       /**
+       * @description Whether to stream the transcription as server-sent events while the audio is transcribed. In the SDKs, call `transcriptions.stream` to stream.
        * @default true
        * @type boolean | undefined
        */
       stream?: true
       /**
+       * @description Whether to identify the speakers and label each segment with its `speaker_id`. Requires `timestamp_granularities` set to `["segment"]`. Not all models support it.
        * @default false
        * @type boolean | undefined
        */
       diarize?: boolean
       /**
+       * @description Words or phrases likely to appear in the audio, such as names or technical terms, to help the model transcribe them. In a multipart request, repeat the field for each item: a single field is split on commas. Some models accept only single words, without spaces or commas. Not all models support it. See [Bias context and vocabulary](https://docs.mistral.ai/studio/audio/speech-to-text/bias-context-and-vocabulary).
        * @default []
        * @type array | undefined
        */
       context_bias?: string[]
       /**
-       * @description Dictionary of speaker names and reference audios for speakers who are known to appear in the audio. When enabled, diarize must be true. Predicted speakers will be matched against reference speakers from this dictionary.
+       * @description Base64-encoded audio clips of speakers known to appear in the audio, keyed by speaker name. Segments of a matching speaker get that name as `speaker_id`. In a multipart request, send one field per speaker, such as `speaker_references[alice]`, or one field holding a JSON object. Requires `diarize`. Not all models support it.
        * @type object | undefined
        */
       speaker_references?: {
         [key: string]: string
       }
       /**
-       * @description Granularities of timestamps to include in the response.
+       * @description Timestamps to add to the response, as a list: `["segment"]` for timestamped segments of the transcript, or `["word"]` for one segment per word. Not all models support `word`. Realtime transcription has no timestamps.
        * @type array | undefined
        */
       timestamp_granularities?: TimestampGranularityKey[]
@@ -2512,9 +2708,9 @@ export type MistralPostV1ModerationsBody = {
     [key: string]: string
   } | null
   /**
-   * @description Text to moderate.
+   * @description Text or content chunks to moderate: one input, or a batch of inputs.
    */
-  input: string | string[]
+  input: string | string[] | ModerationContentChunks | ModerationContentChunks[]
 }
 
 export type MistralPostV1ModerationsOptions = {

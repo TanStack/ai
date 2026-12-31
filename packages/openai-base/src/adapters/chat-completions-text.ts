@@ -30,7 +30,7 @@ import {
   restoreStrictValue,
 } from '../utils/tool-input-normalizer'
 import type {
-  OpenAIBaseTextAdapterOptions,
+  OpenAICompatibleTextAdapterOptions,
   StrictSchemaOptions,
   StructuredOutputCompatibility,
 } from '../utils/schema-converter'
@@ -150,8 +150,9 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     return buildChatCompletionsUsage(usage)
   }
 
-  /** See {@link OpenAIBaseTextAdapterOptions.strictFallbackWarning}. */
+  /** See {@link OpenAICompatibleTextAdapterOptions.strictFallbackWarning}. */
   protected readonly strictFallbackWarning: boolean
+  private readonly strictTools: boolean
 
   /** The fetch that the adapter gave the client. */
   private readonly baseFetch: Fetch | undefined
@@ -170,7 +171,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     model: TModel,
     name: string,
     client: OpenAIClientLike,
-    options: OpenAIBaseTextAdapterOptions & {
+    options: OpenAICompatibleTextAdapterOptions & {
       fetch?: Fetch | undefined
       defaultModelOptions?: TProviderOptions | undefined
     } = {},
@@ -178,7 +179,9 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     super({ defaultModelOptions: options.defaultModelOptions }, model)
     this.name = name
     this.client = client
-    this.strictFallbackWarning = options.strictFallbackWarning ?? true
+    this.strictTools = options.strictTools ?? true
+    this.strictFallbackWarning =
+      this.strictTools && (options.strictFallbackWarning ?? true)
     this.baseFetch = options.fetch
   }
 
@@ -940,6 +943,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     input: unknown,
     tools: ReadonlyArray<AnyTool> | undefined,
   ): unknown {
+    if (!this.strictTools) return input
     return createToolInputNormalizer(tools, (schema, required, options) =>
       this.makeStructuredOutputCompatibleWithMap(schema, required, options),
     )(toolName, input)
@@ -1086,7 +1090,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     aguiState: ChatStreamState,
   ): AsyncIterable<AdapterYieldChunk> {
     const normalizeToolInput = createToolInputNormalizer(
-      options.tools,
+      this.strictTools ? options.tools : undefined,
       (schema, required, recordOptions) =>
         this.makeStructuredOutputCompatibleWithMap(
           schema,
@@ -1139,7 +1143,6 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     // docs). The base wire format (OpenAI Chat Completions) has no reasoning,
     // so these stay unused for openai/grok/groq. OpenRouter etc. opt in.
     let reasoningMessageId: string | undefined
-    let hasClosedReasoning = false
     // Track whether ANY tool call lifecycle was actually completed across the
     // entire stream. Lets us downgrade a `tool_calls` finish_reason to `stop`
     // when the upstream signalled tool calls but never produced a complete
@@ -1238,8 +1241,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
         if (deltaContent) {
           // Close reasoning before text starts so consumers see a clean
           // REASONING_END before any TEXT_MESSAGE_START.
-          if (reasoningMessageId && !hasClosedReasoning) {
-            hasClosedReasoning = true
+          if (reasoningMessageId) {
             yield {
               type: EventType.REASONING_MESSAGE_END,
               messageId: reasoningMessageId,
@@ -1252,6 +1254,8 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
               model: chunk.model || options.model,
               timestamp: Date.now(),
             }
+            // Reasoning after this text opens a new block.
+            reasoningMessageId = undefined
           }
 
           // Emit TEXT_MESSAGE_START on first text content
@@ -1515,8 +1519,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
 
         // Close any reasoning lifecycle that text never closed (no text
         // content arrived, or the stream cut off before text started).
-        if (reasoningMessageId && !hasClosedReasoning) {
-          hasClosedReasoning = true
+        if (reasoningMessageId) {
           yield {
             type: EventType.REASONING_MESSAGE_END,
             messageId: reasoningMessageId,
@@ -1679,6 +1682,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
       ? convertToolsToChatCompletionsFormat(
           options.tools,
           this.makeStructuredOutputCompatible.bind(this),
+          this.strictTools,
         )
       : undefined
 

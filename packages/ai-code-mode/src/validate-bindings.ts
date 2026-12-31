@@ -80,7 +80,7 @@ function looksLikeSecret(name: string): boolean {
   return COMPOUND_PATTERNS.some((p) => normalized.includes(p))
 }
 
-function resolveRef(
+export function resolveRef(
   ref: string,
   root: JsonSchemaLike,
 ): JsonSchemaLike | undefined {
