@@ -462,6 +462,11 @@ export function updateRunRecord(
   }
 }
 
+export interface InMemoryRunStoreOptions {
+  /** Cap on stored runs. Only terminal runs can be evicted, oldest first. */
+  maxRuns?: number
+}
+
 /** In-memory {@link RunStore}. Single process only. */
 export class InMemoryRunStore implements RunStore {
   private readonly runs = new Map<string, RunRecord>()
@@ -493,6 +498,25 @@ export class InMemoryRunStore implements RunStore {
     if (bucket.size === 0) index.delete(key)
   }
 
+  private readonly maxRuns: number | undefined
+
+  constructor(options: InMemoryRunStoreOptions = {}) {
+    this.maxRuns = options.maxRuns
+  }
+
+  private evictTerminalIfNeeded(): void {
+    if (this.maxRuns === undefined || this.runs.size <= this.maxRuns) return
+    for (const [id, run] of this.runs) {
+      if (this.runs.size <= this.maxRuns) break
+      if (!isTerminalRunStatus(run.status)) continue
+      this.runs.delete(id)
+      this.removeFromIndex(this.byThread, run.threadId, id)
+      if (run.parentRunId !== undefined) {
+        this.removeFromIndex(this.byParentRun, run.parentRunId, id)
+      }
+    }
+  }
+
   createOrResume(
     input: Parameters<RunStore['createOrResume']>[0],
   ): Promise<RunRecord> {
@@ -507,6 +531,7 @@ export class InMemoryRunStore implements RunStore {
     if (record.parentRunId !== undefined) {
       this.addToIndex(this.byParentRun, record.parentRunId, record.runId)
     }
+    this.evictTerminalIfNeeded()
     return Promise.resolve(record)
   }
 
@@ -542,6 +567,7 @@ export class InMemoryRunStore implements RunStore {
           this.addToIndex(this.byParentRun, next.parentRunId, runId)
         }
       }
+      this.evictTerminalIfNeeded()
     }
     return Promise.resolve()
   }
