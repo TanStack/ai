@@ -311,7 +311,7 @@ export function Researcher({
 How `toolsComponents` works on this card:
 
 - The keys come from the `tools` of the researcher. A tool name that the researcher does not have is a type error.
-- The chat UI renders a tool call only through a `toolsComponents` entry with the same name. A tool with no entry renders nothing.
+- The chat UI renders a tool call through the `toolsComponents` entry with the same name. A tool with no entry uses `partsComponents.unknownTool`. If you register neither, the call renders nothing.
 - The entry is on the researcher card, so only that card uses it. Its text and reasoning still use the root widgets.
 - `result` is the matching tool result, so the result shows inside the same row.
 
@@ -367,6 +367,14 @@ Inside a child `chat()`:
 The id of the parent assistant message is `assistant:` plus the parent run id. `metadata.tanstack.runId` is that same id. The saved text is `researcher:` and the notes, then `seo:` and the notes.
 
 `reconstructChat` reads `metadata.tanstack.runId`. It calls `listByParentRun`. It puts one card on the assistant message for each child. The card is the only place that the notes show.
+
+The live chat and the reload show the same messages:
+
+- The live host message has the same id as the stored one, `assistant:<runId>`. `subagentHostMessageId(runId)` returns this id.
+- Each card has `subagent.parentRunId`, the run that started the child. A live card has it too.
+- A card that an agent tool call started sits before the tool results, in start order.
+- With `strategy: 'handoff'`, the answer of main and the cards reload as one message.
+- With `strategy: 'handoff'`, main reads the host row as one block for each child: the name, a colon, a new line, then the text of that child.
 
 Your own database must save `parentRunId`, `subagentRunId`, and `name`. It must also implement `listByParentRun`, because `reconstructChat` uses that method to build the cards.
 

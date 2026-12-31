@@ -12,7 +12,7 @@ Thanks for contributing! This guide covers everything you need to get from a fre
 
 ## Prerequisites
 
-- **pnpm**: 11.9.0 or newer. Use the version pinned in `packageManager` (`pnpm@11.9.0`).
+- **pnpm**: 11.29.1 or newer. Use the version pinned in `packageManager` (`pnpm@11.29.1`).
   - Recommended: install via [Corepack](https://nodejs.org/api/corepack.html). Run `corepack enable` once and pnpm is managed automatically.
 - **Node**: the Node 24 version in `.nvmrc`. On Node 22, Nx fails to load the workspace plugin.
 - **Git**.
@@ -53,8 +53,8 @@ For deeper architecture details (adapter system, isomorphic tools, framework int
 
 `pnpm generate:models` is the maintainer command behind the daily `sync-models` workflow on TanStack Source (`.source/workflows/sync-models.ts`, branch `automated/sync-models`). It:
 
-1. Fetches OpenRouter, Vercel AI Gateway, Lovable AI Gateway, and Neon AI Gateway catalogs.
-2. Regenerates `packages/ai-openrouter/src/model-meta.ts` and the Vercel Gateway and Neon model lists.
+1. Fetches the OpenRouter, Vercel AI Gateway, LLM Gateway, and Neon AI Gateway catalogs.
+2. Regenerates `src/model-meta.ts` in each of the four adapter packages.
 3. Inserts **new** native-provider models from [modelschemas](https://modelschemas.com) (`@modelschemas/client`) into `ai-openai`, `ai-anthropic`, `ai-gemini`, `ai-grok`, `ai-groq`, `ai-mistral`, and `ai-byteplus`. Ids, activity, limits, modalities, capabilities, and server tools come from each provider's own catalog, with no second source. A field the catalog leaves `null` is unknown and writes nothing. The sync skips a row that is not a chat model, or that does not state its input modalities and text output (the log counts each reason). Model metadata has no prices: they change faster than a release, so apps read them live (`docs/advanced/model-prices.md`).
 4. Inserts **new** ElevenLabs text-to-speech, music, sound-effect, and voice-design ids from [modelschemas](https://modelschemas.com/v1/schemas/elevenlabs) into `packages/ai-elevenlabs/src/model-meta.ts` (`scripts/sync-elevenlabs-models.ts`, also through `@modelschemas/client`). Text-to-speech ids are catalog rows with `providerMetadata.canDoTextToSpeech`. Music, sound-effect, and voice-design ids are the `model_id` enums of their request schemas. Transcription ids stay hand-maintained.
 5. Writes a patch changeset for the packages that changed.
@@ -71,13 +71,29 @@ Rules the generator follows:
 - ElevenLabs music and voice-design ids are pinned to SDK unions. An id the ElevenLabs SDK does not know yet fails the type-check, so wait for the SDK. BytePlus video and image duration/size tables stay hand-curated.
 - Anthropic first-party ids use dashes (`claude-fable-5-1`). OpenRouter uses dots (`claude-fable-5.1`). The generator takes the modelschemas native id (already hyphenated) and does not copy the dotted OpenRouter slug into `ai-anthropic`. Dated Anthropic snapshots (`claude-haiku-4-5-20251001`) are skipped; the undated alias is the public id.
 - Write a row in the provider's `*ChatModelToolCapabilitiesByName` map for every new chat model, even when `supports.tools` is still `[]`. Missing that row makes `ResolveToolCapabilities` fall back to `readonly []`.
-- For new Anthropic models, infer the provider-options mix from the catalog: a sampling flag that is `true` → `AnthropicSamplingOptions`; none → `AnthropicMaxTokensOptions`. Thinking is not in the mix: `chat({ reasoning })` sets it. Every new Claude model gets `AnthropicCacheControlOptions`.
+- For new Anthropic models, use `AnthropicMaxTokensOptions`. The adapter omits `temperature`, `top_p`, and `top_k` on every request. Thinking is not in the mix: `chat({ reasoning })` sets it. Every new Claude model gets `AnthropicCacheControlOptions`.
 - The age check reads `firstSeenAt`: the release date when the provider states one, and otherwise the day modelschemas first saw the id. A model released more than 30 days before the last sync is not added. To add an older model, write it by hand, or use a one-off older cutoff in `scripts/.sync-models-last-run`.
 - Leave curated tools and flags on existing models alone. Edit those by hand after the sync PR opens.
 
 Do not rebase or hand-edit `automated/sync-models`. The next scheduled run force-pushes that branch from `main`. Merge generator fixes to `main` first, then let the workflow rebuild the sync PR.
 
 The workflow opens the sync PR on TanStack Source only, and `main` merges on GitHub. A maintainer clicks **Open on GitHub** on that PR (or runs `src github-sync open <number>`) once. After that, each daily force-push goes on to the GitHub PR, and its checks run there.
+
+## Syncing provider clients
+
+The provider HTTP clients are generated. [Kubb](https://kubb.dev) reads the OpenAPI document that [modelschemas](https://modelschemas.com) publishes for each provider (`GET /v1/openapi/{provider}`). Do not edit the generated files by hand.
+
+| Goal                                     | Command                                |
+| ---------------------------------------- | -------------------------------------- |
+| Regenerate the clients                   | `pnpm generate:provider-clients`       |
+| Fail when a live document changes output | `pnpm generate:provider-clients:check` |
+
+- `scripts/provider-clients/providers.ts` lists the providers and the package of each one. A package that speaks another provider's API (Groq, Grok, Azure, and the gateways use the OpenAI API) uses that provider's client. It does not get its own copy.
+- Each client is written to `src/generated/client/` in its package (`sdk.ts` and `types.ts`). All clients share one runtime from `@tanstack/ai-utils/kubb`.
+- A provider is skipped when modelschemas has no document for it (`missing_connect`, `no_endpoints`, `unknown_provider`). Its committed client does not change.
+- The generated functions build the path and the body. The hand-written code in each package's `src/client/` still does auth, retries, errors, SSE parsing, and audio bytes. It also sends the calls that the documents do not describe, such as file uploads and job status.
+
+The daily **Sync Provider Clients** workflow runs the check. When a document changed, it regenerates the clients and opens a PR from `automated/sync-provider-clients`. Review the diff, then update the adapters if an operation that they call changed.
 
 ## Day-to-day commands
 
@@ -134,7 +150,7 @@ Read the numbers in the PR comment that the `Coverage` job posts. It shows a per
 
 On TanStack Source, the same check runs as the `coverage` workflow. Its table is on the Coverage card of the PR page, not in a comment.
 
-Re-measuring the merge-base is usually close to free. On every push to `main`, a separate `Coverage` workflow runs `test:coverage` for every package with the same forwarded args as the PR job, and fills the Nx Cloud cache. On TanStack Source, the `warm` job of the `coverage` workflow fills the forge task cache in the same way. `test:coverage` declares its `coverage/` directory as a task output, so the base-side run restores the cached summaries and does not run the tests again. If that workflow did not finish for the merge-base commit (for example, a newer push to `main` cancelled it), the base-side tests run again. Keep the `--` args of the head run, the base run, and the `warm` job in `.source/workflows/coverage.ts` identical: Nx hashes them, so any difference causes a cache miss.
+Re-measuring the merge-base is usually close to free. On every push to `main`, a separate `Coverage` workflow runs `test:coverage` for every package with the same forwarded args as the PR job, and fills the Nx Cloud cache. On TanStack Source, the `warm` job of the `coverage` workflow fills the forge task cache in the same way. `test:coverage` declares its `coverage/` directory as a task output, so the base-side run restores the cached summaries and does not run the tests again. If that workflow did not finish for the merge-base commit (for example, a newer push to `main` cancelled it), the base-side tests run again. The head run, the base run, the `warm` job in `.source/workflows/coverage.ts`, and the unit test step of `.source/workflows/pr.ts` all take their `--` args from `.source/coverage-shared.ts`: Nx hashes them, so any difference causes a cache miss.
 
 ### If the job says coverage fell under 60%
 
@@ -202,6 +218,42 @@ Tests are included in typecheck. `vite.config.ts` / `vitest.config.ts` are not �
 
 Run the suite locally with `pnpm test:e2e`. Record real LLM fixtures with `OPENAI_API_KEY=sk-... pnpm --filter @tanstack/ai-e2e record`.
 
+## Oracle tests
+
+An oracle test checks a law: a rule that the code must keep for every generated input. It compares the production code with a small model of that rule. The tests use `@tanstack/oracles` and `fast-check`. The oracle files are:
+
+- `packages/ai/tests/chat-reload*.oracle.test.ts`: 5 files. They share the histories, the model and the driver in `chat-reload.oracle-model.ts`.
+- `packages/ai/tests/chat-snapshot.oracle.test.ts`
+- `packages/ai-persistence/tests/subagent-reload.oracle.test.ts`
+
+The `oracles` CI job checks each package that has oracles, when your PR affects that package. It runs `oracle-gaps`, which also makes small changes to the code that the oracles own. On a PR it judges only the lines the PR changes. The `oracles-sweep` workflow judges every owned line after each push to `main`. A gap is one of these changes that no law notices. The job fails when:
+
+- `oracle-gaps` exits with a code that is not 0.
+- A law fails. The report is then provisional.
+- The check finds 1 gap or more.
+
+### If the `oracles` job is red
+
+1. Read the job log. It ends with `summary.md`, the report of the run.
+2. For a failed law, copy the `Replay:` line from the log. Run it from the repository root. It runs `pnpm exec oracle-replay` with the seed of the failure.
+3. Fix the production code. Then run the `Replay:` line again until it passes.
+4. For a gap, widen the histories or the check of the oracle until a law notices the change.
+5. Run the gap check again on your machine. Copy the `part` line for your source file from `oracleGapCheck` in `.source/oracle-gap-check.ts`. Add `--only <id>` to check one gap, or `--diff-base origin/main` to check only your changed lines. For `packages/ai`:
+
+   ```bash
+   pnpm exec oracle-gaps --package packages/ai --source src/activities/chat/messages.ts,src/activities/chat/stream/processor.ts,src/activities/chat/index.ts,src/utilities/subagent-wire.ts --config vitest.oracle.config.ts --seed 1 --contexts 2
+   ```
+
+Never weaken an oracle. Do not add a skip, a `test.fails`, or a loosened expectation. A change to a law needs the approval of a maintainer.
+
+### Add an oracle to another package
+
+1. Name the file `packages/<pkg>/tests/<name>.oracle.test.ts`. When the package's `vite.config.ts` includes `tests/**/*.test.ts`, `test:lib` also runs the file.
+2. Copy `packages/ai/vitest.oracle.config.ts` into the package. It selects only the oracle files.
+3. Add a `part` line for each owned source file to `oracleGapCheck` in `.source/oracle-gap-check.ts`: the project name, the package folder, the source file, and the workspace packages to build first. Then add one cell for each new part to the `matrix` of the `oracles` job in `.source/workflows/pr.ts` and of the `sweep` job in `.source/workflows/oracles-sweep.ts`.
+
+For the agent workflow and the oracle skills, read the oracles block in [AGENTS.md](./AGENTS.md).
+
 ## Documentation (required when relevant)
 
 If the change is user-facing, update `docs/` in the same PR. Do not ship the code now and the docs later.
@@ -245,7 +297,7 @@ The defensive `ignore` list in `.changeset/config.json` blocks accidental public
 
 1. Push your branch and open a PR against `main`.
 2. Fill the PR template. Tick **docs** and **changeset** honestly, or say why you skipped them.
-3. CI runs: `pnpm test:pr` (sherif workspace check, knip dead-code, docs link verification, oxlint, unit tests, typecheck, the React Native smoke when `ai-react` or its dependencies change, build artifacts, build), the `Coverage` regression gate, and the full E2E suite. On TanStack Source the `pr` workflow runs `pnpm test:pr:sharded` plus the `ai-harness` unit tests in 3 shards.
+3. CI runs: `pnpm test:pr` (sherif workspace check, knip dead-code, docs link verification, oxlint, unit tests, typecheck, the React Native smoke when `ai-react` or its dependencies change, build artifacts, build), the `Coverage` regression gate, and the full E2E suite. On TanStack Source the `pr` workflow runs `pnpm test:pr:sharded`, then the unit tests as `test:coverage` (or `test:lib` where a project has no `test:coverage` target), plus the `ai-harness` unit tests in 3 shards.
 4. Address review comments.
 5. A maintainer merges. Releases are cut via Changesets. Your changeset entry lands in the next release.
 

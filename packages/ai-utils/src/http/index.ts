@@ -6,7 +6,7 @@ export type {
   HttpClientOptions,
   HttpRequest,
 } from './client'
-export { mergeHeaders, toHeaderRecord } from './headers'
+export { mergeHeaders, mergeSdkHeaders, toHeaderRecord } from './headers'
 export type { HeadersLike } from './headers'
 export { toFormData } from './multipart'
 export { parseSSE } from './sse'

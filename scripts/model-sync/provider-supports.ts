@@ -138,14 +138,16 @@ const ANTHROPIC_BASE_OPTIONS = [
  * - a sampling flag stated → sampling options.
  * - no sampling (Sonnet 5, Opus 4.7+, Fable 5) → `max_tokens` only.
  */
-export function buildAnthropicProviderOptionsType(model: CatalogModel): string {
+export function buildAnthropicProviderOptionsType(
+  _model: CatalogModel,
+): string {
+  // Sampling fields 400 on anthropic-version 2026-10-21, so every model
+  // gets max_tokens only.
   return [
     'AnthropicCacheControlOptions',
     ...ANTHROPIC_BASE_OPTIONS,
     'AnthropicToolChoiceOptions',
-    hasCapability(model, 'temperature', 'top_p', 'top_k')
-      ? 'AnthropicSamplingOptions'
-      : 'AnthropicMaxTokensOptions',
+    'AnthropicMaxTokensOptions',
   ].join(' & ')
 }
 

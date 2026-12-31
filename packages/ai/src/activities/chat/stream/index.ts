@@ -15,8 +15,10 @@ export {
   PunctuationStrategy,
   BatchStrategy,
   WordBoundaryStrategy,
+  SmoothStrategy,
   CompositeStrategy,
 } from './strategies'
+export type { SmoothStrategyOptions, TextSegmenter } from './strategies'
 
 // JSON parser
 export {

@@ -77,6 +77,7 @@ export class GroqTranscriptionAdapter<
   private readonly apiKey: string
   private readonly baseURL: string
   private readonly defaultHeaders: Record<string, string>
+  private readonly baseFetch: GroqClientConfig['fetch']
 
   constructor(
     { defaultModelOptions, ...config }: GroqTranscriptionConfig,
@@ -87,6 +88,7 @@ export class GroqTranscriptionAdapter<
     this.apiKey = resolved.apiKey
     this.baseURL = resolved.baseURL ?? 'https://api.groq.com/openai/v1'
     this.defaultHeaders = toHeaderRecord(resolved.defaultHeaders)
+    this.baseFetch = resolved.fetch
   }
 
   async transcribe(
@@ -139,7 +141,8 @@ export class GroqTranscriptionAdapter<
         { provider: this.name, model },
       )
 
-      const send = options.wrapFetch ? options.wrapFetch(fetch) : fetch
+      const baseFetch = this.baseFetch ?? fetch
+      const send = options.wrapFetch ? options.wrapFetch(baseFetch) : baseFetch
       const response = await send(`${this.baseURL}/audio/transcriptions`, {
         method: 'POST',
         headers: {
@@ -157,7 +160,7 @@ export class GroqTranscriptionAdapter<
         const message =
           (body?.error as { message?: string } | undefined)?.message ??
           `Groq API error ${response.status}`
-        throw new Error(message)
+        throw Object.assign(new Error(message), { status: response.status })
       }
 
       if (useVerbose) {

@@ -11,7 +11,6 @@ import type {
   AnthropicFallbackOptions,
   AnthropicMCPOptions,
   AnthropicMaxTokensOptions,
-  AnthropicSamplingOptions,
   AnthropicServiceTierOptions,
   AnthropicStopSequencesOptions,
   AnthropicToolChoiceOptions,
@@ -136,7 +135,7 @@ interface ModelMeta<
 }
 
 // Claude Opus 4.6 accepts adaptive thinking alongside the deprecated
-// budget-based extended thinking, and still accepts sampling parameters.
+// budget-based extended thinking.
 const CLAUDE_OPUS_4_6 = {
   name: 'claude-opus-4-6',
   id: 'claude-opus-4-6',
@@ -168,7 +167,7 @@ const CLAUDE_OPUS_4_6 = {
     AnthropicServiceTierOptions &
     AnthropicStopSequencesOptions &
     AnthropicToolChoiceOptions &
-    AnthropicSamplingOptions
+    AnthropicMaxTokensOptions
 >
 
 const CLAUDE_OPUS_4_5 = {
@@ -201,11 +200,11 @@ const CLAUDE_OPUS_4_5 = {
     AnthropicServiceTierOptions &
     AnthropicStopSequencesOptions &
     AnthropicToolChoiceOptions &
-    AnthropicSamplingOptions
+    AnthropicMaxTokensOptions
 >
 
 // Claude Sonnet 4.6 accepts adaptive thinking alongside the deprecated
-// budget-based extended thinking, and still accepts sampling parameters.
+// budget-based extended thinking.
 const CLAUDE_SONNET_4_6 = {
   name: 'claude-sonnet-4-6',
   id: 'claude-sonnet-4-6',
@@ -237,7 +236,7 @@ const CLAUDE_SONNET_4_6 = {
     AnthropicServiceTierOptions &
     AnthropicStopSequencesOptions &
     AnthropicToolChoiceOptions &
-    AnthropicSamplingOptions
+    AnthropicMaxTokensOptions
 >
 
 const CLAUDE_SONNET_4_5 = {
@@ -270,7 +269,7 @@ const CLAUDE_SONNET_4_5 = {
     AnthropicServiceTierOptions &
     AnthropicStopSequencesOptions &
     AnthropicToolChoiceOptions &
-    AnthropicSamplingOptions
+    AnthropicMaxTokensOptions
 >
 
 const CLAUDE_HAIKU_4_5 = {
@@ -303,7 +302,7 @@ const CLAUDE_HAIKU_4_5 = {
     AnthropicServiceTierOptions &
     AnthropicStopSequencesOptions &
     AnthropicToolChoiceOptions &
-    AnthropicSamplingOptions
+    AnthropicMaxTokensOptions
 >
 
 // Claude Opus 4.7 removed budget-based extended thinking and the sampling
@@ -777,7 +776,53 @@ const CLAUDE_MYTHOS_5_2 = {
     AnthropicMaxTokensOptions
 >
 
+const CLAUDE_OPUS_5_6 = {
+  name: 'claude-opus-5-6',
+  id: 'claude-opus-5-6',
+  context_window: 1_000_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['text', 'image', 'document'],
+    forced_tool_choice: false,
+    tools: ['web_search', 'web_fetch', 'bash', 'text_editor', 'memory'],
+  },
+  reasoning: EFFORT_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  AnthropicCacheControlOptions &
+    AnthropicContainerOptions &
+    AnthropicContextManagementOptions &
+    AnthropicMCPOptions &
+    AnthropicServiceTierOptions &
+    AnthropicStopSequencesOptions &
+    AnthropicToolChoiceOptions &
+    AnthropicMaxTokensOptions
+>
+
+const CLAUDE_SONNET_5_6 = {
+  name: 'claude-sonnet-5-6',
+  id: 'claude-sonnet-5-6',
+  context_window: 1_000_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['text', 'image', 'document'],
+    forced_tool_choice: false,
+    tools: ['web_search', 'web_fetch', 'bash', 'text_editor', 'memory'],
+  },
+  reasoning: EFFORT_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  AnthropicCacheControlOptions &
+    AnthropicContainerOptions &
+    AnthropicContextManagementOptions &
+    AnthropicMCPOptions &
+    AnthropicServiceTierOptions &
+    AnthropicStopSequencesOptions &
+    AnthropicToolChoiceOptions &
+    AnthropicMaxTokensOptions
+>
+
 export const ANTHROPIC_MODELS = [
+  CLAUDE_OPUS_5_6.id,
+  CLAUDE_SONNET_5_6.id,
   CLAUDE_MYTHOS_5.id,
   CLAUDE_MYTHOS_5_1.id,
   CLAUDE_MYTHOS_5_2.id,
@@ -869,6 +914,8 @@ const ANTHROPIC_MODEL_MAX_OUTPUT_TOKENS: Record<string, number> = {
   [CLAUDE_MYTHOS_5.id]: CLAUDE_MYTHOS_5.max_output_tokens,
   [CLAUDE_MYTHOS_5_1.id]: CLAUDE_MYTHOS_5_1.max_output_tokens,
   [CLAUDE_MYTHOS_5_2.id]: CLAUDE_MYTHOS_5_2.max_output_tokens,
+  [CLAUDE_OPUS_5_6.id]: CLAUDE_OPUS_5_6.max_output_tokens,
+  [CLAUDE_SONNET_5_6.id]: CLAUDE_SONNET_5_6.max_output_tokens,
 }
 
 /**
@@ -917,6 +964,8 @@ export function getAnthropicDefaultMaxTokens(
  * in `structuredOutput`.
  */
 export const ANTHROPIC_COMBINED_TOOLS_AND_SCHEMA_MODELS = new Set<string>([
+  CLAUDE_OPUS_5_6.id,
+  CLAUDE_SONNET_5_6.id,
   CLAUDE_MYTHOS_5.id,
   CLAUDE_MYTHOS_5_1.id,
   CLAUDE_MYTHOS_5_2.id,
@@ -961,12 +1010,11 @@ export const ANTHROPIC_MODEL_MID_CONVERSATION_CHANNELS: Readonly<
 // const ANTHROPIC_VIDEO_MODELS = [] as const
 
 export type AnthropicChatModel = (typeof ANTHROPIC_MODELS)[number]
-// Manual type map for per-model provider options
-// Models are differentiated by which thinking shapes and sampling
-// parameters the API accepts.
+// Manual type map for per-model provider options.
+// Models are differentiated by which thinking shapes the API accepts.
 export type AnthropicChatModelProviderOptionsByName = {
   // 4.6 generation: adaptive thinking plus the deprecated budget-based
-  // shape; sampling parameters still accepted.
+  // shape.
   [CLAUDE_OPUS_4_6.id]: AnthropicCacheControlOptions &
     AnthropicContainerOptions &
     AnthropicContextManagementOptions &
@@ -974,7 +1022,7 @@ export type AnthropicChatModelProviderOptionsByName = {
     AnthropicServiceTierOptions &
     AnthropicStopSequencesOptions &
     AnthropicToolChoiceOptions &
-    AnthropicSamplingOptions
+    AnthropicMaxTokensOptions
   [CLAUDE_SONNET_4_6.id]: AnthropicCacheControlOptions &
     AnthropicContainerOptions &
     AnthropicContextManagementOptions &
@@ -982,9 +1030,9 @@ export type AnthropicChatModelProviderOptionsByName = {
     AnthropicServiceTierOptions &
     AnthropicStopSequencesOptions &
     AnthropicToolChoiceOptions &
-    AnthropicSamplingOptions
+    AnthropicMaxTokensOptions
 
-  // Pre-4.6 models: budget-based extended thinking and sampling parameters.
+  // Pre-4.6 models: budget-based extended thinking.
   [CLAUDE_OPUS_4_5.id]: AnthropicCacheControlOptions &
     AnthropicContainerOptions &
     AnthropicContextManagementOptions &
@@ -992,7 +1040,7 @@ export type AnthropicChatModelProviderOptionsByName = {
     AnthropicServiceTierOptions &
     AnthropicStopSequencesOptions &
     AnthropicToolChoiceOptions &
-    AnthropicSamplingOptions
+    AnthropicMaxTokensOptions
   [CLAUDE_SONNET_4_5.id]: AnthropicCacheControlOptions &
     AnthropicContainerOptions &
     AnthropicContextManagementOptions &
@@ -1000,7 +1048,7 @@ export type AnthropicChatModelProviderOptionsByName = {
     AnthropicServiceTierOptions &
     AnthropicStopSequencesOptions &
     AnthropicToolChoiceOptions &
-    AnthropicSamplingOptions
+    AnthropicMaxTokensOptions
   [CLAUDE_HAIKU_4_5.id]: AnthropicCacheControlOptions &
     AnthropicContainerOptions &
     AnthropicContextManagementOptions &
@@ -1008,7 +1056,7 @@ export type AnthropicChatModelProviderOptionsByName = {
     AnthropicServiceTierOptions &
     AnthropicStopSequencesOptions &
     AnthropicToolChoiceOptions &
-    AnthropicSamplingOptions
+    AnthropicMaxTokensOptions
 
   // Opus 4.7/4.8: adaptive thinking (or explicit disable), no
   // budget_tokens, no sampling parameters — see the constants above.
@@ -1131,6 +1179,22 @@ export type AnthropicChatModelProviderOptionsByName = {
     AnthropicStopSequencesOptions &
     AnthropicToolChoiceOptions &
     AnthropicMaxTokensOptions
+  [CLAUDE_OPUS_5_6.id]: AnthropicCacheControlOptions &
+    AnthropicContainerOptions &
+    AnthropicContextManagementOptions &
+    AnthropicMCPOptions &
+    AnthropicServiceTierOptions &
+    AnthropicStopSequencesOptions &
+    AnthropicToolChoiceOptions &
+    AnthropicMaxTokensOptions
+  [CLAUDE_SONNET_5_6.id]: AnthropicCacheControlOptions &
+    AnthropicContainerOptions &
+    AnthropicContextManagementOptions &
+    AnthropicMCPOptions &
+    AnthropicServiceTierOptions &
+    AnthropicStopSequencesOptions &
+    AnthropicToolChoiceOptions &
+    AnthropicMaxTokensOptions
 }
 
 export type AnthropicChatModelToolCapabilitiesByName = {
@@ -1152,6 +1216,8 @@ export type AnthropicChatModelToolCapabilitiesByName = {
   [CLAUDE_MYTHOS_5.id]: typeof CLAUDE_MYTHOS_5.supports.tools
   [CLAUDE_MYTHOS_5_1.id]: typeof CLAUDE_MYTHOS_5_1.supports.tools
   [CLAUDE_MYTHOS_5_2.id]: typeof CLAUDE_MYTHOS_5_2.supports.tools
+  [CLAUDE_OPUS_5_6.id]: typeof CLAUDE_OPUS_5_6.supports.tools
+  [CLAUDE_SONNET_5_6.id]: typeof CLAUDE_SONNET_5_6.supports.tools
 }
 
 /**
@@ -1180,6 +1246,8 @@ export const ANTHROPIC_MODEL_TOOLS: Readonly<
   [CLAUDE_MYTHOS_5.id]: CLAUDE_MYTHOS_5.supports.tools,
   [CLAUDE_MYTHOS_5_1.id]: CLAUDE_MYTHOS_5_1.supports.tools,
   [CLAUDE_MYTHOS_5_2.id]: CLAUDE_MYTHOS_5_2.supports.tools,
+  [CLAUDE_OPUS_5_6.id]: CLAUDE_OPUS_5_6.supports.tools,
+  [CLAUDE_SONNET_5_6.id]: CLAUDE_SONNET_5_6.supports.tools,
 } satisfies AnthropicChatModelToolCapabilitiesByName
 
 /**
@@ -1212,6 +1280,8 @@ export type AnthropicModelInputModalitiesByName = {
   [CLAUDE_MYTHOS_5.id]: typeof CLAUDE_MYTHOS_5.supports.input
   [CLAUDE_MYTHOS_5_1.id]: typeof CLAUDE_MYTHOS_5_1.supports.input
   [CLAUDE_MYTHOS_5_2.id]: typeof CLAUDE_MYTHOS_5_2.supports.input
+  [CLAUDE_OPUS_5_6.id]: typeof CLAUDE_OPUS_5_6.supports.input
+  [CLAUDE_SONNET_5_6.id]: typeof CLAUDE_SONNET_5_6.supports.input
 }
 
 /**
@@ -1240,6 +1310,8 @@ export const ANTHROPIC_MODEL_INPUT_MODALITIES: Readonly<
   [CLAUDE_MYTHOS_5.id]: CLAUDE_MYTHOS_5.supports.input,
   [CLAUDE_MYTHOS_5_1.id]: CLAUDE_MYTHOS_5_1.supports.input,
   [CLAUDE_MYTHOS_5_2.id]: CLAUDE_MYTHOS_5_2.supports.input,
+  [CLAUDE_OPUS_5_6.id]: CLAUDE_OPUS_5_6.supports.input,
+  [CLAUDE_SONNET_5_6.id]: CLAUDE_SONNET_5_6.supports.input,
 } satisfies AnthropicModelInputModalitiesByName
 
 /**
@@ -1264,32 +1336,11 @@ export const ANTHROPIC_NO_FORCED_TOOL_MODELS: ReadonlySet<string> = new Set(
     CLAUDE_OPUS_5_5,
     CLAUDE_SONNET_5_5,
     CLAUDE_HAIKU_5_5,
+    CLAUDE_OPUS_5_6,
+    CLAUDE_SONNET_5_6,
   ]
     .filter((model) => 'forced_tool_choice' in model.supports)
     .map((model) => model.id),
-)
-
-/**
- * Models that 400 on a non-default `temperature`, `top_p`, or `top_k`. The
- * text adapter drops those keys, because callers (and the summarize default
- * `temperature: 0.3`) can't know a given model rejects them (#1703).
- */
-export const ANTHROPIC_MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set(
-  [
-    CLAUDE_MYTHOS_5.id,
-    CLAUDE_MYTHOS_5_1.id,
-    CLAUDE_MYTHOS_5_2.id,
-    CLAUDE_OPUS_4_7.id,
-    CLAUDE_OPUS_4_8.id,
-    CLAUDE_FABLE_5.id,
-    CLAUDE_FABLE_5_1.id,
-    CLAUDE_FABLE_5_2.id,
-    CLAUDE_SONNET_5.id,
-    CLAUDE_OPUS_5.id,
-    CLAUDE_OPUS_5_5.id,
-    CLAUDE_SONNET_5_5.id,
-    CLAUDE_HAIKU_5_5.id,
-  ],
 )
 
 // Reasoning
@@ -1319,6 +1370,8 @@ const ANTHROPIC_REASONING = {
   [CLAUDE_MYTHOS_5.id]: CLAUDE_MYTHOS_5.reasoning,
   [CLAUDE_MYTHOS_5_1.id]: CLAUDE_MYTHOS_5_1.reasoning,
   [CLAUDE_MYTHOS_5_2.id]: CLAUDE_MYTHOS_5_2.reasoning,
+  [CLAUDE_OPUS_5_6.id]: CLAUDE_OPUS_5_6.reasoning,
+  [CLAUDE_SONNET_5_6.id]: CLAUDE_SONNET_5_6.reasoning,
 }
 
 /**

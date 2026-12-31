@@ -1,6 +1,29 @@
 {
   "fixtures": [
     {
+      "match": {
+        "userMessage": "[gen-ui] a2ui-delete-missing",
+        "sequenceIndex": 0
+      },
+      "response": {
+        "toolCalls": [
+          {
+            "name": "render_ui",
+            "arguments": "{\"messages\":[{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"weather-a2ui\",\"catalogId\":\"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json\",\"dataModel\":{\"city\":\"Portland\",\"temp\":\"68F\"},\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"children\":[\"city\",\"temp\"]},{\"id\":\"city\",\"component\":\"Text\",\"text\":{\"@path\":\"/city\"}},{\"id\":\"temp\",\"component\":\"Text\",\"text\":{\"@path\":\"/temp\"}}]}},{\"version\":\"1.0\",\"updateDataModel\":{\"surfaceId\":\"weather-a2ui\",\"path\":\"/city/name\",\"value\":null}},{\"version\":\"1.0\",\"updateDataModel\":{\"surfaceId\":\"weather-a2ui\",\"path\":\"/missing/key\",\"value\":null}}]}"
+          }
+        ]
+      }
+    },
+    {
+      "match": {
+        "userMessage": "[gen-ui] a2ui-delete-missing",
+        "sequenceIndex": 1
+      },
+      "response": {
+        "content": "Preserved A2UI weather surface."
+      }
+    },
+    {
       "match": { "userMessage": "[gen-ui] a2ui", "sequenceIndex": 0 },
       "response": {
         "toolCalls": [

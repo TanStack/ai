@@ -172,13 +172,77 @@ function anthropicAction(action: Record<string, unknown>) {
   }
 }
 
+// Execute local actions at the exact requested pixel. Only the replay that
+// Gemini sees needs normalized coordinates.
+function geminiReplay(action: ResolvedAction, display: PointSize) {
+  const point = ({ x, y }: Point) => {
+    if (x < 0 || y < 0 || x >= display.width || y >= display.height)
+      throw new Error('Gemini coordinates must lie inside the display.')
+    return {
+      x: Math.floor((x * 1000) / display.width),
+      y: Math.floor((y * 1000) / display.height),
+    }
+  }
+  switch (action.type) {
+    case 'screenshot':
+      return { name: 'take_screenshot', args: {} }
+    case 'wait':
+      return { name: 'wait', args: { seconds: 2 } }
+    case 'click':
+      return {
+        name: action.button === 'right' ? 'right_click' : 'click',
+        args: point(action),
+      }
+    case 'move':
+    case 'double_click':
+      return { name: action.type, args: point(action) }
+    case 'type':
+      return { name: 'type', args: { text: action.text } }
+    case 'keypress':
+      return { name: 'hotkey', args: { keys: action.keys } }
+    case 'scroll': {
+      const { scrollX: x, scrollY: y } = action
+      const amount = Math.abs(x || y)
+      if (!!x === !!y || !Number.isInteger(amount) || amount > 999)
+        throw new Error('A Gemini scroll moves 1 to 999 pixels on one axis.')
+      const direction = x ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up'
+      return {
+        name: 'scroll',
+        args: { ...point(action), direction, magnitude_in_pixels: amount },
+      }
+    }
+    case 'drag': {
+      const [from, to, ...rest] = action.path
+      if (!from || !to || rest.length)
+        throw new Error('A Gemini drag needs exactly 2 points.')
+      const start = point(from)
+      const end = point(to)
+      return {
+        name: 'drag_and_drop',
+        args: {
+          start_x: start.x,
+          start_y: start.y,
+          end_x: end.x,
+          end_y: end.y,
+        },
+      }
+    }
+  }
+}
+
+type PointSize = { width: number; height: number }
+
 /**
  * Turns a resolved action into the computer tool call of the provider, and
  * checks it on the way. Throws for an action that is not valid, for an
  * action the provider cannot express, and for a provider other than
- * `openai` or `anthropic`.
+ * `openai`, `anthropic` or `gemini`.
  */
-export function toProviderCall(provider: string, action: ResolvedAction) {
+export function toProviderCall(
+  provider: string,
+  action: ResolvedAction,
+  display?: PointSize,
+) {
   const record: Record<string, unknown> = { ...action }
   switch (provider) {
     case 'openai':
@@ -192,11 +256,21 @@ export function toProviderCall(provider: string, action: ResolvedAction) {
           itemId: `cu_${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`,
         },
       }
+    case 'gemini':
+      if (!display) throw new Error('Gemini needs the display size.')
+      return {
+        input: { actions: [openaiAction(record)] },
+        metadata: {
+          // A local resolver has no provider-issued thought signature.
+          thoughtSignature: 'skip_thought_signature_validator',
+          gemini: { computerAction: geminiReplay(action, display) },
+        },
+      }
     case 'anthropic':
       return { input: anthropicAction(record) }
     default:
       throw new Error(
-        `actionResolver works with the openai and anthropic adapters. This chat uses "${provider}".`,
+        `actionResolver works with the openai, anthropic and gemini adapters. This chat uses "${provider}".`,
       )
   }
 }

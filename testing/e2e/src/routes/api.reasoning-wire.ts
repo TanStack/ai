@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { chat } from '@tanstack/ai'
+import { chat, createModel, extendAdapter } from '@tanstack/ai'
 import { createGeminiChat } from '@tanstack/ai-gemini'
 import { createAnthropicChat } from '@tanstack/ai-anthropic'
 import { createOpenaiChat } from '@tanstack/ai-openai'
@@ -32,6 +32,14 @@ const compatibleLevels = {
   levels: { low: 'low', medium: 'medium', high: 'high' },
   budget: false,
 } as const
+const gemini = extendAdapter(createGeminiChat, [
+  createModel('custom-gemini', { reasoning: compatibleLevels }),
+])
+const openai = extendAdapter(createOpenaiChat, [
+  createModel('custom-openai', {
+    reasoning: { levels: { medium: 'high' }, budget: false },
+  }),
+])
 const messages = [
   {
     role: 'user' as const,
@@ -62,9 +70,15 @@ export const Route = createFileRoute('/api/reasoning-wire')({
 
         const headers = testId ? { 'X-Test-Id': testId } : undefined
         const adapter: AnyTextAdapter =
-          provider === 'gemini' || provider === 'gemini-argon'
-            ? createGeminiChat(
-                provider === 'gemini' ? 'gemini-2.5-flash' : 'gemini-4-argon',
+          provider === 'gemini' ||
+          provider === 'gemini-argon' ||
+          provider === 'custom-gemini'
+            ? gemini(
+                provider === 'gemini'
+                  ? 'gemini-2.5-flash'
+                  : provider === 'custom-gemini'
+                    ? provider
+                    : 'gemini-4-argon',
                 DUMMY_KEY,
                 { baseURL: `${LLMOCK_DEFAULT_BASE}/reasoning-wire-gemini` },
               )
@@ -94,8 +108,12 @@ export const Route = createFileRoute('/api/reasoning-wire')({
                       defaultHeaders: headers,
                       reasoning: compatibleLevels,
                     })
-                  : createOpenaiChat(
-                      provider === 'openai-terra' ? 'gpt-6.1-terra' : 'o3',
+                  : openai(
+                      provider === 'openai-terra'
+                        ? 'gpt-6.1-terra'
+                        : provider === 'custom-openai'
+                          ? provider
+                          : 'o3',
                       DUMMY_KEY,
                       {
                         baseURL: `${LLMOCK_DEFAULT_BASE}/v1`,

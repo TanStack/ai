@@ -61,7 +61,7 @@ const videoUrl = await createAndAwaitVideo(
 console.log('Video ready:', videoUrl)
 ```
 
-`getVideoJobStatus()` returns one object: `{ status, progress?, url?, error?, usage? }`. `status` is `'pending'`, `'processing'`, `'completed'`, or `'failed'`. `progress` is from 0 to 100, when the provider reports it. `url` is set when the job is complete.
+`getVideoJobStatus()` returns one object: `{ jobId, status, progress?, url?, expiresAt?, error?, usage? }`. `status` is `'pending'`, `'processing'`, `'completed'`, or `'failed'`. `progress` is from 0 to 100, when the provider reports it. `url` is set when the job is complete. `expiresAt` is a `Date` when the provider reports a URL expiry, and stays absent for a `null` or missing timestamp.
 
 If you use middleware, such as `withGenerationPersistence`, pass the same `middleware` and `threadId` to `generateVideo()` and to `getVideoJobStatus()`. The submit call only opens the run. The poll that sees the finished job closes the run and records the result.
 
@@ -261,7 +261,7 @@ Adapters that declare durations for each model narrow `duration` at compile time
 - `availableDurations()` returns the set, for example `{ kind: 'discrete', values: [4, 6, 8] }` or `{ kind: 'range', min: 3, max: 10, unit: 'seconds' }`.
 - `snapDuration(value)` returns the closest valid value.
 
-An adapter with no duration map keeps `duration?: number`. Its `availableDurations()` returns `{ kind: 'none' }`, and its `snapDuration()` returns `undefined`. fal is different: its `duration` is typed from the `EndpointTypeMap` of `@fal-ai/client`, even when the runtime map has no entry.
+An adapter with no duration map keeps `duration?: number`. Its `availableDurations()` returns `{ kind: 'none' }`, and its `snapDuration()` returns `undefined`. fal types `duration` from the fal activity schemas (`EndpointTypeMap`), also when the runtime map has no entry.
 
 ## Provider options
 
@@ -652,7 +652,7 @@ Two OpenRouter behaviors:
 
 ### fal.ai
 
-`duration` is typed for each endpoint from `@fal-ai/client`. Popular models also have `availableDurations()` and `snapDuration()`:
+`duration` is typed for each endpoint from the fal activity schemas (`EndpointTypeMap`). Popular models also have `availableDurations()` and `snapDuration()`:
 
 | Model | Durations |
 | --- | --- |
@@ -681,7 +681,7 @@ await generateVideo({
 
 ## Result types
 
-These are the adapter-level types. `getVideoJobStatus()` merges them into one object, `{ status, progress?, url?, error?, usage? }`. That object has no `jobId` and no `expiresAt`.
+These are the adapter-level types. `getVideoJobStatus()` merges them into one object, `{ jobId, status, progress?, url?, expiresAt?, error?, usage? }`. `expiresAt` is a `Date` when the provider reports a URL expiry, and stays absent for a `null` or missing timestamp.
 
 ```typescript
 import type { TokenUsage } from '@tanstack/ai'

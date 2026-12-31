@@ -112,7 +112,7 @@ You now have a streaming chat through LLM Gateway. To try another model, change 
 
 ## Pick a model and a provider
 
-Any model on [llmgateway.io/models](https://llmgateway.io/models) works. Pass its id as the model name:
+Choose a chat model on [llmgateway.io/models](https://llmgateway.io/models). Pass its id as the model name.
 
 - A bare id lets the gateway pick the best provider that is available.
 - A `provider/` prefix always sends the request to that provider.
@@ -228,7 +228,9 @@ Reasoning models stream their thinking as `reasoning_content` deltas. The adapte
 
 `LLMGATEWAY_CHAT_MODELS` is the chat model list from the LLM Gateway catalog. Each model has type data for its input kinds and its reasoning levels. Autocomplete in the editor uses this list.
 
-An id that is not in the list still works. It gets text-only input and the generic options.
+The list includes models that accept images and return text. It excludes models that generate images, including those that also return text.
+
+You can pass a chat model id outside the list. It gets text-only input and the generic options.
 
 `adapter.inputModalities` lists the input kinds of the selected model. It is `undefined` for a model that this package does not know. See [Check what a model accepts](../advanced/extend-adapter#check-what-a-model-accepts).
 

@@ -77,6 +77,8 @@ const adapter = createMistralText(
 
 ### Chat Models
 
+- `mistral-5-flash` - Reasoning model for agents and code (1M context, vision)
+- `mistral-5-nano` - Small, low-cost reasoning model (1M context, vision)
 - `mistral-large-latest` - Frontier flagship model (128k context)
 - `mistral-medium-latest` - Balanced multimodal model (vision)
 - `mistral-small-latest` - Fast, affordable multimodal model (vision)
@@ -94,7 +96,7 @@ See [Mistral model comparison](https://docs.mistral.ai/getting-started/models/co
 - ✅ Structured output (JSON Schema)
 - ✅ Function/tool calling
 - ✅ Reasoning (magistral-\_ models — streamed as `REASONING\__` events)
-- ✅ Multimodal input (text + images) — requires a vision-capable model (`mistral-medium-latest` or `mistral-small-latest`)
+- ✅ Multimodal input (text + images): requires a vision-capable model (`mistral-5-flash`, `mistral-5-nano`, `mistral-medium-latest`, or `mistral-small-latest`)
 - ❌ Embeddings (use [@mistralai/mistralai](https://github.com/mistralai/client-ts) directly)
 - ❌ Image generation
 

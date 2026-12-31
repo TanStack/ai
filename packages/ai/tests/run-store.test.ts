@@ -351,11 +351,73 @@ describe('InMemoryRunStore', () => {
     expect(await store.findActiveRun('nope')).toBeNull()
   })
 
+  it('maintains thread and parent indexes across creates and updates', async () => {
+    const store = new InMemoryRunStore()
+
+    await store.createOrResume({
+      runId: 'term-1',
+      threadId: 'thread-a',
+      parentRunId: 'parent-1',
+      startedAt: 10,
+    })
+    await store.update('term-1', { status: 'completed', finishedAt: 11 })
+
+    await store.createOrResume({
+      runId: 'active-1',
+      threadId: 'thread-a',
+      parentRunId: 'parent-1',
+      startedAt: 20,
+    })
+
+    await store.createOrResume({
+      runId: 'term-2',
+      threadId: 'thread-b',
+      parentRunId: 'parent-2',
+      startedAt: 30,
+    })
+    await store.update('term-2', { status: 'failed', finishedAt: 31 })
+
+    await store.createOrResume({
+      runId: 'term-3',
+      threadId: 'thread-a',
+      parentRunId: 'parent-1',
+      startedAt: 40,
+    })
+    await store.update('term-3', { status: 'aborted', finishedAt: 41 })
+
+    expect((await store.findActiveRun('thread-a'))?.runId).toBe('active-1')
+
+    const threadARuns = await store.listByThread('thread-a')
+    expect(threadARuns.map((r) => r.runId)).toEqual([
+      'term-1',
+      'active-1',
+      'term-3',
+    ])
+
+    const parent1Runs = await store.listByParentRun('parent-1')
+    expect(parent1Runs.map((r) => r.runId)).toEqual([
+      'term-1',
+      'active-1',
+      'term-3',
+    ])
+
+    await store.update('active-1', {
+      detachedSince: 100,
+    })
+    const reclaimable = await store.listReclaimable({ now: 200, ttlMs: 50 })
+    expect(reclaimable.map((r) => r.runId)).toEqual(['active-1'])
+
+    await store.update('active-1', { status: 'completed', finishedAt: 205 })
+    expect(await store.findActiveRun('thread-a')).toBeNull()
+    expect(await store.listReclaimable({ now: 210, ttlMs: 50 })).toEqual([])
+  })
+
   it('evicts oldest terminal runs when maxRuns is exceeded while preserving active runs', async () => {
     const store = new InMemoryRunStore({ maxRuns: 2 })
 
     await store.createOrResume({
       runId: 'term-1',
+      parentRunId: 'parent-1',
       threadId: 'thread-a',
       startedAt: 10,
     })
@@ -386,6 +448,17 @@ describe('InMemoryRunStore', () => {
     expect(await store.get('term-2')).toBeNull()
     expect(await store.get('term-3')).not.toBeNull()
     expect((await store.findActiveRun('thread-a'))?.runId).toBe('active-1')
+
+    // Reuse the evicted ID in another thread. Old indexes must not find it.
+    await store.createOrResume({
+      runId: 'term-1',
+      threadId: 'thread-b',
+      startedAt: 50,
+    })
+    expect(await store.listByParentRun('parent-1')).toEqual([])
+    expect((await store.listByThread('thread-a')).map((r) => r.runId)).toEqual([
+      'active-1',
+    ])
   })
 
   it('retains all runs when maxRuns is omitted', async () => {

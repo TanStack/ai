@@ -178,7 +178,7 @@ Some models take a clip of a real speaker as a reference. Pass the clip as `refe
 
 On ElevenLabs, the clip guides the design. It is not a direct copy:
 
-- `eleven_ttv_v3` still needs a `prompt`.
+- The model still needs a `prompt`.
 - `modelOptions.promptStrength` sets how much of the voice comes from the description, and how much from the clip.
 - `promptStrength: 0` gives a voice that comes almost fully from the clip.
 
@@ -247,9 +247,9 @@ On those adapters, `listVoices()` throws, and the message names these exports.
 
 | Provider | Design | Reference audio | Adapter |
 | --- | --- | --- | --- |
-| ElevenLabs | Yes | Yes, on `eleven_ttv_v3` | `elevenlabsVoiceDesign()` |
+| ElevenLabs | Yes | Yes, on `eleven_ttv_v4` and `eleven_ttv_v3` | `elevenlabsVoiceDesign()` |
 
-ElevenLabs is the only provider with a `generateVoice()` adapter. Its voice models are `eleven_ttv_v3` and `eleven_multilingual_ttv_v2`. Only `eleven_ttv_v3` takes reference audio.
+ElevenLabs is the only provider with a `generateVoice()` adapter. Its voice models are `eleven_ttv_v4`, `eleven_ttv_v3`, and `eleven_multilingual_ttv_v2`. `eleven_multilingual_ttv_v2` does not take reference audio.
 
 OpenAI, Gemini, and Cloudflare have a fixed voice list. They have no `generateVoice()` adapter, and they will not get one.
 

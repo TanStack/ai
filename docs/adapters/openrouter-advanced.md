@@ -119,6 +119,8 @@ const stream = chat({
 });
 ```
 
+If the model refuses to answer, the run ends with a `RUN_ERROR` that has `code: 'refusal'`. Its `message` is the refusal text from the model, also when the refusal is streamed.
+
 Limits of the Responses adapter while it is in beta:
 
 - Function tools work. The OpenRouter server tools (web search, web fetch) do not. For those, use `openRouterText`.
