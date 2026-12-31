@@ -320,6 +320,42 @@ describe('BytePlusTTSAdapter', () => {
       expect(toSpeechRate(speed)).toBe(expected)
     })
 
+    it('rejects a NaN speed instead of sending speech_rate as null', () => {
+      expect(() => toSpeechRate(Number.NaN)).toThrow(
+        'BytePlus speech speed must be a number (received NaN)',
+      )
+    })
+
+    it('still clamps an infinite speed to the documented maximum', () => {
+      expect(toSpeechRate(Number.POSITIVE_INFINITY)).toBe(100)
+    })
+
+    it('rejects a NaN speed on the request path', async () => {
+      const fetchMock = ttsFetch()
+      await expect(
+        generateSpeech({
+          threadId: 'thread-1',
+          adapter: adapterWith(fetchMock),
+          text: 'hi',
+          speed: Number.NaN,
+        }),
+      ).rejects.toThrow('BytePlus speech speed must be a number')
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('rejects an explicit NaN speech_rate', async () => {
+      const fetchMock = ttsFetch()
+      await expect(
+        generateSpeech({
+          threadId: 'thread-1',
+          adapter: adapterWith(fetchMock),
+          text: 'hi',
+          modelOptions: { speech_rate: Number.NaN },
+        }),
+      ).rejects.toThrow('BytePlus speech_rate must be a number')
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
     it('forwards the derived speech_rate on the request', async () => {
       const fetchMock = ttsFetch()
       await generateSpeech({
@@ -911,6 +947,32 @@ describe('BytePlusTTSAdapter with dola-seed-tts-3.0', () => {
     })
     expect(logger.warnings.join('\n')).toMatch(/does not support wav/)
     expect(logger.warnings.join('\n')).toMatch(/clamping to 2/)
+  })
+
+  it('rejects a NaN speed instead of sending speed as null', async () => {
+    const fetchMock = tts3Fetch()
+    await expect(
+      generateSpeech({
+        threadId: 'thread-1',
+        adapter: tts3Adapter(fetchMock),
+        text: 'hi',
+        speed: Number.NaN,
+      }),
+    ).rejects.toThrow('BytePlus speech speed must be a number')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects an explicit NaN voice_settings.speed', async () => {
+    const fetchMock = tts3Fetch()
+    await expect(
+      generateSpeech({
+        threadId: 'thread-1',
+        adapter: tts3Adapter(fetchMock),
+        text: 'hi',
+        modelOptions: { voice_settings: { speed: Number.NaN } },
+      }),
+    ).rejects.toThrow('BytePlus voice_settings.speed must be a number')
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('pins ogg_opus to 48000 Hz', async () => {
