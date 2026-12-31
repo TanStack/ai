@@ -229,32 +229,37 @@ describe('wrapCode', () => {
     })
   })
 
-  it('ends the process when the arguments of a call cannot be serialized', async () => {
-    const wrapped = wrapCode(
-      `const timer = setInterval(() => {}, 1000)
-      try {
-        return await echo({ size: 1n })
-      } finally {
-        clearInterval(timer)
-      }`,
-      [{ name: 'echo', description: 'echo', inputSchema: {} }],
-    )
+  it.each([
+    ['returns', `return 1`, { success: true, value: 1 }],
+    [
+      'throws',
+      `throw new Error('stop')`,
+      { success: false, error: { message: 'stop' } },
+    ],
+    [
+      'calls a tool with an input that JSON cannot hold',
+      `return await echo({ size: 1n })`,
+      { success: false, error: { name: 'TypeError' } },
+    ],
+  ])(
+    'ends the process when a program with an active timer %s',
+    async (_title, code, expected) => {
+      const wrapped = wrapCode(`setInterval(() => {}, 1000); ${code}`, [
+        { name: 'echo', description: 'echo', inputSchema: {} },
+      ])
 
-    // Rejects when the process is still alive after the timeout.
-    const { stdout } = await promisify(execFile)(
-      process.execPath,
-      ['-e', wrapped],
-      { timeout: 4000 },
-    )
+      // Rejects when the process is still alive after the timeout.
+      const { stdout } = await promisify(execFile)(
+        process.execPath,
+        ['-e', wrapped],
+        { timeout: 4000 },
+      )
 
-    expect(
-      JSON.parse(stdout.slice(DAYTONA_RESULT_MARKER.length)),
-    ).toMatchObject({
-      status: 'done',
-      success: false,
-      error: { name: 'TypeError' },
-    })
-  })
+      expect(
+        JSON.parse(stdout.slice(DAYTONA_RESULT_MARKER.length)),
+      ).toMatchObject({ status: 'done', ...expected })
+    },
+  )
 
   it('emits an outer error envelope when the result marker cannot serialize', async () => {
     const envelope = await runWrappedCode(`
