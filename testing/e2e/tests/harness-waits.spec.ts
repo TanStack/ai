@@ -26,6 +26,8 @@ interface Debug {
   pendingWaits: Array<Wait>
   transcript: Array<{ role: string; text: string }>
   records: Array<{ type: string } & Record<string, unknown>>
+  resolveText: string
+  toolExecutions: number
   modelCallsA: number
   modelCallsB: number
 }
@@ -33,7 +35,12 @@ interface Debug {
 /** Start the turn of `scenario` on host A. */
 async function start(
   request: APIRequestContext,
-  scenario: 'approval' | 'expiry' | 'agent-approval',
+  scenario:
+    | 'approval'
+    | 'expiry'
+    | 'agent-approval'
+    | 'run-tool-approval'
+    | 'run-tool-ask',
 ) {
   const res = await request.post(`${ROUTE}/start`, { data: { scenario } })
   expect(res.ok()).toBe(true)
@@ -89,6 +96,28 @@ async function approve(
   })
   expect(res.ok()).toBe(true)
   expect(await res.json()).toMatchObject({ status: 'accepted' })
+}
+
+/** Answer the question wait `waitId` on host B with `value`. */
+async function answer(
+  request: APIRequestContext,
+  { runId, threadId }: Started,
+  questionId: string,
+  value: unknown,
+) {
+  const res = await request.post(`${ROUTE}/control?runId=${runId}`, {
+    data: {
+      threadId,
+      input: {
+        op: 'answer',
+        questionId,
+        value,
+      },
+    },
+  })
+  expect(res.ok()).toBe(true)
+  const receipt: { status?: string } = await res.json()
+  expect(['accepted', 'queued']).toContain(receipt.status)
 }
 
 test.describe('harness: durable waits', () => {
@@ -294,6 +323,126 @@ test.describe('harness: durable waits', () => {
       ])
       // Host B never ran the turn.
       expect(read.modelCallsB).toBe(0)
+    } finally {
+      await stop(request, started.runId)
+    }
+  })
+
+  test('runTool() stopped for approval resolves with zero model calls, empty turn text, and [assistant, tool] transcript', async ({
+    request,
+  }) => {
+    const started = await start(request, 'run-tool-approval')
+    try {
+      const asked = await readUntil(
+        request,
+        started.runId,
+        (read) => read.pendingWaits.length > 0,
+      )
+      expect(asked.status).toBe('requires_action')
+      expect(asked.pendingWaits).toEqual([
+        expect.objectContaining({
+          kind: 'approval',
+          message: expect.stringContaining('guarded'),
+        }),
+      ])
+      expect(asked.modelCallsA).toBe(0)
+      expect(asked.modelCallsB).toBe(0)
+
+      await approve(request, started, asked.pendingWaits[0]!.waitId)
+
+      const read = await readUntil(
+        request,
+        started.runId,
+        (done) => done.status === 'idle' && done.transcript.length === 2,
+      )
+      expect(read.modelCallsA).toBe(0)
+      expect(read.modelCallsB).toBe(0)
+      expect(read.turn).toEqual({ text: '', interrupts: 1 })
+      expect(read.resolveText).toBe('')
+      expect(read.toolExecutions).toBe(1)
+      expect(read.pendingWaits).toEqual([])
+      expect(read.transcript.map((message) => message.role)).toEqual([
+        'assistant',
+        'tool',
+      ])
+      expect(read.transcript[1]?.text).toBe('{"guarded":"ok"}')
+    } finally {
+      await stop(request, started.runId)
+    }
+  })
+
+  test('runTool() stopped for approval rejects with zero model calls, empty turn text, and no tool execution', async ({
+    request,
+  }) => {
+    const started = await start(request, 'run-tool-approval')
+    try {
+      const asked = await readUntil(
+        request,
+        started.runId,
+        (read) => read.pendingWaits.length > 0,
+      )
+      expect(asked.status).toBe('requires_action')
+      expect(asked.modelCallsA).toBe(0)
+      expect(asked.modelCallsB).toBe(0)
+
+      await approve(request, started, asked.pendingWaits[0]!.waitId, false)
+
+      const read = await readUntil(
+        request,
+        started.runId,
+        (done) => done.status === 'idle' && done.transcript.length === 2,
+      )
+      expect(read.modelCallsA).toBe(0)
+      expect(read.modelCallsB).toBe(0)
+      expect(read.turn).toEqual({ text: '', interrupts: 1 })
+      expect(read.resolveText).toBe('')
+      expect(read.toolExecutions).toBe(0)
+      expect(read.pendingWaits).toEqual([])
+      expect(read.transcript.map((message) => message.role)).toEqual([
+        'assistant',
+        'tool',
+      ])
+    } finally {
+      await stop(request, started.runId)
+    }
+  })
+
+  test('runTool() stopped for step.ask resolves with zero model calls, empty turn text, and [assistant, tool] transcript', async ({
+    request,
+  }) => {
+    const started = await start(request, 'run-tool-ask')
+    try {
+      const asked = await readUntil(
+        request,
+        started.runId,
+        (read) => read.pendingWaits.length > 0,
+      )
+      expect(asked.pendingWaits).toEqual([
+        expect.objectContaining({
+          kind: 'question',
+          message: 'Go on with the plan?',
+        }),
+      ])
+      expect(asked.modelCallsA).toBe(0)
+      expect(asked.modelCallsB).toBe(0)
+
+      await answer(request, started, asked.pendingWaits[0]!.waitId, true)
+
+      const read = await readUntil(
+        request,
+        started.runId,
+        (done) => done.status === 'idle' && done.transcript.length === 2,
+      )
+      expect(read.modelCallsA).toBe(0)
+      expect(read.modelCallsB).toBe(0)
+      expect(read.turn).toEqual({ text: '', interrupts: 0 })
+      expect(read.resolveText).toBe('')
+      expect(read.pendingWaits).toEqual([])
+      expect(read.transcript.map((message) => message.role)).toEqual([
+        'assistant',
+        'tool',
+      ])
+      expect(read.transcript[1]?.text).toBe('{"confirmed":true}')
     } finally {
       await stop(request, started.runId)
     }

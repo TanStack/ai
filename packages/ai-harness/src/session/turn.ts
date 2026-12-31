@@ -94,7 +94,7 @@ import type {
   TurnInfo,
   UserInput,
 } from '../types'
-import type { QueuedTurn } from './types'
+import type { InterruptedTurn, QueuedTurn } from './types'
 
 /**
  * A layer of {@link HarnessSession}: the turn queue and the chat turn.
@@ -682,6 +682,15 @@ export abstract class SessionTurn<
       if (saved) {
         turn.tool = saved.tool
         toolCallInputId = saved.inputId
+      } else if (turn.answers.tool) {
+        turn.tool = turn.answers.tool
+      }
+    }
+    if (turn.tool) {
+      turn.tool = {
+        name: turn.tool.name,
+        ...(turn.tool.args !== undefined ? { args: turn.tool.args } : {}),
+        ...(turn.tool.meta ? { meta: turn.tool.meta } : {}),
       }
     }
     // While a person answers the thread, no model runs. A resolve and a
@@ -896,7 +905,15 @@ export abstract class SessionTurn<
       const model = turn.tool
         ? new ToolTurnAdapter(
             turn.tool,
-            `tool-${toolCallInputId ?? operation.id}`,
+            turn.toolCallId ??
+              (turn.answers
+                ? resolveToolCallId(
+                    turn.tool,
+                    turn.answers,
+                    this.writer.state.inputs.values(),
+                    this.writer.state.transcript,
+                  )
+                : `tool-${toolCallInputId ?? operation.id}`),
           )
         : (overrides?.adapter ??
           turnModel ??
@@ -1458,6 +1475,7 @@ export abstract class SessionTurn<
                   ? { context: turn.context }
                   : {}),
                 ...(Object.keys(named).length > 0 ? { overrides: named } : {}),
+                ...(turn.tool ? { tool: turn.tool } : {}),
               })
             }
             if (
@@ -2024,6 +2042,7 @@ export abstract class SessionTurn<
             ...storedUser(sender),
             ...(turn.context !== undefined ? { context: turn.context } : {}),
             ...(Object.keys(named).length > 0 ? { overrides: named } : {}),
+            ...(turn.tool ? { tool: turn.tool } : {}),
           }
         : undefined
     // Each resumed item whose tool ran is used up, even when the turn fails
@@ -2218,4 +2237,40 @@ function keptAnswer(message: ModelMessage, index: number) {
       harness: { ...harness, routedRunId: runId },
     },
   }
+}
+
+/**
+ * Rebuild the original `tool-${inputId}` call id when resolving a stopped
+ * `runTool()` turn so `ToolTurnAdapter` matches the tool result message.
+ */
+export function resolveToolCallId(
+  tool: ToolTurn,
+  answers: InterruptedTurn,
+  inputs: Iterable<InputState>,
+  transcript: ReadonlyArray<ModelMessage>,
+): string {
+  for (const entry of inputs) {
+    if (entry.operationId === answers.runId && entry.input.op === 'tool') {
+      return `tool-${entry.inputId}`
+    }
+  }
+  for (const interrupt of answers.interrupts) {
+    if (interrupt.subagentRunId !== undefined) continue
+    const callId = toolCallOf(interrupt)
+    if (callId !== undefined) return callId
+  }
+  const answered = new Set(
+    transcript
+      .filter((entry) => entry.role === 'tool' && entry.toolCallId)
+      .map((entry) => entry.toolCallId),
+  )
+  for (let i = transcript.length - 1; i >= 0; i--) {
+    const entry = transcript[i]
+    if (entry?.role !== 'assistant' || !entry.toolCalls) continue
+    const match = entry.toolCalls.find(
+      (call) => call.function.name === tool.name && !answered.has(call.id),
+    )
+    if (match) return match.id
+  }
+  return `tool-${answers.runId}`
 }

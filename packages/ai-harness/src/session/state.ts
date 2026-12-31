@@ -95,6 +95,7 @@ import type {
   SessionDescription,
   InterruptedTurn,
 } from './types'
+import type { ToolTurn } from '../tool-turn'
 import type { SettingNames } from './helpers'
 import type { HarnessSession, SessionImpl } from './harness-session'
 import type { Credential } from '@tanstack/ai/byok'
@@ -2245,6 +2246,18 @@ export abstract class SessionState<
         : savedInput
           ? this.writer.state.thread.turnOverrides.get(savedInput.inputId)
           : undefined
+    const tool: ToolTurn | undefined =
+      previous !== undefined && previous.runId === runId && previous.tool
+        ? previous.tool
+        : savedInput?.input.op === 'tool'
+          ? {
+              name: savedInput.input.name,
+              ...(savedInput.input.args !== undefined
+                ? { args: savedInput.input.args }
+                : {}),
+              ...(savedInput.input.meta ? { meta: savedInput.input.meta } : {}),
+            }
+          : undefined
     const next =
       runId && interrupts.length > 0
         ? {
@@ -2270,6 +2283,7 @@ export abstract class SessionState<
             ),
             ...(context !== undefined ? { context } : {}),
             ...(overrides !== undefined ? { overrides } : {}),
+            ...(tool !== undefined ? { tool } : {}),
           }
         : undefined
     this.interrupted = next
