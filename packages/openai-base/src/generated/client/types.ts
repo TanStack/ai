@@ -1139,7 +1139,7 @@ export type ChatCompletionRequestMessageContentPartImage = {
   type: 'image_url'
   image_url: {
     /**
-     * @description Either a URL of the image or the base64 encoded image data.
+     * @description A fully qualified image URL or a Base64 data URL with the image's media type. For a PNG, prefix the Base64 data with `data:image/png;base64,`.
      *
      * Format: `uri`
      * @type string
@@ -3639,7 +3639,11 @@ export type WebSearchPreviewTool = {
    * @type string | undefined
    */
   search_context_size?: SearchContextSizeKey
-  search_content_types?: SearchContentTypeKey[]
+  /**
+   * @description Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+   * @type array | undefined
+   */
+  readonly search_content_types?: SearchContentTypeKey[]
 }
 
 /**
@@ -3746,12 +3750,12 @@ export type UrlCitationBody = {
    */
   url: string
   /**
-   * @description The index of the first character of the URL citation in the message.
+   * @description Where the citation starts in this part's `text`. Count Unicode code points from zero.
    * @type integer
    */
   start_index: number
   /**
-   * @description The index of the last character of the URL citation in the message.
+   * @description The position immediately after the citation in this part's `text`. Count Unicode code points from zero. If the citation ends the part, `end_index` equals the length of `text` in code points.
    * @type integer
    */
   end_index: number
@@ -9889,6 +9893,7 @@ export const modelIdsResponses = {
   'gpt-daybreak-red-latest': 'gpt-daybreak-red-latest',
   'gpt-5.6-cyber': 'gpt-5.6-cyber',
   'gpt-6-cyber': 'gpt-6-cyber',
+  'gpt-6.2-cyber': 'gpt-6.2-cyber',
   'gpt-rosalind-research': 'gpt-rosalind-research',
   'gpt-6-rosalind': 'gpt-6-rosalind',
   'gpt-6.2-astra-law': 'gpt-6.2-astra-law',
@@ -10215,6 +10220,13 @@ export type ResponseProperties = {
    */
   tool_choice?: ToolChoiceParam
   /**
+   * @description You can no longer use a saved prompt to create a response. If the API
+   * returns HTTP 400 with `error.code` set to `saved_prompts_deprecated` and
+   * `error.param` set to `prompt`, [move the prompt into your application](https://developers.openai.com/api/docs/guides/prompting/migrate-from-prompt-object).
+   * Remove `prompt`, fill in the template variables, and send `model` and
+   * `input` explicitly. Preserve the message roles, instructions, tools, and
+   * other settings.
+   *
    * @deprecated
    */
   prompt?: Prompt
@@ -10352,7 +10364,10 @@ export type ReasoningGenerateSummaryKey =
  */
 export type Reasoning = {
   /**
-   * @description Controls the reasoning execution mode for the request.
+   * @description Controls the reasoning execution mode for the request. Some models
+   * support only `standard`. With those models, omit `reasoning.mode`
+   * to use the default. See
+   * [reasoning modes](https://developers.openai.com/api/docs/guides/reasoning#reasoning-mode).
    *
    * When returned on a response, this is the effective execution mode.
    *
@@ -15313,7 +15328,11 @@ export type BetaWebSearchPreviewTool = {
    * @type string | undefined
    */
   search_context_size?: BetaSearchContextSizeKey
-  search_content_types?: BetaSearchContentTypeKey[]
+  /**
+   * @description Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+   * @type array | undefined
+   */
+  readonly search_content_types?: BetaSearchContentTypeKey[]
 }
 
 /**
@@ -15555,12 +15574,12 @@ export type BetaUrlCitationBody = {
    */
   url: string
   /**
-   * @description The index of the first character of the URL citation in the message.
+   * @description Where the citation starts in this part's `text`. Count Unicode code points from zero.
    * @type integer
    */
   start_index: number
   /**
-   * @description The index of the last character of the URL citation in the message.
+   * @description The position immediately after the citation in this part's `text`. Count Unicode code points from zero. If the citation ends the part, `end_index` equals the length of `text` in code points.
    * @type integer
    */
   end_index: number
@@ -18779,10 +18798,6 @@ export type BetaLocalShellToolCallStatusEnumKey =
  */
 export type BetaLocalShellToolCall = {
   /**
-   * @description The agent that produced this item.
-   */
-  agent?: BetaAgentTag | null
-  /**
    * @description The type of the local shell call. Always `local_shell_call`.
    *
    * @type string
@@ -18811,6 +18826,10 @@ export type BetaLocalShellToolCall = {
    * @type string
    */
   status: BetaLocalShellToolCallStatusEnumKey
+  /**
+   * @description The agent that produced this item.
+   */
+  agent?: BetaAgentTag | null
 }
 
 export const betaLocalShellToolCallOutputStatus = {
@@ -18828,10 +18847,6 @@ export type BetaLocalShellToolCallOutputStatusKey =
  * @type object
  */
 export type BetaLocalShellToolCallOutput = {
-  /**
-   * @description The agent that produced this item.
-   */
-  agent?: BetaAgentTag | null
   /**
    * @description The type of the local shell tool call output. Always `local_shell_call_output`.
    *
@@ -18851,6 +18866,10 @@ export type BetaLocalShellToolCallOutput = {
    */
   output: string
   status?: BetaLocalShellToolCallOutputStatusKey | null
+  /**
+   * @description The agent that produced this item.
+   */
+  agent?: BetaAgentTag | null
 }
 
 /**
@@ -19593,6 +19612,7 @@ export const betaModelIdsResponses = {
   'gpt-daybreak-red-latest': 'gpt-daybreak-red-latest',
   'gpt-5.6-cyber': 'gpt-5.6-cyber',
   'gpt-6-cyber': 'gpt-6-cyber',
+  'gpt-6.2-cyber': 'gpt-6.2-cyber',
   'gpt-rosalind-research': 'gpt-rosalind-research',
   'gpt-6-rosalind': 'gpt-6-rosalind',
   'gpt-6.2-astra-law': 'gpt-6.2-astra-law',
@@ -19710,7 +19730,10 @@ export type BetaReasoningGenerateSummaryKey =
  */
 export type BetaReasoning = {
   /**
-   * @description Controls the reasoning execution mode for the request.
+   * @description Controls the reasoning execution mode for the request. Some models
+   * support only `standard`. With those models, omit `reasoning.mode`
+   * to use the default. See
+   * [reasoning modes](https://developers.openai.com/api/docs/guides/reasoning#reasoning-mode).
    *
    * When returned on a response, this is the effective execution mode.
    *
@@ -21277,6 +21300,18 @@ export type ResponseContextTool =
   | WebSearchPreviewTool
   | ApplyPatchToolParam
 
+/**
+ * @description Access-program settings to use when counting input tokens.
+ * @type object
+ */
+export type TokenCountAccessProgramsParam = {
+  /**
+   * @description The Cyber mode to use when counting input tokens. Use the same mode as your generation request. Supported values are `standard`, `daybreak_blue`, and `daybreak_red`. If omitted, counting uses Standard and does not automatically select a Daybreak mode from the model or workspace access. Selecting a mode for counting does not authorize generation or grant access to that mode. A generation request independently applies its model and access requirements.
+   * @type string | undefined
+   */
+  cyber?: CyberAccessProgramEnumKey
+}
+
 export const truncationEnum = {
   auto: 'auto',
   disabled: 'disabled',
@@ -21304,6 +21339,15 @@ export type BetaConversationParam2 = {
  *
  */
 export type BetaConversationParam = string | BetaConversationParam2
+
+export const betaCyberAccessProgramEnum = {
+  standard: 'standard',
+  daybreak_blue: 'daybreak_blue',
+  daybreak_red: 'daybreak_red',
+} as const
+
+export type BetaCyberAccessProgramEnumKey =
+  (typeof betaCyberAccessProgramEnum)[keyof typeof betaCyberAccessProgramEnum]
 
 export const betaPersonalityEnum = {
   friendly: 'friendly',
@@ -21454,6 +21498,18 @@ export type BetaSpecificProgrammaticToolCallingParam = {
    * @type string
    */
   type: 'programmatic_tool_calling'
+}
+
+/**
+ * @description Access-program settings to use when counting input tokens.
+ * @type object
+ */
+export type BetaTokenCountAccessProgramsParam = {
+  /**
+   * @description The Cyber mode to use when counting input tokens. Use the same mode as your generation request. Supported values are `standard`, `daybreak_blue`, and `daybreak_red`. If omitted, counting uses Standard and does not automatically select a Daybreak mode from the model or workspace access. Selecting a mode for counting does not authorize generation or grant access to that mode. A generation request independently applies its model and access requirements.
+   * @type string | undefined
+   */
+  cyber?: BetaCyberAccessProgramEnumKey
 }
 
 export const betaToolChoiceAllowedModeEnum = {
@@ -21633,15 +21689,6 @@ export const betaTruncationEnum = {
 
 export type BetaTruncationEnumKey =
   (typeof betaTruncationEnum)[keyof typeof betaTruncationEnum]
-
-export const betaCyberAccessProgramEnum = {
-  standard: 'standard',
-  daybreak_blue: 'daybreak_blue',
-  daybreak_red: 'daybreak_red',
-} as const
-
-export type BetaCyberAccessProgramEnumKey =
-  (typeof betaCyberAccessProgramEnum)[keyof typeof betaCyberAccessProgramEnum]
 
 export type BetaAccessProgramsBody = {
   /**
@@ -22173,6 +22220,13 @@ export type BetaResponseProperties = {
    */
   tool_choice?: BetaToolChoiceParam
   /**
+   * @description You can no longer use a saved prompt to create a response. If the API
+   * returns HTTP 400 with `error.code` set to `saved_prompts_deprecated` and
+   * `error.param` set to `prompt`, [move the prompt into your application](https://developers.openai.com/api/docs/guides/prompting/migrate-from-prompt-object).
+   * Remove `prompt`, fill in the template variables, and send `model` and
+   * `input` explicitly. Preserve the message roles, instructions, tools, and
+   * other settings.
+   *
    * @deprecated
    */
   prompt?: BetaPrompt
@@ -26112,8 +26166,10 @@ export type OpenaiPostChatCompletionsBody = CreateModelResponseProperties & {
    * chat completion. This value can be used to control
    * [costs](https://openai.com/api/pricing/) for text generated via API.
    *
-   * This value is now deprecated in favor of `max_completion_tokens`, and is
-   * not compatible with [o-series models](https://developers.openai.com/api/docs/guides/reasoning).
+   * `max_tokens` is deprecated. [O-series models](https://developers.openai.com/api/docs/guides/reasoning)
+   * and some other reasoning models reject it. To set a limit, remove
+   * `max_tokens` and set `max_completion_tokens` to a positive integer.
+   * The limit includes both visible output and reasoning tokens.
    *
    * @deprecated
    * @type integer | undefined
@@ -26918,7 +26974,15 @@ export type OpenaiPostEmbeddingsRequestEncodingFormatEnumKey =
 
 export type OpenaiPostEmbeddingsBody = {
   /**
-   * @description Input text to embed, encoded as a string or array of tokens. To embed multiple inputs in a single request, pass an array of strings or array of token arrays. The input must not exceed the max input tokens for the model (8192 tokens for all embedding models), cannot be an empty string, and any array must be 2048 dimensions or less. [Example Python code](https://cookbook.openai.com/examples/how_to_count_tokens_with_tiktoken) for counting tokens. In addition to the per-input token limit, all embedding models enforce a maximum of 300,000 tokens summed across all inputs in a single request.
+   * @description To [embed one input](https://developers.openai.com/api/docs/guides/embeddings#how-to-get-embeddings),
+   * send a nonempty string or a nonempty array of token IDs. For a batch,
+   * send 1 to 2,048 inputs. Send strings and token arrays in separate batches.
+   * If you split a batch, keep a list of the original input positions for
+   * each request. Use the result's `index` to look up the original position
+   * in that request's list.
+   *
+   * Limit each input to 8,192 tokens and the sum across all inputs to
+   * 300,000 tokens per request. See [how to count tokens in Python](https://cookbook.openai.com/examples/how_to_count_tokens_with_tiktoken).
    *
    * @example The quick brown fox jumped over the lazy dog
    */
@@ -29914,6 +29978,11 @@ export type OpenaiPostResponsesInputTokensBody = {
   conversation?: ConversationParam | null
   tool_choice?: ToolChoiceParam | null
   parallel_tool_calls?: boolean | null
+  /**
+   * @description Access-program settings to use when counting input tokens.
+   * @type object | undefined
+   */
+  access_programs?: TokenCountAccessProgramsParam
 }
 
 export type OpenaiPostResponsesInputTokensOptions = {
@@ -29978,6 +30047,11 @@ export type OpenaiPostResponsesInputTokensBetaTrueBody = {
   conversation?: BetaConversationParam | null
   tool_choice?: BetaToolChoiceParam | null
   parallel_tool_calls?: boolean | null
+  /**
+   * @description Access-program settings to use when counting input tokens.
+   * @type object | undefined
+   */
+  access_programs?: BetaTokenCountAccessProgramsParam
 }
 
 export type OpenaiPostResponsesInputTokensBetaTrueOptions = {

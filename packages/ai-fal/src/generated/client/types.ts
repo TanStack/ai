@@ -41,6 +41,9 @@ export const falPostEndpointIdEndpointId = {
   'alibaba/qwen-audio-3-tts': 'alibaba/qwen-audio-3-tts',
   'alibaba/qwen-audio-3.1-tts/flash': 'alibaba/qwen-audio-3.1-tts/flash',
   'alibaba/qwen-audio-3.1-tts/plus': 'alibaba/qwen-audio-3.1-tts/plus',
+  'alibaba/qwen-image-3.5/edit': 'alibaba/qwen-image-3.5/edit',
+  'alibaba/qwen-image-3.5/text-to-image':
+    'alibaba/qwen-image-3.5/text-to-image',
   'alibaba/qwen-image-3/edit': 'alibaba/qwen-image-3/edit',
   'alibaba/qwen-image-3/text-to-image': 'alibaba/qwen-image-3/text-to-image',
   'alibaba/wan-3.0-prime/image-to-video':
@@ -1105,7 +1108,6 @@ export const falPostEndpointIdEndpointId = {
   'fal-ai/qwen-image-layered/lora': 'fal-ai/qwen-image-layered/lora',
   'fal-ai/qwen-image/image-to-image': 'fal-ai/qwen-image/image-to-image',
   'fal-ai/recast-pro': 'fal-ai/recast-pro',
-  'fal-ai/recraft-20b': 'fal-ai/recraft-20b',
   'fal-ai/recraft/upscale/creative': 'fal-ai/recraft/upscale/creative',
   'fal-ai/recraft/upscale/crisp': 'fal-ai/recraft/upscale/crisp',
   'fal-ai/recraft/v3/image-to-image': 'fal-ai/recraft/v3/image-to-image',
@@ -1387,6 +1389,7 @@ export const falPostEndpointIdEndpointId = {
   'google/gemini-omni-flash/v1.2/upscale':
     'google/gemini-omni-flash/v1.2/upscale',
   'google/lyria-3.5': 'google/lyria-3.5',
+  'google/lyria-4': 'google/lyria-4',
   'google/nano-banana-2.1': 'google/nano-banana-2.1',
   'google/nano-banana-2.1/edit': 'google/nano-banana-2.1/edit',
   'google/nano-banana-3': 'google/nano-banana-3',
@@ -1822,6 +1825,9 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'alibaba/qwen-audio-3-tts': 'alibaba/qwen-audio-3-tts',
   'alibaba/qwen-audio-3.1-tts/flash': 'alibaba/qwen-audio-3.1-tts/flash',
   'alibaba/qwen-audio-3.1-tts/plus': 'alibaba/qwen-audio-3.1-tts/plus',
+  'alibaba/qwen-image-3.5/edit': 'alibaba/qwen-image-3.5/edit',
+  'alibaba/qwen-image-3.5/text-to-image':
+    'alibaba/qwen-image-3.5/text-to-image',
   'alibaba/qwen-image-3/edit': 'alibaba/qwen-image-3/edit',
   'alibaba/qwen-image-3/text-to-image': 'alibaba/qwen-image-3/text-to-image',
   'alibaba/wan-3.0-prime/image-to-video':
@@ -2886,7 +2892,6 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'fal-ai/qwen-image-layered/lora': 'fal-ai/qwen-image-layered/lora',
   'fal-ai/qwen-image/image-to-image': 'fal-ai/qwen-image/image-to-image',
   'fal-ai/recast-pro': 'fal-ai/recast-pro',
-  'fal-ai/recraft-20b': 'fal-ai/recraft-20b',
   'fal-ai/recraft/upscale/creative': 'fal-ai/recraft/upscale/creative',
   'fal-ai/recraft/upscale/crisp': 'fal-ai/recraft/upscale/crisp',
   'fal-ai/recraft/v3/image-to-image': 'fal-ai/recraft/v3/image-to-image',
@@ -3168,6 +3173,7 @@ export const falGetEndpointIdRequestsRequestIdEndpointId = {
   'google/gemini-omni-flash/v1.2/upscale':
     'google/gemini-omni-flash/v1.2/upscale',
   'google/lyria-3.5': 'google/lyria-3.5',
+  'google/lyria-4': 'google/lyria-4',
   'google/nano-banana-2.1': 'google/nano-banana-2.1',
   'google/nano-banana-2.1/edit': 'google/nano-banana-2.1/edit',
   'google/nano-banana-3': 'google/nano-banana-3',
