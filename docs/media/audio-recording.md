@@ -134,6 +134,11 @@ export function VoiceComposer() {
 
 The chat model must accept audio input.
 
+OpenRouter chat adapters send WAV and MP3 with their matching format. Chat
+Completions also sends Ogg when the model supports it. The adapters reject
+other recorded formats, such as WebM. Convert the recording to a supported
+format before sending it. The Responses adapter accepts WAV and MP3.
+
 ## Handle errors
 
 Errors come through two channels. Handle one of them, not both:

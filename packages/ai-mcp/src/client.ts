@@ -95,7 +95,13 @@ type ToolPolicy = Pick<
   'toolFilter' | 'needsApproval' | 'toolName' | 'requestOptions'
 >
 
-type ClientEvents = Pick<MCPClientOptions, 'onClose' | 'onToolListChanged'>
+type ClientEvents = Pick<
+  MCPClientOptions,
+  | 'onClose'
+  | 'onToolListChanged'
+  | 'onResourceListChanged'
+  | 'onPromptListChanged'
+>
 
 export interface MCPClient<
   TServer extends ServerDescriptor = AutomaticDescriptor,
@@ -254,8 +260,8 @@ class MCPClientImpl<TServer extends ServerDescriptor> implements Omit<
   #connected = false
   readonly #events: ClientEvents
   #toolDefinitions?: Map<string, McpToolDef>
-  // Open only after a spec 2026 connect when the server can report tool changes.
-  #toolListSubscription?: McpSubscription
+  // Open only after a spec 2026 connect when the server can report list changes.
+  #listSubscription?: McpSubscription
   private readonly prefix?: string
   // The ORIGINAL serializable transport config (undefined for clients built
   // from a ready-made Transport instance, which is single-use / not reconnectable).
@@ -366,6 +372,18 @@ class MCPClientImpl<TServer extends ServerDescriptor> implements Omit<
           this.#events.onToolListChanged?.()
         },
       )
+      if (this.#events.onResourceListChanged) {
+        this.#client.setNotificationHandler(
+          'notifications/resources/list_changed',
+          this.#events.onResourceListChanged,
+        )
+      }
+      if (this.#events.onPromptListChanged) {
+        this.#client.setNotificationHandler(
+          'notifications/prompts/list_changed',
+          this.#events.onPromptListChanged,
+        )
+      }
       // The SDK calls `onclose` for every close, also for our own `close()`.
       // Only a close that this client did not start is reported.
       this.#client.onclose = () => {
@@ -383,26 +401,33 @@ class MCPClientImpl<TServer extends ServerDescriptor> implements Omit<
       this.capabilities = this.#client.getServerCapabilities() ?? {}
       this.instructions = this.#client.getInstructions()
       this.experimental_events = this.#createEventsApi()
-      // A failed listen only means that tool changes are not pushed.
+      // A failed listen only means that list changes are not pushed.
       // The connection still works, so the error does not fail connect.
-      await this.#listenForToolListChanges().catch(() => undefined)
+      await this.#listenForListChanges().catch(() => undefined)
       this.#connected = true
     } catch (err) {
-      await this.#toolListSubscription?.close().catch(() => undefined)
+      await this.#listSubscription?.close().catch(() => undefined)
       await this.#client.close().catch(() => undefined)
       throw new MCPConnectionError('Failed to connect to MCP server', err)
     }
   }
 
-  // Spec 2026 does not push tool-list changes. Open subscriptions/listen when
-  // the server says it can report them. The notice handler above drops the cache.
-  async #listenForToolListChanges() {
+  // Tool changes invalidate our cache. The other lists only need a
+  // subscription when the caller has requested notifications.
+  async #listenForListChanges() {
     if (this.#client.getProtocolEra() !== 'modern') return
-    const tools = this.#client.getServerCapabilities()?.tools
-    if (tools?.listChanged !== true) return
-    this.#toolListSubscription = await this.#client.listen({
-      toolsListChanged: true,
-    })
+    const { tools, resources, prompts } =
+      this.#client.getServerCapabilities() ?? {}
+    const filter = {
+      ...(tools?.listChanged && { toolsListChanged: true }),
+      ...(resources?.listChanged &&
+        this.#events.onResourceListChanged && { resourcesListChanged: true }),
+      ...(prompts?.listChanged &&
+        this.#events.onPromptListChanged && { promptsListChanged: true }),
+    }
+    if (Object.keys(filter).length) {
+      this.#listSubscription = await this.#client.listen(filter)
+    }
   }
 
   // Read every tools/list page into the definition cache.
@@ -681,8 +706,8 @@ class MCPClientImpl<TServer extends ServerDescriptor> implements Omit<
   async close(): Promise<void> {
     if (this.#closed) return
     this.#closed = true
-    const subscription = this.#toolListSubscription
-    this.#toolListSubscription = undefined
+    const subscription = this.#listSubscription
+    this.#listSubscription = undefined
     try {
       await subscription?.close()
     } finally {
@@ -848,8 +873,8 @@ export type OnElicit = (
 
 /**
  * Connects a client to a transport. The harness passes `onElicit` to answer
- * the `elicitation/create` requests of spec 2025 servers. `options.onClose`
- * and `options.onToolListChanged` get the events of the connection.
+ * the `elicitation/create` requests of spec 2025 servers. The caller can
+ * listen for list changes and connection loss through the options.
  */
 export async function connectTransport<
   TServer extends ServerDescriptor = AutomaticDescriptor,
@@ -880,6 +905,8 @@ export async function connectTransport<
     {
       onClose: options.onClose,
       onToolListChanged: options.onToolListChanged,
+      onResourceListChanged: options.onResourceListChanged,
+      onPromptListChanged: options.onPromptListChanged,
     },
     {
       options: options.experimental_events,

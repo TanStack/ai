@@ -24,7 +24,8 @@ await client.exec(`
     driver_epoch integer,
     parent_run_id text,
     subagent_run_id text,
-    name text
+    name text,
+    agent text
   );
   CREATE TABLE chat_interrupts (
     interrupt_id text PRIMARY KEY,

@@ -22,7 +22,10 @@ vi.mock('../src/client', () => ({
   }),
 }))
 
-import { elevenlabsSpeech } from '../src/adapters/speech'
+import {
+  elevenlabsSpeech,
+  type ElevenLabsSpeechProviderOptions,
+} from '../src/adapters/speech'
 
 function makeLogger() {
   return {
@@ -428,6 +431,124 @@ describe('elevenlabsSpeech adapter', () => {
         elevenlabsSpeech('eleven_v3', { apiKey: 'k' }).capabilities,
       ).toEqual({ maxSpeakers: 10, timestamps: true })
     })
+  })
+})
+
+describe('elevenlabsSpeech option validation', () => {
+  beforeEach(() => {
+    convertMock.mockReset()
+    convertWithTimestampsMock.mockReset()
+    dialogueConvertMock.mockReset()
+    dialogueConvertWithTimestampsMock.mockReset()
+  })
+
+  function generate(
+    modelOptions: ElevenLabsSpeechProviderOptions,
+    speed?: number,
+  ) {
+    const adapter = elevenlabsSpeech('eleven_v3', { apiKey: 'k' })
+    return adapter.generateSpeech({
+      model: 'eleven_v3',
+      text: 'hi',
+      voice: 'v',
+      ...(speed !== undefined ? { speed } : {}),
+      modelOptions,
+      logger: makeLogger(),
+    })
+  }
+
+  it('rejects a NaN stability instead of sending it as JSON null', async () => {
+    await expect(
+      generate({ voiceSettings: { stability: Number.NaN } }),
+    ).rejects.toThrow(/voiceSettings\.stability.*between 0 and 1/)
+    expect(convertMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects out-of-range voice settings', async () => {
+    await expect(
+      generate({ voiceSettings: { similarityBoost: 1.5 } }),
+    ).rejects.toThrow(/voiceSettings\.similarityBoost/)
+    await expect(generate({ voiceSettings: { style: -0.1 } })).rejects.toThrow(
+      /voiceSettings\.style/,
+    )
+    await expect(
+      generate({ voiceSettings: { stability: Number.POSITIVE_INFINITY } }),
+    ).rejects.toThrow(/voiceSettings\.stability/)
+    expect(convertMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects a non-finite or non-positive speed', async () => {
+    await expect(generate({}, Number.NaN)).rejects.toThrow(/speed/)
+    await expect(generate({ voiceSettings: { speed: 0 } })).rejects.toThrow(
+      /voiceSettings\.speed/,
+    )
+    expect(convertMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects a fractional or out-of-range seed', async () => {
+    await expect(generate({ seed: 1.5 })).rejects.toThrow(/seed/)
+    await expect(generate({ seed: -1 })).rejects.toThrow(/seed/)
+    await expect(generate({ seed: 4294967296 })).rejects.toThrow(/seed/)
+    expect(convertMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects an out-of-range optimizeStreamingLatency', async () => {
+    await expect(generate({ optimizeStreamingLatency: 5 })).rejects.toThrow(
+      /optimizeStreamingLatency/,
+    )
+    await expect(generate({ optimizeStreamingLatency: 1.5 })).rejects.toThrow(
+      /optimizeStreamingLatency/,
+    )
+    expect(convertMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects more than three stitching request IDs', async () => {
+    await expect(
+      generate({ previousRequestIds: ['a', 'b', 'c', 'd'] }),
+    ).rejects.toThrow(/previousRequestIds.*at most 3/)
+    await expect(
+      generate({ nextRequestIds: ['a', 'b', 'c', 'd'] }),
+    ).rejects.toThrow(/nextRequestIds.*at most 3/)
+    expect(convertMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects a NaN stability on the dialogue endpoint too', async () => {
+    const adapter = elevenlabsSpeech('eleven_v3', { apiKey: 'k' })
+    await expect(
+      adapter.generateSpeech({
+        model: 'eleven_v3',
+        text: 'hi',
+        turns: [{ text: 'hi', voice: 'v' }],
+        modelOptions: { voiceSettings: { stability: Number.NaN } },
+        logger: makeLogger(),
+      }),
+    ).rejects.toThrow(/voiceSettings\.stability/)
+    expect(dialogueConvertMock).not.toHaveBeenCalled()
+  })
+
+  it('accepts boundary values and forwards them', async () => {
+    convertMock.mockResolvedValue(makeStream(new Uint8Array()))
+    await generate({
+      voiceSettings: {
+        stability: 0,
+        similarityBoost: 1,
+        style: 0,
+        useSpeakerBoost: false,
+      },
+      seed: 4294967295,
+      optimizeStreamingLatency: 4,
+      previousRequestIds: ['a', 'b', 'c'],
+    })
+    expect(convertMock).toHaveBeenCalledTimes(1)
+    const body = convertMock.mock.calls[0]![1]
+    expect(body.seed).toBe(4294967295)
+    expect(body.voice_settings).toMatchObject({
+      stability: 0,
+      similarity_boost: 1,
+      style: 0,
+      use_speaker_boost: false,
+    })
+    expect(convertMock.mock.calls[0]![2].optimize_streaming_latency).toBe(4)
   })
 })
 

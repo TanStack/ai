@@ -137,6 +137,7 @@ import { Route as ApiFileSourceWireRouteImport } from './routes/api.file-source-
 import { Route as ApiForeignChunkEventsRouteImport } from './routes/api.foreign-chunk-events'
 import { Route as ApiForeignClientToolRouteImport } from './routes/api.foreign-client-tool'
 import { Route as ApiForeignInterruptRouteImport } from './routes/api.foreign-interrupt'
+import { Route as ApiGatewayInterleavedReasoningRouteImport } from './routes/api.gateway-interleaved-reasoning'
 import { Route as ApiGeminiCustomFetchWireRouteImport } from './routes/api.gemini-custom-fetch-wire'
 import { Route as ApiGeminiEarlyStopRouteImport } from './routes/api.gemini-early-stop'
 import { Route as ApiGeminiImageGaModelsRouteImport } from './routes/api.gemini-image-ga-models'
@@ -239,6 +240,7 @@ import { Route as ApiOpenaiUsageDetailsRouteImport } from './routes/api.openai-u
 import { Route as ApiOpenaiVideoExpiresAtRouteImport } from './routes/api.openai-video-expires-at'
 import { Route as ApiOpencodeEventsRouteImport } from './routes/api.opencode-events'
 import { Route as ApiOpenrouterAbortAfterGcRouteImport } from './routes/api.openrouter-abort-after-gc'
+import { Route as ApiOpenrouterAudioWireRouteImport } from './routes/api.openrouter-audio-wire'
 import { Route as ApiOpenrouterChatRefusalWireRouteImport } from './routes/api.openrouter-chat-refusal-wire'
 import { Route as ApiOpenrouterCostRouteImport } from './routes/api.openrouter-cost'
 import { Route as ApiOpenrouterDefaultModelOptionsWireRouteImport } from './routes/api.openrouter-default-model-options-wire'
@@ -993,6 +995,12 @@ const ApiForeignInterruptRoute = ApiForeignInterruptRouteImport.update({
   path: '/api/foreign-interrupt',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGatewayInterleavedReasoningRoute =
+  ApiGatewayInterleavedReasoningRouteImport.update({
+    id: '/api/gateway-interleaved-reasoning',
+    path: '/api/gateway-interleaved-reasoning',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiGeminiCustomFetchWireRoute =
   ApiGeminiCustomFetchWireRouteImport.update({
     id: '/api/gemini-custom-fetch-wire',
@@ -1535,6 +1543,11 @@ const ApiOpenrouterAbortAfterGcRoute =
     path: '/api/openrouter-abort-after-gc',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiOpenrouterAudioWireRoute = ApiOpenrouterAudioWireRouteImport.update({
+  id: '/api/openrouter-audio-wire',
+  path: '/api/openrouter-audio-wire',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOpenrouterChatRefusalWireRoute =
   ApiOpenrouterChatRefusalWireRouteImport.update({
     id: '/api/openrouter-chat-refusal-wire',
@@ -2093,6 +2106,7 @@ export interface FileRoutesByFullPath {
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
   '/api/foreign-client-tool': typeof ApiForeignClientToolRoute
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
+  '/api/gateway-interleaved-reasoning': typeof ApiGatewayInterleavedReasoningRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
   '/api/gemini-early-stop': typeof ApiGeminiEarlyStopRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
@@ -2195,6 +2209,7 @@ export interface FileRoutesByFullPath {
   '/api/openai-video-expires-at': typeof ApiOpenaiVideoExpiresAtRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
   '/api/openrouter-abort-after-gc': typeof ApiOpenrouterAbortAfterGcRoute
+  '/api/openrouter-audio-wire': typeof ApiOpenrouterAudioWireRoute
   '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
@@ -2404,6 +2419,7 @@ export interface FileRoutesByTo {
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
   '/api/foreign-client-tool': typeof ApiForeignClientToolRoute
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
+  '/api/gateway-interleaved-reasoning': typeof ApiGatewayInterleavedReasoningRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
   '/api/gemini-early-stop': typeof ApiGeminiEarlyStopRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
@@ -2506,6 +2522,7 @@ export interface FileRoutesByTo {
   '/api/openai-video-expires-at': typeof ApiOpenaiVideoExpiresAtRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
   '/api/openrouter-abort-after-gc': typeof ApiOpenrouterAbortAfterGcRoute
+  '/api/openrouter-audio-wire': typeof ApiOpenrouterAudioWireRoute
   '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
@@ -2716,6 +2733,7 @@ export interface FileRoutesById {
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
   '/api/foreign-client-tool': typeof ApiForeignClientToolRoute
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
+  '/api/gateway-interleaved-reasoning': typeof ApiGatewayInterleavedReasoningRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
   '/api/gemini-early-stop': typeof ApiGeminiEarlyStopRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
@@ -2818,6 +2836,7 @@ export interface FileRoutesById {
   '/api/openai-video-expires-at': typeof ApiOpenaiVideoExpiresAtRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
   '/api/openrouter-abort-after-gc': typeof ApiOpenrouterAbortAfterGcRoute
+  '/api/openrouter-audio-wire': typeof ApiOpenrouterAudioWireRoute
   '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
@@ -3029,6 +3048,7 @@ export interface FileRouteTypes {
     | '/api/foreign-chunk-events'
     | '/api/foreign-client-tool'
     | '/api/foreign-interrupt'
+    | '/api/gateway-interleaved-reasoning'
     | '/api/gemini-custom-fetch-wire'
     | '/api/gemini-early-stop'
     | '/api/gemini-image-ga-models'
@@ -3131,6 +3151,7 @@ export interface FileRouteTypes {
     | '/api/openai-video-expires-at'
     | '/api/opencode-events'
     | '/api/openrouter-abort-after-gc'
+    | '/api/openrouter-audio-wire'
     | '/api/openrouter-chat-refusal-wire'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
@@ -3340,6 +3361,7 @@ export interface FileRouteTypes {
     | '/api/foreign-chunk-events'
     | '/api/foreign-client-tool'
     | '/api/foreign-interrupt'
+    | '/api/gateway-interleaved-reasoning'
     | '/api/gemini-custom-fetch-wire'
     | '/api/gemini-early-stop'
     | '/api/gemini-image-ga-models'
@@ -3442,6 +3464,7 @@ export interface FileRouteTypes {
     | '/api/openai-video-expires-at'
     | '/api/opencode-events'
     | '/api/openrouter-abort-after-gc'
+    | '/api/openrouter-audio-wire'
     | '/api/openrouter-chat-refusal-wire'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
@@ -3651,6 +3674,7 @@ export interface FileRouteTypes {
     | '/api/foreign-chunk-events'
     | '/api/foreign-client-tool'
     | '/api/foreign-interrupt'
+    | '/api/gateway-interleaved-reasoning'
     | '/api/gemini-custom-fetch-wire'
     | '/api/gemini-early-stop'
     | '/api/gemini-image-ga-models'
@@ -3753,6 +3777,7 @@ export interface FileRouteTypes {
     | '/api/openai-video-expires-at'
     | '/api/opencode-events'
     | '/api/openrouter-abort-after-gc'
+    | '/api/openrouter-audio-wire'
     | '/api/openrouter-chat-refusal-wire'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
@@ -3963,6 +3988,7 @@ export interface RootRouteChildren {
   ApiForeignChunkEventsRoute: typeof ApiForeignChunkEventsRoute
   ApiForeignClientToolRoute: typeof ApiForeignClientToolRoute
   ApiForeignInterruptRoute: typeof ApiForeignInterruptRoute
+  ApiGatewayInterleavedReasoningRoute: typeof ApiGatewayInterleavedReasoningRoute
   ApiGeminiCustomFetchWireRoute: typeof ApiGeminiCustomFetchWireRoute
   ApiGeminiEarlyStopRoute: typeof ApiGeminiEarlyStopRoute
   ApiGeminiImageGaModelsRoute: typeof ApiGeminiImageGaModelsRoute
@@ -4065,6 +4091,7 @@ export interface RootRouteChildren {
   ApiOpenaiVideoExpiresAtRoute: typeof ApiOpenaiVideoExpiresAtRoute
   ApiOpencodeEventsRoute: typeof ApiOpencodeEventsRoute
   ApiOpenrouterAbortAfterGcRoute: typeof ApiOpenrouterAbortAfterGcRoute
+  ApiOpenrouterAudioWireRoute: typeof ApiOpenrouterAudioWireRoute
   ApiOpenrouterChatRefusalWireRoute: typeof ApiOpenrouterChatRefusalWireRoute
   ApiOpenrouterCostRoute: typeof ApiOpenrouterCostRoute
   ApiOpenrouterDefaultModelOptionsWireRoute: typeof ApiOpenrouterDefaultModelOptionsWireRoute
@@ -5040,6 +5067,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiForeignInterruptRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gateway-interleaved-reasoning': {
+      id: '/api/gateway-interleaved-reasoning'
+      path: '/api/gateway-interleaved-reasoning'
+      fullPath: '/api/gateway-interleaved-reasoning'
+      preLoaderRoute: typeof ApiGatewayInterleavedReasoningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/gemini-custom-fetch-wire': {
       id: '/api/gemini-custom-fetch-wire'
       path: '/api/gemini-custom-fetch-wire'
@@ -5752,6 +5786,13 @@ declare module '@tanstack/react-router' {
       path: '/api/openrouter-abort-after-gc'
       fullPath: '/api/openrouter-abort-after-gc'
       preLoaderRoute: typeof ApiOpenrouterAbortAfterGcRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/openrouter-audio-wire': {
+      id: '/api/openrouter-audio-wire'
+      path: '/api/openrouter-audio-wire'
+      fullPath: '/api/openrouter-audio-wire'
+      preLoaderRoute: typeof ApiOpenrouterAudioWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/openrouter-chat-refusal-wire': {
@@ -6505,6 +6546,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiForeignChunkEventsRoute: ApiForeignChunkEventsRoute,
   ApiForeignClientToolRoute: ApiForeignClientToolRoute,
   ApiForeignInterruptRoute: ApiForeignInterruptRoute,
+  ApiGatewayInterleavedReasoningRoute: ApiGatewayInterleavedReasoningRoute,
   ApiGeminiCustomFetchWireRoute: ApiGeminiCustomFetchWireRoute,
   ApiGeminiEarlyStopRoute: ApiGeminiEarlyStopRoute,
   ApiGeminiImageGaModelsRoute: ApiGeminiImageGaModelsRoute,
@@ -6611,6 +6653,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOpenaiVideoExpiresAtRoute: ApiOpenaiVideoExpiresAtRoute,
   ApiOpencodeEventsRoute: ApiOpencodeEventsRoute,
   ApiOpenrouterAbortAfterGcRoute: ApiOpenrouterAbortAfterGcRoute,
+  ApiOpenrouterAudioWireRoute: ApiOpenrouterAudioWireRoute,
   ApiOpenrouterChatRefusalWireRoute: ApiOpenrouterChatRefusalWireRoute,
   ApiOpenrouterCostRoute: ApiOpenrouterCostRoute,
   ApiOpenrouterDefaultModelOptionsWireRoute:

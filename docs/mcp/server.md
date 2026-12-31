@@ -362,13 +362,63 @@ export const countNotes = toolDefinition({
 
 The first block is a short summary for the model. The second block is the data.
 
-### Fixed lists and subscriptions
+### Publish list changes
 
-`createMCPServer` serves fixed lists of tools, resources, and prompts. As a result:
+Set `listChanges.lists` to the lists that can change. After you update the data, call `server.publishListChanged()` so [subscribed clients can refresh the list](../tools/mcp-manual#refresh-a-list).
 
-- It reports `listChanged: false`.
-- It answers `subscriptions/listen` with JSON-RPC `-32601`.
-- A Worker does not keep an idle subscription stream open.
+1. Register the current definitions in `setup`. It runs on each spec 2026 HTTP request.
+2. Update the data before you publish. The notification tells the client which list to fetch.
+
+```ts
+import { createMCPServer } from '@tanstack/ai-mcp/server'
+
+let enabled = false
+
+const server = createMCPServer({
+  name: 'notes',
+  version: '1.0.0',
+  listChanges: { lists: ['tools'] },
+  setup(mcp) {
+    if (enabled) {
+      mcp.registerTool('count_notes', {}, () => ({
+        content: [{ type: 'text', text: '3 notes' }],
+      }))
+    }
+  },
+})
+
+export function handleMcp(request: Request) {
+  return server.fetch(request)
+}
+
+export async function enableCount() {
+  enabled = true
+  await server.publishListChanged('tools')
+}
+```
+
+After `enableCount()`, the next `tools/list` includes `count_notes`. The host can call it on the same connection.
+
+- For prompts, use `mcp.registerPrompt` in `setup` and publish `'prompts'`.
+- For resources, a [resource template](./server-content) can read the latest data in `list(ctx)`. Publish `'resources'` after the data changes.
+- To publish for one authenticated caller, pass `server.publishListChanged('tools', authInfo)` with the verified [auth info](./server-auth). The server matches `clientId` and the string `extra.sub`. Without a subject, callers with the same client ID share updates. Without `authInfo`, only anonymous subscribers get the event.
+
+Apply the same access rules to each list request and call. For caller-specific definitions, pass the verified identity to `setup` through `server.handle(request, { authInfo, context: { userId } })`. A resource template can read `ctx.context.authInfo` directly.
+
+#### Share changes across instances
+
+By default, each server has its own in-memory bus. To share one in a process, pass the same `inMemoryListChangeBus()` result as `listChanges.bus` to each server.
+
+For separate processes or Workers, use shared data for the lists. Connect each instance to the same pub/sub topic with an `MCPListChangeBus` from `@tanstack/ai-mcp/server`.
+
+- `publish(change)` sends the whole `{ list, owner }` event to every instance. Keep the owner key intact. The method can return a promise.
+- `subscribe(listener)` registers a listener for those events and returns a function that removes it. Use a separate topic for each independent server.
+
+#### Subscription lifetime
+
+Only the enabled lists report `listChanged: true` over spec 2026 HTTP. The SDK sends an SSE comment every 15 seconds. A request abort or response cancellation stops the timer and removes the listener.
+
+With no enabled lists, `subscriptions/listen` returns JSON-RPC `-32601` without a stream. Spec 2025 and stdio clients always see `listChanged: false`.
 
 ### What the typed HTTP client returns
 

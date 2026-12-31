@@ -89,6 +89,7 @@ export {
   InMemoryRunStore,
 } from './run-store'
 export type {
+  InMemoryRunStoreOptions,
   RunStatus,
   TerminalRunStatus,
   RunRecord,

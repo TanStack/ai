@@ -34,6 +34,7 @@ export const chatRuns = sqliteTable(
     parentRunId: text('parent_run_id'),
     subagentRunId: text('subagent_run_id'),
     name: text('name'),
+    agent: text('agent'),
   },
   (table) => [
     // Powers listReclaimable: status = 'running' AND detachedSince <= cutoff.

@@ -1210,6 +1210,7 @@ describe('OllamaTextAdapter.chatStream (image sources)', () => {
     const call = chatMock.mock.calls[0]![0] as { messages: Array<unknown> }
     expect(call.messages[2]).toEqual({
       role: 'tool',
+      tool_name: 'get_screenshot',
       content: 'Page screenshot',
       images: [PNG_BYTES],
     })

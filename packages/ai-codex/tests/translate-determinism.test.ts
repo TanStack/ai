@@ -1,9 +1,9 @@
 /**
  * Determinism of the codex translator on the journaled path.
  *
- * WHAT THIS COVERS: `translateThreadEvents` mints message ids only through
- * `ctx.genId` (used for `TOOL_CALL_RESULT.messageId`, both the resolved-item
- * path and `synthesizeUnresolvedResults`). Replaying the exact same journal
+ * Assistant message IDs combine the run ID and the Codex item ID.
+ * Tool result message IDs come from `ctx.genId`.
+ * Replaying the exact same journal
  * bytes through a fresh `createRunScopedIdGen(runId)` each time must produce
  * an identical chunk sequence (compared via `chunkFingerprint`, which drops
  * only the wall-clock `timestamp` field) — this is the load-bearing property
@@ -144,7 +144,7 @@ describe('codex translation determinism (journaled path)', () => {
 // `genId: () => this.generateId()`). This block runs the real adapter, via
 // the same `localProcessSandbox` harness `text-adapter.test.ts` uses, and
 // asserts:
-//   1. message ids follow the `${runId}-N` shape `createRunScopedIdGen`
+//   1. tool result message ids follow the `${runId}-N` shape `createRunScopedIdGen`
 //      produces — a shape `this.generateId()`
 //      (`${name}-${Date.now()}-${random}`) never produces, and
 //   2. the sandbox journal file for this `runId` actually exists after the
@@ -326,12 +326,9 @@ describe('codex chatStream wiring (real adapter, journaled call site)', () => {
       }),
     )
 
-    // Only `TOOL_CALL_RESULT.messageId` comes from `genId()` — the
-    // `agent_message`/text chunks above carry the codex-native item id
-    // instead (see `handleItemCompleted` in `../src/stream/translate.ts`), so
-    // asserting run-scoping across every chunk with a `messageId` field would
-    // wrongly fail on those. `command_execution` in `NATIVE_FAKE_CODEX` is
-    // exactly what exercises the `genId()`-backed path.
+    expect(chunks.find((c) => c.type === 'TEXT_MESSAGE_START')).toMatchObject({
+      messageId: `${runId}:item-1`,
+    })
     const toolResultMessageIds = chunks
       .filter((c) => c.type === 'TOOL_CALL_RESULT')
       .map((c) => (c as { messageId?: unknown }).messageId)

@@ -135,8 +135,7 @@ export class FalSpeechAdapter<TModel extends FalModel> extends BaseTTSAdapter<
     // V8's argument limit (~65k) for any realistic TTS clip.
     // Download through the configured fetch, like every other fal request:
     // a proxy/instrumentation/test fetch must not be bypassed for the audio.
-    const fetchImpl =
-      this.configuredFetch ?? globalThis.fetch.bind(globalThis)
+    const fetchImpl = this.configuredFetch ?? globalThis.fetch.bind(globalThis)
     const audioResponse = await fetchImpl(
       audioUrl,
       abortSignal ? { signal: abortSignal } : undefined,

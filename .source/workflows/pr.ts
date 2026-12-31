@@ -1,6 +1,7 @@
 // The `Test` check of .github/workflows/pr.yml, on TanStack Source.
 // The Coverage job of pr.yml runs as .source/workflows/coverage.ts. The preview job publishes the packages of the pull
 // request into the assets of the repository, like the Preview job of pr.yml does with pkg.pr.new.
+import { projectNames, vitestArgs } from '../coverage-shared.ts'
 import {
   defineWorkflow,
   packagePreview,
@@ -40,8 +41,25 @@ export default defineWorkflow('pr', {
       setup.node(),
       setup.pnpm(),
       { name: 'Install dependencies', run: 'pnpm install --frozen-lockfile' },
-      // test:pr without the unit tests of ai-harness: the harness job runs them in shards.
+      // test:pr without the unit tests: the next two steps run them, and the harness job runs those of ai-harness.
       { name: 'Run Checks', run: 'pnpm run test:pr:sharded' },
+      {
+        // The coverage job of coverage.ts runs the same tasks with the same args, so the job that runs them second
+        // restores them from the task cache. Not ai-harness: its unit tests run in the harness job.
+        name: 'Run unit tests with coverage',
+        do: (ctx) =>
+          ctx.sh`VITEST_MAX_WORKERS=1 pnpm exec nx affected --targets=test:coverage --exclude='examples/**,testing/**,@tanstack/ai-harness' -- ${vitestArgs}`,
+      },
+      {
+        // The projects that the step above does not run: the examples, testing/, and each package with no
+        // test:coverage target. ai-harness has that target, so it stays out.
+        name: 'Run the other unit tests',
+        do: async (ctx) => {
+          const { stdout } =
+            await ctx.sh`pnpm exec nx show projects --with-target=test:coverage --exclude='examples/**,testing/**' --json`
+          await ctx.sh`VITEST_MAX_WORKERS=1 pnpm exec nx affected --targets=test:lib --exclude=${projectNames(stdout).join(',')}`
+        },
+      },
     ],
   })
   // The unit tests of ai-harness take about 8 min on one Vitest worker, and the test job has no free CPU for more.

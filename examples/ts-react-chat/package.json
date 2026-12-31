@@ -12,7 +12,7 @@
     "test:types": "tsc --noEmit"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.135.0",
+    "@anthropic-ai/sdk": "^1.20.0",
     "@elevenlabs/elevenlabs-js": "^2.86.0",
     "@fal-ai/client": "1.11.0",
     "@mcp-ui/client": "^7.1.1",

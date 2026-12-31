@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createAnthropicClient } from '../src/client'
 
-// The Messages call goes through the generated `/v1/messages?beta=true`
-// operation. The fetch is injected through the client options.
+// The Messages call goes through the generated `/v1/messages` operation.
+// The fetch is injected through the client options.
 
 function recordingFetch(response: () => Response) {
   const requests: Array<Request> = []
@@ -37,10 +37,11 @@ describe('generated Messages operation', () => {
     expect(result).toEqual(message)
     const [request] = requests
     expect(request?.method).toBe('POST')
-    expect(request?.url).toBe('https://api.anthropic.com/v1/messages?beta=true')
+    expect(request?.url).toBe('https://api.anthropic.com/v1/messages')
     expect(request?.headers.get('content-type')).toBe('application/json')
     expect(request?.headers.get('anthropic-beta')).toBe('b1')
-    expect(request?.headers.get('x-api-key')).toBe('k')
+    expect(request?.headers.get('authorization')).toBe('Bearer k')
+    expect(request?.headers.has('x-api-key')).toBe(false)
     expect(await request?.json()).toEqual(params)
   })
 
@@ -75,7 +76,7 @@ describe('generated Messages operation', () => {
     ])
     const [request] = requests
     expect(request?.method).toBe('POST')
-    expect(request?.url).toBe('https://api.anthropic.com/v1/messages?beta=true')
+    expect(request?.url).toBe('https://api.anthropic.com/v1/messages')
     expect(await request?.json()).toEqual({ ...params, stream: true })
   })
 })
