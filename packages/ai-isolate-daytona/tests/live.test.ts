@@ -1,5 +1,6 @@
-import { CodeLanguage, Daytona } from '@daytona/sdk'
-import { describe, expect, it } from 'vitest'
+import { Daytona } from '@daytona/sdk'
+import { CodeLanguage } from '@daytona/sdk/v0'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createDaytonaIsolateDriver } from '../src/isolate-driver'
 import { DAYTONA_RESULT_MARKER } from '../src/wrap-code'
 import type { ToolBinding } from '@tanstack/ai-isolate'
@@ -19,7 +20,7 @@ const CREATE_TIMEOUT_SECONDS = 90
 const DELETE_TIMEOUT_SECONDS = 60
 const CODE_RUN_TIMEOUT_MS = 30_000
 
-type LiveSandbox = Awaited<ReturnType<Daytona['create']>>
+type LiveSandbox = Awaited<ReturnType<Daytona['v0']['create']>>
 
 interface RawCodeRunCall {
   code: string
@@ -135,7 +136,7 @@ async function captureWithLiveSandbox<T>(
   let error: unknown
 
   try {
-    sandbox = await daytona.create(
+    sandbox = await daytona.v0.create(
       {
         language,
         name: uniqueSandboxName(language),
@@ -214,8 +215,99 @@ describe('Daytona live harness gate', () => {
   )
 })
 
+describe.skipIf(!liveEnabled)('Daytona v2 live Code Mode', () => {
+  let sandbox: Awaited<ReturnType<Daytona['v2']['create']>>
+
+  beforeAll(async () => {
+    sandbox = await new Daytona().v2.create({
+      labels: {
+        package: 'tanstack-ai-isolate-daytona',
+        test: 'live-harness',
+      },
+      createTimeoutSeconds: CREATE_TIMEOUT_SECONDS,
+      waitSeconds: CREATE_TIMEOUT_SECONDS,
+      lifecyclePolicy: { timeoutSeconds: 600 },
+    })
+  }, 120_000)
+
+  afterAll(() => sandbox?.delete())
+
+  it('runs programs, host tools, and errors', async () => {
+    const context = await createDaytonaIsolateDriver({
+      sandbox,
+      timeout: CODE_RUN_TIMEOUT_MS,
+    }).createContext({
+      bindings: {
+        external_add: makeBinding('external_add', (args) => {
+          const input = args as { a: number; b: number }
+          return Promise.resolve(input.a + input.b)
+        }),
+        external_fail: makeBinding('external_fail', () =>
+          Promise.reject(new Error('host tool exploded')),
+        ),
+      },
+    })
+
+    expect(
+      await context.execute(`
+        const sum = await external_add({ a: 1, b: 2 })
+        console.log('sum', sum)
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        const caught = await external_fail({}).catch((error) => error.message)
+        const batch = await Promise.all([
+          external_add({ a: sum, b: 4 }),
+          external_add({ a: 5, b: 6 }),
+        ])
+        return { caught, batch }
+      `),
+    ).toEqual({
+      success: true,
+      value: { caught: 'host tool exploded', batch: [7, 11] },
+      logs: ['sum 3'],
+    })
+    expect(
+      await context.execute(
+        `console.log('before'); throw new TypeError('boom')`,
+      ),
+    ).toMatchObject({
+      success: false,
+      error: { name: 'TypeError', message: 'boom' },
+      logs: ['before'],
+    })
+  }, 120_000)
+
+  it.each(['TimeoutError', 'AbortError'])(
+    'stops the code in the sandbox on %s',
+    async (name) => {
+      const file = `/tmp/${name}`
+      const context = await createDaytonaIsolateDriver({
+        sandbox,
+        timeout: name === 'TimeoutError' ? 5000 : CODE_RUN_TIMEOUT_MS,
+      }).createContext({ bindings: {} })
+
+      const result = await context.execute(
+        `const { appendFile } = await import('node:fs/promises')
+        for (;;) {
+          await appendFile('${file}', 'x')
+          await new Promise((resolve) => setTimeout(resolve, 50))
+        }`,
+        name === 'AbortError' ? { signal: AbortSignal.timeout(5000) } : {},
+      )
+      expect(result.error?.name).toBe(name)
+
+      // The driver returns at once. The SDK then deletes the kernel.
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+      const { size } = await sandbox.fs.stat(file)
+      expect(size).toBeGreaterThan(0)
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+      expect((await sandbox.fs.stat(file)).size).toBe(size)
+    },
+    60_000,
+  )
+})
+
 describe.skipIf(!liveEnabled)(
-  'Daytona live Code Mode harness',
+  'Daytona v0 live Code Mode harness',
   () => {
     it('executes TypeScript Code Mode programs and tool replay against real Daytona', async () => {
       await withLiveSandbox(CodeLanguage.TYPESCRIPT, async (liveSandbox) => {

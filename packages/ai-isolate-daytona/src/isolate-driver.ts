@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { DAYTONA_RESULT_MARKER, wrapCode } from './wrap-code'
+import { DAYTONA_RESULT_MARKER, wrapCode, wrapKernelCode } from './wrap-code'
 import type {
   ExecutionResult,
   IsolateConfig,
@@ -13,6 +13,7 @@ import type {
   DaytonaExecutionEnvelope,
   DaytonaExecutionError,
   DaytonaSandboxLike,
+  DaytonaV2SandboxLike,
   ToolCallRequest,
   ToolResultPayload,
   ToolSchema,
@@ -22,15 +23,16 @@ const TOOL_CALL_ID = /^tc_(0|[1-9]\d*)$/
 
 export interface DaytonaIsolateDriverConfig {
   /**
-   * Caller-owned Daytona SDK sandbox or any object with a compatible
-   * `process.codeRun`. Context disposal prevents further use of this sandbox,
-   * but sandbox creation and cleanup stay with the caller.
+   * Caller-owned Daytona SDK sandbox (v2 or v0), or any object with a compatible
+   * `runCode` or `process.codeRun`. Context disposal prevents further use of
+   * this sandbox, but sandbox creation and cleanup stay with the caller.
    */
-  sandbox: DaytonaSandboxLike
+  sandbox: DaytonaSandboxLike | DaytonaV2SandboxLike
 
   /**
    * Default total execution timeout in milliseconds (default: 30000).
-   * Each Daytona `codeRun` receives the remaining budget as whole seconds.
+   * When it ends, the driver stops the code in a v2 sandbox. Each v0 `codeRun`
+   * receives the remaining budget as whole seconds.
    */
   timeout?: number
 
@@ -113,6 +115,32 @@ function outputFromCodeRun(response: DaytonaCodeRunResponse): string {
     return response.result
   }
   return ''
+}
+
+/** Runs the program one time in the sandbox and returns what it printed. */
+async function runProgram(
+  sandbox: DaytonaSandboxLike | DaytonaV2SandboxLike,
+  program: Parameters<typeof wrapCode>,
+  timeoutMs: number,
+  signal: AbortSignal,
+): Promise<string> {
+  if ('runCode' in sandbox) {
+    // An isolated kernel lives for one run, like the process of a v0 `codeRun`.
+    const { logs } = await sandbox.runCode(wrapKernelCode(...program), {
+      language: 'javascript',
+      isolated: true,
+      signal,
+    })
+    return logs.stdout
+  }
+
+  return outputFromCodeRun(
+    await sandbox.process.codeRun(
+      wrapCode(...program),
+      undefined,
+      timeoutMsToSeconds(timeoutMs),
+    ),
+  )
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -350,7 +378,7 @@ class DaytonaIsolateContext implements IsolateContext {
   private disposed = false
 
   constructor(
-    private readonly sandbox: DaytonaSandboxLike,
+    private readonly sandbox: DaytonaSandboxLike | DaytonaV2SandboxLike,
     private readonly bindings: Record<string, ToolBinding>,
     private readonly timeoutMs: number,
     private readonly maxToolRounds: number,
@@ -412,8 +440,9 @@ class DaytonaIsolateContext implements IsolateContext {
   }
 
   /**
-   * `options.signal` stops the wait and any later tool round. The Daytona
-   * SDK cannot cancel a `codeRun`, so a started run ends at its own timeout.
+   * `options.signal` stops the wait and any later tool round. It also stops the
+   * code in a v2 sandbox. The Daytona SDK cannot cancel a v0 `codeRun`, so a
+   * started run ends at its own timeout.
    */
   async execute<T = unknown>(
     code: string,
@@ -444,21 +473,22 @@ class DaytonaIsolateContext implements IsolateContext {
         }
 
         const resultMarker = createResultMarker()
-        const wrappedCode = wrapCode(code, tools, toolResults, resultMarker)
-        const response = await withTimeout(
-          this.sandbox.process.codeRun(
-            wrappedCode,
-            undefined,
-            timeoutMsToSeconds(remainingCodeRunMs),
+        const run = new AbortController()
+        const output = await withTimeout(
+          runProgram(
+            this.sandbox,
+            [code, tools, toolResults, resultMarker],
+            remainingCodeRunMs,
+            run.signal,
           ),
           remainingCodeRunMs,
           signal,
-        )
+          // When the wait ends first, this stops the code in a v2 sandbox.
+        ).finally(() => run.abort())
         if (signal?.aborted) return this.abortedResult(signal, allLogs)
-        if (response === undefined) {
+        if (output === undefined) {
           return this.timeoutResult(allLogs)
         }
-        const output = outputFromCodeRun(response)
         const result = parseExecutionEnvelope(output, resultMarker)
 
         if (result.status === 'error') {

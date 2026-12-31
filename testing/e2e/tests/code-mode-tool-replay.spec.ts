@@ -25,6 +25,19 @@ const drivers = {
       },
     },
   }),
+  'Daytona v2': createDaytonaIsolateDriver({
+    sandbox: {
+      async runCode(code) {
+        // A v2 kernel allows top-level await, so run the program as a module.
+        const { stdout } = await promisify(execFile)(
+          process.execPath,
+          ['--input-type=module', '-e', code],
+          { timeout: 5000 },
+        )
+        return { logs: { stdout } }
+      },
+    },
+  }),
 }
 
 for (const [name, driver] of Object.entries(drivers)) {

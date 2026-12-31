@@ -2,7 +2,11 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { createContext, runInContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
-import { DAYTONA_RESULT_MARKER, wrapCode } from '../src/wrap-code'
+import {
+  DAYTONA_RESULT_MARKER,
+  wrapCode,
+  wrapKernelCode,
+} from '../src/wrap-code'
 import type {
   DaytonaExecutionEnvelope,
   ToolResultPayload,
@@ -287,5 +291,28 @@ describe('wrapCode', () => {
         message: 'null',
       },
     })
+  })
+})
+
+describe('wrapKernelCode', () => {
+  it('prints the envelope before the last statement of the run ends', async () => {
+    const output: Array<string> = []
+    const context = createContext({
+      setTimeout,
+      console: { log: (value: unknown) => output.push(String(value)) },
+    })
+    const wrapped = wrapKernelCode(
+      'await new Promise((resolve) => setTimeout(resolve, 10)); return 1 + 1',
+      [],
+    )
+
+    // A kernel runs the code like the body of an async function.
+    await runInContext(`(async () => {${wrapped}})()`, context)
+
+    expect(output).toEqual([
+      `${DAYTONA_RESULT_MARKER}{"status":"done","success":true,"value":2,"logs":[]}`,
+    ])
+    // The kernel rejects a line break after `await`.
+    expect(wrapped).toMatch(/^ *await \(/m)
   })
 })

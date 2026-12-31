@@ -25,8 +25,17 @@ export interface DaytonaProcessLike {
   ) => Promise<DaytonaCodeRunResponse>
 }
 
+/** A Daytona v0 sandbox, for example from `daytona.v0.create()`. */
 export interface DaytonaSandboxLike {
   process: DaytonaProcessLike
+}
+
+/** A Daytona v2 sandbox, for example from `daytona.v2.create()`. */
+export interface DaytonaV2SandboxLike {
+  runCode: (
+    code: string,
+    options: { language: 'javascript'; isolated: true; signal: AbortSignal },
+  ) => Promise<{ logs: { stdout: string } }>
 }
 
 export interface ToolSchema {
