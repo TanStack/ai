@@ -417,7 +417,7 @@ export class GeminiLiveClient {
           : undefined
     }
 
-    if (config.temperature) {
+    if (config.temperature !== undefined) {
       this.temperature = config.temperature
     }
 
