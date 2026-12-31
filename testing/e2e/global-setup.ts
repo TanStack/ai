@@ -19,8 +19,13 @@ const __dirname = path.dirname(__filename)
  * Directories to skip when loading JSON fixtures.
  * - 'recorded' is for record-mode output
  * - 'video-gen' uses programmatic registration (needs match.endpoint)
+ * - 'openrouter-reasoning-replay' holds a raw SSE recording, served by a mount
  */
-const SKIP_FIXTURE_DIRS = new Set(['recorded', 'video-gen'])
+const SKIP_FIXTURE_DIRS = new Set([
+  'recorded',
+  'video-gen',
+  'openrouter-reasoning-replay',
+])
 
 export default async function globalSetup() {
   const mock = new LLMock({ port: 4010, host: '127.0.0.1', logLevel: 'info' })
@@ -110,6 +115,7 @@ export default async function globalSetup() {
   // `chat({ reasoning })` wire check for Gemini: aimock's journal normalizes
   // the body, so this mount checks `generationConfig.thinkingConfig` itself.
   mock.mount('/reasoning-wire-gemini', geminiReasoningWireMount())
+  mock.mount('/openrouter-reasoning-replay', openRouterReasoningReplayMount())
   // Gemini Veo video generation. aimock does not mock the long-running
   // `:predictLongRunning` + operations-polling pair Veo uses, so mount both
   // here. Non-Veo paths
@@ -638,6 +644,78 @@ function geminiJsonSchemaToolMount(): Mountable {
             totalTokenCount: 2,
           },
         })}\n\n`,
+      )
+      return true
+    },
+  }
+}
+
+// Serves two first calls of a tool loop, then a plain reply for the second
+// call. aimock's fixture builder cannot send `reasoning_details`.
+// - `recorded`: a real stream from `anthropic/claude-haiku-5.5`, byte for byte.
+//   It has 20 reasoning fragments, a signature, text, then a `lookup` call.
+// - `text`: plain `reasoning` with no details.
+function openRouterReasoningReplayMount(): Mountable {
+  const recorded = fs.readFileSync(
+    path.resolve(
+      __dirname,
+      'fixtures/openrouter-reasoning-replay/claude-haiku-tool-call.sse',
+    ),
+  )
+  return {
+    async handleRequest(req, res, pathname) {
+      const match = pathname.match(/^\/(recorded|text)\/v1\/chat\/completions$/)
+      if (req.method !== 'POST' || !match) return false
+      const body = await readJsonRequestBody(req)
+      const model = body?.model
+      if (typeof model !== 'string' || !Array.isArray(body?.messages)) {
+        res.statusCode = 400
+        res.end('Expected an OpenRouter chat request')
+        return true
+      }
+      const first = !body.messages.some(
+        (message) => asRecord(message)?.role === 'tool',
+      )
+      res.setHeader('Content-Type', 'text/event-stream')
+      if (first && match[1] === 'recorded') {
+        res.end(recorded)
+        return true
+      }
+      const choices = first
+        ? [
+            { delta: { reasoning: 'Look up ' } },
+            { delta: { reasoning: 'Boston' } },
+            {
+              delta: {
+                tool_calls: [
+                  {
+                    index: 0,
+                    id: 'call_lookup',
+                    type: 'function',
+                    function: {
+                      name: 'lookup',
+                      arguments: '{"city":"Boston"}',
+                    },
+                  },
+                ],
+              },
+              finish_reason: 'tool_calls',
+            },
+          ]
+        : [{ delta: { content: 'Done' }, finish_reason: 'stop' }]
+      res.end(
+        choices
+          .map(
+            (choice) =>
+              `data: ${JSON.stringify({
+                id: first ? 'gen-1' : 'gen-2',
+                object: 'chat.completion.chunk',
+                created: 1,
+                model,
+                choices: [{ index: 0, ...choice }],
+              })}\n\n`,
+          )
+          .join('') + 'data: [DONE]\n\n',
       )
       return true
     },

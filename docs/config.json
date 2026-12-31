@@ -295,7 +295,7 @@
           "label": "Thinking & Reasoning",
           "to": "chat/thinking-content",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-27"
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "Reasoning",
@@ -2095,7 +2095,7 @@
           "label": "OpenRouter Adapter",
           "to": "adapters/openrouter",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "OpenRouter: Advanced",
