@@ -67,6 +67,109 @@ function isPrivateOrInternalUrl(url: string): boolean {
   return isPrivateOrInternalHost(parsed.hostname)
 }
 
+function isPrivateIpv4(a: number, b: number, c: number): boolean {
+  // `0.0.0.0/8` reaches this machine; `127.0.0.0/8` is loopback.
+  if (a === 0 || a === 10 || a === 127) return true
+  // Shared address space. Some clouds keep metadata here.
+  if (a === 100 && b >= 64 && b <= 127) return true
+  // Link-local, with the cloud metadata address 169.254.169.254.
+  if (a === 169 && b === 254) return true
+  if (a === 172 && b >= 16 && b <= 31) return true
+  if (a === 192 && b === 168) return true
+  // IETF protocol assignments (192.0.0.0/24) and benchmarking (198.18.0.0/15).
+  if (a === 192 && b === 0 && c === 0) return true
+  if (a === 198 && (b === 18 || b === 19)) return true
+  // Multicast and reserved.
+  if (a >= 224) return true
+  return false
+}
+
+function isPrivateEmbeddedIpv4(high: number, low: number): boolean {
+  return isPrivateIpv4(high >> 8, high & 0xff, low >> 8)
+}
+
+function parseIpv4Octets(
+  host: string,
+): [number, number, number, number] | null {
+  const parts = host.split('.')
+  if (parts.length !== 4) return null
+  const octets: Array<number> = []
+  for (const part of parts) {
+    if (!/^\d{1,3}$/.test(part)) return null
+    const value = Number(part)
+    if (value > 255) return null
+    octets.push(value)
+  }
+  const [a, b, c, d] = octets
+  if (
+    a === undefined ||
+    b === undefined ||
+    c === undefined ||
+    d === undefined
+  ) {
+    return null
+  }
+  return [a, b, c, d]
+}
+
+type Ipv6Groups = [
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+]
+
+function parseIpv6Groups(host: string): Ipv6Groups | null {
+  const halves = host.split('::')
+  if (halves.length > 2) return null
+
+  const parseSide = (part: string): Array<number> | null => {
+    if (part === '') return []
+    const groups: Array<number> = []
+    for (const token of part.split(':')) {
+      if (!/^[0-9a-f]{1,4}$/.test(token)) return null
+      groups.push(Number.parseInt(token, 16))
+    }
+    return groups
+  }
+
+  const [leftPart, rightPart] = halves
+  if (leftPart === undefined) return null
+  const left = parseSide(leftPart)
+  if (!left) return null
+
+  let expanded: Array<number>
+  if (rightPart === undefined) {
+    if (left.length !== 8) return null
+    expanded = left
+  } else {
+    const right = parseSide(rightPart)
+    if (!right) return null
+    const missing = 8 - (left.length + right.length)
+    if (missing < 1) return null
+    expanded = [...left, ...Array<number>(missing).fill(0), ...right]
+  }
+
+  const [g0, g1, g2, g3, g4, g5, g6, g7] = expanded
+  if (
+    g0 === undefined ||
+    g1 === undefined ||
+    g2 === undefined ||
+    g3 === undefined ||
+    g4 === undefined ||
+    g5 === undefined ||
+    g6 === undefined ||
+    g7 === undefined
+  ) {
+    return null
+  }
+  return [g0, g1, g2, g3, g4, g5, g6, g7]
+}
+
 function isPrivateOrInternalHost(hostname: string): boolean {
   // A trailing dot (`localhost.`) names the same host, and `URL` keeps IPv6
   // hostnames bracketed.
@@ -76,38 +179,53 @@ function isPrivateOrInternalHost(hostname: string): boolean {
     .replace(/^\[|\]$/g, '')
   if (host === 'localhost' || host.endsWith('.localhost')) return true
 
-  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host)
+  const ipv4 = parseIpv4Octets(host)
   if (ipv4) {
-    const a = Number(ipv4[1])
-    const b = Number(ipv4[2])
-    // `0.0.0.0/8` reaches this machine; `127.0.0.0/8` is loopback.
-    if (a === 0 || a === 10 || a === 127) return true
-    // Shared address space. Some clouds keep metadata here.
-    if (a === 100 && b >= 64 && b <= 127) return true
-    // Link-local, with the cloud metadata address 169.254.169.254.
-    if (a === 169 && b === 254) return true
-    if (a === 172 && b >= 16 && b <= 31) return true
-    if (a === 192 && b === 168) return true
-    // Multicast and reserved.
-    if (a >= 224) return true
-    return false
+    return isPrivateIpv4(ipv4[0], ipv4[1], ipv4[2])
   }
 
-  if (host.startsWith('::')) {
-    // IPv4-mapped IPv6 — re-check the embedded address. `new URL()`
-    // normalizes `::ffff:127.0.0.1` to the hex form `::ffff:7f00:1`. Every
-    // other `::` address (`::`, `::1`, the old compatible form) is internal.
-    const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host)
-    if (!mapped?.[1] || !mapped[2]) return true
-    const high = Number.parseInt(mapped[1], 16)
-    const low = Number.parseInt(mapped[2], 16)
-    return isPrivateOrInternalHost(
-      `${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`,
-    )
+  if (host.includes(':')) {
+    const groups = parseIpv6Groups(host)
+    if (!groups) return true
+    const [g0, g1, g2, g3, g4, g5, g6, g7] = groups
+    // IPv4-mapped IPv6 (`::ffff:0:0/96`) — re-check the embedded IPv4 address.
+    if (
+      g0 === 0 &&
+      g1 === 0 &&
+      g2 === 0 &&
+      g3 === 0 &&
+      g4 === 0 &&
+      g5 === 0xffff
+    ) {
+      return isPrivateEmbeddedIpv4(g6, g7)
+    }
+    // Every other `::` address (`::`, `::1`, IPv4-compatible `::/96`, etc.).
+    if (g0 === 0 && g1 === 0) return true
+    // NAT64 well-known prefix (`64:ff9b::/96`) — re-check embedded IPv4.
+    if (
+      g0 === 0x0064 &&
+      g1 === 0xff9b &&
+      g2 === 0 &&
+      g3 === 0 &&
+      g4 === 0 &&
+      g5 === 0
+    ) {
+      return isPrivateEmbeddedIpv4(g6, g7)
+    }
+    // NAT64 local-use prefix (`64:ff9b:1::/48`).
+    if (g0 === 0x0064 && g1 === 0xff9b && g2 === 0x0001) return true
+    // 6to4 (`2002::/16`) — embedded IPv4 lives in the 2nd and 3rd hextets.
+    if (g0 === 0x2002) {
+      return isPrivateEmbeddedIpv4(g1, g2)
+    }
+    // Unique-local (`fc00::/7`).
+    if ((g0 & 0xfe00) === 0xfc00) return true
+    // Link-local (`fe80::/10`) and deprecated site-local (`fec0::/10`).
+    if ((g0 & 0xff80) === 0xfe80) return true
+    // Multicast (`ff00::/8`).
+    if ((g0 & 0xff00) === 0xff00) return true
   }
-  if (/^f[cd][0-9a-f]{2}:/.test(host)) return true // unique-local fc00::/7
-  if (/^fe[89ab][0-9a-f]:/.test(host)) return true // link-local fe80::/10
-  if (/^ff[0-9a-f]{2}:/.test(host)) return true // multicast ff00::/8
+
   return false
 }
 
@@ -314,8 +432,7 @@ export class CohereEmbeddingAdapter<
         async (
           response,
         ): Promise<
-          | { redirectTo: string }
-          | { mimeType: string; bytes: ArrayBuffer }
+          { redirectTo: string } | { mimeType: string; bytes: ArrayBuffer }
         > => {
           const location = [301, 302, 303, 307, 308].includes(response.status)
             ? response.headers.get('location')

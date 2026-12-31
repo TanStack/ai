@@ -363,6 +363,9 @@ describe('Cohere Embedding Adapter', () => {
         'http://192.168.1.1/img.png',
         'http://10.0.0.5/img.png',
         'http://172.16.0.1/img.png',
+        'http://192.0.0.1/secret.png',
+        'http://198.18.0.1/secret.png',
+        'http://198.19.255.254/secret.png',
         'http://0.0.0.0/secret.png',
         'http://100.100.100.200/latest/meta-data/',
         'http://localhost./secret.png',
@@ -370,7 +373,17 @@ describe('Cohere Embedding Adapter', () => {
         'http://[::1]/secret.png',
         'http://[::ffff:127.0.0.1]/secret.png',
         'http://[::ffff:169.254.169.254]/latest/meta-data/',
+        'http://[64:ff9b::127.0.0.1]/secret.png',
+        'http://[64:ff9b::169.254.169.254]/latest/meta-data/',
+        'http://[64:ff9b::0.0.0.1]/secret.png',
+        'http://[64:ff9b::]/secret.png',
+        'http://[64:ff9b:1::1]/secret.png',
+        'http://[2002:7f00:0001::1]/secret.png',
+        'http://[2002:a9fe:a9fe::1]/latest/meta-data/',
+        'http://[2002::1]/secret.png',
         'http://[fe80::1]/secret.png',
+        'http://[fec0::1]/secret.png',
+        'http://[feff::1]/secret.png',
         'http://[fd00::1]/secret.png',
         'http://[ff02::1]/secret.png',
         'http://224.0.0.1/secret.png',
@@ -493,35 +506,44 @@ describe('Cohere Embedding Adapter', () => {
       expect(fetchMock).toHaveBeenCalledTimes(6)
     })
 
-    it('downloads from a public IPv4-mapped IPv6 image URL', async () => {
-      const imageUrl = 'http://[::ffff:8.8.8.8]/cat.png'
+    it('downloads from public IPv4, IPv6, IPv4-mapped, NAT64, and 6to4 image URLs', async () => {
       const imageBytes = new Uint8Array([72, 101, 108, 108, 111])
-      fetchMock.mockImplementation((url: unknown) => {
-        if (url === imageUrl) {
-          return Promise.resolve(
-            new Response(imageBytes, {
-              status: 200,
-              headers: { 'content-type': 'image/png' },
-            }),
-          )
-        }
-        return Promise.resolve(embedResponse({ vectors: [[0.7]] }))
-      })
       const adapter = createCohereEmbedding('embed-v4.0', 'test-key', {
         allowUrlFetch: true,
       })
 
-      const result = await adapter.createEmbeddings({
-        model: 'embed-v4.0',
-        input: [{ type: 'image', source: { type: 'url', value: imageUrl } }],
-        modelOptions: { inputType: 'search_document' },
-        logger: testLogger,
-      })
+      for (const imageUrl of [
+        'http://8.8.8.8/cat.png',
+        'http://[2606:4700::1111]/cat.png',
+        'http://[::ffff:8.8.8.8]/cat.png',
+        'http://[64:ff9b::8.8.8.8]/cat.png',
+        'http://[2002:0808:0808::1]/cat.png',
+      ]) {
+        fetchMock.mockReset()
+        fetchMock.mockImplementation((url: unknown) => {
+          if (url === imageUrl) {
+            return Promise.resolve(
+              new Response(imageBytes, {
+                status: 200,
+                headers: { 'content-type': 'image/png' },
+              }),
+            )
+          }
+          return Promise.resolve(embedResponse({ vectors: [[0.7]] }))
+        })
 
-      expect(lastRequestBody().inputs[0].content[0].image_url.url).toBe(
-        'data:image/png;base64,SGVsbG8=',
-      )
-      expect(result.embeddings).toEqual([{ vector: [0.7], index: 0 }])
+        const result = await adapter.createEmbeddings({
+          model: 'embed-v4.0',
+          input: [{ type: 'image', source: { type: 'url', value: imageUrl } }],
+          modelOptions: { inputType: 'search_document' },
+          logger: testLogger,
+        })
+
+        expect(lastRequestBody().inputs[0].content[0].image_url.url).toBe(
+          'data:image/png;base64,SGVsbG8=',
+        )
+        expect(result.embeddings).toEqual([{ vector: [0.7], index: 0 }])
+      }
     })
 
     it('passes an AbortSignal on the Cohere API fetch', async () => {
