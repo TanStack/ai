@@ -2,11 +2,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { createContext, runInContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
-import {
-  DAYTONA_RESULT_MARKER,
-  generateToolWrappers,
-  wrapCode,
-} from '../src/wrap-code'
+import { DAYTONA_RESULT_MARKER, wrapCode } from '../src/wrap-code'
 import type {
   DaytonaExecutionEnvelope,
   ToolResultPayload,
@@ -53,84 +49,6 @@ async function runWrappedCode(
     markedOutput.slice(DAYTONA_RESULT_MARKER.length),
   ) as DaytonaExecutionEnvelope
 }
-
-/** Runs `code` like the driver does: again and again, until no tool is missing. */
-async function replay(code: string) {
-  const tools = ['echo', 'fail'].map((name) => ({
-    name,
-    description: name,
-    inputSchema: {},
-  }))
-  const calls: Array<string> = []
-  const toolResults: Record<string, ToolResultPayload> = {}
-
-  for (;;) {
-    const result = await runWrappedCode(code, tools, toolResults)
-    if (result.status !== 'need_tools') {
-      return { value: result.status === 'done' && result.value, calls }
-    }
-    for (const { id, name, args } of result.toolCalls) {
-      const { n } = args as { n: number }
-      calls.push(`${name} ${n}`)
-      toolResults[id] =
-        name === 'echo'
-          ? { success: true, value: { n } }
-          : { success: false, error: 'boom' }
-    }
-  }
-}
-
-describe('generateToolWrappers', () => {
-  const tools: Array<ToolSchema> = [
-    { name: 'add', description: 'Add numbers', inputSchema: {} },
-    { name: 'fetchData', description: 'Fetch data', inputSchema: {} },
-  ]
-
-  it('generates first-pass wrappers that collect missing tool calls', () => {
-    const code = generateToolWrappers(tools)
-    expect(code).toContain('async function add(input)')
-    expect(code).toContain("__requestTool({ id: callId, name: 'add'")
-    expect(code).toContain('async function fetchData(input)')
-  })
-
-  it('generates wrappers that return cached results when present', () => {
-    const code = generateToolWrappers(tools)
-    expect(code).toContain('const result = __toolResults[callId]')
-    expect(code).toContain('result.success')
-    expect(code).toContain('return result.value')
-  })
-
-  it('rejects unsafe tool names', () => {
-    const invalid = [
-      'has space',
-      'with`backtick',
-      "with'quote",
-      'with"quote',
-      'with;semi',
-      'with\nnewline',
-      '123tool',
-      'return',
-      'class',
-      'await',
-    ]
-
-    for (const name of invalid) {
-      expect(() =>
-        generateToolWrappers([{ name, description: '', inputSchema: {} }]),
-      ).toThrow(/Invalid tool name/)
-    }
-  })
-
-  it('accepts conventional JavaScript identifiers', () => {
-    const valid = ['camelCase', 'snake_case', '_leading', '$dollar']
-
-    for (const name of valid) {
-      expect(() =>
-        generateToolWrappers([{ name, description: '', inputSchema: {} }]),
-      ).not.toThrow()
-    }
-  })
-})
 
 describe('wrapCode', () => {
   it('prints a marked JSON envelope instead of relying on codeRun return value', () => {
@@ -281,51 +199,6 @@ describe('wrapCode', () => {
     }
   })
 
-  it.each([
-    [
-      'a tool call in try/catch',
-      `try { return await echo({ n: 1 }) } catch (e) { return e.message }`,
-      { value: { n: 1 }, calls: ['echo 1'] },
-    ],
-    [
-      'a tool that fails in try/catch',
-      `try { return await fail({ n: 1 }) } catch (e) { return e.message }`,
-      { value: 'boom', calls: ['fail 1'] },
-    ],
-    [
-      'a retry loop',
-      `for (let i = 0; i < 3; i++) {
-        try { return await echo({ n: i }) } catch {}
-      }`,
-      { value: { n: 0 }, calls: ['echo 0'] },
-    ],
-    [
-      'a catch block that calls a tool',
-      `try { return await echo({ n: 1 }) } catch { return echo({ n: 2 }) }`,
-      { value: { n: 1 }, calls: ['echo 1'] },
-    ],
-    [
-      'Promise.allSettled',
-      `const all = await Promise.allSettled([echo({ n: 1 }), fail({ n: 2 })]);
-      return all.map((result) => result.status)`,
-      { value: ['fulfilled', 'rejected'], calls: ['echo 1', 'fail 2'] },
-    ],
-    [
-      'a tool call without await',
-      `echo({ n: 1 }); return 'done'`,
-      { value: 'done', calls: ['echo 1'] },
-    ],
-    [
-      'two chains that run at the same time',
-      `const first = async () => { await echo({ n: 1 }); return echo({ n: 2 }) };
-      const second = async () => { await null; return echo({ n: 3 }) };
-      return Promise.all([first(), second()])`,
-      { value: [{ n: 2 }, { n: 3 }], calls: ['echo 1', 'echo 2', 'echo 3'] },
-    ],
-  ])('replays %s', async (_title, code, expected) => {
-    expect(await replay(code)).toEqual(expected)
-  })
-
   it('ends the process after a round, also when a timer is still active', async () => {
     const wrapped = wrapCode(
       `const timer = setInterval(() => {}, 1000)
@@ -386,6 +259,16 @@ describe('wrapCode', () => {
     if (envelope.status === 'error') {
       expect(envelope.error.message).toContain('circular')
     }
+  })
+
+  it('reports a serialization error even when its properties throw', async () => {
+    const envelope = await runWrappedCode(`
+      return { toJSON() { throw { get name() { throw 1 }, message: 'bad JSON' } } };
+    `)
+    expect(envelope).toEqual({
+      status: 'error',
+      error: { name: 'Error', message: 'bad JSON' },
+    })
   })
 
   it('normalizes non-Error outer serialization failures', async () => {

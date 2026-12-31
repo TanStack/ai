@@ -5,6 +5,7 @@ import type { ToolExecutionContext } from '@tanstack/ai'
 // ============================================================================
 
 export { wrapCode } from './code-wrapper'
+export { wrapReplayCode } from './replay'
 
 // ============================================================================
 // Isolate Driver Interfaces
