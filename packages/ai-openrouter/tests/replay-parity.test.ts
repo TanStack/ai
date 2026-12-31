@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { HTTPClient } from '@openrouter/sdk'
 import { EventType } from '@tanstack/ai'
 import {
@@ -421,44 +421,87 @@ describe('native OpenRouter replay parity', () => {
     })
   })
 
-  it('replays reasoning for a ~ alias that resolved to a concrete model', async () => {
-    const alias = '~anthropic/claude-haiku-latest'
-    const mock = sdk('chat', undefined, alias)
-    const details = [{ type: 'reasoning.text', text: 'Earlier reasoning' }]
-    await collect(
-      mock.adapter.chatStream({
-        threadId: 'thread-1',
-        logger,
-        model: alias,
-        messages: [
-          {
-            role: 'assistant',
-            toolCalls: toolCallWith({ details }),
-            content: 'Earlier reply',
-            metadata: {
-              tanstack: {
-                source: {
-                  provider: 'openrouter',
-                  api: 'openai-completions',
-                  model: alias,
+  it('warns about late reasoning only when no later tool call holds it', async () => {
+    const warn = vi.spyOn(logger, 'warn')
+    const reasoning = (text: string) =>
+      chatChunk(
+        { reasoning_details: [{ type: 'reasoning.text', index: 0, text }] },
+        null,
+      )
+    const secondCall = [{ ...toolCallDelta[0], index: 1, id: 'call_2' }]
+    const run = async (events: Array<unknown>) => {
+      warn.mockClear()
+      const chunks = await collect(
+        sdk('chat', events).adapter.chatStream({
+          threadId: 'thread-1',
+          logger,
+          model,
+          messages: [{ role: 'user', content: 'Hi' }],
+        }),
+      )
+      return chunks.filter((c) => c.type === EventType.TOOL_CALL_START)
+    }
+    const between = await run([
+      reasoning('One '),
+      chatChunk({ tool_calls: toolCallDelta }, null),
+      reasoning('two'),
+      chatChunk({ tool_calls: secondCall }, 'tool_calls'),
+    ])
+    expect(between[1]?.metadata).toMatchObject({
+      reasoning: { details: [{ text: 'One two' }] },
+    })
+    expect(warn).not.toHaveBeenCalled()
+
+    await run([
+      reasoning('One '),
+      chatChunk({ tool_calls: toolCallDelta }, null),
+      reasoning('two'),
+      chatChunk({}, 'tool_calls'),
+    ])
+    expect(warn).toHaveBeenCalledOnce()
+    warn.mockRestore()
+  })
+
+  it.each([
+    ['anthropic/claude-haiku-5.5', true],
+    ['openai/gpt-5.5', false],
+  ])(
+    'for a ~ alias served by %s, replays reasoning: %s',
+    async (served, replays) => {
+      const alias = '~anthropic/claude-haiku-latest'
+      const mock = sdk('chat', undefined, alias)
+      const details = [{ type: 'reasoning.text', text: 'Earlier reasoning' }]
+      await collect(
+        mock.adapter.chatStream({
+          threadId: 'thread-1',
+          logger,
+          model: alias,
+          messages: [
+            {
+              role: 'assistant',
+              toolCalls: toolCallWith({ details }),
+              content: 'Earlier reply',
+              metadata: {
+                tanstack: {
+                  source: {
+                    provider: 'openrouter',
+                    api: 'openai-completions',
+                    model: alias,
+                  },
+                  model: served,
                 },
-                model: 'anthropic/claude-haiku-5.5',
               },
             },
-          },
-          toolResult,
-          { role: 'user', content: 'Continue' },
-        ],
-      }),
-    )
-    expect(mock.bodies[0]).toMatchObject({
-      messages: [
-        { role: 'assistant', reasoning_details: details },
-        { role: 'tool' },
-        { role: 'user' },
-      ],
-    })
-  })
+            toolResult,
+            { role: 'user', content: 'Continue' },
+          ],
+        }),
+      )
+      expect(
+        JSON.stringify(mock.bodies[0]).includes('"reasoning_details"'),
+      ).toBe(replays)
+    },
+  )
 
   it.each(['chat', 'responses'] as const)(
     'replays foreign ordered thinking and IDs through %s',

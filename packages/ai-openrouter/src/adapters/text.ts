@@ -1194,6 +1194,8 @@ export class OpenRouterTextAdapter<
             if (toolCall.id && toolCall.name && !toolCall.started) {
               toolCall.started = true
               toolCallStarted = true
+              // This tool call holds all the reasoning so far.
+              reasoningAfterToolCall = false
               const reasoning = replayReasoning()
               yield {
                 type: EventType.TOOL_CALL_START,
@@ -1472,7 +1474,7 @@ export class OpenRouterTextAdapter<
           )
         if (reasoningAfterToolCall)
           options.logger.warn(
-            `${this.name}.processStreamChunks received reasoning after a tool call started. The next request sends only the reasoning from before that tool call.`,
+            `${this.name}.processStreamChunks received reasoning after the last tool call started. The next request sends only the reasoning from before that tool call.`,
             { source: `${this.name}.processStreamChunks`, model: lastModel },
           )
 
@@ -1765,10 +1767,11 @@ export class OpenRouterTextAdapter<
         source.api === this.api &&
         source.model === model &&
         // A `~` alias resolves to a concrete id, so the served model never
-        // equals it.
+        // equals it. A fallback from another vendor is not the alias.
         (servedModel === model ||
           servedModel === requestModel ||
-          model.startsWith('~'))
+          (model.startsWith('~') &&
+            servedModel?.startsWith(model.slice(1, model.indexOf('/') + 1))))
           ? storedReasoning(message.toolCalls)
           : undefined
       const details = reasoning?.details
@@ -1968,7 +1971,8 @@ export interface OpenRouterToolCallMetadata {
 function storedReasoning(
   toolCalls: ModelMessage['toolCalls'],
 ): { details?: unknown; text?: unknown } | undefined {
-  for (const toolCall of toolCalls?.toReversed() ?? []) {
+  let reasoning: { details?: unknown; text?: unknown } | undefined
+  for (const toolCall of toolCalls ?? []) {
     const metadata: unknown = toolCall.metadata
     if (
       metadata !== null &&
@@ -1977,9 +1981,9 @@ function storedReasoning(
       metadata.reasoning !== null &&
       typeof metadata.reasoning === 'object'
     )
-      return metadata.reasoning
+      reasoning = metadata.reasoning
   }
-  return undefined
+  return reasoning
 }
 
 function isReplayableReasoningDetail(

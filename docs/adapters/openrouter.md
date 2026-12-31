@@ -460,9 +460,10 @@ After a tool call, `openRouterText` sends the reasoning of the model back with t
 
 The adapter does not send the reasoning back in these cases:
 
-- A different model served the response, for example a fallback model.
+- A different model served the response, for example a fallback model. For a `~` alias, this means a model from a different vendor.
 - The model is `openrouter/auto`. The router can select a different model for each request.
-- A reasoning block is unknown or malformed. The adapter writes a warning to the log.
+- A reasoning block is unknown or malformed. If the block arrives in a stream, the adapter writes a warning to the log.
+- The reasoning arrives after the last tool call starts. The adapter sends only the earlier reasoning and writes a warning to the log.
 
 See [Reasoning](../chat/reasoning).
 
