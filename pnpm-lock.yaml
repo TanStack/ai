@@ -2890,8 +2890,8 @@ importers:
         version: link:../ai-utils
     devDependencies:
       '@anthropic-ai/vertex-sdk':
-        specifier: ^0.19.11
-        version: 0.19.11(supports-color@10.2.2)(zod@4.6.7)
+        specifier: ^1.2.3
+        version: 1.2.3(supports-color@10.2.2)(zod@4.6.7)
       '@tanstack/ai':
         specifier: workspace:*
         version: link:../ai
@@ -5625,15 +5625,6 @@ packages:
       '@angular/animations':
         optional: true
 
-  '@anthropic-ai/sdk@0.135.0':
-    resolution: {integrity: sha512-WWrdL57JhU5KoynpTjt9GXK6k7ud9nPw2uw/Trn+oBXh6s0KpjhAccWZm2Qxw08ARYG1UDQj5iC+JO42j1rt/g==}
-    hasBin: true
-    peerDependencies:
-      zod: 4.6.7
-    peerDependenciesMeta:
-      zod:
-        optional: true
-
   '@anthropic-ai/sdk@1.25.0':
     resolution: {integrity: sha512-+PBRxK7amKUKyBpP32pyTOZlStogmvBf36RBeBK5osjWmpCupq9Z6FrdN+UiIR6+KdwbCR6196UWH9YOJAiuQQ==}
     hasBin: true
@@ -5643,8 +5634,8 @@ packages:
       zod:
         optional: true
 
-  '@anthropic-ai/vertex-sdk@0.19.11':
-    resolution: {integrity: sha512-yrXCUBL4RiW1dK/So/jyMCutDX2KeiY7jyOIWkU1qiZbuhWoIzPk7s1BDL+QaTKnScX+Ygg+/HHLAcgp9jEsUg==}
+  '@anthropic-ai/vertex-sdk@1.2.3':
+    resolution: {integrity: sha512-r7Ri7xcevllBTfWoVh0ISphdbCq9bBlGjy0vfIQUJHCNAM7/NAuQge1FN1V7h6xAPZ3cXxucM2AOECrO3pvtZw==}
 
   '@apidevtools/json-schema-ref-parser@11.9.3':
     resolution: {integrity: sha512-60vepv88RwcJtSHrD6MjIL6Ta3SOYbgfnkHb+ppAVK+o9mXprRtulx7VlRl3lN3bbvysAfCS7WMVfhUYemB0IQ==}
@@ -22095,14 +22086,6 @@ snapshots:
       '@angular/core': 22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.16.4)
       tslib: 2.9.1
 
-  '@anthropic-ai/sdk@0.135.0(zod@4.6.7)':
-    dependencies:
-      '@opentelemetry/api': 1.9.1
-      json-schema-to-ts: 3.1.1
-      standardwebhooks: 1.0.0
-    optionalDependencies:
-      zod: 4.6.7
-
   '@anthropic-ai/sdk@1.25.0(zod@4.6.7)':
     dependencies:
       '@opentelemetry/api': 1.10.0
@@ -22111,9 +22094,10 @@ snapshots:
     optionalDependencies:
       zod: 4.6.7
 
-  '@anthropic-ai/vertex-sdk@0.19.11(supports-color@10.2.2)(zod@4.6.7)':
+  '@anthropic-ai/vertex-sdk@1.2.3(supports-color@10.2.2)(zod@4.6.7)':
     dependencies:
-      '@anthropic-ai/sdk': 0.135.0(zod@4.6.7)
+      '@anthropic-ai/sdk': 1.25.0(zod@4.6.7)
+      '@opentelemetry/api': 1.10.0
       google-auth-library: 10.9.1(supports-color@10.2.2)
     transitivePeerDependencies:
       - supports-color

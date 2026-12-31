@@ -206,7 +206,7 @@ const stream = chat({
 });
 ```
 
-- The types accept `temperature`, `top_p`, and `top_k` in `modelOptions` on older models, for example `claude-sonnet-4-6`. The adapter omits those three fields on every request.
+- `modelOptions` has no `temperature`, `top_p`, or `top_k`. The adapter omits those fields on every request.
 - When you do not set `max_tokens`, the adapter sends the full output limit of the model. See [The `max_tokens` default](./anthropic-advanced#max_tokens-default).
 - Sampling options do not go at the root of `chat()`. See [Moving Sampling Options into modelOptions](../migration/sampling-options-to-model-options).
 

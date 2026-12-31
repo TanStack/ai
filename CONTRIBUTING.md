@@ -71,7 +71,7 @@ Rules the generator follows:
 - ElevenLabs music and voice-design ids are pinned to SDK unions. An id the ElevenLabs SDK does not know yet fails the type-check, so wait for the SDK. BytePlus video and image duration/size tables stay hand-curated.
 - Anthropic first-party ids use dashes (`claude-fable-5-1`). OpenRouter uses dots (`claude-fable-5.1`). The generator takes the modelschemas native id (already hyphenated) and does not copy the dotted OpenRouter slug into `ai-anthropic`. Dated Anthropic snapshots (`claude-haiku-4-5-20251001`) are skipped; the undated alias is the public id.
 - Write a row in the provider's `*ChatModelToolCapabilitiesByName` map for every new chat model, even when `supports.tools` is still `[]`. Missing that row makes `ResolveToolCapabilities` fall back to `readonly []`.
-- For new Anthropic models, infer the provider-options mix from the catalog: a sampling flag that is `true` → `AnthropicSamplingOptions`; none → `AnthropicMaxTokensOptions`. Thinking is not in the mix: `chat({ reasoning })` sets it. Every new Claude model gets `AnthropicCacheControlOptions`.
+- For new Anthropic models, use `AnthropicMaxTokensOptions`. The adapter omits `temperature`, `top_p`, and `top_k` on every request. Thinking is not in the mix: `chat({ reasoning })` sets it. Every new Claude model gets `AnthropicCacheControlOptions`.
 - The age check reads `firstSeenAt`: the release date when the provider states one, and otherwise the day modelschemas first saw the id. A model released more than 30 days before the last sync is not added. To add an older model, write it by hand, or use a one-off older cutoff in `scripts/.sync-models-last-run`.
 - Leave curated tools and flags on existing models alone. Edit those by hand after the sync PR opens.
 

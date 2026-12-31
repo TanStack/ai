@@ -231,7 +231,7 @@ describe('neon request body', () => {
         fetch: accepts.fetch,
       }),
       'claude-sonnet-4-5',
-      { modelOptions: { temperature: 0.2 } },
+      { modelOptions: { ...{ temperature: 0.2 } } },
     )
     expect(accepts.sent[0]?.body).not.toHaveProperty('temperature')
   })

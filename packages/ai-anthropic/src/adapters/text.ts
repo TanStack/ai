@@ -51,7 +51,6 @@ import {
   ANTHROPIC_MODEL_INPUT_MODALITIES,
   ANTHROPIC_MODEL_MID_CONVERSATION_CHANNELS,
   ANTHROPIC_MODEL_REASONING,
-  ANTHROPIC_MODELS_REJECTING_SAMPLING,
   ANTHROPIC_NO_FORCED_TOOL_MODELS,
   getAnthropicDefaultMaxTokens,
 } from '../model-meta'
@@ -350,20 +349,15 @@ function toAnthropicToolChoice(
 function messagesBody({
   messages,
   tools,
-  temperature,
-  top_k,
-  top_p,
+  // API version 2026-10-21 rejects these. Drop the keys, including an
+  // explicit `undefined`, so the request object does not carry them.
+  temperature: _temperature,
+  top_k: _topK,
+  top_p: _topP,
   ...rest
 }: InternalTextProviderOptions): AnthropicPostV1MessagesBetaTrueBody {
-  const sampling: Partial<AnthropicPostV1MessagesBetaTrueBody> = {
-    // @ts-expect-error modelschemas gap: the Messages body has no temperature, top_k or top_p
-    temperature,
-    top_k,
-    top_p,
-  }
   return {
     ...rest,
-    ...sampling,
     // @ts-expect-error public type mismatch: BetaMessageParam vs BetaInputMessageUnion, messages
     messages,
     // @ts-expect-error public type mismatch: BetaTool vs BetaToolUnion, tools
@@ -1334,10 +1328,8 @@ export class AnthropicTextAdapter<
 
     const validProviderOptions: Partial<InternalTextProviderOptions> = {}
     if (modelOptions) {
+      // API version 2026-10-21 returns 400 if any sampling field is sent.
       const samplingKeys = ['top_k', 'temperature', 'top_p'] as const
-      const modelAllowsSampling = !ANTHROPIC_MODELS_REJECTING_SAMPLING.has(
-        this.model,
-      )
       const validKeys: Array<keyof AnthropicTextProviderOptions> = [
         'cache_control',
         'container',
@@ -1347,7 +1339,6 @@ export class AnthropicTextAdapter<
         'service_tier',
         'stop_sequences',
         'tool_choice',
-        ...(modelAllowsSampling ? samplingKeys : []),
       ]
       // `max_tokens` is a legitimate public modelOptions field, but it is read
       // via a dedicated path (defaultMaxTokens below) rather than copied into
@@ -1357,8 +1348,7 @@ export class AnthropicTextAdapter<
       const droppedKeyExemptSet = new Set<string>([
         ...validKeys,
         'max_tokens',
-        // Dropped on purpose on these models, not unknown: no error log.
-        ...(modelAllowsSampling ? [] : samplingKeys),
+        ...samplingKeys,
       ])
       const droppedKeys = Object.keys(modelOptions).filter(
         (key) => !droppedKeyExemptSet.has(key),
@@ -1492,8 +1482,8 @@ export class AnthropicTextAdapter<
       }
     }
 
-    // `temperature`/`top_p` arrive via `...validProviderOptions` (sourced from
-    // `modelOptions`). `InternalTextProviderOptions` declares `system` and
+    // Sampling fields are not copied into `validProviderOptions`.
+    // `InternalTextProviderOptions` declares `system` and
     // `tools` as `T?: ...` (no `| undefined`), so spread them conditionally
     // rather than passing explicit `undefined` under exactOptionalPropertyTypes.
     const requestParams: InternalTextProviderOptions = {
@@ -2744,6 +2734,36 @@ export class AnthropicTextAdapter<
                   ...(event.delta.stop_details && {
                     rawEvent: event.delta.stop_details,
                   }),
+                  usage,
+                }
+                break
+              }
+              case 'schema_enforcement_failed': {
+                // The SDK says to discard this response and not run its tool
+                // calls. A normal stop would look like success.
+                const message =
+                  'The response did not match the output schema. Discard it and do not run its tool calls.'
+                yield {
+                  type: EventType.RUN_ERROR,
+                  model,
+                  timestamp: Date.now(),
+                  message,
+                  code: 'schema_enforcement_failed',
+                  error: { message, code: 'schema_enforcement_failed' },
+                  usage,
+                }
+                break
+              }
+              case 'server_timeout': {
+                const message =
+                  'The server stopped the response because it reached its time limit.'
+                yield {
+                  type: EventType.RUN_ERROR,
+                  model,
+                  timestamp: Date.now(),
+                  message,
+                  code: 'server_timeout',
+                  error: { message, code: 'server_timeout' },
                   usage,
                 }
                 break

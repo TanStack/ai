@@ -105,10 +105,12 @@ async function onBoth(
   return Promise.all(
     makers.map(async (make) => {
       const { fetch, requests } = recordingFetch(respond)
-      const result = await call(make({ ...options, fetch })).then(
-        (value) => ({ value }),
-        (error: unknown) => ({ error: describeError(error) }),
-      )
+      const result = await Promise.resolve()
+        .then(() => call(make({ ...options, fetch })))
+        .then(
+          (value) => ({ value }),
+          (error: unknown) => ({ error: describeError(error) }),
+        )
       return { requests, result }
     }),
   )
@@ -397,16 +399,46 @@ describe('client parity with the Anthropic SDK', () => {
   })
 
   it('sends the same request for an empty apiKey', async () => {
-    const [, ours] = await onBoth(
+    const [sdk, ours] = await onBoth(
       { apiKey: '', authToken: null },
       replyJSON(message),
       (client) => create(client, {}),
     )
+    expect(ours).toEqual(sdk)
     expect(ours!.requests).toHaveLength(1)
     expect(ours!.requests[0]!.headers).toMatchObject({
       authorization: 'Bearer',
     })
     expect(ours!.requests[0]!.headers).not.toHaveProperty('x-api-key')
+  })
+
+  it('uses the API key when both env credentials are set', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'env-key')
+    vi.stubEnv('ANTHROPIC_AUTH_TOKEN', 'env-token')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const [sdk, ours] = await onBoth({}, replyJSON(message), (client) =>
+      create(client, {}),
+    )
+    expect(ours).toEqual(sdk)
+    expect(ours!.requests[0]!.headers).toMatchObject({
+      authorization: 'Bearer env-key',
+    })
+    expect(warn).toHaveBeenCalledWith(
+      'Anthropic: ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN are both set. Using ANTHROPIC_API_KEY.',
+    )
+  })
+
+  it('throws when the caller passes two credentials', async () => {
+    const [sdk, ours] = await onBoth(
+      { apiKey: 'key', authToken: 'token' },
+      replyJSON(message),
+      (client) => create(client, {}),
+    )
+    expect(ours).toEqual(sdk)
+    expect(ours!.result).toMatchObject({
+      error: { class: 'TypeError' },
+    })
+    expect(ours!.requests).toHaveLength(0)
   })
 })
 
