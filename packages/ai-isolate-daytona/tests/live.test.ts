@@ -274,6 +274,10 @@ describe.skipIf(!liveEnabled)('Daytona v2 live Code Mode', () => {
       error: { name: 'TypeError', message: 'boom' },
       logs: ['before'],
     })
+    const unparsable = await context.execute('const a = 1; const a = 2')
+    expect(unparsable.error?.message).toContain(
+      "SyntaxError: Identifier 'a' has already been declared",
+    )
   }, 120_000)
 
   it.each(['TimeoutError', 'AbortError'])(

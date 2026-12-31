@@ -1128,6 +1128,38 @@ describe('v2 sandbox', () => {
     },
   )
 
+  it('reports the error of a program that the kernel cannot parse', async () => {
+    const error = {
+      name: 'SyntaxError',
+      value: "Identifier 'a' has already been declared",
+    }
+    const runCode = vi
+      .fn<RunCode>()
+      .mockResolvedValueOnce({ logs: { stdout: '' }, error })
+      .mockImplementationOnce(async (code, options) => ({
+        ...(await prints({
+          status: 'done',
+          success: true,
+          value: 1,
+          logs: [],
+        })(code, options)),
+        error,
+      }))
+    const driver = createDaytonaIsolateDriver({ sandbox: { runCode } })
+    const context = await driver.createContext({ bindings: {} })
+
+    expect(await context.execute('const a = 1; const a = 2')).toMatchObject({
+      success: false,
+      error: {
+        name: 'DaytonaExecutionError',
+        message:
+          "Failed to execute code in Daytona sandbox: SyntaxError: Identifier 'a' has already been declared",
+      },
+    })
+    // The result of a program that finished comes first.
+    expect((await context.execute('return 1')).value).toBe(1)
+  })
+
   it('reports why the SDK did not run the code', async () => {
     const runCode = vi
       .fn<RunCode>()

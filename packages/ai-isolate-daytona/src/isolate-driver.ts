@@ -117,30 +117,32 @@ function outputFromCodeRun(response: DaytonaCodeRunResponse): string {
   return ''
 }
 
-/** Runs the program one time in the sandbox and returns what it printed. */
+/** Runs the program one time in the sandbox. Only a v2 kernel sets `error`. */
 async function runProgram(
   sandbox: DaytonaSandboxLike | DaytonaV2SandboxLike,
   program: Parameters<typeof wrapCode>,
   timeoutMs: number,
   signal: AbortSignal,
-): Promise<string> {
+): Promise<{ output: string; error?: string }> {
   if ('runCode' in sandbox) {
     // An isolated kernel lives for one run, like the process of a v0 `codeRun`.
-    const { logs } = await sandbox.runCode(wrapKernelCode(...program), {
+    const { logs, error } = await sandbox.runCode(wrapKernelCode(...program), {
       language: 'javascript',
       isolated: true,
       signal,
     })
-    return logs.stdout
+    return {
+      output: logs.stdout,
+      ...(error ? { error: `${error.name}: ${error.value}` } : {}),
+    }
   }
 
-  return outputFromCodeRun(
-    await sandbox.process.codeRun(
-      wrapCode(...program),
-      undefined,
-      timeoutMsToSeconds(timeoutMs),
-    ),
+  const response = await sandbox.process.codeRun(
+    wrapCode(...program),
+    undefined,
+    timeoutMsToSeconds(timeoutMs),
   )
+  return { output: outputFromCodeRun(response) }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -309,6 +311,7 @@ async function executeToolCall(
 function parseExecutionEnvelope(
   output: string,
   resultMarker: string,
+  kernelError?: string,
 ): DaytonaExecutionEnvelope {
   const markerLine = output
     .split(/\r?\n/)
@@ -316,7 +319,10 @@ function parseExecutionEnvelope(
     .find((line) => line.startsWith(resultMarker))
 
   if (!markerLine) {
-    throw new Error('Daytona codeRun output did not include Code Mode marker')
+    // A program that a v2 kernel cannot parse prints nothing.
+    throw new Error(
+      kernelError ?? 'Daytona codeRun output did not include Code Mode marker',
+    )
   }
 
   const jsonText = markerLine.slice(resultMarker.length)
@@ -474,7 +480,7 @@ class DaytonaIsolateContext implements IsolateContext {
 
         const resultMarker = createResultMarker()
         const run = new AbortController()
-        const output = await withTimeout(
+        const response = await withTimeout(
           runProgram(
             this.sandbox,
             [code, tools, toolResults, resultMarker],
@@ -486,10 +492,14 @@ class DaytonaIsolateContext implements IsolateContext {
           // When the wait ends first, this stops the code in a v2 sandbox.
         ).finally(() => run.abort())
         if (signal?.aborted) return this.abortedResult(signal, allLogs)
-        if (output === undefined) {
+        if (response === undefined) {
           return this.timeoutResult(allLogs)
         }
-        const result = parseExecutionEnvelope(output, resultMarker)
+        const result = parseExecutionEnvelope(
+          response.output,
+          resultMarker,
+          response.error,
+        )
 
         if (result.status === 'error') {
           return {

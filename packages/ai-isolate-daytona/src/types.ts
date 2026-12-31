@@ -35,7 +35,10 @@ export interface DaytonaV2SandboxLike {
   runCode: (
     code: string,
     options: { language: 'javascript'; isolated: true; signal: AbortSignal },
-  ) => Promise<{ logs: { stdout: string } }>
+  ) => Promise<{
+    logs: { stdout: string }
+    error?: { name: string; value: string } | undefined
+  }>
 }
 
 export interface ToolSchema {
