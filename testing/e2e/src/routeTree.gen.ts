@@ -92,6 +92,7 @@ import { Route as ApiAzureOpenaiWireRouteImport } from './routes/api.azure-opena
 import { Route as ApiBedrockConverseCacheRouteImport } from './routes/api.bedrock-converse-cache'
 import { Route as ApiBedrockConverseErrorRouteImport } from './routes/api.bedrock-converse-error'
 import { Route as ApiBedrockConverseIncompleteStreamRouteImport } from './routes/api.bedrock-converse-incomplete-stream'
+import { Route as ApiBedrockConverseStructuredNoForcedToolRouteImport } from './routes/api.bedrock-converse-structured-no-forced-tool'
 import { Route as ApiBedrockConverseStructuredOverflowRouteImport } from './routes/api.bedrock-converse-structured-overflow'
 import { Route as ApiBedrockConverseTruncatedToolCallRouteImport } from './routes/api.bedrock-converse-truncated-tool-call'
 import { Route as ApiBedrockRerankRouteImport } from './routes/api.bedrock-rerank'
@@ -750,6 +751,12 @@ const ApiBedrockConverseIncompleteStreamRoute =
   ApiBedrockConverseIncompleteStreamRouteImport.update({
     id: '/api/bedrock-converse-incomplete-stream',
     path: '/api/bedrock-converse-incomplete-stream',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiBedrockConverseStructuredNoForcedToolRoute =
+  ApiBedrockConverseStructuredNoForcedToolRouteImport.update({
+    id: '/api/bedrock-converse-structured-no-forced-tool',
+    path: '/api/bedrock-converse-structured-no-forced-tool',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiBedrockConverseStructuredOverflowRoute =
@@ -2048,6 +2055,7 @@ export interface FileRoutesByFullPath {
   '/api/bedrock-converse-cache': typeof ApiBedrockConverseCacheRoute
   '/api/bedrock-converse-error': typeof ApiBedrockConverseErrorRoute
   '/api/bedrock-converse-incomplete-stream': typeof ApiBedrockConverseIncompleteStreamRoute
+  '/api/bedrock-converse-structured-no-forced-tool': typeof ApiBedrockConverseStructuredNoForcedToolRoute
   '/api/bedrock-converse-structured-overflow': typeof ApiBedrockConverseStructuredOverflowRoute
   '/api/bedrock-converse-truncated-tool-call': typeof ApiBedrockConverseTruncatedToolCallRoute
   '/api/bedrock-rerank': typeof ApiBedrockRerankRoute
@@ -2359,6 +2367,7 @@ export interface FileRoutesByTo {
   '/api/bedrock-converse-cache': typeof ApiBedrockConverseCacheRoute
   '/api/bedrock-converse-error': typeof ApiBedrockConverseErrorRoute
   '/api/bedrock-converse-incomplete-stream': typeof ApiBedrockConverseIncompleteStreamRoute
+  '/api/bedrock-converse-structured-no-forced-tool': typeof ApiBedrockConverseStructuredNoForcedToolRoute
   '/api/bedrock-converse-structured-overflow': typeof ApiBedrockConverseStructuredOverflowRoute
   '/api/bedrock-converse-truncated-tool-call': typeof ApiBedrockConverseTruncatedToolCallRoute
   '/api/bedrock-rerank': typeof ApiBedrockRerankRoute
@@ -2671,6 +2680,7 @@ export interface FileRoutesById {
   '/api/bedrock-converse-cache': typeof ApiBedrockConverseCacheRoute
   '/api/bedrock-converse-error': typeof ApiBedrockConverseErrorRoute
   '/api/bedrock-converse-incomplete-stream': typeof ApiBedrockConverseIncompleteStreamRoute
+  '/api/bedrock-converse-structured-no-forced-tool': typeof ApiBedrockConverseStructuredNoForcedToolRoute
   '/api/bedrock-converse-structured-overflow': typeof ApiBedrockConverseStructuredOverflowRoute
   '/api/bedrock-converse-truncated-tool-call': typeof ApiBedrockConverseTruncatedToolCallRoute
   '/api/bedrock-rerank': typeof ApiBedrockRerankRoute
@@ -2984,6 +2994,7 @@ export interface FileRouteTypes {
     | '/api/bedrock-converse-cache'
     | '/api/bedrock-converse-error'
     | '/api/bedrock-converse-incomplete-stream'
+    | '/api/bedrock-converse-structured-no-forced-tool'
     | '/api/bedrock-converse-structured-overflow'
     | '/api/bedrock-converse-truncated-tool-call'
     | '/api/bedrock-rerank'
@@ -3295,6 +3306,7 @@ export interface FileRouteTypes {
     | '/api/bedrock-converse-cache'
     | '/api/bedrock-converse-error'
     | '/api/bedrock-converse-incomplete-stream'
+    | '/api/bedrock-converse-structured-no-forced-tool'
     | '/api/bedrock-converse-structured-overflow'
     | '/api/bedrock-converse-truncated-tool-call'
     | '/api/bedrock-rerank'
@@ -3606,6 +3618,7 @@ export interface FileRouteTypes {
     | '/api/bedrock-converse-cache'
     | '/api/bedrock-converse-error'
     | '/api/bedrock-converse-incomplete-stream'
+    | '/api/bedrock-converse-structured-no-forced-tool'
     | '/api/bedrock-converse-structured-overflow'
     | '/api/bedrock-converse-truncated-tool-call'
     | '/api/bedrock-rerank'
@@ -3918,6 +3931,7 @@ export interface RootRouteChildren {
   ApiBedrockConverseCacheRoute: typeof ApiBedrockConverseCacheRoute
   ApiBedrockConverseErrorRoute: typeof ApiBedrockConverseErrorRoute
   ApiBedrockConverseIncompleteStreamRoute: typeof ApiBedrockConverseIncompleteStreamRoute
+  ApiBedrockConverseStructuredNoForcedToolRoute: typeof ApiBedrockConverseStructuredNoForcedToolRoute
   ApiBedrockConverseStructuredOverflowRoute: typeof ApiBedrockConverseStructuredOverflowRoute
   ApiBedrockConverseTruncatedToolCallRoute: typeof ApiBedrockConverseTruncatedToolCallRoute
   ApiBedrockRerankRoute: typeof ApiBedrockRerankRoute
@@ -4723,6 +4737,13 @@ declare module '@tanstack/react-router' {
       path: '/api/bedrock-converse-incomplete-stream'
       fullPath: '/api/bedrock-converse-incomplete-stream'
       preLoaderRoute: typeof ApiBedrockConverseIncompleteStreamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/bedrock-converse-structured-no-forced-tool': {
+      id: '/api/bedrock-converse-structured-no-forced-tool'
+      path: '/api/bedrock-converse-structured-no-forced-tool'
+      fullPath: '/api/bedrock-converse-structured-no-forced-tool'
+      preLoaderRoute: typeof ApiBedrockConverseStructuredNoForcedToolRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/bedrock-converse-structured-overflow': {
@@ -6456,6 +6477,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBedrockConverseErrorRoute: ApiBedrockConverseErrorRoute,
   ApiBedrockConverseIncompleteStreamRoute:
     ApiBedrockConverseIncompleteStreamRoute,
+  ApiBedrockConverseStructuredNoForcedToolRoute:
+    ApiBedrockConverseStructuredNoForcedToolRoute,
   ApiBedrockConverseStructuredOverflowRoute:
     ApiBedrockConverseStructuredOverflowRoute,
   ApiBedrockConverseTruncatedToolCallRoute:

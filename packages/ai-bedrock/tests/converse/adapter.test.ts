@@ -449,6 +449,63 @@ describe('BedrockConverseTextAdapter', () => {
     ).toBe('stop')
   })
 
+  // Claude Opus 5.5 rejects a forced tool, so it answers with JSON text.
+  function noForcedToolAdapter(): StubAdapter {
+    const a = new StubAdapter({ apiKey: 'k' }, 'us.amazon.nova-pro-v1:0')
+    // Not in the Bedrock catalog yet, so the test sets the id at runtime.
+    Object.defineProperty(a, 'model', {
+      value: 'us.anthropic.claude-opus-5-5-v1:0',
+    })
+    return a
+  }
+
+  it('parses the JSON text of a model that rejects a forced tool', async () => {
+    const a = noForcedToolAdapter()
+    a.nonStreamOutput = {
+      output: {
+        message: { role: 'assistant', content: [{ text: '{"n":5}' }] },
+      },
+      stopReason: 'end_turn',
+    } as unknown as ConverseCommandOutput
+    const res = await a.structuredOutput({
+      chatOptions: textOptions(),
+      outputSchema: { type: 'object', properties: { n: { type: 'number' } } },
+    })
+    expect(res.data).toEqual({ n: 5 })
+    expect(res.rawText).toBe('{"n":5}')
+  })
+
+  it('streams the JSON text of a model that rejects a forced tool', async () => {
+    const a = noForcedToolAdapter()
+    a.streamEvents = [
+      { messageStart: { role: 'assistant' } },
+      { contentBlockDelta: { delta: { text: '{"n"' }, contentBlockIndex: 0 } },
+      { contentBlockDelta: { delta: { text: ':5}' }, contentBlockIndex: 0 } },
+      { contentBlockStop: { contentBlockIndex: 0 } },
+      { messageStop: { stopReason: 'end_turn' } },
+    ]
+    const events: Array<AdapterYieldChunk> = []
+    for await (const c of a.structuredOutputStream({
+      chatOptions: textOptions(),
+      outputSchema: { type: 'object', properties: { n: { type: 'number' } } },
+    })) {
+      events.push(c)
+    }
+    expect(events.map((e) => e.type)).toEqual([
+      EventType.RUN_STARTED,
+      EventType.TEXT_MESSAGE_START,
+      EventType.TEXT_MESSAGE_CONTENT,
+      EventType.TEXT_MESSAGE_CONTENT,
+      EventType.TEXT_MESSAGE_END,
+      EventType.CUSTOM,
+      EventType.RUN_FINISHED,
+    ])
+    expect(events[5]).toMatchObject({
+      name: 'structured-output.complete',
+      value: { object: { n: 5 }, raw: '{"n":5}' },
+    })
+  })
+
   it('reports a max_tokens stop as truncation in structuredOutput', async () => {
     const a = new StubAdapter({ apiKey: 'k' }, 'us.amazon.nova-pro-v1:0')
     a.nonStreamOutput = {

@@ -28,6 +28,7 @@ import {
 import { addPromptCachePoints } from '../converse/prompt-cache'
 import {
   STRUCTURED_TOOL_NAME,
+  buildStructuredOutputConfig,
   buildStructuredToolConfig,
 } from '../converse/structured-output'
 import type { ResolvedBedrockAuth } from '../utils/auth'
@@ -344,10 +345,11 @@ export class BedrockConverseTextAdapter<
   }
 
   /**
-   * Structured output via the forced-tool strategy. Converse has no native
-   * json_schema response_format, so we force a single tool whose input schema
-   * is the requested output schema and read the model's `toolUse.input` back as
-   * the structured result.
+   * Structured output via the forced-tool strategy: we force a single tool
+   * whose input schema is the requested output schema and read the model's
+   * `toolUse.input` back as the structured result. Claude models that reject a
+   * forced tool get the native JSON Schema output format and answer with JSON
+   * text.
    */
   async structuredOutput(
     options: StructuredOutputOptions<TProviderOptions>,
@@ -358,13 +360,10 @@ export class BedrockConverseTextAdapter<
         `activity=structuredOutput provider=${this.name} model=${this.model} messages=${chatOptions.messages.length}`,
         { provider: this.name, model: this.model },
       )
-      // Claude rejects a forced tool while thinking is on, so the forced
-      // structured-output tool goes without `chat({ reasoning })`.
-      const { reasoning: _reasoning, ...requestOptions } = chatOptions
-      const input: ConverseCommandInput = {
-        ...this.buildInput(requestOptions),
-        toolConfig: buildStructuredToolConfig(outputSchema),
-      }
+      const input: ConverseCommandInput = this.buildStructuredInput(
+        chatOptions,
+        outputSchema,
+      )
       const res = await this.send(input, chatOptions.request?.signal)
       const usage = res.usage && buildConverseUsage(res.usage)
       // A forced tool call cut off at the output cap carries partial input,
@@ -385,6 +384,23 @@ export class BedrockConverseTextAdapter<
           { code: CONTEXT_OVERFLOW_CODE },
           usage && { usage },
         )
+      }
+      if (!this.canForceTool()) {
+        const rawText = extractText(res)
+        try {
+          return {
+            data: JSON.parse(rawText),
+            rawText,
+            ...(usage && { usage }),
+          }
+        } catch {
+          throw Object.assign(
+            new Error(
+              `Failed to parse structured output as JSON. Content: ${rawText.slice(0, 200)}${rawText.length > 200 ? '...' : ''}`,
+            ),
+            usage && { usage },
+          )
+        }
       }
       const structured = extractStructuredToolInput(res)
       if (structured === undefined) {
@@ -410,11 +426,11 @@ export class BedrockConverseTextAdapter<
   }
 
   /**
-   * Streaming structured output. Same forced-tool strategy as
-   * `structuredOutput`, but streamed: the forced tool's `toolUse.input` JSON
-   * fragments are accumulated from the Converse stream and a terminal
-   * `CUSTOM 'structured-output.complete'` event carries `{ object, raw }`,
-   * mirroring openai-base's `structuredOutputStream` contract exactly.
+   * Streaming structured output. Same strategy as `structuredOutput`, but
+   * streamed: the JSON fragments (the forced tool's `toolUse.input`, or the
+   * text of a model that rejects a forced tool) are accumulated from the
+   * Converse stream and a terminal `CUSTOM 'structured-output.complete'` event
+   * carries `{ object, raw }`, mirroring openai-base's `structuredOutputStream` contract exactly.
    */
   async *structuredOutputStream(
     options: StructuredOutputOptions<TProviderOptions>,
@@ -433,25 +449,24 @@ export class BedrockConverseTextAdapter<
     // Usage arrives on the trailing `metadata` event, after the finish signal,
     // so it is captured during iteration and folded into RUN_FINISHED below.
     let usage: TokenUsage | undefined
+    const canForceTool = this.canForceTool()
 
     try {
       chatOptions.logger.request(
         `activity=structuredOutputStream provider=${this.name} model=${this.model} messages=${chatOptions.messages.length}`,
         { provider: this.name, model: this.model },
       )
-      // Claude rejects a forced tool while thinking is on, so the forced
-      // structured-output tool goes without `chat({ reasoning })`.
-      const { reasoning: _reasoning, ...requestOptions } = chatOptions
-      const input: ConverseStreamCommandInput = {
-        ...this.buildInput(requestOptions),
-        toolConfig: buildStructuredToolConfig(outputSchema),
-      }
+      const input: ConverseStreamCommandInput = this.buildStructuredInput(
+        chatOptions,
+        outputSchema,
+      )
       const stream = await this.sendStream(input, chatOptions.request?.signal)
 
       // The forced tool streams its `input` as partial-JSON fragments inside
       // `contentBlockDelta.delta.toolUse.input`. We surface them as
       // TEXT_MESSAGE_CONTENT deltas (raw JSON text), matching openai-base which
-      // carries the structured JSON as text deltas.
+      // carries the structured JSON as text deltas. The native output format
+      // streams the JSON as text already.
       for await (const ev of stream) {
         if (!hasEmittedRunStarted) {
           hasEmittedRunStarted = true
@@ -472,8 +487,7 @@ export class BedrockConverseTextAdapter<
 
         if ('contentBlockDelta' in ev) {
           const delta = ev.contentBlockDelta?.delta
-          const fragment =
-            delta && 'toolUse' in delta ? delta.toolUse?.input : undefined
+          const fragment = canForceTool ? delta?.toolUse?.input : delta?.text
           if (fragment !== undefined) {
             if (!hasEmittedTextMessageStart) {
               hasEmittedTextMessageStart = true
@@ -722,9 +736,41 @@ export class BedrockConverseTextAdapter<
   // ---------------------------------------------------------------------------
 
   /**
+   * Whether the model takes a forced tool when thinking is off. Some Claude
+   * models reject it on every request.
+   */
+  private canForceTool(): boolean {
+    return !BEDROCK_CLAUDE_NO_FORCED_TOOL_FAMILIES.some((name) =>
+      this.model.includes(name),
+    )
+  }
+
+  /** The request for `structuredOutput` and `structuredOutputStream`. */
+  private buildStructuredInput(
+    options: TextOptions<TProviderOptions>,
+    outputSchema: JSONSchema,
+  ): ConverseCommandInput {
+    // Claude rejects a forced tool while thinking is on, so the structured
+    // output request goes without `chat({ reasoning })`.
+    const { reasoning: _reasoning, ...requestOptions } = options
+    const input = this.buildInput(requestOptions)
+    if (this.canForceTool()) {
+      return { ...input, toolConfig: buildStructuredToolConfig(outputSchema) }
+    }
+    // The model must answer now, so the request has no tools. Bedrock then
+    // takes tool history only as text.
+    const { toolConfig: _toolConfig, ...rest } = input
+    return {
+      ...rest,
+      messages: toolBlocksToText(input.messages ?? []),
+      outputConfig: buildStructuredOutputConfig(outputSchema),
+    }
+  }
+
+  /**
    * Translate `TextOptions` into a `ConverseCommandInput`. Shared by chatStream,
-   * structuredOutput, and structuredOutputStream (the latter two override
-   * `toolConfig` with the forced structured tool afterwards).
+   * structuredOutput, and structuredOutputStream (the latter two go through
+   * `buildStructuredInput`).
    */
   protected buildInput(
     options: TextOptions<TProviderOptions>,
@@ -756,10 +802,7 @@ export class BedrockConverseTextAdapter<
     // fields), and some Claude models reject it on every request. Then a
     // forced choice falls back to auto.
     const canForceTool =
-      additionalModelRequestFields === undefined &&
-      !BEDROCK_CLAUDE_NO_FORCED_TOOL_FAMILIES.some((name) =>
-        this.model.includes(name),
-      )
+      additionalModelRequestFields === undefined && this.canForceTool()
     const toolChoice =
       options.toolChoice === 'none' || canForceTool
         ? options.toolChoice
@@ -905,6 +948,13 @@ function extractStructuredToolInput(
     }
   }
   return undefined
+}
+
+/** The text of a non-streaming Converse response. */
+function extractText(res: ConverseCommandOutput): string {
+  return (res.output?.message?.content ?? [])
+    .map((block) => block.text ?? '')
+    .join('')
 }
 
 /**

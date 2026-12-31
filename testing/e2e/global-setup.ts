@@ -229,6 +229,10 @@ export default async function globalSetup() {
     '/bedrock-converse-structured-overflow',
     bedrockConverseStructuredOverflowMount(),
   )
+  mock.mount(
+    '/bedrock-converse-structured-no-forced-tool',
+    bedrockConverseStructuredNoForcedToolMount(),
+  )
   mock.mount('/bedrock-converse-error', bedrockConverseErrorMount())
   mock.mount('/bedrock-rerank', bedrockRerankMount())
 
@@ -3518,6 +3522,69 @@ function bedrockConverseStructuredOverflowMount(): Mountable {
         return true
       }
       return false
+    },
+  }
+}
+
+/**
+ * Answers `converse` and `converse-stream` like a Claude model that rejects a
+ * forced tool: a request that forces one gets a 400. With a JSON Schema output
+ * format, the answer is JSON text.
+ */
+function bedrockConverseStructuredNoForcedToolMount(): Mountable {
+  return {
+    async handleRequest(req, res, pathname) {
+      const operation = /^\/model\/[^/]+\/(converse|converse-stream)$/.exec(
+        pathname,
+      )?.[1]
+      if (req.method !== 'POST' || !operation) return false
+      const body = (await readJsonRequestBody(req)) ?? {}
+      const toolConfig = body.toolConfig as { toolChoice?: object } | undefined
+      const outputConfig = body.outputConfig as
+        | { textFormat?: { type?: string } }
+        | undefined
+      if (
+        (toolConfig?.toolChoice && !('auto' in toolConfig.toolChoice)) ||
+        outputConfig?.textFormat?.type !== 'json_schema'
+      ) {
+        res.statusCode = 400
+        res.setHeader('Content-Type', 'application/json')
+        res.setHeader('x-amzn-ErrorType', 'ValidationException')
+        res.end(
+          JSON.stringify({
+            message: 'This model does not support forced tools.',
+          }),
+        )
+        return true
+      }
+      const text = '{"answer":"Paris"}'
+      const usage = { inputTokens: 10, outputTokens: 5, totalTokens: 15 }
+      res.statusCode = 200
+      if (operation === 'converse') {
+        res.setHeader('Content-Type', 'application/json')
+        res.end(
+          JSON.stringify({
+            output: { message: { role: 'assistant', content: [{ text }] } },
+            stopReason: 'end_turn',
+            usage,
+            metrics: { latencyMs: 1 },
+          }),
+        )
+        return true
+      }
+      res.setHeader('Content-Type', 'application/vnd.amazon.eventstream')
+      res.write(converseFrame('messageStart', { role: 'assistant' }))
+      res.write(
+        converseFrame('contentBlockDelta', {
+          contentBlockIndex: 0,
+          delta: { text },
+        }),
+      )
+      res.write(converseFrame('contentBlockStop', { contentBlockIndex: 0 }))
+      res.write(converseFrame('messageStop', { stopReason: 'end_turn' }))
+      res.write(converseFrame('metadata', { usage }))
+      res.end()
+      return true
     },
   }
 }

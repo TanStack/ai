@@ -47,6 +47,10 @@ const noForcedToolModels = [
   'us.anthropic.claude-sonnet-5-5-v1:0',
   'global.anthropic.claude-fable-5-1-v1:0',
   'eu.anthropic.claude-mythos-5-1-v1:0',
+  'us.anthropic.claude-opus-5-6-v1:0',
+  'us.anthropic.claude-sonnet-5-6-v1:0',
+  'us.anthropic.claude-fable-5-2-v1:0',
+  'us.anthropic.claude-mythos-5-2-v1:0',
 ]
 
 type ConverseRequest = Partial<
@@ -249,6 +253,41 @@ describe('Bedrock Converse toolChoice', () => {
         expect(body).not.toHaveProperty('additionalModelRequestFields')
         expect(body).toHaveProperty('toolConfig.toolChoice', { auto: {} })
       }
+    },
+  )
+
+  it.each(noForcedToolModels)(
+    'on %s, structured output sends the schema as the output format',
+    async (model) => {
+      const { body } = await converseRequest(
+        model,
+        { messages: toolHistory, tools: [weatherTool] },
+        'structured',
+        {
+          type: 'object',
+          properties: { n: { type: 'number', minimum: 1 } },
+          required: ['n'],
+        },
+      )
+      expect(body).not.toHaveProperty('toolConfig')
+      expect(JSON.stringify(body)).not.toMatch(/"tool(Use|Result)"/)
+      expect(body).toHaveProperty('outputConfig.textFormat', {
+        type: 'json_schema',
+        structure: {
+          jsonSchema: {
+            name: 'structured_output',
+            // Claude rejects `minimum` and an object that is not closed.
+            schema: JSON.stringify({
+              type: 'object',
+              properties: {
+                n: { type: 'number', description: '{minimum: 1}' },
+              },
+              required: ['n'],
+              additionalProperties: false,
+            }),
+          },
+        },
+      })
     },
   )
 
