@@ -134,7 +134,7 @@ Callbacks:
 | `cancelQueued(id)`, `getQueue()` | Cancel or read queued messages. |
 | `loadOlderMessages()`, `getHasOlderMessages()` | Page in older messages. |
 | `updateOptions(options)` | Change the transport, `forwardedProps`, `tools`, `context`, `queue`, BYOK, or callbacks. |
-| `dispose()` | Ends the client: stops the subscription and releases devtools. |
+| `dispose()` | Ends the client, stops the subscription and releases devtools. The client aborts pending tools and ignores late results. Durable runs continue on the server. |
 
 Read single values with `getMessages()`, `getIsLoading()`, `getStatus()`, `getError()`, `getIsHydrating()`, `getIsSubscribed()`, `getConnectionStatus()`, `getSessionGenerating()`, and `getCurrentRunId()`.
 
