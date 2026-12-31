@@ -2,13 +2,14 @@
 title: Code Mode Isolate Drivers
 id: code-mode-isolates
 order: 4
-description: "Pick the sandbox that runs Code Mode for your server: Node isolated-vm, QuickJS WASM, QuickJS on Bun, a child process, Cloudflare Workers, Daytona, or E2B."
+description: "Pick the sandbox that runs Code Mode for your server: Node isolated-vm, PsychoScript, QuickJS WASM, QuickJS on Bun, a child process, Cloudflare Workers, Daytona, or E2B."
 keywords:
   - tanstack ai
   - code mode
   - isolate driver
   - isolated-vm
   - quickjs
+  - psychoscript
   - quickjs-bun
   - child process
   - bun
@@ -29,6 +30,7 @@ An isolate driver is that sandbox. All drivers have the same `IsolateDriver` sha
 | Your server runs on | Driver | Package |
 | ------------------- | ------ | ------- |
 | Node.js | `createNodeIsolateDriver()` | `@tanstack/ai-isolate-node` |
+| Node.js or Bun without WASM or native addons | `createPsychoScriptIsolateDriver()` (experimental) | `@tanstack/ai-isolate-psychoscript` |
 | Bun | `createQuickJSBunIsolateDriver()` | `@tanstack/ai-isolate-quickjs-bun` |
 | A browser, the edge, or anywhere without native addons | `createQuickJSIsolateDriver()` | `@tanstack/ai-isolate-quickjs` |
 | Node.js, when a hang or a crash in the code must not touch your server | `createProcessIsolateDriver()` | `@tanstack/ai-isolate-process` |
@@ -51,15 +53,15 @@ Nothing else in your route changes.
 
 ## Compare the drivers
 
-|                      | Node (`isolated-vm`)     | QuickJS (WASM)              | QuickJS Bun (`bun:ffi`)  | Cloudflare Workers             | Daytona                            | E2B | Child process (QuickJS) |
-| -------------------- | ------------------------ | --------------------------- | ------------------------ | ------------------------------ | ---------------------------------- | --- | ------------------------ |
-| **Best for**         | Node.js servers          | Browsers, edge, portability | Bun servers              | Edge deployments on Cloudflare | Full remote Linux sandboxes        | Remote E2B sandboxes | Servers that run code from many users |
-| **Speed**            | Fast (V8 JIT)            | Slower (interpreted)        | Fast (native QuickJS)    | Fast (V8 on Cloudflare edge)   | Fast (native runtime, remote call) | Fast (native Node, remote call) | Starts a process for each run (a warm process removes most of the cost) |
-| **Native deps**      | Yes (C++ addon)          | None                        | None (TinyCC at runtime) | None                           | None                               | None | None |
-| **Runs in a browser** | No                      | Yes                         | No (Bun only)            | N/A                            | No                                 | No | No |
-| **Memory limit**     | Yes                      | Yes                         | Yes                      | N/A                            | No                                 | Yes | Yes |
-| **Stack size limit** | N/A                      | Yes                         | Yes                      | N/A                            | N/A                                | N/A | Yes |
-| **Setup**            | `pnpm add`               | `pnpm add`                  | `bun add`                | Deploy a Worker first          | Create or pass a Daytona sandbox   | Create or pass an E2B sandbox | `pnpm add` |
+|                      | Node (`isolated-vm`)     | QuickJS (WASM)              | QuickJS Bun (`bun:ffi`)  | Cloudflare Workers             | Daytona                            | E2B | Child process (QuickJS) | PsychoScript (experimental) |
+| -------------------- | ------------------------ | --------------------------- | ------------------------ | ------------------------------ | ---------------------------------- | --- | ------------------------ | --- |
+| **Best for**         | Node.js servers          | Browsers, edge, portability | Bun servers              | Edge deployments on Cloudflare | Full remote Linux sandboxes        | Remote E2B sandboxes | Servers that run code from many users | Node.js or Bun without WASM |
+| **Speed**            | Fast (V8 JIT)            | Slower (interpreted)        | Fast (native QuickJS)    | Fast (V8 on Cloudflare edge)   | Fast (native runtime, remote call) | Fast (native Node, remote call) | Starts a process for each run (a warm process removes most of the cost) | Interpreted JavaScript |
+| **Native deps**      | Yes (C++ addon)          | None                        | None (TinyCC at runtime) | None                           | None                               | None | None | None |
+| **Runs in a browser** | No                      | Yes                         | No (Bun only)            | N/A                            | No                                 | No | No | Untested |
+| **Memory limit**     | Yes                      | Yes                         | Yes                      | N/A                            | No                                 | Yes | Yes | No |
+| **Stack size limit** | N/A                      | Yes                         | Yes                      | N/A                            | N/A                                | N/A | Yes | No |
+| **Setup**            | `pnpm add`               | `pnpm add`                  | `bun add`                | Deploy a Worker first          | Create or pass a Daytona sandbox   | Create or pass an E2B sandbox | `pnpm add` | `pnpm add` |
 
 ## Node.js driver
 
@@ -94,6 +96,42 @@ const driver = createNodeIsolateDriver({
 | `memoryLimit` | `number`  | `128`   | Largest heap for the V8 isolate, in MB. The execution stops if it goes over. |
 | `timeout`     | `number`  | `30000` | Longest wall-clock time for one execution, in ms. |
 | `skipProbe`   | `boolean` | `false` | Skips the compatibility probe for `isolated-vm`. If you made sure that the addon works on your Node.js version, you can set it. |
+
+## PsychoScript driver (experimental)
+
+Use `createPsychoScriptIsolateDriver()` to run Code Mode on Node.js 24+ or Bun 1.4+ without WASM or native addons.
+
+**PsychoScript shares your server heap.** It ignores `memoryLimit`, including the 128 MB default. A single regular expression can block the server past the timeout. For untrusted users, choose [process isolation](./code-mode-process-isolation) or a remote sandbox.
+
+<!-- ::start:tabs variant="package-manager" mode="install" -->
+
+react: @tanstack/ai-isolate-psychoscript
+vue: @tanstack/ai-isolate-psychoscript
+solid: @tanstack/ai-isolate-psychoscript
+svelte: @tanstack/ai-isolate-psychoscript
+preact: @tanstack/ai-isolate-psychoscript
+angular: @tanstack/ai-isolate-psychoscript
+vanilla: @tanstack/ai-isolate-psychoscript
+octane: @tanstack/ai-isolate-psychoscript
+
+<!-- ::end:tabs -->
+
+```typescript
+import { createPsychoScriptIsolateDriver } from "@tanstack/ai-isolate-psychoscript";
+
+const driver = createPsychoScriptIsolateDriver({
+  allowUnboundedMemory: true,
+  timeout: 5_000,
+  maxOutputBytes: 64_000,
+  maxToolCalls: 10,
+});
+```
+
+Pass `driver` to `createCodeMode`. The shorter of the driver and Code Mode timeouts applies. Each run gets a fresh set of limits.
+
+- The driver rejects output that exceeds the byte limit. This limit covers the return value and console logs.
+- After the call limit, the driver rejects further calls before they reach your tools. Parallel calls share the limit.
+- Give each tool its own deadline and limit the data it returns. A tool can keep running after cancellation.
 
 ## QuickJS driver
 
@@ -432,7 +470,11 @@ Send: tool result          ---->  Continue
 
 Each round trip adds network latency. `maxToolRounds` stops runaway scripts and caps the number of hops. The driver collects the console output from all rounds and returns it in the final result.
 
-The Daytona driver uses this loop with no parent Worker. It replays the code with the tool results that it has so far.
+Both drivers run the program again with the tool results from earlier rounds. Keep tool calls in a stable order. The driver matches each result to a call by position.
+
+Use `try/catch` around an awaited tool call to handle a tool error. The program waits for the result before it runs the `catch` or `finally` block. If you use Cloudflare, redeploy the Worker after you update the package.
+
+If you write a driver that replays code, use `wrapReplayCode(code, tools, toolResults)` from `@tanstack/ai-isolate`. Run the returned JavaScript in your sandbox. It returns `{ status, json }`. Send `json` to your server. For `need_tools`, run the requested tools and save each result by call ID. Repeat until you get `done` or `error`, or reach your round limit.
 
 The E2B driver keeps one `node` process alive for the full execution:
 

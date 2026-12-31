@@ -7,7 +7,10 @@ import {
   withTanstackMetadata,
 } from './utilities/merge-metadata'
 import { stripDurabilityBatchHint } from './utilities/durability-batch'
-import { normalizeStreamChunk } from './utilities/normalize-stream-chunk'
+import {
+  isNormalizedStreamChunk,
+  normalizeStreamChunk,
+} from './utilities/normalize-stream-chunk'
 import { isSpecTopLevelKey } from './utilities/spec-event-keys'
 
 /**
@@ -54,6 +57,28 @@ export function stripToSpec(
 export function toWireChunk(
   chunk: StreamChunk | AdapterYieldChunk,
 ): StreamChunk {
+  if (isNormalizedStreamChunk(chunk)) {
+    if (chunk.type === EventType.CUSTOM) {
+      return stripDurabilityBatchHint(chunk as StreamChunk)
+    }
+    if (chunk.type === EventType.TOOL_CALL_END) {
+      if (chunk.input === undefined) {
+        return chunk as StreamChunk
+      }
+      const { input: _omit, ...rest } = chunk
+      return rest as StreamChunk
+    }
+    if (
+      chunk.type === EventType.RUN_FINISHED ||
+      chunk.type === EventType.RUN_ERROR
+    ) {
+      if (!isTanstackUsage(chunk.usage)) {
+        return stripDurabilityBatchHint(chunk as StreamChunk)
+      }
+      return stripDurabilityBatchHint(stripToSpec(chunk))
+    }
+    return chunk as StreamChunk
+  }
   const [normalized] = normalizeStreamChunk(chunk)
   return stripDurabilityBatchHint(stripToSpec(normalized ?? chunk))
 }

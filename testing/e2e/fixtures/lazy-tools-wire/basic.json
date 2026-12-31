@@ -17,7 +17,7 @@
         "toolCalls": [
           {
             "name": "__lazy__tool__discovery__",
-            "arguments": "{\"query\":\"check stock level\"}"
+            "arguments": "{\"query\":\"get the current stock\"}"
           }
         ]
       }

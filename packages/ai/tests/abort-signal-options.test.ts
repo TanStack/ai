@@ -56,6 +56,22 @@ function recorder() {
   return { starts, aborts, errors, middleware }
 }
 
+class CountingEmbeddingAdapter extends BaseEmbeddingAdapter<'mock-embed'> {
+  readonly name = 'mock'
+  calls: Array<EmbeddingOptions> = []
+  constructor() {
+    super('mock-embed', {})
+  }
+  createEmbeddings(options: EmbeddingOptions): Promise<EmbeddingResult> {
+    this.calls.push(options)
+    return Promise.resolve({
+      id: 'e1',
+      model: options.model,
+      embeddings: [{ vector: [1], index: 0 }],
+    })
+  }
+}
+
 class HangingEmbeddingAdapter extends BaseEmbeddingAdapter<'mock-embed'> {
   readonly name = 'mock'
   calls: Array<EmbeddingOptions> = []
@@ -102,6 +118,72 @@ describe('embed() abortSignal and timeout', () => {
       embed({ adapter, input: 'a', timeout: 5 }),
     ).rejects.toMatchObject({ name: 'TimeoutError' })
     expect(adapter.calls[0]!.abortSignal?.aborted).toBe(true)
+  })
+
+  it('does not call the adapter when the signal is already aborted', async () => {
+    const adapter = new CountingEmbeddingAdapter()
+    const reason = new Error('stopped')
+    const aborts: Array<string | undefined> = []
+    await expect(
+      embed({
+        adapter,
+        input: 'a',
+        abortSignal: AbortSignal.abort(reason),
+        debug: false,
+        middleware: [
+          {
+            name: 'watch',
+            onAbort: (_ctx, info) => {
+              aborts.push(info.reason)
+            },
+          },
+        ],
+      }),
+    ).rejects.toBe(reason)
+    expect(adapter.calls).toHaveLength(0)
+    expect(aborts).toEqual(['stopped'])
+  })
+
+  it('does not call the adapter when middleware aborts during onStart', async () => {
+    const adapter = new CountingEmbeddingAdapter()
+    const controller = new AbortController()
+    const reason = new Error('from-middleware')
+    await expect(
+      embed({
+        adapter,
+        input: 'a',
+        abortSignal: controller.signal,
+        debug: false,
+        middleware: [
+          {
+            name: 'cancel',
+            onStart: () => {
+              controller.abort(reason)
+            },
+          },
+        ],
+      }),
+    ).rejects.toBe(reason)
+    expect(adapter.calls).toHaveLength(0)
+  })
+
+  it('does not call the adapter when timeout fires during onStart', async () => {
+    const adapter = new CountingEmbeddingAdapter()
+    await expect(
+      embed({
+        adapter,
+        input: 'a',
+        timeout: 5,
+        debug: false,
+        middleware: [
+          {
+            name: 'slow-start',
+            onStart: () => new Promise((resolve) => setTimeout(resolve, 40)),
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ name: 'TimeoutError' })
+    expect(adapter.calls).toHaveLength(0)
   })
 
   it('passes no signal when neither option is set', async () => {

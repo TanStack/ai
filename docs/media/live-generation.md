@@ -104,7 +104,7 @@ await reactor.sendCommand('start', {})
 
 The video element now plays the live stream. To steer it, send a new `set_prompt`. The shot changes at the next chunk.
 
-A full app is in [`examples/ts-react-media`](https://github.com/TanStack/ai/tree/main/examples/ts-react-media). Open the Live tab.
+A full app is in [`examples/ts-react-chat`](https://github.com/TanStack/ai/tree/main/examples/ts-react-chat). Open **Media** and select the Live tab.
 
 ## How it works
 
@@ -161,7 +161,7 @@ The browser opens the stream with `@fal-ai/client@alpha`. Follow these rules:
 - Open WMA through a proxy on your server that attaches the key.
 - Do not send `live.token` as `Key` credentials.
 
-The example proxy is `src/routes/api.fal.proxy.ts` in [`examples/ts-react-media`](https://github.com/TanStack/ai/tree/main/examples/ts-react-media). It attaches the key. It forwards only to `wma.fal.run` (`/ice`, `/session`, `/session/heartbeat`) and to the Director `/ice`.
+The example proxy is `src/routes/api.fal.proxy.ts` in [`examples/ts-react-chat`](https://github.com/TanStack/ai/tree/main/examples/ts-react-chat). It attaches the key. It forwards only to `wma.fal.run` (`/ice`, `/session`, `/session/heartbeat`) and to the Director `/ice`.
 
 ```ts group=live-fal
 import { createFalClient } from '@fal-ai/client'

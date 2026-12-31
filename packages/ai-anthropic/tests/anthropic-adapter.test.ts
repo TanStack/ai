@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import {
+  CONTEXT_OVERFLOW_CODE,
   chat,
   StreamProcessor,
   type Tool,
@@ -1199,6 +1200,49 @@ describe('Anthropic adapter option mapping', () => {
     ).rejects.toThrow(/maximum token limit was reached/)
   })
 
+  it('reports model_context_window_exceeded as context_overflow in structuredOutput', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce({
+      id: 'msg_structured_overflow',
+      type: 'message',
+      role: 'assistant',
+      model: 'claude-sonnet-4-5',
+      content: [
+        {
+          type: 'tool_use',
+          id: 'toolu_structured_output',
+          name: 'structured_output',
+          input: {},
+        },
+      ],
+      stop_reason: 'model_context_window_exceeded',
+      usage: { input_tokens: 1000, output_tokens: 50 },
+    })
+
+    await expect(
+      createAdapter('claude-sonnet-4-5').structuredOutput({
+        chatOptions: {
+          threadId: 'thread-1',
+          model: 'claude-sonnet-4-5',
+          messages: [{ role: 'user', content: 'recommend a guitar as json' }],
+          logger: resolveDebugOption(false),
+        },
+        outputSchema: {
+          type: 'object',
+          properties: { recommendation: { type: 'string' } },
+          required: ['recommendation'],
+        },
+      }),
+    ).rejects.toMatchObject({
+      code: CONTEXT_OVERFLOW_CODE,
+      message: expect.stringMatching(/model_context_window_exceeded/),
+      usage: {
+        promptTokens: 1000,
+        completionTokens: 50,
+        totalTokens: 1050,
+      },
+    })
+  })
+
   it('sends no thinking with the forced structuredOutput tool', async () => {
     mocks.betaMessagesCreate.mockResolvedValueOnce({
       id: 'msg_structured',
@@ -2099,6 +2143,72 @@ describe('Anthropic adapter option mapping', () => {
         id: 'call_berlin',
         name: 'lookup_weather',
         input: { location: 'Berlin' },
+      },
+    ])
+  })
+
+  it('sends no text block for a captionless image or an assistant message of empty text parts', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(createTextStream('Done'))
+
+    const adapter = createAdapter('claude-sonnet-4-5')
+    const image = {
+      type: 'image' as const,
+      source: { type: 'url' as const, value: 'https://example.com/cat.png' },
+    }
+
+    for await (const _ of chat({
+      threadId: 'thread-1',
+      adapter,
+      messages: [
+        { role: 'user', content: [{ type: 'text', content: '' }, image] },
+        { role: 'assistant', content: [{ type: 'text', content: '  ' }] },
+        { role: 'user', content: 'And now?' },
+      ],
+    })) {
+      // consume stream
+    }
+
+    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
+    expect(payload.messages).toEqual([
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'image',
+            source: { type: 'url', url: 'https://example.com/cat.png' },
+          },
+          expect.objectContaining({ type: 'text', text: 'And now?' }),
+        ],
+      },
+    ])
+  })
+
+  it('drops an assistant message whose text content is only whitespace', async () => {
+    mocks.betaMessagesCreate.mockResolvedValueOnce(createTextStream('Done'))
+
+    const adapter = createAdapter('claude-sonnet-4-5')
+
+    for await (const _ of chat({
+      threadId: 'thread-1',
+      adapter,
+      promptCache: 'none',
+      messages: [
+        { role: 'user', content: 'Hello' },
+        { role: 'assistant', content: '\n\n' },
+        { role: 'user', content: 'Try again' },
+      ],
+    })) {
+      // consume stream
+    }
+
+    const [payload] = mocks.betaMessagesCreate.mock.calls[0]!
+    expect(payload.messages).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'Hello' },
+          { type: 'text', text: 'Try again' },
+        ],
       },
     ])
   })

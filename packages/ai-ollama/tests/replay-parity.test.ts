@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Ollama } from 'ollama'
+import { chat } from '@tanstack/ai'
 import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
 import { OllamaTextAdapter } from '../src/adapters/text'
 import type { ModelMessage } from '@tanstack/ai'
@@ -89,6 +90,81 @@ describe('Ollama replay parity', () => {
       expect(JSON.stringify(messages)).toBe(original)
     },
   )
+
+  it('sends the thinking of a tool step back on the next request', async () => {
+    const thinking = 'I need the weather in Paris.'
+    const toolCall = {
+      function: { name: 'get_weather', arguments: { city: 'Paris' } },
+    }
+    const mock = sdk([
+      { model, message: { role: 'assistant', content: '', thinking } },
+      {
+        model,
+        message: { role: 'assistant', content: '', tool_calls: [toolCall] },
+        done: true,
+        done_reason: 'stop',
+      },
+    ])
+    await collect(
+      chat({
+        threadId: 'thread-1',
+        adapter: new OllamaTextAdapter(mock.client, model),
+        messages: [{ role: 'user', content: 'Weather in Paris?' }],
+        tools: [
+          {
+            name: 'get_weather',
+            description: 'Get the weather',
+            execute: () => 'sunny',
+          },
+        ],
+      }),
+    )
+    expect(mock.bodies).toHaveLength(2)
+    expect(mock.bodies[1]).toMatchObject({
+      messages: [
+        { role: 'user' },
+        { role: 'assistant', thinking, tool_calls: [toolCall] },
+        { role: 'tool', content: 'sunny' },
+      ],
+    })
+  })
+
+  it('sends the thinking of another model as text', async () => {
+    const mock = sdk()
+    await collect(
+      new OllamaTextAdapter(mock.client, model).chatStream({
+        threadId: 'thread-1',
+        logger,
+        model,
+        messages: [
+          { role: 'user', content: 'Hello' },
+          {
+            role: 'assistant',
+            content: 'Prior',
+            thinking: [
+              { content: 'Plan. ', signature: 'signed' },
+              { content: '', signature: 'encrypted', redacted: true },
+            ],
+            metadata: {
+              tanstack: {
+                source: {
+                  provider: 'anthropic',
+                  api: 'anthropic-messages',
+                  model: 'claude-sonnet-5-5',
+                },
+              },
+            },
+          },
+          { role: 'user', content: 'Go on' },
+        ],
+      }),
+    )
+    expect(mock.bodies[0]?.messages).toEqual([
+      { role: 'user', content: 'Hello' },
+      { role: 'assistant', content: 'Plan. Prior' },
+      { role: 'user', content: 'Go on' },
+    ])
+  })
 
   it('tags its native API without fabricating a generation ID', async () => {
     const mock = sdk()

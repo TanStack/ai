@@ -1,6 +1,6 @@
 import { ByokBlockedError, ByokMissingError } from '@tanstack/ai/byok'
-import { byokFallbackProviderId } from './byok/client'
 import {
+  byokFallbackProviderId,
   prepareResolvedByokHeaders,
   resolveByokProviderId,
 } from './byok/resolve'
@@ -8,6 +8,7 @@ import {
   GENERATION_EVENTS,
   GENERATION_STREAM_TRUNCATED_MESSAGE,
   GENERATION_UNRESTORABLE_RESULT_MESSAGE,
+  areGenerationResumeStatesEqual,
   clientStateFromResumeStatus,
   createGenerationHydrationError,
   createGenerationResultSnapshot,
@@ -163,12 +164,14 @@ export class VideoGenerationClient<TOutput = VideoGenerateResult> {
       }),
     )
   private resumeSnapshot: GenerationResumeSnapshot | undefined
+  private lastEmittedResumeState: GenerationResumeState | null | undefined
   private abortController: AbortController | null = null
   private rejoinedRunId: string | undefined
   private readonly callbacksRef: VideoCallbacks<TOutput>
   private devtoolsMounted = false
   private disposed = false
   private serverHydrationStarted = false
+  private hydrationEpoch = 0
 
   constructor(
     options: Omit<
@@ -634,6 +637,7 @@ export class VideoGenerationClient<TOutput = VideoGenerateResult> {
 
   dispose(): void {
     this.disposed = true
+    this.hydrationEpoch += 1
     // Teardown, NOT a user cancel (see GenerationClient.dispose): abort in-flight
     // delivery but keep the `running` snapshot resumable so a remount rejoins.
     if (this.abortController) {
@@ -943,6 +947,12 @@ export class VideoGenerationClient<TOutput = VideoGenerateResult> {
             : {}),
         }
       : null
+    if (
+      areGenerationResumeStatesEqual(this.lastEmittedResumeState, resumeState)
+    ) {
+      return
+    }
+    this.lastEmittedResumeState = resumeState
     if (resumeState?.runId) {
       patchAtom(this.snapshotAtom, { runId: resumeState.runId })
     } else if (!this.isLoading) {
@@ -1127,6 +1137,7 @@ export class VideoGenerationClient<TOutput = VideoGenerateResult> {
    */
   private clearResumeSnapshot(): void {
     this.resumeSnapshot = undefined
+    this.lastEmittedResumeState = undefined
     this.notifyResumeSnapshotChanged()
   }
 
@@ -1168,11 +1179,13 @@ export class VideoGenerationClient<TOutput = VideoGenerateResult> {
     if (!hydrate) return
     // A send that already started owns the client; don't stomp it.
     if (this.resumeSnapshot || this.isLoading || this.status !== 'idle') return
+    const epoch = this.hydrationEpoch
     void (async () => {
       let res: GenerationHydrationResult
       try {
         res = await hydrate(this.threadId)
       } catch (cause) {
+        if (this.disposed || this.hydrationEpoch !== epoch) return
         this.failHydration(
           createGenerationHydrationError(
             'the request to the server did not succeed',
@@ -1181,6 +1194,7 @@ export class VideoGenerationClient<TOutput = VideoGenerateResult> {
         )
         return
       }
+      if (this.disposed || this.hydrationEpoch !== epoch) return
       // No record for this thread — a fresh thread, not a failure.
       if (!res.resumeSnapshot) return
       const snapshot = parseGenerationResumeSnapshot(res.resumeSnapshot)
@@ -1231,7 +1245,7 @@ export class VideoGenerationClient<TOutput = VideoGenerateResult> {
     const joinRun = this.connection?.joinRun ?? this.joinRunHandler
     if (!joinRun) return
     if (this.rejoinedRunId === runId) return
-    if (this.isLoading || this.abortController) return
+    if (this.disposed || this.isLoading || this.abortController) return
     this.rejoinedRunId = runId
     const controller = new AbortController()
     this.abortController = controller

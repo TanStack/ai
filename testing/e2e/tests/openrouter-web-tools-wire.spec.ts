@@ -18,11 +18,8 @@ import { test, expect } from './fixtures'
  * all options silently dropped by the SDK serializer.
  */
 test.describe('openrouter — web tool wire format', () => {
-  test.beforeEach(async ({ request, aimockPort }) => {
-    // Clear the aimock journal so we only assert against the request this
-    // test triggers — adjacent specs share the same aimock instance.
-    await request.delete(`http://127.0.0.1:${aimockPort}/v1/_requests`)
-  })
+  // No journal reset here: parallel tests share the journal, so each test
+  // filters it by `testId`.
 
   test('SDK accepts webSearchTool() + webFetchTool() without throwing', async ({
     request,
@@ -48,9 +45,11 @@ test.describe('openrouter — web tool wire format', () => {
       `http://127.0.0.1:${aimockPort}/v1/_requests`,
     )
     const entries = (await journalRes.json()) as Array<{
+      headers?: Record<string, string>
       body: { tools?: Array<Record<string, unknown>> } | null
     }>
-    const captured = entries[0]?.body?.tools?.find(
+    const entry = entries.find((e) => e.headers?.['x-test-id'] === testId)
+    const captured = entry?.body?.tools?.find(
       (t) => t['type'] === 'openrouter:web_search',
     )
     expect(captured).toMatchObject({
@@ -75,9 +74,11 @@ test.describe('openrouter — web tool wire format', () => {
       `http://127.0.0.1:${aimockPort}/v1/_requests`,
     )
     const entries = (await journalRes.json()) as Array<{
+      headers?: Record<string, string>
       body: { tools?: Array<Record<string, unknown>> } | null
     }>
-    const captured = entries[0]?.body?.tools?.find(
+    const entry = entries.find((e) => e.headers?.['x-test-id'] === testId)
+    const captured = entry?.body?.tools?.find(
       (t) => t['type'] === 'openrouter:web_fetch',
     )
     expect(captured).toMatchObject({

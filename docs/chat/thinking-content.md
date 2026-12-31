@@ -97,6 +97,8 @@ The usual order of events:
 3. `TEXT_MESSAGE_START` starts the visible answer.
 4. `TEXT_MESSAGE_CONTENT` events stream the answer text.
 
+Some models think again in the middle of the answer. With OpenRouter, Vercel AI Gateway and other OpenAI-compatible servers, each new stretch of thinking gets its own `REASONING_START` to `REASONING_END` events and its own thinking part, in the order it arrived.
+
 `useChat` in every framework updates `messages` with both thinking parts and text parts while they arrive.
 
 To see levels and token budgets, read [Reasoning](./reasoning).
@@ -150,7 +152,7 @@ interface ThinkingPart {
 }
 ```
 
-The thinking content comes from the `REASONING_*` events and from `REASONING_ENCRYPTED_VALUE`. `STEP_STARTED` and `STEP_FINISHED` carry only `stepName`. They do not carry thinking text.
+The thinking content comes from the `REASONING_*` events and from `REASONING_ENCRYPTED_VALUE`. `STEP_STARTED` and `STEP_FINISHED` mark one model call. They do not carry thinking text. See [Model call steps](./stream-events#model-call-steps).
 
 ### Signed thinking
 
@@ -170,11 +172,13 @@ Claude can send a redacted thinking block. It is encrypted, so it has no text. I
 
 Keep the part in your stored messages. The next request sends it back to Claude unchanged. In a UI, the part from `useChat` has an empty `content`. Show a short label such as "Thinking hidden" in place of the empty text.
 
+A redacted block can open an assistant message that no text or tool call names. That message takes the id of the block without the `redacted_thinking-` prefix. The live message and the stored message have the same id.
+
 ### The block order goes back to the model
 
 The stored message keeps a `blockOrder` map. The next request sends the blocks in the same order. Claude needs this, because it signs each thinking block against the blocks before it.
 
-Gemini, Mistral, and Bedrock Converse also send thinking back on the next request, for history from the same model. History from another model goes in as plain text. See [Keep saved history when you switch](../advanced/runtime-adapter-switching#keep-saved-history-when-you-switch).
+Gemini, Mistral, Bedrock Converse, and Ollama also send thinking back on the next request, for history from the same model. History from another model goes in as plain text. See [Keep saved history when you switch](../advanced/runtime-adapter-switching#keep-saved-history-when-you-switch).
 
 ### Provider options
 

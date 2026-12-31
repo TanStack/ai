@@ -542,6 +542,8 @@ export interface AfterToolCallInfo {
   toolCallId: string
   /** Whether the execution succeeded */
   ok: boolean
+  /** True when a `skip` decision gave the result, so the tool did not run */
+  skipped?: boolean
   /** Duration of tool execution in milliseconds */
   duration: number
   /** The result (if ok) or error (if not ok) */

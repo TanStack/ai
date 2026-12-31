@@ -16,14 +16,17 @@
  *
  * ## Providers deliberately NOT synced
  *
- * - **fal** — 1k+ model-grained endpoints; image field maps have their own
- *   generator (`scripts/generate-fal-image-field-map.ts`).
+ * - **fal** — 1k+ model-grained endpoints. Endpoint types, image fields and
+ *   video durations come from the modelschemas activity documents
+ *   (`pnpm generate:provider-clients`). 3D uses `@fal-ai/client` types
+ *   and `scripts/generate-fal-image-field-map.ts` for mesh fields.
  * - **elevenlabs** — id arrays, not ModelMeta constants; see
  *   `scripts/sync-elevenlabs-models.ts`.
  * - **bedrock** — ids are AWS-region-qualified; see
  *   `scripts/fetch-bedrock-models.ts`.
- * - **ollama**, **llmgateway**, **vercel-gateway**, **lovable** — different
- *   catalogs (local, aggregator, or their own fetch scripts).
+ * - **ollama**, **llmgateway**, **vercel-gateway** — different catalogs
+ *   (local, aggregator, or their own fetch scripts).
+ * - **lovable** — the adapter uses hand-curated model lists.
  * - **claude-code**, **codex**, **opencode**, **grok-build** — harness aliases.
  * BytePlus video/image duration and size tables stay hand-curated.
  */
@@ -549,12 +552,34 @@ async function createChangeset(changedPackages: Set<string>) {
   )
   console.log(`  Packages: ${Array.from(changedPackages).sort().join(', ')}`)
 }
-function buildChangesetContent(packages: Set<string>): string {
-  const packageLines = Array.from(packages)
-    .sort()
-    .map((pkg) => `'${pkg}': patch`)
-    .join('\n')
-  return `---\n${packageLines}\n---\n\nUpdate model metadata from modelschemas\n`
+
+const catalogByPackage = new Map<string, string>([
+  ...Object.values(PROVIDER_MAP).map(
+    ({ packageName }) => [packageName, 'modelschemas'] as const,
+  ),
+  ['@tanstack/ai-elevenlabs', 'modelschemas'],
+  ['@tanstack/ai-llmgateway', 'LLM Gateway'],
+  ['@tanstack/ai-neon', 'Neon AI Gateway'],
+  ['@tanstack/ai-openrouter', 'OpenRouter'],
+  ['@tanstack/ai-vercel-gateway', 'Vercel AI Gateway'],
+])
+
+export function buildChangesetContent(packages: Set<string>): string {
+  const sorted = Array.from(packages).sort()
+  const packageLines = sorted.map((pkg) => `'${pkg}': patch`).join('\n')
+  const catalogs = new Set(
+    sorted.map((pkg) => {
+      const catalog = catalogByPackage.get(pkg)
+      if (!catalog) {
+        throw new Error(
+          `No catalog name for ${pkg}. Add it to catalogByPackage.`,
+        )
+      }
+      return catalog
+    }),
+  )
+  const sources = new Intl.ListFormat('en').format(catalogs)
+  return `---\n${packageLines}\n---\n\nUpdate model metadata from ${sources}\n`
 }
 
 // Run only as a script, so a test can import `PROVIDER_MAP`.

@@ -75,6 +75,13 @@ describe.skipIf(!apiKey)('boxd provider (gated on BOXD_API_KEY)', () => {
         'hi there from /home/boxd/workspace as boxd',
       )
 
+      // A missing cwd stops every statement, not just the first one.
+      const missing = await sbx.process.exec('echo first; echo second', {
+        cwd: '/workspace/no-such-dir',
+      })
+      expect(missing.exitCode).not.toBe(0)
+      expect(missing.stdout).toBe('')
+
       await sbx.fs.write('/workspace/note.txt', 'inside the microvm')
       expect(await sbx.fs.exists('/workspace/note.txt')).toBe(true)
       expect(await sbx.fs.read('/workspace/note.txt')).toBe(
@@ -203,8 +210,11 @@ describe.skipIf(!apiKey)('boxd provider (gated on BOXD_API_KEY)', () => {
       ).toBe('yes')
 
       const id = source.id
-      await source.destroy()
+      const gone = source
+      await gone.destroy()
       source = undefined
+      // A second destroy of the same handle is not an error either.
+      await expect(gone.destroy()).resolves.toBeUndefined()
       expect(await p.resume({ id })).toBeNull()
       expect(await p.resume({ id: randomUUID() })).toBeNull()
       // destroy of an already-destroyed machine is not an error.

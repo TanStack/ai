@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
+  isApprovalReply,
   isContentPart,
+  isDenialReply,
   isContentPartArray,
   normalizeToolResult,
 } from '../src/utilities/tool-result'
@@ -63,5 +65,66 @@ describe('normalizeToolResult', () => {
     expect(normalizeToolResult({ ok: true })).toBe('{"ok":true}')
     expect(normalizeToolResult([1, 2, 3])).toBe('[1,2,3]')
     expect(normalizeToolResult([])).toBe('[]')
+  })
+})
+
+describe('isApprovalReply', () => {
+  const reply =
+    '{"approved":true,"pendingExecution":true,"message":"User approved this action"}'
+
+  it.each([
+    {
+      name: 'a row with the approval mark',
+      content: '{}',
+      metadata: { tanstack: { toolResultKind: 'approval' } },
+      expected: true,
+    },
+    {
+      name: 'an unmarked row stored before the mark, with the exact reply',
+      content: reply,
+      metadata: undefined,
+      expected: true,
+    },
+    {
+      name: 'a text-marked row whose string is the exact reply',
+      content: reply,
+      metadata: { tanstack: { toolResultKind: 'text' } },
+      expected: false,
+    },
+    {
+      name: 'a tool value with pendingExecution',
+      content: '{"pendingExecution":true,"approved":true}',
+      metadata: undefined,
+      expected: false,
+    },
+  ])('$name: $expected', ({ content, metadata, expected }) => {
+    expect(isApprovalReply({ content, metadata })).toBe(expected)
+  })
+})
+
+describe('isDenialReply', () => {
+  const denied = { tanstack: { toolResultOutcome: 'denied' } }
+
+  it.each([
+    {
+      name: 'the reply the approval flow writes for a denial',
+      error: undefined,
+      metadata: denied,
+      expected: true,
+    },
+    {
+      name: 'the denied result a run wrote, with its error text',
+      error: 'User declined tool execution',
+      metadata: denied,
+      expected: false,
+    },
+    {
+      name: 'a cancelled result',
+      error: undefined,
+      metadata: { tanstack: { toolResultOutcome: 'cancelled' } },
+      expected: false,
+    },
+  ])('$name: $expected', ({ error, metadata, expected }) => {
+    expect(isDenialReply({ error, metadata })).toBe(expected)
   })
 })

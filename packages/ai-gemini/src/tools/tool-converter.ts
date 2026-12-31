@@ -1,4 +1,5 @@
 import { assertUniqueToolNames } from '@tanstack/ai/adapter-internals'
+import { portableComputer } from './portable-computer'
 import { convertCodeExecutionToolToAdapterFormat } from './code-execution-tool'
 import { convertComputerUseToolToAdapterFormat } from './computer-use-tool'
 import { convertFileSearchToolToAdapterFormat } from './file-search-tool'
@@ -39,8 +40,14 @@ export function convertToolsToProviderFormat<TTool extends Tool>(
   const result: Array<ToolUnion> = []
   const functionDeclarations: Array<FunctionDeclaration> = []
 
+  const computer = portableComputer(tools)
   // Process each tool and group function declarations together
   for (const tool of tools) {
+    if (tool === computer?.navigate) continue
+    if (computer && tool === computer.tool) {
+      result.push({ computerUse: computer.config })
+      continue
+    }
     switch (getGeminiProviderToolKind(tool)) {
       case 'code_execution':
         result.push(convertCodeExecutionToolToAdapterFormat(tool))
