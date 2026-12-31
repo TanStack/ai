@@ -256,6 +256,8 @@ interface BaseUseChatReturn<
   runId: string | null
   interrupts: BoundInterrupts<TTools, TInterrupts>
   interruptErrors: ChatInterruptState<TTools, TInterrupts>['interruptErrors']
+  /** True while an interrupt blocks normal input, including a pending client tool. */
+  hasPendingInterrupts: boolean
   resuming: boolean
   resolveInterrupts: {
     (approved: boolean): void

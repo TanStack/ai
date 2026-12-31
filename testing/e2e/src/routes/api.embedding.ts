@@ -1,6 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { embed } from '@tanstack/ai'
+import { HTTPClient } from '@openrouter/sdk'
+import { createOpenRouterEmbedding } from '@tanstack/ai-openrouter'
 import { createOpenaiEmbedding } from '@tanstack/ai-openai'
+import { openaiCompatibleEmbedding } from '@tanstack/ai-openai/compatible'
 import { createGeminiEmbedding } from '@tanstack/ai-gemini'
 import { createMistralEmbedding } from '@tanstack/ai-mistral'
 import { createOllamaEmbedding } from '@tanstack/ai-ollama'
@@ -48,6 +51,31 @@ function createEmbeddingAdapter(
 ) {
   const headers = testHeaders(testId)
   const factories: Partial<Record<Provider, () => any>> = {
+    'openai-compatible': () =>
+      openaiCompatibleEmbedding('custom-embedding-model', {
+        name: 'local-provider',
+        apiKey: DUMMY_KEY,
+        baseURL: openaiUrl(aimockPort),
+        defaultHeaders: headers,
+      }),
+    openrouter: () => {
+      const httpClient = new HTTPClient()
+      if (testId) {
+        httpClient.addHook('beforeRequest', (request) => {
+          const forwarded = new Request(request)
+          forwarded.headers.set('X-Test-Id', testId)
+          return forwarded
+        })
+      }
+      return createOpenRouterEmbedding(
+        'openai/text-embedding-3-small',
+        DUMMY_KEY,
+        {
+          serverURL: openaiUrl(aimockPort),
+          httpClient,
+        },
+      )
+    },
     openai: () =>
       createOpenaiEmbedding('text-embedding-3-small', DUMMY_KEY, {
         baseURL: openaiUrl(aimockPort),
@@ -95,9 +123,10 @@ export const Route = createFileRoute('/api/embedding')({
         await import('@/lib/llmock-server').then((m) => m.ensureLLMock())
         const body = await request.json()
         const data = body.forwardedProps ?? body
-        const { texts, provider, testId, aimockPort } = data as {
+        const { texts, provider, dimensions, testId, aimockPort } = data as {
           texts: Array<string>
           provider: Provider
+          dimensions?: number
           testId?: string
           aimockPort?: number
         }
@@ -113,7 +142,11 @@ export const Route = createFileRoute('/api/embedding')({
             )
           }
           // embed() is Promise-based — there is no streaming variant.
-          const result = await embed({ adapter, input: texts })
+          const result = await embed({
+            adapter,
+            input: texts,
+            ...(dimensions !== undefined && { dimensions }),
+          })
           return new Response(
             JSON.stringify({
               embeddings: result.embeddings.map((e) => e.vector),

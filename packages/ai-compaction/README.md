@@ -93,8 +93,9 @@ withCompaction({
 
 ### Combine them
 
-`composeStrategies` runs strategies in order and escalates: it stops once the
-result is back under `maxTokens`. Put the cheap one first.
+`composeStrategies` runs strategies in order. It skips a strategy that
+returns `null`. After a strategy changes the list, it stops when the estimate
+is at or under `maxTokens`. Put the cheap strategy first.
 
 ```ts
 import {

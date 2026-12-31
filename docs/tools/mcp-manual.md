@@ -196,7 +196,9 @@ const resources = await mcp.resources()
 // resources: Array<{ uri: string; name: string; ... }>
 
 const readResult = await mcp.readResource(resources[0]!.uri)
-const parts = readResult.contents.map(mcpResourceToContentPart)
+const parts = readResult.contents
+  .map((block) => mcpResourceToContentPart(block))
+  .filter((part) => part !== null)
 
 // Add the resource to a user message
 const stream = chat({
@@ -219,8 +221,15 @@ const stream = chat({
 | MCP content block | `ContentPart` |
 |---|---|
 | Has a `text` field | `{ type: 'text', content: text }` |
-| Has a `blob` field | `{ type: 'text', content: '[binary resource <uri>]' }` |
-| Anything else | `{ type: 'text', content: JSON.stringify(content) }` |
+| Has a `blob` + `image/*` | `{ type: 'image', source: { type: 'data', ... } }` |
+| Has a `blob` + `audio/*` | `{ type: 'audio', source: { type: 'data', ... } }` |
+| Has a `blob` + `text/*` | `{ type: 'text', content: decoded }` |
+| Has a `blob` whose type is `application/pdf` | `{ type: 'document', source: { type: 'data', ... } }` |
+| No `text` field, or a blob with an unknown type | text placeholder, or `onReject: 'omit'` or `'throw'` |
+
+A parameter after `;` is ignored, so `application/pdf;charset=binary` is a PDF.
+
+To attach resources inside `chat({ mcp })` without this manual step, see [Attach MCP resources and prompts](./mcp-context).
 
 ### Resource templates
 
@@ -295,7 +304,44 @@ export const Route = createFileRoute('/api/chat')({
 |---|---|
 | `role === 'assistant'` | `{ role: 'assistant', content: text }` |
 | Any other role | `{ role: 'user', content: text }` |
-| Content that is not text | `content` is the `JSON.stringify` output |
+| Content that is not text | throws `MCP prompt message has no text` |
+
+## Refresh a list
+
+Pass a callback to `createMCPClient` to hear about [list changes](../mcp/server#publish-list-changes). The client opens one `subscriptions/listen` stream for the supported lists on spec 2026.
+
+| Server publishes | Client callback | Fetch the current list |
+| --- | --- | --- |
+| `'tools'` | `onToolListChanged` | `mcp.tools()` |
+| `'resources'` | `onResourceListChanged` | `mcp.resources()` |
+| `'prompts'` | `onPromptListChanged` | `mcp.prompts()` |
+
+If the server reports tool changes, the client listens for them to clear its tool cache. Resource and prompt subscriptions require the matching callback.
+
+This example waits for one tool change. Call `enableCount()` on the [example server](../mcp/server#publish-list-changes) after the first list appears.
+
+```ts
+import { createMCPClient } from '@tanstack/ai-mcp'
+
+let onToolListChanged = () => {}
+const changed = new Promise<void>((resolve) => {
+  onToolListChanged = resolve
+})
+const mcp = await createMCPClient({
+  transport: { type: 'http', url: 'http://localhost:3000/api/mcp' },
+  onToolListChanged,
+})
+
+try {
+  console.log(await mcp.tools())
+  await changed
+  console.log(await mcp.tools())
+} finally {
+  await mcp.close()
+}
+```
+
+The second list includes `count_notes`. The call to `close()` ends the subscription.
 
 ## Send request context
 

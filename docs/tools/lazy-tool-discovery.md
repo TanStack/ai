@@ -222,7 +222,7 @@ The model calls the discovery tool with a query:
 __lazy__tool__discovery__({ query: "monthly payment plan" })
 ```
 
-- The result has at most 10 lazy tools that are not already discovered, best match first, with their full descriptions and argument schemas. A tool scores one point for each query word in its name or description. Common words such as "a", "to", and "tool" do not score.
+- The result has at most 10 lazy tools that are not already discovered, best match first, with their full descriptions and argument schemas. A query word scores more when few tools have it, and when it is in the tool name. Most singular and plural words match, such as "query" and "queries". Common words such as "a", "to", and "tool" do not score.
 - On the next step, those tools are normal tools, the same as after a discovery by name.
 - A later query that finds only tools from earlier in this chat says that those tools are already available.
 - The model can still pass `toolNames` when it knows a name. Pass a query, or `toolNames`, or both. An empty call is an error.
@@ -234,7 +234,7 @@ To rank tools the same way in your own code, call `searchLazyTools(tools, query)
 
 ### Several turns
 
-A tool that the model found in one turn stays available in the next turns of the same conversation. The model does not need to find it again. On each `chat()` call, TanStack AI reads the earlier discovery results in the message history.
+A tool that the model found in one turn stays available in the next turns of the same conversation. The model does not need to find it again. On each `chat()` call, TanStack AI reads earlier discovery results from `messages` and from history that `init`-phase `onConfig` middleware (such as persistence middleware) loads.
 
 ### Calls to a tool that the model did not find yet
 

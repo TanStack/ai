@@ -151,7 +151,8 @@ test.describe('lazy tools — discovery catalog wire format', () => {
     expect(description).not.toContain('search_inventory')
     expect(description).not.toContain('check_stock')
 
-    // After the query, the next request offers the tool it found.
+    // After the query, the next request offers the tool it found, although 11
+    // other tools share more words with the query.
     const journalRes = await request.get(
       `http://127.0.0.1:${aimockPort}/v1/_requests`,
     )
@@ -162,5 +163,37 @@ test.describe('lazy tools — discovery catalog wire format', () => {
     expect(offered[0]).not.toContain('check_stock')
     expect(offered[1]).toContain('check_stock')
     expect(offered[1]).not.toContain('search_inventory')
+  })
+
+  test('init onConfig history restores lazy tool and preserves middleware-added tool on the wire', async ({
+    request,
+    aimockPort,
+    testId,
+  }) => {
+    const res = await request.post(
+      `/api/lazy-tools-wire?mode=init-restore&testId=${encodeURIComponent(testId)}`,
+    )
+    expect(res.ok()).toBe(true)
+    const body = (await res.json()) as {
+      ok: boolean
+      executedTools: Array<string>
+      text: string
+    }
+    expect(body.ok).toBe(true)
+    expect(body.executedTools).toEqual(['check_stock'])
+    expect(body.text).toContain('Guitar 1 stock checked.')
+
+    const journalRes = await request.get(
+      `http://127.0.0.1:${aimockPort}/v1/_requests`,
+    )
+    const offered = ((await journalRes.json()) as Array<JournalEntry>)
+      .filter((entry) => entry.headers?.['x-test-id'] === testId)
+      .map((entry) => (entry.body?.tools ?? []).map((t) => t.function?.name))
+
+    expect(offered.length).toBeGreaterThanOrEqual(2)
+    expect(offered[0]).toContain('check_stock')
+    expect(offered[0]).toContain('format_stock')
+    expect(offered[0]).toContain(DISCOVERY_TOOL_NAME)
+    expect(offered[0]).not.toContain('search_inventory')
   })
 })

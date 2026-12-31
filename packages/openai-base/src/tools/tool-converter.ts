@@ -14,6 +14,7 @@ import { convertWebSearchToolToAdapterFormat } from './web-search-tool'
 import type { OpenAITool } from './index'
 import { assertUniqueToolNames } from '@tanstack/ai/adapter-internals'
 import type { Tool } from '@tanstack/ai'
+import { TOOL_SCHEMA_OPTIONS } from '../utils/schema-converter'
 
 /**
  * Converts an array of standard Tools to OpenAI-specific format
@@ -47,7 +48,7 @@ export function convertToolsToProviderFormat(
       case 'web_search':
         return convertWebSearchToolToAdapterFormat(tool)
       case undefined:
-        return convertFunctionToolToAdapterFormat(tool, { records: true })
+        return convertFunctionToolToAdapterFormat(tool, TOOL_SCHEMA_OPTIONS)
     }
   })
 }

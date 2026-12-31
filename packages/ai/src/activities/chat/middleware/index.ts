@@ -12,7 +12,10 @@ export type {
   AfterToolCallDecision,
   AfterToolCallInfo,
   IterationInfo,
+  ModelCallRequest,
+  ModelCallTurn,
   ToolPhaseCompleteInfo,
+  SubagentUsageInfo,
   UsageInfo,
   FinishInfo,
   AbortInfo,
@@ -86,6 +89,7 @@ export {
   InMemoryRunStore,
 } from './run-store'
 export type {
+  InMemoryRunStoreOptions,
   RunStatus,
   TerminalRunStatus,
   RunRecord,

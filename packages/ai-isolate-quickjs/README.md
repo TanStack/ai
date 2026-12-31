@@ -83,7 +83,7 @@ The configured file must be the synchronous release binary exported by `@jitl/qu
 
 ## How It Works
 
-Uses [QuickJS](https://bellard.org/quickjs/) compiled to WebAssembly via [`quickjs-emscripten`](https://github.com/nicolo-ribaudo/quickjs-emscripten). Each execution creates a fresh QuickJS context with tool bindings injected as global async functions.
+Uses [QuickJS](https://bellard.org/quickjs/) compiled to WebAssembly via [`quickjs-emscripten`](https://github.com/justjake/quickjs-emscripten). Each execution creates a fresh QuickJS context with tool bindings injected as global async functions.
 
 ## Runtime Limits and Errors
 

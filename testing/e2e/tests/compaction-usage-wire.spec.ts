@@ -41,6 +41,23 @@ test.describe('withCompaction: usage, compactNext, overflow, durable, background
     expect(result.reasons).toEqual(['threshold'])
   })
 
+  test('reuses the checkpoint when an earlier middleware sets providerMessages', async ({
+    request,
+  }) => {
+    const result = await runCase(request, 'provider-view')
+
+    // The first run summarizes the folded message away.
+    const first = JSON.stringify(result.bodies[0])
+    expect(first).toContain('EARLIER_SUMMARY_1')
+    expect(first).not.toContain('FOLDED_SPEAKER')
+    // The second run reuses that summary and does not summarize again.
+    const second = JSON.stringify(result.bodies[1])
+    expect(second).toContain('EARLIER_SUMMARY_1')
+    expect(second).not.toContain('EARLIER_SUMMARY_2')
+    expect(second).not.toContain('FOLDED_SPEAKER')
+    expect(result.reasons).toEqual(['threshold'])
+  })
+
   test('compactNext compacts the next call under maxTokens with auto off', async ({
     request,
   }) => {
@@ -95,5 +112,18 @@ test.describe('withCompaction: usage, compactNext, overflow, durable, background
     expect(second).toContain('EARLIER_SUMMARY')
     expect(second).not.toContain('OLD_DETAIL')
     expect(result.reasons).toEqual(['background'])
+  })
+
+  test('overlapping same-thread runs keep their own native inputs for after-turn compaction', async ({
+    request,
+  }) => {
+    const result = await runCase(request, 'native-concurrent')
+
+    expect(result.errors).toEqual([])
+    expect(result.reasons).toEqual(['after-turn'])
+    // bodies[0] and bodies[1] are the two /responses calls; bodies[2] is the
+    // /responses/compact call triggered by Run A's after-turn compaction.
+    expect(result.bodies).toHaveLength(3)
+    expect(result.bodies[2]).toMatchObject({ instructions: 'RUN_A_PROMPT' })
   })
 })

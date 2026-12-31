@@ -1,5 +1,5 @@
 import { meshyMeshSourceFields } from './adapters/model3d'
-import { createMeshyClient, mapMeshyStatus } from './client'
+import { createMeshyClient, mapMeshyStatus, meshyTaskPath } from './client'
 import type { ContentPartSource } from '@tanstack/ai'
 import type { MeshyClientConfig, MeshyTask } from './client'
 
@@ -12,7 +12,7 @@ export interface GetMeshyBalanceOptions extends MeshyClientConfig {
   abortSignal?: AbortSignal
 }
 
-// The raw `GET /v1/balance` body.
+// The raw `GET /v2/balance` body.
 interface MeshyBalanceResponse {
   balance: number
   monthly_credits: number
@@ -39,7 +39,7 @@ interface MeshyBalanceResponse {
  */
 export async function getMeshyBalance(options?: GetMeshyBalanceOptions) {
   const client = createMeshyClient(options)
-  const body = await client.get<MeshyBalanceResponse>('/v1/balance', {
+  const body = await client.get<MeshyBalanceResponse>('/v2/balance', {
     signal: options?.abortSignal,
   })
   return {
@@ -97,7 +97,7 @@ export interface ListMeshyAnimationsOptions extends MeshyClientConfig {
   abortSignal?: AbortSignal
 }
 
-// One raw item of the `GET /v1/animations/library` body.
+// One raw item of the `GET /v2/animations/library` body.
 interface MeshyAnimationLibraryItem {
   action_id: number
   name: string
@@ -126,7 +126,7 @@ export async function listMeshyAnimations(
 ) {
   const client = createMeshyClient(options)
   const items = await client.get<Array<MeshyAnimationLibraryItem>>(
-    '/v1/animations/library',
+    '/v2/animations/library',
     {
       query: {
         search: options?.search,
@@ -241,9 +241,9 @@ export interface AnalyzeMeshyPrintabilityOptions extends MeshyClientConfig {
   abortSignal?: AbortSignal
 }
 
-// The `GET /v1/print/analyze/<id>` body.
+// The `GET /v2/tasks/<id>` body of a printability task.
 interface MeshyPrintAnalyzeTask extends MeshyTask {
-  printability?: MeshyPrintabilityReport | null
+  output?: { printability?: MeshyPrintabilityReport | null } | null
 }
 
 // Waits `ms`, or rejects with the abort reason when `signal` aborts first.
@@ -326,9 +326,10 @@ export async function analyzeMeshyPrintability(
   const signal = options.abortSignal
   const pollInterval = options.pollInterval ?? 2000
   const client = createMeshyClient(options)
-  const created = await abortable(signal, () =>
-    client.post<{ result: string }>(
-      '/v1/print/analyze',
+  // The create answer is the task. A mesh-only check can already be done.
+  let task = await abortable(signal, () =>
+    client.post<MeshyPrintAnalyzeTask>(
+      '/v2/print/analyze',
       {
         ...meshyMeshSourceFields(options.model, 'input_task_id', 'gltf'),
         // JSON drops the fields that are undefined.
@@ -341,23 +342,23 @@ export async function analyzeMeshyPrintability(
   )
 
   for (;;) {
-    const task = await abortable(signal, () =>
-      client.get<MeshyPrintAnalyzeTask>(`/v1/print/analyze/${created.result}`, {
-        signal,
-      }),
-    )
     const { status, error } = mapMeshyStatus(task)
     if (status === 'failed') {
       throw new Error(`Meshy printability analysis failed: ${error}`)
     }
     if (status === 'completed') {
-      if (!task.printability) {
+      const report = task.output?.printability
+      if (!report) {
         throw new Error(
           `Meshy printability task ${task.id} succeeded with no report.`,
         )
       }
-      return task.printability
+      return report
     }
     await sleep(pollInterval, signal)
+    const id = task.id
+    task = await abortable(signal, () =>
+      client.get<MeshyPrintAnalyzeTask>(meshyTaskPath(id), { signal }),
+    )
   }
 }

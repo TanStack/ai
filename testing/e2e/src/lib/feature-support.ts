@@ -20,6 +20,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'grok',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'vercel-gateway',
     'lovable',
@@ -45,6 +46,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'grok',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'vercel-gateway',
     'lovable',
@@ -75,6 +77,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
   reasoning: new Set([
     'openai',
     'anthropic',
+    'bedrock-converse',
     'gemini',
     'vertex',
     'mistral',
@@ -87,7 +90,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'neon-anthropic',
     'zai',
   ]),
-  'multi-turn-reasoning': new Set(['anthropic']),
+  'multi-turn-reasoning': new Set(['anthropic', 'bedrock-converse']),
   'multi-turn': new Set([
     'openai',
     'anthropic',
@@ -100,6 +103,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'grok',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'vercel-gateway',
     'lovable',
@@ -125,6 +129,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'grok',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'openrouter-responses',
     'vercel-gateway',
@@ -157,6 +162,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'grok',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'vercel-gateway',
     'lovable',
@@ -183,6 +189,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'vertex-mistral',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'vercel-gateway',
     'lovable',
@@ -208,6 +215,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'grok',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'vercel-gateway',
     'lovable',
@@ -233,6 +241,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'grok',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'vercel-gateway',
     'lovable',
@@ -258,6 +267,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'vertex-grok',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'vercel-gateway',
     'lovable',
@@ -291,6 +301,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'grok',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'vercel-gateway',
     'lovable',
@@ -315,6 +326,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'grok',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'vercel-gateway',
     'lovable',
@@ -345,14 +357,14 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'openrouter-responses',
     'byteplus',
   ]),
-  // Bedrock excluded: the default e2e model (openai.gpt-oss-120b) is text-only
-  // (input: ['text'], no vision) — image input isn't supported, so the
-  // multimodal request never carries the image and the description comes back empty.
+  // Bedrock Converse uses Haiku with vision. The two OpenAI-compatible
+  // Bedrock entries use the text-only openai.gpt-oss-120b.
   // Mistral API default e2e model (mistral-large-latest) is text-only.
   // vertex-mistral uses mistral-medium-3, which accepts image input.
   'multimodal-image': new Set([
     'openai',
     'anthropic',
+    'bedrock-converse',
     'gemini',
     'vertex',
     'grok',
@@ -369,10 +381,11 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // OpenAI only: this feature exercises the Responses adapter's PDF
   // `input_file` conversion (base64 `file_data` + filename).
   'multimodal-document': new Set(['openai']),
-  // Bedrock excluded: same text-only default e2e model as multimodal-image above.
+  // Same Bedrock models as multimodal-image above.
   'multimodal-structured': new Set([
     'openai',
     'anthropic',
+    'bedrock-converse',
     'gemini',
     'vertex',
     'grok',
@@ -450,7 +463,9 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // different path (`:predict` / `:batchEmbedContents` under
   // /v1/projects/…), so it cannot reuse the Gemini /v1beta mount.
   embedding: new Set([
+    'openrouter',
     'openai',
+    'openai-compatible',
     'gemini',
     'ollama',
     'mistral',
@@ -464,6 +479,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // already mocks for openai. Drop this entry if the first run has no fixture.
   'image-gen': new Set([
     'openai',
+    'openai-compatible',
     'grok',
     'byteplus',
     'vercel-gateway',
@@ -496,6 +512,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'elevenlabs',
     'cartesia',
     'byteplus',
+    'vercel-gateway',
     'lovable',
   ]),
   // ElevenLabs is the only adapted provider with a voice-creation API.
@@ -505,12 +522,16 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // `elevenlabsVoiceMount` in global-setup.ts.
   'voice-design': new Set(['elevenlabs']),
   transcription: new Set([
+    'cohere',
+    'openrouter',
     'openai',
+    'openai-compatible',
     'grok',
     'groq',
     'elevenlabs',
     'cartesia',
     'byteplus',
+    'vercel-gateway',
     'lovable',
   ]),
   // byteplus excluded: this spec asserts named-speaker segments
@@ -533,7 +554,15 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // submit/poll/download lifecycle is covered by unit tests
   // (packages/ai-openrouter/tests/video-adapter.test.ts). When that is
   // fixed, bump aimock and add it here.
-  'video-gen': new Set(['openai', 'gemini', 'byteplus', 'lovable']),
+  // vercel-gateway runs its start/status pair through
+  // vercelGatewayVideoMount in global-setup.ts.
+  'video-gen': new Set([
+    'openai',
+    'gemini',
+    'byteplus',
+    'vercel-gateway',
+    'lovable',
+  ]),
   // image-to-video (image parts in the generateVideo prompt). aimock 1.29's
   // `/v1/videos` handler parses Sora's multipart upload (the SDK switches to
   // multipart when `input_reference` carries a File) and matches on the
@@ -546,6 +575,8 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // role inside the task body's `content[]`, so the spec's assertion that a
   // multipart POST /v1/videos carried the prompt can't hold. The role mapping
   // is unit-tested instead.
+  // vercel-gateway excluded for the same reason: its start body carries the
+  // image as JSON on /v4/ai/video-model/start, not a multipart /v1/videos.
   'image-to-video': new Set(['openai', 'lovable']),
   // Gemini Omni Flash video generation over the Interactions API. Runs
   // through a dedicated aimock mount (see geminiOmniVideoMount in
@@ -569,7 +600,7 @@ export function isSupported(provider: Provider, feature: Feature): boolean {
   return matrix[feature]?.has(provider) ?? false
 }
 
-export function getSupportedFeatures(provider: Provider): Feature[] {
+export function getSupportedFeatures(provider: Provider): Array<Feature> {
   return (Object.entries(matrix) as Array<[Feature, Set<Provider>]>)
     .filter(([_, providers]) => providers.has(provider))
     .map(([feature]) => feature)

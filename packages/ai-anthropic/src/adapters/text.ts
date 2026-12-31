@@ -51,7 +51,6 @@ import {
   ANTHROPIC_MODEL_INPUT_MODALITIES,
   ANTHROPIC_MODEL_MID_CONVERSATION_CHANNELS,
   ANTHROPIC_MODEL_REASONING,
-  ANTHROPIC_MODELS_REJECTING_SAMPLING,
   ANTHROPIC_NO_FORCED_TOOL_MODELS,
   getAnthropicDefaultMaxTokens,
 } from '../model-meta'
@@ -87,6 +86,7 @@ import type {
   BetaMessageParam,
   BetaPlainTextSource,
   BetaRequestDocumentBlock,
+  BetaRequestToolAdditionBlock,
   BetaTextBlockParam,
   BetaTool,
   BetaURLImageSource,
@@ -125,7 +125,8 @@ import type {
   AnthropicMessagesClient,
 } from '../utils/client'
 import type { ComputerUseSingleToolConfig } from '../tools/computer-use-tool'
-import type { AnthropicClient } from '../client/index'
+import type { AnthropicClient, MessageCreateParams } from '../client/index'
+import type { AnthropicPostV1MessagesBetaTrueBody } from '../generated/client/types'
 
 /**
  * The block type carried by an Anthropic provider-executed (server) tool's
@@ -223,6 +224,11 @@ const COMPACT_BETA = 'compact-2026-09-04' satisfies AnthropicBeta
 
 /** Signed compaction block stored on the assistant message that replaces the history. */
 const COMPACTION_METADATA_KEY = 'anthropicCompaction'
+
+/** Anthropic rejects a text block that is empty or only whitespace. */
+function isBlankTextPart(part: ContentPart): boolean {
+  return part.type === 'text' && part.content.trim() === ''
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -334,6 +340,29 @@ function toAnthropicToolChoice(
   if (choice === 'auto' || !canForceTool) return { type: 'auto' as const }
   if (choice === 'required') return { type: 'any' as const }
   return { type: 'tool' as const, name: choice.name }
+}
+
+/**
+ * The request as the generated Messages body. Each marked field is where the
+ * SDK-typed request and the generated document differ.
+ */
+function messagesBody({
+  messages,
+  tools,
+  // API version 2026-10-21 rejects these. Drop the keys, including an
+  // explicit `undefined`, so the request object does not carry them.
+  temperature: _temperature,
+  top_k: _topK,
+  top_p: _topP,
+  ...rest
+}: InternalTextProviderOptions): AnthropicPostV1MessagesBetaTrueBody {
+  return {
+    ...rest,
+    // @ts-expect-error public type mismatch: BetaMessageParam vs BetaInputMessageUnion, messages
+    messages,
+    // @ts-expect-error public type mismatch: BetaTool vs BetaToolUnion, tools
+    tools,
+  }
 }
 
 /** Models already warned that `chat({ reasoning })` does nothing for them. */
@@ -649,22 +678,39 @@ type ResolveToolCapabilities<TModel extends string> =
     ? NonNullable<AnthropicChatModelToolCapabilitiesByName[TModel]>
     : readonly []
 
-type SdkAnthropicMessagesClient = {
+type CreateOptions = Parameters<
+  AnthropicClient['beta']['messages']['create']
+>[1]
+
+/** The client's `create`, typed against the generated request body. */
+type AnthropicMessagesCreateClient = {
   beta: {
-    messages: Pick<Anthropic_SDK['beta']['messages'], 'create'>
+    messages: {
+      create: {
+        (
+          params: MessageCreateParams & { stream: true },
+          options?: CreateOptions,
+        ): Promise<AsyncIterable<Anthropic_SDK.Beta.BetaRawMessageStreamEvent>>
+        (
+          params: MessageCreateParams & { stream?: false },
+          options?: CreateOptions,
+        ): Promise<Anthropic_SDK.Beta.BetaMessage>
+      }
+    }
   }
 }
 
 /**
- * Restore the package SDK's precise overloads at the adapter boundary.
- * Alternative clients may use a separate Anthropic 0.x SDK whose declarations
- * drift while implementing the same Messages protocol at runtime.
+ * Restore the stream and non-stream overloads at the adapter boundary. The
+ * public client type erases them, because alternative clients may use a
+ * separate Anthropic 0.x SDK whose declarations drift while implementing the
+ * same Messages protocol at runtime.
  */
 function asSdkAnthropicMessagesClient(
-  client: AnthropicMessagesClient,
-): SdkAnthropicMessagesClient {
-  // oxlint-disable-next-line eslint-js/no-restricted-syntax -- The public callable deliberately erases version-specific SDK overloads; restore this package's SDK type at the internal boundary.
-  return client as unknown as SdkAnthropicMessagesClient
+  client: AnthropicMessagesClient | AnthropicClient,
+): AnthropicMessagesCreateClient {
+  // oxlint-disable-next-line eslint-js/no-restricted-syntax -- The public callable deliberately erases the overloads; restore them at the internal boundary.
+  return client as unknown as AnthropicMessagesCreateClient
 }
 
 // ===========================
@@ -710,14 +756,14 @@ export class AnthropicTextAdapter<
     | MidConversationChannels
     | undefined = undefined
 
-  private readonly client: SdkAnthropicMessagesClient
+  private readonly client: AnthropicMessagesCreateClient
   private readonly allowEmptySignature: boolean
   /**
    * With `auth: 'oauth'`: add the Claude Code identity system block, the CLI
    * headers, and the `claude-code-20250219` and `oauth-2025-04-20` betas.
    */
   private readonly oauth: boolean = false
-  /** True when the credential goes out as `Authorization: Bearer`. */
+  /** True in bearer and OAuth modes. */
   private readonly tokenAuthentication: boolean = false
   /** The OAuth identity headers, with the caller's own values on top. */
   private readonly oauthHeaders = new Headers(OAUTH_IDENTITY_HEADERS)
@@ -1031,6 +1077,30 @@ export class AnthropicTextAdapter<
           'anthropic.structuredOutput: the response was cut off because the maximum token limit was reached (stop_reason=max_tokens); raise modelOptions.max_tokens',
         )
       }
+      if (response.stop_reason === 'model_context_window_exceeded') {
+        throw Object.assign(
+          new Error(
+            'anthropic.structuredOutput: the response was cut off because the model reached the end of its context window (stop_reason=model_context_window_exceeded)',
+          ),
+          { code: CONTEXT_OVERFLOW_CODE },
+        )
+      }
+      if (response.stop_reason === 'schema_enforcement_failed') {
+        throw Object.assign(
+          new Error(
+            'anthropic.structuredOutput: the response did not match the output schema (stop_reason=schema_enforcement_failed). Discard it and do not run its tool calls.',
+          ),
+          { code: 'schema_enforcement_failed' },
+        )
+      }
+      if (response.stop_reason === 'server_timeout') {
+        throw Object.assign(
+          new Error(
+            'anthropic.structuredOutput: the server stopped the response because it reached its time limit (stop_reason=server_timeout)',
+          ),
+          { code: 'server_timeout' },
+        )
+      }
 
       // Extract the tool use content from the response
       let parsed: unknown = null
@@ -1071,7 +1141,7 @@ export class AnthropicTextAdapter<
         model: response.model,
       }
     } catch (error: unknown) {
-      const err = error as Error
+      const err = error as Error & { code?: string }
       logger.errors('anthropic.structuredOutput fatal', {
         error,
         source: 'anthropic.structuredOutput',
@@ -1080,6 +1150,7 @@ export class AnthropicTextAdapter<
         new Error(
           `Structured output generation failed: ${err.message || 'Unknown error occurred'}`,
         ),
+        err.code && { code: err.code },
         usage && { usage },
       )
     }
@@ -1142,14 +1213,16 @@ export class AnthropicTextAdapter<
       options.wrapFetch,
     ).beta.messages.create(
       {
-        model: options.model,
-        max_tokens: maxTokens,
-        messages,
+        ...messagesBody({
+          model: options.model,
+          max_tokens: maxTokens,
+          messages,
+          ...(system !== undefined && { system }),
+          ...(anthropicTools !== undefined && { tools: anthropicTools }),
+          ...thinkingFields,
+        }),
         stream: false,
         compaction: { type: 'summarize' },
-        ...(system !== undefined && { system }),
-        ...(anthropicTools !== undefined && { tools: anthropicTools }),
-        ...thinkingFields,
         ...(betas && { betas }),
       },
       {
@@ -1224,13 +1297,15 @@ export class AnthropicTextAdapter<
     >,
   ): Array<TextBlockParam> | undefined {
     if (prompts.length === 0 && !this.oauth) return undefined
-    const blocks = prompts.map((p): TextBlockParam => ({
-      type: 'text',
-      text: p.content,
-      ...(p.metadata?.cache_control && {
-        cache_control: p.metadata.cache_control,
+    const blocks = prompts.map(
+      (p): TextBlockParam => ({
+        type: 'text',
+        text: p.content,
+        ...(p.metadata?.cache_control && {
+          cache_control: p.metadata.cache_control,
+        }),
       }),
-    }))
+    )
     return this.oauth
       ? [
           {
@@ -1269,10 +1344,8 @@ export class AnthropicTextAdapter<
 
     const validProviderOptions: Partial<InternalTextProviderOptions> = {}
     if (modelOptions) {
+      // API version 2026-10-21 returns 400 if any sampling field is sent.
       const samplingKeys = ['top_k', 'temperature', 'top_p'] as const
-      const modelAllowsSampling = !ANTHROPIC_MODELS_REJECTING_SAMPLING.has(
-        this.model,
-      )
       const validKeys: Array<keyof AnthropicTextProviderOptions> = [
         'cache_control',
         'container',
@@ -1282,7 +1355,6 @@ export class AnthropicTextAdapter<
         'service_tier',
         'stop_sequences',
         'tool_choice',
-        ...(modelAllowsSampling ? samplingKeys : []),
       ]
       // `max_tokens` is a legitimate public modelOptions field, but it is read
       // via a dedicated path (defaultMaxTokens below) rather than copied into
@@ -1292,8 +1364,7 @@ export class AnthropicTextAdapter<
       const droppedKeyExemptSet = new Set<string>([
         ...validKeys,
         'max_tokens',
-        // Dropped on purpose on these models, not unknown: no error log.
-        ...(modelAllowsSampling ? [] : samplingKeys),
+        ...samplingKeys,
       ])
       const droppedKeys = Object.keys(modelOptions).filter(
         (key) => !droppedKeyExemptSet.has(key),
@@ -1427,8 +1498,8 @@ export class AnthropicTextAdapter<
       }
     }
 
-    // `temperature`/`top_p` arrive via `...validProviderOptions` (sourced from
-    // `modelOptions`). `InternalTextProviderOptions` declares `system` and
+    // Sampling fields are not copied into `validProviderOptions`.
+    // `InternalTextProviderOptions` declares `system` and
     // `tools` as `T?: ...` (no `| undefined`), so spread them conditionally
     // rather than passing explicit `undefined` under exactOptionalPropertyTypes.
     const requestParams: InternalTextProviderOptions = {
@@ -1464,7 +1535,9 @@ export class AnthropicTextAdapter<
     // Last step: the merged messages decide which message is last.
     return {
       ...toolChoiceField,
-      ...applyAnthropicPromptCache(requestParams, options.promptCache),
+      ...messagesBody(
+        applyAnthropicPromptCache(requestParams, options.promptCache),
+      ),
     }
   }
 
@@ -1505,20 +1578,25 @@ export class AnthropicTextAdapter<
       )
     const systemMessages = new Map<number, BetaMessageParam>()
     for (const [before, change] of split.at) {
-      const content: Array<BetaContentBlockParam> = [
-        ...(channels.systemPrompts
-          ? change.systemPrompts.map((p): TextBlockParam => ({
-              type: 'text',
-              text: p.content,
-            }))
-          : []),
-        ...(toolMode
-          ? change.tools.map((tool) => ({
-              type: 'tool_addition' as const,
-              tool: { type: 'tool_reference' as const, name: tool.name },
-            }))
-          : []),
-      ]
+      const content: Array<BetaTextBlockParam | BetaRequestToolAdditionBlock> =
+        [
+          ...(channels.systemPrompts
+            ? change.systemPrompts.map(
+                (p): BetaTextBlockParam => ({
+                  type: 'text',
+                  text: p.content,
+                }),
+              )
+            : []),
+          ...(toolMode
+            ? change.tools.map(
+                (tool): BetaRequestToolAdditionBlock => ({
+                  type: 'tool_addition',
+                  tool: { type: 'tool_reference', name: tool.name },
+                }),
+              )
+            : []),
+        ]
       if (content.length === 0) continue
       systemMessages.set(before, { role: 'system', content })
     }
@@ -1691,6 +1769,13 @@ export class AnthropicTextAdapter<
 
       if (role === 'tool' && message.toolCallId) {
         const toolContent = message.content
+        const toolBlocks = Array.isArray(toolContent)
+          ? toolContent
+              .filter((part) => !isBlankTextPart(part))
+              .map((part) => this.convertContentPartToAnthropic(part))
+          : typeof toolContent === 'string'
+            ? toolContent
+            : ''
         formattedMessages.push({
           role: 'user',
           content: [
@@ -1700,13 +1785,8 @@ export class AnthropicTextAdapter<
               ...(toolsetCalls?.has(message.toolCallId) && {
                 toolset_name: COMPUTER_TOOL_NAME,
               }),
-              content: Array.isArray(toolContent)
-                ? toolContent.map((part) =>
-                    this.convertContentPartToAnthropic(part),
-                  )
-                : typeof toolContent === 'string'
-                  ? toolContent
-                  : '',
+              content:
+                toolContent?.length && !toolBlocks.length ? '' : toolBlocks,
               ...(message.error !== undefined && { is_error: true }),
             },
           ],
@@ -1761,7 +1841,7 @@ export class AnthropicTextAdapter<
         // none.
         if (Array.isArray(message.content)) {
           for (const part of message.content) {
-            if (part.type === 'text' && part.content === '') continue
+            if (isBlankTextPart(part)) continue
             contentBlocks.push(this.convertContentPartToAnthropic(part))
           }
         } else if (message.content) {
@@ -1790,6 +1870,7 @@ export class AnthropicTextAdapter<
 
         if (Array.isArray(message.content)) {
           for (const part of message.content) {
+            if (isBlankTextPart(part)) continue
             contentBlocks.push(this.convertContentPartToAnthropic(part))
           }
         } else if (message.content) {
@@ -1807,8 +1888,11 @@ export class AnthropicTextAdapter<
       }
 
       if (role === 'user' && Array.isArray(message.content)) {
-        const contentBlocks = message.content.map((part) =>
-          this.convertContentPartToAnthropic(part),
+        // An image sent without a caption arrives with an empty text part,
+        // which Anthropic rejects. Keep it only when nothing else is left.
+        const parts = message.content.filter((part) => !isBlankTextPart(part))
+        const contentBlocks = (parts.length > 0 ? parts : message.content).map(
+          (part) => this.convertContentPartToAnthropic(part),
         )
         formattedMessages.push({
           role: 'user',
@@ -1949,11 +2033,14 @@ export class AnthropicTextAdapter<
     const merged: InternalTextProviderOptions['messages'] = []
 
     for (const msg of messages) {
-      // Skip empty assistant messages (no content or empty string)
+      // Skip assistant messages with no content or only whitespace text.
+      // Whitespace beside another block, such as a tool call, stays.
       if (msg.role === 'assistant') {
         const hasContent = Array.isArray(msg.content)
-          ? msg.content.length > 0
-          : typeof msg.content === 'string' && msg.content.length > 0
+          ? msg.content.some(
+              (block) => block.type !== 'text' || block.text.trim() !== '',
+            )
+          : typeof msg.content === 'string' && msg.content.trim() !== ''
         if (!hasContent) {
           continue
         }
@@ -2663,6 +2750,36 @@ export class AnthropicTextAdapter<
                   ...(event.delta.stop_details && {
                     rawEvent: event.delta.stop_details,
                   }),
+                  usage,
+                }
+                break
+              }
+              case 'schema_enforcement_failed': {
+                // The SDK says to discard this response and not run its tool
+                // calls. A normal stop would look like success.
+                const message =
+                  'The response did not match the output schema. Discard it and do not run its tool calls.'
+                yield {
+                  type: EventType.RUN_ERROR,
+                  model,
+                  timestamp: Date.now(),
+                  message,
+                  code: 'schema_enforcement_failed',
+                  error: { message, code: 'schema_enforcement_failed' },
+                  usage,
+                }
+                break
+              }
+              case 'server_timeout': {
+                const message =
+                  'The server stopped the response because it reached its time limit.'
+                yield {
+                  type: EventType.RUN_ERROR,
+                  model,
+                  timestamp: Date.now(),
+                  message,
+                  code: 'server_timeout',
+                  error: { message, code: 'server_timeout' },
                   usage,
                 }
                 break

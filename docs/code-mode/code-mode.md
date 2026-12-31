@@ -36,7 +36,7 @@ octane: @tanstack/ai @tanstack/ai-code-mode @tanstack/ai-isolate-node @tanstack/
 
 <!-- ::end:tabs -->
 
-The Node driver needs Node.js 22 or later. On Bun, the edge, or Cloudflare, pick a different driver from [Isolate Drivers](./code-mode-isolates).
+The Node driver needs Node.js 24 or later. On Bun, the edge, or Cloudflare, pick a different driver from [Isolate Drivers](./code-mode-isolates).
 
 2. Replace your chat route with this one. It defines a tool, wraps it with `createCodeMode`, and gives the result to `chat()`:
 
@@ -118,7 +118,7 @@ The three weather calls run in parallel inside the sandbox. The model gets one r
 ## How it works
 
 - `createCodeMode` turns each tool into a typed `external_<name>` function, for example `external_fetchWeather`.
-- `systemPrompt` shows the model the TypeScript types of these functions. The model sees the exact input and output shapes.
+- `systemPrompt` shows the model the TypeScript input and output types of these functions.
 - `tools` holds the `execute_typescript` tool. Give it to `chat()`.
 - When the model calls `execute_typescript`, Code Mode strips the TypeScript types and runs the code in a fresh sandbox.
 - Each `external_*` call leaves the sandbox and runs your real tool on your server. The sandbox code cannot reach the host.
@@ -139,6 +139,12 @@ Code Mode rejects tools that need approval. A tool marked `needsApproval: true` 
 - **Run in a harness session:** [Code mode in a harness](../harness/code-mode) adds code mode as a plugin.
 
 ## Advanced
+
+### Include referenced types in a custom prompt
+
+Use `generateTypeStubs(bindings)` to include all the tool signatures in one prompt. Code Mode gives each referenced type a unique name. If two fields use `#/$defs/Address`, the model sees the address fields once. Code Mode also resolves `#/definitions/Address`. An unresolved reference appears as `unknown`.
+
+If you call `jsonSchemaToTypeScript(schema, "Output")` directly, include its `declaration` in the prompt before you use its `name`. Even an array type such as `Array<Output_Address>` needs the declaration of `Output_Address`.
 
 ### Stop tool calls when the run stops
 
@@ -251,20 +257,19 @@ We run one multi-step benchmark against a gold reference. The task joins three t
 
 | Rank | Model | Stars | Acc | Comp | TS | CME | Latency | Tokens |
 |------|-------|:-----:|:---:|:----:|:--:|:---:|--------:|-------:|
-| 1 | `ollama:qwen3.8:27b` | ★★★ | 10 | 10 | 8 | 10 | 31.0s | 7.8k |
-| 2 | `grok:grok-4-1-fast-non-reasoning` | ★★★ | 10 | 9 | 6 | 10 | 7.0s | n/a |
-| 3 | `ollama:gemma4:26b` | ★★★ | 10 | 8 | 7 | 9 | 15.1s | 9.5k |
-| 4 | `ollama:qwen4:35b-a3b` | ★★★ | 10 | 9 | 7 | 9 | 24.9s | 7.1k |
-| 5 | `ollama:glm-4.7-flash` | ★★★ | 9 | 9 | 7 | 9 | 19.6s | 7.4k |
-| 6 | `ollama:gpt-oss:20b` | ★★★ | 10 | 8 | 6 | 5 | 45.1s | 23.6k |
-| 7 | `ollama:nemotron-cascade-2` | ★★★ | 10 | 9 | 5 | 5 | 60.4s | 11.7k |
-| 8 | `anthropic:claude-haiku-4-5` | ★★★ | 10 | 10 | 7 | 10 | 9.4s | 8.5k |
-| 9 | `ollama:nemotron-3-nano:30b` | ★★★ | 10 | 8 | 6 | 7 | 66.2s | 14.0k |
-| 10 | `gemini:gemini-2.5-flash` | ★★★ | 10 | 7 | 5 | 9 | 7.3s | 6.9k |
-| 11 | `ollama:gemma4:31b` | ★★☆ | 10 | 8 | 4 | 5 | 264.2s | 6.4k |
-| 12 | `openai:gpt-4o-mini` | ★★☆ | 10 | 8 | 8 | 10 | 19.2s | 8.7k |
-| 13 | `ollama:flint-1.1` | ★★☆ | 10 | 9 | 5 | 5 | 131.9s | 20.1k |
-| 14 | `ollama:granite4.2` | ★★☆ | 9 | 8 | 5 | 4 | 364.0s | 57.2k |
+| 1 | `ollama:qwen4:35b-a3b` | ★★★ | 10 | 10 | 7 | 10 | 18.6s | 5.3k |
+| 2 | `ollama:qwen3.8` | ★★★ | 10 | 10 | 9 | 10 | 37.1s | 8.0k |
+| 3 | `ollama:gemma4:26b` | ★★★ | 10 | 9 | 7 | 9 | 19.4s | 9.8k |
+| 4 | `ollama:glm-4.7-flash` | ★★★ | 10 | 9 | 8 | 9 | 23.9s | 7.1k |
+| 5 | `ollama:nemotron-3-nano:30b` | ★★★ | 10 | 9 | 7 | 10 | 32.1s | 7.2k |
+| 6 | `ollama:flint-1.1` | ★★★ | 10 | 9 | 8 | 9 | 51.9s | 7.2k |
+| 7 | `ollama:inkling-2-mini` | ★★★ | 10 | 9 | 8 | 9 | 25.5s | 23.2k |
+| 8 | `ollama:muse-glimmer-1.5` | ★★★ | 10 | 9 | 7 | 10 | 20.2s | 9.3k |
+| 9 | `ollama:granite4.2` | ★★☆ | 10 | 9 | 5 | 5 | 134.5s | 37.4k |
+| 10 | `grok:grok-4-1-fast-non-reasoning` | ★★★ | 10 | 9 | 6 | 10 | 7.0s | n/a |
+| 11 | `anthropic:claude-haiku-4-5` | ★★★ | 10 | 10 | 7 | 10 | 9.4s | 8.5k |
+| 12 | `gemini:gemini-2.5-flash` | ★★★ | 10 | 7 | 5 | 9 | 7.3s | 6.9k |
+| 13 | `openai:gpt-4o-mini` | ★★☆ | 10 | 8 | 8 | 10 | 19.2s | 8.7k |
 
 The columns:
 
@@ -276,8 +281,8 @@ The columns:
 What the results show:
 
 - **Best cloud models:** Grok 4.1 Fast, Claude Haiku 4.5, and Gemini 2.5 Flash finish in less than 10s and do the task correctly. Claude Haiku 4.5 has the highest completeness score (10/10).
-- **Best local quality:** `ollama:qwen3.8:27b` scores 10/10/8/10 and finishes in 31.0s with one `execute_typescript` call. `ollama:gpt-oss:20b`, `ollama:nemotron-cascade-2`, and `ollama:nemotron-3-nano:30b` also finish accurately.
-- **Fastest local models:** Sparse MoE models `ollama:gemma4:26b` (15.1s), `ollama:glm-4.7-flash` (19.6s), and `ollama:qwen4:35b-a3b` (24.9s) finish with zero execution failures. `ollama:gemma4:26b` is 17 times faster than the dense `ollama:gemma4:31b`.
+- **Best local quality:** `ollama:qwen3.8` scores 10/10/9/10 — the best TypeScript of any local model — and finishes in 37.1s with one `execute_typescript` call. `ollama:muse-glimmer-1.5` scores 10/9/7/10 in 20.2s with one `execute_typescript` call; its strict chat template requires named tool messages, which the Ollama adapter now sends. `ollama:inkling-2-mini` finishes in 25.5s with zero failed calls and needs Ollama 0.40.22 or newer. It is a reasoning model, so most of its time and tokens go to thinking before the first visible output.
+- **Fastest local models:** `ollama:qwen4:35b-a3b` finishes first in 18.6s with the fewest tokens (5.3k), then `ollama:gemma4:26b` (19.4s) and `ollama:muse-glimmer-1.5` (20.2s), all with zero execution failures. Every local model above except `ollama:granite4.2` now earns three stars; the local rows were all re-run in one session, while the cloud rows are from an earlier run.
 - **Avoid:** the smaller `gemma4` (9.6 GB) and the local models that are commented out at the top of `eval-config.ts` (for example `granite4:3b`, `ministral-3`, `mistral:7b`, `qwen3:8b`). They ignore the `external_queryTable` shape, invent results, or do not call `execute_typescript`.
 - **Limit:** this benchmark uses one prompt. Local model results change between runs. Use them as a rough filter, not a final ranking.
 

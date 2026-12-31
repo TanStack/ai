@@ -104,11 +104,21 @@ export class ZAITextAdapter<
   protected override mapOptionsToRequest(
     options: TextOptions<TProviderOptions>,
   ): ChatCompletionCreateParamsStreaming {
-    const { tools: _baseTools, ...request } = super.mapOptionsToRequest({
+    // Strip `tool_choice` along with `tools`: the base spreads
+    // `modelOptions` into the request, so a `tool_choice` set there would
+    // otherwise survive even when this adapter sends no tools (no tools at
+    // all, or `toolChoice: 'none'` dropping them) and Z.AI would reject a
+    // non-`auto` value. It is re-added below as `auto` only with tools.
+    const {
+      tools: _baseTools,
+      tool_choice: _baseToolChoice,
+      ...request
+    } = super.mapOptionsToRequest({
       ...options,
       tools: undefined,
     })
     void _baseTools
+    void _baseToolChoice
 
     // `none` cannot be sent, so drop the tools instead of letting the model
     // call them anyway.

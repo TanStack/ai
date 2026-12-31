@@ -84,8 +84,13 @@ function verifiedInputSchema(
 }
 
 /** The binding hash of an approval that takes no payload on either branch. */
-const PAYLOADLESS_APPROVAL_SCHEMA_HASH =
-  normalizeApprovalSchema(undefined).approvalSchemaHash
+let payloadlessApprovalSchemaHash: string | undefined
+
+function getPayloadlessApprovalSchemaHash(): string {
+  payloadlessApprovalSchemaHash ??=
+    normalizeApprovalSchema(undefined).approvalSchemaHash
+  return payloadlessApprovalSchemaHash
+}
 
 type RuntimeKind =
   | 'generic'
@@ -420,13 +425,20 @@ function submissionErrorMatchesActiveBatch(
     : haveSameInterruptIds(error.interruptIds, interruptIds)
 }
 
+function freezeOrReuse<T>(value: T): T {
+  return Object.isFrozen(value) ? value : cloneAndDeepFreezeJson(value)
+}
+
 function genericBinding(
   interrupt: Interrupt,
   hydration: InterruptManagerHydration,
   candidate: InterruptBinding | undefined,
+  precomputedSchemaHash?: string | null,
 ): InterruptBinding {
   const schemaHash =
-    responseSchemaHash(interrupt) ?? candidate?.responseSchemaHash
+    (precomputedSchemaHash === undefined
+      ? responseSchemaHash(interrupt)
+      : (precomputedSchemaHash ?? undefined)) ?? candidate?.responseSchemaHash
   return cloneAndDeepFreezeJson({
     v: INTERRUPT_BINDING_VERSION,
     kind: 'generic',
@@ -444,11 +456,11 @@ function baseSnapshot(
   item: RuntimeInterrupt,
   hydration: InterruptManagerHydration,
 ): Omit<BoundInterruptBase, 'cancel' | 'clearResolution'> {
-  const descriptor = cloneAndDeepFreezeJson(item.descriptor)
+  const descriptor = freezeOrReuse(item.descriptor)
   const errors: ReadonlyArray<ItemInterruptError> =
     item.error === undefined
       ? Object.freeze([])
-      : Object.freeze([cloneAndDeepFreezeJson(item.error)])
+      : Object.freeze([freezeOrReuse(item.error)])
   return {
     id: descriptor.id,
     interruptId: descriptor.id,
@@ -489,6 +501,7 @@ export class InterruptManager<
   private state: ChatInterruptState<TTools, TInterrupts> = Object.freeze({
     interrupts: this.snapshot,
     interruptErrors: this.rootErrors,
+    hasPendingInterrupts: false,
     resuming: false,
   })
   private activeTransaction: TransactionToken | undefined
@@ -496,7 +509,7 @@ export class InterruptManager<
   private retrySubmission: InterruptManagerSubmission | undefined
   private resuming = false
   private readonly warnedSchemaMismatches = new Set<string>()
-  private tools: TTools | undefined
+  private toolsByName: ReadonlyMap<string, AnyClientTool>
   private interruptDefinitions: ReadonlyMap<
     string,
     InterruptDefinition<any, any, any, any>
@@ -505,10 +518,20 @@ export class InterruptManager<
   constructor(
     private readonly options: InterruptManagerOptions<TTools, TInterrupts>,
   ) {
-    this.tools = options.tools
+    this.toolsByName = this.buildToolsByName(options.tools)
     this.interruptDefinitions = this.buildInterruptDefinitions(
       options.interrupts,
     )
+  }
+
+  private buildToolsByName(
+    tools: TTools | undefined,
+  ): ReadonlyMap<string, AnyClientTool> {
+    const byName = new Map<string, AnyClientTool>()
+    for (const tool of tools ?? []) {
+      byName.set(tool.name, tool)
+    }
+    return byName
   }
 
   private buildInterruptDefinitions(
@@ -585,7 +608,7 @@ export class InterruptManager<
   }
 
   updateTools(tools: TTools): void {
-    this.tools = tools
+    this.toolsByName = this.buildToolsByName(tools)
     this.rehydrateOpenItems()
   }
 
@@ -598,16 +621,42 @@ export class InterruptManager<
     hydration: InterruptManagerHydration,
     source: InterruptManagerChangeSource = 'live',
   ): void {
+    // A recovery GET can race the submission's catch handler. If the exact
+    // client-tool batch still waits, retain its answers and the retry action.
+    const previous = this.hydration
+    if (
+      source === 'hydrate' &&
+      previous &&
+      (this.retrySubmission || this.activeSubmissionOperation) &&
+      // A schema mismatch can turn the runtime item into a generic interrupt.
+      previous.interrupts.some(
+        (descriptor) =>
+          getDescriptorBinding(descriptor)?.kind === 'client-tool-execution',
+      ) &&
+      previous.threadId === hydration.threadId &&
+      previous.interruptedRunId === hydration.interruptedRunId &&
+      previous.generation === hydration.generation &&
+      canonicalInterruptJson(previous.interrupts) ===
+        canonicalInterruptJson(hydration.interrupts)
+    ) {
+      return
+    }
     this.activeSubmissionOperation = undefined
-    this.hydration = {
+    const frozenHydration: InterruptManagerHydration = {
       threadId: hydration.threadId,
       interruptedRunId: hydration.interruptedRunId,
       generation: hydration.generation,
-      interrupts: cloneAndDeepFreezeJson(hydration.interrupts),
+      interrupts: freezeOrReuse(hydration.interrupts),
     }
-    const firstPartyIndexes = this.countFirstPartyIndexes(hydration.interrupts)
-    this.items = hydration.interrupts.map((interrupt) =>
-      this.hydrateInterrupt(interrupt, hydration, firstPartyIndexes),
+    this.hydration = frozenHydration
+    const firstPartyIndexes = this.countFirstPartyIndexes(
+      frozenHydration.interrupts,
+    )
+    for (const item of this.items) {
+      item.validationGeneration++
+    }
+    this.items = frozenHydration.interrupts.map((interrupt) =>
+      this.hydrateInterrupt(interrupt, frozenHydration, firstPartyIndexes),
     )
     this.rootErrors = Object.freeze([])
     this.submissionRootErrors = Object.freeze([])
@@ -660,22 +709,33 @@ export class InterruptManager<
     preserveRootErrors?: boolean
     source?: InterruptManagerChangeSource
   }): void {
+    const clearRootErrors = options?.preserveRootErrors !== true
+    if (
+      this.activeSubmissionOperation === undefined &&
+      this.hydration === undefined &&
+      this.items.length === 0 &&
+      this.retrySubmission === undefined &&
+      !this.resuming &&
+      (!clearRootErrors ||
+        (this.rootErrors.length === 0 &&
+          this.submissionRootErrors.length === 0))
+    ) {
+      return
+    }
     this.activeSubmissionOperation = undefined
     this.hydration = undefined
+    for (const item of this.items) {
+      item.validationGeneration++
+    }
     this.items = []
     this.snapshot = Object.freeze([])
-    if (options?.preserveRootErrors !== true) {
+    if (clearRootErrors) {
       this.rootErrors = Object.freeze([])
       this.submissionRootErrors = Object.freeze([])
     }
     this.retrySubmission = undefined
     this.resuming = false
-    this.state = Object.freeze({
-      interrupts: this.snapshot,
-      interruptErrors: this.rootErrors,
-      resuming: false,
-    })
-    this.options.onChange?.(options?.source ?? 'live')
+    this.publish(options?.source)
   }
 
   getInterruptErrors(): ReadonlyArray<BatchInterruptError> {
@@ -844,7 +904,7 @@ export class InterruptManager<
     hydration: InterruptManagerHydration,
     firstPartyIndexes: ReadonlyMap<number, number>,
   ): RuntimeInterrupt {
-    const interrupt = cloneAndDeepFreezeJson(descriptor)
+    const interrupt = freezeOrReuse(descriptor)
     const candidate = getDescriptorBinding(interrupt)
 
     // No binding we understand, and nothing else identifying the descriptor as
@@ -887,18 +947,20 @@ export class InterruptManager<
       }
     }
 
+    const schemaHash = responseSchemaHash(interrupt)
+
     const correlated =
       candidate.interruptId === interrupt.id &&
       candidate.interruptedRunId === hydration.interruptedRunId &&
       candidate.generation === hydration.generation &&
-      responseSchemaHash(interrupt) === candidate.responseSchemaHash
+      schemaHash === candidate.responseSchemaHash
 
     const structurallyCorrelated =
       candidate.interruptId === interrupt.id &&
       candidate.interruptedRunId === hydration.interruptedRunId &&
       candidate.generation === hydration.generation &&
       candidate.responseSchemaHash ===
-        (responseSchemaHash(interrupt) ?? candidate.responseSchemaHash)
+        (schemaHash ?? candidate.responseSchemaHash)
 
     if (
       hasFirstPartyGenericMarker(interrupt) &&
@@ -910,7 +972,12 @@ export class InterruptManager<
     ) {
       return {
         descriptor: interrupt,
-        binding: genericBinding(interrupt, hydration, candidate),
+        binding: genericBinding(
+          interrupt,
+          hydration,
+          candidate,
+          schemaHash ?? null,
+        ),
         kind: 'generic',
         status: 'error',
         canResolve: false,
@@ -925,20 +992,18 @@ export class InterruptManager<
     }
 
     if (structurallyCorrelated && candidate.kind === 'tool-approval') {
-      const tool = this.tools?.find(
-        (configured) => configured.name === candidate.toolName,
-      )
+      const tool = this.toolsByName.get(candidate.toolName)
       // A tool only the server knows (an MCP tool, for example) has no client
       // definition to type it. Keep it an approval, untyped, when it takes no
       // payload. The server checks the decision against its own definition.
       if (
         tool === undefined &&
         interrupt.toolCallId === candidate.toolCallId &&
-        candidate.approvalSchemaHash === PAYLOADLESS_APPROVAL_SCHEMA_HASH
+        candidate.approvalSchemaHash === getPayloadlessApprovalSchemaHash()
       ) {
         return {
           descriptor: interrupt,
-          binding: cloneAndDeepFreezeJson(candidate),
+          binding: freezeOrReuse(candidate),
           kind: 'tool-approval',
           status: 'pending',
           canResolve: true,
@@ -965,7 +1030,7 @@ export class InterruptManager<
           ) {
             return {
               descriptor: interrupt,
-              binding: cloneAndDeepFreezeJson(candidate),
+              binding: freezeOrReuse(candidate),
               kind: 'tool-approval',
               status: 'pending',
               canResolve: true,
@@ -983,15 +1048,13 @@ export class InterruptManager<
     }
 
     if (structurallyCorrelated && candidate.kind === 'client-tool-execution') {
-      const tool = this.tools?.find(
-        (configured) => configured.name === candidate.toolName,
-      )
+      const tool = this.toolsByName.get(candidate.toolName)
       // Binding-gated, for the same reason as tool approvals above.
       if (tool !== undefined && interrupt.toolCallId === candidate.toolCallId) {
         if (hashSchemaInput(tool.outputSchema) === candidate.outputSchemaHash) {
           return {
             descriptor: interrupt,
-            binding: cloneAndDeepFreezeJson(candidate),
+            binding: freezeOrReuse(candidate),
             kind: 'client-tool-execution',
             status: 'pending',
             canResolve: true,
@@ -1074,11 +1137,16 @@ export class InterruptManager<
       candidate.interruptedRunId === hydration.interruptedRunId &&
       candidate.generation === hydration.generation &&
       (candidate.kind !== 'generic' ||
-        responseSchemaHash(interrupt) === undefined ||
-        candidate.responseSchemaHash === responseSchemaHash(interrupt))
+        schemaHash === undefined ||
+        candidate.responseSchemaHash === schemaHash)
     return {
       descriptor: interrupt,
-      binding: genericBinding(interrupt, hydration, candidate),
+      binding: genericBinding(
+        interrupt,
+        hydration,
+        candidate,
+        schemaHash ?? null,
+      ),
       kind: 'generic',
       status: 'pending',
       // A valid raw binding is an explicit request to use this resume path,
@@ -1126,7 +1194,7 @@ export class InterruptManager<
           item.kind === 'tool-approval' &&
           item.binding.kind === 'tool-approval'
         ) {
-          const binding = cloneAndDeepFreezeJson(item.binding)
+          const binding = freezeOrReuse(item.binding)
           const inputSchema =
             item.tool === undefined
               ? verifiedInputSchema(item.descriptor.metadata, binding)
@@ -1142,7 +1210,7 @@ export class InterruptManager<
             ...(inputSchema !== undefined && { inputSchema }),
             toolName: item.binding.toolName,
             toolCallId: item.binding.toolCallId,
-            originalArgs: cloneAndDeepFreezeJson(item.binding.originalArgs),
+            originalArgs: freezeOrReuse(item.binding.originalArgs),
             cancel: () => this.cancelItem(item.descriptor.id, transaction),
             clearResolution: () =>
               this.clearItem(item.descriptor.id, transaction),
@@ -1167,7 +1235,7 @@ export class InterruptManager<
         }
         const boundGeneric =
           item.binding.kind === 'generic'
-            ? cloneAndDeepFreezeJson(item.binding)
+            ? freezeOrReuse(item.binding)
             : cloneAndDeepFreezeJson({
                 v: INTERRUPT_BINDING_VERSION,
                 kind: 'generic' as const,
@@ -1217,20 +1285,11 @@ export class InterruptManager<
   // Provenance belongs to each publication because `onChange` may synchronously
   // mutate the manager and publish again before an outer callback returns.
   private publish(source: InterruptManagerChangeSource = 'live'): void {
-    if (!this.hydration) {
-      this.snapshot = Object.freeze([])
-      this.state = Object.freeze({
-        interrupts: this.snapshot,
-        interruptErrors: this.rootErrors,
-        resuming: this.resuming,
-      })
-      this.options.onChange?.(source)
-      return
-    }
-    this.snapshot = this.buildSnapshot()
+    this.snapshot = this.hydration ? this.buildSnapshot() : Object.freeze([])
     this.state = Object.freeze({
       interrupts: this.snapshot,
       interruptErrors: this.rootErrors,
+      hasPendingInterrupts: this.hasResumableInterrupts(),
       resuming: this.resuming,
     })
     this.options.onChange?.(source)

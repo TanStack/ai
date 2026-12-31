@@ -60,6 +60,32 @@ describe('translateThreadEvents (native grok streaming-json)', () => {
     ).toBe(true)
   })
 
+  it('emits cumulative content alongside incremental deltas across text chunks', async () => {
+    const chunks = await collect([
+      { type: 'text', data: 'Hello' },
+      { type: 'text', data: ' ' },
+      { type: 'text', data: 'world' },
+      {
+        type: 'end',
+        stopReason: 'EndTurn',
+        sessionId: 'sess-abc',
+        requestId: 'req-1',
+      },
+    ])
+
+    const textChunks = chunks.filter((c) => c.type === 'TEXT_MESSAGE_CONTENT')
+    expect(textChunks.map((c) => (c as { delta?: string }).delta)).toEqual([
+      'Hello',
+      ' ',
+      'world',
+    ])
+    expect(textChunks.map((c) => (c as { content?: string }).content)).toEqual([
+      'Hello',
+      'Hello ',
+      'Hello world',
+    ])
+  })
+
   it('emits structured-output events from accumulated text when expected', async () => {
     const chunks = await collect(
       [

@@ -53,6 +53,18 @@ const plan = {
 
 A later user message can also read that child text. The assistant message keeps the name and text of each child, so the next turn still has the notes.
 
+The parent model reads that message as the block of each child first. If main also wrote text on that message, a blank line and the text of main come after the blocks. UI messages and the AG-UI wire give the model the same text. For example, after a handoff:
+
+```text
+researcher:
+Squids have three hearts.
+
+writer:
+A squid pumps blue blood with three hearts.
+
+Squids have three hearts and blue blood.
+```
+
 ### Build the plan with `subagentRoute`
 
 `subagentRoute` makes one yes/no question for each agent and asks Jev for the order. Jev picks `parallel` when no agent must read text from another agent. The same topic is not a reason to wait. Jev picks `sequence` only when a later agent must read the earlier text, such as research notes and then a draft.
@@ -304,7 +316,56 @@ The middleware context of a child has these fields:
 
 When a resume answers an interrupt from an agent tool call, the middleware context of the parent has `childResumeIds`. These are the interrupt ids in `resume` that the child answers. The parent run does not answer them. When no child resumes, `childResumeIds` is `undefined`.
 
-On a routed turn where a child runs and main does not, the middleware of the parent does not run. Only `withPersistence` records that turn. A turn where main runs, including a handoff, runs the middleware of the parent as usual.
+On a routed turn where a child runs and main does not, main does not call the model. The middleware of the parent still runs `onStart` and `onFinish` for that turn. A turn where main runs, including a handoff, runs the middleware of the parent as usual.
+
+### Count the usage of the children
+
+Add `onSubagentUsage` to the middleware of the parent. It runs one time for each child that an agent tool call started, when that child ends.
+
+```ts
+import { chat, defineAgent } from '@tanstack/ai'
+import { openaiText } from '@tanstack/ai-openai'
+import type { ChatMiddleware } from '@tanstack/ai'
+
+const researcher = defineAgent({
+  name: 'researcher',
+  description: 'Looks up facts',
+  run: (ctx) => ctx.chat({ adapter: openaiText('gpt-6.1-sol') }),
+})
+
+let totalTokens = 0
+const countTokens: ChatMiddleware = {
+  name: 'count-tokens',
+  // The model calls of the parent.
+  onUsage: (_ctx, usage) => {
+    totalTokens += usage.totalTokens
+  },
+  // The model calls of each child, and of the children it started.
+  onSubagentUsage: (_ctx, { name, usage }) => {
+    totalTokens += usage.totalTokens
+    console.log(`${name} used ${usage.totalTokens} tokens`)
+  },
+}
+
+const stream = chat({
+  adapter: openaiText('gpt-6.1-sol'),
+  messages: [{ role: 'user', content: 'Find three facts about squids' }],
+  threadId: 'squid-chat',
+  subagents: { agents: [researcher] },
+  middleware: [countTokens],
+})
+```
+
+The two hooks do not overlap:
+
+- `onUsage` gets the usage of each model call of the parent. It does not get the usage of a child.
+- `onSubagentUsage` gets `subagentRunId`, `name`, and the summed `usage` of one child run.
+
+To count the usage from the stream, add the `usage` of every parent `RUN_FINISHED`:
+
+- A run has one `RUN_FINISHED` for each model call. Each one holds the usage of that step only. The last one is not a total.
+- The usage of a child is on the `RUN_FINISHED` of the step that called it.
+- On that chunk, `usage` is an array with one entry for each model call, in the AG-UI format (`inputTokens`, `outputTokens`). On a step without a child, `usage` is one object (`promptTokens`, `completionTokens`).
 
 ## Run a child from code
 
@@ -508,7 +569,7 @@ If you want the factory to draw the cards, use `createChatHook` from `@tanstack/
 - Render `<Messages />`. The subagent card is a part of the assistant message. `<Subagents />` draws that same card for the live list. Pick one place for the card.
 
 > [!WARNING]
-> If a started child has a name with no `subagentsComponents` entry, rendering that card throws.
+> A card with a name that has no `subagentsComponents` entry renders nothing and warns once in development. The rest of the thread still renders. A saved thread keeps the old name after you rename or remove an agent. To show those cards, keep a component for the old name.
 
 ```tsx
 import { defineAgent } from '@tanstack/ai'
@@ -633,6 +694,29 @@ export function Briefs() {
 - `part.subagent.input` is the same value as `ctx.input` in `run`, with the output type of the schema. Here it is `{ task: string } | undefined`.
 - It is `undefined` for an agent without `inputSchema`.
 - A router input stays on the server, so a child that a router started has no `part.subagent.input`.
+
+### Search one site for the current question
+
+Use `subagents.router` to give the researcher the exact question from the form. With `strategy: 'handoff'`, the parent reads the sources and writes the answer.
+
+Try the [React chat example](https://github.com/TanStack/ai/tree/main/examples/ts-react-chat):
+
+1. Set `OPENAI_API_KEY` and `CONTEXT_DEV_API_KEY` on the local server.
+2. From the repository root, run `pnpm --filter ts-react-chat dev:vite`.
+3. Open `http://localhost:3000/subagent-brief`.
+4. Enter `noaa.gov` in **Search one site**.
+5. Send the question `How many hearts does an octopus have?`
+
+> [!WARNING]
+> Site search uses the credits of the server account. In development, it accepts only local requests with an `Origin` header that matches the demo's origin. Do not share the development server through a proxy or tunnel. Production builds disable site search.
+
+[Context.dev](https://docs.context.dev/search/web) receives your question and site for one English search. Keep private details out of the question. Pricing: 1 credit per 10 web results, +1 with highlights. The example requests five results without highlights.
+
+The card shows the matching sources. The site field clears after each send. Leave it empty to see the brief that the parent model writes.
+
+The [client](https://github.com/TanStack/ai/blob/main/examples/ts-react-chat/src/routes/subagent-brief.tsx) sets the site for one message with `sendMessage(text, { body: { searchDomain: domain } })`.
+
+The [server](https://github.com/TanStack/ai/blob/main/examples/ts-react-chat/src/routes/api.subagent-brief.ts) reads `params.forwardedProps.searchDomain` and the last user message. The [router](https://github.com/TanStack/ai/blob/main/examples/ts-react-chat/src/lib/research-sources.server.ts) returns `{ name: agent.name, input: { task: query } }`. Only that question goes to search, not the chat history.
 
 ### Style one child's parts
 

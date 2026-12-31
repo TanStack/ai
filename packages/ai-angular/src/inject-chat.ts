@@ -290,6 +290,9 @@ export function injectChat<
     client.respondToSandboxApproval(approvalId, granted)
   const interrupts = computed(() => interruptState().interrupts)
   const interruptErrors = computed(() => interruptState().interruptErrors)
+  const hasPendingInterrupts = computed(
+    () => interruptState().hasPendingInterrupts,
+  )
   const resuming = computed(() => interruptState().resuming)
   const resolveInterrupts = (
     resolution:
@@ -336,6 +339,7 @@ export function injectChat<
     runId: computed(() => snapshot().runId),
     interrupts,
     interruptErrors,
+    hasPendingInterrupts,
     resuming,
     resolveInterrupts,
     cancelInterrupts,

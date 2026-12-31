@@ -23,7 +23,9 @@ export function toRealtimeUsage(usage: UsageMetadata) {
   return {
     completionTokens:
       (usage.responseTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0),
-    promptTokens: usage.promptTokenCount ?? 0,
+    // Tool-use prompt tokens are input and counted in totalTokenCount.
+    promptTokens:
+      (usage.promptTokenCount ?? 0) + (usage.toolUsePromptTokenCount ?? 0),
     totalTokens: usage.totalTokenCount ?? 0,
   }
 }
@@ -57,7 +59,12 @@ export function geminiRealtime(
       token: RealtimeToken,
       clientTools?: ReadonlyArray<AnyClientTool>,
     ): Promise<RealtimeConnection> {
-      return createWebSocketConnection(token, options.model, clientTools)
+      return createWebSocketConnection(
+        token,
+        options.model,
+        clientTools,
+        options.muteMicWhileSpeaking ?? false,
+      )
     },
   }
 }
@@ -69,6 +76,7 @@ async function createWebSocketConnection(
   token: RealtimeToken,
   model: GeminiRealtimeModel = 'gemini-3.8-live',
   tools?: ReadonlyArray<AnyClientTool>,
+  muteMicWhileSpeaking = false,
 ): Promise<RealtimeConnection> {
   const { emit, on: realtimeEventEmitterOn } = createRealtimeEventEmitter()
 
@@ -76,6 +84,18 @@ async function createWebSocketConnection(
   let currentMode: RealtimeMode = 'idle'
   let currentMessageId: string | null = null
   let messageIdCounter = 0
+  // With muteMicWhileSpeaking: the mic stays muted until the turn is
+  // complete and the queued assistant audio has played.
+  let turnComplete = true
+
+  function unmuteWhenDone() {
+    if (turnComplete && !audioPlayer.isPlaying) audioStreamer.setMuted(false)
+  }
+
+  function unmuteNow() {
+    turnComplete = true
+    audioStreamer.setMuted(false)
+  }
 
   function generateMessageId(): string {
     return `gemini-msg-${Date.now()}-${++messageIdCounter}`
@@ -119,6 +139,10 @@ async function createWebSocketConnection(
           transcript: response.data.transcript,
           audioData: pcm,
         })
+        if (muteMicWhileSpeaking) {
+          turnComplete = false
+          audioStreamer.setMuted(true)
+        }
         if (currentMode !== 'speaking') {
           currentMode = 'speaking'
           emit('mode_change', { mode: 'speaking' })
@@ -153,6 +177,7 @@ async function createWebSocketConnection(
         break
       case 'interrupted':
         audioPlayer.interrupt()
+        if (muteMicWhileSpeaking) unmuteNow()
         currentMode = 'listening'
         emit('mode_change', { mode: 'listening' })
         emit('interrupted', { messageId: currentMessageId ?? undefined })
@@ -186,10 +211,18 @@ async function createWebSocketConnection(
           parts: [],
         }
         currentMode = 'listening'
+        if (muteMicWhileSpeaking) {
+          turnComplete = true
+          unmuteWhenDone()
+        }
         emit('mode_change', { mode: 'listening' })
         break
       case 'setup_complete':
         emit('status_change', { status: 'connected' })
+        if (muteMicWhileSpeaking) {
+          turnComplete = true
+          unmuteWhenDone()
+        }
         break
       case 'error':
         emit('error', {
@@ -207,6 +240,7 @@ async function createWebSocketConnection(
 
   const audioStreamer = new AudioStreamer(client)
   const audioPlayer = new AudioPlayer()
+  if (muteMicWhileSpeaking) audioPlayer.onDrained = unmuteWhenDone
   try {
     await audioPlayer.init()
     await audioStreamer.start()
@@ -276,6 +310,7 @@ async function createWebSocketConnection(
 
     interrupt() {
       audioPlayer.interrupt()
+      if (muteMicWhileSpeaking) unmuteNow()
       currentMode = 'listening'
       emit('mode_change', { mode: 'listening' })
       emit('interrupted', { messageId: currentMessageId ?? undefined })

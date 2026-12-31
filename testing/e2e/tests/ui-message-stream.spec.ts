@@ -221,6 +221,22 @@ test.describe('AI SDK UI message stream: TanStack client, AI SDK server', () => 
     )
   })
 
+  for (const chunk of ['start', 'delta']) {
+    test(`keeps a reasoning signature sent on reasoning-${chunk}`, async ({
+      page,
+    }) => {
+      await open(page, '/ai-sdk-server', `[ai-sdk-signature-${chunk}]`)
+
+      await expect(page.getByTestId('assistant-text')).toHaveText(
+        'Pick the Stratocaster.',
+      )
+      await expect(page.getByTestId('thinking')).toHaveText('Compare necks.')
+      await expect(page.getByTestId('thinking-signature')).toHaveText(
+        '{"google":{"thoughtSignature":"sig-1"}}',
+      )
+    })
+  }
+
   test('shows Output.object as structured output', async ({ page }) => {
     await open(page, '/ai-sdk-server', '[ai-sdk-structured]')
 

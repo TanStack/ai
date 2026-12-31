@@ -417,6 +417,62 @@ export async function makeServerWithPaginatedTools() {
 }
 
 /**
+ * Build a connected pair whose resources/list, resources/templates/list, and
+ * prompts/list are each split across two pages.
+ */
+export async function makeServerWithPaginatedLists() {
+  const server = new Server(
+    { name: 'paged-lists', version: '1.0.0' },
+    { capabilities: { resources: {}, prompts: {} } },
+  )
+  const resourcePages = [
+    [{ uri: 'file:///first.txt', name: 'first_resource' }],
+    [{ uri: 'file:///second.txt', name: 'second_resource' }],
+  ]
+  const templatePages = [
+    [{ uriTemplate: 'file:///first/{id}', name: 'first_template' }],
+    [{ uriTemplate: 'file:///second/{id}', name: 'second_template' }],
+  ]
+  const promptPages = [
+    [{ name: 'first_page_prompt' }],
+    [{ name: 'second_page_prompt' }],
+  ]
+  const pageOf = <TItem>(
+    pages: Array<Array<TItem>>,
+    cursor: string | undefined,
+  ) => {
+    const index = cursor ? Number(cursor) : 0
+    const nextCursor = index + 1 < pages.length ? String(index + 1) : undefined
+    return { items: pages[index] ?? [], nextCursor }
+  }
+  server.setRequestHandler('resources/list', (request) => {
+    const { items: resources, nextCursor } = pageOf(
+      resourcePages,
+      request.params?.cursor,
+    )
+    return nextCursor === undefined ? { resources } : { resources, nextCursor }
+  })
+  server.setRequestHandler('resources/templates/list', (request) => {
+    const { items: resourceTemplates, nextCursor } = pageOf(
+      templatePages,
+      request.params?.cursor,
+    )
+    return nextCursor === undefined
+      ? { resourceTemplates }
+      : { resourceTemplates, nextCursor }
+  })
+  server.setRequestHandler('prompts/list', (request) => {
+    const { items: prompts, nextCursor } = pageOf(
+      promptPages,
+      request.params?.cursor,
+    )
+    return nextCursor === undefined ? { prompts } : { prompts, nextCursor }
+  })
+  const clientTransport = await openInMemory(server)
+  return { server, clientTransport }
+}
+
+/**
  * Two-page tools/list. Both tools declare an outputSchema and answer with
  * text-only content. After tools(), structured output validation applies to
  * both pages.

@@ -43,6 +43,7 @@ import {
   resetCut,
   contextPromptCall,
   ephemeralCall,
+  namedOverrides,
   turnEphemeral,
   acceptedKinds,
   TIMEOUT_REASON,
@@ -77,6 +78,8 @@ import type {
   UIMessage,
 } from '@tanstack/ai'
 import type { AnyHarness } from '../define'
+import type { InputState } from '../log'
+import type { ToolTurn } from '../tool-turn'
 import type { AnyCommand } from '../commands'
 import type { ModelErrorContext } from '../turn'
 import type { MountedPlugins } from '../plugins'
@@ -224,7 +227,9 @@ export abstract class SessionTurn<
         case 'interrupted':
           operation.finish(
             'completed',
-            results.get(settlement.operationId ?? ''),
+            settlement.operationId === undefined
+              ? undefined
+              : results.get(settlement.operationId),
           )
           return
         case 'aborted':
@@ -389,10 +394,20 @@ export abstract class SessionTurn<
       return
     }
     if (this.activeTurn || this.holdTurns > 0) return
-    const next = this.queue.shift()
+    // While the thread waits for interrupts, only the turn that answers them
+    // may start: a prompt queued behind the turn that stopped would fail
+    // with pending interrupts and be lost. It stays queued, in order, and
+    // runs after the answer.
+    let at = 0
+    if (this.interrupted !== undefined) {
+      at = this.queue.findIndex((turn) => turn.kind === 'resolve')
+      // A thread that waits for a human is idle once nothing else is queued.
+      if (at < 0) return this.checkIdle()
+    }
+    const [next] = this.queue.splice(at, 1)
     if (!next) return this.checkIdle()
     this.activeTurn = next.operation
-    this.activeResume = next.resume !== undefined
+    this.activeResume = next.kind === 'resolve'
     this.turnUser = next.user
     this.turnConfig = this.configSnapshot()
     const ended = () => {
@@ -417,11 +432,9 @@ export abstract class SessionTurn<
    * for interrupts gets no marker, and the reset fails.
    */
   protected async runReset(
-    turn: QueuedTurn,
-    reset: { note?: string },
+    turn: Extract<QueuedTurn, { kind: 'reset' }>,
   ): Promise<void> {
-    const { operation } = turn
-    const inputId = turn.inputId ?? operation.id
+    const { operation, reset, inputId } = turn
     operation.setStatus('running')
     this.publishStarted(operation)
     let error: { message: string; code?: string } | undefined
@@ -477,9 +490,8 @@ export abstract class SessionTurn<
    * waits for the operator.
    */
   protected async runWithoutModel(turn: QueuedTurn): Promise<void> {
-    const { operation } = turn
-    const inputId = turn.inputId ?? operation.id
-    const isOperator = turn.operator === true
+    const { operation, inputId } = turn
+    const isOperator = turn.kind === 'operator'
     // Recovery gives a held turn its message only when the transcript lacks
     // it. An operator reply is found by its id.
     const sent = isOperator ? (turn.message ?? turn.sentMessage) : turn.message
@@ -501,7 +513,7 @@ export abstract class SessionTurn<
       } else if (!isAdded && sent !== undefined) {
         const messages = isOperator
           ? await this.operatorMessages(id, sent, turn.user)
-          : [{ ...(await this.userMessage(sent, turn.wake)), id }]
+          : [{ ...(await this.userMessage(sent, turn.kind === 'wake')), id }]
         await this.addToTurn({ messages })
         // A view shows the reply live, as the text of a model, with its
         // files.
@@ -519,7 +531,7 @@ export abstract class SessionTurn<
     } catch (failure) {
       error = { message: this.scrub(errorText(this.logFailure ?? failure)) }
     }
-    if (turn.inputId !== undefined && !this.logFailure) {
+    if (!this.logFailure) {
       await this.settle({
         inputId,
         operationId: operation.id,
@@ -605,7 +617,7 @@ export abstract class SessionTurn<
         message,
         timestamp: Date.now(),
       })
-      if (turn.inputId !== undefined && !this.logFailure) {
+      if (!this.logFailure) {
         await this.settle({
           inputId: turn.inputId,
           operationId: operation.id,
@@ -623,7 +635,7 @@ export abstract class SessionTurn<
     } catch (error) {
       return failEarly(error)
     }
-    if (turn.reset) return this.runReset(turn, turn.reset)
+    if (turn.kind === 'reset') return this.runReset(turn)
     operation.setStatus('running')
     // A new turn may ask for a sign-in the user cancelled before.
     if (!turn.answers) this.declinedSignIns.clear()
@@ -635,7 +647,7 @@ export abstract class SessionTurn<
     }
     if (turn.inputId) {
       try {
-        if (turn.isContinue && !(await this.canContinue())) {
+        if (turn.kind === 'continue' && !(await this.canContinue())) {
           this.refuse(
             operation,
             this.reject(turn.inputId, 'nothing_to_continue'),
@@ -657,11 +669,19 @@ export abstract class SessionTurn<
         return failEarly(error)
       }
     }
+    // A resolve of a `runTool()` turn. The stopped input is still `{ op:
+    // 'tool' }` in the log. Keep that tool, and the call id it used, so
+    // this turn ends when the tool has a result and no model runs.
+    const savedTool = turn.answers
+      ? resumedToolTurn(this.writer.state.inputs.values(), turn.answers.runId)
+      : undefined
+    const tool = savedTool?.tool ?? turn.tool
+    const toolCallInputId = savedTool?.inputId ?? turn.inputId
     // While a person answers the thread, no model runs. A resolve and a
     // tool turn still run: they answer work that started before.
     const isHeld =
-      this.humanHandoff() !== undefined && !turn.answers && !turn.tool
-    if (turn.operator || isHeld) return this.runWithoutModel(turn)
+      this.humanHandoff() !== undefined && !turn.answers && !tool
+    if (turn.kind === 'operator' || isHeld) return this.runWithoutModel(turn)
     const stopTimer = this.startTimeout(turn.inputId, operation)
     this.publishStarted(operation)
 
@@ -699,7 +719,7 @@ export abstract class SessionTurn<
     // runs again gets the message its input sent.
     const sentMessage = turn.message ?? turn.sentMessage
     const sender = turn.user
-    const runParent = turn.answers?.runId ?? turn.parentRunId
+    const runParent = turn.answers?.runId
     /** `run.handoff`: the handoff of this turn, once it has `routing`. */
     let turnHandoff: RunContext['handoff'] = NO_SESSION_CONTEXT.handoff
     // The run of this turn: its tools, its middleware, its subagents, and
@@ -813,7 +833,7 @@ export abstract class SessionTurn<
         this.harness.routing && rootAgents.length > 0
           ? new TurnHandoffs({
               runId: operation.id,
-              noteKey: turn.inputId ?? operation.id,
+              noteKey: turn.inputId,
               rootAgents,
               subagents: subagentList.map((agent) => agent.name),
               humans: this.harness.routing.allowHandoffToHuman === true,
@@ -866,8 +886,8 @@ export abstract class SessionTurn<
           `Unknown model ${JSON.stringify(overrides.model)}. Add it to defineHarness({ models }).`,
         )
       }
-      const model = turn.tool
-        ? new ToolTurnAdapter(turn.tool, `tool-${turn.inputId ?? operation.id}`)
+      const model = tool
+        ? new ToolTurnAdapter(tool, `tool-${toolCallInputId}`)
         : (overrides?.adapter ??
           turnModel ??
           forced ??
@@ -954,10 +974,8 @@ export abstract class SessionTurn<
       let message =
         turn.message !== undefined
           ? {
-              ...(await this.userMessage(turn.message, turn.wake)),
-              ...(turn.inputId !== undefined
-                ? { id: inputMessageId(turn.inputId) }
-                : {}),
+              ...(await this.userMessage(turn.message, turn.kind === 'wake')),
+              id: inputMessageId(turn.inputId),
             }
           : undefined
       let resume = withChildRequests(
@@ -1025,7 +1043,7 @@ export abstract class SessionTurn<
       // A new turn asks the router once. A resolve does not: it continues the
       // turn it answers, the main model or the saved plan of the root agents.
       let pick: SubagentRouterPick | undefined
-      if (routing && handoffs && turn.resume === undefined && !turn.tool) {
+      if (routing && handoffs && turn.resume === undefined && !tool) {
         const history = await this.messages.loadThread(this.threadId)
         const active = this.writer.state.thread.activeAgent
         // A tool turn and a resolve run while a person answers. They do not
@@ -1092,7 +1110,7 @@ export abstract class SessionTurn<
       isRootPart = rootBag !== undefined
       // A `session.runTool()` turn takes no steer and no late join: it has no
       // model to answer them. They wait and run as their own turn.
-      const isToolTurn = turn.tool !== undefined
+      const isToolTurn = tool !== undefined
       /**
        * The agent that answers the next part, when one agent does: `null`
        * for the main model. The routed message gets its name.
@@ -1124,8 +1142,7 @@ export abstract class SessionTurn<
       /** The messages a resolve of a routed turn continues from. */
       let routedFrom = turn.answers?.routed?.messages
       /** Retries since the last finished tool phase. The log keeps them. */
-      let retries =
-        this.writer.state.inputs.get(turn.inputId ?? '')?.retries ?? 0
+      let retries = this.writer.state.inputs.get(turn.inputId)?.retries ?? 0
       /** How many times `turn.beforeFinish` continued this turn. */
       let cycle = 0
       /** How many routed passes of this turn kept their answer. */
@@ -1149,6 +1166,30 @@ export abstract class SessionTurn<
         let streamed = false
         let runError: ModelErrorContext['error'] | undefined
         let heldError: StreamChunk | undefined
+        let heldFinish:
+          | Extract<StreamChunk, { type: 'RUN_FINISHED' }>
+          | undefined
+        const flushHeldFinish = (asHandoff: boolean) => {
+          if (!heldFinish) return
+          const finish = heldFinish
+          heldFinish = undefined
+          if (asHandoff) {
+            operation.publish({
+              ...finish,
+              metadata: {
+                ...finish.metadata,
+                tanstack: {
+                  ...finish.metadata?.tanstack,
+                  finishReason: 'tool_calls',
+                },
+              },
+            })
+            hasRunEnded = false
+          } else {
+            operation.publish(finish)
+            hasRunEnded = true
+          }
+        }
         structured = undefined
         structuredError = undefined
         try {
@@ -1393,6 +1434,7 @@ export abstract class SessionTurn<
               const handoff = handoffs?.take()
               // Pending before a client sees RUN_FINISHED, so a resolve sent
               // at once is accepted.
+              const named = namedOverrides(turn)
               await this.keepInterrupted(operation, {
                 runId: operation.id,
                 interrupts,
@@ -1402,6 +1444,7 @@ export abstract class SessionTurn<
                 ...(turn.context !== undefined
                   ? { context: turn.context }
                   : {}),
+                ...(Object.keys(named).length > 0 ? { overrides: named } : {}),
               })
             }
             if (
@@ -1417,6 +1460,18 @@ export abstract class SessionTurn<
                 ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
               }
               heldError = chunk
+              continue
+            }
+            if (
+              !('subagentRunId' in chunk && chunk.subagentRunId) &&
+              chunk.type === EventType.RUN_FINISHED &&
+              !chunk.outcome &&
+              chunk.metadata?.tanstack?.finishReason !== 'tool_calls' &&
+              chunk.metadata?.tanstack?.loopStopped !== true
+            ) {
+              // Held until we know whether a handoff, late-join steer, or
+              // beforeFinish hook will continue the turn on the same runId.
+              heldFinish = chunk
               continue
             }
             operation.publish(chunk)
@@ -1504,7 +1559,7 @@ export abstract class SessionTurn<
           const isStopped = signal.aborted || this.logFailure !== undefined
           // The count with this failed call is in the log before the hook
           // waits, so a host that stops in the backoff loses no retry.
-          if (!isStopped && turn.inputId !== undefined) {
+          if (!isStopped) {
             await this.writer.append([
               {
                 type: 'harness.turn.retry',
@@ -1653,7 +1708,10 @@ export abstract class SessionTurn<
           failure !== undefined ||
           (interrupts?.length ?? 0) > 0 ||
           signal.aborted
-        if (isFinished) break
+        if (isFinished) {
+          flushHeldFinish(false)
+          break
+        }
         const handoff = handoffs?.take()
         const target = handoff?.to
         // A custom handoff tool can rewrite the note. Stamp it on the main
@@ -1686,6 +1744,7 @@ export abstract class SessionTurn<
             ])
           }
           isPaused = true
+          flushHeldFinish(false)
           break
         }
         if (target !== undefined) {
@@ -1724,7 +1783,10 @@ export abstract class SessionTurn<
         } else {
           // A resolve continues the saved plan of the root agents. It has no
           // pick, so they cannot run again for a join or a hook.
-          if (isRootPart && pick === undefined) break
+          if (isRootPart && pick === undefined) {
+            flushHeldFinish(false)
+            break
+          }
           // The root agents run again for a late join. Its steers join now:
           // an agent that makes no model call takes no steer. The main part
           // of a handoff takes no steer: it waits and runs as its own turn.
@@ -1748,10 +1810,14 @@ export abstract class SessionTurn<
               cycle,
               ephemeral,
             )
-            if (!goesOn) break
+            if (!goesOn) {
+              flushHeldFinish(false)
+              break
+            }
             cycle += 1
           }
         }
+        flushHeldFinish(true)
         if (isRootPart) {
           // The store keeps one answer message per run, and the next routed
           // pass (a late join, a hook, or a handoff to a root agent) writes
@@ -1933,6 +1999,7 @@ export abstract class SessionTurn<
     if (isResumeRefused && turn.answers) {
       await this.keepInterrupted(operation, turn.answers)
     }
+    const named = namedOverrides(turn)
     const observedInterrupts =
       interrupts && interrupts.length > 0
         ? {
@@ -1943,6 +2010,7 @@ export abstract class SessionTurn<
             interrupts,
             ...storedUser(sender),
             ...(turn.context !== undefined ? { context: turn.context } : {}),
+            ...(Object.keys(named).length > 0 ? { overrides: named } : {}),
           }
         : undefined
     // Each resumed item whose tool ran is used up, even when the turn fails
@@ -2096,6 +2164,30 @@ function savedRouterPick(
  * new message. The run id goes to `metadata.harness.routedRunId`, so the
  * routed history of a later turn still finds the children of the pass.
  */
+/**
+ * The `runTool()` input that started run `runId`, when the log still has it.
+ * A resolve has its own input id, so the tool call id stays `tool-<inputId>`
+ * of this input.
+ */
+function resumedToolTurn(
+  inputs: Iterable<InputState>,
+  runId: string,
+): { inputId: string; tool: ToolTurn } | undefined {
+  for (const row of inputs) {
+    if (row.operationId !== runId || row.input.op !== 'tool') continue
+    const { name, args, meta } = row.input
+    return {
+      inputId: row.inputId,
+      tool: {
+        name,
+        ...(args !== undefined ? { args } : {}),
+        ...(meta ? { meta } : {}),
+      },
+    }
+  }
+  return undefined
+}
+
 function keptAnswer(message: ModelMessage, index: number) {
   const { metadata } = message
   const tanstack = isRecord(metadata) ? metadata.tanstack : undefined

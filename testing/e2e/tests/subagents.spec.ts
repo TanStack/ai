@@ -105,13 +105,43 @@ test.describe('subagents', () => {
     await expect(card.getByTestId('root-text')).toHaveText(
       'Squids have three hearts.',
     )
-    // The card's own thinking widget, not the root one.
-    await expect(card.getByTestId('card-thinking')).toHaveText(
+    // The card's own thinking widget, not the root one. The second part is
+    // empty: OpenAI sends a reasoning item with no summary for the second model
+    // call. The adapter keeps it, because it carries the encrypted reasoning.
+    await expect(card.getByTestId('card-thinking')).toHaveText([
       'Look up the facts first.',
-    )
+      '',
+    ])
     await expect(card.getByTestId('root-thinking')).toHaveCount(0)
     // No card override for the tool, so the root widget renders it.
     await expect(card.getByTestId('root-tool')).toContainText('lookupFacts:')
+  })
+
+  test('a saved card with no component warns and the rest of the thread renders', async ({
+    page,
+  }) => {
+    const warnings: Array<string> = []
+    page.on('console', (message) => {
+      if (message.text().includes('Missing subagentsComponents')) {
+        warnings.push(message.text())
+      }
+    })
+    await page.goto('/subagents-ui-test?saved=true')
+    await page.waitForLoadState('networkidle')
+
+    await expect(page.getByTestId('message-count')).toHaveText('1')
+    await expect(page.getByText('Research is done.')).toBeVisible()
+    // The registered card renders inline and in the live list.
+    await expect(page.getByTestId('card-researcher')).toHaveCount(2)
+    await expect(
+      page.getByTestId('subagent-list').getByTestId('card-researcher'),
+    ).toContainText('Squids have three hearts.')
+    await expect(page.getByText('Old notes.')).toHaveCount(0)
+    await expect
+      .poll(() => warnings)
+      .toEqual([
+        '[tanstack-ai-ui] Missing subagentsComponents.oldResearcher component',
+      ])
   })
 
   test('without a router the model starts the child and reads its result', async ({

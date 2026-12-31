@@ -18,7 +18,7 @@ export interface NeonCatalogModel {
   id: string
   provider?: string
   released?: boolean
-  /** `'embedding'` for an embedding model. Chat models have no `type`. */
+  /** `'embedding'` for embeddings or `'decision'` for System One. Chat models have no `type`. */
   type?: string
   reasoning?: boolean
   reasoning_options?: Array<{ type: string; values?: Array<string> }>
@@ -35,6 +35,8 @@ export interface NeonCatalogModel {
     responses?: boolean
     native_dialect?: string
     embeddings?: boolean
+    decision?: boolean
+    image_output?: boolean
   }
   [key: string]: unknown
 }

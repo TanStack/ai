@@ -9,8 +9,13 @@ import {
   toServerSentEventsResponse,
   toolDefinition,
 } from '@tanstack/ai'
+import {
+  contentGuardMiddleware,
+  toolCacheMiddleware,
+} from '@tanstack/ai/middlewares'
 import { otelMiddleware } from '@tanstack/ai/middlewares/otel'
 import { memoryMiddleware } from '@tanstack/ai-memory'
+import { inMemory } from '@tanstack/ai-memory/in-memory'
 import type { MemoryAdapter } from '@tanstack/ai-memory'
 import { clientContextToolDefinition } from '@/lib/middleware-test-tools'
 import {
@@ -418,6 +423,21 @@ function createFakeMemoryAdapter(captureId: string): MemoryAdapter {
 }
 
 /**
+ * A real `inMemory()` store with one Russian memory. A new record scores 0.19
+ * with no shared words, so only a word match brings it over `minScore`.
+ */
+async function createRussianMemoryAdapter(
+  threadId: string,
+): Promise<MemoryAdapter> {
+  const adapter = inMemory({ minScore: 0.2 })
+  await adapter.save(
+    { threadId },
+    { user: 'Мой паспорт в сейфе', assistant: '' },
+  )
+  return adapter
+}
+
+/**
  * Recorder placed AFTER `memoryMiddleware` so it observes the config the model
  * actually sees — i.e. WITH the recalled system prompt + tools already merged
  * in. Records that into the per-testId memory capture.
@@ -613,6 +633,30 @@ export const Route = createFileRoute('/api/middleware-test')({
 
           if (middlewareMode === 'chunk-transform')
             middleware.push(chunkTransformMiddleware)
+          if (
+            middlewareMode === 'content-guard-delta' ||
+            middlewareMode === 'content-guard-delta-block'
+          ) {
+            middleware.push(
+              contentGuardMiddleware({
+                rules: [{ pattern: /Hello/g, replacement: '[REDACTED]' }],
+                strategy: 'delta',
+                blockOnMatch: middlewareMode === 'content-guard-delta-block',
+              }),
+              {
+                name: 'content-guard-observer',
+                onChunk(ctx, chunk) {
+                  if (chunk.type !== 'TEXT_MESSAGE_CONTENT') return
+                  const content: unknown = Reflect.get(chunk, 'content')
+                  ctx.emitCustomEvent('content-guard:downstream', {
+                    delta: chunk.delta,
+                    hasContent: 'content' in chunk,
+                    ...(typeof content === 'string' ? { content } : {}),
+                  })
+                },
+              },
+            )
+          }
           if (middlewareMode === 'tool-skip')
             middleware.push(toolSkipMiddleware)
           if (
@@ -636,6 +680,17 @@ export const Route = createFileRoute('/api/middleware-test')({
             middleware.push(toolBadArgsMiddleware)
           if (middlewareMode === 'tool-guard')
             middleware.push(toolRewriteMiddleware, toolGuardMiddleware)
+          if (middlewareMode === 'tool-cache-guard') {
+            let denied = false
+            middleware.push(toolCacheMiddleware(), {
+              name: 'deny-first-call',
+              onGuardToolCall() {
+                if (denied) return
+                denied = true
+                return { type: 'skip', result: 'denied' }
+              },
+            })
+          }
           if (middlewareMode === 'capability') {
             // Order matters: the provider's setup() must run before the
             // consumer reads the capability. Array order is preserved.
@@ -675,7 +730,10 @@ export const Route = createFileRoute('/api/middleware-test')({
               genericScenario,
             )
           }
-          if (middlewareMode === 'memory') {
+          if (
+            middlewareMode === 'memory' ||
+            middlewareMode === 'memory-words'
+          ) {
             if (!testId) {
               return new Response(
                 JSON.stringify({ error: 'memory mode requires testId' }),
@@ -688,7 +746,10 @@ export const Route = createFileRoute('/api/middleware-test')({
             resetMemoryCapture(testId)
             middleware.push(
               memoryMiddleware({
-                adapter: createFakeMemoryAdapter(testId),
+                adapter:
+                  middlewareMode === 'memory-words'
+                    ? await createRussianMemoryAdapter(testId)
+                    : createFakeMemoryAdapter(testId),
                 scope: { threadId: testId },
               }),
               createMemoryConfigRecorder(testId),

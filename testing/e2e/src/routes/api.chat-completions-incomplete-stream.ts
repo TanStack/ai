@@ -20,12 +20,15 @@ export const Route = createFileRoute('/api/chat-completions-incomplete-stream')(
               choices: [
                 {
                   index: 0,
-                  delta: {
-                    content:
-                      scenario === 'object-content'
-                        ? { text: 'partial' }
-                        : 'partial',
-                  },
+                  delta:
+                    scenario === 'refusal'
+                      ? { refusal: "I can't help with that." }
+                      : {
+                          content:
+                            scenario === 'object-content'
+                              ? { text: 'partial' }
+                              : 'partial',
+                        },
                   finish_reason: null,
                 },
               ],
@@ -87,6 +90,7 @@ export const Route = createFileRoute('/api/chat-completions-incomplete-stream')(
                   scenario === 'complete' ||
                   scenario === 'no-choices' ||
                   scenario === 'object-content' ||
+                  scenario === 'refusal' ||
                   scenario === 'unknown-finish' ||
                   requests++ > 0
                 const payload = complete

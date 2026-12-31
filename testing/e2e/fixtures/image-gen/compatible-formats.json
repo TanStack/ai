@@ -1,0 +1,13 @@
+{
+  "fixtures": [
+    {
+      "match": { "userMessage": "[compatible-image-formats]" },
+      "response": {
+        "images": [
+          { "b64Json": "/9j/4AAQ", "revisedPrompt": "A JPEG guitar" },
+          { "b64Json": "UklGRgAAAABXRUJQ" }
+        ]
+      }
+    }
+  ]
+}

@@ -1,5 +1,84 @@
 # @tanstack/ai-mistral
 
+## 1.3.0
+
+### Minor Changes
+
+- [#1964](https://github.com/TanStack/ai/pull/1964) [`da2b8cd`](https://github.com/TanStack/ai/commit/da2b8cd3c1a3b88dd7fc8ab7cf69f03a44c64130) - Add live transcription adapters for `transcriptionSession()`:
+
+  - `deepgramLiveTranscription()` in the new `@tanstack/ai-deepgram` package (Nova-3 and Flux).
+  - `elevenlabsLiveTranscription()` for Scribe realtime.
+  - `openaiLiveTranscription()` for OpenAI realtime transcription sessions.
+  - `grokLiveTranscription()` for xAI streaming speech-to-text.
+  - `geminiLiveTranscription()` for Gemini Live transcription.
+  - `mistralLiveTranscription()` for Mistral Voxtral realtime.
+  - `cloudflareLiveTranscription()` for Deepgram Nova-3 and Flux through the Workers AI binding.
+
+- [#2695](https://github.com/TanStack/ai/pull/2695) [`008b699`](https://github.com/TanStack/ai/commit/008b6991e8ba3f08536b4ba00df973bf98ccf58a) - `mistral-5-flash`, `mistral-5-nano`, `mistral-5-0-flash`, and `mistral-5-0-nano` now accept `document` input, such as a PDF.
+
+- [#2695](https://github.com/TanStack/ai/pull/2695) [`008b699`](https://github.com/TanStack/ai/commit/008b6991e8ba3f08536b4ba00df973bf98ccf58a) - `chat({ reasoning })` now works on `mistral-5-flash`, `mistral-5-nano`, `mistral-5-0-flash`, and `mistral-5-0-nano`. They take `low`, `high`, and `max`.
+
+### Patch Changes
+
+- [#2717](https://github.com/TanStack/ai/pull/2717) [`a109380`](https://github.com/TanStack/ai/commit/a109380f16ba62453112b683e9de39a043cdc198) - Fix tool inputs that lost the keys of an open object, such as `z.array(z.record(z.string(), z.string()))` or `z.looseObject()`. The adapter told Mistral that these objects accept no extra keys. It now sends the schema unchanged with `strict: false`. A list of records or a nullable record in `outputSchema` is fixed too.
+
+- [#2105](https://github.com/TanStack/ai/pull/2105) [`58a8848`](https://github.com/TanStack/ai/commit/58a8848d61b92dd5bf09f77b6d40435a825837ad) - The provider clients now build their requests with a client that Kubb generates from the modelschemas OpenAPI document of each provider. Adapter options, results, errors, retries, and headers do not change. Calls that the documents do not describe (file uploads, job status, model lists) still use the hand-written code. `@tanstack/ai-utils` has a new `@tanstack/ai-utils/kubb` entry point with the shared runtime of the generated clients and `sendWith()`, which sends a generated request through a provider's own fetch code.
+
+  `createElevenLabsClient()` takes an optional `fetch`, like the ElevenLabs SDK option of the same name.
+
+  Each request body is now type-checked against the generated OpenAPI types. Groq, Lovable, Neon, and the Vercel AI Gateway type-check those bodies the same way.
+
+  Breaking for `@tanstack/openai-base`: `OpenAIClientLike` takes the generated request body types, so an `OpenAI` or `AzureOpenAI` SDK instance type-checks as the adapter client only while the installed `openai` types agree with the generated ones. Build the client with `createOpenAIClient({ apiKey, baseURL })` instead. `@tanstack/openai-base` also exports the generated body types for speech, transcription, embeddings, image generation, image edit and video.
+
+  `@tanstack/ai-mistral` sends a `json_schema` response format in snake_case on the streaming path, as the API expects. `@tanstack/ai-elevenlabs` sends a string `entityDetection` or `entityRedaction` value in transcription requests, where before it dropped it.
+
+  Cohere (embed), Ollama (chat and embed), World Labs, Ollaya, TypeSafe and Reactor (session token) now send through generated clients too. World Labs no longer carries its own copy of the OpenAPI spec. Bedrock checks its Converse request bodies against the generated types and still sends through the AWS SDK. Muse checks its Chat Completions request against Meta's own generated types. Ollama requests built from adapter config no longer send the `ollama-js` `User-Agent`, and in Node an image string that is a local file path is sent as is, not read from disk.
+
+  Breaking for `@tanstack/ai-fal`: the per-model types (`FalModelInput`, `FalModelOutput`, image sizes and video durations) come from the fal schemas on modelschemas instead of `@fal-ai/client`. Field types follow the live schemas, so some fields change (for example a duration that the API takes as a number). `*_url` and `*_urls` fields still accept a `Blob` for the client to upload.
+
+  The Sora and Grok Imagine video duration tables are generated from the modelschemas video documents, as fal's are. The values do not change. `GROK_VIDEO_DURATIONS` now also lists `grok-imagine-video-1.5-lite` and leaves out `step`, which defaults to 1.
+
+  The media-generation skill tells you to regenerate fal image fields with `pnpm generate:provider-clients`. It says fal video `duration` comes from the activity schemas.
+
+- [#2604](https://github.com/TanStack/ai/pull/2604) [`81d99b4`](https://github.com/TanStack/ai/commit/81d99b4ef4a25ff2380252158ead7196497a378d) - Fix structured output when a Mistral model reasons. Mistral then sends the answer as a list of thinking and text chunks. The adapter read that list as an empty answer and failed with `Failed to parse structured output as JSON`. It now parses the text chunks.
+
+- [#2723](https://github.com/TanStack/ai/pull/2723) [`0901c09`](https://github.com/TanStack/ai/commit/0901c09f514c67d50d11a53c7062708b254f6f22) - Refresh provider HTTP clients from modelschemas.
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`0bddbb3`](https://github.com/TanStack/ai/commit/0bddbb3747e24731812c0c0e006d1592abdff65a), [`c3ae9e5`](https://github.com/TanStack/ai/commit/c3ae9e5d4eee76212fbb3ca1f55eb8914a6e9478), [`93dab2d`](https://github.com/TanStack/ai/commit/93dab2d8df36b4f544208c27ef54898d357f784d), [`f8160b5`](https://github.com/TanStack/ai/commit/f8160b5b7c4dd448c6298bdc193fa2df5b3a5563), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`6a18e9e`](https://github.com/TanStack/ai/commit/6a18e9e32c46b7be43b7fe92e2f56a5378990930), [`acc2a0b`](https://github.com/TanStack/ai/commit/acc2a0b441b7361e1f386d0d918a769d0fb8ddfa), [`97800bb`](https://github.com/TanStack/ai/commit/97800bb0cb951b8674f4d40279ac68d200be7211), [`58a8848`](https://github.com/TanStack/ai/commit/58a8848d61b92dd5bf09f77b6d40435a825837ad), [`b9302a1`](https://github.com/TanStack/ai/commit/b9302a1c2f8b3c06304e5def1a5e87b3964b5d3e), [`da2b8cd`](https://github.com/TanStack/ai/commit/da2b8cd3c1a3b88dd7fc8ab7cf69f03a44c64130), [`da2b8cd`](https://github.com/TanStack/ai/commit/da2b8cd3c1a3b88dd7fc8ab7cf69f03a44c64130), [`46d0819`](https://github.com/TanStack/ai/commit/46d08190890b5193e7df4d4530552a8b87a57570), [`a109380`](https://github.com/TanStack/ai/commit/a109380f16ba62453112b683e9de39a043cdc198), [`56293f8`](https://github.com/TanStack/ai/commit/56293f8563ab8ef54eaaef30c9a196a1fb7b52d2), [`0f69074`](https://github.com/TanStack/ai/commit/0f69074a50275719745b8dd2b8f76ce167c13368), [`d1d6881`](https://github.com/TanStack/ai/commit/d1d6881b7be20f078aa7c0af4a68dfdb0095fa94), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c), [`c6f5cec`](https://github.com/TanStack/ai/commit/c6f5cecbc931e1c3e1a0ab49ae9dfcbc91596c4b), [`6d1d821`](https://github.com/TanStack/ai/commit/6d1d821701cd4aa0321490f0aae987c5f19661a4), [`28a5f1f`](https://github.com/TanStack/ai/commit/28a5f1ff95ed02f26f035b3ee843604f24574a4f), [`bbcfb12`](https://github.com/TanStack/ai/commit/bbcfb12f1ef3b3b1bf9cae2240c849106604dcf2)]:
+  - @tanstack/ai@1.17.0
+  - @tanstack/ai-utils@1.3.0
+
+## 1.2.4
+
+### Patch Changes
+
+- [#2610](https://github.com/TanStack/ai/pull/2610) [`f68cbf4`](https://github.com/TanStack/ai/commit/f68cbf4dd79e34748d6807341d0eaba604655160) - Update model metadata from modelschemas
+
+## 1.2.3
+
+### Patch Changes
+
+- [#2496](https://github.com/TanStack/ai/pull/2496) [`0bc5002`](https://github.com/TanStack/ai/commit/0bc5002de7ee3d2b89b422dbef0b45abdc468640) - A Mistral chat stream that ends without a `finish_reason` now ends in `RUN_ERROR` with code `incomplete-stream` instead of finishing as `stop`, like the Anthropic and Bedrock adapters for a stream that ends before its stop signal. The text that arrived and the reported usage stay on the events.
+
+- [#2497](https://github.com/TanStack/ai/pull/2497) [`e182eaf`](https://github.com/TanStack/ai/commit/e182eaf86ea6e1e2187d33b4bd0cff6e33efcff4) - When a Mistral chat request gets a non-2xx HTTP response, the `RUN_ERROR` now carries the HTTP `status`, like the other adapters. When the response body is a JSON object or array, it also carries that body as `rawEvent`, and `errorType` when the body has a valid `type`. Before, the status and body survived only inside the error message.
+
+- [#1308](https://github.com/TanStack/ai/pull/1308) [`95ebe3d`](https://github.com/TanStack/ai/commit/95ebe3d19a4ccc3567c04e40aee34decff0877d0) - Model metadata no longer carries prices. Nothing read them, and prices change faster than a package release. To price a call, read the live rate card from modelschemas: see the Model Prices guide.
+
+- Updated dependencies [[`c5a31eb`](https://github.com/TanStack/ai/commit/c5a31eb62f51c368fdc9d609f49dbf97c20f26a5), [`687aabc`](https://github.com/TanStack/ai/commit/687aabc24e30c579713f13cdb178db95428e5667), [`7b7dc89`](https://github.com/TanStack/ai/commit/7b7dc892865191c21f3b80a1e5b404ba2addb987), [`b8ddd1c`](https://github.com/TanStack/ai/commit/b8ddd1ca462f82502c6288fed6bc211cf558d271), [`f27a6aa`](https://github.com/TanStack/ai/commit/f27a6aa1c61ded102549fc0544aa7871ec62dc53), [`b835085`](https://github.com/TanStack/ai/commit/b8350856d7961f311ff0f1a43c6f7d4fe457663e), [`3945afb`](https://github.com/TanStack/ai/commit/3945afb323664ba6676d8a022eda15b8280c0c47), [`780ec8e`](https://github.com/TanStack/ai/commit/780ec8e53b37a8d9215f2b93fefaba06cfea0b98), [`07d1db3`](https://github.com/TanStack/ai/commit/07d1db332b04e271e04364874f5cb36a705f0418), [`19912ac`](https://github.com/TanStack/ai/commit/19912aca1df5006c0c12afcd2d32fb3af9ff3502), [`ab9f96c`](https://github.com/TanStack/ai/commit/ab9f96cd90fae45c73e7de369284f7a233530ee3), [`5e45218`](https://github.com/TanStack/ai/commit/5e4521811d21c4a02d982d7ce57dac7788859092), [`1601fcd`](https://github.com/TanStack/ai/commit/1601fcd6a8e1bd7fcc0ea98b448852f2c645dae4), [`179b6da`](https://github.com/TanStack/ai/commit/179b6dabe8c92371405c292de648585d89fb2dfb), [`d808481`](https://github.com/TanStack/ai/commit/d808481896f7fc5e5dfc2bceaaf26328bfe9292e), [`a555ae8`](https://github.com/TanStack/ai/commit/a555ae87c5b9aa80bee92520f7f452a4da0b9bee), [`5ea87a0`](https://github.com/TanStack/ai/commit/5ea87a0dd20ca99a089d9833ff0d22541d7e7038), [`40f3c67`](https://github.com/TanStack/ai/commit/40f3c6711133a30fe55bbd265075c12624584085), [`a244a07`](https://github.com/TanStack/ai/commit/a244a0763c606a3bcf2be31bcecbf08222a7fb1f), [`60440e0`](https://github.com/TanStack/ai/commit/60440e01eaf52ad00d01cd7af8b7411bb05c3f31), [`8b40380`](https://github.com/TanStack/ai/commit/8b40380cbfc709d94587e2594dbab5cfacd4ca26)]:
+  - @tanstack/ai@1.15.0
+  - @tanstack/ai-utils@1.2.0
+
+## 1.2.2
+
+### Patch Changes
+
+- [#2324](https://github.com/TanStack/ai/pull/2324) [`2f3e841`](https://github.com/TanStack/ai/commit/2f3e841e7af04fa6a4fc7efa89c2d99819d74a2f) - The Mistral embedding adapter keeps its `timeoutMs` (30 s by default) when the caller passes an `abortSignal`. Before, the signal replaced the timeout, so a request that never answered could hang.
+
+- [#2303](https://github.com/TanStack/ai/pull/2303) [`564ba10`](https://github.com/TanStack/ai/commit/564ba108e52fdef07329fecd908dcce99c8ee95f) - Ignore and log Mistral tool argument deltas that arrive after `TOOL_CALL_END`.
+
+- Updated dependencies [[`531551a`](https://github.com/TanStack/ai/commit/531551a7691fa1f622e0db133fad6c8880a928fe), [`c82fb6b`](https://github.com/TanStack/ai/commit/c82fb6b2debaf3fc3037fe48179faaa042a5b4b1), [`6f9f3be`](https://github.com/TanStack/ai/commit/6f9f3be3e5080ca8b0dbbe5b962cf15e5c9dab09), [`272de92`](https://github.com/TanStack/ai/commit/272de920da9d3cb9a820f0cf240e76dcdd080260), [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669)]:
+  - @tanstack/ai@1.14.0
+
 ## 1.2.1
 
 ### Patch Changes

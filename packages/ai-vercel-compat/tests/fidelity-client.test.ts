@@ -372,6 +372,91 @@ describe('AI SDK server, TanStack client: fidelity', () => {
     ])
   })
 
+  const start = { google: { thoughtSignature: 'sig-start' } }
+  const delta = { anthropic: { signature: 'sig-delta' } }
+  const end = { google: { thoughtSignature: 'sig-end' } }
+
+  it.each([
+    { source: 'start only', start, expected: start },
+    { source: 'delta only', delta, expected: delta },
+    { source: 'delta over start', start, delta, expected: delta },
+    { source: 'end over delta and start', start, delta, end, expected: end },
+  ])('replays reasoning metadata from $source', async (test) => {
+    const turn: Array<UIMessageChunk> = [
+      { type: 'start', messageId: 'a-1' },
+      { type: 'reasoning-start', id: '0', providerMetadata: test.start },
+      {
+        type: 'reasoning-delta',
+        id: '0',
+        delta: 'Hmm',
+        providerMetadata: test.delta,
+      },
+      { type: 'reasoning-delta', id: '0', delta: '.' },
+      { type: 'reasoning-end', id: '0', providerMetadata: test.end },
+      { type: 'finish', finishReason: 'stop' },
+    ]
+    const events = await collect(turn)
+    expect(
+      events.filter(
+        (e) =>
+          e.type === EventType.REASONING_ENCRYPTED_VALUE ||
+          e.type === EventType.REASONING_MESSAGE_END,
+      ),
+    ).toEqual([
+      {
+        type: EventType.REASONING_ENCRYPTED_VALUE,
+        subtype: 'message',
+        entityId: 'a-1-reasoning-0',
+        encryptedValue: JSON.stringify(test.expected),
+      },
+      { type: EventType.REASONING_MESSAGE_END, messageId: 'a-1-reasoning-0' },
+    ])
+
+    const { requests, transport } = fakeTransport([turn, [{ type: 'finish' }]])
+    const client = new ChatClient({
+      threadId: 'thread-1',
+      connection: fromChatTransport(transport),
+    })
+    await client.sendMessage('Think')
+    await client.sendMessage('Continue')
+
+    const sent = requests[1]!.find((m) => m.role === 'assistant')
+    expect(sent?.parts).toEqual([
+      { type: 'reasoning', text: 'Hmm.', providerMetadata: test.expected },
+    ])
+    const model = await convertToModelMessages(requests[1]!)
+    expect(model.find((m) => m.role === 'assistant')?.content).toEqual([
+      { type: 'reasoning', text: 'Hmm.', providerOptions: test.expected },
+    ])
+  })
+
+  it('does not reuse reasoning metadata across steps with the same id', async () => {
+    const events = await collect([
+      { type: 'start', messageId: 'a-1' },
+      { type: 'start-step' },
+      { type: 'reasoning-start', id: '0', providerMetadata: start },
+      { type: 'reasoning-delta', id: '0', delta: 'First' },
+      { type: 'reasoning-end', id: '0' },
+      { type: 'finish-step' },
+      { type: 'start-step' },
+      { type: 'reasoning-start', id: '0' },
+      { type: 'reasoning-delta', id: '0', delta: 'Second' },
+      { type: 'reasoning-end', id: '0' },
+      { type: 'finish-step' },
+      { type: 'finish' },
+    ])
+    expect(
+      events.filter((e) => e.type === EventType.REASONING_ENCRYPTED_VALUE),
+    ).toEqual([
+      {
+        type: EventType.REASONING_ENCRYPTED_VALUE,
+        subtype: 'message',
+        entityId: 'a-1-reasoning-0',
+        encryptedValue: JSON.stringify(start),
+      },
+    ])
+  })
+
   it('sends a text-encoded tool input as JSON once', async () => {
     const out = await collect([
       {

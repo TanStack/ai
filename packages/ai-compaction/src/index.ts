@@ -715,7 +715,7 @@ export function clearToolResults(
     stub?: string
   } = {},
 ): CompactionStrategy {
-  const keepN = options.keepRecentToolResults ?? 3
+  const keepN = Math.max(0, options.keepRecentToolResults ?? 3)
   const stub = options.stub ?? '[tool output cleared to save context]'
   const strategy: CompactionStrategy = (messages) => {
     const toolIndexes: Array<number> = []
@@ -723,7 +723,10 @@ export function clearToolResults(
       if (m.role === 'tool') toolIndexes.push(i)
     })
     if (toolIndexes.length <= keepN) return null
-    const clearBefore = toolIndexes[toolIndexes.length - keepN] ?? 0
+    const clearBefore =
+      keepN === 0
+        ? messages.length
+        : (toolIndexes[toolIndexes.length - keepN] ?? 0)
     let changed = false
     const next = messages.map((m, i) => {
       if (m.role === 'tool' && i < clearBefore && m.content !== stub) {
@@ -734,15 +737,20 @@ export function clearToolResults(
     })
     return changed ? next : null
   }
-  return identifyStrategy(strategy, `clear-tool-results:${keepN}:${stub}`)
+  return identifyStrategy(
+    strategy,
+    `clear-tool-results:${keepN === 0 ? 'all' : keepN}:${stub}`,
+  )
 }
 
 /**
- * Run several strategies in order, escalating: stop as soon as the running
- * estimate is back under `maxTokens`. Put the cheap, targeted strategy first
- * (for example {@link clearToolResults}) and a broad fallback last (for example
- * {@link evictOldest}) — the fallback only runs when clearing was not enough.
- * A strategy that returns `null` (no change) is skipped and the next one runs.
+ * Run several strategies in order. Skip a strategy that returns `null`.
+ * After a strategy returns a new list, stop when the estimate is at or under
+ * `maxTokens`. The check is after that change, so a call that is already
+ * under the budget (a forced compact, an overflow retry, a background
+ * summary) still runs until one strategy changes the list. Put the cheap
+ * strategy first (for example {@link clearToolResults}) and a broad fallback
+ * last (for example {@link evictOldest}).
  *
  * @example
  * ```ts
@@ -759,12 +767,11 @@ export function composeStrategies(
     let current: ReadonlyArray<ModelMessage> = messages
     let result: Array<ModelMessage> | null = null
     for (const itemStrategy of strategies) {
-      if (sum(current, ctx.estimate) <= ctx.maxTokens) break
       const out = await itemStrategy(current, ctx)
-      if (out) {
-        current = out
-        result = out
-      }
+      if (!out) continue
+      current = out
+      result = out
+      if (sum(current, ctx.estimate) <= ctx.maxTokens) break
     }
     return result
   }
@@ -810,11 +817,11 @@ export function withCompaction(
   const native = options.native
   const nativeCompact = native?.compact?.bind(native)
   /**
-   * The chat fields of the last `onConfig`, so a compact after the turn
-   * (no config argument) still sends the tools and the system prompts.
+   * The chat fields of this run's last `onConfig`, so a compact after the
+   * turn (no config argument) still sends the tools and the system prompts.
    */
-  const nativeInputs = new Map<
-    string,
+  const nativeInputs = new WeakMap<
+    ChatMiddlewareContext,
     Pick<
       ChatMiddlewareConfig,
       'systemPrompts' | 'tools' | 'modelOptions' | 'reasoning' | 'wrapFetch'
@@ -836,7 +843,7 @@ export function withCompaction(
           if (failedNative.get(native)?.has(ctx.model)) {
             return configured(messages, compaction)
           }
-          const input = config ?? nativeInputs.get(ctx.threadId)
+          const input = config ?? nativeInputs.get(ctx)
           const systemPrompts = input?.systemPrompts ?? ctx.systemPrompts
           const modelOptions = input?.modelOptions ?? ctx.modelOptions
           try {
@@ -1127,15 +1134,21 @@ export function withCompaction(
       ctx.retry()
     },
     async onConfig(ctx, config) {
-      nativeInputs.set(ctx.threadId, {
-        systemPrompts: config.systemPrompts,
-        tools: config.tools,
-        ...(config.modelOptions !== undefined && {
-          modelOptions: config.modelOptions,
-        }),
-        ...(config.reasoning !== undefined && { reasoning: config.reasoning }),
-        ...(config.wrapFetch !== undefined && { wrapFetch: config.wrapFetch }),
-      })
+      if (nativeCompact) {
+        nativeInputs.set(ctx, {
+          systemPrompts: config.systemPrompts,
+          tools: config.tools,
+          ...(config.modelOptions !== undefined && {
+            modelOptions: config.modelOptions,
+          }),
+          ...(config.reasoning !== undefined && {
+            reasoning: config.reasoning,
+          }),
+          ...(config.wrapFetch !== undefined && {
+            wrapFetch: config.wrapFetch,
+          }),
+        })
+      }
       // init is discarded by the engine rebuild and can run before persistence
       // hydrates the thread. Compact only on model-bound phases.
       if (ctx.phase === 'init') return
@@ -1165,18 +1178,23 @@ export function withCompaction(
       let workingMessages = inputMessages
       let reusedCheckpoint = false
 
-      if (metadata && inputMessages === messages) {
+      // The checkpoint is of the list this call compacts, also when an
+      // earlier middleware made it provider-only. The hash of its prefix
+      // tells whether the next call can reuse it.
+      if (metadata) {
         const stored = await metadata.get(CHECKPOINT_NAMESPACE, ctx.threadId)
         if (
           isCompactionCheckpoint(stored) &&
           stored.strategyKey === checkpointKey &&
-          stored.sourceMessageCount <= messages.length &&
+          stored.sourceMessageCount <= inputMessages.length &&
           stored.sourceHash ===
-            (await hashMessages(messages.slice(0, stored.sourceMessageCount)))
+            (await hashMessages(
+              inputMessages.slice(0, stored.sourceMessageCount),
+            ))
         ) {
           workingMessages = [
             ...stored.compactedMessages,
-            ...messages.slice(stored.sourceMessageCount),
+            ...inputMessages.slice(stored.sourceMessageCount),
           ]
           reusedCheckpoint = true
         }
@@ -1238,11 +1256,11 @@ export function withCompaction(
               }),
             ])
           }
-        } else if (!error && metadata && inputMessages === messages) {
+        } else if (!error && metadata) {
           const checkpoint: CompactionCheckpoint = {
             schemaVersion: 1,
-            sourceMessageCount: messages.length,
-            sourceHash: await hashMessages(messages),
+            sourceMessageCount: inputMessages.length,
+            sourceHash: await hashMessages(inputMessages),
             strategyKey: checkpointKey,
             compactedMessages: next,
           }

@@ -204,6 +204,27 @@ describe('processConverseStream', () => {
     })
   })
 
+  it.each(['malformed_tool_use', 'malformed_model_output'])(
+    'ends with a RUN_ERROR when the stop reason is %s',
+    async (stopReason) => {
+      const events = await collect(
+        { messageStop: { stopReason } },
+        {
+          metadata: {
+            usage: { inputTokens: 7, outputTokens: 11, totalTokens: 18 },
+          },
+        },
+      )
+      expect(events.some((e) => e.type === EventType.RUN_FINISHED)).toBe(false)
+      const errors = events.filter((e) => e.type === EventType.RUN_ERROR)
+      expect(errors).toHaveLength(1)
+      expect(errors[0]).toMatchObject({
+        code: stopReason,
+        usage: { promptTokens: 7, completionTokens: 11, totalTokens: 18 },
+      })
+    },
+  )
+
   // Run one text turn with this metadata usage and return the usage on the
   // terminal RUN_FINISHED.
   async function finishedUsage(usage: ConverseTokenUsage) {

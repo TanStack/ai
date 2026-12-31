@@ -39,6 +39,8 @@ const SCENARIOS: Array<[prompt: string, expect: string]> = [
   ['[ai-sdk-bad-args]', 'tool-input-error: lookup result is an error'],
   ['[ai-sdk-client-tool]', 'client tool runs: "You are in Berlin."'],
   ['[ai-sdk-reasoning]', 'thinking "Compare necks." then the text'],
+  ['[ai-sdk-signature-start]', 'reasoning-start signature on thinking'],
+  ['[ai-sdk-signature-delta]', 'reasoning-delta signature on thinking'],
   ['[ai-sdk-structured]', 'structured-output {"name":"Stratocaster",...}'],
   ['[ai-sdk-data]', 'one data-search activity, updated in place'],
   ['[ai-sdk-data-two]', 'data-search and data-weather, same id, two cards'],
@@ -173,6 +175,13 @@ function ChatView({
         {parts
           .flatMap((part) => (part.type === 'thinking' ? [part.content] : []))
           .join('')}
+      </div>
+      <div data-testid="thinking-signature">
+        {parts
+          .flatMap((part) =>
+            part.type === 'thinking' && part.signature ? [part.signature] : [],
+          )
+          .join(',')}
       </div>
       <div data-testid="structured">
         {parts

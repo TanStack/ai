@@ -1400,12 +1400,9 @@ describe('joins', () => {
   it('adds nothing from onJoin to a turn cancelled while the hook runs', async () => {
     const inJoin = gate()
     const releaseJoin = gate()
+    // The cancelled turn makes no model call, so the steer gets the next answer.
     const { host, session, calls, wait } = await openJoins(
-      [
-        () => toolCall('wait', {}),
-        () => text('cancelled answer'),
-        () => text('steer answer'),
-      ],
+      [() => toolCall('wait', {}), () => text('steer answer')],
       {
         onJoin: async () => {
           inJoin.open()
@@ -1426,6 +1423,8 @@ describe('joins', () => {
 
     await expect(turn).rejects.toThrow('Cancelled')
     expect(await steer).toEqual({ text: 'steer answer', media: [] })
+    // One call for the turn before the cancel, one for the steer.
+    expect(calls).toHaveLength(2)
     for (const call of calls) expect(messageTexts(call)).not.toContain('hook')
     expect(messageTexts(calls.at(-1))).toContain('more')
     expect((await session.settled({ inputId: 's1' })).operationId).not.toBe(
@@ -1472,6 +1471,68 @@ describe('joins', () => {
       outcome: 'aborted',
     })
     expect(await b).toEqual({ text: 'b answer', media: [] })
+    await host.close()
+  })
+
+  it('ends the first pass as a hand-off when a late-join steer continues the turn on the same runId', async () => {
+    const firstModelStarted = gate()
+    const releaseFirstModel = gate()
+    const deploy = toolDefinition({
+      name: 'deploy',
+      description: 'Deploy',
+      needsApproval: true,
+      inputSchema: z.object({}),
+    }).server(() => ({ ok: true }))
+
+    const { adapter } = mockAdapter([
+      () =>
+        (async function* () {
+          firstModelStarted.open()
+          await releaseFirstModel.opened
+          yield* text('First pass.')
+        })(),
+      () => toolCall('deploy', {}, 'tc-deploy'),
+    ])
+
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/late-steer-handoff',
+        adapter,
+        tools: [deploy],
+      }),
+      { threadId: 't-late-handoff' },
+    )
+
+    const turn = session.send('Start.')
+    const finishedChunks: Array<
+      Extract<StreamChunk, { type: 'RUN_FINISHED' }>
+    > = []
+    const collect = (async () => {
+      for await (const entry of turn.events()) {
+        if (entry.event.type === EventType.RUN_FINISHED) {
+          finishedChunks.push(entry.event)
+        }
+      }
+    })()
+
+    await firstModelStarted.opened
+    const steer = session.send('Deploy now.', {
+      busy: 'steer',
+      inputId: 'steer-deploy',
+    })
+    await steer.receipt
+    releaseFirstModel.open()
+
+    const result = await turn
+    await collect
+    expect(result.interrupts).toHaveLength(1)
+    expect(finishedChunks).toHaveLength(2)
+    expect(finishedChunks[0]?.metadata?.tanstack?.finishReason).toBe(
+      'tool_calls',
+    )
+    expect(finishedChunks[0]?.outcome).toBeUndefined()
+    expect(finishedChunks[1]?.outcome?.type).toBe('interrupt')
     await host.close()
   })
 })

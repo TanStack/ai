@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-acp",
-  "version": "1.2.1",
+  "version": "1.2.4",
   "description": "Shared Agent Client Protocol (ACP) transport, session, and AG-UI translation for TanStack AI harness adapters.",
   "author": "",
   "license": "MIT",
@@ -48,7 +48,7 @@
     "test:types": "tsc"
   },
   "dependencies": {
-    "@agentclientprotocol/sdk": "~1.8.0"
+    "@agentclientprotocol/sdk": "~2.15.0"
   },
   "peerDependencies": {
     "@tanstack/ai": "workspace:^",
@@ -66,6 +66,6 @@
     "@tanstack/ai-persistence": "workspace:*",
     "@tanstack/ai-sandbox": "workspace:*",
     "@tanstack/ai-sandbox-local-process": "workspace:*",
-    "@vitest/coverage-v8": "4.1.12"
+    "@vitest/coverage-v8": "5.1.2"
   }
 }

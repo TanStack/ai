@@ -8,7 +8,6 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { OPENAI_MODEL_REASONING } from '../../packages/ai-openai/src/model-meta'
-import { toNativeProviderId } from './ids'
 import { formatReasoningShape, openAIReasoningShape } from './reasoning-shapes'
 
 const ROOT = resolve(__dirname, '../..')
@@ -60,15 +59,18 @@ function typeMapEntry(file: string, typeName: string, constName: string) {
   return match?.[1]
 }
 
+/** OpenRouter writes Claude versions with a dot, Anthropic with a dash. */
+function nativeId(id: string, provider: 'openai' | 'anthropic'): string {
+  return provider === 'anthropic' ? id.replaceAll('.', '-') : id
+}
+
 /** The catalog row of a model. A `:batch` or `:free` row counts when it is the only one. */
 function catalogRow(provider: 'openai' | 'anthropic', model: string) {
   const rows = catalog.filter(
     (row) =>
       row.id.startsWith(`${provider}/`) &&
-      toNativeProviderId(
-        row.id.slice(provider.length + 1).split(':')[0]!,
-        provider,
-      ) === model,
+      nativeId(row.id.slice(provider.length + 1).split(':')[0]!, provider) ===
+        model,
   )
   return rows.find((row) => !row.id.includes(':')) ?? rows[0]
 }
@@ -133,13 +135,9 @@ describe.each(PROVIDERS)('$provider model-meta.ts', (config) => {
   )
 
   it.runIf(config.provider === 'anthropic')(
-    'has sampling options only for models that OpenRouter says take them',
+    'does not offer sampling options on any model',
     () => {
       const wrong = models.flatMap((meta) => {
-        if (EXCEPTIONS[`anthropic:${meta.model}:sampling`]) return []
-        const expected = ['temperature', 'top_p', 'top_k'].some((param) =>
-          meta.params.includes(param),
-        )
         const entry = typeMapEntry(
           config.file,
           config.optionsType,
@@ -152,13 +150,10 @@ describe.each(PROVIDERS)('$provider model-meta.ts', (config) => {
           ['constant', meta.source],
           ['type map', entry],
         ]
-          .filter(
-            ([, source]) =>
-              source!.includes('AnthropicSamplingOptions') !== expected,
-          )
+          .filter(([, source]) => source!.includes('AnthropicSamplingOptions'))
           .map(
             ([where]) =>
-              `${meta.model} (${where}): ${expected ? 'needs' : 'must not have'} AnthropicSamplingOptions`,
+              `${meta.model} (${where}): must not have AnthropicSamplingOptions`,
           )
       })
       expect(wrong).toEqual([])

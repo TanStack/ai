@@ -58,6 +58,8 @@ export type GeminiRealtimeModel =
  * Options for the Gemini realtime client adapter
  */
 export interface GeminiRealtimeOptions {
+  /** Automatically mute during assistant responses (default: false). */
+  muteMicWhileSpeaking?: boolean
   /** Connection mode (default: 'websocket' in browser) */
   connectionMode?: 'websocket'
   model?: GeminiRealtimeModel

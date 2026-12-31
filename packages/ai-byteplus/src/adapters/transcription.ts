@@ -163,18 +163,18 @@ export class BytePlusTranscriptionAdapter<
         modelOptions,
       })
 
-      const response = await this.fetchImpl(
-        `${this.baseURL}${RECOGNIZE_FLASH_PATH}`,
-        {
-          method: 'POST',
-          headers: bytePlusVoiceHeaders(this.apiKey, {
-            ...this.defaultHeaders,
-            [BYTEPLUS_ASR_RESOURCE_HEADER]: BYTEPLUS_ASR_RESOURCE_ID,
-          }),
-          body: JSON.stringify(body),
-          ...(options.abortSignal && { signal: options.abortSignal }),
-        },
-      )
+      const send = options.wrapFetch
+        ? options.wrapFetch(this.fetchImpl)
+        : this.fetchImpl
+      const response = await send(`${this.baseURL}${RECOGNIZE_FLASH_PATH}`, {
+        method: 'POST',
+        headers: bytePlusVoiceHeaders(this.apiKey, {
+          ...this.defaultHeaders,
+          [BYTEPLUS_ASR_RESOURCE_HEADER]: BYTEPLUS_ASR_RESOURCE_ID,
+        }),
+        body: JSON.stringify(body),
+        ...(options.abortSignal && { signal: options.abortSignal }),
+      })
 
       const payload = await readJsonBody(response)
 

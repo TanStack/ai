@@ -7,26 +7,18 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { defineWorkflow, pullRequest, push, setup } from '@tanstack-source/ci'
+import { projectNames, vitestArgs } from '../coverage-shared.ts'
 import type { StepContext } from '@tanstack-source/ci'
 
 // npm for packages and pnpm, nodejs.org when .nvmrc names another Node than the image,
 // and the Playwright CDNs when the locked Playwright changes.
 const egress = [
   'registry.npmjs.org',
-  // The pinned @tanstack/oracles tarball in pnpm-lock.yaml.
-  'pkg.pr.new',
   'nodejs.org',
   'cdn.playwright.dev',
   // cdn.playwright.dev redirects the Chrome download of Playwright 1.65 here.
   'storage.googleapis.com',
   'playwright.download.prss.microsoft.com',
-]
-
-// Nx puts the args after `--` in the task hash. Keep them identical to pr.yml and coverage.yml,
-// or the merge-base run does not get the cache that the warm job fills.
-const vitestArgs = [
-  '--coverage.reporter=json-summary',
-  '--coverage.include=src/**',
 ]
 
 // Outside the checkout: the merge-base checkout can remove or change the scripts,
@@ -61,24 +53,28 @@ if (typeof script === "string" && script.includes("playwright install")) {
 let projects: Array<string> = []
 const hasProjects = () => projects.length > 0
 
-// The sorted names that `nx show projects --json` printed.
-function projectNames(stdout: string) {
-  const names: unknown = JSON.parse(stdout)
-  if (!Array.isArray(names)) {
-    throw new Error(`nx show projects did not print a JSON array: ${stdout}`)
-  }
-  return names.map(String).sort()
-}
-
 // Runs test:coverage for the packages, and collects the summaries into dir.
 // On a failure, it prints the logs of the failed tasks, then throws.
-async function measure(ctx: StepContext, names: Array<string>, dir: string) {
+// With `onBase`, a failure does not throw: a test that fails on the merge base
+// says nothing about the PR, and a PR that fixes it must still pass. The failed
+// package writes no summary, so the compare reports it as new.
+async function measure(
+  ctx: StepContext,
+  names: Array<string>,
+  dir: string,
+  onBase = false,
+) {
   const list = names.join(',')
   const run = await ctx.sh
     .nothrow`pnpm exec nx run-many --targets=test:coverage --projects=${list} --outputStyle=static -- ${vitestArgs}`
   if (run.code !== 0) {
     await ctx.sh`node --disable-warning=ExperimentalWarning ${files.failedLogs} --cache .nx/cache --data .nx/workspace-data || echo ${'Could not print failed task logs'}`
-    throw new Error(`test:coverage failed with exit code ${run.code}`)
+    if (!onBase) {
+      throw new Error(`test:coverage failed with exit code ${run.code}`)
+    }
+    await ctx.sh`echo ${'test:coverage failed on the merge base. The failed packages have no base numbers.'}`
+    await ctx.sh`node ${files.check} --collect ${dir}`
+    return
   }
   await ctx.sh`node ${files.check} --collect ${dir} --expect ${list}`
 }
@@ -127,6 +123,7 @@ export default defineWorkflow('coverage', {
         },
       },
       {
+        // The test job of pr.ts runs the same tasks. The job that runs them second restores them from the task cache.
         name: 'Coverage for this PR',
         if: hasProjects,
         do: async (ctx) => {
@@ -154,7 +151,7 @@ export default defineWorkflow('coverage', {
             await mkdir(files.base, { recursive: true })
             return
           }
-          await measure(ctx, baseProjects, files.base)
+          await measure(ctx, baseProjects, files.base, true)
         },
       },
       {

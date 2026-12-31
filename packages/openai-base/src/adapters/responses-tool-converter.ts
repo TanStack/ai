@@ -1,4 +1,5 @@
 import {
+  TOOL_SCHEMA_OPTIONS,
   isStrictModeCompatible,
   makeStructuredOutputCompatible,
   stripUnsupportedFormats,
@@ -49,6 +50,7 @@ export function convertFunctionToolToResponsesFormat(
     required: Array<string>,
     options?: StrictSchemaOptions,
   ) => Record<string, any> = makeStructuredOutputCompatible,
+  strictTools = true,
 ): ResponsesFunctionTool {
   const inputSchema = (tool.inputSchema ?? {
     type: 'object',
@@ -58,15 +60,20 @@ export function convertFunctionToolToResponsesFormat(
 
   // Schema outside OpenAI's strict subset: send non-strict so the tool still
   // works instead of 400-ing the whole request.
-  let strict = isStrictModeCompatible(inputSchema, { records: true })
-  let parameters = stripUnsupportedFormats(inputSchema)
+  let strict =
+    strictTools && isStrictModeCompatible(inputSchema, TOOL_SCHEMA_OPTIONS)
+  let parameters = strictTools
+    ? stripUnsupportedFormats(inputSchema)
+    : inputSchema
   if (strict) {
     // Copy the converter's result: a subclass-supplied schemaConverter may
     // return its input, which must not be mutated.
     const converted = {
-      ...schemaConverter(inputSchema, inputSchema.required || [], {
-        records: true,
-      }),
+      ...schemaConverter(
+        inputSchema,
+        inputSchema.required || [],
+        TOOL_SCHEMA_OPTIONS,
+      ),
       additionalProperties: false,
     }
     // A converter that ignores `records` leaves the record open, and an open
@@ -94,8 +101,9 @@ export function convertToolsToResponsesFormat(
     schema: Record<string, any>,
     required: Array<string>,
   ) => Record<string, any>,
+  strictTools = true,
 ): Array<ResponsesFunctionTool> {
   return tools.map((tool) =>
-    convertFunctionToolToResponsesFormat(tool, schemaConverter),
+    convertFunctionToolToResponsesFormat(tool, schemaConverter, strictTools),
   )
 }

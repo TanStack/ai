@@ -170,7 +170,7 @@ For a coding agent, use the ready summarizer in [Better summaries](./compaction-
 
 ### clearToolResults
 
-This strategy is the best fit for agent loops. Tool output (file reads, command output) is usually most of the tokens. The strategy replaces the content of old tool results with a stub. Every message and every tool-call pair stays in place.
+This strategy is the best fit for agent loops. Tool output (file reads, command output) is usually most of the tokens. The strategy replaces the content of old tool results with a stub. Every message and every tool-call pair stays in place. With `keepRecentToolResults: 0`, the strategy stubs every tool result.
 
 ```typescript
 import { withCompaction, clearToolResults } from "@tanstack/ai-compaction";
@@ -184,7 +184,7 @@ withCompaction({
 
 ## Combine strategies
 
-`composeStrategies` runs several strategies in order. It stops as soon as the result is under `maxTokens`. Put the cheap, targeted strategy first and a broad fallback last.
+`composeStrategies` runs several strategies in order. It skips a strategy that returns `null`. After a strategy changes the list, it stops when the estimate is at or under `maxTokens`. Put the cheap strategy first and a broad fallback last.
 
 This example clears old tool output first. It drops old messages only when that is not enough:
 

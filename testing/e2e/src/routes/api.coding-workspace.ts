@@ -40,6 +40,9 @@ import type {
  * - `pin`: hosts with `ownership.hostId`. A folder thread runs on `pod-a`.
  *   `pod-b` does not run the next input: it waits for `pod-a`, which runs
  *   it after a restart.
+ * - `default-cwd`: `workspaceTools()` with the `cwd` option `packages/app`,
+ *   in a monorepo. A turn reads the relative path `README.md`. Then the
+ *   thread sets its own `cwd` setting, and the next turn reads it again.
  *
  * A custom `fetch` answers with canned Anthropic streams, so no aimock
  * fixture is needed.
@@ -403,6 +406,36 @@ async function pinScenario(root: string) {
   }
 }
 
+/**
+ * `workspaceTools()` with the `cwd` option `packages/app`, in a monorepo
+ * with a README.md at the root and in each package. The first turn reads
+ * the relative path `README.md`. Then the thread sets the `cwd` setting
+ * `packages/lib`, and the second turn reads the same path.
+ */
+async function defaultCwdScenario(root: string) {
+  const model = scriptedModel('default_cwd', [
+    call('read_file', { path: 'README.md' }),
+    reply('Read the README.'),
+    call('read_file', { path: 'README.md' }),
+    reply('Read the README again.'),
+  ])
+  const host = hostOn(memoryPersistence())
+  try {
+    const session = await host.open(
+      harnessOf(model.adapter, [
+        workspaceTools({ root, cwd: 'packages/app', web: false }),
+      ]),
+      { threadId: 'coding-default-cwd' },
+    )
+    const option = await turnOf(session, 'read the README')
+    await session.updateThreadSettings({ settings: { cwd: 'packages/lib' } })
+    const setting = await turnOf(session, 'read the README again')
+    return { option, setting }
+  } finally {
+    await host.close()
+  }
+}
+
 export const Route = createFileRoute('/api/coding-workspace')({
   server: {
     handlers: {
@@ -432,6 +465,8 @@ export const Route = createFileRoute('/api/coding-workspace')({
               return Response.json(await sandboxMoveScenario(root, false))
             case 'pin':
               return Response.json(await pinScenario(root))
+            case 'default-cwd':
+              return Response.json(await defaultCwdScenario(root))
             default:
               return new Response('unknown scenario', { status: 400 })
           }

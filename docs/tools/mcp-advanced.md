@@ -66,11 +66,198 @@ const mcp = await createMCPClient({
 
 For a provider with stored tokens and a working refresh, this form is all you need.
 
-An interactive redirect flow needs one more step. After the redirect, you must call `finishAuth(code)` on the transport. `createMCPClient` makes the transport internally, so you cannot reach it. Make the transport yourself instead:
+### OAuth redirect helper
 
-1. Make a `StreamableHTTPClientTransport` with your `authProvider`, and keep a reference to it.
-2. In your OAuth callback route, call `transport.finishAuth(code)`.
-3. Pass the transport to `createMCPClient({ transport })`. See [Custom transport](#custom-transport).
+For a browser redirect (authorization code), call `createMCPClientWithOAuthRedirect` in the start route and `finishMCPOAuthRedirect` in the callback route. Build the same token store in both routes:
+
+```ts
+import { OAuthError } from '@modelcontextprotocol/client'
+import {
+  createMCPClientWithOAuthRedirect,
+  createUserMcpTokenStore,
+  finishMCPOAuthRedirect,
+} from '@tanstack/ai-mcp'
+import { db } from './db'
+import { getSession } from './session'
+
+const url = 'https://mcp.notion.com/mcp'
+const callbackUrl = 'https://app.example.com/oauth/mcp/callback'
+
+function createTokenStore(session: { id: string; userId: string }) {
+  return createUserMcpTokenStore({
+    userId: session.userId,
+    serverId: 'notion',
+    backend: {
+      // Tokens: one record for each user and server.
+      get: (userId, serverId) => db.getTokens({ userId, serverId }),
+      set: (userId, serverId, tokens) =>
+        db.saveTokens({ userId, serverId, tokens }),
+      delete: (userId, serverId) => db.deleteTokens({ userId, serverId }),
+
+      // Pending redirect: one record for each session, user, and server.
+      getPending: (userId, serverId) =>
+        db.getPending({ sessionId: session.id, userId, serverId }),
+      setPending: (userId, serverId, pending) =>
+        db.savePending({ sessionId: session.id, userId, serverId, pending }),
+      consumePending: async (userId, serverId, state) => {
+        const result = await db.query(
+          `DELETE FROM mcp_pending
+           WHERE session_id = $1 AND user_id = $2 AND server_id = $3 AND state = $4`,
+          [session.id, userId, serverId, state],
+        )
+        return result.rowCount === 1
+      },
+    },
+  })
+}
+
+// Start route
+export async function startNotion(request: Request) {
+  const session = await getSession(request)
+  const result = await createMCPClientWithOAuthRedirect({
+    url,
+    callbackUrl,
+    tokenStore: createTokenStore(session),
+  })
+  if (result.status === 'redirect') {
+    return Response.redirect(result.authorizationUrl)
+  }
+  // result.client is ready for chat({ mcp: { clients: [result.client] } })
+  await result.client.close()
+  return new Response('Connected')
+}
+
+// Callback route
+export async function finishNotion(request: Request) {
+  const session = await getSession(request)
+  try {
+    const client = await finishMCPOAuthRedirect({
+      url,
+      callbackUrl,
+      tokenStore: createTokenStore(session),
+      callbackParams: new URL(request.url).searchParams,
+    })
+    await client.close()
+    return new Response('Connected')
+  } catch (error) {
+    if (error instanceof OAuthError && error.code === 'access_denied') {
+      return new Response('You denied access.', { status: 403 })
+    }
+    console.error(error)
+    return new Response('Connection failed. Start again.', { status: 400 })
+  }
+}
+```
+
+The pending record protects the callback:
+
+- Save and return every field of the pending record. The callback rejects a record without `state` or `expiresAt`.
+- Return `expiresAt` as a number. Some SQL drivers return a `BIGINT` column as a string.
+- In `consumePending`, compare the state and delete the record in one atomic operation. Return `true` only if the call deleted the record.
+- If your KV store has no atomic compare-and-delete, keep pending records in a database. With a separate read and delete, two callbacks can use the same record.
+
+A pending record expires after 10 minutes. If the callback fails, start a new authorization. If the user denies consent, `finishMCPOAuthRedirect` with `callbackParams` throws an `OAuthError` with the code `access_denied`.
+
+If you pass individual callback fields, pass `code`, `state`, and any `iss` from the callback.
+
+If the server refuses the saved tokens, the helper returns a redirect and keeps the old tokens in your store. The new sign-in replaces them. Call `tokenStore.clear()` when the user signs out.
+
+Pass `connection: 'keep-alive'` on `chat({ mcp })` when you reuse the client across requests.
+
+#### Client ID metadata document
+
+By default, the helper registers a client with the authorization server for a new sign-in. To use one client ID for all sign-ins, host a [client ID metadata document](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration#client-id-metadata-documents) and pass its URL as `clientMetadataUrl`.
+
+1. Serve the document at a public `https` URL. `client_id` is the URL of the document itself.
+
+```ts
+// GET https://app.example.com/oauth/client.json
+export function GET() {
+  return Response.json({
+    client_id: 'https://app.example.com/oauth/client.json',
+    client_name: 'My app',
+    redirect_uris: ['https://app.example.com/oauth/mcp/callback'],
+    grant_types: ['authorization_code', 'refresh_token'],
+    response_types: ['code'],
+    token_endpoint_auth_method: 'none',
+  })
+}
+```
+
+2. Pass the URL to the helper.
+
+```ts
+import { createMCPClientWithOAuthRedirect } from '@tanstack/ai-mcp'
+import type { McpTokenStore } from '@tanstack/ai-mcp'
+
+declare const tokenStore: McpTokenStore
+
+const result = await createMCPClientWithOAuthRedirect({
+  url: 'https://mcp.notion.com/mcp',
+  callbackUrl: 'https://app.example.com/oauth/mcp/callback',
+  clientMetadataUrl: 'https://app.example.com/oauth/client.json',
+  tokenStore,
+})
+```
+
+If the authorization server does not support these documents, the helper registers a client. A sign-in that is already saved or started keeps its client.
+
+#### Registered OAuth client
+
+Some authorization servers, for example Google and GitHub, do not let the helper register a client. Create an OAuth client in the settings of that service, with your `callbackUrl` as its redirect URI. Then pass it as `registeredClient`, in the start route and in the callback route.
+
+```ts
+import { createMCPClientWithOAuthRedirect } from '@tanstack/ai-mcp'
+import type { McpTokenStore } from '@tanstack/ai-mcp'
+
+declare const tokenStore: McpTokenStore
+
+const result = await createMCPClientWithOAuthRedirect({
+  url: 'https://mcp.example.com/mcp',
+  callbackUrl: 'https://app.example.com/oauth/mcp/callback',
+  registeredClient: {
+    clientId: process.env.MCP_CLIENT_ID ?? '',
+    clientSecret: process.env.MCP_CLIENT_SECRET,
+    issuer: 'https://auth.example.com',
+  },
+  tokenStore,
+})
+```
+
+- `issuer` is the `issuer` value in the [metadata of the authorization server](https://datatracker.ietf.org/doc/html/rfc8414#section-3).
+- If a sign-in or a refresh finds a different `issuer`, the helper throws and does not send the secret. The error or its `cause` shows both values.
+- The helper does not write the secret to your token store.
+
+For a harness session with OAuth built in, prefer [`mcpConnector`](../harness/mcp).
+
+To build the transport yourself (advanced), see [Custom transport](#custom-transport): call `transport.finishAuth(code)`, then pass the transport to `createMCPClient`. This path does not check `state`. Compare it with your saved value before you call `finishAuth`.
+
+## Tool budget
+
+Cap how many MCP tools the model sees at once:
+
+```ts
+import { chat } from '@tanstack/ai'
+import type { ModelMessage } from '@tanstack/ai'
+import { openaiText } from '@tanstack/ai-openai'
+import type { MCPClients } from '@tanstack/ai-mcp'
+
+declare const messages: Array<ModelMessage>
+declare const pool: MCPClients
+
+chat({
+  adapter: openaiText('gpt-6.1-sol'),
+  messages,
+  threadId: 'thread-1',
+  mcp: {
+    clients: [pool],
+    maxTools: 12,
+    rankTools: 'annotation', // prefer readOnlyHint
+  },
+})
+```
+
+Tools after the cap are marked `lazy` so discovery can load them later. See also [Attach MCP resources and prompts](./mcp-context).
 
 ## Custom transport
 

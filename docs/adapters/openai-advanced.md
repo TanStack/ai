@@ -277,9 +277,13 @@ OpenAI holds tool arguments to the schema only when the tool goes out with `stri
 
 A tool input with a string-keyed record whose values are a concrete schema stays strict. The adapter sends `z.record(z.string(), value)` as a list of `{ key, value }` entries, then turns the list back into an object before the handler runs. The handler receives the same map that the schema describes.
 
-These still fall back to `strict: false`: a record whose value schema is `z.any()` or `z.unknown()`, a record with constrained keys or required keys, an object that mixes fixed properties with extra keys, a record at the schema root, and a record inside an `anyOf` variant.
+A tool input with a discriminated union also stays strict. The adapter sends `z.discriminatedUnion()` as `anyOf`, not `oneOf`, and removes the extra nulls by variant, using the value of the discriminator. A `oneOf` without a discriminator still falls back to `strict: false`.
 
-Structured outputs use the same key/value list for a trackable string-keyed record and restore it before the caller's schema validates the reply. This includes the combined tools + output-schema path, where the engine runs the restore. A schema the inverse map cannot track, such as a record inside an `anyOf` variant, keeps its previous behavior.
+A `.nullable()` object, record or discriminated union stays strict too, in tool inputs and in output schemas. Optional fields inside it come back absent, and its own `null` stays.
+
+These still fall back to `strict: false`: a schema with `uniqueItems` or `patternProperties`, a record whose value schema is `z.any()` or `z.unknown()`, a record with constrained keys or required keys, an object that mixes fixed properties with extra keys, a record at the schema root, and a record inside an `anyOf` where another variant is also an object or array (a variant of a discriminated union is fine).
+
+Structured outputs use the same key/value list for a trackable string-keyed record and restore it before the caller's schema validates the reply. A discriminated union in an output schema is sent as `anyOf` too, and its extra nulls are removed by variant. This includes the combined tools + output-schema path, where the engine runs the restore. A schema the inverse map cannot track, such as a record next to another object in an `anyOf`, keeps its previous behavior.
 
 In development, the adapter logs a warning one time for each of these tools:
 

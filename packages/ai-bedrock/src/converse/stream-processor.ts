@@ -91,6 +91,7 @@ export async function* processConverseStream(
   // `model_context_window_exceeded`). The answer is cut off, so the run ends
   // with a RUN_ERROR instead of a clean RUN_FINISHED.
   let contextWindowExceeded = false
+  let malformedStop: string | undefined
 
   // Lazily emit RUN_STARTED exactly once, before the first content event.
   function* ensureRunStarted(): Generator<AdapterYieldChunk> {
@@ -296,6 +297,11 @@ export async function* processConverseStream(
     if ('messageStop' in ev) {
       const stopReason: string | undefined = ev.messageStop?.stopReason
       contextWindowExceeded = stopReason === 'model_context_window_exceeded'
+      malformedStop =
+        stopReason === 'malformed_tool_use' ||
+        stopReason === 'malformed_model_output'
+          ? stopReason
+          : undefined
       // Map Converse stopReason to AG-UI's narrower finishReason vocabulary.
       finishReason =
         stopReason === 'tool_use'
@@ -362,6 +368,22 @@ export async function* processConverseStream(
       message,
       code: CONTEXT_OVERFLOW_CODE,
       error: { message, code: CONTEXT_OVERFLOW_CODE },
+      ...(usage && { usage }),
+    }
+    return
+  }
+
+  // A normal `stop` here would end an agent loop with no output or tool call.
+  if (malformedStop) {
+    const message = `The model produced output that Bedrock could not parse (stopReason=${malformedStop}).`
+    yield {
+      type: EventType.RUN_ERROR,
+      runId,
+      ...(model && { model }),
+      timestamp: Date.now(),
+      message,
+      code: malformedStop,
+      error: { message, code: malformedStop },
       ...(usage && { usage }),
     }
     return

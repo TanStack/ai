@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import OpenAI from 'openai'
+import { createOpenAIClient } from '@tanstack/openai-base'
 import { EventType, createModel } from '@tanstack/ai'
 import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
 import {
@@ -29,12 +29,14 @@ function createAsyncIterable<T>(chunks: Array<T>): AsyncIterable<T> {
 }
 
 function makeAdapter(streamChunks: Array<Record<string, unknown>>) {
-  const client = new OpenAI({ apiKey: 'test-api-key' })
-  client.chat.completions.create = vi
-    .fn()
-    .mockResolvedValue(
-      createAsyncIterable(streamChunks),
-    ) as typeof client.chat.completions.create
+  const client = createOpenAIClient({
+    apiKey: 'test-api-key',
+    fetch: () => Promise.reject(new Error('No network in this test')),
+  })
+  // The raw chunks stand in for SDK chunks; the test checks the events.
+  const create: (...args: Array<unknown>) => Promise<any> = async () =>
+    createAsyncIterable(streamChunks)
+  vi.spyOn(client.chat.completions, 'create').mockImplementation(create)
   return new OpenAICompatibleChatAdapter(
     client,
     'deepseek-reasoner',
@@ -165,7 +167,7 @@ describe('OpenAI-compatible adapters send chat({ reasoning })', () => {
     reasoning: ReasoningRequest | undefined,
     withLevels = true,
   ) {
-    const client = new OpenAI({ apiKey: 'test-api-key' })
+    const client = createOpenAIClient({ apiKey: 'test-api-key' })
     const create = vi.fn().mockResolvedValue(createAsyncIterable([]))
     if (api === 'chat') {
       client.chat.completions.create =
@@ -298,5 +300,64 @@ describe('the OpenAI-compatible factories send the levels of the model', () => {
     )
 
     expect(bodies[0]?.reasoning_effort).toBe('high')
+  })
+})
+
+/** Issue #2202: the thinking of an assistant message goes back on request. */
+describe('OpenAICompatibleChatAdapter replayReasoningAs', () => {
+  async function sentAssistant(replayReasoningAs?: string) {
+    const client = createOpenAIClient({ apiKey: 'test-api-key' })
+    const create = vi.fn().mockResolvedValue(createAsyncIterable([]))
+    client.chat.completions.create =
+      create as typeof client.chat.completions.create
+    const adapter = new OpenAICompatibleChatAdapter(
+      client,
+      'deepseek-reasoner',
+      'deepseek',
+      { replayReasoningAs },
+    )
+    for await (const _ of adapter.chatStream({
+      threadId: 'thread-1',
+      logger: testLogger,
+      model: 'deepseek-reasoner',
+      messages: [
+        { role: 'user', content: 'Weather in Paris?' },
+        {
+          role: 'assistant',
+          content: null,
+          thinking: [
+            { content: 'Call ' },
+            { content: '', signature: 'opaque', redacted: true },
+            { content: 'get_weather.' },
+          ],
+          toolCalls: [
+            {
+              id: 'call_1',
+              type: 'function',
+              function: { name: 'get_weather', arguments: '{"city":"Paris"}' },
+            },
+          ],
+        },
+        { role: 'tool', toolCallId: 'call_1', content: '{"weather":"sunny"}' },
+      ],
+    })) {
+      // drain
+    }
+    return create.mock.calls[0]![0].messages[1]
+  }
+
+  it('sends the thinking text on the named field', async () => {
+    expect(await sentAssistant('reasoning_content')).toMatchObject({
+      role: 'assistant',
+      reasoning_content: 'Call get_weather.',
+    })
+  })
+
+  it('sends no thinking when the option is not set', async () => {
+    expect(await sentAssistant()).toEqual({
+      role: 'assistant',
+      content: null,
+      tool_calls: expect.any(Array),
+    })
   })
 })

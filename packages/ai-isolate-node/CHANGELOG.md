@@ -1,5 +1,25 @@
 # @tanstack/ai-isolate-node
 
+## 1.1.3
+
+### Patch Changes
+
+- [#2746](https://github.com/TanStack/ai/pull/2746) [`1fff6ac`](https://github.com/TanStack/ai/commit/1fff6acf67c19dd93ce2af2b0448575a3986e5bb) - Print an error that a Code Mode program logs as `Error: message`, not as `{}`. In the Node and Cloudflare drivers, `console.log()` of a circular object no longer fails the program.
+
+- [#2755](https://github.com/TanStack/ai/pull/2755) [`10a0620`](https://github.com/TanStack/ai/commit/10a06207cf2def9edc1bd3d937e7f73e908c1aa1) - In the Node and Cloudflare Code Mode drivers, logging a value whose `toString()` throws no longer fails the program. The log line shows `[Unserializable]`.
+
+- Updated dependencies [[`4d25618`](https://github.com/TanStack/ai/commit/4d2561846b5e3d5889eb42d5ada8d8de1e92dae3)]:
+  - @tanstack/ai-isolate@1.3.0
+
+## 1.1.2
+
+### Patch Changes
+
+- [#2508](https://github.com/TanStack/ai/pull/2508) [`a9803be`](https://github.com/TanStack/ai/commit/a9803bee074d5ba0e2775560c8047d6f3cfcc63a) - Declare the correct Node.js support for the isolated-vm 7 dependency: `engines.node` is now `>=24`, and the README documents Node.js 24 and 26 support, the shipped prebuilt binaries, and that `--no-node-snapshot` is no longer needed. The package already could not run on Node.js 22, because isolated-vm 7 requires Node.js 24 or later.
+
+- Updated dependencies []:
+  - @tanstack/ai-isolate@1.2.0
+
 ## 1.1.1
 
 ### Patch Changes

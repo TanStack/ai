@@ -13,6 +13,7 @@ import {
 } from '../resume'
 import { HARNESS_EVENTS } from '../types'
 import {
+  AGENT_CONTINUED,
   chainInputOf,
   createMessageId,
   customEvent,
@@ -23,6 +24,7 @@ import {
   CONTROL_OPS,
   hasFinalAnswer,
   inputMessageId,
+  liveOnlyNote,
   loggedExtras,
   notifyListeners,
   offeredInputRecord,
@@ -50,6 +52,8 @@ import type { ScheduleOptions, WaitingSteer } from './types'
  * it is listed here.
  */
 type PublicSessionMember =
+  | 'addSecrets'
+  | 'removeSecrets'
   | 'agent'
   | 'agentResult'
   | 'agentRun'
@@ -733,18 +737,36 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
     decided: TurnOverrides | undefined,
   ) {
     const named = this.writer.state.thread.turnOverrides.get(inputId)
-    if (named?.liveOnly) {
-      this.warnSession(
-        'harness:overrides',
-        `The turn of input ${inputId} runs again without its ${named.liveOnly.join(' and ')}: the log keeps only JSON options. Name the model with overrides.model to keep it.`,
-      )
-    }
+    const note = liveOnlyNote(inputId, named)
+    if (note) this.warnSession('harness:overrides', note)
     const logged = named ? loggedExtras(named) : {}
     const hasOverrides = decided !== undefined || logged.overrides !== undefined
     return {
       ...logged,
       ...(hasOverrides
         ? { overrides: { ...logged.overrides, ...decided } }
+        : {}),
+    }
+  }
+
+  /** Merges the stopped turn's overrides under any recovery decision overrides. */
+  protected resolveInterruptedExtras(
+    inputId: string,
+    decided: TurnOverrides | undefined,
+  ) {
+    const note = liveOnlyNote(inputId, this.interrupted?.overrides)
+    if (note) this.warnSession('harness:overrides', note)
+    const base = this.interrupted?.overrides
+      ? loggedExtras(this.interrupted.overrides)
+      : {}
+    const recovered = this.recoveredExtras(inputId, decided)
+    const hasOverrides =
+      base.overrides !== undefined || recovered.overrides !== undefined
+    return {
+      ...base,
+      ...recovered,
+      ...(hasOverrides
+        ? { overrides: { ...base.overrides, ...recovered.overrides } }
         : {}),
     }
   }
@@ -776,6 +798,99 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
       decision,
     })
     return answer ?? decision
+  }
+
+  /**
+   * Settle an interrupted input during recovery and close any open run and
+   * operation on the event feed so followers see the terminal lifecycle.
+   */
+  private async settleRecoveredOperation(
+    writer: LogWriter,
+    operationId: string | undefined,
+    outcome: SettlementOutcome,
+    settleFn: () => Promise<void>,
+  ): Promise<void> {
+    if (!operationId) {
+      await settleFn()
+      return
+    }
+    let hasRunStarted = false
+    let hasRunEnded = false
+    let hasOpStarted = false
+    let hasOpFinished = false
+    let runId = operationId
+    let threadId = this.threadId
+    const from = this.runStart(operationId) ?? '0'
+    for await (const { event } of writer.read({
+      from: String(from),
+      filter: (entry) => entry.operationId === operationId,
+      until: () => true,
+    })) {
+      if ('subagentRunId' in event && event.subagentRunId) continue
+      if (event.type === EventType.RUN_STARTED) {
+        hasRunStarted = true
+        hasRunEnded = false
+        if (event.runId) runId = event.runId
+        if (event.threadId) threadId = event.threadId
+      } else if (event.type === EventType.RUN_ERROR) {
+        hasRunEnded = true
+      } else if (event.type === EventType.RUN_FINISHED) {
+        hasRunEnded =
+          event.outcome?.type === 'interrupt' ||
+          event.metadata?.tanstack?.finishReason !== 'tool_calls' ||
+          event.metadata.tanstack.loopStopped === true
+      } else if (event.type === EventType.CUSTOM) {
+        if (event.name === HARNESS_EVENTS.operationStarted) {
+          hasOpStarted = true
+        } else if (event.name === HARNESS_EVENTS.operationFinished) {
+          hasOpFinished = true
+        }
+      }
+    }
+    if (hasRunStarted && !hasRunEnded) {
+      if (outcome.outcome === 'failed') {
+        this.feed.publish(operationId, {
+          type: EventType.RUN_ERROR,
+          runId,
+          threadId,
+          message: outcome.error?.message ?? 'The operation failed.',
+          ...(outcome.error?.code ? { code: outcome.error.code } : {}),
+          timestamp: Date.now(),
+        })
+      } else if (outcome.outcome === 'aborted') {
+        this.feed.publish(operationId, {
+          type: EventType.RUN_FINISHED,
+          runId,
+          threadId,
+          outcome: { type: 'cancelled' },
+          timestamp: Date.now(),
+        })
+      } else {
+        this.feed.publish(operationId, {
+          type: EventType.RUN_FINISHED,
+          runId,
+          threadId,
+          outcome: { type: 'success' },
+          timestamp: Date.now(),
+        })
+      }
+    }
+    await settleFn()
+    if (hasOpStarted && !hasOpFinished) {
+      const status =
+        outcome.outcome === 'completed'
+          ? 'completed'
+          : outcome.outcome === 'aborted'
+            ? 'cancelled'
+            : 'failed'
+      this.feed.publish(
+        operationId,
+        customEvent(HARNESS_EVENTS.operationFinished, {
+          operationId,
+          status,
+        }),
+      )
+    }
   }
 
   /**
@@ -944,7 +1059,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
       } else {
         await this.settle({
           inputId: input.inputId,
-          ...(input.operationId ? { operationId: input.operationId } : {}),
+          operationId: input.operationId,
           outcome: 'failed',
           error: { message: 'This input has no user.' },
         })
@@ -992,7 +1107,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
         if (isReplayed) continue
         await this.settle({
           inputId: input.inputId,
-          ...(input.operationId ? { operationId: input.operationId } : {}),
+          operationId: input.operationId,
           outcome: 'failed',
           error: { message: 'The host stopped during this command.' },
         })
@@ -1156,12 +1271,13 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
           this.enqueueTurn({
             operation,
             inputId: input.inputId,
+            kind: 'resolve',
             resume,
             answers: this.interrupted,
             user: this.interrupted.user ?? input.user,
             ...(input.user ? { sender: input.user } : {}),
             context: this.interrupted.context,
-            ...this.recoveredExtras(input.inputId, decision.overrides),
+            ...this.resolveInterruptedExtras(input.inputId, decision.overrides),
           })
           continue
         }
@@ -1175,7 +1291,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
             user: input.user,
             context: input.input.context,
             ...this.recoveredExtras(input.inputId, decision.overrides),
-            isContinue: true,
+            kind: 'continue',
           })
           continue
         }
@@ -1187,6 +1303,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
             operation,
             inputId: input.inputId,
             user: input.user,
+            kind: 'tool',
             tool: { name, args, ...(meta ? { meta } : {}) },
           })
           continue
@@ -1200,7 +1317,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
             inputId: input.inputId,
             user: input.user,
             message: input.input.message,
-            operator: true,
+            kind: 'operator',
           })
           continue
         }
@@ -1228,49 +1345,51 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
       // This host owns the log (see `recoverFromLog`), so no other host
       // drives this turn.
       if (isTaken(input)) continue
-      const run = input.operationId ? await runs.get(input.operationId) : null
+      const { operationId } = input
+      const run = await runs.get(operationId)
       const now = Date.now()
       if (first) {
         // A run that waits for answers waits on here. A crash after the run
         // store marked it `interrupted` and before its waits landed leaves
         // nothing to answer: that run stopped, as a running one.
         const hasWaits = [...writer.state.thread.waits.values()].some(
-          ({ wait }) => wait.runId === input.operationId,
+          ({ wait }) => wait.runId === operationId,
         )
         if (run?.status === 'interrupted' && hasWaits) {
           this.adoptWaitingRun(input, first, run)
           continue
         }
-        // A run that ended before its settle record landed did not stop.
-        if (!run || run.status === 'running' || run.status === 'interrupted') {
+        // A run that ended before its settle record landed did not stop. A
+        // run marked as continued did not end either: the host stopped
+        // between marking it and starting the run that continues it.
+        if (
+          !run ||
+          run.status === 'running' ||
+          run.status === 'interrupted' ||
+          run.error?.message === AGENT_CONTINUED
+        ) {
           const isResumable = first.input.runAgainAfterCrash === true
           // `limits.maxAttempts` of the run wins over the harness's.
           const runMax =
-            writer.state.thread.tree.get(input.operationId ?? '')?.limits
-              ?.maxAttempts ?? maxAttempts
+            writer.state.thread.tree.get(operationId)?.limits?.maxAttempts ??
+            maxAttempts
           if (isResumable && input.attempt < runMax) {
-            if (input.operationId) {
-              await runs.update(input.operationId, {
-                status: 'failed',
-                finishedAt: now,
-                error: {
-                  message:
-                    'The host stopped. The session continued this agent run in a new run.',
-                },
-              })
-            }
+            await runs.update(operationId, {
+              status: 'failed',
+              finishedAt: now,
+              error: { message: AGENT_CONTINUED },
+            })
             // A stop before the run record leaves the child id in the node.
             this.resumeAgent(
               input,
               first,
               run?.subagentRunId ??
-                writer.state.thread.tree.get(input.operationId ?? '')
-                  ?.subagentRunId,
+                writer.state.thread.tree.get(operationId)?.subagentRunId,
             )
             continue
           }
           await this.failStoppedAgent({
-            operationId: appliedOperationId(input),
+            operationId,
             agent: first.input.agent,
             inputId: input.inputId,
             wake: first.input.detached,
@@ -1294,14 +1413,13 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
           error: { message: 'The host stopped during this turn.' },
         })
       }
-      const operationId = appliedOperationId(input)
       // The inputs that joined this turn settle with it, in one append.
       const joined = this.joinedInputs(operationId, input.inputId)
       const ended = (settlement: SettlementOutcome) =>
         this.settle(
           ...[input.inputId, ...joined].map((inputId) => ({
             inputId,
-            ...(operationId ? { operationId } : {}),
+            operationId,
             ...settlement,
           })),
         )
@@ -1365,7 +1483,9 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
       )
       if (decision.action === 'settle') {
         const { action: _action, ...outcome } = decision
-        await ended(outcome)
+        await this.settleRecoveredOperation(writer, operationId, outcome, () =>
+          ended(outcome),
+        )
         continue
       }
       if (input.input.op === 'resolve') {
@@ -1447,7 +1567,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
             operation.id,
             customEvent(HARNESS_EVENTS.operationResumed, {
               operationId: operation.id,
-              ...(operationId ? { resumedFrom: operationId } : {}),
+              resumedFrom: operationId,
             }),
           )
           // The same turn as a live `resolve()`: it answers the stopped turn,
@@ -1455,22 +1575,22 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
           this.enqueueTurn({
             operation,
             inputId: input.inputId,
+            kind: 'resolve',
             resume: remainingResume,
             answers: this.interrupted,
             user: this.interrupted.user ?? input.user,
             ...(input.user ? { sender: input.user } : {}),
             context: this.interrupted.context,
-            ...this.recoveredExtras(input.inputId, decision.overrides),
+            ...this.resolveInterruptedExtras(input.inputId, decision.overrides),
           })
           continue
         }
       }
       // Before the repair, which can write a transcript record.
       const cutOff = this.harness.durability?.continueCutOff
-      const partial =
-        cutOff && operationId
-          ? await this.cutOffAnswer(writer, operationId)
-          : undefined
+      const partial = cutOff
+        ? await this.cutOffAnswer(writer, operationId)
+        : undefined
       await repairTranscript({
         messages: this.messages,
         threadId: this.threadId,
@@ -1513,24 +1633,34 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
         operation.id,
         customEvent(HARNESS_EVENTS.operationResumed, {
           operationId: operation.id,
-          ...(operationId ? { resumedFrom: operationId } : {}),
+          resumedFrom: operationId,
         }),
       )
       // The turn adds a message that is not saved. For a saved message,
       // plugins and the router still get what the input sent.
-      this.enqueueTurn({
+      const recovered = {
         operation,
         inputId: input.inputId,
         user: input.user,
-        ...('message' in sent && isSaved ? { sentMessage: sent.message } : {}),
-        ...('message' in sent && !isSaved ? { message: sent.message } : {}),
-        ...(sent.op === 'followUp' && sent.wake ? { wake: true } : {}),
         ...('context' in sent ? { context: sent.context } : {}),
-        // An operator reply runs no model.
-        ...(sent.op === 'prompt' && sent.as === 'operator'
-          ? { operator: true }
-          : {}),
         ...this.recoveredExtras(input.inputId, decision.overrides),
+      }
+      if (!('message' in sent)) {
+        this.enqueueTurn({ ...recovered, kind: 'replay' })
+        continue
+      }
+      const kind =
+        sent.op === 'prompt' && sent.as === 'operator'
+          ? 'operator'
+          : sent.op === 'followUp' && sent.wake
+            ? 'wake'
+            : 'prompt'
+      this.enqueueTurn({
+        ...recovered,
+        kind,
+        ...(isSaved
+          ? { sentMessage: sent.message }
+          : { message: sent.message }),
       })
     }
   }
@@ -1556,19 +1686,6 @@ function hasToolResult(writer: LogWriter, toolCallId: string) {
       (message) => message.role === 'tool' && message.toolCallId === toolCallId,
     )
   )
-}
-
-/**
- * The operation of an input that the log says was applied. An applied record
- * always names one: a missing id is a corrupt log, not an empty operation.
- */
-function appliedOperationId(input: InputState): string {
-  if (input.operationId === undefined) {
-    throw new Error(
-      `The log has an applied input "${input.inputId}" with no operation id.`,
-    )
-  }
-  return input.operationId
 }
 
 /**

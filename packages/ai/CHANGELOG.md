@@ -1,5 +1,208 @@
 # @tanstack/ai
 
+## 1.17.0
+
+### Minor Changes
+
+- [#2514](https://github.com/TanStack/ai/pull/2514) [`f8160b5`](https://github.com/TanStack/ai/commit/f8160b5b7c4dd448c6298bdc193fa2df5b3a5563) - A reloaded chat now shows the same messages as the live chat.
+
+  - `chat()` wraps each model call in `STEP_STARTED` / `STEP_FINISHED`. `STEP_FINISHED` carries the call's `finishReason`, `model` and `responseId`. `StreamProcessor` starts a new message after the `STEP_FINISHED` of a `chat()` model call (named `model-call-<n>`), so a later call's text or thinking no longer joins the earlier message (a message that holds only thinking stays open). A call that fails after it sends output ends with `RUN_ERROR` and no `STEP_FINISHED`. Steps with other names, for example per-node steps from an AG-UI graph server, do not end a message. `chat()` drops STEP events that an adapter sends. Middleware `onChunk` sees the two STEP events of each model call, so `ctx.chunkIndex` counts them.
+  - `RUN_STARTED` comes first in `outputSchema` runs, and the live chat gets each call's `finishReason`. A streamed `outputSchema` run with tools sends a `RUN_FINISHED` after each tool turn, as a run without `outputSchema` does.
+  - A tool output that contains `pendingExecution` keeps its value after a reload. An approval reply is marked with `metadata.tanstack.toolResultKind: 'approval'`. A stored reply with no mark still counts when it is exactly the reply the approval flow writes.
+  - Message parts are the only copy: the reload drops `metadata.tanstack.uiResources` and `metadata.tanstack.structuredOutput` from messages.
+  - The live chat shows one ui-resource part per tool call, tool name and uri, and never shows a malformed one.
+  - A user message with several text parts stays parts when it goes to the model.
+  - Thinking before a structured output stays one message, and a native structured call's reasoning is stored.
+  - A message that no event names gets the same id live and stored: the id of its first reasoning message or tool call.
+  - `onMessagesChange` fires only when the messages change. `onStreamEnd` fires once per run with the last shown assistant message, also after an interrupt snapshot. It does not fire when the run wrote no assistant message, so `useChat`'s `onFinish` no longer reports an earlier turn's answer again after a blank answer. A `MESSAGES_SNAPSHOT` with no run open is a load, as `setMessages`, and fires no `onStreamEnd`.
+  - Subagents: a handoff to main is one run, and its cards stay on main's answer (or on `assistant:<runId>` when that answer is blank). The parent's middleware runs on exclusive turns. A harness child's chunks never enter the parent's message, and its card is marked with `metadata.tanstack.adapterChild`. Live cards carry `parentRunId`.
+  - Tool approvals survive a reload: `chat()` stores the user's answer as `metadata.tanstack.approval` (`{ id, approved? }`) on the tool row and on `TOOL_CALL_RESULT`, and the reload rebuilds `part.approval`. A denial that a client sends only in the chat now writes a denied tool result.
+  - `StreamProcessor.addUserMessage` takes an optional sender `name` as its 4th argument.
+  - Stored tool rows follow the order the results came in, and an approval reply gives way to its real result. An approved client tool that waits on the client shows as `approval-responded` and keeps its approval after it runs. A snapshot that changes nothing fires no `onMessagesChange`.
+  - A stored assistant row's `createdAt` is the time `chat()` gets the first output of its model call. A reload gives repeated stored message ids a suffix (`-2`, `-3`). `StreamProcessor` ignores `metadata.tanstack.createdAt` on stream events.
+  - A request that sends the thread a server stored, with the answers in `resume`, now resumes as a request with the client's chat does: an approved client tool that waits on the client keeps its approval reply in the stored thread, and the answers the client sent come before the results the run makes. A tool result that the chat already shows fires no `onMessagesChange`.
+  - Durable takeovers: a stored chunk means the event log holds the run's `RUN_STARTED`, so the second host sends no second `RUN_STARTED`, and the run's own `RUN_FINISHED` (for example an interrupt) is not marked as stored.
+  - `RUN_STARTED` comes first in every run: a resumed request sends it before the results of the calls it answers, and `chat()` sends its own when an adapter sends none; a model call's `RUN_FINISHED` then names that run.
+  - Subagents: when a routed child fails the run, the cards stay on `assistant:<runId>`. After an interrupt snapshot, the card of an agent tool call stays before the tool results. A child that a later model call starts gets `parentRunId`.
+  - Subagents: when main waits for an approval after a handoff, the interrupt snapshot no longer shows the host row's text as a second message, and the cards stay before main's tool call.
+  - Subagents: when a routed child fails the run, `chat()` stops each sibling that waits, for an approval or for the client (`SUBAGENT_ERROR` with the message `Stopped`), because nobody can answer its interrupt after the failure. Before that, the waiting call of the sibling gets a cancelled `TOOL_CALL_RESULT`. A card that ends with an error loses its `interruptIds`.
+  - Subagents: a card that a `MESSAGES_SNAPSHOT` rebuilds from the child wire messages (for example a server that sends the chat back) keeps the `parentRunId` of the live card.
+  - A client tool error that `StreamProcessor.addToolResult` adds keeps its error object (`{ error }`) on the result part, as the row of a throwing server tool does, so the stored row and the reload match live.
+  - `chat()` reads a marked approval or denial reply row that comes with no resume entry (from an older client, or a store that keeps the client's chat) as the user's answer: a denied server tool is not asked again, and the denial of a client tool is not read as the client's result.
+  - Subagents: `convertMessagesToModelMessages` marks the text it folds from subagent cards into a row (`metadata.tanstack.subagentText`), and `StreamProcessor` keeps the live cards in place of that text in a later `MESSAGES_SNAPSHOT`, so a second request no longer shows the children's text in the chat.
+  - `StreamProcessor` keeps a run open between a tool turn's `RUN_FINISHED` and the next model call, so a `MESSAGES_SNAPSHOT` there (for example a server that sends the chat back) no longer clears the run, and a card that a later model call starts still gets `parentRunId`.
+  - Subagents: on the AG-UI wire, `convertMessagesToModelMessages` keeps the text of a child's own adapter child (a harness card inside a native card) out of the parent's history, as it does for UI messages.
+  - When middleware stops the loop after the resumed tools of a request, before any model call, `StreamProcessor` marks the last assistant message with `metadata.tanstack.loopStopped`, as `chat()` marks the stored one.
+  - On the AG-UI wire, a user message with no parts (sent as empty text) reaches the model as `null`, as it does from UI messages.
+  - A harness child's card that comes before its call's own output now stays on the message of that call, and the message takes the id that `chat()` stores for the call (its text, reasoning or first tool call). Before, the call's reasoning opened a second message, or the message kept a made-up id and an interrupt snapshot dropped the card.
+  - Subagents: the stored host row of a routed run (`assistant:<runId>`) marks its text as folded card text (`metadata.tanstack.subagentText`), and `StreamProcessor` finds a host row that the parent's answer took over from the live cards, so a second request to a stored thread no longer shows the children's text in the chat, next to the cards or as a second message.
+  - Subagents: a grandchild that a child starts with an agent tool call no longer joins the parent's history, as UI messages or on the AG-UI wire. It reports through the child's tool result.
+  - In an `outputSchema` run that does not stream, middleware now sees each chunk of the structured call with `ctx.chunkIndex` counting the chunks the run sent, and the run records the activity of a harness child, as in a streamed run.
+  - Subagents: the parent's history has one form on both paths, as UI messages and on the AG-UI wire: each card block, a blank line, then main's own text. Before, UI messages ran the child's text into main's text, and the wire put main's text first.
+  - A harness card that comes before its call's own output takes the call's name only for the client's open placeholder: a message that the server already named keeps its id.
+  - `@tanstack/ai-persistence`: `reconstructChat` puts subagent cards where the live chat shows them, keeps `description` and `parentSubagentRunId`, detects approval replies by their mark, shows a tool call that waits for an approval as `approval-requested`, with its approval, in the chat and in a child's card, stores `stopReason: 'error'` on the host row of a routed run that a child fails, shows a routed run's host message without the folded-text mark (`metadata.tanstack.subagentText`), as the live chat does, and keeps a handoff's host row on the same page as main's answer when it pages, so the cards are not lost or shown twice.
+
+- [#2671](https://github.com/TanStack/ai/pull/2671) [`b9302a1`](https://github.com/TanStack/ai/commit/b9302a1c2f8b3c06304e5def1a5e87b3964b5d3e) - `lazyToolsConfig.catalog: 'search'` and `searchLazyTools()` find the right tool more often in a large catalog. The ranking is now BM25: a query word scores more when few tools have it, and when it is in the tool name. Most singular and plural words match, such as "query" and "queries". Before, each query word was worth one point, so words that many tools share filled the 10 places. In a catalog of 1,000 MCP tools, the 10 results have every tool that a request needs for 65.5% of the requests. Before, it was 20%.
+
+- [#1964](https://github.com/TanStack/ai/pull/1964) [`da2b8cd`](https://github.com/TanStack/ai/commit/da2b8cd3c1a3b88dd7fc8ab7cf69f03a44c64130) - Add `transcriptionSession()`, a live speech-to-text session for the server. Send audio chunks as they arrive (for example from a Twilio call) and handle `interim`, `final`, `turn-end`, `error`, and `end` events with `session.on(type, handler)`. G.711 μ-law and A-law audio is converted to PCM when a provider does not take it, and `createAudioConverter()` is exported for manual conversion. Adapter authors get `openLiveSocket()` from `@tanstack/ai/adapter-internals` and `fakeWebSocket()` plus `recordEvents()` from `@tanstack/ai/testing`.
+
+- [#2728](https://github.com/TanStack/ai/pull/2728) [`d1d6881`](https://github.com/TanStack/ai/commit/d1d6881b7be20f078aa7c0af4a68dfdb0095fa94) - Add `SmoothStrategy`. Pass it as `streamProcessor.chunkStrategy` to show streamed text word by word, line by line, or in the segments of an `Intl.Segmenter`, at an even pace. Only the text on screen waits: tool calls, persistence, and follow-up requests use the full text at once.
+
+  A custom `ChunkStrategy` can do the same with the new optional `createScheduler`.
+
+### Patch Changes
+
+- [#2642](https://github.com/TanStack/ai/pull/2642) [`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0) - Await an async validator in the `outputSchema` of a server tool. Before, the tool ran, but the model got the error "Schema validation returned a Promise" in place of the result.
+
+- [#2524](https://github.com/TanStack/ai/pull/2524) [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de) - Resolve the assistant message owning `toolCallId` before falling back to `getActiveAssistantMessageId()` when applying approval interrupt state in `StreamProcessor`.
+
+- [#2690](https://github.com/TanStack/ai/pull/2690) [`0bddbb3`](https://github.com/TanStack/ai/commit/0bddbb3747e24731812c0c0e006d1592abdff65a) - `toolCacheMiddleware` no longer stores the result of a tool call that was skipped. Before, a cache hit started the `ttl` again, so an entry that was read often never expired. The result of a `skip` from another middleware or a guard was also served to later calls. `onAfterToolCall` now gets `skipped: true` for these calls.
+
+- [#2550](https://github.com/TanStack/ai/pull/2550) [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7) - Improve TTFB, streaming throughput, backpressure, React render isolation, and bundle tree-shaking across `@tanstack/ai`, `@tanstack/ai-client`, and `@tanstack/ai-react`. Adds `"sideEffects": false` on `@tanstack/ai-client` and `@tanstack/ai-react` (dropping devtools and `@tanstack/ai-event-client` from production `useChat` and `@tanstack/ai-client` main bundles), secondary indexes on `InMemoryRunStore`, pull-driven SSE and WebSocket backpressure, macrotask-throttled and WeakMap-shared devtools snapshots, $O(L)$ structured-output parsing, eliminated per-delta wire metadata bloat, removed redundant durable-stream `RUN_STARTED` flush RTT, and memoized/slice-isolated React chat components.
+
+- [#2668](https://github.com/TanStack/ai/pull/2668) [`6a18e9e`](https://github.com/TanStack/ai/commit/6a18e9e32c46b7be43b7fe92e2f56a5378990930) - If the signal is already aborted, `embed()` does not call the adapter. If the signal aborts while startup middleware runs, `embed()` does not call the adapter. The promise still rejects with that reason. Middleware still gets one `onAbort`.
+
+- [#2742](https://github.com/TanStack/ai/pull/2742) [`acc2a0b`](https://github.com/TanStack/ai/commit/acc2a0b441b7361e1f386d0d918a769d0fb8ddfa) - Fix `extendAdapter` dropping the reasoning levels you declare with `createModel`. Gemini and OpenAI now send the mapped level for `chat({ reasoning })`. TypeScript checks the levels and token budget for each custom model.
+
+- [#2647](https://github.com/TanStack/ai/pull/2647) [`97800bb`](https://github.com/TanStack/ai/commit/97800bb0cb951b8674f4d40279ac68d200be7211) - Require `fast-json-patch` 3.2.0 or newer. Versions before 3.1.3 are affected by [GHSA-72xp-j247-m856](https://github.com/Starcounter-Jack/JSON-Patch/security/advisories/GHSA-72xp-j247-m856).
+
+- [#2105](https://github.com/TanStack/ai/pull/2105) [`58a8848`](https://github.com/TanStack/ai/commit/58a8848d61b92dd5bf09f77b6d40435a825837ad) - The provider clients now build their requests with a client that Kubb generates from the modelschemas OpenAPI document of each provider. Adapter options, results, errors, retries, and headers do not change. Calls that the documents do not describe (file uploads, job status, model lists) still use the hand-written code. `@tanstack/ai-utils` has a new `@tanstack/ai-utils/kubb` entry point with the shared runtime of the generated clients and `sendWith()`, which sends a generated request through a provider's own fetch code.
+
+  `createElevenLabsClient()` takes an optional `fetch`, like the ElevenLabs SDK option of the same name.
+
+  Each request body is now type-checked against the generated OpenAPI types. Groq, Lovable, Neon, and the Vercel AI Gateway type-check those bodies the same way.
+
+  Breaking for `@tanstack/openai-base`: `OpenAIClientLike` takes the generated request body types, so an `OpenAI` or `AzureOpenAI` SDK instance type-checks as the adapter client only while the installed `openai` types agree with the generated ones. Build the client with `createOpenAIClient({ apiKey, baseURL })` instead. `@tanstack/openai-base` also exports the generated body types for speech, transcription, embeddings, image generation, image edit and video.
+
+  `@tanstack/ai-mistral` sends a `json_schema` response format in snake_case on the streaming path, as the API expects. `@tanstack/ai-elevenlabs` sends a string `entityDetection` or `entityRedaction` value in transcription requests, where before it dropped it.
+
+  Cohere (embed), Ollama (chat and embed), World Labs, Ollaya, TypeSafe and Reactor (session token) now send through generated clients too. World Labs no longer carries its own copy of the OpenAPI spec. Bedrock checks its Converse request bodies against the generated types and still sends through the AWS SDK. Muse checks its Chat Completions request against Meta's own generated types. Ollama requests built from adapter config no longer send the `ollama-js` `User-Agent`, and in Node an image string that is a local file path is sent as is, not read from disk.
+
+  Breaking for `@tanstack/ai-fal`: the per-model types (`FalModelInput`, `FalModelOutput`, image sizes and video durations) come from the fal schemas on modelschemas instead of `@fal-ai/client`. Field types follow the live schemas, so some fields change (for example a duration that the API takes as a number). `*_url` and `*_urls` fields still accept a `Blob` for the client to upload.
+
+  The Sora and Grok Imagine video duration tables are generated from the modelschemas video documents, as fal's are. The values do not change. `GROK_VIDEO_DURATIONS` now also lists `grok-imagine-video-1.5-lite` and leaves out `step`, which defaults to 1.
+
+  The media-generation skill tells you to regenerate fal image fields with `pnpm generate:provider-clients`. It says fal video `duration` comes from the activity schemas.
+
+- [#1964](https://github.com/TanStack/ai/pull/1964) [`da2b8cd`](https://github.com/TanStack/ai/commit/da2b8cd3c1a3b88dd7fc8ab7cf69f03a44c64130) - The `errors` debug category no longer logs a cancelled request. An abort or timeout error, or the `Error` you pass to `abort()`, still rejects the call, but is not written as a fatal error by the activity or the adapter.
+
+- [#2717](https://github.com/TanStack/ai/pull/2717) [`a109380`](https://github.com/TanStack/ai/commit/a109380f16ba62453112b683e9de39a043cdc198) - Point the OpenRouter adapter skill sample at `deepseek/deepseek-v4-pro-0813`. `deepseek/deepseek-v4-pro` no longer accepts `logprobs` or `topLogprobs`.
+
+- [#2621](https://github.com/TanStack/ai/pull/2621) [`56293f8`](https://github.com/TanStack/ai/commit/56293f8563ab8ef54eaaef30c9a196a1fb7b52d2) - Remove the OpenAI model ids that OpenAI shut down on 2026-10-23 and 2026-12-01: `gpt-4`, `gpt-4-turbo`, `gpt-4.1-nano`, `o1`, `o1-pro`, `o3-mini`, `o4-mini`, `gpt-image-1`, and `gpt-image-1-mini`. The types and exported model lists no longer accept them. Use OpenAI's replacements, which the package already exports: `gpt-5.6-sol`, `gpt-5.6-luna`, `gpt-5.6-terra`, `gpt-image-2.5-flare`, `gpt-image-2.5-sunburst`, `gpt-image-2.6-flare`, and `gpt-image-2.6-sunburst`. `@tanstack/ai` updates its `generateImage` and middleware examples.
+
+- [#2522](https://github.com/TanStack/ai/pull/2522) [`0f69074`](https://github.com/TanStack/ai/commit/0f69074a50275719745b8dd2b8f76ce167c13368) - Remove an unused counter from the chat streaming loop.
+
+- [#2598](https://github.com/TanStack/ai/pull/2598) [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c) - Do not close a pending tool-call batch on a stray non-`tool` message carrying a `toolCallId`.
+
+  - `TextEngine.getPendingToolCallsFromMessages`: skips non-`tool` messages with a `toolCallId` and no tool calls of their own, so waiting sibling calls stay pending instead of dropping out and triggering an extra model call.
+  - `transformMessagesForReplay`: keeps the current batch open across those messages so synthetic `'No result provided'` rows are not inserted before the stray row.
+  - An assistant message that declares its own tool calls is still a turn of its own, even when it also carries a `toolCallId`.
+
+- [#2625](https://github.com/TanStack/ai/pull/2625) [`c6f5cec`](https://github.com/TanStack/ai/commit/c6f5cecbc931e1c3e1a0ab49ae9dfcbc91596c4b) - Fix `chat({ outputSchema })` for an optional union or literal. Structured output makes every field required, but these fields got no null option, so a strict model had to invent a value, or its null failed validation. They now accept null, and the null is dropped from the result like for other optional fields. An optional union that still has open or optional parts, such as an optional `z.discriminatedUnion`, reaches the adapter outside `required`, and the strict adapters add the null. The nulls of left-out fields are now also dropped inside a `.nullable()` reference, at every level of a recursive root schema, and inside a named schema made from another named schema, such as `User.meta({ id: 'Owner' })`.
+
+- [#2640](https://github.com/TanStack/ai/pull/2640) [`6d1d821`](https://github.com/TanStack/ai/commit/6d1d821701cd4aa0321490f0aae987c5f19661a4) - Keep the HTTP status and retry details when `summarize()` rejects. The error now has `status`, `retryAfterMs`, `errorType`, `requestId`, and `rawEvent` when the provider sent them, like the error from `chat({ stream: false })`.
+
+- [#2749](https://github.com/TanStack/ai/pull/2749) [`28a5f1f`](https://github.com/TanStack/ai/commit/28a5f1ff95ed02f26f035b3ee843604f24574a4f) - A takeover that starts right after a saved `STEP_STARTED` keeps that step once in the event log.
+
+- [#2724](https://github.com/TanStack/ai/pull/2724) [`bbcfb12`](https://github.com/TanStack/ai/commit/bbcfb12f1ef3b3b1bf9cae2240c849106604dcf2) - Record an OpenTelemetry `execute_tool` span when a harness adapter calls a server tool through the sandbox bridge.
+
+- Updated dependencies [[`c3ae9e5`](https://github.com/TanStack/ai/commit/c3ae9e5d4eee76212fbb3ca1f55eb8914a6e9478), [`93dab2d`](https://github.com/TanStack/ai/commit/93dab2d8df36b4f544208c27ef54898d357f784d), [`58a8848`](https://github.com/TanStack/ai/commit/58a8848d61b92dd5bf09f77b6d40435a825837ad), [`46d0819`](https://github.com/TanStack/ai/commit/46d08190890b5193e7df4d4530552a8b87a57570)]:
+  - @tanstack/ai-utils@1.3.0
+
+## 1.16.0
+
+### Minor Changes
+
+- [#2528](https://github.com/TanStack/ai/pull/2528) [`1350273`](https://github.com/TanStack/ai/commit/13502734b8269c27b364bdffc60033268af38005) - Answer routine computer-use turns with your own fast code.
+  - `@tanstack/ai`: new `onBeforeModelCall` middleware hook. It runs before each model call. Return `{ text }` or `{ toolCalls }` to answer the call without the model. `chat()` sends the turn as the chunks of a model call, counts it as an iteration, and sets `metadata.tanstack.answeredBy` on its `RUN_FINISHED`.
+  - `@tanstack/ai-computer-use`: new `actionResolver` and `maxResolvedTurns` options on `createComputerUse`. The resolver gets the latest screenshot and returns one action, or `undefined` to let the model take the turn. After an action that changes the page, the model takes the next turn. Works with the OpenAI and Anthropic adapters.
+
+### Patch Changes
+
+- [#2535](https://github.com/TanStack/ai/pull/2535) [`6cb0d20`](https://github.com/TanStack/ai/commit/6cb0d205913cda94b7110b2509e70cb8944d8a56) - `createHarnessMcpServer`: `tool_<name>` now answers with the output of the tool, not the state of its turn. A tool that throws answers with `isError` and its error text. `tool_<name>` also keeps the `metadata` (annotations) and the `outputSchema` of its tool. `@tanstack/ai` exports `parseToolOutput`.
+
+## 1.15.0
+
+### Minor Changes
+
+- [#2432](https://github.com/TanStack/ai/pull/2432) [`7b7dc89`](https://github.com/TanStack/ai/commit/7b7dc892865191c21f3b80a1e5b404ba2addb987) - Surface the messages Claude Code adds to the conversation itself, such as the body of a Skill the model loads. The adapter dropped them, so no middleware or log could see text the model read. Each now becomes a CUSTOM `claude-code.synthetic-message` event (`SYNTHETIC_MESSAGE_EVENT`) with the message's `content` as the CLI sent it, typed as `ClaudeCodeSyntheticMessageEvent` in `KnownCustomEvent`.
+
+- [#2445](https://github.com/TanStack/ai/pull/2445) [`f27a6aa`](https://github.com/TanStack/ai/commit/f27a6aa1c61ded102549fc0544aa7871ec62dc53) - Add `openaiCompatibleTranscription` for speech-to-text models on OpenAI-compatible endpoints. Accept `Uint8Array` audio in `generateTranscription`.
+
+- [#1927](https://github.com/TanStack/ai/pull/1927) [`780ec8e`](https://github.com/TanStack/ai/commit/780ec8e53b37a8d9215f2b93fefaba06cfea0b98) - Separate Generative UI core primitives from protocol adapters:
+  - **`@tanstack/ai`**, **`@tanstack/ai-client`**, **`@tanstack/ai-react`**: add format-agnostic `genUI({ adapter })`, `defineGenUIAdapter()`, `genUiSurfaces({ adapter, messages })`, and `useGenUi({ adapter, messages })`.
+  - **`@tanstack/ai`**, **`@tanstack/ai-client`**, **`@tanstack/ai-react`**: `useGenUi()` and `genUiSurfaces()` return one `GenUISurface` envelope (`id`, `status`, `document`, `issues`, `extra`) for every adapter, so render code does not change when you change the adapter.
+  - **`@tanstack/ai-client`**, **`@tanstack/ai-react`**: add `useChat({ genUi: [adapter] })`. The chat client also sends the activity messages whose type a GenUI adapter lists in `client.sendActivityTypes`, so the server can edit a surface from an earlier turn. Other activity messages still stay in the browser.
+  - **`@tanstack/ai-a2ui`**: add a first-class, native A2UI adapter (`a2ui()`) supporting A2UI 1.0 and v0.9 directly over `a2ui-surface` AG-UI activity events with full protocol fidelity.
+  - **`@tanstack/ai-standard-ui`**: add an opt-in Standard UI adapter (`standardUI({ adapter })`) wrapping `@standard_ui/ag-ui` and `@standard_ui/client` (0.7). A2UI data updates keep their path across turns.
+  - **`@tanstack/ai-generative-ui`**: extend `A2uiSurfaceStore` to also read A2UI 1.0 (`@path`, inline `createSurface`, `tabs`, `min`/`max`, `variant`, `formatString`, `null` deletions, bound action context) without adding `@standard_ui/*` or `zod` dependencies.
+
+- [#2241](https://github.com/TanStack/ai/pull/2241) [`19912ac`](https://github.com/TanStack/ai/commit/19912aca1df5006c0c12afcd2d32fb3af9ff3502) - MCP host completeness: multimodal resource blobs, `attachResources` / `prompts` / `maxTools` on `chat({ mcp })`, OAuth redirect helpers, and UI recipes for MCP interrupts.
+
+- [#1934](https://github.com/TanStack/ai/pull/1934) [`d808481`](https://github.com/TanStack/ai/commit/d808481896f7fc5e5dfc2bceaaf26328bfe9292e) - Connection adapters now send the AG-UI `protocolVersion` (`"1.0"`) in the `RunAgentInput` request body, as the AG-UI spec asks. `@tanstack/ai/client` re-exports `PROTOCOL_VERSION`.
+
+- [#2414](https://github.com/TanStack/ai/pull/2414) [`a244a07`](https://github.com/TanStack/ai/commit/a244a0763c606a3bcf2be31bcecbf08222a7fb1f) - Chat middleware has a new `onSubagentUsage` hook. It runs one time for each child that an agent tool call started, when that child ends, with `subagentRunId`, `name`, and the summed `usage` of the child. `onUsage` still reports the model calls of the parent only, so a cost tracker on the parent can now count the children too.
+
+- [#2511](https://github.com/TanStack/ai/pull/2511) [`8b40380`](https://github.com/TanStack/ai/commit/8b40380cbfc709d94587e2594dbab5cfacd4ca26) - `generateTranscription()` takes a `wrapFetch` option, the same as `chat()`. It wraps the fetch of that one transcription request, so a call can send its own headers, such as an idempotency key. The transcription adapters of OpenAI, OpenAI-compatible servers, Lovable, Groq, Grok, BytePlus, OpenRouter, and Cloudflare (REST path) support it. The Vercel AI Gateway transcription adapter supports it too. `@tanstack/openai-base` exports `clientFor`, which gives the client of one call with a `wrapFetch`.
+
+### Patch Changes
+
+- [#2510](https://github.com/TanStack/ai/pull/2510) [`c5a31eb`](https://github.com/TanStack/ai/commit/c5a31eb62f51c368fdc9d609f49dbf97c20f26a5) - `chat()` no longer ends with an approval or client-tool interrupt when the caller aborts the run during the tool phase. Tool results still go out as before.
+
+- [#2427](https://github.com/TanStack/ai/pull/2427) [`687aabc`](https://github.com/TanStack/ai/commit/687aabc24e30c579713f13cdb178db95428e5667) - `chat()` no longer throws before the model call when a server tool has an `outputSchema` that JSON Schema cannot describe, such as `z.custom()`. `chat()` still checks the tool result against the schema. A client tool `outputSchema` must still convert to JSON Schema.
+
+- [#2328](https://github.com/TanStack/ai/pull/2328) [`b8ddd1c`](https://github.com/TanStack/ai/commit/b8ddd1ca462f82502c6288fed6bc211cf558d271) - The adapter-configuration skill notes `replayReasoningAs` for an OpenAI-compatible provider that thinks and calls tools.
+
+- [#2506](https://github.com/TanStack/ai/pull/2506) [`b835085`](https://github.com/TanStack/ai/commit/b8350856d7961f311ff0f1a43c6f7d4fe457663e) - Strip the adapter-era cumulative `content` field from unchanged `TEXT_MESSAGE_CONTENT` chunks in `contentGuardMiddleware` (`strategy: 'delta'`), preventing text redacted or dropped via `blockOnMatch` on earlier chunks from leaking to downstream `onChunk` middleware.
+
+- [#2339](https://github.com/TanStack/ai/pull/2339) [`3945afb`](https://github.com/TanStack/ai/commit/3945afb323664ba6676d8a022eda15b8280c0c47) - Use explicit index file paths in published declarations so TypeScript can resolve
+  their directory imports with NodeNext module resolution.
+
+- [#2333](https://github.com/TanStack/ai/pull/2333) [`07d1db3`](https://github.com/TanStack/ai/commit/07d1db332b04e271e04364874f5cb36a705f0418) - `host.open` takes `secrets`, and `session.addSecrets` (also `ctx.session.addSecrets`) registers more secret values with the session redactor. `session.removeSecrets` (also `ctx.session.removeSecrets`) takes back a value you registered. A credential the session read stays scrubbed. The session scrubs those values from the log, the events, and the model context, the same way as credentials it reads. Both take a `SecretValues`: a string, an array of strings, or a record of strings. For workspace secrets, pass `resolveAllSecrets(workspace.secrets)`. TypeScript refuses the `createSecrets` object, whose fields are names, not values. The child sessions of `harnessAgent` share the redactor of their parent, so they scrub the same values. `scrubSecrets` no longer throws on a value with a lone surrogate.
+
+- [#2467](https://github.com/TanStack/ai/pull/2467) [`ab9f96c`](https://github.com/TanStack/ai/commit/ab9f96cd90fae45c73e7de369284f7a233530ee3) - Reset OpenRouter Chat Completions reasoning lifecycle state after closing a reasoning block so interleaved reasoning deltas open a fresh balanced `REASONING_START`/`REASONING_END` pair, and flush/reset `StreamProcessor` text segment state when a new thinking part is appended after text so visible text is not duplicated.
+
+- [#2429](https://github.com/TanStack/ai/pull/2429) [`5e45218`](https://github.com/TanStack/ai/commit/5e4521811d21c4a02d982d7ce57dac7788859092) - Propagate active OpenTelemetry span context during model streaming and server tool execution (isolating background/detached subagents under `ROOT_CONTEXT`), cap captured tool payloads with `maxContentLength`, and align `otelMiddleware` with GenAI semantic conventions (`gen_ai.provider.name`, `gen_ai.conversation.id`, `gen_ai.operation.name: 'execute_tool'`, `gen_ai.tool.call.arguments` / `gen_ai.tool.call.result`).
+
+- [#2507](https://github.com/TanStack/ai/pull/2507) [`1601fcd`](https://github.com/TanStack/ai/commit/1601fcd6a8e1bd7fcc0ea98b448852f2c645dae4) - Fix the Agent Skills link in the package READMEs. It pointed at a `skills` folder inside each package, which does not exist for most packages. It now points at the user-level skills in the repository root.
+
+- [#2499](https://github.com/TanStack/ai/pull/2499) [`179b6da`](https://github.com/TanStack/ai/commit/179b6dabe8c92371405c292de648585d89fb2dfb) - Restore lazy tools discovered in conversation history loaded by `init`-phase `onConfig` middleware (such as persistence middleware). Tools that middleware adds or changes stay in the tool list.
+
+- [#2456](https://github.com/TanStack/ai/pull/2456) [`a555ae8`](https://github.com/TanStack/ai/commit/a555ae87c5b9aa80bee92520f7f452a4da0b9bee) - Defer default partial JSON parsing of streamed tool-call arguments in `StreamProcessor` until `parsedArguments` is read, avoiding quadratic re-parsing across `TOOL_CALL_ARGS` deltas while preserving eager timing for custom `jsonParser` instances.
+
+- [#2494](https://github.com/TanStack/ai/pull/2494) [`40f3c67`](https://github.com/TanStack/ai/commit/40f3c6711133a30fe55bbd265075c12624584085) - List `null` in the enum of an optional enum field when structured output makes it nullable. The conversion added `"null"` to the field's `type` but not to its `enum`, so a schema with `z.enum([...]).optional()` went out as `type: ['string', 'null']` with an enum of strings only. Anthropic answers such a request with a 400 ("Enum value 'added' does not match declared type ['string','null']"). `@tanstack/openai-base` already lists `null`, so OpenAI requests did not change.
+
+- Updated dependencies [[`5ea87a0`](https://github.com/TanStack/ai/commit/5ea87a0dd20ca99a089d9833ff0d22541d7e7038), [`60440e0`](https://github.com/TanStack/ai/commit/60440e01eaf52ad00d01cd7af8b7411bb05c3f31)]:
+  - @tanstack/ai-utils@1.2.0
+
+## 1.14.0
+
+### Minor Changes
+
+- [#2433](https://github.com/TanStack/ai/pull/2433) [`c82fb6b`](https://github.com/TanStack/ai/commit/c82fb6b2debaf3fc3037fe48179faaa042a5b4b1) - The Meshy adapter now calls the Meshy API v2. Meshy stops the v1 endpoints that have a v2 version on March 15, 2027. New in `@tanstack/ai-meshy`:
+  - `meshy3dModel('text-to-3d')` makes a textured model from a prompt in one job.
+  - `'meshy-t3-preview'` makes quad meshes on `text-to-3d` and `image-to-3d`.
+  - `'meshy-7.5'` and the `add_low_poly` option. The low-poly copy is in `files` with the new `Model3dFileRole` `'low-poly'` from `@tanstack/ai`.
+  - `meshy3dModel('model-edit')` changes the shape of a mesh from a text prompt.
+  - `meshy3dMotion('video')` makes a motion clip from a video URL.
+
+  Changes for existing code:
+  - `retexture` sends its model as `texture_model`, and defaults to `'meshy-7'`. A single image goes to `texture_image_url` and the text to `texture_prompt`. `art_style` and `enable_original_uv` are removed. Use `uv_mode`.
+  - On a textured `image-to-3d`, `multi-image-to-3d`, or `text-to-3d` job, the adapter sends `texture_model: 'meshy-7'` (`'meshy-6-lite'` with that model). Meshy v2 rejects a textured job with no texture model.
+  - The options that Meshy v2 rejects are removed: `model_type` on `image-to-3d`, `alpha_thumbnail` on `image-to-3d`, `multi-image-to-3d`, `retexture`, `remesh`, and `print-repair`, `name` on `rigging` and `animation`, and the size options on `remesh`. Use `resize` to change the size.
+  - `text-to-3d-preview` and `text-to-3d-refine` still work, but are deprecated. Meshy stops them on March 15, 2027.
+  - Status, result, and cancel read every task at `/v2/tasks/<id>`, so a task from any endpoint reads with any adapter.
+
+### Patch Changes
+
+- [#2301](https://github.com/TanStack/ai/pull/2301) [`531551a`](https://github.com/TanStack/ai/commit/531551a7691fa1f622e0db133fad6c8880a928fe) - `chat({ stream: false })` and `chat({ outputSchema })` keep `retryAfterMs`, `errorType`, `requestId`, `rawEvent`, and the HTTP `status` on the error they throw.
+
+- [#2422](https://github.com/TanStack/ai/pull/2422) [`6f9f3be`](https://github.com/TanStack/ai/commit/6f9f3be3e5080ca8b0dbbe5b962cf15e5c9dab09) - `toolExecution: 'sequential'` now waits for a call that pauses before it starts the next call in that turn. A client tool, a subagent that is not finished, or a request for more input holds the later calls until that call finishes.
+
+- [#2423](https://github.com/TanStack/ai/pull/2423) [`272de92`](https://github.com/TanStack/ai/commit/272de920da9d3cb9a820f0cf240e76dcdd080260) - Keep a run open when a `MESSAGES_SNAPSHOT` arrives in the middle of it. A subscribed chat client returns to ready after that run pauses, and tool-argument deltas after the snapshot still apply.
+
+- [#2342](https://github.com/TanStack/ai/pull/2342) [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669) - Keep strict mode for tools with a string-keyed `z.record()` field. The adapter sends the record as a list of `{ key, value }` entries in the strict schema, then turns the list back into an object before validation. Handlers and schemas still receive a plain record. Records with constrained keys, and objects that mix fixed properties with extra keys, still use `strict: false`. Structured outputs use the same list. `@tanstack/ai` adds an optional `normalizeStructuredOutput` adapter hook that the engine calls before it validates the result.
+
 ## 1.13.1
 
 ### Patch Changes

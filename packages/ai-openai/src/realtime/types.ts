@@ -67,6 +67,10 @@ export interface OpenAIRealtimeTokenOptions {
 export interface OpenAIRealtimeOptions {
   /** Connection mode (default: 'webrtc' in browser) */
   connectionMode?: 'webrtc' | 'websocket'
+
+  /** Mute microphone input while assistant audio is playing. */
+  muteMicWhileSpeaking?: boolean
+
   /**
    * Enable debug logging for this adapter.
    *

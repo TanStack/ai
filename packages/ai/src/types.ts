@@ -766,6 +766,13 @@ export interface TanStackMessageMetadata {
   run?: { id: string; startedAt?: number; finishedAt?: number }
   /** Card data on a child wire message. See `uiMessagesToWire`. */
   subagent?: SubagentWireInfo
+  /**
+   * The text that `convertMessagesToModelMessages` folded into this row from
+   * subagent cards, for the model. A live chat shows the cards instead, so
+   * `StreamProcessor` drops this text from a `MESSAGES_SNAPSHOT` row whose
+   * message still holds its cards.
+   */
+  subagentText?: Array<string>
   /** Thinking signature for a `role: 'reasoning'` fan-out message. */
   signature?: string
   /** Per-tool-call provider metadata keyed by tool call id (e.g. Gemini thoughtSignature). */
@@ -778,11 +785,21 @@ export interface TanStackMessageMetadata {
   /** Outcome of a cancelled or denied tool result; when present, the UI state is `error`. */
   toolResultOutcome?: ToolResultOutcome
   /**
+   * On a tool result whose call needed approval: the approval id and the
+   * user's answer (`approved`, absent when the approval was cancelled). A
+   * reload rebuilds the tool-call part's `approval` from it.
+   */
+  approval?: { id: string; approved?: boolean }
+  /**
    * `'text'` on a tool result whose tool returned a string. Its content is
    * then that string, not JSON, so a reader keeps `'42'` as `'42'`. A result
    * without it is JSON text, or plain text that does not parse.
+   *
+   * `'approval'` on the reply the approval flow writes for an approved tool
+   * that has not run yet: the content is that reply, not a tool output.
+   * Readers trust this mark, never a `pendingExecution` key in the content.
    */
-  toolResultKind?: 'text'
+  toolResultKind?: 'text' | 'approval'
   structuredOutput?: {
     status?: 'streaming' | 'complete' | 'error'
     partial?: unknown
@@ -820,6 +837,11 @@ export interface TanStackRunMetadata {
    * the reason of the last model call.
    */
   loopStopped?: boolean
+  /**
+   * The name of the middleware that answered this model call with
+   * `onBeforeModelCall`. Not set when the model answered.
+   */
+  answeredBy?: string
   /** TokenUsage fields that have no AG-UI `usage[]` equivalent. */
   usage?: TokenUsageLeftover
   interruptErrors?: ReadonlyArray<InterruptSubmissionError>
@@ -1530,6 +1552,8 @@ export interface TextOptions<
   /**
    * How the server tools of one model turn run. `'parallel'` (the default)
    * starts them together, and `'sequential'` runs them one at a time.
+   * With `'sequential'`, a call that waits holds the later calls of that
+   * turn until it finishes.
    */
   toolExecution?: 'parallel' | 'sequential'
   /**
@@ -2094,6 +2118,18 @@ export interface SessionIdEvent extends CustomEvent {
   name: `${string}.session-id`
   value: { sessionId: string }
 }
+/**
+ * A message Claude Code added to the conversation itself (`isSynthetic` in its
+ * stream), such as the body of a Skill the model loaded, which comes after the
+ * Skill call's TOOL_CALL_RESULT. It names no tool call. `content` is the
+ * message content as the CLI sent it.
+ */
+export interface ClaudeCodeSyntheticMessageEvent extends CustomEvent {
+  name: 'claude-code.synthetic-message'
+  value: {
+    content: string | Array<{ type: string; [key: string]: unknown }>
+  }
+}
 
 // ── Code-mode events ────────────────────────────────────────────────────────
 export interface CodeModeExecutionStartedEvent extends CustomEvent {
@@ -2155,6 +2191,7 @@ export type KnownCustomEvent =
   | SandboxResumedEvent
   | FileChangedEvent
   | SessionIdEvent
+  | ClaudeCodeSyntheticMessageEvent
   | CodeModeExecutionStartedEvent
   | CodeModeConsoleEvent
   | CodeModeExternalCallEvent
@@ -2960,6 +2997,7 @@ export type Model3dFormat =
  * - `'animation'`: an animated version of the mesh.
  * - `'texture'`: a texture image for the mesh.
  * - `'part'`: one part of a mesh that the provider split into parts.
+ * - `'low-poly'`: a low-poly copy of the mesh, made in the same job.
  *
  * @experimental 3D model generation is experimental and may change.
  */
@@ -2970,6 +3008,7 @@ export type Model3dFileRole =
   | 'animation'
   | 'texture'
   | 'part'
+  | 'low-poly'
 
 /**
  * Metadata for a {@link Model3dPart} in a media prompt.
@@ -3743,6 +3782,11 @@ export interface TranscriptionOptions<
    * supported. Request-specific — never store on a global client config.
    */
   abortSignal?: AbortSignal
+  /**
+   * Wraps the fetch of this request. An adapter that supports it calls
+   * `wrapFetch(baseFetch)` and sends the request with the result.
+   */
+  wrapFetch?: FetchWrapper
 }
 
 /**

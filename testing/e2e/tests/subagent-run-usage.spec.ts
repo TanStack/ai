@@ -77,16 +77,24 @@ test('a child whose run returns a string adds its usage to the parent run', asyn
   expect(response.ok()).toBe(true)
 
   let total = 0
+  const hook: Array<unknown> = []
   for (const line of (await response.text()).split('\n')) {
     if (!line.startsWith('data: {')) continue
     const chunk = JSON.parse(line.slice('data: '.length)) as {
       type: string
+      name?: string
+      value?: unknown
       runId?: string
       usage?: Array<{ totalTokens?: number }>
+    }
+    if (chunk.type === 'CUSTOM' && chunk.name === 'subagent-usage') {
+      hook.push(chunk.value)
     }
     if (chunk.type !== 'RUN_FINISHED' || chunk.runId !== runId) continue
     for (const entry of chunk.usage ?? []) total += entry.totalTokens ?? 0
   }
   // Two parent model calls (17 and 34 tokens) and the child's call (18).
   expect(total).toBe(17 + 18 + 34)
+  // The parent middleware gets the child's call through `onSubagentUsage`.
+  expect(hook).toMatchObject([{ name: 'pricer', usage: { totalTokens: 18 } }])
 })

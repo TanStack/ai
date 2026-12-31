@@ -52,10 +52,43 @@ export {
   createVercelGatewayDecider,
   vercelGatewayDecider,
   type VercelGatewayEvaluateConfig,
+  type VercelGatewayEvaluateModel,
 } from './adapters/evaluate'
+
+export {
+  VercelGatewaySpeechAdapter,
+  createVercelGatewaySpeech,
+  vercelGatewaySpeech,
+  type VercelGatewaySpeechConfig,
+  type VercelGatewaySpeechProviderOptions,
+} from './adapters/speech'
+
+export {
+  VercelGatewayTranscriptionAdapter,
+  createVercelGatewayTranscription,
+  vercelGatewayTranscription,
+  type VercelGatewayTranscriptionConfig,
+  type VercelGatewayTranscriptionProviderOptions,
+} from './adapters/transcription'
+
+export {
+  VercelGatewayVideoAdapter,
+  createVercelGatewayVideo,
+  vercelGatewayVideo,
+  type VercelGatewayVideoConfig,
+} from './adapters/video'
+
+export {
+  VercelGatewayRerankAdapter,
+  createVercelGatewayRerank,
+  vercelGatewayRerank,
+  type VercelGatewayRerankConfig,
+  type VercelGatewayRerankProviderOptions,
+} from './adapters/rerank'
 
 export type { VercelGatewayEmbeddingProviderOptions } from './embedding/embedding-provider-options'
 export type { VercelGatewayImageProviderOptions } from './image/image-provider-options'
+export type { VercelGatewayVideoProviderOptions } from './video/video-provider-options'
 export type {
   VercelGatewayBaseOptions,
   VercelGatewayCommonOptions,
@@ -65,18 +98,34 @@ export type {
 export {
   VERCEL_GATEWAY_CHAT_MODELS,
   VERCEL_GATEWAY_EMBEDDING_MODELS,
+  VERCEL_GATEWAY_EVALUATION_MODELS,
   VERCEL_GATEWAY_IMAGE_MODELS,
   VERCEL_GATEWAY_MODEL_TAGS,
   VERCEL_GATEWAY_PROVIDERS,
+  VERCEL_GATEWAY_REALTIME_MODELS,
+  VERCEL_GATEWAY_RERANKING_MODELS,
+  VERCEL_GATEWAY_SPEECH_MODELS,
+  VERCEL_GATEWAY_TRANSCRIPTION_MODELS,
+  VERCEL_GATEWAY_VIDEO_MODELS,
 } from './model-meta'
 export type {
   VercelGatewayChatModel,
   VercelGatewayChatModelProviderOptionsByName,
   VercelGatewayEmbeddingModel,
+  VercelGatewayEvaluationModel,
   VercelGatewayImageModel,
   VercelGatewayModelInputModalitiesByName,
   VercelGatewayModelTag,
   VercelGatewayProvider,
+  VercelGatewayRealtimeModel,
+  VercelGatewayRerankingModel,
+  VercelGatewaySpeechModel,
+  VercelGatewayTranscriptionModel,
+  VercelGatewayVideoModel,
+  VercelGatewayVideoModelDurationByName,
+  VercelGatewayVideoModelInputModalitiesByName,
+  VercelGatewayVideoModelResolutionByName,
+  VercelGatewayVideoModelSizeByName,
 } from './model-meta'
 
 export {

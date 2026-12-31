@@ -140,6 +140,9 @@ Two shortcuts cover the common cases:
   payloads.
 - `cancelInterrupts()` cancels every item that can resume, with no payload.
   This includes the client-tool steps that `interrupts` does not show.
+  The client signals each of those tools through `abortSignal` and sends the
+  cancellation without waiting for the tools to finish. It ignores late results.
+  If a tool ignores the signal, its work can still change data.
 
 ## When an answer is wrong
 

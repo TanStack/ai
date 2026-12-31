@@ -16,10 +16,10 @@
     "solid-js": "^2.0.0-rc.21"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.66.1",
     "@solidjs/vite-plugin": "3.0.0-next.57",
-    "@types/node": "^24.10.1",
+    "@types/node": "^24.19.5",
     "typescript": "5.9.3",
-    "vite": "^8.3.8"
+    "vite": "^8.4.6"
   }
 }

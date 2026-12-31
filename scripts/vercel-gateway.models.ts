@@ -14,6 +14,19 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+/** A video model's `video_capabilities` block. Some models leave fields out. */
+export interface VercelGatewayVideoCapabilities {
+  supported_operations?: Array<string>
+  supported_resolutions?: Array<string>
+  supported_aspect_ratios?: Array<string>
+  supported_durations_seconds?: Array<number>
+  generate_audio?: boolean
+  supported_fps?: Array<number>
+  max_sample_count?: number
+  /** Limits per input kind (`text`, `image`, `video`, `audio`), plus `max_total_inputs`. */
+  input_limits?: Record<string, unknown>
+}
+
 export interface VercelGatewayCatalogModel {
   id: string
   object?: string
@@ -26,6 +39,7 @@ export interface VercelGatewayCatalogModel {
     output?: Array<string>
   }
   supported_parameters?: Array<string>
+  video_capabilities?: VercelGatewayVideoCapabilities
   [key: string]: unknown
 }
 

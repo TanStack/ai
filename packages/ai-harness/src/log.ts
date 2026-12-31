@@ -30,6 +30,7 @@ import {
   isSessionUsage,
 } from './usage'
 import { isRecord } from './utils'
+import type { Exclusive } from './utils'
 import type { Logger, ModelMessage, StreamChunk } from '@tanstack/ai'
 import type {
   InterruptRecord,
@@ -257,6 +258,18 @@ export class LogVersionError extends Error {
   }
 }
 
+/**
+ * A write with a `harness.input` whose id the log already has: another host
+ * stored it, and this host read it only when the write took the log. Nothing
+ * was written.
+ */
+export class InputStoredError extends Error {
+  constructor(inputId: string) {
+    super(`The log already has the input ${JSON.stringify(inputId)}.`)
+    this.name = 'InputStoredError'
+  }
+}
+
 // The harness wrote every record of these types, so the fields are its own.
 function isHarnessRecord(record: LogRecord): record is HarnessRecord {
   return HARNESS_RECORD_TYPES.has(record.type)
@@ -292,19 +305,15 @@ export interface ProjectOptions {
 }
 
 /** What the log knows about one input. */
-export interface InputState {
+export type InputState = {
   inputId: string
   input: HarnessInput
   user?: { id: string; name?: string; tenantId?: string }
   at: number
   /** The position of the input record. The events of its run come after it. */
   seq: number
-  status: 'pending' | 'applied' | 'joined' | 'rejected' | 'settled'
-  operationId?: string
   attempt: number
   timeoutAt?: number
-  /** The host input that this input joined. */
-  into?: string
   abortRequested: boolean
   /** Model retries since the last finished tool phase. Recovery starts from it. */
   retries?: number
@@ -312,11 +321,21 @@ export interface InputState {
   delivery?: WaitingInput['delivery']
   /** Transcript length when the input was last applied. */
   appliedAt?: number
-  settlement?: InputSettlement
-  reason?: string
   /** The W3C `traceparent` of the caller. The span of its turn links it. */
   traceparent?: string
-}
+} & Exclusive<
+  | { status: 'pending' }
+  | { status: 'applied'; operationId: string }
+  | { status: 'joined'; into: string }
+  | { status: 'rejected'; reason: string }
+  // A settled input keeps its original operation or the input it joined.
+  | {
+      status: 'settled'
+      settlement: InputSettlement
+      operationId?: string
+      into?: string
+    }
+>
 
 /**
  * A background job that started and did not end. `backendId` is the id of
@@ -522,12 +541,43 @@ export function commonPrefix(
   return index
 }
 
-/** The transcript record that turns `current` into `next`, or none. */
+/**
+ * `next` without an `id` that only `next` has. A snapshot assigns ids to
+ * messages that had none. That is not a change to the message.
+ */
+function withoutAddedId(message: ModelMessage, next: ModelMessage | undefined) {
+  if (next === undefined || message.id !== undefined || next.id === undefined) {
+    return next
+  }
+  const { id: _id, ...rest } = next
+  return rest
+}
+
+/**
+ * The transcript record that turns `current` into `next`, or none.
+ * Messages before `modelStart` (a compaction summary) that only gained an
+ * `id` stay in the kept prefix. A `keep` of 0 would replace the transcript
+ * with the model context and drop the history the summary stands for.
+ */
 function transcriptRecord(
   current: ReadonlyArray<ModelMessage>,
   next: ReadonlyArray<ModelMessage>,
+  modelStart = 0,
 ): Array<HarnessRecord> {
-  const keep = commonPrefix(current, next)
+  let keep = commonPrefix(current, next)
+  if (
+    keep < modelStart &&
+    next.length >= modelStart &&
+    current
+      .slice(0, modelStart)
+      .every((message, index) =>
+        isSameMessage(message, withoutAddedId(message, next[index])),
+      )
+  ) {
+    keep =
+      modelStart +
+      commonPrefix(current.slice(modelStart), next.slice(modelStart))
+  }
   const isSame = keep === current.length && keep === next.length
   if (isSame) return []
   return [
@@ -872,6 +922,11 @@ export function foldEntry(
       })
       return
     case 'harness.input.applied': {
+      if (typeof record.operationId !== 'string' || !record.operationId) {
+        throw new Error(
+          `The log has an applied input "${record.inputId}" with no operation id.`,
+        )
+      }
       // A transcript position: a compaction does not move it.
       const appliedAt = state.transcript.length
       const previous = state.inputs.get(record.inputId)?.operationId
@@ -892,31 +947,48 @@ export function foldEntry(
         addCounts(counts, carried)
         state.runUsage.set(record.operationId, counts)
       }
-      updateInput(state, record.inputId, (input) => ({
-        ...input,
-        status: 'applied',
-        operationId: record.operationId,
-        attempt: record.attempt,
-        appliedAt,
-        ...(record.timeoutAt !== undefined
-          ? { timeoutAt: record.timeoutAt }
-          : {}),
-      }))
+      updateInput(state, record.inputId, (input) => {
+        if (input.status !== 'pending' && input.status !== 'applied')
+          return input
+        return {
+          ...input,
+          status: 'applied',
+          operationId: record.operationId,
+          attempt: record.attempt,
+          appliedAt,
+          ...(record.timeoutAt !== undefined
+            ? { timeoutAt: record.timeoutAt }
+            : {}),
+        }
+      })
       return
     }
     case 'harness.input.joined':
-      updateInput(state, record.inputId, (input) => ({
-        ...input,
-        status: 'joined',
-        into: record.into,
-      }))
+      updateInput(state, record.inputId, (input) =>
+        input.status !== 'pending'
+          ? input
+          : {
+              ...input,
+              status: 'joined',
+              into: record.into,
+            },
+      )
       return
     case 'harness.input.rejected':
-      updateInput(state, record.inputId, (input) => ({
-        ...input,
-        status: 'rejected',
-        reason: record.reason,
-      }))
+      if (typeof record.reason !== 'string') {
+        throw new Error(
+          `The log has a rejected input "${record.inputId}" with no reason.`,
+        )
+      }
+      updateInput(state, record.inputId, (input) =>
+        input.status !== 'pending'
+          ? input
+          : {
+              ...input,
+              status: 'rejected',
+              reason: record.reason,
+            },
+      )
       state.thread = rejectRunNode(state.thread, record)
       // A refused input never runs: its turn needs no overrides.
       state.thread.turnOverrides.delete(record.inputId)
@@ -953,22 +1025,25 @@ export function foldEntry(
         state,
         (toolCallId) => toolCallId === key || toolCallId.startsWith(`${key}:`),
       )
-      updateInput(state, record.inputId, (input) => ({
-        ...input,
-        status: 'settled',
-        settlement: {
-          inputId: record.inputId,
-          ...(record.operationId ? { operationId: record.operationId } : {}),
-          ...(record.outcome === 'failed'
-            ? { outcome: 'failed', error: record.error }
-            : {
-                outcome: record.outcome,
-                ...(record.outcome === 'completed' && record.loopStopped
-                  ? { loopStopped: true as const }
-                  : {}),
-              }),
-        },
-      }))
+      updateInput(state, record.inputId, (input) => {
+        if (input.status === 'rejected') return input
+        return {
+          ...input,
+          status: 'settled',
+          settlement: {
+            inputId: record.inputId,
+            ...(record.operationId ? { operationId: record.operationId } : {}),
+            ...(record.outcome === 'failed'
+              ? { outcome: 'failed', error: record.error }
+              : {
+                  outcome: record.outcome,
+                  ...(record.outcome === 'completed' && record.loopStopped
+                    ? { loopStopped: true as const }
+                    : {}),
+                }),
+          },
+        }
+      })
       state.thread = settleRunNode(state.thread, record)
       // A settled input never runs again: its turn needs no overrides. A
       // resolve of an interrupted turn is a new input with its own.
@@ -1355,6 +1430,18 @@ function parseSession(value: unknown, seq: number) {
     isSessionUsage(usage)
   const thread = parseThread(value.thread)
   if (!isShaped || !thread) return undefined
+  // Replay the log if a snapshot lacks the payload its status promises.
+  for (const input of inputs) {
+    if (
+      !isRecord(input) ||
+      (input.status === 'applied' &&
+        (typeof input.operationId !== 'string' || !input.operationId)) ||
+      (input.status === 'rejected' && typeof input.reason !== 'string') ||
+      (input.status === 'joined' && typeof input.into !== 'string') ||
+      (input.status === 'settled' && !isRecord(input.settlement))
+    )
+      return undefined
+  }
   const revert = revertOf(value.revert)
   // The harness wrote these arrays with `serialize`.
   const session: LogState = {
@@ -1371,8 +1458,14 @@ function parseSession(value: unknown, seq: number) {
       started as Array<[string, { name: string; replay: 'safe' | 'never' }]>,
     ),
     steps: new Map(steps as Array<[string, unknown]>),
-    usage,
-    runUsage: new Map(runUsage as Array<[string, UsageCounts]>),
+    // The fold adds to these counts in place.
+    usage: normalize(usage),
+    runUsage: new Map(
+      (runUsage as Array<[string, UsageCounts]>).map(([runId, counts]) => [
+        runId,
+        { ...counts },
+      ]),
+    ),
     // A thread with no revert data has null.
     ...(revert ? { revert } : {}),
     // An older snapshot has a job id, or a pair of the id and its backend id.
@@ -1387,7 +1480,8 @@ function parseSession(value: unknown, seq: number) {
       ),
     ),
     notes: new Map(notes as Array<[string, string]>),
-    keptRecords: keptRecords as Array<LogEntry>,
+    // The fold pushes to this list and splices it.
+    keptRecords: [...(keptRecords as Array<LogEntry>)],
     thread,
   }
   return session
@@ -1402,11 +1496,11 @@ function parseSnapshot<TState>(
     return undefined
   }
   const { seq } = snapshot
-  // A copy: the fold changes its state in place (usage totals), and a store
-  // can hand back the object it holds.
-  const value = isRecord(snapshot.state)
-    ? normalize(snapshot.state)
-    : snapshot.state
+  // A store can hand back the object it holds, so the fold never writes to
+  // it. `parseSession` makes new lists and maps, and copies the values that
+  // the fold changes in place. The fold replaces the other values (messages,
+  // inputs, tool results, thread state entries), so they stay shared.
+  const value = snapshot.state
   if (!isRecord(value) || typeof seq !== 'number') return undefined
   if (
     value.version !== versions.version ||
@@ -1433,8 +1527,11 @@ function parseSnapshot<TState>(
     seq,
     snapshotSeq: seq,
     sessions,
-    // The harness wrote this value with `serialize`, from `reduce`.
-    reduced: (value.reduced ?? undefined) as TState | undefined,
+    // The harness wrote this value with `serialize`, from `reduce`. A copy:
+    // the `reduce` of the host can change its state in place.
+    reduced: (value.reduced === null || value.reduced === undefined
+      ? undefined
+      : normalize(value.reduced)) as TState | undefined,
   }
 }
 
@@ -1906,6 +2003,9 @@ export class SharedLog<TState = unknown> {
   private readonly resulted = new Set<string>()
   private timer: ReturnType<typeof setTimeout> | undefined
   private scheduled = false
+  private inFlight = 0
+  /** The flush that waits for the writes in flight. */
+  private deferred: symbol | undefined
   private chain: Promise<void> = Promise.resolve()
   private failure: unknown
   /**
@@ -2398,6 +2498,7 @@ export class SharedLog<TState = unknown> {
             : transcriptRecord(
                 sessionOf(this.state, thread).messages,
                 options.messages,
+                sessionOf(this.state, thread).modelStart,
               )
           ).map((record) => this.stamp(record, thread)),
           ...staged,
@@ -2419,6 +2520,7 @@ export class SharedLog<TState = unknown> {
     if (this.timer !== undefined) clearTimeout(this.timer)
     this.timer = undefined
     this.scheduled = false
+    this.deferred = undefined
     this.pendingKey = undefined
     return { batch: this.pending.splice(0), consumes: this.consumes.splice(0) }
   }
@@ -2468,25 +2570,40 @@ export class SharedLog<TState = unknown> {
     if (this.scheduled) return
     this.scheduled = true
     if (this.coalesceMs <= 0) {
-      queueMicrotask(() => void this.flush().catch(() => {}))
+      queueMicrotask(() => this.flushAfterWrites())
       return
     }
-    this.timer = setTimeout(
-      () => void this.flush().catch(() => {}),
-      this.coalesceMs,
-    )
+    this.timer = setTimeout(() => this.flushAfterWrites(), this.coalesceMs)
     // A coalescing timer must not keep a CLI or a test process alive.
     if (typeof this.timer === 'object' && 'unref' in this.timer) {
       this.timer.unref()
     }
   }
 
+  /**
+   * Append the pending events, after the writes in flight. One append then
+   * takes all that came in meanwhile, so a slow store does not fall behind.
+   */
+  private flushAfterWrites() {
+    if (this.inFlight === 0) {
+      void this.flush().catch(() => {})
+      return
+    }
+    const deferred = Symbol()
+    this.deferred = deferred
+    void this.chain.then(() => {
+      // Else another write took the events, and newer ones have their own timer.
+      if (this.deferred === deferred) void this.flush().catch(() => {})
+    })
+  }
+
   private enqueue<T>(task: () => Promise<T>) {
+    this.inFlight++
     const run = this.chain.then(task)
-    this.chain = run.then(
-      () => {},
-      () => {},
-    )
+    const settle = () => {
+      this.inFlight--
+    }
+    this.chain = run.then(settle, settle)
     return run
   }
 
@@ -2579,6 +2696,21 @@ export class SharedLog<TState = unknown> {
       throw error
     }
     const epoch = await this.own()
+    // `own()` read the records of the last owner. The session checked the id
+    // of its input before them, so it is checked again here, in the same
+    // queued write: no other host writes in between.
+    for (const record of batch) {
+      const isStored =
+        isHarnessRecord(record) &&
+        record.type === 'harness.input' &&
+        sessionOf(this.state, threadOf(record, this.rootThread)).inputs.has(
+          record.inputId,
+        )
+      if (!isStored) continue
+      // This host took the log for a write that it does not do.
+      void this.releaseWhenIdle()
+      throw new InputStoredError(record.inputId)
+    }
     const seq = this.state.seq + 1
     this.writing = true
     this.callsInWrite = 0

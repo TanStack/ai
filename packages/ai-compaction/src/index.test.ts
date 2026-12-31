@@ -734,6 +734,37 @@ describe('countTokens: usage', () => {
     expect(result?.providerMessages?.at(-1)?.content).toBe('next')
   })
 
+  it('reuses the checkpoint when an earlier middleware set providerMessages', async () => {
+    const summarize = vi.fn(async () => 'the gist')
+    const mw = withCompaction({
+      maxTokens: 100,
+      countTokens: 'usage',
+      strategy: summarizeOldest({ summarize, keepRecentTokens: 50 }),
+    })
+    // An earlier middleware (routed history) gives each call a new array
+    // with the same folded message in front of the canonical list.
+    const earlier = text('user', '[Earlier speaker] ' + 'x'.repeat(160))
+    const viewOf = (messages: Array<ModelMessage>) => ({
+      messages,
+      providerMessages: [earlier, ...messages],
+      systemPrompts: [],
+      tools: [],
+    })
+    const first = [big('user'), big('assistant'), big('user'), big('assistant')]
+    const firstCall = usageContext(first)
+    const compacted = await mw.onConfig?.(firstCall.ctx, viewOf(first))
+    expect(compacted?.providerMessages?.[0]?.content).toContain('the gist')
+    await mw.onUsage?.(firstCall.ctx, tokenUsage(30, 5))
+
+    const second = [...first, big('assistant'), text('user', 'next')]
+    const { ctx } = usageContext(second)
+    const result = await mw.onConfig?.(ctx, viewOf(second))
+
+    expect(summarize).toHaveBeenCalledOnce()
+    expect(result?.providerMessages?.[0]?.content).toContain('the gist')
+    expect(result?.providerMessages?.at(-1)?.content).toBe('next')
+  })
+
   it('drops the saved usage after a compaction, so a call with no usage reuses the checkpoint', async () => {
     const summarize = vi.fn(async () => 'the gist')
     const mw = withCompaction({
@@ -1808,6 +1839,35 @@ describe('after-turn check', () => {
     await mw.onFinish?.(ctx, finish)
   }
 
+  it('gives native compact the inputs of its own run', async () => {
+    const compact = vi.fn(async (_options: TextCompactOptions) => [
+      text('user', 'cut'),
+    ])
+    const mw = withCompaction({
+      maxTokens: 1000,
+      contextWindow: 100,
+      countTokens: 'usage',
+      durable: true,
+      native: { compact },
+    })
+    const configOf = (name: string): ChatMiddlewareConfig => ({
+      messages: covered(),
+      systemPrompts: [name],
+      tools: [{ name, description: name }],
+    })
+    // Two runs of one thread that overlap.
+    const first = durableContext([]).ctx
+    const second = durableContext([]).ctx
+    await mw.onConfig?.(first, configOf('first'))
+    await mw.onConfig?.(second, configOf('second'))
+    await finishTurn(mw, first, 110)
+
+    const { systemPrompts, tools } = configOf('first')
+    expect(compact).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ systemPrompts, tools }),
+    )
+  })
+
   it('compacts after a silent overflow, even with auto: false', async () => {
     const appended: Array<unknown> = []
     const onCompact = vi.fn()
@@ -2403,6 +2463,20 @@ describe('conversationSummarizer', () => {
     JSON.stringify(request?.systemPrompts)
   const userOf = (request: TextOptions | undefined) =>
     JSON.stringify(request?.messages)
+
+  it('passes debug to the summary model call', async () => {
+    const errorsEnabled = async (debug?: false) => {
+      const { fake, requests } = fakeSummaryModel()
+      await conversationSummarizer({ adapter: fake, debug })(
+        [text('user', 'hi')],
+        { threadId: 'thread-1' },
+      )
+      return requests[0]?.logger.isEnabled('errors')
+    }
+
+    expect(await errorsEnabled()).toBe(true)
+    expect(await errorsEnabled(false)).toBe(false)
+  })
 
   it('asks with the checkpoint sections and reports the usage', async () => {
     const { fake, requests } = fakeSummaryModel()
@@ -3411,6 +3485,99 @@ describe('withCompaction native', () => {
     )
     expect(ended?.value).toMatchObject({
       usage: { promptTokens: 3, completionTokens: 1, totalTokens: 4 },
+    })
+  })
+
+  it('scopes after-turn native inputs to each run on overlapping same-thread calls', async () => {
+    const compact = vi.fn((_options: TextCompactOptions) =>
+      Promise.resolve([text('user', 'kept')]),
+    )
+    const appended: Array<unknown> = []
+    const mw = withCompaction({
+      maxTokens: 1000,
+      contextWindow: 100,
+      countTokens: 'usage',
+      durable: true,
+      native: { compact },
+    })
+    const toolA = {
+      name: 'tool_a',
+      description: 'Run A tool',
+      inputSchema: { type: 'object' as const, properties: {} },
+    }
+    const toolB = {
+      name: 'tool_b',
+      description: 'Run B tool',
+      inputSchema: { type: 'object' as const, properties: {} },
+    }
+    const wrapA = (next: typeof fetch) => next
+    const wrapB = (next: typeof fetch) => next
+    const turn = [
+      withId(big('user'), 'm1'),
+      withId(big('assistant'), 'm2'),
+      withId(big('user'), 'm3'),
+    ]
+    const reply = withId(big('assistant'), 'm4')
+
+    const runA = durableContext(appended).ctx
+    const runB = durableContext(appended).ctx
+    runA.model = 'gpt-5.5'
+    runB.model = 'gpt-5.5'
+
+    runA.messages = turn
+    await mw.onConfig?.(runA, {
+      messages: turn,
+      systemPrompts: ['Prompt A'],
+      tools: [toolA],
+      modelOptions: { max_tokens: 100 },
+      reasoning: { level: 'low', summary: false },
+      wrapFetch: wrapA,
+    })
+    await mw.onUsage?.(runA, tokenUsage(110, 10))
+
+    // A second run on the same threadId configures different native inputs
+    // before run A reaches onFinish.
+    runB.messages = turn
+    await mw.onConfig?.(runB, {
+      messages: turn,
+      systemPrompts: ['Prompt B'],
+      tools: [toolB],
+      modelOptions: { max_tokens: 200 },
+      reasoning: { level: 'high', summary: true },
+      wrapFetch: wrapB,
+    })
+
+    runA.messages = [...turn, reply]
+    await mw.onFinish?.(runA, {
+      finishReason: 'stop',
+      duration: 0,
+      content: '',
+    })
+
+    expect(compact).toHaveBeenCalledTimes(1)
+    expect(compact.mock.calls[0]?.[0]).toMatchObject({
+      systemPrompts: ['Prompt A'],
+      tools: [toolA],
+      modelOptions: { max_tokens: 100 },
+      reasoning: { level: 'low', summary: false },
+      wrapFetch: wrapA,
+    })
+
+    await mw.onUsage?.(runB, tokenUsage(110, 10))
+    runB.messages = [...turn, reply]
+    await mw.onFinish?.(runB, {
+      finishReason: 'stop',
+      duration: 0,
+      content: '',
+    })
+
+    expect(compact).toHaveBeenCalledTimes(2)
+    expect(compact.mock.calls[1]?.[0]).toMatchObject({
+      systemPrompts: ['Prompt B'],
+      tools: [toolB],
+      modelOptions: { max_tokens: 200 },
+      reasoning: { level: 'high', summary: true },
+      wrapFetch: wrapB,
     })
   })
 })

@@ -116,6 +116,11 @@ export interface ClaudeCodeTextConfig {
   systemPromptMode?: 'append' | 'replace'
   /** Path/name of the claude executable inside the sandbox. Defaults to `claude`. */
   claudeExecutable?: string
+  /**
+   * Extra CLI arguments placed before the adapter's flags. Each entry is one
+   * argument. If set (even to `[]`), `claudeExecutable` is a single path or name.
+   */
+  extraArgs?: ReadonlyArray<string>
   /** Emit token-level deltas via `--include-partial-messages` (default true). */
   streamPartials?: boolean
   /** Extra environment variables for the claude process inside the sandbox. */
@@ -302,7 +307,11 @@ export class ClaudeCodeTextAdapter<
   ): Array<string> {
     const config = this.adapterConfig
     const modelOptions = options.modelOptions
-    const exeParts = (config.claudeExecutable ?? 'claude').split(' ')
+    const executable = config.claudeExecutable ?? 'claude'
+    const exeParts =
+      config.extraArgs === undefined
+        ? executable.split(' ')
+        : [executable, ...config.extraArgs]
     // Claude only reads project-scoped config (CLAUDE.md, `.claude/skills`,
     // `.mcp.json`) with `project` in the sources. `user` is off by default so
     // a local-process run does not pull in the host's `~/.claude`.
@@ -733,6 +742,7 @@ export class ClaudeCodeTextAdapter<
               // `createRunScopedIdGen` in `@tanstack/ai-sandbox`.
               genId: createRunScopedIdGen(runId),
               ...(options.outputSchema ? { expectStructuredOutput: true } : {}),
+              resumed: resume !== undefined,
               onSdkMessage: (message) =>
                 logger.provider(`provider=claude-code type=${message.type}`, {
                   chunk: message,

@@ -604,12 +604,21 @@ describe('createHarnessMcpServer', () => {
     expect(listed.tools.map((tool) => tool.name).sort()).toEqual(controlTools)
   })
 
-  it('runs an exposed harness tool with no model call', async () => {
+  it('runs an exposed harness tool with no model call and answers with its output', async () => {
     const stats = toolDefinition({
       name: 'fetch_stats',
       description: 'Fetch the stats of a queue',
       inputSchema: z.object({ queue: z.string() }),
+      outputSchema: z.object({ queue: z.string(), open: z.number() }),
+      metadata: { annotations: { readOnlyHint: true } },
     }).server(async ({ queue }) => ({ queue, open: 7 }))
+    const fail = toolDefinition({
+      name: 'fail',
+      description: 'Fails',
+      inputSchema: z.object({}),
+    }).server(async () => {
+      throw new Error('nope, call fetch_stats first')
+    })
     const hidden = toolDefinition({
       name: 'hidden',
       description: 'Not exposed',
@@ -620,8 +629,8 @@ describe('createHarnessMcpServer', () => {
       defineHarness({
         name: 'test/tools',
         adapter: model.adapter,
-        tools: [stats, hidden],
-        expose: { tools: ['fetch_stats'] },
+        tools: [stats, hidden, fail],
+        expose: { tools: ['fetch_stats', 'fail'] },
       }),
     )
     const { client } = await connect(server)
@@ -630,12 +639,62 @@ describe('createHarnessMcpServer', () => {
     const names = listed.tools.map((tool) => tool.name)
     expect(names).toContain('tool_fetch_stats')
     expect(names).not.toContain('tool_hidden')
+    const listedStats = listed.tools.find(
+      (tool) => tool.name === 'tool_fetch_stats',
+    )
+    expect(listedStats?.annotations).toEqual({ readOnlyHint: true })
+    expect(listedStats?.outputSchema?.properties).toHaveProperty('open')
     const result = await client.callTool({
       name: 'tool_fetch_stats',
       arguments: { queue: 'billing' },
     })
     expect(result.isError).toBeFalsy()
+    expect(result.structuredContent).toEqual({ queue: 'billing', open: 7 })
     expect(model.calls).toHaveLength(0)
+
+    const failed = await client.callTool({ name: 'tool_fail', arguments: {} })
+    expect(failed.isError).toBe(true)
+    expect(failed.content).toEqual([
+      { type: 'text', text: 'nope, call fetch_stats first' },
+    ])
+  })
+
+  it('returns isError and interrupted JSON when a tool waits for approval, and auto still answers with its output', async () => {
+    const remove = toolDefinition({
+      name: 'remove',
+      description: 'Remove a file',
+      needsApproval: true,
+      inputSchema: z.object({ path: z.string() }),
+      outputSchema: z.object({ done: z.string() }),
+    }).server(async ({ path }) => ({ done: path }))
+    const harness = defineHarness({
+      name: 'test/tool-approval',
+      adapter: scripted([]).adapter,
+      tools: [remove],
+      expose: { tools: ['remove'] },
+    })
+    const { server } = await serve(harness)
+    const { client } = await connect(server)
+
+    const waiting = await client.callTool({
+      name: 'tool_remove',
+      arguments: { path: 'a.txt' },
+    })
+    expect(waiting.isError).toBe(true)
+    const [item] = z
+      .array(z.object({ text: z.string() }))
+      .parse(waiting.content)
+    if (item === undefined) throw new Error('The tool returned no content')
+    expect(JSON.parse(item.text)).toMatchObject({ status: 'interrupted' })
+
+    const { server: autoServer } = await serve(harness, { approvals: 'auto' })
+    const { client: autoClient } = await connect(autoServer)
+    const done = await autoClient.callTool({
+      name: 'tool_remove',
+      arguments: { path: 'a.txt' },
+    })
+    expect(done.isError).toBeFalsy()
+    expect(done.structuredContent).toEqual({ done: 'a.txt' })
   })
 
   it('adds the exposed record types to the session log with append', async () => {

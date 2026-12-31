@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { Boxd, NotFoundError } from '@boxd-sh/sdk'
-import { BOXD_CAPS, BoxdHandle, DEFAULT_WORKDIR } from './handle'
+import { Boxd } from '@boxd-sh/sdk'
+import { BOXD_CAPS, BoxdHandle, DEFAULT_WORKDIR, isGone } from './handle'
 import type { BoxdClientLike, BoxdLogger } from './handle'
 import type { Machine, MachineConfig, MachineCreateParams } from '@boxd-sh/sdk'
 import type {
@@ -193,7 +193,7 @@ class BoxdProvider implements SandboxProvider {
     try {
       machine = await this.client.machines.get(input.id)
     } catch (error) {
-      if (error instanceof NotFoundError) return null
+      if (isGone(error)) return null
       throw error
     }
     // A deleted machine keeps a record, with status `destroyed`. The record
@@ -234,7 +234,7 @@ class BoxdProvider implements SandboxProvider {
     } catch (error) {
       // Already gone is success; anything else must surface so the caller does
       // not believe a still-running machine was destroyed.
-      if (!(error instanceof NotFoundError)) throw error
+      if (!isGone(error)) throw error
     }
   }
 }

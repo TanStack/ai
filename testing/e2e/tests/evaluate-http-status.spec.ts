@@ -11,7 +11,7 @@ const CASES = [
     provider: 'vercel-gateway',
     status: 503,
     message:
-      'Vercel Gateway evaluate request failed: 503 Service Unavailable \u2014 {"error":"rejected"}',
+      'Vercel Gateway decision request failed: 503 Service Unavailable \u2014 {"error":"rejected"}',
   },
 ] as const
 
@@ -25,11 +25,7 @@ test.describe('decide() on a non-ok provider response', () => {
       )
       expect(response.ok()).toBe(true)
 
-      const result = (await response.json()) as {
-        ok: boolean
-        error?: { name?: string; message: string; status?: number }
-      }
-      expect(result).toEqual({
+      expect(await response.json()).toEqual({
         ok: false,
         error: { name: 'Error', message, status },
       })

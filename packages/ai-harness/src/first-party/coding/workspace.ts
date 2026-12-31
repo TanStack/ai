@@ -91,6 +91,13 @@ type WorkspaceSource =
     }
 
 export type WorkspaceToolsOptions = WorkspaceSource & {
+  /**
+   * The working folder of a thread that has no `cwd` setting, relative to
+   * `root`. Relative paths start there, and `bash` runs there. The `cwd`
+   * setting of `session.updateThreadSettings` wins over it. A folder
+   * outside `root` is refused, like that setting. Default: `root`.
+   */
+  cwd?: string
   bashTimeoutMs?: number
   /**
    * A path outside `root`. `'deny'` (default) refuses it. `'ask'` makes the
@@ -100,8 +107,9 @@ export type WorkspaceToolsOptions = WorkspaceSource & {
    * `permissions()`, nobody can approve it, so it is refused.
    *
    * With `workspace.bind`, the root of a thread is not known before the
-   * call, so no approval can cover an outside path. Only a rule that allows
-   * the path, or the `bypass` mode, lets the call use it.
+   * call, so `permissions()` decides the path as the call names it, with
+   * its own `root`. An approved call can use that path. A link that leads
+   * out of the workspace is refused: name the real path in the call.
    */
   outside?: 'deny' | 'ask'
   /**
@@ -131,8 +139,9 @@ export interface OutsideAccess {
   mode: () => unknown
   /**
    * The working folder of the thread, from `root` (the `cwd` setting of
-   * `session.updateThreadSettings`). Relative paths start there. Read at each call. A
-   * folder outside the workspace is refused.
+   * `session.updateThreadSettings`, or the `cwd` option). Relative paths
+   * start there. Read at each call. A folder outside the workspace is
+   * refused.
    */
   cwd?: () => string | undefined
   /**
@@ -148,6 +157,13 @@ export interface OutsideAccess {
 /** What the tools get from the session. */
 interface SessionAccess {
   access?: OutsideAccess
+  /**
+   * The working folder when `permissions()` first saw each path, by the
+   * path text, until the turn ends or the folder changes. `check` refuses a
+   * path that needs an approval when `here` resolves the same text to
+   * another file.
+   */
+  asked?: Map<string, string | undefined>
   hooks?: () => ReadonlyArray<WorkspaceHooks>
   /**
    * Add a note to the transcript. With `wake`, the model acts on it, in a
@@ -232,6 +248,11 @@ function prefersPatch(model: string) {
 export interface ThreadWorkspaces {
   /** True when each thread has its own workspace (`workspace.bind`). */
   perThread: boolean
+  /**
+   * The working folder of the thread of the session, from the root: its
+   * `cwd` setting, or the `cwd` option. Read at each call.
+   */
+  cwd: () => string | undefined
   /** The workspace of the thread of `run`. It binds the thread first. */
   of: (run: RunContext) => Promise<BoundWorkspace | undefined>
   /** The workspace of the thread `threadId`, when it is bound already. */
@@ -320,9 +341,8 @@ function bindTools(
   const paths = pathsOf(backend)
   const root = paths.resolve(workspace.root)
   const { access, note } = session
-  /** The working folder: `root`, or the thread's `cwd` in it. */
-  const here = () => {
-    const cwd = access?.cwd?.()
+  /** The working folder for `cwd`: `root`, or that folder in it. */
+  const folderOf = (cwd: string | undefined) => {
     if (!cwd) return root
     const folder = paths.resolve(root, cwd)
     if (!within(root, folder, paths.sep)) {
@@ -330,6 +350,8 @@ function bindTools(
     }
     return folder
   }
+  /** The working folder: `root`, or the thread's `cwd` in it. */
+  const here = () => folderOf(access?.cwd?.())
 
   /**
    * `backend.realpath`. A backend from JavaScript can lack it. Then no path
@@ -388,6 +410,25 @@ function bindTools(
       : real
   }
 
+  /**
+   * `full` through the links that `root` passes too: with the root
+   * `/tmp/ws` and `/tmp` at `/private/tmp`, `/tmp/x` is `/private/tmp/x`.
+   * Only the folders above both paths are resolved, so a link that just
+   * `full` passes stays in the result as its name.
+   */
+  const throughRootLinks = async (full: string) => {
+    let shared = root
+    while (
+      !within(shared, full, paths.sep) &&
+      paths.dirname(shared) !== shared
+    ) {
+      shared = paths.dirname(shared)
+    }
+    return within(shared, full, paths.sep)
+      ? paths.join(await realPath(shared), paths.relative(shared, full))
+      : full
+  }
+
   /** `full` with every link resolved, as a path in `root` when it is in it. */
   const resolved = async (full: string) => forRules(await realPath(full))
 
@@ -407,6 +448,15 @@ function bindTools(
     (within(root, full, paths.sep) ? paths.relative(root, full) || '.' : full)
       .split(paths.sep)
       .join('/')
+
+  /**
+   * The path the model should name so an approval covers `full`. A path
+   * outside the thread root is relative, so `permissions()` asks for it.
+   */
+  const nameToAsk = (full: string) => {
+    const relativeReal = paths.relative(root, full).split(paths.sep).join('/')
+    return relativeReal.startsWith('..') ? relativeReal : shown(full)
+  }
 
   /**
    * Where `full` really is: its real path as the rules see it, and if it is
@@ -476,10 +526,12 @@ function bindTools(
    * approve.
    *
    * Without it (a workspace for each thread), the rules saw only the path
-   * that the call names. Then a real path that makes the decision stricter,
-   * or an outside path that no rule allows, is refused: nobody approved it.
+   * as the call names it (`asNamed`). An outside path runs when the rules
+   * asked for that path: the call runs, so a person said yes. A link out
+   * of the workspace, or a real path that makes the decision stricter than
+   * the one the rules made, is refused: nobody approved it.
    */
-  const check = (
+  const check = async (
     path: string,
     tool: string,
     full: string,
@@ -507,14 +559,45 @@ function bindTools(
       )
     }
     if (rulesSawRealPaths || isBypass || decision === 'allow') return
-    if (isOutside) {
+    // Outside, the rules must have asked for the path as they saw it: the
+    // root of `permissions()` can differ from the root of the thread. A
+    // named path whose real path is another file never passes: the person
+    // saw the link name, not where it leads. Only the links that the root
+    // passes too, like /tmp to /private/tmp on macOS, name the same file.
+    const isLink = paths.relative(full, real) !== ''
+    const isLinkOut =
+      isOutside && paths.relative(await throughRootLinks(full), real) !== ''
+    // The rules read every call before it runs. A path without a folder
+    // here is one they did not read, or one whose folder was dropped below.
+    if (!session.asked?.has(path)) {
       throw new Error(
-        `Path "${path}" is outside the workspace, and no rule allows it. With a workspace for each thread, the call cannot ask for it.`,
+        `The permission rules did not see "${path}" before this call, so nobody approved it. Make the call again.`,
       )
     }
-    if (decision === decide(tool, { paths: [full] })) return
+    const askedCwd = session.asked.get(path)
+    const seen = isOutside ? asNamed(askedCwd, path) : full
+    const isSame = decision === decide(tool, { paths: [seen] })
+    // An approval covers the file that the path named when the rules saw
+    // it. `cwd` can change while the approval waits, and the same path
+    // text then names another file.
+    const askedFull = paths.resolve(folderOf(askedCwd), path)
+    const targetChanged = paths.relative(askedFull, full) !== ''
+    if (isSame && !isLinkOut && !targetChanged) return
+    if (targetChanged) {
+      // Forget the folder, so the next call asks at the new one. Another
+      // call with the same path that still waits is refused above.
+      session.asked.delete(path)
+      throw new Error(
+        `The working folder changed after the permission rules saw "${path}", so it names another file now. Nobody approved that file. Make the call again.`,
+      )
+    }
+    if (!isLink) {
+      throw new Error(
+        `Path "${path}" is outside the workspace, and no rule allows it. The permission rules did not ask for it, so nobody approved it.`,
+      )
+    }
     throw new Error(
-      `${path} is a link to ${shown(real)}, and the permission rules ask before ${tool} uses ${shown(real)}. Name ${shown(real)} in the call, so the approval covers it.`,
+      `${path} is a link to ${shown(real)}, and the permission rules ask before ${tool} uses ${shown(real)}. Name ${nameToAsk(real)} in the call, so the approval covers it.`,
     )
   }
 
@@ -523,10 +606,25 @@ function bindTools(
   const reach: ToolEnv['reach'] = async (path, tool) => {
     const full = paths.resolve(here(), path)
     const located = await locate(full)
-    check(path, tool, full, located)
+    await check(path, tool, full, located)
     // `locate` does not read a UNC path of another server. After the
-    // check, it is allowed, so read its real path now.
-    return isUnc(full) && !isUnc(root) ? resolved(full) : located.real
+    // check, it is allowed, so read its real path now and check that
+    // location. A deny on the target refuses. A real path that differs
+    // is a link: the call must name it.
+    if (!(isUnc(full) && !isUnc(root))) return located.real
+    const real = await realPath(full)
+    const isOutside = !within(await realRoot(), real, paths.sep)
+    const found = {
+      real: isOutside ? real : await forRules(real),
+      isOutside,
+    }
+    await check(path, tool, full, found)
+    if (paths.relative(full, found.real) !== '') {
+      throw new Error(
+        `${path} is a link to ${shown(found.real)}, and the permission rules ask before ${tool} uses ${shown(found.real)}. Name ${nameToAsk(found.real)} in the call, so the approval covers it.`,
+      )
+    }
+    return found.real
   }
 
   const env: ToolEnv = {
@@ -622,6 +720,14 @@ const PATH_TOOLS = new Set([
   'grep',
   'patch',
 ])
+
+/**
+ * `path` as `permissions()` sees it with a workspace for each thread: from
+ * the working folder `cwd`, and not from a root. `permissions()` joins this
+ * string to its own root and then collapses `.` and `..`.
+ */
+const asNamed = (cwd: string | undefined, path: string) =>
+  cwd && !isAbsolutePath(path) ? `${cwd}/${path}` : path
 
 /** The tools of one workspace, from {@link bindTools}. */
 type BoundTools = ReturnType<typeof bindTools>
@@ -734,6 +840,8 @@ function threadTools(
   options: WorkspaceToolsOptions,
   session: SessionAccess,
 ) {
+  // By the path text. One session has one `cwd`, so one map is enough.
+  const asked = new Map<string, string | undefined>()
   // By the log and the thread of the run.
   const bindings = new Map<string, Promise<BoundTools>>()
   const bound = new Map<string, BoundTools>()
@@ -776,7 +884,7 @@ function threadTools(
       const tools = bindTools(
         { backend: workspace, root: workspace.root },
         options,
-        session,
+        { ...session, asked },
         false,
       )
       bound.set(key, tools)
@@ -823,8 +931,10 @@ function threadTools(
    * refuses what the rules did not see.
    */
   const fromHere = (path: string) => {
-    const cwd = session.access?.cwd?.()
-    return cwd && !isAbsolutePath(path) ? `${cwd}/${path}` : path
+    // The first time counts: the rules can read a call again when its
+    // approval comes, and the folder of the question is the one to keep.
+    if (!asked.has(path)) asked.set(path, session.access?.cwd?.())
+    return asNamed(asked.get(path), path)
   }
   const file = (input: unknown) => [fromHere(stringArg(input, 'path'))]
   const folder = (input: unknown) => [
@@ -876,6 +986,7 @@ function threadTools(
   }
   const threads: ThreadWorkspaces = {
     perThread: true,
+    cwd: () => session.access?.cwd?.(),
     of: async (run) => {
       await bind(run)
       return opened.get(keyOf(run))
@@ -884,7 +995,17 @@ function threadTools(
       [...opened].find(([key]) => key.endsWith(`\0${threadId}`))?.[1],
     ending,
   }
-  return { tools, prompt, bind, resources, threads, end }
+  return {
+    tools,
+    prompt,
+    bind,
+    resources,
+    threads,
+    end,
+    startTurn: (turn: { message?: unknown }) => {
+      if (turn.message !== undefined) asked.clear()
+    },
+  }
 }
 
 /**
@@ -926,6 +1047,7 @@ export function createWorkspaceTools(
     bind: source.bind,
     threads: source.threads,
     end: source.end,
+    startTurn: source.startTurn,
   }
 }
 
@@ -976,6 +1098,7 @@ function fixedTools(
   // One workspace for every thread: the other plugins keep their own root.
   const threads: ThreadWorkspaces = {
     perThread: false,
+    cwd: () => session.access?.cwd?.(),
     of: async () => undefined,
     bound: () => undefined,
     ending: async () => undefined,
@@ -990,6 +1113,7 @@ function fixedTools(
     // The folder and the backend belong to the caller: the end of a thread
     // closes nothing.
     end: async (_run: RunContext) => {},
+    startTurn: (_turn: { message?: unknown }) => {},
   }
 }
 
@@ -1051,12 +1175,13 @@ export function workspaceTools(options: WorkspaceToolsOptions) {
     provides: [ThreadWorkspace],
     setup: async (ctx) => {
       const hooks = ctx.collect(WorkspaceHooks)
-      const { tools, prompt, resources, bind, threads, end } =
+      const { tools, prompt, resources, bind, threads, end, startTurn } =
         createWorkspaceTools(options, {
           access: {
             mode: () => ctx.config.get('mode'),
-            // The working folder is the thread's `cwd` setting, read at each call.
-            cwd: () => ctx.session.threadSettings().cwd,
+            // The working folder is the thread's `cwd` setting, read at each
+            // call, or else the `cwd` option.
+            cwd: () => ctx.session.threadSettings().cwd ?? options.cwd,
             // Read at each call, so permissions() can come after this plugin.
             rules: () => {
               const decide = ctx.getOptional(PermissionDecisionCapability)
@@ -1101,6 +1226,7 @@ export function workspaceTools(options: WorkspaceToolsOptions) {
         ...(options.workspace
           ? {
               onTurnStart: async (turn) => {
+                startTurn(turn)
                 await bind(turn.run)
               },
             }

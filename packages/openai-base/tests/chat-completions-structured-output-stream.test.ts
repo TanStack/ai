@@ -11,6 +11,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { OpenAIBaseChatCompletionsTextAdapter } from '../src/adapters/chat-completions-text'
 import OpenAI from 'openai'
+import { stubClient } from './stub-client'
 import type { AdapterYieldChunk, JSONSchema } from '@tanstack/ai'
 import { resolveDebugOption, type Logger } from '@tanstack/ai/adapter-internals'
 
@@ -29,13 +30,10 @@ type MockChatCompletionCreate = (
 
 let mockCreate: ReturnType<typeof vi.fn<MockChatCompletionCreate>>
 
-function makeStubClient(): OpenAI {
-  const client = new OpenAI({ apiKey: 'test-api-key' })
-  client.chat.completions.create = ((
-    params: OpenAI.Chat.Completions.ChatCompletionCreateParams,
-    options?: OpenAI.RequestOptions,
-  ) => mockCreate(params, options)) as typeof client.chat.completions.create
-  return client
+function makeStubClient() {
+  return stubClient({
+    completions: (params, options) => mockCreate(params, options),
+  })
 }
 
 class TestAdapter extends OpenAIBaseChatCompletionsTextAdapter<string> {
@@ -69,6 +67,15 @@ function deltaChunk(content: string, finishReason: string | null = null) {
     id: 'chatcmpl-1',
     model: 'test-model',
     choices: [{ delta: { content }, finish_reason: finishReason, index: 0 }],
+  }
+}
+
+/** Build a chunk of a refusal, which OpenAI streams outside `content`. */
+function refusalChunk(refusal: string) {
+  return {
+    id: 'chatcmpl-1',
+    model: 'test-model',
+    choices: [{ delta: { refusal }, finish_reason: null, index: 0 }],
   }
 }
 
@@ -456,6 +463,34 @@ describe('OpenAIBaseChatCompletionsTextAdapter.structuredOutputStream', () => {
           (c as { name?: string }).name === 'structured-output.complete',
       )
       expect(complete).toBeUndefined()
+    })
+
+    it('emits RUN_ERROR { code: "refusal" } with the words of the refusal', async () => {
+      setupStreamingMock([
+        refusalChunk("I'm sorry, "),
+        refusalChunk("I can't help with that."),
+        finishChunk(),
+      ])
+      const adapter = new TestAdapter()
+
+      const chunks = await collect(
+        adapter.structuredOutputStream!({
+          chatOptions: {
+            threadId: 'thread-1',
+            model: 'test-model',
+            messages: [{ role: 'user', content: 'extract' }],
+            logger: testLogger,
+          },
+          outputSchema: personSchema,
+        }),
+      )
+
+      expect(chunks.at(-1)).toMatchObject({
+        type: 'RUN_ERROR',
+        code: 'refusal',
+        message: "Model refused: I'm sorry, I can't help with that.",
+        usage: { promptTokens: 10, completionTokens: 20, totalTokens: 30 },
+      })
     })
 
     it('emits RUN_ERROR { code: "parse-error" } when the accumulated JSON is malformed', async () => {

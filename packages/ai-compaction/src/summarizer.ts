@@ -3,6 +3,7 @@ import { sumUsage } from './usage-count'
 import type {
   AnyTextAdapter,
   ChatMiddleware,
+  DebugOption,
   ModelMessage,
   TokenUsage,
 } from '@tanstack/ai'
@@ -191,6 +192,11 @@ export function conversationSummarizer(options: {
    * trace. It runs after the summarizer's own usage count.
    */
   middleware?: ReadonlyArray<ChatMiddleware>
+  /**
+   * The `debug` option of the summary model call, the same as on `chat()`.
+   * Pass `false` to log nothing, also no errors.
+   */
+  debug?: DebugOption
 }): Summarizer {
   const maxChars = options.maxToolResultChars ?? 2000
   return async (messages, input) => {
@@ -241,6 +247,7 @@ export function conversationSummarizer(options: {
         modelOptions: options.modelOptions,
         middleware: [countUsage, ...(options.middleware ?? [])],
         abortController: controller,
+        debug: options.debug,
         // A thread of its own: the summary call is not a turn of the conversation.
         threadId: `${input.threadId}:compaction`,
         stream: false,

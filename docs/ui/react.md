@@ -117,7 +117,7 @@ The reply streams into the page as the model writes it.
 - `createChatHook` runs once, at module scope. It binds `chatOptions` to your components.
 - `useAppChat({ threadId })` creates one chat instance. `chat.AppChat` renders that instance with your components.
 - `layout` places the message list. `message` wraps one message. `Parts` picks a component for each part of that message.
-- `partsComponents.text` renders text. `fallback` catches every part type that you did not register.
+- `partsComponents.text` renders text. `partsComponents.fallback` handles other parts such as images without a component. Tool calls have their own fallback, `partsComponents.unknownTool`.
 
 ## Next steps
 
@@ -141,6 +141,18 @@ toolsComponents: {
 ```
 
 The factory needs one entry for every tool in `chatOptions`. Full example: [Make a tool look right](./recipes/format-a-tool).
+
+If the server adds tools at runtime, register `partsComponents.unknownTool`. It renders calls without a `toolsComponents` entry, such as calls to tools from an MCP server. When the tool finishes, `result` holds its output.
+
+```tsx ignore
+partsComponents: {
+  unknownTool: ({ part, result }) => (
+    <p>
+      {part.name}: {result ? result.state : 'running'}
+    </p>
+  ),
+},
+```
 
 ### Ask before a tool runs
 
@@ -376,7 +388,7 @@ You now have a typed chat UI in React. Each widget is your own component.
 | Config key                     | Keys                                                  | Props                                                  |
 | ------------------------------ | ----------------------------------------------------- | ------------------------------------------------------ |
 | `components`                   | `layout`, `message`, `input`, `queue`                 | `LayoutProps`, `MessageProps`, `InputProps`, `QueueProps` |
-| `partsComponents`              | a part key, or `fallback`                             | `PartProps<typeof chatOptions, 'text'>`                |
+| `partsComponents`              | a part key, `unknownTool`, or `fallback`               | `PartProps<typeof chatOptions, 'text'>`                |
 | `toolsComponents`              | each tool name in `chatOptions.tools`                 | `ToolProps<typeof chatOptions, 'getWeather'>`          |
 | `interruptsComponents.tools`   | an approval tool name                                 | `InterruptProps<typeof chatOptions, 'deleteFile'>`     |
 | `interruptsComponents.generic` | each interrupt id, plus an optional `fallback`        | `InterruptProps<typeof chatOptions, 'choosePlan'>`     |

@@ -225,6 +225,8 @@ interface BaseUseChatReturn<
   interruptErrors: Accessor<
     ChatInterruptState<TTools, TInterrupts>['interruptErrors']
   >
+  /** True while an interrupt blocks normal input, including a pending client tool. */
+  hasPendingInterrupts: Accessor<boolean>
   resuming: Accessor<boolean>
   resolveInterrupts: {
     (approved: boolean): void

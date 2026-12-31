@@ -24,6 +24,8 @@ export {
   cancel3dMotionJob,
   MOTION3D_EVENTS,
   generateLiveVideo,
+  transcriptionSession,
+  createAudioConverter,
   uploadFile,
   getFile,
   deleteFile,
@@ -99,6 +101,17 @@ export type {
   CancelMotion3dJobOptions,
   AnyLiveVideoAdapter,
   LiveVideoAdapter,
+  AnyLiveTranscriptionAdapter,
+  LiveTranscriptionAdapter,
+  LiveTranscriptionConnectOptions,
+  LiveTranscriptionConnection,
+  LiveTranscriptionEvent,
+  LiveAudioEncoding,
+  LiveAudioFormat,
+  LiveAudioInput,
+  TranscriptionSession,
+  TranscriptionSessionHandlers,
+  TranscriptionSessionOptions,
   FilesAdapter,
   AnyFilesAdapter,
   FileHandle,
@@ -233,11 +246,19 @@ export type {
   MCPRequestMeta,
   MCPRequestMetaInput,
   ChatMCPOptions,
+  ChatMCPAttachResources,
+  ChatMCPPrompt,
+  ChatMCPPromptRef,
+  ChatMCPResolvedContext,
   MCPConnectionPolicy,
+  McpResourceReadResult,
 } from './activities/chat/mcp/types'
 
 // MCP error classes (value exports — usable with instanceof)
-export { MCPDuplicateToolNameError } from './activities/chat/mcp/manager'
+export {
+  MCPDuplicateToolNameError,
+  mergeMcpContextIntoMessages,
+} from './activities/chat/mcp/manager'
 export { DuplicateToolNameError } from './activities/chat/tools/unique-tool-names'
 export { SkillLimitError } from './utilities/errors'
 export type { SkillLimitErrorInit } from './utilities/errors'
@@ -339,7 +360,10 @@ export type {
   AfterToolCallDecision,
   AfterToolCallInfo,
   IterationInfo,
+  ModelCallRequest,
+  ModelCallTurn,
   ToolPhaseCompleteInfo,
+  SubagentUsageInfo,
   UsageInfo,
   FinishInfo,
   AbortInfo,
@@ -468,6 +492,21 @@ export type {
   LogRecord,
   LogRecordsWriter,
 } from './activities/chat/middleware/index'
+export {
+  genUI,
+  defineGenUIAdapter,
+  type GenUIAdapter,
+  type GenUIClientAdapter,
+  type GenUIMessageLike,
+  type GenUIOptions,
+  type GenUIServerAdapter,
+  type GenUIServerSession,
+  type GenUISurface,
+  type GenUISurfaceIssue,
+  type GenUISurfaceStatus,
+  type GenUIToolConfig,
+  type InferGenUISurface,
+} from './middlewares/gen-ui'
 // A persistence store gives the agent tools the stored children.
 export {
   LoadChildCapability,
@@ -487,6 +526,7 @@ export {
   InMemoryRunStore,
 } from './activities/chat/middleware/index'
 export type {
+  InMemoryRunStoreOptions,
   RunStatus,
   TerminalRunStatus,
   RunRecord,
@@ -646,6 +686,7 @@ export {
   PunctuationStrategy,
   BatchStrategy,
   WordBoundaryStrategy,
+  SmoothStrategy,
   CompositeStrategy,
   PartialJSONParser,
   defaultJSONParser,
@@ -653,6 +694,8 @@ export {
 } from './activities/chat/stream/index'
 export type {
   ChunkStrategy,
+  SmoothStrategyOptions,
+  TextSegmenter,
   ChunkRecording,
   InternalToolCallState,
   ProcessorResult,
@@ -697,6 +740,7 @@ export {
   isContentPartArray,
   isToolResultOutcome,
   normalizeToolResult,
+  parseToolOutput,
 } from './utilities/tool-result'
 export {
   assertMessagesFileSourceSupport,

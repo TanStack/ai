@@ -23,7 +23,7 @@ export const Route = createFileRoute('/api/image-gen')({
         try {
           const result = await generateImage({
             adapter: openRouterImage(
-              (model || 'openai/gpt-5-image-mini') as 'openai/gpt-5-image-mini',
+              (model || 'openai/gpt-5.4-image-2') as 'openai/gpt-5.4-image-2',
             ),
             threadId: 'image-gen',
             prompt,

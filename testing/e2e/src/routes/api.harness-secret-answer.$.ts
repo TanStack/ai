@@ -22,7 +22,8 @@ import type { LogStore } from '@tanstack/ai-persistence'
  * Host A runs the turn. Its `signIn` tool asks a secret question, and its
  * result has the answer in it on purpose, so the test sees that the harness
  * scrubs tool results too. The user sends the answer to the handler of
- * host B.
+ * host B. The result also has `HOST_SECRET`, which host A gets as `secrets`
+ * of `host.open`, a value that no credential holds.
  *
  * - `POST .../start` with `{ credentials }` opens the thread on both hosts
  *   and starts the turn on host A. With `credentials: true`, both hosts
@@ -40,6 +41,8 @@ import type { LogStore } from '@tanstack/ai-persistence'
  */
 
 const NAME = 'e2e/harness-secret-answer'
+/** Host A registers it with `host.open`. The spec checks it never shows. */
+const HOST_SECRET = 'e2e-host-secret-battery-staple'
 
 const signIn = toolDefinition({
   name: 'signIn',
@@ -66,7 +69,11 @@ function harnessWith(testId: string) {
               })
               // On purpose: the result has the secret, as a careless tool
               // can. The harness must scrub it everywhere.
-              return { signedIn: true, echo: `password was ${password}` }
+              return {
+                signedIn: true,
+                echo: `password was ${password}`,
+                host: `host secret ${HOST_SECRET}`,
+              }
             }),
           ],
         }),
@@ -140,7 +147,10 @@ async function start(request: Request) {
   // Host B must not run the turn: the test checks that its id has no calls.
   const harnessB = harnessWith(`${testId}:b`)
   try {
-    const owner = await hostA.open(harnessWith(testId), { threadId })
+    const owner = await hostA.open(harnessWith(testId), {
+      threadId,
+      secrets: [HOST_SECRET],
+    })
     const other = await hostB.open(harnessB, { threadId })
     const events: Array<unknown> = []
     owner.onEvent((entry) => events.push({ host: 'A', ...entry }))

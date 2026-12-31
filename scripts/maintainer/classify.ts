@@ -231,15 +231,21 @@ export function classifyPR(
       pr.authorAccountCreatedAt === null
         ? null
         : hoursBetween(pr.authorAccountCreatedAt, now) / 24
-    if (
-      !trusted &&
-      accountAgeDays !== null &&
-      accountAgeDays < config.spam.maxAccountAgeDays
-    ) {
-      spamReasons.push(`account is ${Math.floor(accountAgeDays)}d old`)
+    const youngAccount =
+      accountAgeDays === null
+        ? firstTimeContributor
+        : accountAgeDays < config.spam.maxAccountAgeDays
+    if (!trusted && youngAccount) {
+      spamReasons.push(
+        accountAgeDays === null
+          ? 'first-time contributor'
+          : `account is ${Math.floor(accountAgeDays)}d old`,
+      )
     }
     if (
       !trusted &&
+      pr.additions !== null &&
+      pr.deletions !== null &&
       pr.additions + pr.deletions <= config.spam.maxChangedLines
     ) {
       spamReasons.push(`trivial diff (+${pr.additions}/−${pr.deletions})`)
@@ -254,11 +260,16 @@ export function classifyPR(
   const touchesPublished = pr.files.some((f) =>
     matchesAnyGlob(f, PUBLISHED_SRC_GLOBS),
   )
+  // A cut diff can omit a later changeset or e2e file. Null totals mean the list is incomplete.
+  const diffComplete = pr.additions !== null && pr.deletions !== null
   const missingChangeset =
+    diffComplete &&
     touchesPublished &&
     !pr.files.some((f) => matchesAnyGlob(f, CHANGESET_GLOBS))
   const missingE2E =
-    touchesPublished && !pr.files.some((f) => matchesAnyGlob(f, E2E_GLOBS))
+    diffComplete &&
+    touchesPublished &&
+    !pr.files.some((f) => matchesAnyGlob(f, E2E_GLOBS))
 
   const freshContributorReply = hasFreshContributorReply(state)
 

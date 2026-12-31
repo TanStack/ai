@@ -1,5 +1,6 @@
 import { EventType, sandboxStatusActivity } from '@tanstack/ai'
 import {
+  updateRunRecord,
   applyActivityDeltaToRecords,
   applyActivitySnapshotToRecords,
 } from '@tanstack/ai/adapter-internals'
@@ -71,6 +72,8 @@ export interface InterruptedTurnRecord {
   user?: RecordUser
   /** The `context` of the stopped turn's input. JSON. */
   context?: unknown
+  /** The JSON overrides of the stopped turn, so a resolve keeps them. */
+  overrides?: NamedTurnOverrides
 }
 
 // A type, not an interface: a record type must fit the index of `LogRecord`.
@@ -122,6 +125,8 @@ export type WaitRecord = {
   secret?: true
   /** A page the user must open before they answer. */
   url?: string
+  /** The tool call whose `step.ask` asks the question. */
+  toolCallId?: string
   /**
    * A promise of the host that opened the wait holds it, so only that host
    * can take the answer (an `ask()`). It ends when that host stops.
@@ -511,8 +516,9 @@ export function pluginStateDeltas(current: unknown, next: unknown) {
 
 // ponytail: the fold changes the maps of its state in place, so a step costs
 // O(1), not a copy of the map. Each log folds its own state, and a snapshot
-// is a JSON copy, so no other state shares a map. The entries are new
-// objects on each change, so an entry that a caller holds does not change.
+// load makes new maps, so no other state shares a map. The entries are new
+// objects on each change, so an entry that a caller holds does not change,
+// and a load can share the entries with the snapshot that the store holds.
 
 /** `map` with `key` set to `value`. */
 function withEntry<V>(map: Map<string, V>, key: string, value: V) {
@@ -878,8 +884,16 @@ export function foldThreadRecord(state: ThreadStateFold, record: LogRecord) {
     case 'harness.run.update': {
       const current = state.runs.get(record.runId)
       if (!current) return state
-      const next: RunRecord = { ...current, ...record.patch }
-      for (const field of record.unset ?? []) delete next[field]
+      // Old status-only records have no end time. The start is the only
+      // timestamp available to a replay of those records.
+      const next = updateRunRecord(
+        current,
+        record.patch,
+        () => current.startedAt,
+      )
+      for (const field of record.unset ?? []) {
+        if (field !== 'error' && field !== 'finishedAt') delete next[field]
+      }
       return {
         ...state,
         runs: withEntry(state.runs, record.runId, next),

@@ -96,6 +96,9 @@ try {
 | `autoDestroyTimeout` | `0` (never)            | Seconds after start before the machine is destroyed. A safety net for abandoned sandboxes.              |
 | `logger`             | none                   | `{ warn(message, meta?) }`. Receives a kill the machine refused, so an orphaned process is visible.     |
 
+The SDK reads `BOXD_REGION` to pick the region. Keep it the same for as long
+as a machine lives. A `BOXD_REGION` that names no region throws.
+
 Every machine is created `isolated`. That strips the in-VM `boxd` CLI, the
 metadata endpoint and org integrations, and keeps the machine off the org
 network. It is not configurable.
@@ -107,7 +110,7 @@ network. It is not configurable.
 | `fs`                  | ✅        | Reads and writes through the machine file API. Everything else desugars to `exec`.                       |
 | `exec`                | ✅        | Separate `stdout` and `stderr`, real exit codes. No client-side deadline.                                |
 | `env`                 | ✅        | Per-command env, merged over `env.set()`. The API key never enters the machine.                          |
-| `ports`               | ✅        | `ports.connect(port)` pins the machine's public `https://<name>.boxd.sh` route to the port.              |
+| `ports`               | ✅        | `connect(port)` pins the public `https://<name>.boxd.sh` URL to the port. See [Ports](#ports).           |
 | `snapshots`           | ✅        | boxd snapshots (memory + disk). `restoreSnapshot()` boots a new machine with captured processes running. |
 | `durableFilesystem`   | ✅        | The 100 GB disk persists across stop, suspend and hibernate until `destroy()`.                           |
 | `backgroundProcesses` | ✅        | `spawn()` runs the command over a streaming exec. It outlives a closed stream until killed.              |
@@ -115,6 +118,18 @@ network. It is not configurable.
 | `killableProcesses`   | ✅        | Measured. `kill()` signals the process group inside the machine, escalates to `KILL`, checks `kill -0`.  |
 | `networkPolicy`       | ❌        | boxd has an egress allowlist per machine, but the contract's allow/deny gate has no surface for it yet.  |
 | `fork`                | ✅        | Live boxd fork: disk, memory and running processes. Ready in under a second.                             |
+
+### Ports
+
+`ports.connect(port)` points the machine's URL at the port. The URL is public:
+anyone who has it, crawlers too, can reach the port while the machine runs.
+
+If boxd bot protection on the machine is `on`, every request must come from a
+browser, so a server cannot call the URL. `connect()` then sets it to
+`sleep_only`: requests reach the running machine, and only a request that would
+wake a sleeping machine must come from a browser. `off` and `sleep_only` stay
+as they are. The setting stays on the machine, and a snapshot taken after it
+keeps it.
 
 `stop` is a power-off. A file written seconds before it can still sit in the
 page cache and be lost, so run `sync` before you stop a machine yourself.

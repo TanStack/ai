@@ -105,6 +105,33 @@ describe('Responses mid-conversation changes', () => {
     create.mockImplementation(() => Promise.resolve(completedStream()))
   })
 
+  it('keeps the full tool list when a subclass adds a clock', async () => {
+    class ClockAdapter extends ChannelAdapter {
+      protected override convertTools(
+        tools: Parameters<ChannelAdapter['convertTools']>[0],
+      ) {
+        return tools.flatMap((tool) =>
+          tool.name === 'fetch_page'
+            ? [{ type: 'clock' as const }]
+            : super.convertTools([tool]),
+        )
+      }
+    }
+    const body = await send(new ClockAdapter(both), {
+      messages: toolTurn,
+      tools: [lookup, fetchPage],
+      systemPrompts: ['Be brief.', 'Cite sources.'],
+      midConversationChanges: endChange,
+    })
+    expect(body.tools).toEqual([
+      expect.objectContaining({ name: 'lookup' }),
+      { type: 'clock' },
+    ])
+    expect(body.input).not.toContainEqual(
+      expect.objectContaining({ type: 'additional_tools' }),
+    )
+  })
+
   it('sends added tools as additional_tools and keeps the start set in tools', async () => {
     const body = await send(new ChannelAdapter(both), {
       messages: toolTurn,

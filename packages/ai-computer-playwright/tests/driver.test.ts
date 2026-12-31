@@ -197,6 +197,7 @@ describe('playwrightComputer', () => {
       zoom: true,
       cursorPosition: false,
       navigate: true,
+      controls: false,
     })
     expect(driver.zoom).toBeTypeOf('function')
     expect(driver.navigate).toBeTypeOf('function')

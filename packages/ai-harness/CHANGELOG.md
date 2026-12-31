@@ -1,5 +1,102 @@
 # @tanstack/ai-harness
 
+## 0.11.0
+
+### Minor Changes
+
+- [#2543](https://github.com/TanStack/ai/pull/2543) [`54aa80a`](https://github.com/TanStack/ai/commit/54aa80a2a4b2f70649d0c92f41c68823fdbc423d) - `workspaceTools()` has a `cwd` option: the working folder of a thread that has no `cwd` setting, relative to `root`. Relative paths, `bash`, and the system prompt start there, and `formatter()` resolves a relative write path from the same folder. The `cwd` thread setting still wins over it. A folder outside `root` is refused, like the setting. The thread does not store the option, so a harness can start every thread in one folder of a monorepo without an `updateThreadSettings` call for each thread.
+
+### Patch Changes
+
+- [#2595](https://github.com/TanStack/ai/pull/2595) [`f37c429`](https://github.com/TanStack/ai/commit/f37c4295b4034718eda14b1716071e0acd8731d6) - Coalesce streamed log events while a slow log store append is in flight instead of queuing a separate append on every `bufferStreamWriteMs` tick.
+
+- [#2592](https://github.com/TanStack/ai/pull/2592) [`4661097`](https://github.com/TanStack/ai/commit/46610972de4d8465edf6e06d8db164d20f174ad8) - A prompt queued behind a turn that stops for an approval is no longer dropped. It used to start as soon as the turn stopped, fail with "Thread has pending interrupts" and never reach the transcript. While the thread waits for interrupts, only the turn that answers them starts now; queued prompts stay queued, in order, and run after the answer.
+
+- [#2667](https://github.com/TanStack/ai/pull/2667) [`fc7b44e`](https://github.com/TanStack/ai/commit/fc7b44ef90d9e66f6caf11b00db0e18dc4b78ced) - Resolving a `runTool()` turn that stopped for approval no longer calls the harness model. The tool runs, the turn ends, and a steer sent while that tool runs starts its own turn.
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`0bddbb3`](https://github.com/TanStack/ai/commit/0bddbb3747e24731812c0c0e006d1592abdff65a), [`c3ae9e5`](https://github.com/TanStack/ai/commit/c3ae9e5d4eee76212fbb3ca1f55eb8914a6e9478), [`93dab2d`](https://github.com/TanStack/ai/commit/93dab2d8df36b4f544208c27ef54898d357f784d), [`f8160b5`](https://github.com/TanStack/ai/commit/f8160b5b7c4dd448c6298bdc193fa2df5b3a5563), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`6a18e9e`](https://github.com/TanStack/ai/commit/6a18e9e32c46b7be43b7fe92e2f56a5378990930), [`acc2a0b`](https://github.com/TanStack/ai/commit/acc2a0b441b7361e1f386d0d918a769d0fb8ddfa), [`97800bb`](https://github.com/TanStack/ai/commit/97800bb0cb951b8674f4d40279ac68d200be7211), [`58a8848`](https://github.com/TanStack/ai/commit/58a8848d61b92dd5bf09f77b6d40435a825837ad), [`b9302a1`](https://github.com/TanStack/ai/commit/b9302a1c2f8b3c06304e5def1a5e87b3964b5d3e), [`da2b8cd`](https://github.com/TanStack/ai/commit/da2b8cd3c1a3b88dd7fc8ab7cf69f03a44c64130), [`da2b8cd`](https://github.com/TanStack/ai/commit/da2b8cd3c1a3b88dd7fc8ab7cf69f03a44c64130), [`46d0819`](https://github.com/TanStack/ai/commit/46d08190890b5193e7df4d4530552a8b87a57570), [`a109380`](https://github.com/TanStack/ai/commit/a109380f16ba62453112b683e9de39a043cdc198), [`46294dd`](https://github.com/TanStack/ai/commit/46294dd222592c414b1d1839e731cbff0da32c2a), [`56293f8`](https://github.com/TanStack/ai/commit/56293f8563ab8ef54eaaef30c9a196a1fb7b52d2), [`0f69074`](https://github.com/TanStack/ai/commit/0f69074a50275719745b8dd2b8f76ce167c13368), [`d1d6881`](https://github.com/TanStack/ai/commit/d1d6881b7be20f078aa7c0af4a68dfdb0095fa94), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c), [`c6f5cec`](https://github.com/TanStack/ai/commit/c6f5cecbc931e1c3e1a0ab49ae9dfcbc91596c4b), [`6d1d821`](https://github.com/TanStack/ai/commit/6d1d821701cd4aa0321490f0aae987c5f19661a4), [`28a5f1f`](https://github.com/TanStack/ai/commit/28a5f1ff95ed02f26f035b3ee843604f24574a4f), [`bbcfb12`](https://github.com/TanStack/ai/commit/bbcfb12f1ef3b3b1bf9cae2240c849106604dcf2), [`0f69074`](https://github.com/TanStack/ai/commit/0f69074a50275719745b8dd2b8f76ce167c13368)]:
+  - @tanstack/ai@1.17.0
+  - @tanstack/ai-utils@1.3.0
+  - @tanstack/ai-persistence@1.3.0
+
+## 0.10.0
+
+### Minor Changes
+
+- [#2512](https://github.com/TanStack/ai/pull/2512) [`cb1c380`](https://github.com/TanStack/ai/commit/cb1c380a87f09853e616e90ad5d2557e2b37684a) - `createHarnessHandler` takes a new option, `refusedThread: 'not_found'`. With it, a user who cannot read a thread gets the same answer as for a thread that does not exist. A read of such a thread answers as a read of a missing thread, and another refused action answers `404`. A user who can read the thread still gets `403` for a refused action. A write to a missing thread still creates it for the user, so the option hides threads from reads and refused actions, not from writes. The default stays `'forbidden'` (`403`).
+
+### Patch Changes
+
+- [#2591](https://github.com/TanStack/ai/pull/2591) [`995830b`](https://github.com/TanStack/ai/commit/995830b8636bb926f98823c7c8fc71a5aad76ee3) - A background agent's result no longer gets lost when its host stops at the wrong moment. The agent run's end (`completed`, `aborted` or `failed`) is now written in the same append as its result and the settlement of its input, so a host that stops between the two can no longer leave an ended run on an applied input, which recovery skipped. Recovery also continues an agent run that it had marked as continued when the host stopped before the new run started. Fixes [#2393](https://github.com/TanStack/ai/issues/2393).
+
+- [#2587](https://github.com/TanStack/ai/pull/2587) [`829b0ef`](https://github.com/TanStack/ai/commit/829b0ef5d7c2c6bc9607cfbbbcef9a9ef5c6caf3) - Tag the run's assistant messages with the run id in harness checkpoint saves so a tool-calling turn is stored once in the thread log.
+
+## 0.9.0
+
+### Minor Changes
+
+- [#2386](https://github.com/TanStack/ai/pull/2386) [`f7425e1`](https://github.com/TanStack/ai/commit/f7425e102fed5d2e96ffc57ac9a85fcddb206f42) - `WorkspaceHooks` has an `afterRemove` hook. It runs after `patch` deletes a file, and for the old path of a file that `patch` moves, so a plugin that tracks files (an index, a cache, a watcher) can drop the path. The text that the hook returns is added to the result of `patch`, and a hook that throws fails the call.
+
+- [#2333](https://github.com/TanStack/ai/pull/2333) [`07d1db3`](https://github.com/TanStack/ai/commit/07d1db332b04e271e04364874f5cb36a705f0418) - `host.open` takes `secrets`, and `session.addSecrets` (also `ctx.session.addSecrets`) registers more secret values with the session redactor. `session.removeSecrets` (also `ctx.session.removeSecrets`) takes back a value you registered. A credential the session read stays scrubbed. The session scrubs those values from the log, the events, and the model context, the same way as credentials it reads. Both take a `SecretValues`: a string, an array of strings, or a record of strings. For workspace secrets, pass `resolveAllSecrets(workspace.secrets)`. TypeScript refuses the `createSecrets` object, whose fields are names, not values. The child sessions of `harnessAgent` share the redactor of their parent, so they scrub the same values. `scrubSecrets` no longer throws on a value with a lone surrogate.
+
+- [#2315](https://github.com/TanStack/ai/pull/2315) [`c8a0b45`](https://github.com/TanStack/ai/commit/c8a0b45587f1f2771444f6feed0b1414462cb520) - A question of `step.ask` in a durable tool has the `toolCallId` of the call that asks: in the session view's `questions`, in `snapshot().pendingWaits`, and in `onQuestion`. A UI can show the question with its tool call without rebuilding the question id.
+
+### Patch Changes
+
+- [#2339](https://github.com/TanStack/ai/pull/2339) [`3945afb`](https://github.com/TanStack/ai/commit/3945afb323664ba6676d8a022eda15b8280c0c47) - Use explicit index file paths in published declarations so TypeScript can resolve
+  their directory imports with NodeNext module resolution.
+
+- [#2332](https://github.com/TanStack/ai/pull/2332) [`8f063d7`](https://github.com/TanStack/ai/commit/8f063d761144163e52c264a0812fda5328bd57fc) - `workspaceTools({ workspace: { bind }, outside: 'ask' })` runs a file tool call on a path outside the workspace after a person approves it. Before, `permissions()` asked for the path, and the tool then refused the approved call. A link that leads out of the workspace is still refused: the call must name the real path. An approval is also refused when the `cwd` thread setting changes before the call runs.
+
+- [#2358](https://github.com/TanStack/ai/pull/2358) [`875583a`](https://github.com/TanStack/ai/commit/875583ae107a94d9841ba4523e4521d623175b8c) - Schedule an idle check when tracked command operations settle so completed commands end log subscriptions and return the session to idle.
+
+- [#2447](https://github.com/TanStack/ai/pull/2447) [`2f36081`](https://github.com/TanStack/ai/commit/2f36081798bcca2f0ff0b900ff4d7225171fa3e4) - Hold a non-interrupt `RUN_FINISHED` until turn continuation checks finish, and emit it as a `finishReason: 'tool_calls'` hand-off when a late-join steer, handoff, or `beforeFinish` hook continues the turn on the same `runId`.
+
+- [#2438](https://github.com/TanStack/ai/pull/2438) [`144a47e`](https://github.com/TanStack/ai/commit/144a47e711e246fe7c62cdaaa5bb542aac8bcf1d) - Include the running turn from the log in `activeOperations` when a snapshot is read on a host that does not own
+  the thread. Before, `activeOperations` was empty on non-owning hosts, so a view opened mid-turn started
+  replaying from `head` and missed chunks streamed before it joined.
+
+- [#2435](https://github.com/TanStack/ai/pull/2435) [`27edf16`](https://github.com/TanStack/ai/commit/27edf162e18680161e9f931a435b185531a3a457) - Emit the terminal run event (`RUN_ERROR` or `RUN_FINISHED`) and `harness.operation.finished` on the event feed when recovery settles an interrupted operation without re-running it.
+
+- [#2428](https://github.com/TanStack/ai/pull/2428) [`00b992c`](https://github.com/TanStack/ai/commit/00b992ccbe838b7cad779eca4a7a7a5c1f39eb3f) - Preserve the stopped turn's JSON overrides (`model`, `modelOptions`, `reasoning`, `promptCache`, `systemPreamble`, `ephemeral`) on `InterruptedTurnRecord` so `session.resolve()` continues the turn on the same model and options.
+
+- [#2513](https://github.com/TanStack/ai/pull/2513) [`47792bc`](https://github.com/TanStack/ai/commit/47792bcfb4ff7a877447b62e27d1b86ee6d22b1e) - A log load no longer copies the whole snapshot with a JSON round trip. It copies only the usage counts, the kept host records, and the `reduce` state, which the fold changes in place, and shares the rest with the object that the store returned. The store's object still never changes, so a store that caches or freezes its snapshots keeps working. A load of a large thread blocks the event loop for less time.
+
+- [#2444](https://github.com/TanStack/ai/pull/2444) [`e3ce468`](https://github.com/TanStack/ai/commit/e3ce4680c4e99c301e0ab96e91df4b3cf24a1ea9) - Abort in-flight `snapshot`, `transcript`, and `describe` reads when `SessionView.dispose()` runs, pass `{ signal }` on `SessionViewSource` read methods, and skip chained or coalesced follow-up reads after disposal.
+
+- Updated dependencies [[`c5a31eb`](https://github.com/TanStack/ai/commit/c5a31eb62f51c368fdc9d609f49dbf97c20f26a5), [`687aabc`](https://github.com/TanStack/ai/commit/687aabc24e30c579713f13cdb178db95428e5667), [`7b7dc89`](https://github.com/TanStack/ai/commit/7b7dc892865191c21f3b80a1e5b404ba2addb987), [`b8ddd1c`](https://github.com/TanStack/ai/commit/b8ddd1ca462f82502c6288fed6bc211cf558d271), [`f27a6aa`](https://github.com/TanStack/ai/commit/f27a6aa1c61ded102549fc0544aa7871ec62dc53), [`b835085`](https://github.com/TanStack/ai/commit/b8350856d7961f311ff0f1a43c6f7d4fe457663e), [`3945afb`](https://github.com/TanStack/ai/commit/3945afb323664ba6676d8a022eda15b8280c0c47), [`780ec8e`](https://github.com/TanStack/ai/commit/780ec8e53b37a8d9215f2b93fefaba06cfea0b98), [`07d1db3`](https://github.com/TanStack/ai/commit/07d1db332b04e271e04364874f5cb36a705f0418), [`19912ac`](https://github.com/TanStack/ai/commit/19912aca1df5006c0c12afcd2d32fb3af9ff3502), [`ab9f96c`](https://github.com/TanStack/ai/commit/ab9f96cd90fae45c73e7de369284f7a233530ee3), [`5e45218`](https://github.com/TanStack/ai/commit/5e4521811d21c4a02d982d7ce57dac7788859092), [`1601fcd`](https://github.com/TanStack/ai/commit/1601fcd6a8e1bd7fcc0ea98b448852f2c645dae4), [`179b6da`](https://github.com/TanStack/ai/commit/179b6dabe8c92371405c292de648585d89fb2dfb), [`d808481`](https://github.com/TanStack/ai/commit/d808481896f7fc5e5dfc2bceaaf26328bfe9292e), [`a555ae8`](https://github.com/TanStack/ai/commit/a555ae87c5b9aa80bee92520f7f452a4da0b9bee), [`5ea87a0`](https://github.com/TanStack/ai/commit/5ea87a0dd20ca99a089d9833ff0d22541d7e7038), [`40f3c67`](https://github.com/TanStack/ai/commit/40f3c6711133a30fe55bbd265075c12624584085), [`a244a07`](https://github.com/TanStack/ai/commit/a244a0763c606a3bcf2be31bcecbf08222a7fb1f), [`60440e0`](https://github.com/TanStack/ai/commit/60440e01eaf52ad00d01cd7af8b7411bb05c3f31), [`8b40380`](https://github.com/TanStack/ai/commit/8b40380cbfc709d94587e2594dbab5cfacd4ca26)]:
+  - @tanstack/ai@1.15.0
+  - @tanstack/ai-utils@1.2.0
+  - @tanstack/ai-persistence@1.2.0
+
+## 0.8.1
+
+### Patch Changes
+
+- [#2374](https://github.com/TanStack/ai/pull/2374) [`4a45515`](https://github.com/TanStack/ai/commit/4a4551556bc901b30778c3137f23d3685e3c3521) - A chat turn cancelled while a server tool runs, or before the model's first chunk, now ends its run with `RUN_FINISHED` and `outcome: { type: 'cancelled' }`, as the protocol docs describe. A turn that passes its time limit at those points ends with `RUN_ERROR` `code: 'timeout'`. Before, the run stream ended with no terminal event, so a `ChatClient` on `POST run` ended in `error`.
+
+- [#2378](https://github.com/TanStack/ai/pull/2378) [`a665405`](https://github.com/TanStack/ai/commit/a665405ece4cc861a0417f5a5e5ecb284c2dfeff) - `host.close()` now waits for ownership releases that are already running, such as the release a log starts when its idle session closes. Before, it could resolve while that release was still being written, so a process that exited after it left the thread leased until the ownership expired.
+
+- [#2434](https://github.com/TanStack/ai/pull/2434) [`9f1b870`](https://github.com/TanStack/ai/commit/9f1b8701d83e8b533c35faed174d247958313513) - Return HTTP `500` with a generic error body (and a generic `internal` error message on WebSocket frames) for unexpected server faults instead of `400` with internal error details, while keeping `400` for invalid client inputs and malformed JSON.
+
+- [#2385](https://github.com/TanStack/ai/pull/2385) [`f3fc1ec`](https://github.com/TanStack/ai/commit/f3fc1ec7a97bdaec75dc9628a56b34775429458c) - `projectInstructions()` now adds the instruction files of a subfolder to the result of `write_file`, `edit_file`, and `patch`, as it did for `read_file`. A model that creates or changes a file in a folder it never read gets that folder's rules. Each file still reaches the model once per session.
+
+- [#2381](https://github.com/TanStack/ai/pull/2381) [`bee60a9`](https://github.com/TanStack/ai/commit/bee60a909f0c0435c3adda2d2c57b8c16e25dd83) - The note that `durability.continueCutOff` adds when a turn runs again after a crash or a recoverable close now has `metadata: { tanstack: { synthetic: true } }`, like the note of a live `'continue'` retry. Views no longer show it as a message the user sent.
+
+- [#2373](https://github.com/TanStack/ai/pull/2373) [`78d4d0d`](https://github.com/TanStack/ai/commit/78d4d0d7231256a1362e836f726f563a7b90857a) - The records that a host reads after the snapshot when it opens a log now count toward `log.saveSnapshotAfter.bytes`. Before, the count started at zero on each open. A log opened often for short sessions never got a new snapshot, so each open read more and more records.
+
+- [#2382](https://github.com/TanStack/ai/pull/2382) [`8fa52e0`](https://github.com/TanStack/ai/commit/8fa52e08fa097be95e758c42abe24e21bc154ec1) - `title()` no longer replaces a title that the session got while the title call ran, such as a rename by the user. It writes its title only when the session index entry still has none.
+
+- [#2416](https://github.com/TanStack/ai/pull/2416) [`f1b2203`](https://github.com/TanStack/ai/commit/f1b2203e2ce3eab2dcea1afee915a5e5e5e7a46a) - A tool approval after a compaction no longer drops the earlier transcript. The transcript keeps every message. A snapshot id on the compaction summary is not a rewrite of that history.
+
+- [#2420](https://github.com/TanStack/ai/pull/2420) [`d5cc9d3`](https://github.com/TanStack/ai/commit/d5cc9d308f717379238278da482c1c57fb3b8bf9) - `host.events()` no longer reports a thread `running` for good after another host ran an input that this host offered. The status rule now leaves out the operations that only follow the work of another host.
+
+- [#2418](https://github.com/TanStack/ai/pull/2418) [`a652f2b`](https://github.com/TanStack/ai/commit/a652f2b0d9c048ce7d2dd085100092c07fa32c90) - An input id now runs once when two hosts share a log and one of them has not read the records of the other yet. Before, that host stored a second `harness.input` with an id that the log already had, and ran the turn again. The write now checks the id again after it takes the log and reads those records. The send answers as a duplicate, or as a `conflict` for another payload.
+
+- Updated dependencies [[`531551a`](https://github.com/TanStack/ai/commit/531551a7691fa1f622e0db133fad6c8880a928fe), [`c82fb6b`](https://github.com/TanStack/ai/commit/c82fb6b2debaf3fc3037fe48179faaa042a5b4b1), [`6f9f3be`](https://github.com/TanStack/ai/commit/6f9f3be3e5080ca8b0dbbe5b962cf15e5c9dab09), [`272de92`](https://github.com/TanStack/ai/commit/272de920da9d3cb9a820f0cf240e76dcdd080260), [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669)]:
+  - @tanstack/ai@1.14.0
+  - @tanstack/ai-persistence@1.2.0
+
 ## 0.8.0
 
 ### Minor Changes

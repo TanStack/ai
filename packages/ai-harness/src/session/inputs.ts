@@ -1,6 +1,7 @@
 import { EventType } from '@tanstack/ai'
 import { isRecord } from '../utils'
 import { isHumanTarget } from '../log-records'
+import { InputStoredError } from '../log'
 import { LogOwnedElsewhereError } from '../ownership'
 import { HARNESS_EVENTS, InputRejectedError } from '../types'
 import {
@@ -24,7 +25,7 @@ import { acceptedAs } from '../access'
 import type { AcceptedInput, AccessRun, AccessWait } from '../access'
 import type { OperationImpl } from '../operation'
 import type { LogRecord, OfferedInput } from '@tanstack/ai-persistence'
-import type { HarnessRecord, InputState } from '../log'
+import type { HarnessRecord } from '../log'
 import type { AnyHarness } from '../define'
 import type {
   ChatTurnResult,
@@ -401,7 +402,7 @@ export abstract class SessionInputs<
     // A resolve has no new message. Nor does a turn that recovery runs
     // again, when the transcript has its message.
     for (const turn of this.queue) {
-      if (turn.inputId === undefined || turn.message === undefined) continue
+      if (turn.message === undefined) continue
       waiting.push({
         inputId: turn.inputId,
         delivery: 'queue',
@@ -490,7 +491,9 @@ export abstract class SessionInputs<
    * that just ended, and after the resets that wait, in their order.
    */
   protected frontOfQueue(): number {
-    const at = this.queue.findIndex((turn) => !turn.answers && !turn.reset)
+    const at = this.queue.findIndex(
+      (turn) => turn.kind !== 'resolve' && turn.kind !== 'reset',
+    )
     return at < 0 ? this.queue.length : at
   }
 
@@ -582,7 +585,7 @@ export abstract class SessionInputs<
       ...(turn.outputSchema ? { outputSchema: turn.outputSchema } : {}),
       user: turn.user,
       context: turn.context,
-      ...(turn.wake ? { wake: true } : {}),
+      ...(turn.kind === 'wake' ? { wake: true } : {}),
     }
     return taken
   }
@@ -592,7 +595,7 @@ export abstract class SessionInputs<
     inputId: string,
   ): Pick<WaitingSteer, 'operation'> | undefined {
     const turn = this.queue.find(
-      (item) => item.inputId === inputId && item.isContinue,
+      (item) => item.inputId === inputId && item.kind === 'continue',
     )
     if (!turn) return undefined
     this.queue.splice(this.queue.indexOf(turn), 1)
@@ -601,14 +604,21 @@ export abstract class SessionInputs<
 
   /**
    * The thread waits for interrupts and nothing queued or running can
-   * resolve them, so a new turn would fail with `pending_interrupts`.
+   * resolve them, so a new turn would fail with `pending_interrupts`. A
+   * prompt queued behind the turn that stopped waits for the answer too
+   * (see `drain`), so it does not count.
    */
   protected waitsForInterrupts(): boolean {
     return (
       this.interrupted !== undefined &&
       this.activeTurn === undefined &&
-      this.queue.length === 0
+      !this.resumeQueued()
     )
+  }
+
+  /** A queued turn answers the interrupts the thread waits for. */
+  protected resumeQueued(): boolean {
+    return this.queue.some((turn) => turn.kind === 'resolve')
   }
 
   /**
@@ -797,6 +807,25 @@ export abstract class SessionInputs<
     } catch (error) {
       // Not stored, so a retry with the same id is a new input.
       this.admitted.delete(inputId)
+      // Another host stored the id, and this host has its record now: the
+      // input is a duplicate or a conflict.
+      if (error instanceof InputStoredError) {
+        await this.recoverFromLog(this.writer)
+        if (
+          this.knownAdmission(inputId, inputKey(input, sender.user)) ===
+          undefined
+        ) {
+          throw error
+        }
+        return await this.admit({
+          inputId,
+          input,
+          user,
+          options,
+          offer,
+          previous: undefined,
+        })
+      }
       if (!(error instanceof LogOwnedElsewhereError)) throw error
       // Another host owns the log. An offer stays for it. Else the input
       // goes to it.
@@ -817,7 +846,8 @@ export abstract class SessionInputs<
    * `duplicate` or `conflict` for an input id that is known, else
    * `undefined`. The log keeps an input without the secrets of the session,
    * so both sides are compared without them: a retry with a secret in it is
-   * a duplicate.
+   * a duplicate. Values that `removeSecrets` dropped still count here, so a
+   * retry matches the logged `[redacted]`. New writes do not use them.
    */
   private knownAdmission(inputId: string, payload: string) {
     const logged = this.writer.state.inputs.get(inputId)
@@ -825,8 +855,10 @@ export abstract class SessionInputs<
       this.admitted.get(inputId) ??
       (logged ? inputKey(logged.input, logged.user) : undefined)
     if (known === undefined) return undefined
-    const { scrub } = this.redactor
-    return scrub(known) === scrub(payload) ? 'duplicate' : 'conflict'
+    const { scrubLogged } = this.redactor
+    return scrubLogged(known) === scrubLogged(payload)
+      ? 'duplicate'
+      : 'conflict'
   }
 
   /**
@@ -1323,7 +1355,7 @@ export abstract class SessionInputs<
         ? {
             inputId,
             status: 'rejected' as const,
-            reason: rejectedReason(logged),
+            reason: logged.reason,
           }
         : this.inputRecords.receipt(inputId)
     if (refused?.status === 'rejected') throw new InputRejectedError(refused)
@@ -1565,13 +1597,3 @@ export abstract class SessionInputs<
 /** The `userId` field of an {@link AccessRun}, when the run has a user. */
 const idOf = (user: { id: string } | undefined) =>
   user ? { userId: user.id } : {}
-
-/** The reason of a rejected input record. A rejected record always has one. */
-function rejectedReason(logged: InputState): string {
-  if (logged.reason === undefined) {
-    throw new Error(
-      `The log has a rejected input "${logged.inputId}" with no reason.`,
-    )
-  }
-  return logged.reason
-}

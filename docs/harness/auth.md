@@ -211,6 +211,7 @@ The secrets that the session knows:
 - The provider keys of `run.keys`, also a key from an env var.
 - The credentials of `run.credentials` and of the connectors: API keys, OAuth tokens, and the OAuth client secret.
 - The answer to a question with `secret: true`. For an answer with fields, each string field.
+- Values you pass to `host.open` as `secrets`, or to `session.addSecrets`.
 
 Where the session replaces them:
 
@@ -229,6 +230,54 @@ The session finds the raw value, its JSON-escaped form, and its URL-encoded form
 - A secret in an instance of your own class, a `Date`, or a typed array in plugin state.
 
 To scrub a text of your own, use `scrubSecrets(text, secrets)` from `@tanstack/ai/byok`. It uses the same rules.
+
+## Add a secret the session did not read
+
+Pass `secrets` to `host.open`, or call `session.addSecrets`. The session then scrubs those values the same way as a credential. The child sessions of `harnessAgent` scrub them too, also a child that is already running.
+
+```ts group=harness-auth
+import { createSecrets, resolveAllSecrets } from '@tanstack/ai-sandbox'
+
+const workspaceSecrets = createSecrets({
+  DEPLOY_TOKEN: 'replace-with-the-real-token',
+})
+
+const session = await host.open(assistant, {
+  threadId: 'thread-1',
+  secrets: resolveAllSecrets(workspaceSecrets),
+})
+
+await session.addSecrets('another-secret-value')
+```
+
+A plugin calls `ctx.session.addSecrets` with the same kind of value.
+
+Pass one of these:
+
+- A string.
+- An array of strings.
+- A record of strings. The session reads each string in it.
+
+> [!WARNING]
+> Do not pass `workspaceSecrets` itself. Its fields are the secret names, not the values, so the session scrubs the names and leaves the values. TypeScript refuses it. Pass `resolveAllSecrets(workspaceSecrets)`.
+
+Three rules:
+
+- Call `addSecrets` before a tool can put the value in a result. Text that the session already wrote stays as it is.
+- Pass `secrets` to `host.open` on each open of the thread. The values last until the session closes. A later open of a live session adds its `secrets` too.
+- Register only real secret values, not common words. The session replaces each match in every string of a record, also in fields such as a message `role`. A word such as `assistant` breaks the transcript.
+
+### Stop scrubbing a value
+
+When a value is no longer a secret, call `session.removeSecrets` with it. It takes the same shapes as `addSecrets`. A plugin calls `ctx.session.removeSecrets`.
+
+```ts group=harness-auth
+await session.removeSecrets('another-secret-value')
+```
+
+`removeSecrets` removes only the values that you registered. A credential, a provider key, or a secret answer stays scrubbed, also if you registered the same value. Text that the session already wrote keeps `[redacted]`.
+
+On a host with `access`, `session.removeSecrets` needs the `configure` action. `session.addSecrets` needs only `read`, the same as `host.open`, because a new secret can only hide text.
 
 ## Write your own sign-in command
 

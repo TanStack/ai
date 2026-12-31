@@ -280,7 +280,10 @@ export const askOutside = workspaceTools({ root, outside: 'ask' })
 - `bypass` mode allows every path without a question. Without `permissions()`, nobody can approve the path, so the tool refuses it.
 - With `permissions()`, `grep` skips the files outside `root`, because `read_file` asks for them. A `read_file` rule for that folder, for example `{ tool: 'read_file', resource: '/shared/**', decision: 'allow' }`, lets `grep` show them.
 
-With a [workspace for each thread](./coding-workspaces), the root is not known before the call, so no approval can cover an outside path. Then only a rule that allows the path, or `bypass` mode, lets the call use it.
+With a [workspace for each thread](./coding-workspaces), the root is not known before the call. `permissions()` decides the path as the call names it, with its own `root`. An approved call can use that path, with two limits:
+
+- A link that leads out of the workspace is refused, and the model must name the real path. Only a link above the root is followed: with the root in `/tmp`, and `/tmp` a link to `/private/tmp`, `/tmp/notes.md` is the same file.
+- The approval is for the file that the path named when the question was asked. If the `cwd` thread setting changes before the call runs, the call is refused, and the model must make it again.
 
 ### A working folder for each thread
 
@@ -310,10 +313,24 @@ await session.updateThreadSettings({ settings: { cwd: 'web-app' } })
 
 [Store settings per thread](./thread-settings) shows how a client sets `cwd`.
 
+### A default working folder
+
+Set `cwd` on `workspaceTools()` to start every thread in one folder of `root`:
+
+```ts group=harness-coding-tools-cwd
+export const webApp = workspaceTools({ root: '/srv/repos', cwd: 'web-app' })
+```
+
+- A thread with no `cwd` setting works in `/srv/repos/web-app`. Relative paths, `bash`, and the system prompt start there.
+- The `cwd` thread setting wins over the option. `cwd: null` takes the thread back to the option.
+- The thread does not store the option. When you change the option, every thread with no `cwd` setting uses the new folder.
+- `formatter()` resolves a relative write path from the same folder. It still finds its config and runs its command at `root`.
+- The option is relative to `root`, like the setting. The tools refuse a folder outside `root`.
+
 ## What you have now
 
 - An agent that reads, searches, and changes the files of one folder, and runs commands in it.
 - A question before each edit, command, and web fetch.
-- A working folder for each thread, and a question before a path outside `root`.
+- A default working folder, a working folder for each thread, and a question before a path outside `root`.
 
 Next: run the same tools in a sandbox, or format each file after a write. See [Sandbox and extend the coding tools](./coding-tools-backends). To give each thread its own folder on a server, see [Run the coding tools for many threads](./coding-workspaces).

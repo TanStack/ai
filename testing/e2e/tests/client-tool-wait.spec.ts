@@ -16,6 +16,28 @@ async function readMessages(page: Page) {
 }
 
 test.describe('Client-tool wait lifecycle', () => {
+  test('submits cancellation while the client tool is still waiting', async ({
+    page,
+    testId,
+    aimockPort,
+  }) => {
+    await page.goto(buildHarnessUrl(testId, aimockPort))
+    await page
+      .locator('#mw-scenario-select')
+      .selectOption('structured-client-tool-wait')
+    await page.locator('#mw-run-button').click()
+    const resume = page.waitForRequest(
+      (request) =>
+        request.url().includes('/api/middleware-test') &&
+        request.method() === 'POST' &&
+        Boolean(request.postDataJSON().resume),
+    )
+    await page.getByRole('button', { name: 'Cancel Client Tool' }).click()
+    expect((await resume).postDataJSON().resume).toEqual([
+      expect.objectContaining({ status: 'cancelled' }),
+    ])
+  })
+
   test('ends the waiting invocation and finalizes structured output only after the client result', async ({
     page,
     testId,

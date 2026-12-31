@@ -4,8 +4,15 @@ import {
   NO_OWNER_EPOCH,
   memoryLogState,
   memoryLogStore,
+  memoryPersistence,
 } from '@tanstack/ai-persistence'
-import { createHarnessHost, defineHarness, definePlugin, logIdOf } from '../src'
+import {
+  createHarnessHost,
+  defineCommand,
+  defineHarness,
+  definePlugin,
+  logIdOf,
+} from '../src'
 import { OPEN_RETRY_MS } from '../src/ownership'
 import {
   after,
@@ -499,6 +506,53 @@ describe('host.resumePending', () => {
     expect(
       await host.resumePending({ harnesses: [harness], limit: 2 }),
     ).toEqual([{ threadId: 't-c', harness: NAME }])
+    await host.close()
+  })
+
+  it('closes a swept session after its command settles', async () => {
+    const persistence = memoryPersistence()
+    const log = persistence.stores.log!
+    const subscribe = log.subscribe!.bind(log)
+    const live = new Set<string>()
+    log.subscribe = (options) => {
+      live.add(options.logId)
+      const stop = subscribe(options)
+      return () => {
+        live.delete(options.logId)
+        stop()
+      }
+    }
+
+    const harness = defineHarness({
+      name: NAME,
+      plugins: () => [
+        definePlugin({
+          name: 'jobs/work',
+          setup: () => ({
+            commands: {
+              work: defineCommand({
+                description: 'Do a job',
+                run: async () => 'done',
+              }),
+            },
+          }),
+        }),
+      ],
+    })
+    const host = createHarnessHost({
+      persistence,
+      lifecycle: { closeIdleSessionsAfterMs: 0 },
+    })
+
+    await host.submit({
+      harness,
+      threadId: 'swept-cmd',
+      input: { op: 'command', name: 'work' },
+      inputId: 'job-1',
+    })
+    await host.resumePending({ harnesses: [harness] })
+
+    await waitFor(() => expect([...live]).toEqual([]))
     await host.close()
   })
 })

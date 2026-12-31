@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { generateSpeech } from '@tanstack/ai'
+import { createGeminiSpeech } from '../src/adapters/tts'
 import { createGoogleGenAI } from '../src/client'
 import type { HttpOptions } from '@google/genai'
 
@@ -58,5 +60,45 @@ describe('httpOptions.fetch', () => {
     await client.interactions.create({ model: 'gemini-2.5-flash', input: 'Hi' })
 
     expect(customFetch).toHaveBeenCalledOnce()
+  })
+
+  it('sends speechMetadata.style on the text part of a speech request', async () => {
+    const customFetch = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        Response.json({
+          candidates: [
+            {
+              content: {
+                parts: [{ inlineData: { mimeType: 'audio/wav', data: 'B' } }],
+              },
+            },
+          ],
+        }),
+      ),
+    )
+    const httpOptions: HttpOptionsWithFetch = { fetch: customFetch }
+
+    await generateSpeech({
+      threadId: 'thread-1',
+      adapter: createGeminiSpeech('gemini-3.8-flash-tts', 'test-key', {
+        httpOptions,
+      }),
+      text: 'Did you hear that?',
+      modelOptions: { speechMetadata: { style: 'whispered, nervous' } },
+    })
+
+    const [input, init] = customFetch.mock.calls[0]!
+    const body = await new Request(input, init).json()
+    expect(body.contents).toEqual([
+      {
+        role: 'user',
+        parts: [
+          {
+            text: 'Did you hear that?',
+            speechMetadata: { style: 'whispered, nervous' },
+          },
+        ],
+      },
+    ])
   })
 })

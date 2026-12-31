@@ -1,0 +1,28 @@
+{
+  "fixtures": [
+    {
+      "match": {
+        "userMessage": "[custom-output-schema] look up record 7",
+        "sequenceIndex": 0
+      },
+      "response": {
+        "content": "Let me look it up.",
+        "toolCalls": [
+          {
+            "name": "lookup_record",
+            "arguments": "{\"id\":\"7\"}"
+          }
+        ]
+      }
+    },
+    {
+      "match": {
+        "userMessage": "[custom-output-schema] look up record 7",
+        "sequenceIndex": 1
+      },
+      "response": {
+        "content": "CUSTOM_SCHEMA_OK the record is rec_7."
+      }
+    }
+  ]
+}

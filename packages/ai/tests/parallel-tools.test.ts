@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { chat } from '../src/activities/chat/index'
 import { executeToolCalls } from '../src/activities/chat/tools/tool-calls'
 import { EventType } from '../src/types'
-import { collectChunks, createMockAdapter, ev, serverTool } from './test-utils'
+import {
+  clientTool,
+  collectChunks,
+  createMockAdapter,
+  ev,
+  serverTool,
+} from './test-utils'
 import type { ChatMiddleware } from '../src/activities/chat/middleware/types'
 import type { StreamChunk, Tool, ToolCall } from '../src/types'
 
@@ -179,6 +185,124 @@ describe('server tools of one batch', () => {
     ])
   })
 
+  it('holds later calls while a client tool waits, in sequential mode', async () => {
+    const ran: Array<string> = []
+    const plain = serverTool('plain', () => {
+      ran.push('plain')
+      return 'ok'
+    })
+    const gated = {
+      ...serverTool('gated', () => {
+        ran.push('gated')
+        return 'ok'
+      }),
+      needsApproval: true,
+    }
+    const second = serverTool('second', () => {
+      ran.push('second')
+      return 'ok'
+    })
+
+    const generator = executeToolCalls(
+      [call('a', 'plain'), call('b', 'client'), call('c', 'second')],
+      [plain, clientTool('client'), second],
+      'thread-1',
+      new Map(),
+      new Map(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'sequential',
+    )
+    let step = await generator.next()
+    while (!step.done) step = await generator.next()
+
+    expect(ran).toEqual(['plain'])
+    expect(
+      step.value.needsClientExecution.map((entry) => entry.toolCallId),
+    ).toEqual(['b'])
+    expect(step.value.results.map((entry) => entry.toolCallId)).toEqual(['a'])
+
+    const held = executeToolCalls(
+      [call('a', 'plain'), call('b', 'client'), call('d', 'gated')],
+      [plain, clientTool('client'), gated],
+      'thread-1',
+      new Map(),
+      new Map(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'sequential',
+    )
+    let heldStep = await held.next()
+    while (!heldStep.done) heldStep = await held.next()
+
+    expect(ran).toEqual(['plain'])
+    expect(heldStep.value.needsApproval).toEqual([])
+    expect(
+      heldStep.value.needsClientExecution.map((entry) => entry.toolCallId),
+    ).toEqual(['b'])
+  })
+
+  it('runs earlier held calls before a later client tool after an invalid approval', async () => {
+    const ran: Array<string> = []
+    const plain = serverTool('plain', () => {
+      ran.push('plain')
+      return 'ok'
+    })
+    const gated = {
+      ...serverTool('gated', () => {
+        ran.push('gated')
+        return 'ok'
+      }),
+      needsApproval: true,
+      inputSchema: {
+        type: 'object',
+        properties: { n: { type: 'number' } },
+        required: ['n'],
+      },
+    }
+
+    const generator = executeToolCalls(
+      [
+        call('s', 'plain'),
+        {
+          id: 'a',
+          type: 'function',
+          function: { name: 'gated', arguments: '{}' },
+        },
+        call('c', 'client'),
+      ],
+      [plain, gated, clientTool('client')],
+      'thread-1',
+      new Map(),
+      new Map(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'sequential',
+    )
+    let step = await generator.next()
+    while (!step.done) step = await generator.next()
+
+    expect(ran).toEqual(['plain'])
+    expect(step.value.needsApproval).toEqual([])
+    expect(
+      step.value.needsClientExecution.map((entry) => entry.toolCallId),
+    ).toEqual(['c'])
+    expect(step.value.results.map((entry) => entry.toolCallId)).toEqual([
+      's',
+      'a',
+    ])
+    expect(step.value.results[1]?.state).toBe('output-error')
+  })
+
   it('stop starting tools in sequential mode once the run aborts', async () => {
     const controller = new AbortController()
     const first = serverTool('first', () => {
@@ -292,5 +416,81 @@ describe('server tools of one batch', () => {
       'a',
       'b',
     ])
+  })
+
+  /** Runs `[first, second]` in one batch. `first` aborts the caller's run. */
+  async function abortInBatch(
+    second: Tool,
+    toolExecution: 'sequential' | 'parallel',
+  ) {
+    const controller = new AbortController()
+    const first = serverTool('first', () => {
+      controller.abort()
+      return 'ok'
+    })
+    const { adapter } = createMockAdapter({
+      iterations: [
+        [
+          ev.runStarted(),
+          ev.toolStart('call-1', 'first'),
+          ev.toolArgs('call-1', '{}'),
+          ev.toolEnd('call-1'),
+          ev.toolStart('call-2', second.name),
+          ev.toolArgs('call-2', '{}'),
+          ev.toolEnd('call-2'),
+          ev.runFinished('tool_calls'),
+        ],
+      ],
+    })
+    const onAbort = { called: false }
+    const chunks = await collectChunks(
+      chat({
+        threadId: 'thread-1',
+        adapter,
+        messages: [{ role: 'user', content: 'Go' }],
+        tools: [first, second],
+        toolExecution,
+        abortController: controller,
+        middleware: [
+          {
+            name: 'abort-spy',
+            onAbort: () => {
+              onAbort.called = true
+            },
+          },
+        ],
+      }),
+    )
+    const finished = chunks.filter((c) => c.type === EventType.RUN_FINISHED)
+    const results = chunks.flatMap((c) =>
+      c.type === EventType.TOOL_CALL_RESULT ? [c.toolCallId] : [],
+    )
+    return { finished, results, onAbortCalled: onAbort.called }
+  }
+
+  for (const mode of ['sequential', 'parallel'] as const) {
+    it(`do not end with a client-tool interrupt when the run aborts (${mode})`, async () => {
+      const { finished, onAbortCalled } = await abortInBatch(
+        clientTool('second'),
+        mode,
+      )
+
+      expect(finished.filter((c) => c.outcome?.type === 'interrupt')).toEqual(
+        [],
+      )
+      expect(onAbortCalled).toBe(true)
+    })
+  }
+
+  it('still send RUN_FINISHED and every result when the run aborts in a server-only batch', async () => {
+    const { finished, results, onAbortCalled } = await abortInBatch(
+      serverTool('second', () => 'ok'),
+      'parallel',
+    )
+
+    expect(finished).toHaveLength(1)
+    expect(finished[0]?.outcome?.type).not.toBe('interrupt')
+    expect(results).toEqual(['call-1', 'call-2'])
+    expect(onAbortCalled).toBe(true)
   })
 })

@@ -1,5 +1,100 @@
 # @tanstack/ai-openrouter
 
+## 1.4.2
+
+### Patch Changes
+
+- [#2694](https://github.com/TanStack/ai/pull/2694) [`255dd83`](https://github.com/TanStack/ai/commit/255dd83a08dcdb919e9911334a475ace782562b7) - Keep the abort signal and `timeoutMs` working when garbage is collected during a request. Before, Node could lose both, and a request to a server that does not answer hung.
+
+- [#2105](https://github.com/TanStack/ai/pull/2105) [`58a8848`](https://github.com/TanStack/ai/commit/58a8848d61b92dd5bf09f77b6d40435a825837ad) - The provider clients now build their requests with a client that Kubb generates from the modelschemas OpenAPI document of each provider. Adapter options, results, errors, retries, and headers do not change. Calls that the documents do not describe (file uploads, job status, model lists) still use the hand-written code. `@tanstack/ai-utils` has a new `@tanstack/ai-utils/kubb` entry point with the shared runtime of the generated clients and `sendWith()`, which sends a generated request through a provider's own fetch code.
+
+  `createElevenLabsClient()` takes an optional `fetch`, like the ElevenLabs SDK option of the same name.
+
+  Each request body is now type-checked against the generated OpenAPI types. Groq, Lovable, Neon, and the Vercel AI Gateway type-check those bodies the same way.
+
+  Breaking for `@tanstack/openai-base`: `OpenAIClientLike` takes the generated request body types, so an `OpenAI` or `AzureOpenAI` SDK instance type-checks as the adapter client only while the installed `openai` types agree with the generated ones. Build the client with `createOpenAIClient({ apiKey, baseURL })` instead. `@tanstack/openai-base` also exports the generated body types for speech, transcription, embeddings, image generation, image edit and video.
+
+  `@tanstack/ai-mistral` sends a `json_schema` response format in snake_case on the streaming path, as the API expects. `@tanstack/ai-elevenlabs` sends a string `entityDetection` or `entityRedaction` value in transcription requests, where before it dropped it.
+
+  Cohere (embed), Ollama (chat and embed), World Labs, Ollaya, TypeSafe and Reactor (session token) now send through generated clients too. World Labs no longer carries its own copy of the OpenAPI spec. Bedrock checks its Converse request bodies against the generated types and still sends through the AWS SDK. Muse checks its Chat Completions request against Meta's own generated types. Ollama requests built from adapter config no longer send the `ollama-js` `User-Agent`, and in Node an image string that is a local file path is sent as is, not read from disk.
+
+  Breaking for `@tanstack/ai-fal`: the per-model types (`FalModelInput`, `FalModelOutput`, image sizes and video durations) come from the fal schemas on modelschemas instead of `@fal-ai/client`. Field types follow the live schemas, so some fields change (for example a duration that the API takes as a number). `*_url` and `*_urls` fields still accept a `Blob` for the client to upload.
+
+  The Sora and Grok Imagine video duration tables are generated from the modelschemas video documents, as fal's are. The values do not change. `GROK_VIDEO_DURATIONS` now also lists `grok-imagine-video-1.5-lite` and leaves out `step`, which defaults to 1.
+
+  The media-generation skill tells you to regenerate fal image fields with `pnpm generate:provider-clients`. It says fal video `duration` comes from the activity schemas.
+
+- [#2630](https://github.com/TanStack/ai/pull/2630) [`d341269`](https://github.com/TanStack/ai/commit/d34126985d8863f1bf326e136df1a4e001b4f345) - `openRouterText` now reports a Chat Completions refusal (`delta.refusal`) as a `RUN_ERROR` with code `refusal` and the refusal text, like `openaiCompatibleText`. Before, the run ended with no text and `finishReason: 'stop'`, and structured output failed with a missing or empty result. A stream that fails after the refusal still reports the refusal.
+
+- [#2753](https://github.com/TanStack/ai/pull/2753) [`6caa396`](https://github.com/TanStack/ai/commit/6caa396252ee8b84c4f032d62e095cd02f746816) - `openRouterDecider` / `createOpenRouterDecider` now honor a configured `baseURL`: the decisions request goes to the `alpha/decisions` path under that base instead of always hitting `https://openrouter.ai`, so the decider can run behind the same proxy or gateway as the other OpenRouter adapters.
+
+- [#2633](https://github.com/TanStack/ai/pull/2633) [`2a1d8af`](https://github.com/TanStack/ai/commit/2a1d8af3fe3e66a393e812e97f51dad3e34d72d5) - `openRouterText` and `openRouterResponsesText` no longer throw "oneOf is not supported" for a `z.discriminatedUnion` inside `outputSchema` or a Responses tool input. The union is sent as `anyOf` of strict variants, like the OpenAI adapters, and the nulls added for optional fields inside a variant are dropped before validation. A discriminated union still throws at the root of the schema, or when a variant is a `$ref`. Inside a nullable list or object, a union that can't be converted is still sent unchanged. An optional `enum` in a Responses tool input can now also be null, so the model can leave it out, except inside a tuple, a record or a union of several object shapes, where the null could not be removed again. A definition (`$defs`) gets the null unless one of those uses it.
+
+- [#2676](https://github.com/TanStack/ai/pull/2676) [`b3cf46f`](https://github.com/TanStack/ai/commit/b3cf46f6ff5c7ea3c0a74927a54c6bc454cee0b7) - OpenRouter chat and structured output errors now keep the HTTP `status` from the client. For example, a rate limit gives `status: 429` and `code: "429"`. Context overflows keep `code: "context_overflow"`.
+
+- [#2346](https://github.com/TanStack/ai/pull/2346) [`c4ffdf0`](https://github.com/TanStack/ai/commit/c4ffdf00d9878d74cb0b8ae825cb43af8364b0e2) - Preserve OpenRouter Chat Completions reasoning when tool results go back to the same model. The adapter keeps the reasoning in the metadata of the tool call.
+
+- [#2711](https://github.com/TanStack/ai/pull/2711) [`50434fa`](https://github.com/TanStack/ai/commit/50434fa75caae921738160272585847acc0cc21d) - `openRouterResponsesText` now reports the words of a streamed refusal. Before, a refused streaming `chat()` run ended with the error "Refused without explanation", because the refusal part opens empty and its words arrive in later events. The final text in `response.refusal.done` is used when it arrives, also for streamed structured output. If the stream stops early, the error keeps the words that arrived.
+
+- [#2727](https://github.com/TanStack/ai/pull/2727) [`b45b624`](https://github.com/TanStack/ai/commit/b45b624152f9560f686fe522c92b33f4af02f2a7) - Update model metadata from LLM Gateway, Neon AI Gateway, OpenRouter, and Vercel AI Gateway
+
+- [#2723](https://github.com/TanStack/ai/pull/2723) [`0901c09`](https://github.com/TanStack/ai/commit/0901c09f514c67d50d11a53c7062708b254f6f22) - Refresh provider HTTP clients from modelschemas.
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`0bddbb3`](https://github.com/TanStack/ai/commit/0bddbb3747e24731812c0c0e006d1592abdff65a), [`c3ae9e5`](https://github.com/TanStack/ai/commit/c3ae9e5d4eee76212fbb3ca1f55eb8914a6e9478), [`93dab2d`](https://github.com/TanStack/ai/commit/93dab2d8df36b4f544208c27ef54898d357f784d), [`f8160b5`](https://github.com/TanStack/ai/commit/f8160b5b7c4dd448c6298bdc193fa2df5b3a5563), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`6a18e9e`](https://github.com/TanStack/ai/commit/6a18e9e32c46b7be43b7fe92e2f56a5378990930), [`acc2a0b`](https://github.com/TanStack/ai/commit/acc2a0b441b7361e1f386d0d918a769d0fb8ddfa), [`97800bb`](https://github.com/TanStack/ai/commit/97800bb0cb951b8674f4d40279ac68d200be7211), [`58a8848`](https://github.com/TanStack/ai/commit/58a8848d61b92dd5bf09f77b6d40435a825837ad), [`b9302a1`](https://github.com/TanStack/ai/commit/b9302a1c2f8b3c06304e5def1a5e87b3964b5d3e), [`da2b8cd`](https://github.com/TanStack/ai/commit/da2b8cd3c1a3b88dd7fc8ab7cf69f03a44c64130), [`da2b8cd`](https://github.com/TanStack/ai/commit/da2b8cd3c1a3b88dd7fc8ab7cf69f03a44c64130), [`46d0819`](https://github.com/TanStack/ai/commit/46d08190890b5193e7df4d4530552a8b87a57570), [`a109380`](https://github.com/TanStack/ai/commit/a109380f16ba62453112b683e9de39a043cdc198), [`56293f8`](https://github.com/TanStack/ai/commit/56293f8563ab8ef54eaaef30c9a196a1fb7b52d2), [`0f69074`](https://github.com/TanStack/ai/commit/0f69074a50275719745b8dd2b8f76ce167c13368), [`d1d6881`](https://github.com/TanStack/ai/commit/d1d6881b7be20f078aa7c0af4a68dfdb0095fa94), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c), [`c6f5cec`](https://github.com/TanStack/ai/commit/c6f5cecbc931e1c3e1a0ab49ae9dfcbc91596c4b), [`6d1d821`](https://github.com/TanStack/ai/commit/6d1d821701cd4aa0321490f0aae987c5f19661a4), [`28a5f1f`](https://github.com/TanStack/ai/commit/28a5f1ff95ed02f26f035b3ee843604f24574a4f), [`bbcfb12`](https://github.com/TanStack/ai/commit/bbcfb12f1ef3b3b1bf9cae2240c849106604dcf2)]:
+  - @tanstack/ai@1.17.0
+  - @tanstack/ai-utils@1.3.0
+
+## 1.4.1
+
+### Patch Changes
+
+- [#2613](https://github.com/TanStack/ai/pull/2613) [`8dd05d3`](https://github.com/TanStack/ai/commit/8dd05d3623f974cbdb33b5b64ab200604ce7d5c6) - Make the newly synced models work. `chat({ reasoning })` now has levels for `claude-opus-5-6` and `claude-sonnet-5-6`, and `toolChoice` no longer sends them a forced tool, which they reject. `eleven_ttv_v4` now type-checks, because `@elevenlabs/elevenlabs-js` is at 2.85, and it accepts reference audio. OpenRouter `:variant` ids with their own catalog row, such as `nvidia/nemotron-3-ultra-550b-a55b:free`, no longer claim the combined tools and `outputSchema` support of their base model.
+
+- [#2610](https://github.com/TanStack/ai/pull/2610) [`f68cbf4`](https://github.com/TanStack/ai/commit/f68cbf4dd79e34748d6807341d0eaba604655160) - Update model metadata from modelschemas
+
+## 1.4.0
+
+### Minor Changes
+
+- [#2368](https://github.com/TanStack/ai/pull/2368) [`5b542e2`](https://github.com/TanStack/ai/commit/5b542e2b8bc8796729a613518d65850bf80999b8) - Add OpenRouter speech-to-text adapters with base64 audio input, transcription options, timestamps, and billed usage and cost.
+
+- [#2511](https://github.com/TanStack/ai/pull/2511) [`8b40380`](https://github.com/TanStack/ai/commit/8b40380cbfc709d94587e2594dbab5cfacd4ca26) - `generateTranscription()` takes a `wrapFetch` option, the same as `chat()`. It wraps the fetch of that one transcription request, so a call can send its own headers, such as an idempotency key. The transcription adapters of OpenAI, OpenAI-compatible servers, Lovable, Groq, Grok, BytePlus, OpenRouter, and Cloudflare (REST path) support it. The Vercel AI Gateway transcription adapter supports it too. `@tanstack/openai-base` exports `clientFor`, which gives the client of one call with a `wrapFetch`.
+
+### Patch Changes
+
+- [#1308](https://github.com/TanStack/ai/pull/1308) [`95ebe3d`](https://github.com/TanStack/ai/commit/95ebe3d19a4ccc3567c04e40aee34decff0877d0) - Model metadata no longer carries prices. Nothing read them, and prices change faster than a package release. To price a call, read the live rate card from modelschemas: see the Model Prices guide.
+
+- [#2466](https://github.com/TanStack/ai/pull/2466) [`6e67bc7`](https://github.com/TanStack/ai/commit/6e67bc731b12a46e1f9590436d6245c19ad99f01) - Report a stream that ends without a finish reason as `RUN_ERROR`, keeping any already-delivered text. An empty stream now emits one `RUN_STARTED` and one `RUN_ERROR` instead of no events.
+
+- [#2467](https://github.com/TanStack/ai/pull/2467) [`ab9f96c`](https://github.com/TanStack/ai/commit/ab9f96cd90fae45c73e7de369284f7a233530ee3) - Reset OpenRouter Chat Completions reasoning lifecycle state after closing a reasoning block so interleaved reasoning deltas open a fresh balanced `REASONING_START`/`REASONING_END` pair, and flush/reset `StreamProcessor` text segment state when a new thinking part is appended after text so visible text is not duplicated.
+
+- [#2302](https://github.com/TanStack/ai/pull/2302) [`94d36d4`](https://github.com/TanStack/ai/commit/94d36d4f70a320f2d3d2bd03e64affa0c59dfa1c) - A Responses stream that ends with `response.incomplete` because of `max_output_tokens` or `content_filter` now finishes with `RUN_FINISHED` carrying the response's usage and `finishReason` `'length'` or `'content_filter'`, and includes text that arrived only on that event. `response.failed`, an incomplete response with another or no reason, and a structured output that cannot be parsed still end in `RUN_ERROR`.
+
+- [#2507](https://github.com/TanStack/ai/pull/2507) [`1601fcd`](https://github.com/TanStack/ai/commit/1601fcd6a8e1bd7fcc0ea98b448852f2c645dae4) - Fix the Agent Skills link in the package READMEs. It pointed at a `skills` folder inside each package, which does not exist for most packages. It now points at the user-level skills in the repository root.
+
+- [#2072](https://github.com/TanStack/ai/pull/2072) [`aebd902`](https://github.com/TanStack/ai/commit/aebd9025f7290d1a4d8ee7e911590b668e20fbff) - Update model metadata from modelschemas and the gateway catalogs
+
+- Updated dependencies [[`c5a31eb`](https://github.com/TanStack/ai/commit/c5a31eb62f51c368fdc9d609f49dbf97c20f26a5), [`687aabc`](https://github.com/TanStack/ai/commit/687aabc24e30c579713f13cdb178db95428e5667), [`7b7dc89`](https://github.com/TanStack/ai/commit/7b7dc892865191c21f3b80a1e5b404ba2addb987), [`b8ddd1c`](https://github.com/TanStack/ai/commit/b8ddd1ca462f82502c6288fed6bc211cf558d271), [`f27a6aa`](https://github.com/TanStack/ai/commit/f27a6aa1c61ded102549fc0544aa7871ec62dc53), [`b835085`](https://github.com/TanStack/ai/commit/b8350856d7961f311ff0f1a43c6f7d4fe457663e), [`3945afb`](https://github.com/TanStack/ai/commit/3945afb323664ba6676d8a022eda15b8280c0c47), [`780ec8e`](https://github.com/TanStack/ai/commit/780ec8e53b37a8d9215f2b93fefaba06cfea0b98), [`07d1db3`](https://github.com/TanStack/ai/commit/07d1db332b04e271e04364874f5cb36a705f0418), [`19912ac`](https://github.com/TanStack/ai/commit/19912aca1df5006c0c12afcd2d32fb3af9ff3502), [`ab9f96c`](https://github.com/TanStack/ai/commit/ab9f96cd90fae45c73e7de369284f7a233530ee3), [`5e45218`](https://github.com/TanStack/ai/commit/5e4521811d21c4a02d982d7ce57dac7788859092), [`1601fcd`](https://github.com/TanStack/ai/commit/1601fcd6a8e1bd7fcc0ea98b448852f2c645dae4), [`179b6da`](https://github.com/TanStack/ai/commit/179b6dabe8c92371405c292de648585d89fb2dfb), [`d808481`](https://github.com/TanStack/ai/commit/d808481896f7fc5e5dfc2bceaaf26328bfe9292e), [`a555ae8`](https://github.com/TanStack/ai/commit/a555ae87c5b9aa80bee92520f7f452a4da0b9bee), [`5ea87a0`](https://github.com/TanStack/ai/commit/5ea87a0dd20ca99a089d9833ff0d22541d7e7038), [`40f3c67`](https://github.com/TanStack/ai/commit/40f3c6711133a30fe55bbd265075c12624584085), [`a244a07`](https://github.com/TanStack/ai/commit/a244a0763c606a3bcf2be31bcecbf08222a7fb1f), [`60440e0`](https://github.com/TanStack/ai/commit/60440e01eaf52ad00d01cd7af8b7411bb05c3f31), [`8b40380`](https://github.com/TanStack/ai/commit/8b40380cbfc709d94587e2594dbab5cfacd4ca26)]:
+  - @tanstack/ai@1.15.0
+  - @tanstack/ai-utils@1.2.0
+
+## 1.3.0
+
+### Minor Changes
+
+- [#2359](https://github.com/TanStack/ai/pull/2359) [`fe08bc6`](https://github.com/TanStack/ai/commit/fe08bc6b761b89f3f1e7c6a391ed6e5e34a7c11b) - Add OpenRouter text embeddings with provider routing, custom dimensions, cancellation, and usage cost metadata.
+
+### Patch Changes
+
+- [#2436](https://github.com/TanStack/ai/pull/2436) [`a5525ff`](https://github.com/TanStack/ai/commit/a5525ff84d429f35bb04282ac4e3a7b0da1c90cd) - Strict Responses tools strip the null that the model sends for an optional root property named `__proto__` again.
+
+- [#2307](https://github.com/TanStack/ai/pull/2307) [`cf1ee9d`](https://github.com/TanStack/ai/commit/cf1ee9d2efd67233daa39a32b7a559447e6b10f2) - Strict structured output and Responses function tools convert object schemas inside `$defs` and `definitions`. Optional fields there become required and nullable, and an optional `$ref` (including zod's `allOf: [{ $ref }]` form) gets a null alternative so a recursive schema can end. Tool arguments drop only those synthesized nulls.
+
+- [#2192](https://github.com/TanStack/ai/pull/2192) [`8b295ed`](https://github.com/TanStack/ai/commit/8b295edeac2b9245fb1f234895ec7ca5938a4af7) - `timeoutMs` now applies when the caller also passes an abort signal. Before, the signal turned the timeout off. The timeout also ends a streamed response that is still open. A timeout or a caller abort now stops the retries at once, with or without a caller signal. Before, a timeout was retried.
+
+- Updated dependencies [[`531551a`](https://github.com/TanStack/ai/commit/531551a7691fa1f622e0db133fad6c8880a928fe), [`c82fb6b`](https://github.com/TanStack/ai/commit/c82fb6b2debaf3fc3037fe48179faaa042a5b4b1), [`6f9f3be`](https://github.com/TanStack/ai/commit/6f9f3be3e5080ca8b0dbbe5b962cf15e5c9dab09), [`272de92`](https://github.com/TanStack/ai/commit/272de920da9d3cb9a820f0cf240e76dcdd080260), [`922ed1d`](https://github.com/TanStack/ai/commit/922ed1dad06cdd65661f0a3d7b7ee8b54af76669)]:
+  - @tanstack/ai@1.14.0
+
 ## 1.2.0
 
 ### Minor Changes

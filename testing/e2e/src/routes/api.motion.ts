@@ -28,6 +28,8 @@ import type { StreamChunk } from '@tanstack/ai'
  *
  * With `provider: 'meshy'`, `stream` and `cancel` run `meshy3dMotion('prime')`
  * against a fake Meshy text to motion API instead (see `fakeMeshyMotion`).
+ * Add `meshyModel: 'video'` to run `meshy3dMotion('video')` against a fake
+ * Meshy video to motion API. The prompt is then the video URL.
  *
  * Each request builds its own fake fal, so parallel tests share no state.
  * Every JSON answer lists the fal requests the adapter made (`falCalls`).
@@ -244,9 +246,31 @@ async function handleUthana(
 }
 
 const MESHY_BASE_URL = 'https://api.meshy.ai/openapi'
-const MESHY_MOTION_PATH = '/v1/text-to-motion'
 const MESHY_JOB_ID = 'motion-task-e2e'
-const MESHY_TASK_PATH = `${MESHY_MOTION_PATH}/${MESHY_JOB_ID}`
+const MESHY_TASK_PATH = `/v2/tasks/${MESHY_JOB_ID}`
+
+/** The create path and the finished output of each Meshy motion model. */
+const MESHY_MOTION_KINDS = {
+  text: {
+    createPath: '/v2/text-to-motion',
+    output: {
+      motion_url: 'https://assets.meshy.ai/e2e/swing.fbx',
+      motion_format: 'fbx',
+      duration_ms: 4000,
+      mode: 'prime',
+    },
+  },
+  video: {
+    createPath: '/v2/video-to-motion',
+    output: {
+      motion_url: 'https://assets.meshy.ai/e2e/dance.glb',
+      motion_format: 'glb',
+      duration_ms: 2500,
+    },
+  },
+}
+
+type MeshyMotionKind = keyof typeof MESHY_MOTION_KINDS
 
 /** One request that the Meshy adapter sent to the fake Meshy. */
 interface MeshyRequest {
@@ -257,43 +281,29 @@ interface MeshyRequest {
   body?: unknown
 }
 
-// Meshy sends empty result fields until the task succeeds.
-const NO_MOTION_YET = {
-  motion_url: '',
-  motion_format: '',
-  duration_ms: 0,
-  mode: '',
+/** The answers to a `GET` of the task, in order. The last one repeats. */
+function meshyMotionStates(kind: MeshyMotionKind) {
+  return [
+    { id: MESHY_JOB_ID, status: 'PENDING', progress: 0, output: null },
+    { id: MESHY_JOB_ID, status: 'IN_PROGRESS', progress: 60, output: null },
+    {
+      id: MESHY_JOB_ID,
+      status: 'SUCCEEDED',
+      progress: 100,
+      output: MESHY_MOTION_KINDS[kind].output,
+    },
+  ]
 }
 
-/** The answers to a `GET` of the task, in order. The last one repeats. */
-const MESHY_MOTION_STATES = [
-  { id: MESHY_JOB_ID, status: 'PENDING', progress: 0, result: NO_MOTION_YET },
-  {
-    id: MESHY_JOB_ID,
-    status: 'IN_PROGRESS',
-    progress: 60,
-    result: NO_MOTION_YET,
-  },
-  {
-    id: MESHY_JOB_ID,
-    status: 'SUCCEEDED',
-    progress: 100,
-    result: {
-      motion_url: 'https://assets.meshy.ai/e2e/swing.fbx',
-      motion_format: 'fbx',
-      duration_ms: 4000,
-      mode: 'prime',
-    },
-  },
-]
-
 /**
- * A fake Meshy text to motion API. A `POST` creates task `motion-task-e2e`.
- * A `GET` of the task answers `PENDING`, then `IN_PROGRESS`, then
- * `SUCCEEDED`. A `DELETE` answers 409, as Meshy does for a running task. It
- * records each request, so the spec can check the bodies.
+ * A fake Meshy v2 motion API. A `POST` to the create path of `kind` creates
+ * task `motion-task-e2e`. A `GET` of the task answers `PENDING`, then
+ * `IN_PROGRESS`, then `SUCCEEDED`. A `DELETE` answers 409, as Meshy does for
+ * a running task. It records each request, so the spec can check the bodies.
  */
-function fakeMeshyMotion() {
+function fakeMeshyMotion(kind: MeshyMotionKind) {
+  const { createPath } = MESHY_MOTION_KINDS[kind]
+  const states = meshyMotionStates(kind)
   const requests: Array<MeshyRequest> = []
   let reads = 0
   const fetch: typeof globalThis.fetch = async (input, init) => {
@@ -307,12 +317,12 @@ function fakeMeshyMotion() {
     })
     const call = `${request.method} ${path}`
     switch (call) {
-      case `POST ${MESHY_MOTION_PATH}`:
-        return Response.json({ result: MESHY_JOB_ID }, { status: 202 })
+      case `POST ${createPath}`:
+        return Response.json(states[0], { status: 202 })
       case `GET ${MESHY_TASK_PATH}`: {
-        const index = Math.min(reads, MESHY_MOTION_STATES.length - 1)
+        const index = Math.min(reads, states.length - 1)
         reads += 1
-        return Response.json(MESHY_MOTION_STATES[index])
+        return Response.json(states[index])
       }
       case `DELETE ${MESHY_TASK_PATH}`:
         return Response.json(
@@ -353,8 +363,9 @@ async function* withMeshyRequests(
 }
 
 async function handleMeshy(request: Request, props: Record<string, unknown>) {
-  const meshy = fakeMeshyMotion()
-  const adapter = meshy3dMotion('prime', {
+  const isVideo = props.meshyModel === 'video'
+  const meshy = fakeMeshyMotion(isVideo ? 'video' : 'text')
+  const adapter = meshy3dMotion(isVideo ? 'video' : 'prime', {
     apiKey: 'meshy-e2e',
     fetch: meshy.fetch,
   })
@@ -385,7 +396,8 @@ async function handleMeshy(request: Request, props: Record<string, unknown>) {
     threadId,
     runId,
     prompt: input.prompt,
-    duration: 4,
+    // Video to motion takes the length of the video.
+    ...(isVideo ? {} : { duration: 4 }),
     stream: true,
     pollingInterval: 0,
   })

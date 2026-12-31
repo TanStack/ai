@@ -283,6 +283,170 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
     })
   })
 
+  describe('text.verbosity (#2291)', () => {
+    const schema = {
+      type: 'object',
+      properties: { answer: { type: 'string' } },
+      required: ['answer'],
+    }
+
+    const doneChunks = [
+      {
+        type: 'response.created',
+        response: {
+          id: 'resp-v',
+          model: 'test-model',
+          output: [],
+          usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+        },
+      },
+      {
+        type: 'response.completed',
+        response: {
+          id: 'resp-v',
+          model: 'test-model',
+          output: [],
+          usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+        },
+      },
+    ]
+
+    function sentBody(): Record<string, any> {
+      expect(mockResponsesCreate).toHaveBeenCalledTimes(1)
+      return mockResponsesCreate.mock.calls[0]![0]
+    }
+
+    async function drainChatStream(
+      modelOptions: Record<string, unknown>,
+      outputSchema?: Record<string, unknown>,
+    ) {
+      setupMockResponsesClient(doneChunks)
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      for await (const _ of adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user', content: 'Hi' }],
+        modelOptions,
+        ...(outputSchema ? { outputSchema } : {}),
+      })) {
+        // drain
+      }
+    }
+
+    it('maps modelOptions.verbosity onto text.verbosity', async () => {
+      await drainChatStream({ verbosity: 'low', temperature: 0.2 })
+      const body = sentBody()
+      expect(body.verbosity).toBeUndefined()
+      expect(body.temperature).toBe(0.2)
+      expect(body.text).toEqual({ verbosity: 'low' })
+    })
+
+    it('keeps modelOptions.text.verbosity on a plain request', async () => {
+      await drainChatStream({ text: { verbosity: 'low' } })
+      expect(sentBody().text).toEqual({ verbosity: 'low' })
+    })
+
+    it('prefers text.verbosity when both forms are set', async () => {
+      await drainChatStream({
+        verbosity: 'high',
+        text: { verbosity: 'low' },
+      })
+      const body = sentBody()
+      expect(body.verbosity).toBeUndefined()
+      expect(body.text).toEqual({ verbosity: 'low' })
+    })
+
+    it('keeps verbosity beside text.format when chatStream has outputSchema', async () => {
+      await drainChatStream({ verbosity: 'low' }, schema)
+      const typed = sentBody()
+      expect(typed.verbosity).toBeUndefined()
+      expect(typed.text.verbosity).toBe('low')
+      expect(typed.text.format).toMatchObject({
+        type: 'json_schema',
+        name: 'structured_output',
+        strict: true,
+      })
+
+      await drainChatStream({ text: { verbosity: 'low' } }, schema)
+      const nested = sentBody()
+      expect(nested.verbosity).toBeUndefined()
+      expect(nested.text.verbosity).toBe('low')
+      expect(nested.text.format.type).toBe('json_schema')
+    })
+
+    it('keeps verbosity beside text.format on structuredOutput', async () => {
+      const nonStream = {
+        output: [
+          {
+            type: 'message',
+            content: [{ type: 'output_text', text: '{"answer":"ok"}' }],
+          },
+        ],
+      }
+      const chatOptions = {
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'test-model',
+        messages: [{ role: 'user' as const, content: 'Hi' }],
+      }
+      setupMockResponsesClient([], nonStream)
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      await adapter.structuredOutput({
+        chatOptions: { ...chatOptions, modelOptions: { verbosity: 'low' } },
+        outputSchema: schema,
+      })
+      const typed = sentBody()
+      expect(typed.verbosity).toBeUndefined()
+      expect(typed.text.verbosity).toBe('low')
+      expect(typed.text.format.type).toBe('json_schema')
+
+      setupMockResponsesClient([], nonStream)
+      await adapter.structuredOutput({
+        chatOptions: {
+          ...chatOptions,
+          modelOptions: { text: { verbosity: 'low' } },
+        },
+        outputSchema: schema,
+      })
+      const nested = sentBody()
+      expect(nested.verbosity).toBeUndefined()
+      expect(nested.text.verbosity).toBe('low')
+      expect(nested.text.format.type).toBe('json_schema')
+    })
+
+    it('keeps text.verbosity on structuredOutputStream', async () => {
+      setupMockResponsesClient([
+        { type: 'response.created', response: { model: 'test-model' } },
+        { type: 'response.output_text.delta', delta: '{"answer":"ok"}' },
+        {
+          type: 'response.completed',
+          response: {
+            model: 'test-model',
+            usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+          },
+        },
+      ])
+      const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+      for await (const _ of adapter.structuredOutputStream({
+        chatOptions: {
+          threadId: 'thread-1',
+          logger: testLogger,
+          model: 'test-model',
+          messages: [{ role: 'user', content: 'Hi' }],
+          modelOptions: { text: { verbosity: 'low' } },
+        },
+        outputSchema: schema,
+      })) {
+        // drain
+      }
+      const body = sentBody()
+      expect(body.verbosity).toBeUndefined()
+      expect(body.text.verbosity).toBe('low')
+      expect(body.text.format.type).toBe('json_schema')
+    })
+  })
+
   describe('streaming event sequence', () => {
     it('reports RUN_ERROR when the stream ends before response.completed (#1447)', async () => {
       setupMockResponsesClient([
@@ -2747,6 +2911,197 @@ describe('OpenAIBaseResponsesTextAdapter', () => {
           code: 'refusal',
           usage: { promptTokens: 11, completionTokens: 3, totalTokens: 14 },
         })
+      },
+    )
+
+    // OpenAI streams a refusal into a part that opens empty, as the SDK's
+    // own accumulator test does: openai-node tests/lib/ResponseAccumulator.test.ts.
+    it.each([
+      ['completes', undefined, 'I cannot help with that'],
+      ['drops after the first words', 'throw', 'I cannot '],
+      ['ends after the first words', 'return', 'I cannot '],
+    ])(
+      'reports the words of a streamed refusal when the stream %s',
+      async (_label, drops, message) => {
+        const refusal = 'I cannot help with that'
+        const ids = { item_id: 'msg_1', output_index: 0, content_index: 0 }
+        const usage = { input_tokens: 11, output_tokens: 3, total_tokens: 14 }
+        const response = { id: 'resp-123', model: 'test-model' }
+        mockResponsesCreate = vi.fn().mockResolvedValue(
+          (async function* () {
+            yield { type: 'response.created', response }
+            yield {
+              type: 'response.content_part.added',
+              ...ids,
+              part: { type: 'refusal', refusal: '' },
+            }
+            yield { type: 'response.refusal.delta', ...ids, delta: 'I cannot ' }
+            if (drops === 'throw') throw new Error('terminated')
+            if (drops === 'return') return
+            // Deltas of other parts do not mix with this refusal.
+            for (const other of [{ output_index: 1 }, { content_index: 1 }]) {
+              yield {
+                type: 'response.refusal.delta',
+                ...ids,
+                ...other,
+                delta: 'Other.',
+              }
+            }
+            yield {
+              type: 'response.refusal.delta',
+              ...ids,
+              delta: 'help with that',
+            }
+            yield { type: 'response.refusal.done', ...ids, refusal }
+            yield {
+              type: 'response.content_part.done',
+              ...ids,
+              part: { type: 'refusal', refusal },
+            }
+            yield {
+              type: 'response.completed',
+              response: { ...response, status: 'completed', output: [], usage },
+            }
+          })(),
+        )
+        const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+        const chunks: Array<AdapterYieldChunk> = []
+        for await (const chunk of adapter.chatStream({
+          threadId: 'thread-1',
+          logger: testLogger,
+          model: 'test-model',
+          messages: [{ role: 'user', content: 'Hello' }],
+        })) {
+          chunks.push(chunk)
+        }
+
+        const errors = chunks.filter((c) => c.type === 'RUN_ERROR')
+        expect(errors).toHaveLength(1)
+        expect(errors[0]).toMatchObject({
+          message,
+          code: 'refusal',
+          ...(!drops && {
+            usage: { promptTokens: 11, completionTokens: 3, totalTokens: 14 },
+          }),
+        })
+        expect(chunks.map((c) => c.type)).not.toContain('RUN_FINISHED')
+      },
+    )
+
+    it.each([
+      ['no deltas', '', [], 'Final text.', 'Final text.'],
+      [
+        'different deltas',
+        '',
+        ['Draft ', 'text.'],
+        'Final text.',
+        'Final text.',
+      ],
+      [
+        'a part that opens with text',
+        'Draft',
+        [],
+        'Final text.',
+        'Final text.',
+      ],
+      ['an empty final text', '', ['Draft ', 'text.'], '', 'Draft text.'],
+      ['deltas that repeat the opening text', 'Draft', ['Draft'], '', 'Draft'],
+    ])(
+      'reports the final text of a streamed refusal with %s',
+      async (_label, opening, deltas, refusal, message) => {
+        const ids = { item_id: 'msg_1', output_index: 0, content_index: 0 }
+        const response = { id: 'resp-123', model: 'test-model' }
+        const done = { type: 'response.refusal.done', ...ids }
+        setupMockResponsesClient([
+          { type: 'response.created', response },
+          {
+            type: 'response.content_part.added',
+            ...ids,
+            part: { type: 'refusal', refusal: opening },
+          },
+          ...deltas.map((delta) => ({
+            type: 'response.refusal.delta',
+            ...ids,
+            delta,
+          })),
+          // The words of another part do not mix with this refusal.
+          {
+            type: 'response.refusal.delta',
+            ...ids,
+            output_index: 1,
+            delta: 'Other.',
+          },
+          { ...done, refusal },
+          { ...done, output_index: 1, refusal: 'Other.' },
+          { ...done, content_index: 1, refusal: 'Other.' },
+          {
+            type: 'response.completed',
+            response: { ...response, status: 'completed', output: [] },
+          },
+        ])
+        const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+        const chunks: Array<AdapterYieldChunk> = []
+        for await (const chunk of adapter.chatStream({
+          threadId: 'thread-1',
+          logger: testLogger,
+          model: 'test-model',
+          messages: [{ role: 'user', content: 'Hello' }],
+        })) {
+          chunks.push(chunk)
+        }
+
+        const errors = chunks.filter((c) => c.type === 'RUN_ERROR')
+        expect(errors).toHaveLength(1)
+        expect(errors[0]).toMatchObject({ message, code: 'refusal' })
+      },
+    )
+
+    it.each([
+      [
+        'an unsupported part',
+        { type: 'output_audio' },
+        'Unsupported response content_part type: output_audio',
+      ],
+      ['a complete refusal', { type: 'refusal', refusal: 'First.' }, 'First.'],
+    ])(
+      'keeps the error of %s when a later refusal streams',
+      async (_label, part, message) => {
+        const first = { item_id: 'msg_1', output_index: 0, content_index: 0 }
+        const second = { ...first, content_index: 1 }
+        setupMockResponsesClient([
+          {
+            type: 'response.created',
+            response: { id: 'resp-123', model: 'test-model' },
+          },
+          { type: 'response.content_part.added', ...first, part },
+          {
+            type: 'response.content_part.added',
+            ...second,
+            part: { type: 'refusal', refusal: '' },
+          },
+          { type: 'response.refusal.delta', ...second, delta: 'Second.' },
+          {
+            type: 'response.completed',
+            response: {
+              id: 'resp-123',
+              model: 'test-model',
+              status: 'completed',
+              output: [],
+            },
+          },
+        ])
+        const adapter = new TestResponsesAdapter(testConfig, 'test-model')
+        const chunks: Array<AdapterYieldChunk> = []
+        for await (const chunk of adapter.chatStream({
+          threadId: 'thread-1',
+          logger: testLogger,
+          model: 'test-model',
+          messages: [{ role: 'user', content: 'Hello' }],
+        })) {
+          chunks.push(chunk)
+        }
+
+        expect(chunks.at(-1)).toMatchObject({ type: 'RUN_ERROR', message })
       },
     )
 

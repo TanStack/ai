@@ -4,6 +4,8 @@ import packageJson from './package.json'
 
 const config = defineConfig({
   test: {
+    // Use the suite collector of this package's Vitest instance.
+    server: { deps: { inline: ['@tanstack/oracles'] } },
     name: packageJson.name,
     dir: './',
     watch: false,
@@ -43,6 +45,11 @@ export default mergeConfig(
     ],
     srcDir: './src',
     exclude: ['./src/**/*.test.ts'],
+    beforeWriteDeclarationFile: (_, content) =>
+      content.replace(
+        /(\bimport\(\s*)(['"])(\.|\.\.(?:\/\.\.)*)(?=\2\s*\))/g,
+        '$1$2$3/index.js',
+      ),
     cjs: false,
   }),
 )

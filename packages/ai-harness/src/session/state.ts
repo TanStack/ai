@@ -40,6 +40,7 @@ import {
   isOfferedInputRecord,
   scopeOf,
   loggedChildWaits,
+  loggedOperation,
   loggedTurn,
   snapshotFrom,
   storedUser,
@@ -345,6 +346,18 @@ export abstract class SessionState<
         !Object.hasOwn(this.stateDoc, name) &&
         this.plugins.some((plugin) => plugin.name === name),
     )
+    const localOperations = active.map((operation) => ({
+      id: operation.id,
+      kind: operation.kind,
+      ...(operation.agent ? { agent: operation.agent } : {}),
+      startedCursor: operation.startedCursor,
+    }))
+    const loggedOperations = loggedOperation(
+      logged,
+      this.logWriter?.state,
+    ).filter(
+      (operation) => !localOperations.some((op) => op.id === operation.id),
+    )
     return snapshotFrom({
       threadId: this.threadId,
       thread: this.logWriter?.state.thread,
@@ -363,12 +376,7 @@ export abstract class SessionState<
         : [],
       live: {
         isRunning: this.activeTurn !== undefined || logged !== undefined,
-        activeOperations: active.map((operation) => ({
-          id: operation.id,
-          kind: operation.kind,
-          ...(operation.agent ? { agent: operation.agent } : {}),
-          startedCursor: operation.startedCursor,
-        })),
+        activeOperations: [...localOperations, ...loggedOperations],
         // A steer that waits to join the running turn waits too.
         queuedTurns: this.queue.length + this.steerQueue.length,
         waitingInputs: this.waitingInputs(),
@@ -2231,6 +2239,12 @@ export abstract class SessionState<
         : savedInput && 'context' in savedInput.input
           ? savedInput.input.context
           : undefined
+    const overrides =
+      previous !== undefined && previous.runId === runId && previous.overrides
+        ? previous.overrides
+        : savedInput
+          ? this.writer.state.thread.turnOverrides.get(savedInput.inputId)
+          : undefined
     const next =
       runId && interrupts.length > 0
         ? {
@@ -2255,6 +2269,7 @@ export abstract class SessionState<
                 : undefined) ?? savedInput?.user,
             ),
             ...(context !== undefined ? { context } : {}),
+            ...(overrides !== undefined ? { overrides } : {}),
           }
         : undefined
     this.interrupted = next

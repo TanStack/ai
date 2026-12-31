@@ -420,11 +420,14 @@ const client = await createMCPClient({
 })
 ```
 
-Caveat: interactive authorization-code flows need `transport.finishAuth(code)`,
-and `createMCPClient` does not expose its internal transport. For redirect
-flows, construct the `StreamableHTTPClientTransport` yourself with the
-`authProvider`, keep a reference, call `finishAuth(code)` in the OAuth
-callback route, then pass the transport via the escape hatch above. For
+For interactive authorization-code flows, use `createMCPClientWithOAuthRedirect`
+in the start route and `finishMCPOAuthRedirect` (with `callbackParams`) in the
+callback route. Both take the same `tokenStore`. Scope its pending records to the
+browser session, and save and return every field unchanged (`expiresAt` is a
+number). `consumePending(state)` must compare and delete in one atomic
+operation. To build the `StreamableHTTPClientTransport` yourself, check the
+callback `state`, call `finishAuth`, then pass the transport to
+`createMCPClient`. For
 server-side providers backed by pre-provisioned/refreshable tokens, the
 config form is sufficient.
 Import `StreamableHTTPClientTransport` from `@modelcontextprotocol/client`.
@@ -982,7 +985,17 @@ const client = await createMCPClient({
   transport: { type: 'http', url: 'https://mcp.example.com/mcp' },
 })
 const resource = await client.readResource('file:///project/README.md')
-const parts = resource.contents.map(mcpResourceToContentPart)
+const parts = resource.contents.flatMap((block) => {
+  const part = mcpResourceToContentPart(block)
+  if (
+    part.type === 'text' ||
+    part.type === 'image' ||
+    part.type === 'document'
+  ) {
+    return [part]
+  }
+  return []
+})
 
 const stream = chat({
   adapter: openaiText('gpt-5.5'),

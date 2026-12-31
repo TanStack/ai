@@ -1,7 +1,8 @@
 /**
- * Daily scorecard — computes the maintainer to-do digest and posts it to a
- * Discord webhook (DISCORD_WEBHOOK_URL). With --dry-run (or when the webhook
- * is not configured) it prints the payload instead of posting.
+ * Daily scorecard: reads the repository from TanStack Source, computes the
+ * maintainer to-do digest and posts it to a Discord webhook
+ * (DISCORD_WEBHOOK_URL). With --dry-run (or when the webhook is not
+ * configured) it prints the payload instead of posting.
  *
  * Usage: node scripts/maintainer/scorecard.ts [--dry-run]
  */
@@ -12,9 +13,14 @@ import { classifyAll } from './classify.ts'
 import { collectSnapshot } from './collect.ts'
 import { loadConfig } from './config.ts'
 import { buildScorecardEmbeds, postToDiscord } from './discord.ts'
-import { createGitHubClient } from './github.ts'
 import { computeScorecard } from './metrics.ts'
-import { isDryRun, resolveToken, writeStepSummary } from './env.ts'
+import {
+  isDryRun,
+  resolveForge,
+  resolveToken,
+  writeStepSummary,
+} from './env.ts'
+import { createSourceClient } from './source.ts'
 
 async function countPendingChangesets(): Promise<number> {
   try {
@@ -29,8 +35,11 @@ async function countPendingChangesets(): Promise<number> {
 
 async function main(): Promise<void> {
   const dryRun = isDryRun()
-  const config = await loadConfig()
-  const client = createGitHubClient({ token: await resolveToken() })
+  const loaded = await loadConfig()
+  const { baseUrl, repo } = resolveForge(loaded)
+  // The forge repo replaces the config repo, so every API path uses it.
+  const config = { ...loaded, repo }
+  const client = createSourceClient({ token: await resolveToken(), baseUrl })
 
   console.log(`Collecting snapshot of ${config.repo}…`)
   const now = new Date()

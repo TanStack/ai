@@ -146,7 +146,14 @@ function MiddlewareTestPage() {
     [clientContextTool],
   )
 
-  const { messages, sendMessage, isLoading, error, interrupts } = useChat<
+  const {
+    messages,
+    sendMessage,
+    isLoading,
+    error,
+    interrupts,
+    cancelInterrupts,
+  } = useChat<
     typeof clientToolList,
     undefined,
     unknown,
@@ -349,6 +356,10 @@ function MiddlewareTestPage() {
         }}
       >
         Resolve Client Tool
+      </button>
+
+      <button disabled={!clientToolWaiting} onClick={() => cancelInterrupts()}>
+        Cancel Client Tool
       </button>
 
       {reviewInterrupts.map((interrupt) => (

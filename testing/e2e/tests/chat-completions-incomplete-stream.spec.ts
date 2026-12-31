@@ -42,6 +42,24 @@ test('Chat Completions reports an unknown finish reason as an error', async ({
   expect(result.events).not.toContain('RUN_FINISHED')
 })
 
+test('Chat Completions reports a refusal instead of an empty answer', async ({
+  request,
+}) => {
+  const response = await request.post(
+    '/api/chat-completions-incomplete-stream?scenario=refusal',
+  )
+  expect(response.ok()).toBe(true)
+  const result = await response.json()
+  expect(result).toMatchObject({
+    text: '',
+    finishCount: 0,
+    errorCount: 1,
+    errorCode: 'refusal',
+    errorMessage: "I can't help with that.",
+  })
+  expect(result.events).not.toContain('RUN_FINISHED')
+})
+
 test('Chat Completions keeps usage after a normal finish reason', async ({
   request,
 }) => {

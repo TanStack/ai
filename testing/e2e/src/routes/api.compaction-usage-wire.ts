@@ -96,7 +96,14 @@ const backgroundChat: Array<ModelMessage> = [
   { role: 'user', content: 'x'.repeat(40) },
 ]
 
-type Case = 'usage' | 'compact-next' | 'durable' | 'background' | 'overflow'
+type Case =
+  | 'usage'
+  | 'compact-next'
+  | 'durable'
+  | 'background'
+  | 'overflow'
+  | 'provider-view'
+  | 'native-concurrent'
 
 function isCase(value: string | null): value is Case {
   return (
@@ -104,7 +111,9 @@ function isCase(value: string | null): value is Case {
     value === 'compact-next' ||
     value === 'durable' ||
     value === 'background' ||
-    value === 'overflow'
+    value === 'overflow' ||
+    value === 'provider-view' ||
+    value === 'native-concurrent'
   )
 }
 
@@ -139,6 +148,13 @@ function mapStore(): MetadataStore {
  *   summary and does not wait for it. The second run applies it.
  * - `overflow`: the first call fails with OpenAI's `context_length_exceeded`.
  *   `withCompaction` compacts and calls the model again in the same run.
+ * - `provider-view`: an earlier middleware sets `providerMessages`, as
+ *   routed history does. The first run summarizes. The second run reuses
+ *   that checkpoint and does not summarize again.
+ * - `native-concurrent`: two overlapping runs on the same threadId share one
+ *   `withCompaction` instance with `native` enabled. Run B's `onConfig` runs
+ *   before Run A finishes; Run A's after-turn native compaction must still
+ *   send Run A's `instructions`.
  */
 export const Route = createFileRoute('/api/compaction-usage-wire')({
   server: {
@@ -150,10 +166,53 @@ export const Route = createFileRoute('/api/compaction-usage-wire')({
         }
 
         const bodies: Array<unknown> = []
+        const makeGate = () => {
+          let release!: () => void
+          const promise = new Promise<void>((resolve) => {
+            const timer = setTimeout(resolve, 5_000)
+            release = () => {
+              clearTimeout(timer)
+              resolve()
+            }
+          })
+          return { promise, release }
+        }
+        const runBConfigured = makeGate()
+        const runAFinished = makeGate()
         const fetchMock: typeof fetch = async (input, init) => {
           const req =
             input instanceof Request ? input : new Request(input, init)
-          bodies.push(JSON.parse(await req.text()))
+          const parsed = JSON.parse(await req.text()) as Record<string, unknown>
+          bodies.push(parsed)
+          if (req.url.endsWith('/compact')) {
+            return Response.json({
+              id: 'cmp_1',
+              object: 'response.compaction',
+              created_at: 0,
+              output: [
+                {
+                  type: 'compaction',
+                  id: 'cmp_item_1',
+                  encrypted_content: 'sealed',
+                },
+              ],
+            })
+          }
+          if (which === 'native-concurrent') {
+            if (parsed.instructions === 'RUN_A_PROMPT') {
+              await runBConfigured.promise
+              return new Response(textStream(bodies.length, 500), {
+                headers: { 'Content-Type': 'text/event-stream' },
+              })
+            }
+            if (parsed.instructions === 'RUN_B_PROMPT') {
+              runBConfigured.release()
+              await runAFinished.promise
+              return new Response(textStream(bodies.length, 20), {
+                headers: { 'Content-Type': 'text/event-stream' },
+              })
+            }
+          }
           if (which === 'overflow' && bodies.length === 1) {
             return Response.json(
               {
@@ -168,7 +227,10 @@ export const Route = createFileRoute('/api/compaction-usage-wire')({
             )
           }
           return new Response(
-            textStream(bodies.length, bodies.length === 1 ? 500 : 20),
+            textStream(
+              bodies.length,
+              bodies.length === 1 && which !== 'provider-view' ? 500 : 20,
+            ),
             { headers: { 'Content-Type': 'text/event-stream' } },
           )
         }
@@ -200,10 +262,12 @@ export const Route = createFileRoute('/api/compaction-usage-wire')({
           messages: Array<ModelMessage>,
           runId: string,
           middleware: Array<ChatMiddleware>,
+          systemPrompts?: Array<string>,
         ) => {
           for await (const chunk of chat({
             ...createChatOptions({ adapter }),
             messages,
+            ...(systemPrompts ? { systemPrompts } : {}),
             threadId: THREAD,
             runId,
             middleware,
@@ -255,6 +319,35 @@ export const Route = createFileRoute('/api/compaction-usage-wire')({
             await run(shortChat, 'durable-1', [host, compaction])
           }
 
+          if (which === 'provider-view') {
+            // Like routed history: a new array on each call, with a long
+            // folded message in front of the canonical list.
+            const routedHistory: ChatMiddleware = {
+              name: 'e2e-routed-history',
+              onConfig: (_ctx, config) => ({
+                providerMessages: [
+                  {
+                    role: 'user',
+                    content: `FOLDED_SPEAKER ${'x'.repeat(400)}`,
+                  },
+                  ...config.messages,
+                ],
+              }),
+            }
+            let summaries = 0
+            const compaction = withCompaction({
+              maxTokens: 100,
+              countTokens: 'usage',
+              strategy: summarizeOldest({
+                summarize: async () => `EARLIER_SUMMARY_${++summaries}`,
+                keepRecentTokens: 15,
+              }),
+              onCompact,
+            })
+            await run(shortChat, 'provider-view-1', [routedHistory, compaction])
+            await run(nextTurn, 'provider-view-2', [routedHistory, compaction])
+          }
+
           if (which === 'background') {
             const compaction = withCompaction({
               maxTokens: 100,
@@ -283,11 +376,40 @@ export const Route = createFileRoute('/api/compaction-usage-wire')({
               [host, compaction],
             )
           }
+
+          if (which === 'native-concurrent') {
+            const compaction = withCompaction({
+              maxTokens: 1000,
+              contextWindow: 100,
+              countTokens: 'usage',
+              auto: false,
+              durable: true,
+              native: adapter,
+              onCompact,
+            })
+            await Promise.all([
+              run(
+                shortChat,
+                'native-a',
+                [host, compaction],
+                ['RUN_A_PROMPT'],
+              ).finally(() => runAFinished.release()),
+              run(
+                shortChat,
+                'native-b',
+                [host, compaction],
+                ['RUN_B_PROMPT'],
+              ).finally(() => runBConfigured.release()),
+            ])
+          }
         } catch (error) {
           return Response.json({
             ok: false,
             error: error instanceof Error ? error.message : String(error),
           })
+        } finally {
+          runBConfigured.release()
+          runAFinished.release()
         }
 
         const [record] = records

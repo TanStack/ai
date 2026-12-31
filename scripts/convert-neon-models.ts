@@ -87,7 +87,9 @@ function reasoningFor(model: NeonCatalogModel): ReasoningShape | undefined {
 function convertModels(): string {
   const anthropicIds = new Set<string>(ANTHROPIC_MODELS)
   const chat: Array<NeonCatalogModel> = []
+  const image: Array<string> = []
   const embedding: Array<string> = []
+  const evaluate: Array<string> = []
   let unreleased = 0
   let unserved = 0
 
@@ -97,8 +99,18 @@ function convertModels(): string {
       continue
     }
     const capabilities = model.capabilities ?? {}
+    if (model.type === 'decision') {
+      if (capabilities.decision) evaluate.push(model.id)
+      continue
+    }
     if (model.type === 'embedding') {
       if (capabilities.embeddings) embedding.push(model.id)
+      continue
+    }
+    // image_generation is a Responses tool. Only image_output returns images directly.
+    if (capabilities.image_output) {
+      if (capabilities.chat !== 'not-served') image.push(model.id)
+      else unserved += 1
       continue
     }
     if (capabilities.chat !== 'not-served' || capabilities.responses) {
@@ -109,17 +121,21 @@ function convertModels(): string {
   }
 
   chat.sort((a, b) => a.id.localeCompare(b.id))
+  image.sort((a, b) => a.localeCompare(b))
   embedding.sort((a, b) => a.localeCompare(b))
+  evaluate.sort((a, b) => a.localeCompare(b))
 
-  if (chat.length === 0) {
-    throw new Error(
-      'The Neon catalog produced no chat models. Refusing to overwrite model-meta.ts.',
-    )
-  }
-  if (embedding.length === 0) {
-    throw new Error(
-      'The Neon catalog produced no embedding models. Refusing to overwrite model-meta.ts.',
-    )
+  for (const [kind, rows] of Object.entries({
+    chat,
+    embedding,
+    decision: evaluate,
+    image,
+  })) {
+    if (rows.length === 0) {
+      throw new Error(
+        `The Neon catalog produced no ${kind} models. Refusing to overwrite model-meta.ts.`,
+      )
+    }
   }
 
   // A Claude id that ai-anthropic does not know yet stays on Chat Completions
@@ -142,7 +158,7 @@ function convertModels(): string {
   )
 
   console.log(
-    `Classified ${models.length} models: chat=${chat.length} (anthropic=${anthropic.length} responses=${responses.length} responses-only=${responsesOnly.length}) embedding=${embedding.length} unreleased=${unreleased} unserved=${unserved}`,
+    `Classified ${models.length} models: chat=${chat.length} (anthropic=${anthropic.length} responses=${responses.length} responses-only=${responsesOnly.length}) embedding=${embedding.length} evaluate=${evaluate.length} image=${image.length} unreleased=${unreleased} unserved=${unserved}`,
   )
 
   const shapes: Array<ReasoningShape> = []
@@ -198,6 +214,14 @@ export type NeonResponsesOnlyModel = (typeof NEON_RESPONSES_ONLY_MODELS)[number]
 export const NEON_EMBEDDING_MODELS = ${formatStringArray(embedding)}
 
 export type NeonEmbeddingModel = (typeof NEON_EMBEDDING_MODELS)[number]
+
+export const NEON_EVALUATE_MODELS = ${formatStringArray(evaluate)}
+
+export type NeonEvaluateModel = (typeof NEON_EVALUATE_MODELS)[number]
+
+export const NEON_IMAGE_MODELS = ${formatStringArray(image)}
+
+export type NeonImageModel = (typeof NEON_IMAGE_MODELS)[number]
 
 /** Models that reject \`temperature\` and \`top_p\`. The adapters drop both. */
 export const NEON_MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set(${formatStringArray(ids(rejectsSampling))})

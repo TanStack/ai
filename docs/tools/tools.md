@@ -151,7 +151,7 @@ const stream = chat({
 })
 ```
 
-This option does not change client tools. The client runs them as their calls arrive.
+When a call waits, the later calls of that turn wait too. A call waits for a client tool, for a subagent that is not finished, or for more input. The later calls start after that call finishes.
 
 ### Choose when the model calls a tool
 

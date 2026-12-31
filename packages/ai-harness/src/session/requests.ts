@@ -12,6 +12,8 @@ import {
   inputKey,
   isSameSender,
   SHUTDOWN_REASON,
+  liveOnlyNote,
+  loggedExtras,
 } from './helpers'
 import { SessionState } from './state'
 import type { InferSchemaType, ModelMessage, SchemaInput } from '@tanstack/ai'
@@ -292,7 +294,7 @@ export abstract class SessionRequests<
               message,
               inputId,
               user,
-              operator: true,
+              kind: 'operator',
             })
             return
           }
@@ -312,11 +314,11 @@ export abstract class SessionRequests<
           const sent = {
             user,
             context,
-            ...(wake ? { wake } : {}),
             ...(outputSchema ? { outputSchema } : {}),
           }
           if (running) {
             this.steerQueue.push({
+              ...(wake ? { wake } : {}),
               inputId,
               message,
               operation,
@@ -328,6 +330,7 @@ export abstract class SessionRequests<
             return
           }
           this.enqueueTurn({
+            kind: wake ? 'wake' : 'prompt',
             operation,
             message,
             inputId,
@@ -359,7 +362,8 @@ export abstract class SessionRequests<
    * It runs as a chat turn whose only model call asks for the tool, so the
    * call goes through middleware, the input check, and `permissions()`, and
    * the call and its result join the transcript. A tool that asks for
-   * approval stops the turn with an interrupt. `meta` is echoed as a
+   * approval stops the turn with an interrupt. The resolve runs the tool,
+   * then ends the turn. It does not call the model. `meta` is echoed as a
    * `tanstack.injection` custom event. The turn waits behind a running turn.
    * While interrupts wait, it is refused with `'pending_interrupts'`.
    *
@@ -418,6 +422,7 @@ export abstract class SessionRequests<
             operation,
             inputId,
             user,
+            kind: 'tool',
             tool: { name, args, ...(meta ? { meta } : {}) },
           })
         },
@@ -502,7 +507,7 @@ export abstract class SessionRequests<
             ephemeral: options?.ephemeral,
             user,
             context,
-            isContinue: true,
+            kind: 'continue',
           })
         },
         (error: unknown) => {
@@ -781,13 +786,17 @@ export abstract class SessionRequests<
         // the owner's keys. A copy from an older version has no sender.
         const turn: QueuedTurn = {
           operation,
+          kind: 'resolve',
           resume,
           inputId,
           answers,
           user: answers.user ?? user,
           ...(user ? { sender: user } : {}),
           context: answers.context,
+          ...(answers.overrides ? loggedExtras(answers.overrides) : {}),
         }
+        const note = liveOnlyNote(inputId, answers.overrides)
+        if (note) this.warnSession('harness:overrides', note)
         if (isEnding) this.queue.unshift(turn)
         else this.enqueueTurn(turn)
         return this.keep({
@@ -897,6 +906,7 @@ export abstract class SessionRequests<
       await this.refreshTurnInterrupts(target)
       target.fail('cancelled', new Error('Cancelled before it started.'))
       this.publishFinished(target)
+      this.drain()
     } else {
       // A question of this turn gets no answer now.
       for (const [questionId, question] of [...this.questions]) {
@@ -1104,21 +1114,28 @@ export abstract class SessionRequests<
   // in its transcript. chat() repairs them at the next turn.
   protected async expireInterrupted(): Promise<void> {
     const stopped = this.interrupted
-    if (!stopped || this.activeTurn || this.queue.length > 0) return
+    // A prompt queued behind the turn that stopped waits for the answer, so
+    // only a running turn or a queued resume holds the expiry back.
+    if (!stopped || this.activeTurn || this.resumeQueued()) return
     const now = Date.now()
     const isDue = (at: number | undefined) => at !== undefined && at <= now
     const { interrupts } = stopped
     if (!interrupts.some((item) => isDue(this.interruptExpiry(item)))) return
     if (!(await this.writer.own()) || this.interrupted !== stopped) return
+    // A resolve during own() queued or started the answer. Leave that batch.
+    if (this.activeTurn || this.resumeQueued()) return
     const resume = interrupts.map((interrupt) => ({
       interruptId: interrupt.id,
       status: 'cancelled' as const,
     }))
     if (interrupts.some((interrupt) => isDue(timeOf(interrupt.expiresAt)))) {
       await this.consumeResume(resume)
+      if (this.activeTurn || this.resumeQueued()) return
       this.interrupted = undefined
       await this.saveInterrupted(undefined)
-      this.checkIdle()
+      // The prompts that waited behind the interrupts run now. With none,
+      // drain() tells the idle listeners.
+      this.drain()
       return
     }
     const user = stopped.user
@@ -1221,11 +1238,25 @@ export abstract class SessionRequests<
         this.setPluginSetting({ ...change, user: owner() }),
       threadSettings: () => this.threadSettings(),
       putMedia: (upload) => this.putMedia(upload),
+      addSecrets: (values) => this.addSecrets(values),
+      removeSecrets: (values) => this.removeSecrets(values),
     }
   }
 
   /** Operations that follow an input another host runs, or that ran before. */
   private readonly followers = new Set<OperationImpl<ChatTurnResult>>()
+
+  /**
+   * @internal The operation `id` runs no work on this host: it follows the
+   * work of another host, or of an earlier operation. The status rule of the
+   * host leaves it out.
+   */
+  isFollowing(id: string): boolean {
+    return (
+      this.remoteRuns.has(id) ||
+      [...this.followers].some((operation) => operation.id === id)
+    )
+  }
 
   /**
    * @internal Close the session for every handle: stop every running
@@ -1380,7 +1411,12 @@ export abstract class SessionRequests<
   protected steerTurn(steer: WaitingSteer) {
     const operation = steer.operation ?? this.createTurnOperation()
     this.bindTurn(steer.inputId, operation)
-    const turn: QueuedTurn = { ...steer, operation }
+    const { wake, ...fields } = steer
+    const turn: QueuedTurn = {
+      ...fields,
+      operation,
+      kind: wake ? 'wake' : 'prompt',
+    }
     return turn
   }
 
@@ -1461,6 +1497,7 @@ export abstract class SessionRequests<
       operation,
       inputId,
       user,
+      kind: 'reset',
       reset: note !== undefined ? { note } : {},
     }
     this.queue.splice(

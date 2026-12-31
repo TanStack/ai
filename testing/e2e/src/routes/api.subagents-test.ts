@@ -308,6 +308,18 @@ export const Route = createFileRoute('/api/subagents-test')({
             scenario === 'routed-usage-handoff'
               ? { middleware: [withPersistence(storeFor(testId))] }
               : {}),
+            // The spec reads what the parent middleware got for the child.
+            ...(scenario === 'string-usage'
+              ? {
+                  middleware: [
+                    {
+                      name: 'subagent-usage',
+                      onSubagentUsage: (ctx, info) =>
+                        ctx.emitCustomEvent('subagent-usage', info),
+                    },
+                  ],
+                }
+              : {}),
             agentLoopStrategy: maxIterations(4),
             abortController,
           })

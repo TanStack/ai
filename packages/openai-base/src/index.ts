@@ -5,6 +5,7 @@ export {
 } from './utils/schema-converter'
 export type {
   OpenAIBaseTextAdapterOptions,
+  OpenAICompatibleTextAdapterOptions,
   StrictRecordMap,
   StrictSchemaOptions,
   StructuredOutputCompatibility,
@@ -35,3 +36,13 @@ export {
   createOpenAIClient,
   type OpenAIClientLike,
 } from './client/index'
+export { clientFor } from './utils/request-options'
+/** The generated modelschemas request bodies that `OpenAIClientLike` takes. */
+export type {
+  OpenaiPostAudioSpeechBody,
+  OpenaiPostAudioTranscriptionsBody,
+  OpenaiPostEmbeddingsBody,
+  OpenaiPostImagesEditsBody,
+  OpenaiPostImagesGenerationsBody,
+  OpenaiPostVideosBody,
+} from './generated/client/types'

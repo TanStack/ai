@@ -118,15 +118,6 @@ interface ModelMeta<TProviderOptions = unknown> {
   context_window?: number
   max_output_tokens?: number
   knowledge_cutoff?: string
-  pricing: {
-    input: {
-      normal: number
-      cached?: number
-    }
-    output: {
-      normal: number
-    }
-  }
   /**
    * Type-level description of which provider options this model supports.
    */
@@ -164,15 +155,6 @@ const GPT5_2 = {
       'apply_patch',
     ],
   },
-  pricing: {
-    input: {
-      normal: 1.75,
-      cached: 0.175,
-    },
-    output: {
-      normal: 14,
-    },
-  },
   reasoning: EFFORT_NONE_LOW_TO_XHIGH,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
@@ -205,14 +187,6 @@ const GPT5_2_PRO = {
       'apply_patch',
     ],
   },
-  pricing: {
-    input: {
-      normal: 21,
-    },
-    output: {
-      normal: 168,
-    },
-  },
   reasoning: EFFORT_MEDIUM_TO_XHIGH,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
@@ -239,15 +213,6 @@ const GPT5_2_CHAT = {
       'code_interpreter',
       'mcp',
     ],
-  },
-  pricing: {
-    input: {
-      normal: 1.75,
-      cached: 0.175,
-    },
-    output: {
-      normal: 14,
-    },
   },
   reasoning: EFFORT_MEDIUM,
 } as const satisfies ModelMeta<
@@ -286,15 +251,6 @@ const GPT5_1 = {
       'apply_patch',
     ],
   },
-  pricing: {
-    input: {
-      normal: 1.25,
-      cached: 0.125,
-    },
-    output: {
-      normal: 10,
-    },
-  },
   reasoning: EFFORT_NONE_LOW_TO_HIGH,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
@@ -322,15 +278,6 @@ const GPT5_1_CODEX = {
       'shell',
       'apply_patch',
     ],
-  },
-  pricing: {
-    input: {
-      normal: 1.25,
-      cached: 0.125,
-    },
-    output: {
-      normal: 10,
-    },
   },
   reasoning: EFFORT_LOW_TO_HIGH,
 } as const satisfies ModelMeta<
@@ -370,15 +317,6 @@ const GPT5 = {
       'apply_patch',
     ],
   },
-  pricing: {
-    input: {
-      normal: 1.25,
-      cached: 0.125,
-    },
-    output: {
-      normal: 10,
-    },
-  },
   reasoning: EFFORT_MINIMAL_TO_HIGH,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
@@ -412,15 +350,6 @@ const GPT5_MINI = {
       'apply_patch',
     ],
   },
-  pricing: {
-    input: {
-      normal: 0.25,
-      cached: 0.025,
-    },
-    output: {
-      normal: 2,
-    },
-  },
   reasoning: EFFORT_MINIMAL_TO_HIGH,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
@@ -435,15 +364,6 @@ const GPT5_NANO = {
   context_window: 400_000,
   max_output_tokens: 128_000,
   knowledge_cutoff: '2024-05-31',
-  pricing: {
-    input: {
-      normal: 0.05,
-      cached: 0.005,
-    },
-    output: {
-      normal: 0.4,
-    },
-  },
   supports: {
     input: ['text', 'image', 'document'],
     output: ['text'],
@@ -477,14 +397,6 @@ const GPT5_PRO = {
   context_window: 400_000,
   max_output_tokens: 272_000,
   knowledge_cutoff: '2024-09-30',
-  pricing: {
-    input: {
-      normal: 15,
-    },
-    output: {
-      normal: 120,
-    },
-  },
   supports: {
     input: ['text', 'image', 'document'],
     output: ['text'],
@@ -518,15 +430,6 @@ const GPT5_CODEX = {
   context_window: 400_000,
   max_output_tokens: 128_000,
   knowledge_cutoff: '2024-09-30',
-  pricing: {
-    input: {
-      normal: 1.25,
-      cached: 0.125,
-    },
-    output: {
-      normal: 10,
-    },
-  },
   supports: {
     input: ['text', 'image', 'document'],
     output: ['text', 'image'],
@@ -555,15 +458,6 @@ const GPT5_CODEX = {
  */
 const SORA2 = {
   name: 'sora-2',
-  pricing: {
-    input: {
-      normal: 0,
-    },
-    output: {
-      // per second of video
-      normal: 0.1,
-    },
-  },
   supports: {
     input: ['text', 'image'],
     output: ['video', 'audio'],
@@ -579,15 +473,6 @@ const SORA2 = {
  */
 const SORA2_PRO = {
   name: 'sora-2-pro',
-  pricing: {
-    input: {
-      normal: 0,
-    },
-    output: {
-      // per second of video
-      normal: 0.5,
-    },
-  },
   supports: {
     input: ['text', 'image'],
     output: ['video', 'audio'],
@@ -598,63 +483,8 @@ const SORA2_PRO = {
   OpenAIBaseOptions & OpenAIStreamingOptions & OpenAIMetadataOptions
 >
 
-const GPT_IMAGE_1 = {
-  name: 'gpt-image-1',
-  // todo fix for images
-  pricing: {
-    input: {
-      normal: 5,
-      cached: 1.25,
-    },
-    output: {
-      normal: 0.1,
-    },
-  },
-  supports: {
-    input: ['text', 'image'],
-    output: ['image'],
-    endpoints: ['image-generation', 'image-edit'],
-
-    features: [],
-  },
-} as const satisfies ModelMeta<
-  OpenAIBaseOptions & OpenAIStreamingOptions & OpenAIMetadataOptions
->
-
-const GPT_IMAGE_1_MINI = {
-  name: 'gpt-image-1-mini',
-  // todo fix for images
-  pricing: {
-    input: {
-      normal: 2,
-      cached: 0.2,
-    },
-    output: {
-      normal: 0.03,
-    },
-  },
-  supports: {
-    input: ['text', 'image'],
-    output: ['image'],
-    endpoints: ['image-generation', 'image-edit'],
-
-    features: [],
-  },
-} as const satisfies ModelMeta<
-  OpenAIBaseOptions & OpenAIStreamingOptions & OpenAIMetadataOptions
->
-
 const GPT_IMAGE_2_6_FLARE = {
   name: 'gpt-image-2.6-flare',
-  pricing: {
-    input: {
-      normal: 5,
-      cached: 1.25,
-    },
-    output: {
-      normal: 30,
-    },
-  },
   supports: {
     input: ['text', 'image'],
     output: ['image'],
@@ -667,15 +497,6 @@ const GPT_IMAGE_2_6_FLARE = {
 
 const GPT_IMAGE_2_6_SUNBURST = {
   name: 'gpt-image-2.6-sunburst',
-  pricing: {
-    input: {
-      normal: 5,
-      cached: 1.25,
-    },
-    output: {
-      normal: 30,
-    },
-  },
   supports: {
     input: ['text', 'image'],
     output: ['image'],
@@ -688,15 +509,6 @@ const GPT_IMAGE_2_6_SUNBURST = {
 
 const GPT_IMAGE_2_5_FLARE = {
   name: 'gpt-image-2.5-flare',
-  pricing: {
-    input: {
-      normal: 5,
-      cached: 1.25,
-    },
-    output: {
-      normal: 30,
-    },
-  },
   supports: {
     input: ['text', 'image'],
     output: ['image'],
@@ -709,15 +521,6 @@ const GPT_IMAGE_2_5_FLARE = {
 
 const GPT_IMAGE_2_5_SUNBURST = {
   name: 'gpt-image-2.5-sunburst',
-  pricing: {
-    input: {
-      normal: 5,
-      cached: 1.25,
-    },
-    output: {
-      normal: 30,
-    },
-  },
   supports: {
     input: ['text', 'image'],
     output: ['image'],
@@ -731,15 +534,6 @@ const GPT_IMAGE_2_5_SUNBURST = {
 const GPT_IMAGE_2 = {
   name: 'gpt-image-2',
   knowledge_cutoff: '2026-04-21',
-  pricing: {
-    input: {
-      normal: 5,
-      cached: 1.25,
-    },
-    output: {
-      normal: 30,
-    },
-  },
   supports: {
     input: ['text', 'image'],
     output: ['image'],
@@ -755,15 +549,6 @@ const O3_DEEP_RESEARCH = {
   context_window: 200_000,
   max_output_tokens: 100_000,
   knowledge_cutoff: '2024-01-01',
-  pricing: {
-    input: {
-      normal: 10,
-      cached: 2.5,
-    },
-    output: {
-      normal: 40,
-    },
-  },
   supports: {
     input: ['text', 'image'],
     output: ['text'],
@@ -792,15 +577,6 @@ const O4_MINI_DEEP_RESEARCH = {
   context_window: 200_000,
   max_output_tokens: 100_000,
   knowledge_cutoff: '2024-01-01',
-  pricing: {
-    input: {
-      normal: 2,
-      cached: 0.5,
-    },
-    output: {
-      normal: 8,
-    },
-  },
   supports: {
     input: ['text', 'image'],
     output: ['text'],
@@ -829,14 +605,6 @@ const O3_PRO = {
   context_window: 200_000,
   max_output_tokens: 100_000,
   knowledge_cutoff: '2024-01-01',
-  pricing: {
-    input: {
-      normal: 20,
-    },
-    output: {
-      normal: 80,
-    },
-  },
   supports: {
     input: ['text', 'image', 'document'],
     output: ['text'],
@@ -870,15 +638,6 @@ const GPT_AUDIO = {
   context_window: 128_000,
   max_output_tokens: 16_384,
   knowledge_cutoff: '2023-10-01',
-  pricing: {
-    // todo add  audio tokens to input output
-    input: {
-      normal: 2.5,
-    },
-    output: {
-      normal: 10,
-    },
-  },
   supports: {
     input: ['text', 'audio'],
     output: ['text', 'audio'],
@@ -898,16 +657,6 @@ const GPT_AUDIO = {
   context_window: 32_000,
   max_output_tokens: 4_096,
   knowledge_cutoff: '2023-10-01',
-  pricing: {
-    // todo add  audio tokens to input output
-    input: {
-      normal: 4,
-      cached: 0.5,
-    },
-    output: {
-      normal: 16,
-    },
-  },
   supports: {
     input: ['text', 'audio', 'image'],
     output: ['text', 'audio'],
@@ -926,16 +675,6 @@ const GPT_REALTIME_MINI = {
   context_window: 32_000,
   max_output_tokens: 4_096,
   knowledge_cutoff: '2023-10-01',
-  pricing: {
-    // todo add  audio and image tokens to input output
-    input: {
-      normal: 0.6,
-      cached: 0.06,
-    },
-    output: {
-      normal: 2.4,
-    },
-  },
   supports: {
     input: ['text', 'audio', 'image'],
     output: ['text', 'audio'],
@@ -954,15 +693,6 @@ const GPT_AUDIO_MINI = {
   context_window: 128_000,
   max_output_tokens: 16_384,
   knowledge_cutoff: '2023-10-01',
-  pricing: {
-    // todo add  audio tokens to input output
-    input: {
-      normal: 0.6,
-    },
-    output: {
-      normal: 2.4,
-    },
-  },
   supports: {
     input: ['text', 'audio'],
     output: ['text', 'audio'],
@@ -982,15 +712,6 @@ const O3 = {
   context_window: 200_000,
   max_output_tokens: 100_000,
   knowledge_cutoff: '2024-01-01',
-  pricing: {
-    input: {
-      normal: 2,
-      cached: 0.5,
-    },
-    output: {
-      normal: 8,
-    },
-  },
   supports: {
     input: ['text', 'image', 'document'],
     output: ['text'],
@@ -1019,67 +740,11 @@ const O3 = {
     OpenAIMetadataOptions
 >
 
-const O4_MINI = {
-  name: 'o4-mini',
-  context_window: 200_000,
-  max_output_tokens: 100_000,
-  knowledge_cutoff: '2024-01-01',
-  pricing: {
-    input: {
-      normal: 1.1,
-      cached: 0.275,
-    },
-    output: {
-      normal: 4.4,
-    },
-  },
-  supports: {
-    input: ['text', 'image', 'document'],
-    output: ['text'],
-    endpoints: ['chat', 'batch', 'chat-completions', 'fine-tuning'],
-    features: [
-      'function_calling',
-      'structured_outputs',
-      'streaming',
-      'fine_tuning',
-    ],
-    tools: [
-      'web_search',
-      'web_search_preview',
-      'file_search',
-      'image_generation',
-      'code_interpreter',
-      'mcp',
-      'computer_use',
-      'computer',
-      'local_shell',
-      'shell',
-      'apply_patch',
-    ],
-  },
-  reasoning: EFFORT_LOW_TO_HIGH,
-} as const satisfies ModelMeta<
-  OpenAIBaseOptions &
-    OpenAIStructuredOutputOptions &
-    OpenAIToolsOptions &
-    OpenAIStreamingOptions &
-    OpenAIMetadataOptions
->
-
 const GPT4_1 = {
   name: 'gpt-4.1',
   context_window: 1_047_576,
   max_output_tokens: 32_768,
   knowledge_cutoff: '2024-01-01',
-  pricing: {
-    input: {
-      normal: 2,
-      cached: 0.5,
-    },
-    output: {
-      normal: 8,
-    },
-  },
   supports: {
     input: ['text', 'image', 'document'],
     output: ['text'],
@@ -1124,15 +789,6 @@ const GPT4_1_MINI = {
   context_window: 1_047_576,
   max_output_tokens: 32_768,
   knowledge_cutoff: '2024-01-01',
-  pricing: {
-    input: {
-      normal: 0.4,
-      cached: 0.1,
-    },
-    output: {
-      normal: 1.6,
-    },
-  },
   supports: {
     input: ['text', 'image', 'document'],
     output: ['text'],
@@ -1163,88 +819,6 @@ const GPT4_1_MINI = {
       'apply_patch',
     ],
   },
-} as const satisfies ModelMeta<
-  OpenAIBaseOptions &
-    OpenAIStructuredOutputOptions &
-    OpenAIToolsOptions &
-    OpenAIStreamingOptions &
-    OpenAIMetadataOptions
->
-
-const GPT4_1_NANO = {
-  name: 'gpt-4.1-nano',
-  context_window: 1_047_576,
-  max_output_tokens: 32_768,
-  knowledge_cutoff: '2024-01-01',
-  pricing: {
-    input: {
-      normal: 0.1,
-      cached: 0.025,
-    },
-    output: {
-      normal: 0.4,
-    },
-  },
-  supports: {
-    input: ['text', 'image', 'document'],
-    output: ['text'],
-    endpoints: [
-      'chat',
-      'chat-completions',
-      'assistants',
-      'fine-tuning',
-      'batch',
-    ],
-    features: [
-      'streaming',
-      'function_calling',
-      'structured_outputs',
-      'fine_tuning',
-      'predicted_outcomes',
-    ],
-    tools: [
-      'web_search',
-      'web_search_preview',
-      'file_search',
-      'image_generation',
-      'code_interpreter',
-      'mcp',
-      'computer_use',
-      'computer',
-      'local_shell',
-      'shell',
-      'apply_patch',
-    ],
-  },
-} as const satisfies ModelMeta<
-  OpenAIBaseOptions &
-    OpenAIStructuredOutputOptions &
-    OpenAIToolsOptions &
-    OpenAIStreamingOptions &
-    OpenAIMetadataOptions
->
-
-const O1_PRO = {
-  name: 'o1-pro',
-  context_window: 200_000,
-  max_output_tokens: 100_000,
-  knowledge_cutoff: '2023-10-01',
-  pricing: {
-    input: {
-      normal: 150,
-    },
-    output: {
-      normal: 600,
-    },
-  },
-  supports: {
-    input: ['text', 'image', 'document'],
-    output: ['text'],
-    endpoints: ['chat', 'batch'],
-    features: ['function_calling', 'structured_outputs'],
-    tools: ['file_search', 'code_interpreter', 'mcp'],
-  },
-  reasoning: EFFORT_LOW_TO_HIGH,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
     OpenAIStructuredOutputOptions &
@@ -1258,14 +832,6 @@ const GPT_4O_MINI_SEARCH_PREVIEW = {
   context_window: 128_000,
   max_output_tokens: 16_384,
   knowledge_cutoff: '2023-10-01',
-  pricing: {
-    input: {
-      normal: 0.15,
-    },
-    output: {
-      normal: 0.6,
-    },
-  },
   supports: {
     input: ['text'],
     output: ['text'],
@@ -1282,14 +848,6 @@ const GPT_4O_SEARCH_PREVIEW = {
   context_window: 128_000,
   max_output_tokens: 16_384,
   knowledge_cutoff: '2023-10-01',
-  pricing: {
-    input: {
-      normal: 2.5,
-    },
-    output: {
-      normal: 10,
-    },
-  },
   supports: {
     input: ['text'],
     output: ['text'],
@@ -1301,62 +859,11 @@ const GPT_4O_SEARCH_PREVIEW = {
   OpenAIBaseOptions & OpenAIStreamingOptions & OpenAIMetadataOptions
 >
 
-const O3_MINI = {
-  name: 'o3-mini',
-  context_window: 200_000,
-  max_output_tokens: 100_000,
-  knowledge_cutoff: '2023-10-01',
-  pricing: {
-    input: {
-      normal: 1.1,
-      cached: 0.55,
-    },
-    output: {
-      normal: 4.4,
-    },
-  },
-  supports: {
-    input: ['text'],
-    output: ['text'],
-    endpoints: ['chat', 'batch', 'chat-completions', 'assistants'],
-    features: ['function_calling', 'structured_outputs', 'streaming'],
-    tools: [
-      'web_search',
-      'web_search_preview',
-      'file_search',
-      'image_generation',
-      'code_interpreter',
-      'mcp',
-      'computer_use',
-      'local_shell',
-      'shell',
-      'apply_patch',
-    ],
-  },
-  reasoning: EFFORT_LOW_TO_HIGH,
-} as const satisfies ModelMeta<
-  OpenAIBaseOptions &
-    OpenAIStructuredOutputOptions &
-    OpenAIToolsOptions &
-    OpenAIStreamingOptions &
-    OpenAIMetadataOptions
->
-
 /* const GPT_4O_MINI_REALTIME = {
   name: 'gpt-4o-mini-realtime',
   context_window: 16_000,
   max_output_tokens: 4_096,
   knowledge_cutoff: '2023-10-01',
-  pricing: {
-    // todo add audio tokens
-    input: {
-      normal: 0.6,
-      cached: 0.3,
-    },
-    output: {
-      normal: 2.4,
-    },
-  },
   supports: {
     input: ['text', 'audio'],
     output: ['text', 'audio'],
@@ -1370,46 +877,8 @@ const O3_MINI = {
   OpenAIMetadataOptions
 >
  */
-const O1 = {
-  name: 'o1',
-  context_window: 200_000,
-  max_output_tokens: 100_000,
-  knowledge_cutoff: '2023-10-01',
-  pricing: {
-    input: {
-      normal: 15,
-      cached: 7.5,
-    },
-    output: {
-      normal: 60,
-    },
-  },
-  supports: {
-    input: ['text', 'image', 'document'],
-    output: ['text'],
-    endpoints: ['chat', 'batch', 'chat-completions', 'assistants'],
-    features: ['function_calling', 'structured_outputs', 'streaming'],
-    tools: ['file_search', 'code_interpreter', 'mcp'],
-  },
-  reasoning: EFFORT_LOW_TO_HIGH,
-} as const satisfies ModelMeta<
-  OpenAIBaseOptions &
-    OpenAIStructuredOutputOptions &
-    OpenAIToolsOptions &
-    OpenAIStreamingOptions &
-    OpenAIMetadataOptions
->
-
 /* const OMNI_MODERATION = {
   name: 'omni-moderation',
-  pricing: {
-    input: {
-      normal: 0,
-    },
-    output: {
-      normal: 0,
-    },
-  },
   supports: {
     input: ['text', 'image'],
     output: ['text'],
@@ -1425,15 +894,6 @@ const GPT_4O = {
   context_window: 128_000,
   max_output_tokens: 16_384,
   knowledge_cutoff: '2023-10-01',
-  pricing: {
-    input: {
-      normal: 2.5,
-      cached: 1.25,
-    },
-    output: {
-      normal: 10,
-    },
-  },
   supports: {
     input: ['text', 'image', 'document'],
     output: ['text'],
@@ -1473,15 +933,6 @@ const GPT_4O_MINI = {
   context_window: 128_000,
   max_output_tokens: 16_384,
   knowledge_cutoff: '2023-10-01',
-  pricing: {
-    input: {
-      normal: 0.15,
-      cached: 0.075,
-    },
-    output: {
-      normal: 0.6,
-    },
-  },
   supports: {
     input: ['text', 'image', 'document'],
     output: ['text'],
@@ -1520,16 +971,6 @@ const GPT_4O_MINI = {
   context_window: 32_000,
   max_output_tokens: 4_096,
   knowledge_cutoff: '2023-10-01',
-  pricing: {
-    // todo add  audio tokens to input output
-    input: {
-      normal: 5,
-      cached: 2.5,
-    },
-    output: {
-      normal: 20,
-    },
-  },
   supports: {
     input: ['text', 'audio'],
     output: ['text', 'audio'],
@@ -1543,47 +984,11 @@ const GPT_4O_MINI = {
   OpenAIMetadataOptions
 > */
 
-const GPT_4_TURBO = {
-  name: 'gpt-4-turbo',
-  context_window: 128_000,
-  max_output_tokens: 4_096,
-  knowledge_cutoff: '2023-12-01',
-  pricing: {
-    input: {
-      normal: 10,
-    },
-    output: {
-      normal: 30,
-    },
-  },
-  supports: {
-    input: ['text', 'image'],
-    output: ['text'],
-    endpoints: ['chat', 'chat-completions', 'assistants', 'batch'],
-    features: ['function_calling', 'streaming'],
-    tools: [],
-  },
-} as const satisfies ModelMeta<
-  OpenAIBaseOptions &
-    OpenAIToolsOptions &
-    OpenAIStreamingOptions &
-    OpenAIMetadataOptions
->
-
 const GPT_5_1_CODEX_MINI = {
   name: 'gpt-5.1-codex-mini',
   context_window: 400_000,
   max_output_tokens: 128_000,
   knowledge_cutoff: '2024-09-30',
-  pricing: {
-    input: {
-      normal: 0.25,
-      cached: 0.025,
-    },
-    output: {
-      normal: 2,
-    },
-  },
   supports: {
     input: ['text', 'image'],
     output: ['text', 'image'],
@@ -1612,14 +1017,6 @@ const GPT_3_5_TURBO = {
   context_window: 16_385,
   max_output_tokens: 4_096,
   knowledge_cutoff: '2021-09-01',
-  pricing: {
-    input: {
-      normal: 0.5,
-    },
-    output: {
-      normal: 1.5,
-    },
-  },
   supports: {
     input: ['text'],
     output: ['text'],
@@ -1631,50 +1028,12 @@ const GPT_3_5_TURBO = {
   OpenAIBaseOptions & OpenAIStreamingOptions & OpenAIMetadataOptions
 >
 
-const GPT_4 = {
-  name: 'gpt-4',
-  context_window: 8_192,
-  max_output_tokens: 8_192,
-  knowledge_cutoff: '2023-12-01',
-  pricing: {
-    input: {
-      normal: 30,
-    },
-    output: {
-      normal: 60,
-    },
-  },
-  supports: {
-    input: ['text'],
-    output: ['text'],
-    endpoints: [
-      'chat',
-      'chat-completions',
-      'batch',
-      'fine-tuning',
-      'assistants',
-    ],
-    features: ['fine_tuning', 'streaming'],
-    tools: [],
-  },
-} as const satisfies ModelMeta<
-  OpenAIBaseOptions & OpenAIStreamingOptions & OpenAIMetadataOptions
->
 /*
 const GPT_4O_MINI_TRANSCRIBE = {
   name: 'gpt-4o-mini-transcribe',
   context_window: 16_000,
   max_output_tokens: 2_000,
   knowledge_cutoff: '2024-01-01',
-  pricing: {
-    // todo audio tokens
-    input: {
-      normal: 1.25,
-    },
-    output: {
-      normal: 5,
-    },
-  },
   supports: {
     input: ['audio', 'text'],
     output: ['text'],
@@ -1687,15 +1046,6 @@ const GPT_4O_MINI_TRANSCRIBE = {
 
 const GPT_4O_MINI_TTS = {
   name: 'gpt-4o-mini-tts',
-  pricing: {
-    // todo audio tokens
-    input: {
-      normal: 0.6,
-    },
-    output: {
-      normal: 12,
-    },
-  },
   supports: {
     input: ['text'],
     output: ['audio'],
@@ -1711,15 +1061,6 @@ const GPT_4O_TRANSCRIBE = {
   context_window: 16_000,
   max_output_tokens: 2_000,
   knowledge_cutoff: '2024-06-01',
-  pricing: {
-    // todo audio tokens
-    input: {
-      normal: 2.5,
-    },
-    output: {
-      normal: 10,
-    },
-  },
   supports: {
     input: ['audio', 'text'],
     output: ['text'],
@@ -1735,15 +1076,6 @@ const GPT_4O_TRANSCRIBE_DIARIZE = {
   context_window: 16_000,
   max_output_tokens: 2_000,
   knowledge_cutoff: '2024-06-01',
-  pricing: {
-    // todo audio tokens
-    input: {
-      normal: 2.5,
-    },
-    output: {
-      normal: 10,
-    },
-  },
   supports: {
     input: ['audio', 'text'],
     output: ['text'],
@@ -1759,15 +1091,6 @@ const GPT_5_1_CHAT = {
   context_window: 128_000,
   max_output_tokens: 16_384,
   knowledge_cutoff: '2024-09-30',
-  pricing: {
-    input: {
-      normal: 1.25,
-      cached: 0.125,
-    },
-    output: {
-      normal: 10,
-    },
-  },
   supports: {
     input: ['text', 'image'],
     output: ['text'],
@@ -1795,15 +1118,6 @@ const GPT_5_CHAT = {
   context_window: 128_000,
   max_output_tokens: 16_384,
   knowledge_cutoff: '2024-09-30',
-  pricing: {
-    input: {
-      normal: 1.25,
-      cached: 0.125,
-    },
-    output: {
-      normal: 10,
-    },
-  },
   supports: {
     input: ['text', 'image'],
     output: ['text'],
@@ -1828,15 +1142,6 @@ const GPT_5_CHAT = {
 
 /* const TTS_1 = {
   name: 'tts-1',
-  pricing: {
-    // todo figure out pricing
-    input: {
-      normal: 15,
-    },
-    output: {
-      normal: 15,
-    },
-  },
   supports: {
     input: ['text'],
     output: ['audio'],
@@ -1849,15 +1154,6 @@ const GPT_5_CHAT = {
 
 const TTS_1_HD = {
   name: 'tts-1-hd',
-  pricing: {
-    // todo figure out pricing
-    input: {
-      normal: 30,
-    },
-    output: {
-      normal: 30,
-    },
-  },
   supports: {
     input: ['text'],
     output: ['audio'],
@@ -1898,15 +1194,6 @@ const GPT_5_4_MINI = {
       'apply_patch',
     ],
   },
-  pricing: {
-    input: {
-      normal: 0.75,
-      cached: 0.075,
-    },
-    output: {
-      normal: 4.5,
-    },
-  },
   reasoning: EFFORT_NONE_LOW_TO_XHIGH,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
@@ -1944,15 +1231,6 @@ const GPT_5_4_NANO = {
       'apply_patch',
     ],
   },
-  pricing: {
-    input: {
-      normal: 0.2,
-      cached: 0.02,
-    },
-    output: {
-      normal: 1.25,
-    },
-  },
   reasoning: EFFORT_NONE_LOW_TO_XHIGH,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
@@ -1989,15 +1267,6 @@ const GPT_5_4_IMAGE_2 = {
       'shell',
       'apply_patch',
     ],
-  },
-  pricing: {
-    input: {
-      normal: 8,
-      cached: 2,
-    },
-    output: {
-      normal: 15,
-    },
   },
   reasoning: EFFORT_NONE_LOW_TO_XHIGH,
 } as const satisfies ModelMeta<
@@ -2038,15 +1307,6 @@ const GPT_5_6_SOL = {
       'apply_patch',
     ],
   },
-  pricing: {
-    input: {
-      normal: 5,
-      cached: 0.5,
-    },
-    output: {
-      normal: 30,
-    },
-  },
   reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
@@ -2085,15 +1345,6 @@ const GPT_5_6_TERRA = {
       'shell',
       'apply_patch',
     ],
-  },
-  pricing: {
-    input: {
-      normal: 2,
-      cached: 0.2,
-    },
-    output: {
-      normal: 12,
-    },
   },
   reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const satisfies ModelMeta<
@@ -2134,15 +1385,6 @@ const GPT_5_6_LUNA = {
       'apply_patch',
     ],
   },
-  pricing: {
-    input: {
-      normal: 0.2,
-      cached: 0.02,
-    },
-    output: {
-      normal: 1.2,
-    },
-  },
   reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
@@ -2181,15 +1423,6 @@ const GPT_5_5 = {
       'apply_patch',
     ],
   },
-  pricing: {
-    input: {
-      normal: 5,
-      cached: 0.5,
-    },
-    output: {
-      normal: 30,
-    },
-  },
   reasoning: EFFORT_NONE_LOW_TO_XHIGH,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
@@ -2226,14 +1459,6 @@ const GPT_5_5_PRO = {
       'shell',
       'apply_patch',
     ],
-  },
-  pricing: {
-    input: {
-      normal: 30,
-    },
-    output: {
-      normal: 180,
-    },
   },
   reasoning: EFFORT_MEDIUM_TO_XHIGH,
 } as const satisfies ModelMeta<
@@ -2272,15 +1497,6 @@ const GPT_CHAT_LATEST = {
       'apply_patch',
     ],
   },
-  pricing: {
-    input: {
-      normal: 5,
-      cached: 0.5,
-    },
-    output: {
-      normal: 30,
-    },
-  },
   reasoning: EFFORT_LOW_TO_HIGH,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
@@ -2300,15 +1516,6 @@ const GPT_5_6_LUNA_PRO = {
     endpoints: ['chat', 'chat-completions'],
     features: ['streaming', 'function_calling', 'structured_outputs'],
     tools: [],
-  },
-  pricing: {
-    input: {
-      normal: 0.2,
-      cached: 0.02,
-    },
-    output: {
-      normal: 1.2,
-    },
   },
   reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const satisfies ModelMeta<
@@ -2330,15 +1537,6 @@ const GPT_5_6_SOL_PRO = {
     features: ['streaming', 'function_calling', 'structured_outputs'],
     tools: [],
   },
-  pricing: {
-    input: {
-      normal: 2.5,
-      cached: 0.25,
-    },
-    output: {
-      normal: 15,
-    },
-  },
   reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
@@ -2358,15 +1556,6 @@ const GPT_5_6_TERRA_PRO = {
     endpoints: ['chat', 'chat-completions'],
     features: ['streaming', 'function_calling', 'structured_outputs'],
     tools: [],
-  },
-  pricing: {
-    input: {
-      normal: 2,
-      cached: 0.2,
-    },
-    output: {
-      normal: 12,
-    },
   },
   reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const satisfies ModelMeta<
@@ -2399,15 +1588,6 @@ const GPT_6_ASTRA = {
       'apply_patch',
     ],
   },
-  pricing: {
-    input: {
-      normal: 10,
-      cached: 1,
-    },
-    output: {
-      normal: 50,
-    },
-  },
   reasoning: EFFORT_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
@@ -2427,15 +1607,6 @@ const GPT_6_ASTRA_PRO = {
     endpoints: ['chat', 'chat-completions'],
     features: ['streaming', 'function_calling', 'structured_outputs'],
     tools: [],
-  },
-  pricing: {
-    input: {
-      normal: 10,
-      cached: 1,
-    },
-    output: {
-      normal: 50,
-    },
   },
   reasoning: EFFORT_LOW_TO_MAX,
 } as const satisfies ModelMeta<
@@ -2468,15 +1639,6 @@ const GPT_6_LUNA = {
       'apply_patch',
     ],
   },
-  pricing: {
-    input: {
-      normal: 0.1,
-      cached: 0.01,
-    },
-    output: {
-      normal: 0.5,
-    },
-  },
   reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
@@ -2496,15 +1658,6 @@ const GPT_6_LUNA_PRO = {
     endpoints: ['chat', 'chat-completions'],
     features: ['streaming', 'function_calling', 'structured_outputs'],
     tools: [],
-  },
-  pricing: {
-    input: {
-      normal: 0.1,
-      cached: 0.01,
-    },
-    output: {
-      normal: 0.5,
-    },
   },
   reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const satisfies ModelMeta<
@@ -2537,15 +1690,6 @@ const GPT_6_SOL = {
       'apply_patch',
     ],
   },
-  pricing: {
-    input: {
-      normal: 2,
-      cached: 0.2,
-    },
-    output: {
-      normal: 10,
-    },
-  },
   reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
@@ -2565,15 +1709,6 @@ const GPT_6_SOL_PRO = {
     endpoints: ['chat', 'chat-completions'],
     features: ['streaming', 'function_calling', 'structured_outputs'],
     tools: [],
-  },
-  pricing: {
-    input: {
-      normal: 2,
-      cached: 0.2,
-    },
-    output: {
-      normal: 10,
-    },
   },
   reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const satisfies ModelMeta<
@@ -2607,15 +1742,6 @@ const GPT_6_1_SOL = {
       'apply_patch',
     ],
   },
-  pricing: {
-    input: {
-      normal: 2,
-      cached: 0.1,
-    },
-    output: {
-      normal: 10,
-    },
-  },
   reasoning: EFFORT_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
@@ -2647,15 +1773,6 @@ const GPT_6_1_SOL_PRO = {
       'shell',
       'apply_patch',
     ],
-  },
-  pricing: {
-    input: {
-      normal: 2,
-      cached: 0.1,
-    },
-    output: {
-      normal: 10,
-    },
   },
   reasoning: EFFORT_LOW_TO_MAX,
 } as const satisfies ModelMeta<
@@ -2689,15 +1806,6 @@ const GPT_6_1_TERRA = {
       'apply_patch',
     ],
   },
-  pricing: {
-    input: {
-      normal: 1,
-      cached: 0.05,
-    },
-    output: {
-      normal: 5,
-    },
-  },
   reasoning: EFFORT_NONE_LOW_TO_MAX,
 } as const satisfies ModelMeta<
   OpenAIBaseOptions &
@@ -2730,14 +1838,197 @@ const GPT_6_1_TERRA_PRO = {
       'apply_patch',
     ],
   },
-  pricing: {
-    input: {
-      normal: 1,
-      cached: 0.05,
-    },
-    output: {
-      normal: 5,
-    },
+  reasoning: EFFORT_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+>
+
+const GPT_5_6_CYBER = {
+  name: 'gpt-5.6-cyber',
+  context_window: 400_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['text', 'image'],
+    output: ['text'],
+    endpoints: ['chat', 'chat-completions'],
+    features: ['streaming', 'function_calling', 'structured_outputs'],
+    tools: [
+      'web_search',
+      'web_search_preview',
+      'file_search',
+      'image_generation',
+      'code_interpreter',
+      'mcp',
+      'computer_use',
+      'computer',
+      'local_shell',
+      'shell',
+      'apply_patch',
+    ],
+  },
+  reasoning: EFFORT_NONE_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+>
+
+const GPT_6_2_ASTRA = {
+  name: 'gpt-6.2-astra',
+  context_window: 1_050_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['image', 'text'],
+    output: ['text'],
+    endpoints: ['chat', 'chat-completions'],
+    features: ['streaming', 'function_calling', 'structured_outputs'],
+    tools: [
+      'web_search',
+      'web_search_preview',
+      'file_search',
+      'image_generation',
+      'code_interpreter',
+      'mcp',
+      'computer_use',
+      'computer',
+      'local_shell',
+      'shell',
+      'apply_patch',
+    ],
+  },
+  reasoning: EFFORT_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+>
+
+const GPT_6_2_ASTRA_PRO = {
+  name: 'gpt-6.2-astra-pro',
+  context_window: 1_050_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['image', 'text'],
+    output: ['text'],
+    endpoints: ['chat', 'chat-completions'],
+    features: ['streaming', 'function_calling', 'structured_outputs'],
+    tools: [
+      'web_search',
+      'web_search_preview',
+      'file_search',
+      'image_generation',
+      'code_interpreter',
+      'mcp',
+      'computer_use',
+      'computer',
+      'local_shell',
+      'shell',
+      'apply_patch',
+    ],
+  },
+  reasoning: EFFORT_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+>
+
+const GPT_6_2_SOL = {
+  name: 'gpt-6.2-sol',
+  context_window: 1_050_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['image', 'text'],
+    output: ['text'],
+    endpoints: ['chat', 'chat-completions'],
+    features: ['streaming', 'function_calling', 'structured_outputs'],
+    tools: [
+      'web_search',
+      'web_search_preview',
+      'file_search',
+      'image_generation',
+      'code_interpreter',
+      'mcp',
+      'computer_use',
+      'computer',
+      'local_shell',
+      'shell',
+      'apply_patch',
+    ],
+  },
+  reasoning: EFFORT_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+>
+
+const GPT_6_2_SOL_PRO = {
+  name: 'gpt-6.2-sol-pro',
+  context_window: 1_050_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['image', 'text'],
+    output: ['text'],
+    endpoints: ['chat', 'chat-completions'],
+    features: ['streaming', 'function_calling', 'structured_outputs'],
+    tools: [
+      'web_search',
+      'web_search_preview',
+      'file_search',
+      'image_generation',
+      'code_interpreter',
+      'mcp',
+      'computer_use',
+      'computer',
+      'local_shell',
+      'shell',
+      'apply_patch',
+    ],
+  },
+  reasoning: EFFORT_LOW_TO_MAX,
+} as const satisfies ModelMeta<
+  OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+>
+
+const GPT_6_3_ASTRA = {
+  name: 'gpt-6.3-astra',
+  context_window: 1_050_000,
+  max_output_tokens: 128_000,
+  supports: {
+    input: ['image', 'text', 'audio'],
+    output: ['text'],
+    endpoints: ['chat', 'chat-completions'],
+    features: ['streaming', 'function_calling', 'structured_outputs'],
+    tools: [
+      'web_search',
+      'web_search_preview',
+      'file_search',
+      'image_generation',
+      'code_interpreter',
+      'mcp',
+      'computer_use',
+      'computer',
+      'local_shell',
+      'shell',
+      'apply_patch',
+    ],
   },
   reasoning: EFFORT_LOW_TO_MAX,
 } as const satisfies ModelMeta<
@@ -2749,6 +2040,12 @@ const GPT_6_1_TERRA_PRO = {
 >
 
 export const OPENAI_CHAT_MODELS = [
+  GPT_5_6_CYBER.name,
+  GPT_6_2_ASTRA.name,
+  GPT_6_2_ASTRA_PRO.name,
+  GPT_6_2_SOL.name,
+  GPT_6_2_SOL_PRO.name,
+  GPT_6_3_ASTRA.name,
   GPT_6_1_TERRA.name,
   GPT_6_1_TERRA_PRO.name,
   GPT_6_1_SOL.name,
@@ -2776,16 +2073,11 @@ export const OPENAI_CHAT_MODELS = [
   // Reasoning models
   O3.name,
   O3_PRO.name,
-  O3_MINI.name,
-  O4_MINI.name,
   O3_DEEP_RESEARCH.name,
   O4_MINI_DEEP_RESEARCH.name,
   // GPT-4 series
   GPT4_1.name,
   GPT4_1_MINI.name,
-  GPT4_1_NANO.name,
-  GPT_4.name,
-  GPT_4_TURBO.name,
   GPT_4O.name,
   GPT_4O_MINI.name,
   // GPT-3.5
@@ -2801,9 +2093,6 @@ export const OPENAI_CHAT_MODELS = [
   // Preview models
   GPT_4O_SEARCH_PREVIEW.name,
   GPT_4O_MINI_SEARCH_PREVIEW.name,
-  // Legacy reasoning
-  O1.name,
-  O1_PRO.name,
 
   // GPT-5.6 / 5.5 / 5.4 extended family
   GPT_5_6_SOL.name,
@@ -2859,8 +2148,6 @@ export const OPENAI_IMAGE_MODELS = [
   GPT_IMAGE_2_5_FLARE.name,
   GPT_IMAGE_2_5_SUNBURST.name,
   GPT_IMAGE_2.name,
-  GPT_IMAGE_1.name,
-  GPT_IMAGE_1_MINI.name,
 ] as const
 
 export type OpenAIImageModel = (typeof OPENAI_IMAGE_MODELS)[number]
@@ -3015,11 +2302,6 @@ export type OpenAIChatModelProviderOptionsByName = {
     OpenAIToolsOptions &
     OpenAIStreamingOptions &
     OpenAIMetadataOptions
-  [GPT4_1_NANO.name]: OpenAIBaseOptions &
-    OpenAIStructuredOutputOptions &
-    OpenAIToolsOptions &
-    OpenAIStreamingOptions &
-    OpenAIMetadataOptions
   [GPT_4O.name]: OpenAIBaseOptions &
     OpenAIStructuredOutputOptions &
     OpenAIToolsOptions &
@@ -3032,22 +2314,12 @@ export type OpenAIChatModelProviderOptionsByName = {
     OpenAIMetadataOptions
 
   // Models WITHOUT structured output support (NO 'text' field)
-  [GPT_4.name]: OpenAIBaseOptions &
-    OpenAIToolsOptions &
-    OpenAIStreamingOptions &
-    OpenAIMetadataOptions
-  [GPT_4_TURBO.name]: OpenAIBaseOptions &
-    OpenAIToolsOptions &
-    OpenAIStreamingOptions &
-    OpenAIMetadataOptions
   [GPT_3_5_TURBO.name]: OpenAIBaseOptions &
     OpenAIToolsOptions &
     OpenAIStreamingOptions &
     OpenAIMetadataOptions
   [O3.name]: OpenAIBaseOptions & OpenAIMetadataOptions
   [O3_PRO.name]: OpenAIBaseOptions & OpenAIMetadataOptions
-  [O3_MINI.name]: OpenAIBaseOptions & OpenAIMetadataOptions
-  [O4_MINI.name]: OpenAIBaseOptions & OpenAIMetadataOptions
   // No reasoning data and no `off` level, so the sampling keys are never
   // sent. `openAIModelRejectsSamplingParams` matches these by name.
   [O3_DEEP_RESEARCH.name]: Omit<
@@ -3060,8 +2332,6 @@ export type OpenAIChatModelProviderOptionsByName = {
     OpenAIReasoningSamplingKeys
   > &
     OpenAIMetadataOptions
-  [O1.name]: OpenAIBaseOptions & OpenAIMetadataOptions
-  [O1_PRO.name]: OpenAIBaseOptions & OpenAIMetadataOptions
 
   // Audio models
   [GPT_AUDIO.name]: OpenAIBaseOptions &
@@ -3209,6 +2479,36 @@ export type OpenAIChatModelProviderOptionsByName = {
     OpenAIToolsOptions &
     OpenAIStreamingOptions &
     OpenAIMetadataOptions
+  [GPT_5_6_CYBER.name]: OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+  [GPT_6_2_ASTRA.name]: OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+  [GPT_6_2_ASTRA_PRO.name]: OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+  [GPT_6_2_SOL.name]: OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+  [GPT_6_2_SOL_PRO.name]: OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
+  [GPT_6_3_ASTRA.name]: OpenAIBaseOptions &
+    OpenAIStructuredOutputOptions &
+    OpenAIToolsOptions &
+    OpenAIStreamingOptions &
+    OpenAIMetadataOptions
 }
 
 /**
@@ -3229,15 +2529,10 @@ export type OpenAIChatModelToolCapabilitiesByName = {
   [GPT5_CODEX.name]: typeof GPT5_CODEX.supports.tools
   [O3.name]: typeof O3.supports.tools
   [O3_PRO.name]: typeof O3_PRO.supports.tools
-  [O3_MINI.name]: typeof O3_MINI.supports.tools
-  [O4_MINI.name]: typeof O4_MINI.supports.tools
   [O3_DEEP_RESEARCH.name]: typeof O3_DEEP_RESEARCH.supports.tools
   [O4_MINI_DEEP_RESEARCH.name]: typeof O4_MINI_DEEP_RESEARCH.supports.tools
   [GPT4_1.name]: typeof GPT4_1.supports.tools
   [GPT4_1_MINI.name]: typeof GPT4_1_MINI.supports.tools
-  [GPT4_1_NANO.name]: typeof GPT4_1_NANO.supports.tools
-  [GPT_4.name]: typeof GPT_4.supports.tools
-  [GPT_4_TURBO.name]: typeof GPT_4_TURBO.supports.tools
   [GPT_4O.name]: typeof GPT_4O.supports.tools
   [GPT_4O_MINI.name]: typeof GPT_4O_MINI.supports.tools
   [GPT_3_5_TURBO.name]: typeof GPT_3_5_TURBO.supports.tools
@@ -3248,8 +2543,6 @@ export type OpenAIChatModelToolCapabilitiesByName = {
   [GPT_5_1_CODEX_MINI.name]: typeof GPT_5_1_CODEX_MINI.supports.tools
   [GPT_4O_SEARCH_PREVIEW.name]: typeof GPT_4O_SEARCH_PREVIEW.supports.tools
   [GPT_4O_MINI_SEARCH_PREVIEW.name]: typeof GPT_4O_MINI_SEARCH_PREVIEW.supports.tools
-  [O1.name]: typeof O1.supports.tools
-  [O1_PRO.name]: typeof O1_PRO.supports.tools
   [GPT_5_4_MINI.name]: typeof GPT_5_4_MINI.supports.tools
   [GPT_5_4_NANO.name]: typeof GPT_5_4_NANO.supports.tools
   [GPT_5_4_IMAGE_2.name]: typeof GPT_5_4_IMAGE_2.supports.tools
@@ -3269,6 +2562,12 @@ export type OpenAIChatModelToolCapabilitiesByName = {
   [GPT_6_1_SOL_PRO.name]: typeof GPT_6_1_SOL_PRO.supports.tools
   [GPT_6_1_TERRA.name]: typeof GPT_6_1_TERRA.supports.tools
   [GPT_6_1_TERRA_PRO.name]: typeof GPT_6_1_TERRA_PRO.supports.tools
+  [GPT_5_6_CYBER.name]: typeof GPT_5_6_CYBER.supports.tools
+  [GPT_6_2_ASTRA.name]: typeof GPT_6_2_ASTRA.supports.tools
+  [GPT_6_2_ASTRA_PRO.name]: typeof GPT_6_2_ASTRA_PRO.supports.tools
+  [GPT_6_2_SOL.name]: typeof GPT_6_2_SOL.supports.tools
+  [GPT_6_2_SOL_PRO.name]: typeof GPT_6_2_SOL_PRO.supports.tools
+  [GPT_6_3_ASTRA.name]: typeof GPT_6_3_ASTRA.supports.tools
 }
 
 /**
@@ -3293,11 +2592,9 @@ export type OpenAIModelInputModalitiesByName = {
   [GPT5_CODEX.name]: typeof GPT5_CODEX.supports.input
   [GPT4_1.name]: typeof GPT4_1.supports.input
   [GPT4_1_MINI.name]: typeof GPT4_1_MINI.supports.input
-  [GPT4_1_NANO.name]: typeof GPT4_1_NANO.supports.input
 
   [GPT_4O.name]: typeof GPT_4O.supports.input
   [GPT_4O_MINI.name]: typeof GPT_4O_MINI.supports.input
-  [GPT_4_TURBO.name]: typeof GPT_4_TURBO.supports.input
   [GPT_5_1_CHAT.name]: typeof GPT_5_1_CHAT.supports.input
   [GPT_5_CHAT.name]: typeof GPT_5_CHAT.supports.input
   [GPT_5_1_CODEX_MINI.name]: typeof GPT_5_1_CODEX_MINI.supports.input
@@ -3305,18 +2602,13 @@ export type OpenAIModelInputModalitiesByName = {
   [O3_PRO.name]: typeof O3_PRO.supports.input
   [O3_DEEP_RESEARCH.name]: typeof O3_DEEP_RESEARCH.supports.input
   [O4_MINI_DEEP_RESEARCH.name]: typeof O4_MINI_DEEP_RESEARCH.supports.input
-  [O4_MINI.name]: typeof O4_MINI.supports.input
-  [O1.name]: typeof O1.supports.input
-  [O1_PRO.name]: typeof O1_PRO.supports.input
 
   // Models with text + audio input
   [GPT_AUDIO.name]: typeof GPT_AUDIO.supports.input
   [GPT_AUDIO_MINI.name]: typeof GPT_AUDIO_MINI.supports.input
 
   // Text-only models
-  [GPT_4.name]: typeof GPT_4.supports.input
   [GPT_3_5_TURBO.name]: typeof GPT_3_5_TURBO.supports.input
-  [O3_MINI.name]: typeof O3_MINI.supports.input
   [GPT_4O_SEARCH_PREVIEW.name]: typeof GPT_4O_SEARCH_PREVIEW.supports.input
   [GPT_4O_MINI_SEARCH_PREVIEW.name]: typeof GPT_4O_MINI_SEARCH_PREVIEW.supports.input
   [GPT_5_4_MINI.name]: typeof GPT_5_4_MINI.supports.input
@@ -3341,6 +2633,12 @@ export type OpenAIModelInputModalitiesByName = {
   [GPT_6_1_SOL_PRO.name]: typeof GPT_6_1_SOL_PRO.supports.input
   [GPT_6_1_TERRA.name]: typeof GPT_6_1_TERRA.supports.input
   [GPT_6_1_TERRA_PRO.name]: typeof GPT_6_1_TERRA_PRO.supports.input
+  [GPT_5_6_CYBER.name]: typeof GPT_5_6_CYBER.supports.input
+  [GPT_6_2_ASTRA.name]: typeof GPT_6_2_ASTRA.supports.input
+  [GPT_6_2_ASTRA_PRO.name]: typeof GPT_6_2_ASTRA_PRO.supports.input
+  [GPT_6_2_SOL.name]: typeof GPT_6_2_SOL.supports.input
+  [GPT_6_2_SOL_PRO.name]: typeof GPT_6_2_SOL_PRO.supports.input
+  [GPT_6_3_ASTRA.name]: typeof GPT_6_3_ASTRA.supports.input
 }
 
 /**
@@ -3363,10 +2661,8 @@ export const OPENAI_MODEL_INPUT_MODALITIES: Readonly<
   [GPT5_CODEX.name]: GPT5_CODEX.supports.input,
   [GPT4_1.name]: GPT4_1.supports.input,
   [GPT4_1_MINI.name]: GPT4_1_MINI.supports.input,
-  [GPT4_1_NANO.name]: GPT4_1_NANO.supports.input,
   [GPT_4O.name]: GPT_4O.supports.input,
   [GPT_4O_MINI.name]: GPT_4O_MINI.supports.input,
-  [GPT_4_TURBO.name]: GPT_4_TURBO.supports.input,
   [GPT_5_1_CHAT.name]: GPT_5_1_CHAT.supports.input,
   [GPT_5_CHAT.name]: GPT_5_CHAT.supports.input,
   [GPT_5_1_CODEX_MINI.name]: GPT_5_1_CODEX_MINI.supports.input,
@@ -3374,14 +2670,9 @@ export const OPENAI_MODEL_INPUT_MODALITIES: Readonly<
   [O3_PRO.name]: O3_PRO.supports.input,
   [O3_DEEP_RESEARCH.name]: O3_DEEP_RESEARCH.supports.input,
   [O4_MINI_DEEP_RESEARCH.name]: O4_MINI_DEEP_RESEARCH.supports.input,
-  [O4_MINI.name]: O4_MINI.supports.input,
-  [O1.name]: O1.supports.input,
-  [O1_PRO.name]: O1_PRO.supports.input,
   [GPT_AUDIO.name]: GPT_AUDIO.supports.input,
   [GPT_AUDIO_MINI.name]: GPT_AUDIO_MINI.supports.input,
-  [GPT_4.name]: GPT_4.supports.input,
   [GPT_3_5_TURBO.name]: GPT_3_5_TURBO.supports.input,
-  [O3_MINI.name]: O3_MINI.supports.input,
   [GPT_4O_SEARCH_PREVIEW.name]: GPT_4O_SEARCH_PREVIEW.supports.input,
   [GPT_4O_MINI_SEARCH_PREVIEW.name]: GPT_4O_MINI_SEARCH_PREVIEW.supports.input,
   [GPT_5_4_MINI.name]: GPT_5_4_MINI.supports.input,
@@ -3406,6 +2697,12 @@ export const OPENAI_MODEL_INPUT_MODALITIES: Readonly<
   [GPT_6_1_SOL_PRO.name]: GPT_6_1_SOL_PRO.supports.input,
   [GPT_6_1_TERRA.name]: GPT_6_1_TERRA.supports.input,
   [GPT_6_1_TERRA_PRO.name]: GPT_6_1_TERRA_PRO.supports.input,
+  [GPT_5_6_CYBER.name]: GPT_5_6_CYBER.supports.input,
+  [GPT_6_2_ASTRA.name]: GPT_6_2_ASTRA.supports.input,
+  [GPT_6_2_ASTRA_PRO.name]: GPT_6_2_ASTRA_PRO.supports.input,
+  [GPT_6_2_SOL.name]: GPT_6_2_SOL.supports.input,
+  [GPT_6_2_SOL_PRO.name]: GPT_6_2_SOL_PRO.supports.input,
+  [GPT_6_3_ASTRA.name]: GPT_6_3_ASTRA.supports.input,
 } satisfies OpenAIModelInputModalitiesByName
 
 // Reasoning
@@ -3430,10 +2727,6 @@ const OPENAI_REASONING = {
   [GPT_5_1_CODEX_MINI.name]: GPT_5_1_CODEX_MINI.reasoning,
   [O3.name]: O3.reasoning,
   [O3_PRO.name]: O3_PRO.reasoning,
-  [O4_MINI.name]: O4_MINI.reasoning,
-  [O1.name]: O1.reasoning,
-  [O1_PRO.name]: O1_PRO.reasoning,
-  [O3_MINI.name]: O3_MINI.reasoning,
   [GPT_5_4_MINI.name]: GPT_5_4_MINI.reasoning,
   [GPT_5_4_NANO.name]: GPT_5_4_NANO.reasoning,
   [GPT_5_4_IMAGE_2.name]: GPT_5_4_IMAGE_2.reasoning,
@@ -3456,6 +2749,12 @@ const OPENAI_REASONING = {
   [GPT_6_1_SOL_PRO.name]: GPT_6_1_SOL_PRO.reasoning,
   [GPT_6_1_TERRA.name]: GPT_6_1_TERRA.reasoning,
   [GPT_6_1_TERRA_PRO.name]: GPT_6_1_TERRA_PRO.reasoning,
+  [GPT_5_6_CYBER.name]: GPT_5_6_CYBER.reasoning,
+  [GPT_6_2_ASTRA.name]: GPT_6_2_ASTRA.reasoning,
+  [GPT_6_2_ASTRA_PRO.name]: GPT_6_2_ASTRA_PRO.reasoning,
+  [GPT_6_2_SOL.name]: GPT_6_2_SOL.reasoning,
+  [GPT_6_2_SOL_PRO.name]: GPT_6_2_SOL_PRO.reasoning,
+  [GPT_6_3_ASTRA.name]: GPT_6_3_ASTRA.reasoning,
 }
 
 /**

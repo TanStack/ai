@@ -26,7 +26,7 @@ import {
   loadConfig,
   isRosterMaintainer,
 } from '../../scripts/maintainer/config.ts'
-import { resolveToken } from '../../scripts/maintainer/env.ts'
+import { resolveGitHubToken } from '../../scripts/maintainer/env.ts'
 import { createGitHubClient } from '../../scripts/maintainer/github.ts'
 import type { GitHubClient } from '../../scripts/maintainer/github.ts'
 import type { ToolsetConfig } from '../../scripts/maintainer/types.ts'
@@ -613,7 +613,7 @@ async function resolveReviewToken() {
   const fromEnv = process.env.AI_REVIEW_TOKEN
   if (fromEnv !== undefined && fromEnv.length > 0) return fromEnv
   try {
-    return await resolveToken()
+    return await resolveGitHubToken()
   } catch (error) {
     throw new Error('missing AI_REVIEW_TOKEN', { cause: error })
   }

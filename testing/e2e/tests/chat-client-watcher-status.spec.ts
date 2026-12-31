@@ -16,6 +16,15 @@ test('a ChatClient that only watches returns to ready after every run', async ({
   await expect(page.getByTestId('status')).toHaveText('ready')
 })
 
+test('a watching client returns to ready when a run pauses after a snapshot', async ({
+  page,
+}) => {
+  await page.goto('/chat-client-watcher-status')
+  await page.getByTestId('pause').click()
+  await expect(page.getByTestId('transcript')).toContainText('One question.')
+  await expect(page.getByTestId('status')).toHaveText('ready')
+})
+
 test('a watching client keeps a follow-up separate from assistant reasoning', async ({
   page,
 }) => {

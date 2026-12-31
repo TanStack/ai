@@ -90,7 +90,9 @@ export const Route = createFileRoute('/api/mcp-manual')({
             if (resources.length > 0) {
               // Read the first resource and convert each content block to a ContentPart.
               const readResult = await client.readResource(resources[0].uri)
-              const parts = readResult.contents.map(mcpResourceToContentPart)
+              const parts = readResult.contents.map((block) =>
+                mcpResourceToContentPart(block),
+              )
               if (parts.length > 0) {
                 contextMessages.push({
                   role: 'user',

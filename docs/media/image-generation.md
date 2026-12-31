@@ -146,6 +146,7 @@ Change the adapter. The rest of the code stays the same.
 | BytePlus | `byteplusImage` | `@tanstack/ai-byteplus` | `dola-seedream-5-0-pro-260628` | `ARK_API_KEY` or `BYTEPLUS_API_KEY` |
 | Grok | `grokImage` | `@tanstack/ai-grok` | `grok-imagine-image-2.0` | `XAI_API_KEY` |
 | OpenRouter | `openRouterImage` | `@tanstack/ai-openrouter` | `google/gemini-nano-banana-2.1` | `OPENROUTER_API_KEY` |
+| [Neon AI Gateway](../adapters/neon#generate-an-image) | `neonImage` | `@tanstack/ai-neon` | `gemini-nano-banana-2-1` | `NEON_AI_GATEWAY_TOKEN` and `NEON_AI_GATEWAY_BASE_URL` |
 | fal.ai | `falImage` | `@tanstack/ai-fal` | Any of 600+ fal endpoints, for example `fal-ai/flux/dev` | `FAL_KEY` |
 
 Anthropic has no image generation API.
@@ -232,8 +233,6 @@ Rules for the edit:
 - Leave `store` unset. The API default is `true`. If you set `store` to `false`, Gemini does not keep the interaction, so `id` is a local id and a later call cannot use it as `previous_interaction_id`.
 - A free tier keeps a stored interaction for 1 day. A paid tier keeps it for 55 days.
 - If the edit needs a new reference image, add that image part on this call. Do not send the image from `first` again.
-
-The Interactions API is in Beta.
 
 ## Image-conditioned generation
 

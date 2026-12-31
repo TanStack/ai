@@ -231,6 +231,8 @@ interface BaseUseChatReturn<
   interruptErrors: DeepReadonly<
     ShallowRef<ChatInterruptState<TTools, TInterrupts>['interruptErrors']>
   >
+  /** True while an interrupt blocks normal input, including a pending client tool. */
+  hasPendingInterrupts: DeepReadonly<ShallowRef<boolean>>
   resuming: DeepReadonly<ShallowRef<boolean>>
   resolveInterrupts: {
     (approved: boolean): void

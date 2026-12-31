@@ -10,12 +10,15 @@ import {
   VideoGenerationResponse$inboundSchema,
 } from '@openrouter/sdk/models'
 import {
+  CreateEmbeddingsRequestBody$outboundSchema,
+  CreateEmbeddingsResponse$inboundSchema,
   CreateRerankRequestBody$outboundSchema,
   CreateRerankResponse$inboundSchema,
 } from '@openrouter/sdk/models/operations'
 import { remap } from '../src/client/remap'
 import * as chat from '../src/client/tables/chat'
 import * as responses from '../src/client/tables/responses'
+import * as embedding from '../src/client/tables/embedding'
 import * as rerank from '../src/client/tables/rerank'
 import * as video from '../src/client/tables/video'
 import type { RemapNode, RemapObjects } from '../src/client/remap'
@@ -638,4 +641,29 @@ describe('remap matches the SDK zod schemas', () => {
       },
     )
   })
+})
+
+it('maps embedding requests and responses like the SDK', () => {
+  expectSame(
+    CreateEmbeddingsRequestBody$outboundSchema,
+    [embedding.OBJECTS, embedding.EmbeddingRequest],
+    {
+      model: 'openai/text-embedding-3-small',
+      input: ['hello'],
+      dimensions: 2,
+      encodingFormat: 'float',
+      inputType: 'search_query',
+      provider: { allowFallbacks: false },
+    },
+  )
+  expectSame(
+    CreateEmbeddingsResponse$inboundSchema,
+    [embedding.OBJECTS, embedding.EmbeddingResponse],
+    {
+      object: 'list',
+      model: 'openai/text-embedding-3-small',
+      data: [{ object: 'embedding', index: 0, embedding: [1, 0] }],
+      usage: { prompt_tokens: 1, total_tokens: 1, cost: 0 },
+    },
+  )
 })

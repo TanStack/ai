@@ -227,6 +227,7 @@ export function useCodingAgent() {
 }
 ```
 
+- Keep the same `threadId` across turns. If you supply `runId`, use a different value for each new turn. The adapter combines it with the Codex item ID so each reply stays in your chat history.
 - On a resumed thread, the adapter sends only the latest user message. The agent already has the rest.
 - Codex saves the thread inside the sandbox. Resume works only when the next call runs in the same sandbox. See [Lifecycle & Snapshots](../sandbox/lifecycle).
 

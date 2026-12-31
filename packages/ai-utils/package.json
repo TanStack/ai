@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-utils",
-  "version": "1.1.0",
+  "version": "1.3.0",
   "description": "Shared TypeScript utilities for TanStack AI provider adapters and runtime packages.",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -28,6 +28,10 @@
     "./http": {
       "types": "./dist/esm/http/index.d.ts",
       "import": "./dist/esm/http/index.js"
+    },
+    "./kubb": {
+      "types": "./dist/esm/kubb.d.ts",
+      "import": "./dist/esm/kubb.js"
     }
   },
   "sideEffects": false,
@@ -56,8 +60,8 @@
     "provider-adapter"
   ],
   "devDependencies": {
-    "@types/node": "^24.10.1",
-    "@vitest/coverage-v8": "4.1.12",
-    "vite": "^8.4.0"
+    "@types/node": "^24.19.5",
+    "@vitest/coverage-v8": "5.1.2",
+    "vite": "^8.4.6"
   }
 }

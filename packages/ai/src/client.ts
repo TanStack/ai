@@ -167,7 +167,7 @@ export async function generationParamsFromRequest<TKind extends GenerationKind>(
   return generationParamsFromBody(kind, body)
 }
 
-export { EventType } from '@ag-ui/core'
+export { EventType, PROTOCOL_VERSION } from '@ag-ui/core'
 export type { RunAgentInput } from '@ag-ui/core'
 
 export {
@@ -253,6 +253,7 @@ export {
   parsePartialJSON,
   PartialJSONParser,
   PunctuationStrategy,
+  SmoothStrategy,
   StreamProcessor,
   WordBoundaryStrategy,
 } from './activities/chat/stream/index'
@@ -263,8 +264,10 @@ export type {
   JSONParser,
   ProcessorResult,
   ProcessorState,
+  SmoothStrategyOptions,
   StreamProcessorEvents,
   StreamProcessorOptions,
+  TextSegmenter,
   ToolCallState,
   ToolResultState,
 } from './activities/chat/stream/index'
@@ -278,6 +281,7 @@ export {
 } from './utilities/merge-metadata'
 export { fromSpecTokenUsage, toSpecTokenUsage } from './utilities/ag-ui-usage'
 export type { SpecTokenUsage } from './utilities/ag-ui-usage'
+export { CHUNK_PASS_THROUGH } from './activities/chat/stream/processor'
 export { normalizeStreamChunk } from './utilities/normalize-stream-chunk'
 export { restoreInboundChunk } from './utilities/restore-inbound-chunk'
 export type { AdapterYieldChunk } from './utilities/adapter-yield-chunk'
@@ -365,6 +369,15 @@ export type {
   SandboxStatusContent,
   TypedActivityPart,
 } from './activity-types'
+export type {
+  GenUIAdapter,
+  GenUIClientAdapter,
+  GenUIMessageLike,
+  GenUISurface,
+  GenUISurfaceIssue,
+  GenUISurfaceStatus,
+  InferGenUISurface,
+} from './middlewares/gen-ui'
 export {
   INTERRUPT_CONTINUATION_METADATA_KEY,
   INTERRUPT_CONTINUATION_VERSION,

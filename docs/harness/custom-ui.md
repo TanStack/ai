@@ -185,7 +185,7 @@ Stop work:
 
 - `view.cancel()`: cancels the running turn. `view.cancel({ operationId })` cancels one operation, for example a background agent.
 - `view.cancelInput({ inputId })`: drops a message from `waitingInputs` before it runs. `view.changeInputDelivery({ inputId, delivery: 'steer' })` moves it into the running turn instead.
-- `view.dispose()`: stops the view when your screen closes. After that, each action throws an error.
+- `view.dispose()`: stops the view when your screen closes, and aborts active event, snapshot, transcript, and describe reads. After that, each action throws an error.
 
 On a view with a [`HarnessClient`](#a-ui-in-the-browser), two actions need `expose` in the harness:
 
@@ -254,7 +254,7 @@ A session and a `HarnessClient` can do all of this. You can also give `createSes
 A source must have these members:
 
 - Inputs: `send`, `resolve`, `cancel`, `answer`, `runCommand`, and `setPluginSetting`.
-- Reads: `events`, `snapshot`, `transcript`, and `describe`.
+- Reads: `events`, `snapshot`, `transcript`, and `describe`. Each read receives `{ signal }` so it can abort when `view.dispose()` runs.
 
 These members are optional:
 
@@ -304,6 +304,7 @@ A command, a durable tool, or an agent run can ask the user with `step.ask`. An 
 - `schema`: the JSON Schema of the answer, when the question has one. Without a schema, the answer is text.
 - `secret`: the answer is a key or a password. Hide what the user types.
 - `url`: a page that the user must open before they answer, for example a payment page.
+- `toolCallId`: the id of the tool call that asks, for a `step.ask` in a durable tool. Use it to show the question with that call. Other questions have none.
 - `answer(value)`: sends the answer.
 
 When a question has a `url`, show the link. The user opens it, then answers. The session does not open the page. This handler adds the link to the screen:
@@ -567,7 +568,7 @@ Each event has:
 
 When the events come:
 
-- `write_file`, `edit_file`, and `patch` send the event after the [`afterWrite` hooks](./coding-tools-backends#run-code-after-a-read-or-a-write) run. So the patch also has the change of [`formatter()`](./coding-tools-backends#format-each-file-after-a-write).
+- `write_file`, `edit_file`, and `patch` send the event after the [`afterWrite` hooks](./coding-tools-backends#run-code-after-a-read-a-write-or-a-removal) run. So the patch also has the change of [`formatter()`](./coding-tools-backends#format-each-file-after-a-write).
 - A `patch` call sends one event for each file. A move is one `'moved'` event.
 - A write that leaves the text as it was sends no event.
 - `bash` sends none. With [`snapshots()`](./snapshots#see-what-a-step-changed), the session also gets `FileChanged` for the files of `bash`, at the end of each model step.

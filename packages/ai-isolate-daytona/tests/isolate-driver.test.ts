@@ -1,3 +1,4 @@
+import { SandboxNotRunningError } from '@daytona/sdk/v2'
 import { describe, expect, it, vi } from 'vitest'
 import { createDaytonaIsolateDriver } from '../src/isolate-driver'
 import { DAYTONA_RESULT_MARKER } from '../src/wrap-code'
@@ -7,6 +8,7 @@ import type {
   DaytonaCodeRunResponse,
   DaytonaExecutionEnvelope,
   DaytonaSandboxLike,
+  DaytonaV2SandboxLike,
 } from '../src/types'
 
 function envelope(response: DaytonaExecutionEnvelope): DaytonaCodeRunResponse {
@@ -1052,6 +1054,125 @@ describe('createDaytonaIsolateDriver', () => {
     expect(result.success).toBe(false)
     expect(result.error?.name).toBe('DisposedError')
     expect(codeRun).not.toHaveBeenCalled()
+  })
+})
+
+describe('v2 sandbox', () => {
+  type RunCode = DaytonaV2SandboxLike['runCode']
+
+  function prints(response: DaytonaExecutionEnvelope): RunCode {
+    return async (code) => ({
+      logs: {
+        stdout: `noise\n${resultMarkerFromCode(code)}${JSON.stringify(response)}\n`,
+      },
+    })
+  }
+
+  it('runs each round in an isolated JavaScript kernel', async () => {
+    const add = makeBinding('add', async () => 5)
+    const runCode = vi
+      .fn<RunCode>()
+      .mockImplementationOnce(
+        prints({
+          status: 'need_tools',
+          toolCalls: [{ id: 'tc_0', name: 'add', args: {} }],
+          logs: [],
+        }),
+      )
+      .mockImplementationOnce(
+        prints({ status: 'done', success: true, value: 5, logs: ['added'] }),
+      )
+    const driver = createDaytonaIsolateDriver({ sandbox: { runCode } })
+    const context = await driver.createContext({ bindings: { add } })
+
+    const result = await context.execute('return await add({})')
+
+    expect(result).toEqual({ success: true, value: 5, logs: ['added'] })
+    expect(runCode).toHaveBeenCalledTimes(2)
+    expect(runCode.mock.calls[1]![0]).toContain(
+      '"tc_0":{"success":true,"value":5}',
+    )
+    for (const [, options] of runCode.mock.calls) {
+      expect(options).toEqual({
+        language: 'javascript',
+        isolated: true,
+        signal: expect.any(AbortSignal),
+      })
+    }
+  })
+
+  it.each(['TimeoutError', 'AbortError'])(
+    'stops the code in the sandbox on %s',
+    async (name) => {
+      const controller = new AbortController()
+      // Like the SDK, the run settles only when its signal aborts.
+      const runCode = vi.fn<RunCode>(
+        (_code, { signal }) =>
+          new Promise((_resolve, reject) => {
+            signal.addEventListener('abort', () => reject(signal.reason))
+            if (name === 'AbortError') controller.abort()
+          }),
+      )
+      const driver = createDaytonaIsolateDriver({
+        sandbox: { runCode },
+        timeout: name === 'TimeoutError' ? 5 : 60_000,
+      })
+      const context = await driver.createContext({ bindings: {} })
+
+      const result = await context.execute('while (true) {}', {
+        signal: controller.signal,
+      })
+
+      expect(result.error?.name).toBe(name)
+      expect(runCode.mock.calls[0]![1].signal.aborted).toBe(true)
+    },
+  )
+
+  it('reports the error of a program that the kernel cannot parse', async () => {
+    const error = {
+      name: 'SyntaxError',
+      value: "Identifier 'a' has already been declared",
+    }
+    const runCode = vi
+      .fn<RunCode>()
+      .mockResolvedValueOnce({ logs: { stdout: '' }, error })
+      .mockImplementationOnce(async (code, options) => ({
+        ...(await prints({
+          status: 'done',
+          success: true,
+          value: 1,
+          logs: [],
+        })(code, options)),
+        error,
+      }))
+    const driver = createDaytonaIsolateDriver({ sandbox: { runCode } })
+    const context = await driver.createContext({ bindings: {} })
+
+    expect(await context.execute('const a = 1; const a = 2')).toMatchObject({
+      success: false,
+      error: {
+        name: 'DaytonaExecutionError',
+        message:
+          "Failed to execute code in Daytona sandbox: SyntaxError: Identifier 'a' has already been declared",
+      },
+    })
+    // The result of a program that finished comes first.
+    expect((await context.execute('return 1')).value).toBe(1)
+  })
+
+  it('reports why the SDK did not run the code', async () => {
+    const runCode = vi
+      .fn<RunCode>()
+      .mockRejectedValue(new SandboxNotRunningError('sandbox is stopped'))
+    const driver = createDaytonaIsolateDriver({ sandbox: { runCode } })
+    const context = await driver.createContext({ bindings: {} })
+
+    const result = await context.execute('return 1')
+
+    expect(result.error).toEqual({
+      name: 'DaytonaExecutionError',
+      message: 'Failed to execute code in Daytona sandbox: sandbox is stopped',
+    })
   })
 })
 

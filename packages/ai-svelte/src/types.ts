@@ -231,6 +231,8 @@ interface BaseCreateChatReturn<
     TTools,
     TInterrupts
   >['interruptErrors']
+  /** True while an interrupt blocks normal input, including a pending client tool. */
+  readonly hasPendingInterrupts: boolean
   readonly resuming: boolean
   resolveInterrupts: {
     (approved: boolean): void
