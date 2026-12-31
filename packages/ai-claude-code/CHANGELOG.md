@@ -1,5 +1,19 @@
 # @tanstack/ai-claude-code
 
+## 1.4.0
+
+### Minor Changes
+
+- [#2432](https://github.com/TanStack/ai/pull/2432) [`7b7dc89`](https://github.com/TanStack/ai/commit/7b7dc892865191c21f3b80a1e5b404ba2addb987) - Surface the messages Claude Code adds to the conversation itself, such as the body of a Skill the model loads. The adapter dropped them, so no middleware or log could see text the model read. Each now becomes a CUSTOM `claude-code.synthetic-message` event (`SYNTHETIC_MESSAGE_EVENT`) with the message's `content` as the CLI sent it, typed as `ClaudeCodeSyntheticMessageEvent` in `KnownCustomEvent`.
+
+### Patch Changes
+
+- [#2327](https://github.com/TanStack/ai/pull/2327) [`c5c2bc4`](https://github.com/TanStack/ai/commit/c5c2bc446d9529b1d6179ff210e309fe0a445cb6) - Fix `usage.cost` on a run that resumes a Claude Code session (`modelOptions.sessionId`). On a resumed run, the Claude Code CLI reports the session total in `total_cost_usd`. The adapter passed that total through, so the sum of `usage.cost` over the runs counted the earlier spend again. `usage.cost` is now the cost of the run only. If the CLI does not report the cost of a resumed run, `usage.cost` is not set. `providerUsageDetails.totalCostUsd` and `providerUsageDetails.modelUsage` still hold the CLI values, which are session totals on a resumed run.
+
+- Updated dependencies [[`c5a31eb`](https://github.com/TanStack/ai/commit/c5a31eb62f51c368fdc9d609f49dbf97c20f26a5), [`687aabc`](https://github.com/TanStack/ai/commit/687aabc24e30c579713f13cdb178db95428e5667), [`7b7dc89`](https://github.com/TanStack/ai/commit/7b7dc892865191c21f3b80a1e5b404ba2addb987), [`b8ddd1c`](https://github.com/TanStack/ai/commit/b8ddd1ca462f82502c6288fed6bc211cf558d271), [`f27a6aa`](https://github.com/TanStack/ai/commit/f27a6aa1c61ded102549fc0544aa7871ec62dc53), [`b835085`](https://github.com/TanStack/ai/commit/b8350856d7961f311ff0f1a43c6f7d4fe457663e), [`3945afb`](https://github.com/TanStack/ai/commit/3945afb323664ba6676d8a022eda15b8280c0c47), [`780ec8e`](https://github.com/TanStack/ai/commit/780ec8e53b37a8d9215f2b93fefaba06cfea0b98), [`07d1db3`](https://github.com/TanStack/ai/commit/07d1db332b04e271e04364874f5cb36a705f0418), [`19912ac`](https://github.com/TanStack/ai/commit/19912aca1df5006c0c12afcd2d32fb3af9ff3502), [`ab9f96c`](https://github.com/TanStack/ai/commit/ab9f96cd90fae45c73e7de369284f7a233530ee3), [`5e45218`](https://github.com/TanStack/ai/commit/5e4521811d21c4a02d982d7ce57dac7788859092), [`1601fcd`](https://github.com/TanStack/ai/commit/1601fcd6a8e1bd7fcc0ea98b448852f2c645dae4), [`179b6da`](https://github.com/TanStack/ai/commit/179b6dabe8c92371405c292de648585d89fb2dfb), [`d808481`](https://github.com/TanStack/ai/commit/d808481896f7fc5e5dfc2bceaaf26328bfe9292e), [`a555ae8`](https://github.com/TanStack/ai/commit/a555ae87c5b9aa80bee92520f7f452a4da0b9bee), [`40f3c67`](https://github.com/TanStack/ai/commit/40f3c6711133a30fe55bbd265075c12624584085), [`a244a07`](https://github.com/TanStack/ai/commit/a244a0763c606a3bcf2be31bcecbf08222a7fb1f), [`8b40380`](https://github.com/TanStack/ai/commit/8b40380cbfc709d94587e2594dbab5cfacd4ca26)]:
+  - @tanstack/ai@1.15.0
+  - @tanstack/ai-sandbox@1.7.3
+
 ## 1.3.0
 
 ### Minor Changes

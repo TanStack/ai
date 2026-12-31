@@ -450,6 +450,33 @@ function validateJsonInput(
   throw new Error(`Input validation failed for tool ${toolName}: ${errors}`)
 }
 
+function isPlainJsonValue(value: unknown, depth = 0): boolean {
+  if (value === null) return true
+  if (typeof value === 'boolean' || typeof value === 'string') return true
+  if (typeof value === 'number') return Number.isFinite(value)
+  if (typeof value !== 'object' || depth >= 64) return false
+
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) {
+      if (!(i in value) || !isPlainJsonValue(value[i], depth + 1)) {
+        return false
+      }
+    }
+    return true
+  }
+
+  const proto: unknown = Object.getPrototypeOf(value)
+  if (proto !== Object.prototype && proto !== null) return false
+  if (typeof Reflect.get(value, 'toJSON') === 'function') return false
+
+  for (const key of Object.keys(value)) {
+    if (!isPlainJsonValue(Reflect.get(value, key), depth + 1)) {
+      return false
+    }
+  }
+  return true
+}
+
 /** The input after the check (repaired when `repair`), or what is wrong with it. */
 function jsonInputIssues(
   schema: AnySchema | boolean,
@@ -459,8 +486,15 @@ function jsonInputIssues(
   try {
     // Check the JSON form: a key set to `undefined` is the same as no key,
     // and an input with no JSON form (`undefined`) is `null`.
-    const json = JSON.stringify(received) ?? 'null'
-    const value: unknown = JSON.parse(json)
+    const plain = isPlainJsonValue(received)
+    let json: string | undefined
+    let value: unknown
+    if (plain) {
+      value = received
+    } else {
+      json = JSON.stringify(received) ?? 'null'
+      value = JSON.parse(json)
+    }
     const root = compile(schema)
     const check = (candidate: unknown) =>
       validate(candidate, root.schema, root.draft, root.lookup, false)
@@ -468,9 +502,11 @@ function jsonInputIssues(
     if (result.valid) return { value: received }
     // Repair only an input that fails. The error reports the input as sent.
     if (repair) {
-      let converted = value
+      json ??= JSON.stringify(value) ?? 'null'
+      const candidateForRepair: unknown = plain ? JSON.parse(json) : value
+      let converted = candidateForRepair
       try {
-        converted = coerceArguments(value, root)
+        converted = coerceArguments(candidateForRepair, root)
       } catch {
         // A schema that cannot be used: the first check reports it.
       }

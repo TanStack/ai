@@ -24,7 +24,13 @@ export type CloudflareTranscriptionProviderOptions = Record<string, unknown>
 interface WhisperOutput {
   text?: string
   transcription_info?: { language?: string; duration?: number }
-  segments?: Array<{ start: number; end: number; text: string }>
+  segments?: Array<{
+    start: number
+    end: number
+    text: string
+    /** Only `whisper-large-v3-turbo` puts the words here. */
+    words?: Array<{ word?: string; start?: number; end?: number }>
+  }>
   words?: Array<{ word?: string; start?: number; end?: number }>
 }
 
@@ -59,7 +65,7 @@ async function toBytes(
         contentType: response.headers.get('content-type') ?? 'audio/mpeg',
       }
     }
-    const match = /^data:([^;]+);base64,(.*)$/.exec(audio)
+    const match = /^data:([^;,]+)(?:;[^,]*)?;base64,(.*)$/.exec(audio)
     const base64 = match?.[2] ?? audio
     const binary = atob(base64)
     const bytes = new Uint8Array(binary.length)
@@ -124,9 +130,17 @@ export class CloudflareTranscriptionAdapter<
         fetchImpl,
         options.abortSignal,
       )
+      const config =
+        options.wrapFetch && !isBindingConfig(this.cfConfig)
+          ? {
+              ...this.cfConfig,
+              fetch: options.wrapFetch(this.cfConfig.fetch ?? fetch),
+            }
+          : this.cfConfig
       const output = model.startsWith('@cf/deepgram/')
-        ? await this.runNova(model, bytes, contentType, options)
+        ? await this.runNova(config, model, bytes, contentType, options)
         : await this.runWhisper(
+            config,
             model,
             bytes,
             { language, prompt, ...options.modelOptions },
@@ -159,6 +173,7 @@ export class CloudflareTranscriptionAdapter<
   }
 
   private async runWhisper(
+    config: CloudflareConfig,
     model: string,
     bytes: ArrayBuffer,
     inputs: { language?: string; prompt?: string } & Record<string, unknown>,
@@ -166,7 +181,7 @@ export class CloudflareTranscriptionAdapter<
   ): Promise<Omit<TranscriptionResult, 'id' | 'model'>> {
     const { language, prompt, ...rest } = inputs
     const output = (await runModel(
-      this.cfConfig,
+      config,
       model,
       {
         ...(language && { language }),
@@ -179,6 +194,7 @@ export class CloudflareTranscriptionAdapter<
     if (typeof output.text !== 'string') {
       throw new Error(`Workers AI ${model} returned no transcript`)
     }
+    const segmentWords = output.segments?.flatMap((s) => s.words ?? [])
     return {
       text: output.text,
       language: output.transcription_info?.language,
@@ -191,18 +207,21 @@ export class CloudflareTranscriptionAdapter<
           text: segment.text.trim(),
         }),
       ),
-      words: toWords(output.words),
+      words: toWords(
+        output.words ?? (segmentWords?.length ? segmentWords : undefined),
+      ),
     }
   }
 
   private async runNova(
+    config: CloudflareConfig,
     model: string,
     bytes: ArrayBuffer,
     contentType: string,
     options: TranscriptionOptions<CloudflareTranscriptionProviderOptions>,
   ): Promise<Omit<TranscriptionResult, 'id' | 'model'>> {
     const output = (await runModel(
-      this.cfConfig,
+      config,
       model,
       {
         ...(options.language && { language: options.language }),

@@ -28,7 +28,7 @@ function ChatGptCallback() {
     completeChatGptSignIn().then(
       (result) => {
         if (result) setSignIn(result)
-        else void navigate({ to: '/' })
+        else void navigate({ to: '/chat' })
       },
       (caught: unknown) =>
         setError(caught instanceof Error ? caught.message : 'Sign-in failed'),
@@ -44,7 +44,7 @@ function ChatGptCallback() {
             <button
               type="button"
               className="rounded-md border border-gray-600 bg-gray-800 px-3 py-2 text-sm"
-              onClick={() => void navigate({ to: '/' })}
+              onClick={() => void navigate({ to: '/chat' })}
             >
               Back to chat
             </button>
@@ -55,7 +55,7 @@ function ChatGptCallback() {
             className="w-full rounded-md bg-orange-500 px-3 py-2 text-sm font-semibold"
             onClick={() => {
               saveChatGptSignIn(byok, signIn).then(
-                () => navigate({ to: '/' }),
+                () => navigate({ to: '/chat' }),
                 (caught: unknown) =>
                   setError(
                     caught instanceof Error

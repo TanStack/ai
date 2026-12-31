@@ -50,21 +50,6 @@ function mapInputModality(modality: string): InputModality | null {
   return mapping[modality.toLowerCase()] || null
 }
 
-function convertPricing(priceStr: string, isImage: boolean = false): number {
-  // OpenRouter pricing is typically per token (in dollars)
-  // Convert to number
-  const price = parseFloat(priceStr)
-  if (isImage) {
-    return isNaN(price) ? 0 : price
-  }
-  return finalPrice(isNaN(price) ? 0 : price)
-}
-function finalPrice(price: number): number {
-  // Ensure price is non-negative and rounded to avoid floating-point errors
-  const result = price * 1_000_000
-  // Round to a reasonable number of decimal places
-  return Math.round(result * 1e10) / 1e10
-}
 const perModelProviderOptions: Record<string, string> = {}
 const perModelInputModalities: Record<string, string> = {}
 
@@ -360,16 +345,6 @@ function generateModelMetaString(model: OpenRouterModel): string {
   if (outputModalities.includes('video')) {
     videoModels.add(`${constName}.id`)
   }
-  const inputPrice = convertPricing(model.pricing.prompt)
-  const outputPrice = convertPricing(model.pricing.completion)
-  const imagePrice = convertPricing(model.pricing.image ?? '0', true)
-  const inputCacheReadPrice = convertPricing(
-    model.pricing.input_cache_read ?? '0',
-  )
-  const inputCacheWritePrice = convertPricing(
-    model.pricing.input_cache_write ?? '0',
-  )
-
   // The @openrouter/sdk's ChatRequest$outboundSchema strips any keys it
   // doesn't declare, so these arrive at OpenRouter as empty. We omit them
   // from the public type surface to avoid silently no-op'ing user input.
@@ -419,18 +394,6 @@ function generateModelMetaString(model: OpenRouterModel): string {
     )
   }
 
-  lines.push(`    pricing: {`)
-  lines.push(`      text: {`)
-  lines.push(`        input: {`)
-  lines.push(`          normal: ${inputPrice},`)
-  lines.push(`          cached: ${inputCacheReadPrice + inputCacheWritePrice},`)
-  lines.push(`        },`)
-  lines.push(`        output: {`)
-  lines.push(`          normal: ${outputPrice},`)
-  lines.push(`        },`)
-  lines.push(`      },`)
-  lines.push(`      image: ${imagePrice},`)
-  lines.push(`    },`)
   const reasoning =
     existingReasoning[model.id] ??
     openAIReasoningShape(model.reasoning?.supported_efforts)

@@ -1,4 +1,4 @@
-import { createOpenAIClient } from '@tanstack/openai-base'
+import { clientFor, createOpenAIClient } from '@tanstack/openai-base'
 import { BaseTranscriptionAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
 import {
@@ -18,7 +18,10 @@ import type {
   TranscriptionResult,
 } from '@tanstack/ai'
 import type OpenAI_SDK from 'openai'
-import type { OpenAIClientLike } from '@tanstack/openai-base'
+import type {
+  OpenAIClientLike,
+  OpenaiPostAudioTranscriptionsBody,
+} from '@tanstack/openai-base'
 import type { LovableTranscriptionModel } from '../model-meta'
 import type { LovableTranscriptionProviderOptions } from '../audio/transcription-provider-options'
 import type { LovableClientConfig } from '../utils/client'
@@ -86,6 +89,8 @@ export class LovableTranscriptionAdapter<
   readonly name = 'lovable' as const
 
   protected client: OpenAIClientLike
+  /** The fetch that the adapter gave the client. */
+  private readonly baseFetch: LovableClientConfig['fetch']
 
   constructor(
     { defaultModelOptions, ...config }: LovableTranscriptionConfig,
@@ -93,6 +98,7 @@ export class LovableTranscriptionAdapter<
   ) {
     super(model, { defaultModelOptions })
     this.client = createOpenAIClient(withLovableDefaults(config))
+    this.baseFetch = config.fetch
   }
 
   async transcribe(
@@ -108,7 +114,11 @@ export class LovableTranscriptionAdapter<
         { provider: this.name, model },
       )
 
-      const response = await this.client.audio.transcriptions.create(
+      const response = await clientFor(
+        this.client,
+        options,
+        this.baseFetch,
+      ).audio.transcriptions.create(
         request,
         openaiRequestOptions(options.abortSignal),
       )
@@ -135,7 +145,7 @@ export class LovableTranscriptionAdapter<
 
   private buildTranscriptionRequest(
     options: TranscriptionOptions<LovableTranscriptionProviderOptions>,
-  ): OpenAI_SDK.Audio.TranscriptionCreateParamsNonStreaming {
+  ): OpenaiPostAudioTranscriptionsBody & { stream?: false | null } {
     const { model, audio, language, prompt, responseFormat, modelOptions } =
       options
     const file = this.prepareAudioFile(audio)
@@ -162,7 +172,9 @@ export class LovableTranscriptionAdapter<
       )
     }
 
-    const request: OpenAI_SDK.Audio.TranscriptionCreateParamsNonStreaming = {
+    const request: OpenaiPostAudioTranscriptionsBody & {
+      stream?: false | null
+    } = {
       ...modelOptions,
       model,
       file,

@@ -1,5 +1,14 @@
 # @tanstack/ai-isolate-node
 
+## 1.1.2
+
+### Patch Changes
+
+- [#2508](https://github.com/TanStack/ai/pull/2508) [`a9803be`](https://github.com/TanStack/ai/commit/a9803bee074d5ba0e2775560c8047d6f3cfcc63a) - Declare the correct Node.js support for the isolated-vm 7 dependency: `engines.node` is now `>=24`, and the README documents Node.js 24 and 26 support, the shipped prebuilt binaries, and that `--no-node-snapshot` is no longer needed. The package already could not run on Node.js 22, because isolated-vm 7 requires Node.js 24 or later.
+
+- Updated dependencies []:
+  - @tanstack/ai-isolate@1.2.0
+
 ## 1.1.1
 
 ### Patch Changes

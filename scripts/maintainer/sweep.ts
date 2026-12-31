@@ -25,7 +25,7 @@ import {
   planLabelChanges,
 } from './actions.ts'
 import { classifyAll } from './classify.ts'
-import { collectSnapshot } from './collect.ts'
+import { collectSnapshot } from './collect-github.ts'
 import { buildAckComment, buildReproComment } from './comments.ts'
 import { isRosterMaintainer, loadConfig } from './config.ts'
 import { createGitHubClient } from './github.ts'
@@ -35,7 +35,7 @@ import {
   routeIssue,
   routePR,
 } from './route.ts'
-import { isDryRun, resolveToken, writeStepSummary } from './env.ts'
+import { isDryRun, resolveGitHubToken, writeStepSummary } from './env.ts'
 import type { Mutation } from './actions.ts'
 import type { PRItem, RepoSnapshot, ToolsetConfig } from './types.ts'
 
@@ -238,7 +238,7 @@ function summarize(plan: SweepPlan, dryRun: boolean): string {
 async function main(): Promise<void> {
   const dryRun = isDryRun()
   const config = await loadConfig()
-  const client = createGitHubClient({ token: await resolveToken() })
+  const client = createGitHubClient({ token: await resolveGitHubToken() })
 
   console.log(`Collecting snapshot of ${config.repo}…`)
   const snapshot = await collectSnapshot(client, config)

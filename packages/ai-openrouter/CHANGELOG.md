@@ -1,5 +1,39 @@
 # @tanstack/ai-openrouter
 
+## 1.4.1
+
+### Patch Changes
+
+- [#2613](https://github.com/TanStack/ai/pull/2613) [`8dd05d3`](https://github.com/TanStack/ai/commit/8dd05d3623f974cbdb33b5b64ab200604ce7d5c6) - Make the newly synced models work. `chat({ reasoning })` now has levels for `claude-opus-5-6` and `claude-sonnet-5-6`, and `toolChoice` no longer sends them a forced tool, which they reject. `eleven_ttv_v4` now type-checks, because `@elevenlabs/elevenlabs-js` is at 2.85, and it accepts reference audio. OpenRouter `:variant` ids with their own catalog row, such as `nvidia/nemotron-3-ultra-550b-a55b:free`, no longer claim the combined tools and `outputSchema` support of their base model.
+
+- [#2610](https://github.com/TanStack/ai/pull/2610) [`f68cbf4`](https://github.com/TanStack/ai/commit/f68cbf4dd79e34748d6807341d0eaba604655160) - Update model metadata from modelschemas
+
+## 1.4.0
+
+### Minor Changes
+
+- [#2368](https://github.com/TanStack/ai/pull/2368) [`5b542e2`](https://github.com/TanStack/ai/commit/5b542e2b8bc8796729a613518d65850bf80999b8) - Add OpenRouter speech-to-text adapters with base64 audio input, transcription options, timestamps, and billed usage and cost.
+
+- [#2511](https://github.com/TanStack/ai/pull/2511) [`8b40380`](https://github.com/TanStack/ai/commit/8b40380cbfc709d94587e2594dbab5cfacd4ca26) - `generateTranscription()` takes a `wrapFetch` option, the same as `chat()`. It wraps the fetch of that one transcription request, so a call can send its own headers, such as an idempotency key. The transcription adapters of OpenAI, OpenAI-compatible servers, Lovable, Groq, Grok, BytePlus, OpenRouter, and Cloudflare (REST path) support it. The Vercel AI Gateway transcription adapter supports it too. `@tanstack/openai-base` exports `clientFor`, which gives the client of one call with a `wrapFetch`.
+
+### Patch Changes
+
+- [#1308](https://github.com/TanStack/ai/pull/1308) [`95ebe3d`](https://github.com/TanStack/ai/commit/95ebe3d19a4ccc3567c04e40aee34decff0877d0) - Model metadata no longer carries prices. Nothing read them, and prices change faster than a package release. To price a call, read the live rate card from modelschemas: see the Model Prices guide.
+
+- [#2466](https://github.com/TanStack/ai/pull/2466) [`6e67bc7`](https://github.com/TanStack/ai/commit/6e67bc731b12a46e1f9590436d6245c19ad99f01) - Report a stream that ends without a finish reason as `RUN_ERROR`, keeping any already-delivered text. An empty stream now emits one `RUN_STARTED` and one `RUN_ERROR` instead of no events.
+
+- [#2467](https://github.com/TanStack/ai/pull/2467) [`ab9f96c`](https://github.com/TanStack/ai/commit/ab9f96cd90fae45c73e7de369284f7a233530ee3) - Reset OpenRouter Chat Completions reasoning lifecycle state after closing a reasoning block so interleaved reasoning deltas open a fresh balanced `REASONING_START`/`REASONING_END` pair, and flush/reset `StreamProcessor` text segment state when a new thinking part is appended after text so visible text is not duplicated.
+
+- [#2302](https://github.com/TanStack/ai/pull/2302) [`94d36d4`](https://github.com/TanStack/ai/commit/94d36d4f70a320f2d3d2bd03e64affa0c59dfa1c) - A Responses stream that ends with `response.incomplete` because of `max_output_tokens` or `content_filter` now finishes with `RUN_FINISHED` carrying the response's usage and `finishReason` `'length'` or `'content_filter'`, and includes text that arrived only on that event. `response.failed`, an incomplete response with another or no reason, and a structured output that cannot be parsed still end in `RUN_ERROR`.
+
+- [#2507](https://github.com/TanStack/ai/pull/2507) [`1601fcd`](https://github.com/TanStack/ai/commit/1601fcd6a8e1bd7fcc0ea98b448852f2c645dae4) - Fix the Agent Skills link in the package READMEs. It pointed at a `skills` folder inside each package, which does not exist for most packages. It now points at the user-level skills in the repository root.
+
+- [#2072](https://github.com/TanStack/ai/pull/2072) [`aebd902`](https://github.com/TanStack/ai/commit/aebd9025f7290d1a4d8ee7e911590b668e20fbff) - Update model metadata from modelschemas and the gateway catalogs
+
+- Updated dependencies [[`c5a31eb`](https://github.com/TanStack/ai/commit/c5a31eb62f51c368fdc9d609f49dbf97c20f26a5), [`687aabc`](https://github.com/TanStack/ai/commit/687aabc24e30c579713f13cdb178db95428e5667), [`7b7dc89`](https://github.com/TanStack/ai/commit/7b7dc892865191c21f3b80a1e5b404ba2addb987), [`b8ddd1c`](https://github.com/TanStack/ai/commit/b8ddd1ca462f82502c6288fed6bc211cf558d271), [`f27a6aa`](https://github.com/TanStack/ai/commit/f27a6aa1c61ded102549fc0544aa7871ec62dc53), [`b835085`](https://github.com/TanStack/ai/commit/b8350856d7961f311ff0f1a43c6f7d4fe457663e), [`3945afb`](https://github.com/TanStack/ai/commit/3945afb323664ba6676d8a022eda15b8280c0c47), [`780ec8e`](https://github.com/TanStack/ai/commit/780ec8e53b37a8d9215f2b93fefaba06cfea0b98), [`07d1db3`](https://github.com/TanStack/ai/commit/07d1db332b04e271e04364874f5cb36a705f0418), [`19912ac`](https://github.com/TanStack/ai/commit/19912aca1df5006c0c12afcd2d32fb3af9ff3502), [`ab9f96c`](https://github.com/TanStack/ai/commit/ab9f96cd90fae45c73e7de369284f7a233530ee3), [`5e45218`](https://github.com/TanStack/ai/commit/5e4521811d21c4a02d982d7ce57dac7788859092), [`1601fcd`](https://github.com/TanStack/ai/commit/1601fcd6a8e1bd7fcc0ea98b448852f2c645dae4), [`179b6da`](https://github.com/TanStack/ai/commit/179b6dabe8c92371405c292de648585d89fb2dfb), [`d808481`](https://github.com/TanStack/ai/commit/d808481896f7fc5e5dfc2bceaaf26328bfe9292e), [`a555ae8`](https://github.com/TanStack/ai/commit/a555ae87c5b9aa80bee92520f7f452a4da0b9bee), [`5ea87a0`](https://github.com/TanStack/ai/commit/5ea87a0dd20ca99a089d9833ff0d22541d7e7038), [`40f3c67`](https://github.com/TanStack/ai/commit/40f3c6711133a30fe55bbd265075c12624584085), [`a244a07`](https://github.com/TanStack/ai/commit/a244a0763c606a3bcf2be31bcecbf08222a7fb1f), [`60440e0`](https://github.com/TanStack/ai/commit/60440e01eaf52ad00d01cd7af8b7411bb05c3f31), [`8b40380`](https://github.com/TanStack/ai/commit/8b40380cbfc709d94587e2594dbab5cfacd4ca26)]:
+  - @tanstack/ai@1.15.0
+  - @tanstack/ai-utils@1.2.0
+
 ## 1.3.0
 
 ### Minor Changes

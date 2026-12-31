@@ -97,7 +97,7 @@ export function generateToolWrappers(
           const callId = 'tc_' + (__toolCallIdx++);
           const result = __toolResults[callId];
           if (!result) {
-            __pendingToolCalls.push({ id: callId, name: '${tool.name}', args: input });
+            __pendingToolCalls.push({ id: callId, name: '${tool.name}', args: input ?? {} });
             throw new __ToolCallNeeded(callId);
           }
           if (!result.success) {
@@ -110,7 +110,7 @@ export function generateToolWrappers(
       wrappers.push(`
         async function ${tool.name}(input) {
           const callId = 'tc_' + (__toolCallIdx++);
-          __pendingToolCalls.push({ id: callId, name: '${tool.name}', args: input });
+          __pendingToolCalls.push({ id: callId, name: '${tool.name}', args: input ?? {} });
           throw new __ToolCallNeeded(callId);
         }
       `)
@@ -148,11 +148,24 @@ export function wrapCode(
       }
 
       // Console capture
+      const __formatConsoleArg = (arg) => {
+        try {
+          if (typeof arg === 'object' && !(arg instanceof Error)) {
+            const json = JSON.stringify(arg);
+            if (json !== undefined) return json;
+          }
+        } catch {}
+        try {
+          return String(arg);
+        } catch {
+          return '[Unserializable]';
+        }
+      };
       const console = {
-        log: (...args) => __logs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
-        error: (...args) => __logs.push('ERROR: ' + args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
-        warn: (...args) => __logs.push('WARN: ' + args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
-        info: (...args) => __logs.push('INFO: ' + args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')),
+        log: (...args) => __logs.push(args.map(__formatConsoleArg).join(' ')),
+        error: (...args) => __logs.push('ERROR: ' + args.map(__formatConsoleArg).join(' ')),
+        warn: (...args) => __logs.push('WARN: ' + args.map(__formatConsoleArg).join(' ')),
+        info: (...args) => __logs.push('INFO: ' + args.map(__formatConsoleArg).join(' ')),
       };
 
       // Tool wrappers

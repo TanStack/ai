@@ -730,9 +730,11 @@ function chmodCommand(files: ReadonlyArray<PlannedFile>) {
     paths.push(shellQuote(file.path))
     pathsByMode.set(file.mode, paths)
   }
+  // `--` goes before the mode. The `chmod` of macOS reads a later `--` as a
+  // file name.
   return Array.from(
     pathsByMode,
-    ([mode, paths]) => `chmod ${mode.toString(8)} -- ${paths.join(' ')}`,
+    ([mode, paths]) => `chmod -- ${mode.toString(8)} ${paths.join(' ')}`,
   ).join(' && ')
 }
 

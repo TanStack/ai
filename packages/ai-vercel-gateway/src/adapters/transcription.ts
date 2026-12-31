@@ -149,6 +149,7 @@ export class VercelGatewayTranscriptionAdapter<
             : {}),
         },
         abortSignal,
+        ...(options.wrapFetch ? { wrapFetch: options.wrapFetch } : {}),
       })
       if (!isRecord(json) || typeof json.text !== 'string') {
         throw new Error(

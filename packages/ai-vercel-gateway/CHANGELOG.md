@@ -1,5 +1,46 @@
 # @tanstack/ai-vercel-gateway
 
+## 1.3.1
+
+### Patch Changes
+
+- [#2610](https://github.com/TanStack/ai/pull/2610) [`f68cbf4`](https://github.com/TanStack/ai/commit/f68cbf4dd79e34748d6807341d0eaba604655160) - Update model metadata from modelschemas
+
+- Updated dependencies [[`990cd94`](https://github.com/TanStack/ai/commit/990cd947996579127117f027d4e0e8c4dbb3873c)]:
+  - @tanstack/openai-base@1.5.0
+
+## 1.3.0
+
+### Minor Changes
+
+- [#2511](https://github.com/TanStack/ai/pull/2511) [`8b40380`](https://github.com/TanStack/ai/commit/8b40380cbfc709d94587e2594dbab5cfacd4ca26) - `generateTranscription()` takes a `wrapFetch` option, the same as `chat()`. It wraps the fetch of that one transcription request, so a call can send its own headers, such as an idempotency key. The transcription adapters of OpenAI, OpenAI-compatible servers, Lovable, Groq, Grok, BytePlus, OpenRouter, and Cloudflare (REST path) support it. The Vercel AI Gateway transcription adapter supports it too. `@tanstack/openai-base` exports `clientFor`, which gives the client of one call with a `wrapFetch`.
+
+- [#2518](https://github.com/TanStack/ai/pull/2518) [`357860b`](https://github.com/TanStack/ai/commit/357860bbdf5ca9fb5b8cd74e6fa0d95d4c1087eb) - Add speech, transcription, video, and rerank adapters for Vercel AI Gateway:
+  - `vercelGatewaySpeech` / `createVercelGatewaySpeech` for `generateSpeech()`.
+  - `vercelGatewayTranscription` / `createVercelGatewayTranscription` for `generateTranscription()`.
+  - `vercelGatewayVideo` / `createVercelGatewayVideo` for `generateVideo()`. The types check `size`, `duration`, and `resolution` for each model.
+  - `vercelGatewayRerank` / `createVercelGatewayRerank` for `rerank()`.
+
+  The package also exports generated model lists from the gateway catalog: `VERCEL_GATEWAY_SPEECH_MODELS`, `VERCEL_GATEWAY_TRANSCRIPTION_MODELS`, `VERCEL_GATEWAY_VIDEO_MODELS`, `VERCEL_GATEWAY_RERANKING_MODELS`, `VERCEL_GATEWAY_EVALUATION_MODELS`, and `VERCEL_GATEWAY_REALTIME_MODELS`.
+
+  `vercelGatewayDecider` now calls `POST /v4/ai/decision-model`, not `/v4/ai/evaluation-model`. Changes you can see:
+  - The model type accepts any id in `VERCEL_GATEWAY_EVALUATION_MODELS`, not only `typesafe-ai/jev`.
+  - `modelOptions.maxOutputTokens` and `modelOptions.reasoning` go to the request body. All other `modelOptions` keys go to `providerOptions`. Before, they went to the top level of the body.
+  - A refused question throws an `EvaluateError` with the code `refusal`.
+  - The `legend` of a score answer maps each level index to the level label that you sent.
+  - Error messages start with "Vercel Gateway decision" and not with "Vercel Gateway evaluate".
+
+### Patch Changes
+
+- [#2072](https://github.com/TanStack/ai/pull/2072) [`aebd902`](https://github.com/TanStack/ai/commit/aebd9025f7290d1a4d8ee7e911590b668e20fbff) - Update model metadata from modelschemas and the gateway catalogs
+
+- [#2500](https://github.com/TanStack/ai/pull/2500) [`53f9ddd`](https://github.com/TanStack/ai/commit/53f9dddb33642cdb994eb2c880780c99b2bec386) - Stop classifying explicit non-chat Vercel AI Gateway catalog types (`speech`, `transcription`, `realtime`, `evaluation`, `extraction`, and other unrecognized non-empty `type` values) as chat models, and regenerate `model-meta.ts` from the pinned catalog.
+
+- Updated dependencies [[`c5a31eb`](https://github.com/TanStack/ai/commit/c5a31eb62f51c368fdc9d609f49dbf97c20f26a5), [`33cdfd7`](https://github.com/TanStack/ai/commit/33cdfd7dc87d59e9537e84d8cdafb26d8419874d), [`687aabc`](https://github.com/TanStack/ai/commit/687aabc24e30c579713f13cdb178db95428e5667), [`7b7dc89`](https://github.com/TanStack/ai/commit/7b7dc892865191c21f3b80a1e5b404ba2addb987), [`b8ddd1c`](https://github.com/TanStack/ai/commit/b8ddd1ca462f82502c6288fed6bc211cf558d271), [`f27a6aa`](https://github.com/TanStack/ai/commit/f27a6aa1c61ded102549fc0544aa7871ec62dc53), [`b835085`](https://github.com/TanStack/ai/commit/b8350856d7961f311ff0f1a43c6f7d4fe457663e), [`3945afb`](https://github.com/TanStack/ai/commit/3945afb323664ba6676d8a022eda15b8280c0c47), [`780ec8e`](https://github.com/TanStack/ai/commit/780ec8e53b37a8d9215f2b93fefaba06cfea0b98), [`07d1db3`](https://github.com/TanStack/ai/commit/07d1db332b04e271e04364874f5cb36a705f0418), [`19912ac`](https://github.com/TanStack/ai/commit/19912aca1df5006c0c12afcd2d32fb3af9ff3502), [`ab9f96c`](https://github.com/TanStack/ai/commit/ab9f96cd90fae45c73e7de369284f7a233530ee3), [`5e45218`](https://github.com/TanStack/ai/commit/5e4521811d21c4a02d982d7ce57dac7788859092), [`1601fcd`](https://github.com/TanStack/ai/commit/1601fcd6a8e1bd7fcc0ea98b448852f2c645dae4), [`a790166`](https://github.com/TanStack/ai/commit/a790166e0fe7f9d702afad95cb3de5c9dc2e7b4d), [`179b6da`](https://github.com/TanStack/ai/commit/179b6dabe8c92371405c292de648585d89fb2dfb), [`d808481`](https://github.com/TanStack/ai/commit/d808481896f7fc5e5dfc2bceaaf26328bfe9292e), [`a555ae8`](https://github.com/TanStack/ai/commit/a555ae87c5b9aa80bee92520f7f452a4da0b9bee), [`5ea87a0`](https://github.com/TanStack/ai/commit/5ea87a0dd20ca99a089d9833ff0d22541d7e7038), [`40f3c67`](https://github.com/TanStack/ai/commit/40f3c6711133a30fe55bbd265075c12624584085), [`a244a07`](https://github.com/TanStack/ai/commit/a244a0763c606a3bcf2be31bcecbf08222a7fb1f), [`60440e0`](https://github.com/TanStack/ai/commit/60440e01eaf52ad00d01cd7af8b7411bb05c3f31), [`8b40380`](https://github.com/TanStack/ai/commit/8b40380cbfc709d94587e2594dbab5cfacd4ca26)]:
+  - @tanstack/ai@1.15.0
+  - @tanstack/openai-base@1.4.0
+  - @tanstack/ai-utils@1.2.0
+
 ## 1.2.0
 
 ### Minor Changes

@@ -1,7 +1,7 @@
 /**
  * Shared types for the maintainer toolset (sweep + scorecard).
  *
- * The data layer (collect.ts) normalizes GitHub GraphQL responses into these
+ * The data layer (collect.ts) maps TanStack Source REST responses into these
  * shapes; everything downstream (classify.ts, route.ts, metrics.ts) is pure
  * and operates only on these types, so it can be unit-tested with fixtures.
  */
@@ -10,7 +10,7 @@ export type CIState = 'success' | 'failure' | 'pending' | 'unknown'
 
 export interface TimelineEvent {
   kind: 'comment' | 'review' | 'commit' | 'assigned' | 'review-requested'
-  /** GitHub login, or null when the account was deleted / unresolvable. */
+  /** Source username, or null when the account is not known. */
   actor: string | null
   isBot: boolean
   /** ISO timestamp. */
@@ -30,7 +30,7 @@ export interface PRItem {
   url: string
   author: string | null
   authorIsBot: boolean
-  /** ISO timestamp of the author account creation, when resolvable. */
+  /** ISO timestamp of the author account creation. Source does not expose it, so null. */
   authorAccountCreatedAt: string | null
   authorAssociation: string
   createdAt: string
@@ -40,8 +40,9 @@ export interface PRItem {
   mergeable: string
   /** '' | APPROVED | CHANGES_REQUESTED | REVIEW_REQUIRED */
   reviewDecision: string
-  additions: number
-  deletions: number
+  /** Line counts from the diff; null when Source has not produced it yet. */
+  additions: number | null
+  deletions: number | null
   changedFiles: number
   /** All changed paths, paginated during collection. */
   files: Array<string>
@@ -49,7 +50,7 @@ export interface PRItem {
   assignees: Array<string>
   requestedReviewers: Array<string>
   ciState: CIState
-  /** Issue numbers this PR closes (via closingIssuesReferences). */
+  /** Issue numbers this PR fixes (the Source item's `fixes`). */
   linkedIssues: Array<number>
   timeline: Array<TimelineEvent>
 }
@@ -109,8 +110,10 @@ export interface RepoSnapshot {
   repo: string
   /** ISO timestamp the snapshot was taken. */
   takenAt: string
-  /** CODEOWNERS from the default branch, never from PR code. */
+  /** CODEOWNERS rules of the default branch (Source `/codeowners`), as text lines. Never from PR code. */
   codeowners: string
+  /** Logins on `@TanStack/tanstack-core` from `/codeowners` `people`. Empty when the token cannot see them. */
+  coreReviewers: Array<string>
   prs: Array<PRItem>
   issues: Array<IssueItem>
   discussions: Array<DiscussionItem>

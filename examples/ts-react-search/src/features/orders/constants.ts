@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { fallback } from '@tanstack/zod-adapter'
 import type { OrderStatus, PaymentMethod } from './types'
 
 export const ORDER_STATUSES = [
@@ -41,8 +40,8 @@ export const orderSchema = z.object({
 })
 
 export const ordersSearchSchema = z.object({
-  status: fallback(z.enum(ORDER_STATUSES).optional(), undefined),
-  paymentMethod: fallback(z.enum(PAYMENT_METHODS).optional(), undefined),
-  from: fallback(z.string().optional(), undefined),
-  to: fallback(z.string().optional(), undefined),
+  status: z.enum(ORDER_STATUSES).optional().catch(undefined),
+  paymentMethod: z.enum(PAYMENT_METHODS).optional().catch(undefined),
+  from: z.string().optional().catch(undefined),
+  to: z.string().optional().catch(undefined),
 })

@@ -1,7 +1,7 @@
 import { BaseTranscriptionAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
 import { base64ToArrayBuffer } from '@tanstack/ai-utils'
-import { createOpenAIClient } from '@tanstack/openai-base'
+import { clientFor, createOpenAIClient } from '@tanstack/openai-base'
 import { toFile } from 'openai/uploads'
 import type { TranscriptionOptions, TranscriptionResult } from '@tanstack/ai'
 import type { OpenAIClientLike } from '@tanstack/openai-base'
@@ -32,6 +32,8 @@ export class OpenAICompatibleTranscriptionAdapter<
 > extends BaseTranscriptionAdapter<TModel, Record<string, unknown>> {
   readonly name: string
   protected client: OpenAIClientLike
+  /** The fetch that the adapter gave the client. */
+  private readonly baseFetch: ClientOptions['fetch']
 
   constructor(model: TModel, config: OpenAICompatibleTranscriptionConfig) {
     const {
@@ -42,6 +44,7 @@ export class OpenAICompatibleTranscriptionAdapter<
     super(model, { defaultModelOptions })
     this.name = name
     this.client = createOpenAIClient(clientOptions)
+    this.baseFetch = clientOptions.fetch
   }
 
   async transcribe(
@@ -81,7 +84,11 @@ export class OpenAICompatibleTranscriptionAdapter<
         | Pick<
             TranscriptionResult,
             'text' | 'language' | 'duration' | 'segments' | 'words'
-          > = await this.client.audio.transcriptions.create(
+          > = await clientFor(
+        this.client,
+        options,
+        this.baseFetch,
+      ).audio.transcriptions.create(
         {
           ...options.modelOptions,
           model,

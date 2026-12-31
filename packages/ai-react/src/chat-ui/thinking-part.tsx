@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 
 export interface ThinkingPartProps {
   /** The thinking content to render */
@@ -41,12 +41,12 @@ export interface ThinkingPartProps {
  * />
  * ```
  */
-export function ThinkingPart({
+export const ThinkingPart = memo(function ThinkingPart({
   content,
   className = '',
   isComplete = false,
 }: ThinkingPartProps) {
-  const [isCollapsed, setIsCollapsed] = useState(false)
+  const [isCollapsed, setIsCollapsed] = useState(isComplete)
 
   // Auto-collapse when thinking completes
   useEffect(() => {
@@ -80,4 +80,4 @@ export function ThinkingPart({
       )}
     </div>
   )
-}
+})

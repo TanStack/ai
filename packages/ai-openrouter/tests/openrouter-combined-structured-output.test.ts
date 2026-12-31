@@ -174,18 +174,13 @@ describe('OpenRouter combined tools + outputSchema', () => {
           'k',
         ).supportsCombinedToolsAndSchema(),
       ).toBe(false)
-      const modelWithoutCombined = OPENROUTER_CHAT_MODELS.find(
-        (id) => !OPENROUTER_COMBINED_TOOLS_AND_SCHEMA_MODELS.has(id),
+      // Includes `:variant` ids that support less than their base model.
+      const wrong = OPENROUTER_CHAT_MODELS.filter(
+        (id) =>
+          !OPENROUTER_COMBINED_TOOLS_AND_SCHEMA_MODELS.has(id) &&
+          openRouterSupportsCombinedToolsAndSchema(id),
       )
-      if (modelWithoutCombined === undefined) {
-        throw new Error('catalog has no model outside the combined set')
-      }
-      expect(
-        createOpenRouterText(
-          modelWithoutCombined,
-          'k',
-        ).supportsCombinedToolsAndSchema(),
-      ).toBe(false)
+      expect(wrong).toEqual([])
     })
 
     it('mirrors the gate on the Responses adapter', () => {

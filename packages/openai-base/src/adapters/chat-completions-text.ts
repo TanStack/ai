@@ -22,15 +22,15 @@ import { clientFor, extractRequestOptions } from '../utils/request-options'
 import type { Fetch } from '../utils/request-options'
 import {
   makeStructuredOutputCompatibleWithMap,
-  structuredOutputRecordOptions,
+  structuredOutputSchemaOptions,
   warnStrictFallback,
 } from '../utils/schema-converter'
 import {
   createToolInputNormalizer,
-  restoreRecords,
+  restoreStrictValue,
 } from '../utils/tool-input-normalizer'
 import type {
-  OpenAIBaseTextAdapterOptions,
+  OpenAICompatibleTextAdapterOptions,
   StrictSchemaOptions,
   StructuredOutputCompatibility,
 } from '../utils/schema-converter'
@@ -46,6 +46,7 @@ import {
 import { convertToolsToChatCompletionsFormat } from './chat-completions-tool-converter'
 import type OpenAI from 'openai'
 import type { OpenAIClientLike } from '../client/index'
+import type { OpenaiPostChatCompletionsBody } from '../generated/client/types'
 import type {
   StructuredOutputOptions,
   StructuredOutputResult,
@@ -149,8 +150,9 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     return buildChatCompletionsUsage(usage)
   }
 
-  /** See {@link OpenAIBaseTextAdapterOptions.strictFallbackWarning}. */
+  /** See {@link OpenAICompatibleTextAdapterOptions.strictFallbackWarning}. */
   protected readonly strictFallbackWarning: boolean
+  private readonly strictTools: boolean
 
   /** The fetch that the adapter gave the client. */
   private readonly baseFetch: Fetch | undefined
@@ -169,7 +171,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     model: TModel,
     name: string,
     client: OpenAIClientLike,
-    options: OpenAIBaseTextAdapterOptions & {
+    options: OpenAICompatibleTextAdapterOptions & {
       fetch?: Fetch | undefined
       defaultModelOptions?: TProviderOptions | undefined
     } = {},
@@ -177,7 +179,9 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     super({ defaultModelOptions: options.defaultModelOptions }, model)
     this.name = name
     this.client = client
-    this.strictFallbackWarning = options.strictFallbackWarning ?? true
+    this.strictTools = options.strictTools ?? true
+    this.strictFallbackWarning =
+      this.strictTools && (options.strictFallbackWarning ?? true)
     this.baseFetch = options.fetch
   }
 
@@ -213,18 +217,17 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
         { provider: this.name, model: this.model },
       )
       const streamOptions = this.streamOptions(options.model)
+      // @ts-expect-error public type mismatch: ChatCompletionCreateParamsStreaming vs OpenaiPostChatCompletionsBody, top_logprobs (null)
+      const body: OpenaiPostChatCompletionsBody & { stream: true } = {
+        ...requestParams,
+        stream: true,
+        ...(streamOptions && { stream_options: streamOptions }),
+      }
       const stream = await clientFor(
         this.client,
         options,
         this.baseFetch,
-      ).chat.completions.create(
-        {
-          ...requestParams,
-          stream: true,
-          ...(streamOptions && { stream_options: streamOptions }),
-        },
-        extractRequestOptions(options.request),
-      )
+      ).chat.completions.create(body, extractRequestOptions(options.request))
 
       yield* this.processStreamChunks(stream, options, aguiState)
     } catch (error: unknown) {
@@ -379,30 +382,28 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     const responseFormat = this.chatCompletionsResponseFormat(
       jsonMode,
       outputSchema,
-      structuredOutputRecordOptions(outputSchema),
+      structuredOutputSchemaOptions(outputSchema),
     )
 
     try {
       // Strip stream_options which is only valid for streaming calls
-      const {
-        stream_options: _,
-        stream: __,
-        ...cleanParams
-      } = requestParams as any
+      const { stream_options: _, stream: __, ...cleanParams } = requestParams
       chatOptions.logger.request(
         `activity=structuredOutput provider=${this.name} model=${this.model} messages=${chatOptions.messages.length}`,
         { provider: this.name, model: this.model },
       )
+      // @ts-expect-error public type mismatch: ChatCompletionCreateParamsStreaming vs OpenaiPostChatCompletionsBody, top_logprobs (null)
+      const body: OpenaiPostChatCompletionsBody & { stream: false } = {
+        ...cleanParams,
+        stream: false,
+        response_format: responseFormat,
+      }
       const response = await clientFor(
         this.client,
         chatOptions,
         this.baseFetch,
       ).chat.completions.create(
-        {
-          ...cleanParams,
-          stream: false,
-          response_format: responseFormat,
-        },
+        body,
         extractRequestOptions(chatOptions.request),
       )
 
@@ -508,7 +509,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     const responseFormat = this.chatCompletionsResponseFormat(
       jsonMode,
       outputSchema,
-      structuredOutputRecordOptions(outputSchema),
+      structuredOutputSchemaOptions(outputSchema),
     )
 
     const aguiState = {
@@ -528,6 +529,21 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     let lastResponseId: string | undefined
     let finishReason: string | null = null
     let lastUsage: TokenUsage | undefined
+
+    const refusalError = (): AdapterYieldChunk => {
+      const message = `Model refused: ${refusal}`
+      return {
+        type: EventType.RUN_ERROR,
+        metadata: this.sourceMetadata(chatOptions.model),
+        runId: aguiState.runId,
+        model: lastModel || chatOptions.model,
+        timestamp: Date.now(),
+        message,
+        code: 'refusal',
+        error: { message, code: 'refusal' },
+        ...(lastUsage && { usage: lastUsage }),
+      }
+    }
 
     const closeReasoningLifecycle = function* (this: {
       name: string
@@ -568,17 +584,19 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
       )
 
       const streamOptions = this.streamOptions(chatOptions.model)
+      // @ts-expect-error public type mismatch: ChatCompletionCreateParamsStreaming vs OpenaiPostChatCompletionsBody, top_logprobs (null)
+      const body: OpenaiPostChatCompletionsBody & { stream: true } = {
+        ...cleanParams,
+        stream: true,
+        ...(streamOptions && { stream_options: streamOptions }),
+        response_format: responseFormat,
+      }
       const stream = await clientFor(
         this.client,
         chatOptions,
         this.baseFetch,
       ).chat.completions.create(
-        {
-          ...cleanParams,
-          stream: true,
-          ...(streamOptions && { stream_options: streamOptions }),
-          response_format: responseFormat,
-        },
+        body,
         extractRequestOptions(chatOptions.request),
       )
 
@@ -694,18 +712,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
       }
 
       if (refusal) {
-        const message = `Model refused: ${refusal}`
-        yield {
-          type: EventType.RUN_ERROR,
-          metadata: this.sourceMetadata(chatOptions.model),
-          runId: aguiState.runId,
-          model: lastModel || chatOptions.model,
-          timestamp: Date.now(),
-          message,
-          code: 'refusal',
-          error: { message, code: 'refusal' },
-          ...(lastUsage && { usage: lastUsage }),
-        }
+        yield refusalError()
         return
       }
 
@@ -810,11 +817,26 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
         `${this.name}.structuredOutputStream failed`,
       )
 
+      // The model refused before the stream failed: report the refusal.
+      // A caller abort stays an abort.
+      if (refusal && !isAbort) {
+        chatOptions.logger.errors(
+          `${this.name}.structuredOutputStream failed after a refusal`,
+          {
+            error: errorPayload,
+            source: `${this.name}.structuredOutputStream`,
+          },
+        )
+        yield refusalError()
+        return
+      }
+
       // Conditional `code` spread keeps the wire shape spec-compliant under
       // `exactOptionalPropertyTypes`: AG-UI's `RunErrorEvent.code` is `string?`
       // (absent vs explicit `undefined` matter).
       const resolvedCode = isAbort ? 'aborted' : errorPayload.code
       const rawEvent = isAbort ? undefined : toRunErrorRawEvent(error)
+      const retryAfterMs = isAbort ? undefined : toRetryAfterMs(error)
       // Log before RUN_ERROR: chat() closes this generator at that yield.
       if (!isAbort) {
         chatOptions.logger.errors(`${this.name}.structuredOutputStream fatal`, {
@@ -834,6 +856,8 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
         message: errorPayload.message,
         ...(resolvedCode !== undefined && { code: resolvedCode }),
         ...(rawEvent !== undefined && { rawEvent }),
+        ...(retryAfterMs !== undefined && { retryAfterMs }),
+        ...(!isAbort && toRunErrorDetails(error)),
         error: {
           message: errorPayload.message,
           ...(resolvedCode !== undefined && { code: resolvedCode }),
@@ -919,6 +943,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     input: unknown,
     tools: ReadonlyArray<AnyTool> | undefined,
   ): unknown {
+    if (!this.strictTools) return input
     return createToolInputNormalizer(tools, (schema, required, options) =>
       this.makeStructuredOutputCompatibleWithMap(schema, required, options),
     )(toolName, input)
@@ -942,7 +967,8 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
   }
 
   /**
-   * Restore records that the strict response format sent as key/value lists.
+   * Undo the strict response format's rewrites: synthesized nulls and records
+   * sent as key/value lists.
    * Uses the same conversion options as the request, so a schema that stayed
    * non-strict on the wire is left alone.
    */
@@ -950,17 +976,18 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     value: unknown,
     schema: Record<string, any>,
   ): unknown {
-    const options = structuredOutputRecordOptions(schema)
+    const options = structuredOutputSchemaOptions(schema)
     if (!options) return value
-    const { nullWideningMap, recordMap } =
+    return restoreStrictValue(
+      value,
       this.makeStructuredOutputCompatibleWithMap(
         schema,
         Array.isArray(schema.required)
           ? (schema.required as Array<string>)
           : undefined,
         options,
-      )
-    return restoreRecords(value, recordMap, nullWideningMap)
+      ),
+    )
   }
 
   /**
@@ -1063,7 +1090,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     aguiState: ChatStreamState,
   ): AsyncIterable<AdapterYieldChunk> {
     const normalizeToolInput = createToolInputNormalizer(
-      options.tools,
+      this.strictTools ? options.tools : undefined,
       (schema, required, recordOptions) =>
         this.makeStructuredOutputCompatibleWithMap(
           schema,
@@ -1083,6 +1110,17 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
     // therefore defer RUN_FINISHED until the iterator is exhausted so we can
     // pick up usage from the trailing chunk regardless of arrival order.
     let lastUsage: TokenUsage | undefined
+    const refusalError = (): AdapterYieldChunk => ({
+      type: EventType.RUN_ERROR,
+      metadata: this.sourceMetadata(options.model),
+      runId: aguiState.runId,
+      model: lastModel || options.model,
+      timestamp: Date.now(),
+      message: refusal,
+      code: 'refusal',
+      error: { message: refusal, code: 'refusal' },
+      ...(lastUsage && { usage: lastUsage }),
+    })
     let endsWithUsageOnlyChunk = false
     let pendingFinishReason:
       | ChatCompletionChunk['choices'][number]['finish_reason']
@@ -1498,17 +1536,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
         }
 
         if (refusal) {
-          yield {
-            type: EventType.RUN_ERROR,
-            metadata: this.sourceMetadata(options.model),
-            runId: aguiState.runId,
-            model: lastModel || options.model,
-            timestamp: Date.now(),
-            message: refusal,
-            code: 'refusal',
-            error: { message: refusal, code: 'refusal' },
-            ...(lastUsage && { usage: lastUsage }),
-          }
+          yield refusalError()
           return
         }
 
@@ -1594,6 +1622,23 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
         }
       }
     } catch (error: unknown) {
+      // A refusal wins over a later stream error. A caller abort stays an
+      // abort.
+      if (refusal && !this.isAbortError(error)) {
+        options.logger.errors(
+          `${this.name}.processStreamChunks failed after a refusal`,
+          {
+            error: this.runErrorPayload(
+              error,
+              `${this.name}.processStreamChunks failed`,
+            ),
+            source: `${this.name}.processStreamChunks`,
+          },
+        )
+        yield refusalError()
+        return
+      }
+
       yield* this.handleChatStreamError(
         error,
         options,
@@ -1638,6 +1683,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
       ? convertToolsToChatCompletionsFormat(
           options.tools,
           this.makeStructuredOutputCompatible.bind(this),
+          this.strictTools,
         )
       : undefined
 
@@ -1726,7 +1772,7 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
           response_format: this.chatCompletionsResponseFormat(
             false,
             combinedSchema,
-            structuredOutputRecordOptions(combinedSchema),
+            structuredOutputSchemaOptions(combinedSchema),
           ),
         }
       : undefined

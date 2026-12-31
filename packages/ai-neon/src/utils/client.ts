@@ -2,15 +2,12 @@ import { getApiKeyFromEnv } from '@tanstack/ai-utils'
 import { normalizeNeonContent } from './normalize-content'
 import type { ClientOptions } from 'openai'
 
-/**
- * The gateway routes on the branch host. Chat Completions serves every chat
- * model, Responses serves the OpenAI models, and Anthropic serves Claude. The
- * Anthropic client appends `/v1/messages` itself.
- */
+/** Each provider client appends its endpoint to this path on the branch host. */
 export const NEON_ROUTES = {
   chat: '/v1', // also serves embeddings
   responses: '/openai/v1',
   anthropic: '/anthropic',
+  typesafe: '/typesafe',
 } as const
 
 export interface NeonClientConfig extends Omit<

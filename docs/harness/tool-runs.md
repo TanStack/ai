@@ -49,7 +49,7 @@ const { text } = await run
 
 - The call goes through your middleware, the input check, and `permissions()`, the same as a model call.
 - The tool call and its result join the transcript, so the next chat turn sees them.
-- A tool that asks for approval stops the turn with an interrupt. Resolve it as you resolve any approval. See [Ask before a tool runs](./permissions).
+- A tool that asks for approval stops the turn with an interrupt. Resolve it as you resolve any approval. The resolve runs the tool, then ends the turn. It does not call the model. See [Ask before a tool runs](./permissions).
 - While an approval waits, `session.tool` is refused with `pending_interrupts`. Answer the approval first.
 - Pass `inputId` to make the run idempotent, as [`send`](./inputs) does.
 

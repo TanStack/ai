@@ -1,11 +1,13 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ImmediateStrategy,
   PunctuationStrategy,
   BatchStrategy,
   WordBoundaryStrategy,
+  SmoothStrategy,
   CompositeStrategy,
 } from '../src/activities/chat/stream/strategies'
+import type { SmoothStrategyOptions } from '../src/activities/chat/stream/index'
 
 describe('Chunk Strategies', () => {
   describe('ImmediateStrategy', () => {
@@ -186,6 +188,153 @@ describe('Chunk Strategies', () => {
 
       expect(strategy.shouldEmit('Hello. ', 'Hello. ')).toBe(true)
       expect(strategy.shouldEmit('World! ', 'Hello. World! ')).toBe(true)
+    })
+  })
+
+  describe('SmoothStrategy', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    const start = (options?: SmoothStrategyOptions) => {
+      const emitted: Array<string> = []
+      const scheduler = new SmoothStrategy(options).createScheduler((delta) =>
+        emitted.push(delta),
+      )
+      return { emitted, scheduler }
+    }
+
+    it('emits a large delta word by word, and the last word after finish', () => {
+      const { emitted, scheduler } = start()
+
+      scheduler.push('one two three')
+      expect(emitted).toEqual(['one '])
+      vi.advanceTimersByTime(10)
+      expect(emitted).toEqual(['one ', 'two '])
+      vi.advanceTimersByTime(100)
+      expect(emitted).toEqual(['one ', 'two '])
+
+      scheduler.finish()
+      vi.advanceTimersByTime(1)
+      expect(emitted).toEqual(['one ', 'two ', 'three'])
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('keeps the pace when finish comes right after the text', () => {
+      const { emitted, scheduler } = start({ delayMs: 20 })
+
+      scheduler.push('one two three')
+      scheduler.finish()
+      vi.advanceTimersByTime(20)
+      expect(emitted).toEqual(['one ', 'two '])
+      vi.advanceTimersByTime(20)
+      expect(emitted).toEqual(['one ', 'two ', 'three'])
+    })
+
+    it('joins a word that comes in several deltas', () => {
+      const { emitted, scheduler } = start()
+
+      scheduler.push('he')
+      scheduler.push('llo')
+      expect(emitted).toEqual([])
+      scheduler.push(' world')
+      expect(emitted).toEqual(['hello '])
+    })
+
+    it('cuts after line breaks', () => {
+      const { emitted, scheduler } = start({ chunking: 'line' })
+
+      scheduler.push('a b\n\nc d\ne')
+      scheduler.finish()
+      vi.runAllTimers()
+      expect(emitted).toEqual(['a b\n\n', 'c d\n', 'e'])
+    })
+
+    it('cuts with an Intl.Segmenter', () => {
+      const { emitted, scheduler } = start({
+        chunking: new Intl.Segmenter('ja', { granularity: 'word' }),
+      })
+
+      scheduler.push('私は猫です')
+      scheduler.finish()
+      vi.runAllTimers()
+      expect(emitted.length).toBeGreaterThan(2)
+      expect(emitted.join('')).toBe('私は猫です')
+    })
+
+    it('keeps adjacent Japanese segments together until the next delta', () => {
+      const chunking = new Intl.Segmenter('ja', { granularity: 'word' })
+      const { emitted, scheduler } = start({ chunking })
+      scheduler.push('すも')
+      vi.advanceTimersByTime(50)
+      expect(emitted).toEqual([])
+      scheduler.push('もです')
+      scheduler.finish()
+      vi.runAllTimers()
+      expect(emitted).toEqual(
+        Array.from(chunking.segment('すももです'), (part) => part.segment),
+      )
+    })
+
+    it('shows a word before a space without extra delay', () => {
+      const { emitted, scheduler } = start({
+        chunking: new Intl.Segmenter('en', { granularity: 'word' }),
+      })
+      scheduler.push('one ')
+      expect(emitted).toEqual(['one'])
+    })
+
+    it('cuts a text once, not again for each piece', () => {
+      const segmenter = new Intl.Segmenter('ja', { granularity: 'word' })
+      const segment = vi.spyOn(segmenter, 'segment')
+      const { emitted, scheduler } = start({ chunking: segmenter, delayMs: 0 })
+
+      scheduler.push('私は猫です。'.repeat(20))
+      expect(emitted).toHaveLength(1)
+      expect(segment).toHaveBeenCalledTimes(1)
+    })
+
+    it('emits all complete words at once when delayMs is 0', () => {
+      const { emitted, scheduler } = start({ delayMs: 0 })
+
+      scheduler.push('one two three')
+      expect(emitted).toEqual(['one two '])
+    })
+
+    it('catches up when a timer fires late', () => {
+      const { emitted, scheduler } = start()
+      const text = 'a b c d e f '
+
+      scheduler.push(text)
+      // A background tab delays timers: time passes, but no timer runs.
+      vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 1000)
+      vi.advanceTimersToNextTimer()
+      expect(emitted).toEqual(['a ', 'b c d e f '])
+      vi.restoreAllMocks()
+    })
+
+    it('emits nothing after cancel', () => {
+      const { emitted, scheduler } = start()
+
+      scheduler.push('one two three')
+      scheduler.cancel()
+      vi.runAllTimers()
+      expect(emitted).toEqual(['one '])
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])(
+      'rejects a delayMs of %s',
+      (delayMs) => {
+        expect(() => new SmoothStrategy({ delayMs })).toThrow('Invalid delayMs')
+      },
+    )
+
+    it('emits every chunk where the scheduler is not used', () => {
+      expect(new SmoothStrategy().shouldEmit('he', 'he')).toBe(true)
     })
   })
 

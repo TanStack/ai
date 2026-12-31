@@ -344,3 +344,54 @@ describe('Gemini Interactions calls keep httpOptions.timeout', () => {
     await expect(run).rejects.toMatchObject({ name: 'APIUserAbortError' })
   })
 })
+
+describe('Gemini text stream closes the request on an early stop', () => {
+  /** A stream body that sends one text chunk, stays open, and notes cancel. */
+  function openStreamFetch() {
+    const wire = { cancelled: false }
+    const chunk = {
+      candidates: [{ content: { role: 'model', parts: [{ text: 'Once' }] } }],
+    }
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(
+          new TextEncoder().encode(`data: ${JSON.stringify(chunk)}\r\n\r\n`),
+        )
+      },
+      cancel() {
+        wire.cancelled = true
+      },
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(body, {
+            headers: { 'content-type': 'text/event-stream' },
+          }),
+        ),
+      ),
+    )
+    return wire
+  }
+
+  it.each([false, true])(
+    'cancels the body when the consumer breaks (abort signal: %s)',
+    async (withSignal) => {
+      const wire = openStreamFetch()
+      const adapter = createGeminiChat('gemini-3.8-flash', 'test-key')
+      for await (const chunk of adapter.chatStream({
+        threadId: 'early-stop',
+        model: 'gemini-3.8-flash',
+        messages: text,
+        logger,
+        ...(withSignal && {
+          request: { signal: new AbortController().signal },
+        }),
+      })) {
+        if (chunk.type === 'TEXT_MESSAGE_CONTENT') break
+      }
+      await vi.waitFor(() => expect(wire.cancelled).toBe(true))
+    },
+  )
+})

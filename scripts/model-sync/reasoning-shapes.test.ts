@@ -62,16 +62,16 @@ describe('reasoning shapes', () => {
   })
 
   it('reads an Anthropic shape only for a model that always reasons', () => {
-    const supported_efforts = ['max', 'xhigh', 'high', 'medium', 'low']
+    const efforts = ['max', 'xhigh', 'high', 'medium', 'low']
     const shape = anthropicReasoningShape({
       mandatory: true,
-      supported_efforts,
+      efforts,
     })
     expect(shape && reasoningShapeName(shape)).toBe('EFFORT_LOW_TO_MAX')
     expect(
       anthropicReasoningShape({
         mandatory: false,
-        supported_efforts: [...supported_efforts, 'none'],
+        efforts: [...efforts, 'none'],
       }),
     ).toBeUndefined()
   })

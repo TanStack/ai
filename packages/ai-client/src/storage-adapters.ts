@@ -1,5 +1,5 @@
-import type { ChatPersistedState, ChatStorageAdapter, UIMessage } from './types'
-import { normalizeMessagesDates } from './message-date-normalizer'
+import type { ChatPersistedState, ChatStorageAdapter } from './types'
+import { normalizeMessageDates } from './message-date-normalizer'
 
 export interface WebStoragePersistenceOptions {
   keyPrefix?: string
@@ -46,14 +46,16 @@ function stringifyJson(value: ChatPersistedState): string {
   return serialized
 }
 
-function reviveMessageCreatedAt(message: UIMessage): UIMessage {
-  return normalizeMessagesDates([message]).at(0) ?? message
-}
-
 function revivePersistedState(state: ChatPersistedState): ChatPersistedState {
   if (state == null || typeof state !== 'object') return state
   if (!Array.isArray(state.messages)) return state
-  return { ...state, messages: state.messages.map(reviveMessageCreatedAt) }
+  let changed = false
+  const messages = state.messages.map((message) => {
+    const normalized = normalizeMessageDates(message)
+    if (normalized !== message) changed = true
+    return normalized
+  })
+  return changed ? { ...state, messages } : state
 }
 
 function createWebStoragePersistence(

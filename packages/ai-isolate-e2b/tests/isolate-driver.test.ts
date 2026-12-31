@@ -162,12 +162,12 @@ async function run(
 describe('createE2BIsolateDriver', () => {
   it('returns the value and console output with the prefixes core parses', async () => {
     const { result } = await run(
-      "console.log('a', {b: 1}); console.warn('w'); console.error('e'); console.info('i'); return 42",
+      "console.log('a', {b: 1}); console.warn('w'); console.error('e', new TypeError('boom')); console.info('i'); return 42",
     )
     expect(result).toEqual({
       success: true,
       value: 42,
-      logs: ['a {"b":1}', 'WARN: w', 'ERROR: e', 'INFO: i'],
+      logs: ['a {"b":1}', 'WARN: w', 'ERROR: e TypeError: boom', 'INFO: i'],
     })
   })
 
@@ -194,6 +194,13 @@ describe('createE2BIsolateDriver', () => {
       { bindings: { external_add: add } },
     )
     expect(result.value).toEqual([2, 4, 6])
+  })
+
+  it('passes an empty object to a tool that the code calls without an argument', async () => {
+    const { result } = await run('return await external_echo()', {
+      bindings: { external_echo: binding(async (args) => args) },
+    })
+    expect(result.value).toEqual({})
   })
 
   it('surfaces a failing tool as an error the code can catch', async () => {

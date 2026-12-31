@@ -1,14 +1,18 @@
+import { browserControls } from './session'
+import type { BrowserControls } from './session'
 import type {
   ComputerDriver,
   ComputerDriverFactory,
   MouseButton,
 } from '@tanstack/ai-computer-use'
-import type { LaunchOptions } from 'playwright-core'
+import type { LaunchOptions, Page } from 'playwright-core'
 
 type PageMouseButton = 'left' | 'right' | 'middle'
 
 /** The slice of a Playwright `Page` the driver uses. */
 export interface PlaywrightPageLike {
+  /** Only needed for named controls. */
+  getByRole?: Page['getByRole']
   viewportSize: () => { width: number; height: number } | null
   screenshot: (options: {
     type: 'png'
@@ -53,9 +57,13 @@ export interface PlaywrightBrowserLike {
 export interface PlaywrightComputerDriverOptions {
   /** The page to control. It must have a viewport size. */
   page: PlaywrightPageLike
+  /** Exact accessible names and roles to expose to runPlan. */
+  controls?: BrowserControls
 }
 
 export interface PlaywrightComputerOptions {
+  /** Exact accessible names and roles to expose on each thread's page. */
+  controls?: BrowserControls
   /** The URL that each new page opens. Without it, the page stays blank. */
   startUrl?: string
   /** The viewport of each page in pixels. The default is 1280 x 800. */
@@ -106,6 +114,7 @@ function untilAborted<T>(work: Promise<T>, signal: AbortSignal | undefined) {
  */
 export function createPlaywrightComputerDriver({
   page,
+  controls,
 }: PlaywrightComputerDriverOptions) {
   const display = page.viewportSize()
   if (display === null) {
@@ -122,6 +131,7 @@ export function createPlaywrightComputerDriver({
   const driver: ComputerDriver = {
     display,
     environment: 'browser',
+    ...(controls && { controls: browserControls(page, controls) }),
     screenshot: (options) =>
       untilAborted(page.screenshot({ type: 'png' }), options?.signal),
     async click(x, y, { button, count }) {
@@ -198,7 +208,12 @@ export function playwrightComputer(options: PlaywrightComputerOptions = {}) {
   const factory: ComputerDriverFactory = {
     display,
     environment: 'browser',
-    capabilities: { zoom: true, cursorPosition: false, navigate: true },
+    capabilities: {
+      zoom: true,
+      cursorPosition: false,
+      navigate: true,
+      controls: !!options.controls,
+    },
     async create({ signal }) {
       const shared = await getBrowser()
       const context = await shared.newContext({ viewport: display })
@@ -209,7 +224,10 @@ export function playwrightComputer(options: PlaywrightComputerOptions = {}) {
           await untilAborted(page.goto(startUrl), signal)
         }
         return {
-          ...createPlaywrightComputerDriver({ page }),
+          ...createPlaywrightComputerDriver({
+            page,
+            controls: options.controls,
+          }),
           close: () => context.close(),
         }
       } catch (error) {

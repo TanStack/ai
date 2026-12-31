@@ -1,44 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runComputerAction, withSignal } from '../src/actions'
-import type { ComputerDriver } from '../src/types'
-
-type Call = [string, ...Array<unknown>]
-
-const ZOOM_BYTES = new Uint8Array([1, 2, 3])
-
-/** A driver that records every call in order. */
-function createDriver(options: { zoom?: boolean; cursor?: boolean } = {}) {
-  const calls: Array<Call> = []
-  const record =
-    (name: string) =>
-    async (...args: Array<unknown>) => {
-      calls.push([name, ...args])
-    }
-  const driver: ComputerDriver = {
-    display: { width: 1024, height: 768 },
-    environment: 'browser',
-    screenshot: async () => new Uint8Array(),
-    click: record('click'),
-    move: record('move'),
-    mouseDown: record('mouseDown'),
-    mouseUp: record('mouseUp'),
-    scroll: record('scroll'),
-    keyDown: record('keyDown'),
-    keyUp: record('keyUp'),
-    press: record('press'),
-    type: record('type'),
-  }
-  if (options.zoom) {
-    driver.zoom = async (region) => {
-      calls.push(['zoom', region])
-      return ZOOM_BYTES
-    }
-  }
-  if (options.cursor) {
-    driver.cursorPosition = async () => ({ x: 7, y: 9 })
-  }
-  return { driver, calls }
-}
+import { ZOOM_BYTES, createDriver } from './driver'
 
 async function run(
   input: unknown,
@@ -546,6 +508,29 @@ describe('abort signal', () => {
     expect(calls).toEqual([])
   })
 
+  it('stops a batch before its next action when the signal aborts', async () => {
+    const { driver, calls } = createDriver()
+    const controller = new AbortController()
+    const click = driver.click
+    driver.click = async (...args) => {
+      await click(...args)
+      controller.abort(new Error('stop'))
+    }
+    await expect(
+      runComputerAction(
+        driver,
+        {
+          actions: [
+            { type: 'click', button: 'left', x: 1, y: 2 },
+            { type: 'type', text: 'abc' },
+          ],
+        },
+        controller.signal,
+      ),
+    ).rejects.toThrow('stop')
+    expect(calls.map(([name]) => name)).toEqual(['click'])
+  })
+
   it('returns the driver as it is without a signal', () => {
     const { driver } = createDriver()
     expect(withSignal(driver, undefined)).toBe(driver)
@@ -698,5 +683,102 @@ describe('an abort during a compound action', () => {
       ['move', 2, 2],
       ['mouseUp', 'left'],
     ])
+  })
+})
+
+describe('Gemini actions', () => {
+  const call = (name: string, args: object = {}) => ({
+    action: { type: 'gemini', name, args },
+  })
+  const point = { x: 500, y: 250 }
+  it.each([
+    ['open_web_browser', {}, []],
+    ['take_screenshot', {}, []],
+    [
+      'scroll',
+      { ...point, direction: 'right' },
+      [['scroll', 512, 192, 300, 0]],
+    ],
+    ['click', point, [['click', 512, 192, { button: 'left', count: 1 }]]],
+    [
+      'right_click',
+      point,
+      [['click', 512, 192, { button: 'right', count: 1 }]],
+    ],
+    [
+      'triple_click',
+      point,
+      [['click', 512, 192, { button: 'left', count: 3 }]],
+    ],
+    [
+      'mouse_down',
+      point,
+      [
+        ['move', 512, 192],
+        ['mouseDown', 'left'],
+      ],
+    ],
+    [
+      'mouse_up',
+      point,
+      [
+        ['move', 512, 192],
+        ['mouseUp', 'left'],
+      ],
+    ],
+    ['move', { x: 0, y: 999 }, [['move', 0, 767]]],
+    [
+      'scroll',
+      { ...point, direction: 'up', magnitude_in_pixels: 120 },
+      [['scroll', 512, 192, 0, -120]],
+    ],
+    [
+      'drag_and_drop',
+      { start_x: 500, start_y: 250, end_x: 750, end_y: 500 },
+      [
+        ['move', 512, 192],
+        ['mouseDown', 'left'],
+        ['move', 768, 384],
+        ['mouseUp', 'left'],
+      ],
+    ],
+    ['type', { text: 'abc' }, [['type', 'abc']]],
+    [
+      'type',
+      { text: 'abc', press_enter: true },
+      [
+        ['type', 'abc'],
+        ['press', ['Enter']],
+      ],
+    ],
+    ['press_key', { key: 'esc' }, [['press', ['Escape']]]],
+    ['hotkey', { keys: ['CTRL', 'A'] }, [['press', ['Control', 'a']]]],
+    ['key_down', { key: 'alt' }, [['keyDown', 'Alt']]],
+    ['key_up', { key: 'alt' }, [['keyUp', 'Alt']]],
+    ['go_back', {}, [['click', 0, 0, { button: 'back', count: 1 }]]],
+    ['go_forward', {}, [['click', 0, 0, { button: 'forward', count: 1 }]]],
+  ] as const)('runs %s on the driver', async (name, args, expected) => {
+    expect((await run(call(name, args))).calls).toEqual(expected)
+  })
+
+  it('bounds waits and validates the full input before typing, moving or navigating', async () => {
+    const { driver, calls } = createDriver()
+    driver.navigate = vi.fn()
+    for (const input of [
+      call('navigate', { url: 'file:///etc/hosts' }),
+      call('type', { text: 'abc', press_enter: 'false' }),
+      call('click', { x: 1000, y: 0 }),
+      call('type', { ...point }),
+      call('type', { text: 'abc', x: 10 }),
+      call('move', { x: -1, y: 10 }),
+      call('scroll', { ...point, direction: 'down', magnitude_in_pixels: -10 }),
+      call('drag_and_drop', { start_x: 0, start_y: 0, end_x: 10 }),
+      call('wait', { seconds: 301 }),
+      call('unknown'),
+    ])
+      await expect(runComputerAction(driver, input)).rejects.toThrow()
+    expect(calls).toEqual([])
+    expect(driver.navigate).not.toHaveBeenCalled()
+    await expectToFinishAfter(call('wait'), 1000)
   })
 })
