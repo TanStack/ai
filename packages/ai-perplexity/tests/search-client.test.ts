@@ -282,4 +282,39 @@ describe('PerplexitySearchClient', () => {
     await client.search({ query: 'q' })
     expect(firstFetchCall(fetchMock).url).toBe('https://example.com/api/search')
   })
+
+  it('rejects a non-positive-integer max_tokens_per_page', async () => {
+    const fetchMock = mockFetch({ results: [] })
+    const client = new PerplexitySearchClient({ fetch: fetchMock })
+    for (const value of [0, -1, 1.5, Number.NaN]) {
+      await expect(
+        client.search({ query: 'q', max_tokens_per_page: value }),
+      ).rejects.toThrow(/max_tokens_per_page must be a positive integer/)
+    }
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects empty search_domain_filter entries', async () => {
+    const fetchMock = mockFetch({ results: [] })
+    const client = new PerplexitySearchClient({ fetch: fetchMock })
+    for (const filter of [[''], ['-'], ['nytimes.com', '  ']]) {
+      await expect(
+        client.search({ query: 'q', search_domain_filter: filter }),
+      ).rejects.toThrow(/entries must be non-empty domains/)
+    }
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('trims search_domain_filter entries before forwarding', async () => {
+    const fetchMock = mockFetch({ results: [] })
+    const client = new PerplexitySearchClient({ fetch: fetchMock })
+    await client.search({
+      query: 'q',
+      search_domain_filter: [' nytimes.com ', 'reuters.com'],
+    })
+    expect(firstFetchBody(fetchMock).search_domain_filter).toEqual([
+      'nytimes.com',
+      'reuters.com',
+    ])
+  })
 })
