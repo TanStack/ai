@@ -23,14 +23,16 @@ const DEFAULT_DECISIONS_URL = 'https://openrouter.ai/api/alpha/decisions'
  */
 function decisionsUrl(baseURL: string | undefined): string {
   if (!baseURL) return DEFAULT_DECISIONS_URL
-  const base = baseURL.replace(/\/+$/, '')
-  if (base.endsWith('/v1')) {
-    return `${base.slice(0, -'/v1'.length)}/alpha/decisions`
+  const parsed = new URL(baseURL)
+  const pathname = parsed.pathname.replace(/\/+$/, '')
+  if (pathname === '') {
+    parsed.pathname = '/api/alpha/decisions'
+  } else if (pathname.endsWith('/v1')) {
+    parsed.pathname = `${pathname.slice(0, -'/v1'.length)}/alpha/decisions`
+  } else {
+    parsed.pathname = `${pathname}/alpha/decisions`
   }
-  if (/^https?:\/\/[^/]+$/.test(base)) {
-    return `${base}/api/alpha/decisions`
-  }
-  return `${base}/alpha/decisions`
+  return parsed.toString()
 }
 
 export interface OpenRouterEvaluateConfig extends OpenRouterClientConfig {}
