@@ -36,6 +36,11 @@ async function setup(issuer?: string) {
       savePending: async (pending: McpOAuthPending) => {
         stored.pending = pending
       },
+      consumePending: async (state: string) => {
+        if (stored.pending?.state !== state) return false
+        stored.pending = undefined
+        return true
+      },
     },
   }
   return { server, options, stored }
@@ -57,8 +62,13 @@ describe('registeredClient', () => {
         return fetch(input, init)
       },
     }
-    await createMCPClientWithOAuthRedirect(guarded)
-    const client = await finishMCPOAuthRedirect({ ...guarded, code: 'code-1' })
+    const started = await createMCPClientWithOAuthRedirect(guarded)
+    if (started.status !== 'redirect') throw new Error('Expected a redirect')
+    const client = await finishMCPOAuthRedirect({
+      ...guarded,
+      code: 'code-1',
+      state: new URL(started.authorizationUrl).searchParams.get('state') ?? '',
+    })
     await client.close()
     server.revoke('access-1')
     const again = await createMCPClientWithOAuthRedirect(guarded)
@@ -75,7 +85,11 @@ describe('registeredClient', () => {
       new URL(started.authorizationUrl).searchParams.get('client_id'),
     ).toBe('registered-1')
 
-    const client = await finishMCPOAuthRedirect({ ...options, code: 'code-1' })
+    const client = await finishMCPOAuthRedirect({
+      ...options,
+      code: 'code-1',
+      state: new URL(started.authorizationUrl).searchParams.get('state') ?? '',
+    })
     await client.close()
     expect(stored.tokens?.client).toEqual({
       clientId: 'registered-1',
@@ -104,8 +118,13 @@ describe('registeredClient', () => {
 
   it('starts fresh when the configured client changes at the same issuer', async () => {
     const { server, options } = await setup()
-    await createMCPClientWithOAuthRedirect(options)
-    const client = await finishMCPOAuthRedirect({ ...options, code: 'code-1' })
+    const started = await createMCPClientWithOAuthRedirect(options)
+    if (started.status !== 'redirect') throw new Error('Expected a redirect')
+    const client = await finishMCPOAuthRedirect({
+      ...options,
+      code: 'code-1',
+      state: new URL(started.authorizationUrl).searchParams.get('state') ?? '',
+    })
     await client.close()
     const next = await createMCPClientWithOAuthRedirect({
       ...options,
