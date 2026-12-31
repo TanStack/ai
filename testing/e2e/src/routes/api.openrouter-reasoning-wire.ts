@@ -20,6 +20,7 @@ const lookup = toolDefinition({
 
 async function captureReasoningReplay(
   scenario:
+    | 'recorded'
     | 'details'
     | 'text'
     | 'malformed'
@@ -27,7 +28,9 @@ async function captureReasoningReplay(
     | 'conflict'
     | 'null-entry',
 ) {
-  const model = 'openai/gpt-5.5'
+  // The recording is from Claude. The adapter replays only to the same model.
+  const model =
+    scenario === 'recorded' ? 'anthropic/claude-haiku-5.5' : 'openai/gpt-5.5'
   const requests: Array<unknown> = []
   const httpClient = new HTTPClient()
   httpClient.addHook('beforeRequest', async (request) => {
@@ -66,6 +69,7 @@ export const Route = createFileRoute('/api/openrouter-reasoning-wire')({
         const url = new URL(request.url)
         const replay = url.searchParams.get('replay')
         if (
+          replay === 'recorded' ||
           replay === 'details' ||
           replay === 'text' ||
           replay === 'malformed' ||

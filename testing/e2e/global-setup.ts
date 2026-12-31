@@ -19,8 +19,13 @@ const __dirname = path.dirname(__filename)
  * Directories to skip when loading JSON fixtures.
  * - 'recorded' is for record-mode output
  * - 'video-gen' uses programmatic registration (needs match.endpoint)
+ * - 'openrouter-reasoning-replay' holds a raw SSE recording, served by a mount
  */
-const SKIP_FIXTURE_DIRS = new Set(['recorded', 'video-gen'])
+const SKIP_FIXTURE_DIRS = new Set([
+  'recorded',
+  'video-gen',
+  'openrouter-reasoning-replay',
+])
 
 export default async function globalSetup() {
   const mock = new LLMock({ port: 4010, host: '127.0.0.1', logLevel: 'info' })
@@ -646,7 +651,7 @@ function openRouterReasoningReplayMount(): Mountable {
   return {
     async handleRequest(req, res, pathname) {
       const match = pathname.match(
-        /^\/(details|text|malformed|fallback|conflict|null-entry)\/v1\/chat\/completions$/,
+        /^\/(recorded|details|text|malformed|fallback|conflict|null-entry)\/v1\/chat\/completions$/,
       )
       if (req.method !== 'POST' || !match) return false
       const scenario = match[1]
@@ -660,6 +665,20 @@ function openRouterReasoningReplayMount(): Mountable {
       const first = !body.messages.some(
         (message) => asRecord(message)?.role === 'tool',
       )
+      // A real stream from `anthropic/claude-haiku-5.5`, byte for byte: 20
+      // reasoning fragments, a signature, text, then a `lookup` tool call.
+      if (first && scenario === 'recorded') {
+        res.setHeader('Content-Type', 'text/event-stream')
+        res.end(
+          fs.readFileSync(
+            path.resolve(
+              __dirname,
+              'fixtures/openrouter-reasoning-replay/claude-haiku-tool-call.sse',
+            ),
+          ),
+        )
+        return true
+      }
       const choices = first
         ? [
             {

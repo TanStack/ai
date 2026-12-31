@@ -1,4 +1,9 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { test, expect } from './fixtures'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 type JournalEntry = {
   headers?: Record<string, string>
@@ -8,6 +13,54 @@ type JournalEntry = {
 }
 
 test.describe('openrouter — reasoning wire format', () => {
+  test('sends the reasoning of a recorded Claude stream back with the tool result (#2191)', async ({
+    request,
+  }) => {
+    // The expected block, read from the recording without the adapter.
+    const fragments = fs
+      .readFileSync(
+        path.resolve(
+          __dirname,
+          '../fixtures/openrouter-reasoning-replay/claude-haiku-tool-call.sse',
+        ),
+        'utf8',
+      )
+      .split('\n')
+      .filter((line) => line.startsWith('data: {'))
+      .flatMap(
+        (line) =>
+          JSON.parse(line.slice(6)).choices?.[0]?.delta?.reasoning_details ??
+          [],
+      )
+    const signature = fragments.find((f) => f.signature)?.signature
+    expect(fragments.length).toBeGreaterThan(1)
+    expect(signature).toEqual(expect.any(String))
+
+    const response = await request.post(
+      '/api/openrouter-reasoning-wire?replay=recorded',
+    )
+    expect(response.ok()).toBe(true)
+    const { requests, errors, text } = await response.json()
+    expect(errors).toEqual([])
+    // The recorded text of the first call, then the second call's reply.
+    expect(text).toMatch(/Boston.*Done$/)
+    expect(requests).toHaveLength(2)
+    const assistant = requests[1].messages[1]
+    expect(assistant.tool_calls).toMatchObject([
+      { type: 'function', function: { name: 'lookup' } },
+    ])
+    expect(assistant.reasoning_details).toEqual([
+      {
+        type: 'reasoning.text',
+        index: 0,
+        format: 'anthropic-claude-v1',
+        text: fragments.map((f) => f.text ?? '').join(''),
+        signature,
+      },
+    ])
+    expect(requests[1].messages[2]).toMatchObject({ role: 'tool' })
+  })
+
   for (const replay of [
     'details',
     'text',
