@@ -102,7 +102,7 @@
           "label": "Build an MCP Server",
           "to": "tutorials/mcp-server",
           "addedAt": "2026-09-22",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-29"
         },
         {
           "label": "Computer Use",
@@ -197,7 +197,8 @@
         {
           "label": "MCP Server",
           "to": "framework/react/examples/mcp-server",
-          "addedAt": "2026-09-22"
+          "addedAt": "2026-09-22",
+          "updatedAt": "2026-12-29"
         },
         {
           "label": "Computer Use",
@@ -783,7 +784,7 @@
           "label": "Manual MCP",
           "to": "tools/mcp-manual",
           "addedAt": "2026-06-05",
-          "updatedAt": "2026-12-08"
+          "updatedAt": "2026-12-29"
         },
         {
           "label": "MCP Type Generation",
@@ -818,7 +819,7 @@
           "label": "Serve Tools over HTTP",
           "to": "mcp/server",
           "addedAt": "2026-09-22",
-          "updatedAt": "2026-12-25"
+          "updatedAt": "2026-12-29"
         },
         {
           "label": "Serve Resources and Prompts",
