@@ -751,7 +751,7 @@ export class LocalProcessHandle implements SandboxHandle {
     if (p === DEFAULT_WORKSPACE_ROOT) rel = ''
     else if (p.startsWith(`${DEFAULT_WORKSPACE_ROOT}/`)) {
       rel = p.slice(DEFAULT_WORKSPACE_ROOT.length + 1)
-    } else if (p.startsWith('/')) rel = this.fromHostRoot(p) ?? p.slice(1)
+    } else if (p.startsWith('/')) rel = p.slice(1)
     else rel = p
     const resolved = path.resolve(this.root, rel)
     // Containment: never let an agent's path escape the sandbox dir.
@@ -784,7 +784,8 @@ export class LocalProcessHandle implements SandboxHandle {
   }
 
   private resolveCwd(cwd: string | undefined): string {
-    return cwd ? this.resolve(cwd) : this.root
+    // A host path here is what `pwd` printed: don't join it to the root again.
+    return cwd ? this.resolve(this.fromHostRoot(cwd) ?? cwd) : this.root
   }
 
   /**
