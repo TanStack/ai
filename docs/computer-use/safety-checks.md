@@ -2,7 +2,7 @@
 title: Computer Use Safety Checks
 id: computer-use-safety-checks
 order: 3
-description: "Pause a computer action until a person approves it. OpenAI attaches safety checks to risky actions, and TanStack AI turns each one into an interrupt."
+description: "Pause a computer action until a person approves it. TanStack AI turns provider safety checks into interrupts for your app."
 keywords:
   - tanstack ai
   - computer use
@@ -13,13 +13,15 @@ keywords:
   - approval
 ---
 
-A safety check runs before a computer action. It blocks an action the user did not ask for, or an action that sends data.
+Register `computerSafetyCheck` to ask a person before a flagged action runs. The provider decides when to send a check. An unflagged action can still send data.
 
-OpenAI attaches safety checks to these actions. TanStack AI pauses the run, and a person approves or declines the action. This page adds the approval card to your [computer use](./computer-use) app.
+OpenAI Responses can send `pending_safety_checks`. [Gemini computer use](../adapters/gemini-advanced#computerusetool) can send a `safety_decision` of `require_confirmation`. Both use the same approval card. Anthropic does not send these checks.
+
+A harness agent uses the same card. [Answer a safety check](../harness/computer-use#2-answer-a-safety-check) shows the approval.
 
 ## 1. Add the server route
 
-Give `tools`, `middleware`, and `interrupt` to `chat()`. Also give `parentRunId` and `resume`, so that the approval can continue the run.
+Set `OPENAI_API_KEY` on the server for `openaiText`. Give `tools`, `middleware`, and `interrupt` to `chat()`. Also give `parentRunId` and `resume`, so that the approval can continue the run.
 
 ```ts
 // app/api/chat/route.ts
@@ -37,7 +39,7 @@ const computerUse = createComputerUse({
 export async function POST(request: Request) {
   const params = await chatParamsFromRequest(request)
   const stream = chat({
-    adapter: openaiText('gpt-6.1-sol'),
+    adapter: openaiText('gpt-6.3-astra'),
     messages: params.messages,
     threadId: params.threadId,
     runId: params.runId,
@@ -113,24 +115,22 @@ export function Chat() {
 
 ## 3. Try it
 
-Ask the model to do a task that sends data, for example a form submit. When OpenAI adds a safety check, the card shows.
+Try a test form with sample data. The card appears only when the provider sends a safety check.
 
 - Click **Approve**, and the action runs.
 - Click **Decline**, and the page stays as it was.
 
 ## How it works
 
-1. The model sends a computer call with `pending_safety_checks`.
+1. The adapter puts the provider's request for approval in `pending_safety_checks`.
 2. The `middleware` pauses the run with one interrupt for each call that has checks.
 3. A person approves or declines on the client.
 
 After the answer:
 
-- If the person approves all calls, the calls run. The checks go back to OpenAI as acknowledged.
+- If the person approves all calls, the calls run. Gemini gets `safety_acknowledgement: true` with the screenshot after the action succeeds.
 - If the person declines one call, no call of that turn runs.
 - A call with checks that nobody approved does not run. The tool refuses it.
-
-Safety checks are an OpenAI feature. Anthropic models do not send them, so this code does nothing on Anthropic.
 
 ## Advanced
 

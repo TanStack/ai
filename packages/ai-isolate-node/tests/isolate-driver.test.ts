@@ -193,6 +193,37 @@ describe.skipIf(!addonAvailable)('createNodeIsolateDriver', () => {
       expect(result.logs).toContain('world')
     })
 
+    it('prints errors, and values that JSON cannot hold', async () => {
+      const context = await createNodeIsolateDriver().createContext({
+        bindings: {},
+      })
+
+      const result = await context.execute(`
+      const loop = {};
+      loop.self = loop;
+      console.log('user', { id: 1 }, [2], null, undefined);
+      console.error('failed', new TypeError('boom'));
+      console.warn(loop);
+      console.info(1n);
+      class Unprintable extends Error {
+        toString() { throw 1 }
+        get [Symbol.toStringTag]() { throw 1 }
+      }
+      console.log(new Unprintable(), Object.assign(() => {}, { toString() { throw 1 } }));
+      return 'done';
+    `)
+
+      expect(result).toMatchObject({ success: true, value: 'done' })
+      expect(result.logs).toEqual([
+        'user {"id":1} [2] null undefined',
+        'ERROR: failed TypeError: boom',
+        'WARN: [object Object]',
+        'INFO: 1',
+        '[Unserializable] [Unserializable]',
+      ])
+      await context.dispose()
+    })
+
     it('captures console.error with ERROR prefix', async () => {
       const driver = createNodeIsolateDriver()
       const context = await driver.createContext({ bindings: {} })

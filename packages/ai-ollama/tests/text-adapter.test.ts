@@ -1,24 +1,30 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EventType, chat } from '@tanstack/ai'
 import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
 import {
   OllamaTextAdapter,
   createOllamaChat,
   ollamaText,
 } from '../src/adapters/text'
+import { Ollama } from 'ollama'
 import type { Mock } from 'vitest'
-import type { AdapterYieldChunk, Tool } from '@tanstack/ai'
+import type {
+  AdapterYieldChunk,
+  ContentPartDataSource,
+  ContentPartUrlSource,
+  StreamChunk,
+  Tool,
+} from '@tanstack/ai'
 
 const testLogger = resolveDebugOption(false)
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let chatMock: Mock<(...args: Array<any>) => any>
-let ollamaConstructorCalls: Array<{ host?: string } | undefined>
 
 vi.mock('ollama', () => {
   class Ollama {
     chat: (...args: Array<unknown>) => unknown
-    constructor(config?: { host?: string }) {
-      ollamaConstructorCalls.push(config)
+    constructor() {
       this.chat = (...args) => chatMock(...args)
     }
   }
@@ -27,6 +33,11 @@ vi.mock('ollama', () => {
 
 async function* asyncIterable<T>(chunks: Array<T>): AsyncIterable<T> {
   for (const c of chunks) yield c
+}
+
+/** Like the `ollama` stream, which the adapter aborts when it stops early. */
+function abortableIterable<T>(chunks: Array<T>) {
+  return Object.assign(asyncIterable(chunks), { abort: vi.fn() })
 }
 
 async function collectStream(
@@ -49,7 +60,6 @@ const searchTool: Tool = {
 
 beforeEach(() => {
   chatMock = vi.fn()
-  ollamaConstructorCalls = []
 })
 
 afterEach(() => {
@@ -78,15 +88,24 @@ describe('OllamaTextAdapter construction', () => {
     expect(adapter).toBeInstanceOf(OllamaTextAdapter)
   })
 
-  it('ollamaText reads OLLAMA_HOST from env and forwards it to the Ollama client', () => {
+  it('ollamaText reads OLLAMA_HOST from env and sends to that host', async () => {
     vi.stubEnv('OLLAMA_HOST', 'http://from-env:11434')
     const adapter = ollamaText('llama3.2')
     expect(adapter.model).toBe('llama3.2')
-    // The adapter must instantiate the Ollama client with the env-derived host —
-    // asserting only on adapter.model would pass even if OLLAMA_HOST were ignored.
-    expect(ollamaConstructorCalls).toContainEqual(
-      expect.objectContaining({ host: 'http://from-env:11434' }),
+    const urls: Array<string> = []
+    await collectStream(
+      adapter.chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'llama3.2',
+        messages: [{ role: 'user', content: 'hi' }],
+        wrapFetch: () => async (input) => {
+          urls.push(String(input))
+          return new Response('{"done":true}\n')
+        },
+      }),
     )
+    expect(urls).toEqual(['http://from-env:11434/api/chat'])
   })
 })
 
@@ -110,7 +129,7 @@ describe('OllamaTextAdapter.chatStream (content streaming)', () => {
       ]),
     )
 
-    const adapter = createOllamaChat('llama3.2')
+    const adapter = new OllamaTextAdapter(new Ollama(), 'llama3.2')
     const chunks = await collectStream(
       adapter.chatStream({
         threadId: 'thread-1',
@@ -149,7 +168,7 @@ describe('OllamaTextAdapter.chatStream (content streaming)', () => {
     )
 
     const chunks = await collectStream(
-      createOllamaChat('llama3.2').chatStream({
+      new OllamaTextAdapter(new Ollama(), 'llama3.2').chatStream({
         threadId: 'thread-1',
         logger: testLogger,
         model: 'llama3.2',
@@ -160,6 +179,209 @@ describe('OllamaTextAdapter.chatStream (content streaming)', () => {
     expect(chunks.find((c) => c.type === 'RUN_FINISHED')).toMatchObject({
       finishReason: 'stop',
     })
+  })
+
+  // With tools in the request, Ollama's server holds back text that could be
+  // the start of a tool call and flushes it on the final `done: true` chunk
+  // (server/routes.go: `res.Message.Content = toolParser.Content()`)
+  it('keeps the text a done chunk carries and closes it before RUN_FINISHED', async () => {
+    chatMock.mockResolvedValueOnce(
+      asyncIterable([
+        {
+          model: 'llama3.2',
+          message: { role: 'assistant', content: 'Sure, ' },
+          done: false,
+        },
+        {
+          model: 'llama3.2',
+          message: { role: 'assistant', content: '{not a call}' },
+          done: true,
+          done_reason: 'stop',
+        },
+      ]),
+    )
+
+    const chunks = await collectStream(
+      new OllamaTextAdapter(new Ollama(), 'llama3.2').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'llama3.2',
+        messages: [{ role: 'user', content: 'hi' }],
+        tools: [searchTool],
+      }),
+    )
+
+    const text = chunks
+      .filter((c) => c.type === 'TEXT_MESSAGE_CONTENT')
+      .map((c) => (c as { delta: string }).delta)
+      .join('')
+    expect(text).toBe('Sure, {not a call}')
+    const types: Array<string> = chunks.map((c) => c.type)
+    expect(types.lastIndexOf(EventType.TEXT_MESSAGE_CONTENT)).toBeLessThan(
+      types.indexOf(EventType.TEXT_MESSAGE_END),
+    )
+    expect(types.indexOf(EventType.TEXT_MESSAGE_END)).toBeLessThan(
+      types.indexOf(EventType.RUN_FINISHED),
+    )
+  })
+
+  it('starts the text message when the only text arrives on the done chunk', async () => {
+    chatMock.mockResolvedValueOnce(
+      asyncIterable([
+        {
+          model: 'llama3.2',
+          message: { role: 'assistant', content: '[1, 2]' },
+          done: true,
+          done_reason: 'stop',
+        },
+      ]),
+    )
+
+    const chunks = await collectStream(
+      new OllamaTextAdapter(new Ollama(), 'llama3.2').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'llama3.2',
+        messages: [{ role: 'user', content: 'hi' }],
+        tools: [searchTool],
+      }),
+    )
+
+    expect(chunks.map((c) => c.type)).toEqual([
+      'RUN_STARTED',
+      'TEXT_MESSAGE_START',
+      'TEXT_MESSAGE_CONTENT',
+      'TEXT_MESSAGE_END',
+      'RUN_FINISHED',
+    ])
+  })
+
+  it('keeps the reasoning a done chunk carries and closes it', async () => {
+    chatMock.mockResolvedValueOnce(
+      asyncIterable([
+        {
+          model: 'qwen3',
+          message: { role: 'assistant', content: '', thinking: 'let me ' },
+          done: false,
+        },
+        {
+          model: 'qwen3',
+          message: { role: 'assistant', content: '', thinking: 'think' },
+          done: true,
+          done_reason: 'stop',
+        },
+      ]),
+    )
+
+    const chunks = await collectStream(
+      new OllamaTextAdapter(new Ollama(), 'qwen3').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'qwen3',
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
+    )
+
+    const reasoning = chunks
+      .filter((c) => c.type === 'REASONING_MESSAGE_CONTENT')
+      .map((c) => (c as { delta: string }).delta)
+      .join('')
+    expect(reasoning).toBe('let me think')
+    const types: Array<string> = chunks.map((c) => c.type)
+    expect(types.indexOf(EventType.REASONING_END)).toBeLessThan(
+      types.indexOf(EventType.RUN_FINISHED),
+    )
+  })
+
+  const streamMessages = async (messages: Array<Record<string, unknown>>) => {
+    chatMock.mockResolvedValueOnce(
+      asyncIterable(
+        messages.map((message, index) => ({
+          model: 'qwen3',
+          message: { role: 'assistant', content: '', ...message },
+          done: index === messages.length - 1,
+          done_reason: 'stop',
+        })),
+      ),
+    )
+    const chunks = await collectStream(
+      new OllamaTextAdapter(new Ollama(), 'qwen3').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'qwen3',
+        messages: [{ role: 'user', content: 'hi' }],
+        tools: [searchTool],
+      }),
+    )
+    return chunks
+  }
+
+  const streamTypes = async (messages: Array<Record<string, unknown>>) =>
+    (await streamMessages(messages)).map((c) => c.type)
+
+  it('opens a new reasoning message for thinking after text', async () => {
+    const chunks = await streamMessages([
+      { thinking: 'A' },
+      { content: 'B' },
+      { thinking: 'C' },
+      { content: 'D' },
+    ])
+    const idsOf = (type: EventType) =>
+      chunks
+        .filter((c) => c.type === type)
+        .map((c) => (c as { messageId: string }).messageId)
+
+    const [first, second, ...rest] = idsOf(EventType.REASONING_START)
+    expect(rest).toEqual([])
+    expect(second).toBeDefined()
+    expect(second).not.toBe(first)
+    for (const type of [
+      EventType.REASONING_MESSAGE_START,
+      EventType.REASONING_MESSAGE_CONTENT,
+      EventType.REASONING_MESSAGE_END,
+      EventType.REASONING_END,
+    ])
+      expect(idsOf(type)).toEqual([first, second])
+  })
+
+  it('sends the thinking before the text of the same chunk', async () => {
+    expect(
+      await streamTypes([
+        { thinking: 'let me ' },
+        { thinking: 'think', content: 'Hello' },
+        {},
+      ]),
+    ).toEqual([
+      EventType.RUN_STARTED,
+      EventType.REASONING_START,
+      EventType.REASONING_MESSAGE_START,
+      EventType.REASONING_MESSAGE_CONTENT,
+      EventType.REASONING_MESSAGE_CONTENT,
+      EventType.REASONING_MESSAGE_END,
+      EventType.REASONING_END,
+      EventType.TEXT_MESSAGE_START,
+      EventType.TEXT_MESSAGE_CONTENT,
+      EventType.TEXT_MESSAGE_END,
+      EventType.RUN_FINISHED,
+    ])
+  })
+
+  it('sends the thinking before the tool call of the same chunk', async () => {
+    const types = await streamTypes([
+      {
+        thinking: 'I should search',
+        tool_calls: [
+          { function: { name: searchTool.name, arguments: { query: 'x' } } },
+        ],
+      },
+      {},
+    ])
+    expect(types.indexOf(EventType.REASONING_MESSAGE_CONTENT)).toBeGreaterThan(
+      -1,
+    )
+    expect(types.indexOf(EventType.REASONING_MESSAGE_CONTENT)).toBeLessThan(
+      types.indexOf(EventType.TOOL_CALL_START),
+    )
   })
 })
 
@@ -181,7 +403,7 @@ describe('OllamaTextAdapter.chatStream (truncated responses)', () => {
       ]),
     )
 
-    const adapter = createOllamaChat('llama3.2')
+    const adapter = new OllamaTextAdapter(new Ollama(), 'llama3.2')
     const chunks = await collectStream(
       adapter.chatStream({
         threadId: 'thread-1',
@@ -224,7 +446,7 @@ describe('OllamaTextAdapter.chatStream (truncated responses)', () => {
     )
 
     const chunks = await collectStream(
-      createOllamaChat('llama3.2').chatStream({
+      new OllamaTextAdapter(new Ollama(), 'llama3.2').chatStream({
         threadId: 'thread-1',
         logger: testLogger,
         model: 'llama3.2',
@@ -237,6 +459,222 @@ describe('OllamaTextAdapter.chatStream (truncated responses)', () => {
     expect(chunks.find((c) => c.type === 'RUN_FINISHED')).toMatchObject({
       finishReason: 'length',
     })
+  })
+
+  it('ends with TEXT_MESSAGE_END and RUN_ERROR incomplete-stream when the stream ends without done', async () => {
+    chatMock.mockResolvedValueOnce(
+      abortableIterable([
+        {
+          model: 'llama3.2',
+          message: { role: 'assistant', content: 'Once upon' },
+          done: false,
+        },
+      ]),
+    )
+
+    const chunks = await collectStream(
+      new OllamaTextAdapter(new Ollama(), 'llama3.2').chatStream({
+        threadId: 'thread-1',
+        runId: 'run-1',
+        logger: testLogger,
+        model: 'llama3.2',
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
+    )
+
+    const types = chunks.map((c) => c.type)
+    expect(types).not.toContain(EventType.RUN_FINISHED)
+    expect(types.slice(-2)).toEqual([
+      EventType.TEXT_MESSAGE_END,
+      EventType.RUN_ERROR,
+    ])
+    expect(chunks.at(-1)).toMatchObject({
+      code: 'incomplete-stream',
+      message: 'Ollama stream ended before a done chunk',
+      runId: 'run-1',
+      threadId: 'thread-1',
+    })
+  })
+
+  it('reports incomplete-stream when the ollama stream throws for a missing done', async () => {
+    // `ollama` throws this when the body ends before a chunk with `done: true`.
+    async function* cutStream() {
+      yield {
+        model: 'llama3.2',
+        message: { role: 'assistant', content: 'Once upon' },
+        done: false,
+      }
+      throw new Error('Did not receive done or success response in stream.')
+    }
+    chatMock.mockResolvedValueOnce(
+      Object.assign(cutStream(), { abort: vi.fn() }),
+    )
+
+    const chunks = await collectStream(
+      new OllamaTextAdapter(new Ollama(), 'llama3.2').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'llama3.2',
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
+    )
+
+    expect(chunks.map((c) => c.type).slice(-2)).toEqual([
+      EventType.TEXT_MESSAGE_END,
+      EventType.RUN_ERROR,
+    ])
+    expect(chunks.at(-1)).toMatchObject({ code: 'incomplete-stream' })
+  })
+
+  it('keeps other stream errors as they are', async () => {
+    async function* failingStream() {
+      yield {
+        model: 'llama3.2',
+        message: { role: 'assistant', content: 'Once upon' },
+        done: false,
+      }
+      throw new Error('model crashed')
+    }
+    chatMock.mockResolvedValueOnce(
+      Object.assign(failingStream(), { abort: vi.fn() }),
+    )
+
+    const chunks = await collectStream(
+      new OllamaTextAdapter(new Ollama(), 'llama3.2').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'llama3.2',
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
+    )
+
+    expect(chunks.at(-1)).toMatchObject({
+      type: EventType.RUN_ERROR,
+      message: 'model crashed',
+    })
+    expect(chunks.at(-1)).not.toMatchObject({ code: 'incomplete-stream' })
+  })
+
+  const failBeforeFirstChunk = () =>
+    chatMock.mockRejectedValueOnce(new Error('connect ECONNREFUSED'))
+  const cutAfterFirstChunk = () =>
+    chatMock.mockResolvedValueOnce(
+      abortableIterable([
+        {
+          model: 'llama3.2',
+          message: { role: 'assistant', content: 'Once upon' },
+          done: false,
+        },
+      ]),
+    )
+
+  const cutSecondLoopCall = () => {
+    chatMock.mockResolvedValueOnce(
+      abortableIterable([
+        {
+          model: 'llama3.2',
+          message: {
+            role: 'assistant',
+            content: '',
+            tool_calls: [
+              { function: { name: 'search', arguments: { q: 'cats' } } },
+            ],
+          },
+          done: true,
+          done_reason: 'stop',
+        },
+      ]),
+    )
+    cutAfterFirstChunk()
+  }
+
+  it.each([
+    ['on the second call of a tool loop', undefined, cutSecondLoopCall],
+    ['on the second call of a tool loop', 'run-1', cutSecondLoopCall],
+    ['before the first chunk', undefined, failBeforeFirstChunk],
+    ['before the first chunk', 'run-1', failBeforeFirstChunk],
+    ['after the first chunk', undefined, cutAfterFirstChunk],
+    ['after the first chunk', 'run-1', cutAfterFirstChunk],
+  ])(
+    'keeps the RUN_ERROR of a stream that fails %s on the run chat() started (run id %s)',
+    async (_, runId, fail) => {
+      fail()
+
+      const chunks: Array<StreamChunk> = []
+      for await (const chunk of chat({
+        adapter: new OllamaTextAdapter(new Ollama(), 'llama3.2'),
+        threadId: 'thread-1',
+        messages: [{ role: 'user', content: 'hi' }],
+        tools: [{ ...searchTool, execute: () => Promise.resolve('found') }],
+        debug: false,
+        ...(runId && { runId }),
+      })) {
+        chunks.push(chunk)
+      }
+
+      const started = chunks.find((c) => c.type === EventType.RUN_STARTED)
+      const failed = chunks.find((c) => c.type === EventType.RUN_ERROR)
+      expect(failed).toBeDefined()
+      // The public RUN_ERROR keeps its run id under metadata.tanstack. Without
+      // one, the client ends the current run.
+      const failedRunId = failed?.metadata?.tanstack?.runId
+      expect([undefined, started?.runId]).toContain(failedRunId)
+      if (runId) expect(failedRunId).toBe(runId)
+    },
+  )
+
+  it('closes open reasoning before RUN_ERROR when the stream ends without done', async () => {
+    chatMock.mockResolvedValueOnce(
+      abortableIterable([
+        {
+          model: 'qwen3',
+          message: { role: 'assistant', content: '', thinking: 'Let me' },
+          done: false,
+        },
+      ]),
+    )
+
+    const chunks = await collectStream(
+      new OllamaTextAdapter(new Ollama(), 'qwen3').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'qwen3',
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
+    )
+
+    expect(chunks.map((c) => c.type).slice(-3)).toEqual([
+      EventType.REASONING_MESSAGE_END,
+      EventType.REASONING_END,
+      EventType.RUN_ERROR,
+    ])
+    expect(chunks.at(-1)).toMatchObject({ code: 'incomplete-stream' })
+  })
+
+  it('does not report an aborted request as incomplete-stream', async () => {
+    const abortController = new AbortController()
+    abortController.abort()
+    chatMock.mockResolvedValueOnce(
+      abortableIterable([
+        {
+          model: 'llama3.2',
+          message: { role: 'assistant', content: 'Once upon' },
+          done: false,
+        },
+      ]),
+    )
+
+    const chunks = await collectStream(
+      new OllamaTextAdapter(new Ollama(), 'llama3.2').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'llama3.2',
+        messages: [{ role: 'user', content: 'hi' }],
+        request: { signal: abortController.signal },
+      }),
+    )
+
+    expect(chunks.map((c) => c.type)).not.toContain(EventType.RUN_ERROR)
   })
 })
 
@@ -268,7 +706,7 @@ describe('OllamaTextAdapter.chatStream (tool calls)', () => {
       ]),
     )
 
-    const adapter = createOllamaChat('llama3.2')
+    const adapter = new OllamaTextAdapter(new Ollama(), 'llama3.2')
     const chunks = await collectStream(
       adapter.chatStream({
         threadId: 'thread-1',
@@ -325,7 +763,7 @@ describe('OllamaTextAdapter.chatStream (tool calls)', () => {
       ]),
     )
 
-    const adapter = createOllamaChat('llama3.2')
+    const adapter = new OllamaTextAdapter(new Ollama(), 'llama3.2')
     const chunks = await collectStream(
       adapter.chatStream({
         threadId: 'thread-1',
@@ -372,7 +810,7 @@ describe('OllamaTextAdapter.chatStream (tool calls)', () => {
       ]),
     )
 
-    const adapter = createOllamaChat('llama3.2')
+    const adapter = new OllamaTextAdapter(new Ollama(), 'llama3.2')
     const chunks = await collectStream(
       adapter.chatStream({
         threadId: 'thread-1',
@@ -409,7 +847,7 @@ describe('OllamaTextAdapter.chatStream (tool calls)', () => {
     )
 
     const chunks = await collectStream(
-      createOllamaChat('llama3.2').chatStream({
+      new OllamaTextAdapter(new Ollama(), 'llama3.2').chatStream({
         threadId: 'thread-1',
         logger: testLogger,
         model: 'llama3.2',
@@ -444,7 +882,7 @@ describe('OllamaTextAdapter.chatStream (tool calls)', () => {
       ]),
     )
     const chunks = await collectStream(
-      createOllamaChat('llama3.2').chatStream({
+      new OllamaTextAdapter(new Ollama(), 'llama3.2').chatStream({
         threadId: 'thread-1',
         logger: testLogger,
         model: 'llama3.2',
@@ -486,7 +924,7 @@ describe('OllamaTextAdapter.chatStream (tool calls)', () => {
       ]),
     )
 
-    const adapter = createOllamaChat('llama3.2')
+    const adapter = new OllamaTextAdapter(new Ollama(), 'llama3.2')
     await collectStream(
       adapter.chatStream({
         threadId: 'thread-1',
@@ -518,7 +956,7 @@ describe('OllamaTextAdapter.chatStream (tool calls)', () => {
         },
       ]),
     )
-    const adapter = createOllamaChat('llama3.2')
+    const adapter = new OllamaTextAdapter(new Ollama(), 'llama3.2')
     await collectStream(
       adapter.chatStream({
         threadId: 'thread-1',
@@ -537,7 +975,7 @@ describe('OllamaTextAdapter.structuredOutput', () => {
     chatMock.mockResolvedValueOnce({
       message: { role: 'assistant', content: '{"result":42}' },
     })
-    const adapter = createOllamaChat('llama3.2')
+    const adapter = new OllamaTextAdapter(new Ollama(), 'llama3.2')
     const result = await adapter.structuredOutput({
       chatOptions: {
         logger: testLogger,
@@ -556,7 +994,7 @@ describe('OllamaTextAdapter.structuredOutput', () => {
     chatMock.mockResolvedValueOnce({
       message: { role: 'assistant', content: 'not json' },
     })
-    const adapter = createOllamaChat('llama3.2')
+    const adapter = new OllamaTextAdapter(new Ollama(), 'llama3.2')
     await expect(
       adapter.structuredOutput({
         chatOptions: {
@@ -573,7 +1011,7 @@ describe('OllamaTextAdapter.structuredOutput', () => {
       message: { role: 'assistant', content: '{"result":' },
       done_reason: 'length',
     })
-    const adapter = createOllamaChat('llama3.2')
+    const adapter = new OllamaTextAdapter(new Ollama(), 'llama3.2')
     await expect(
       adapter.structuredOutput({
         chatOptions: {
@@ -596,7 +1034,7 @@ describe('OllamaTextAdapter.structuredOutput', () => {
         prompt_eval_count: 9,
         eval_count: 4,
       })
-      const error = await createOllamaChat('llama3.2')
+      const error = await new OllamaTextAdapter(new Ollama(), 'llama3.2')
         .structuredOutput({
           chatOptions: {
             logger: testLogger,
@@ -614,7 +1052,7 @@ describe('OllamaTextAdapter.structuredOutput', () => {
 
   it('surfaces upstream errors as structured-output errors', async () => {
     chatMock.mockRejectedValueOnce(new Error('network down'))
-    const adapter = createOllamaChat('llama3.2')
+    const adapter = new OllamaTextAdapter(new Ollama(), 'llama3.2')
     await expect(
       adapter.structuredOutput({
         chatOptions: {
@@ -624,6 +1062,157 @@ describe('OllamaTextAdapter.structuredOutput', () => {
         outputSchema: { type: 'object', properties: {} },
       } as any),
     ).rejects.toThrow(/Structured output generation failed.*network down/)
+  })
+})
+
+describe('OllamaTextAdapter.chatStream (image sources)', () => {
+  const PNG_BASE64 = 'iVBORw0KGgo='
+  const PNG_BYTES = Uint8Array.from(atob(PNG_BASE64), (c) => c.charCodeAt(0))
+
+  function streamWithImage(
+    source: ContentPartDataSource | ContentPartUrlSource,
+  ) {
+    chatMock.mockResolvedValueOnce(
+      asyncIterable([
+        {
+          message: { role: 'assistant', content: 'ok' },
+          done: true,
+          done_reason: 'stop',
+        },
+      ]),
+    )
+    return collectStream(
+      new OllamaTextAdapter(new Ollama(), 'llama3.2-vision').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'llama3.2-vision',
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', content: 'what is this?' },
+              { type: 'image', source },
+            ],
+          },
+        ],
+      }),
+    )
+  }
+
+  function sentImages() {
+    const call = chatMock.mock.calls[0]![0] as {
+      messages: Array<{ images?: Array<Uint8Array> }>
+    }
+    return call.messages[0]!.images
+  }
+
+  it('sends a data source as bytes', async () => {
+    await streamWithImage({
+      type: 'data',
+      value: PNG_BASE64,
+      mimeType: 'image/png',
+    })
+    expect(sentImages()).toEqual([PNG_BYTES])
+  })
+
+  it('sends the bytes of a data: URL source', async () => {
+    await streamWithImage({
+      type: 'url',
+      value: `data:image/png;base64,${PNG_BASE64}`,
+    })
+    expect(sentImages()).toEqual([PNG_BYTES])
+  })
+
+  it('percent-decodes a data: URL payload', async () => {
+    await streamWithImage({
+      type: 'url',
+      value: `data:image/png;base64,${PNG_BASE64.replace('=', '%3D')}`,
+    })
+    expect(sentImages()).toEqual([PNG_BYTES])
+  })
+
+  it('ignores a fragment on a data: URL', async () => {
+    await streamWithImage({
+      type: 'url',
+      value: 'data:image/png;base64,YQ==#preview',
+    })
+    expect(sentImages()).toEqual([Uint8Array.from([0x61])])
+  })
+
+  // ollama-js reads an image string from disk when it names an existing file.
+  it('never hands the SDK a string that could be a file path', async () => {
+    await streamWithImage({
+      type: 'url',
+      value: 'data:image/png;base64,/etc//passwd',
+    })
+    expect(sentImages()![0]).toBeInstanceOf(Uint8Array)
+  })
+
+  it('rejects an image payload that is not base64', async () => {
+    await expect(
+      streamWithImage({
+        type: 'url',
+        value: 'data:image/png;base64,/tmp/probe.txt',
+      }),
+    ).rejects.toThrow(/not valid base64/)
+    expect(chatMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects a remote URL source before calling Ollama', async () => {
+    const error = await streamWithImage({
+      type: 'url',
+      value: 'https://example.com/cat.png?token=secret',
+    }).catch((e: Error) => e)
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).message).toMatch(/ollama does not fetch image URLs/)
+    expect((error as Error).message).not.toContain('secret')
+    expect(chatMock).not.toHaveBeenCalled()
+  })
+
+  it('sends the image of a tool result only in images, not in the text', async () => {
+    chatMock.mockResolvedValueOnce(asyncIterable([]))
+    await collectStream(
+      new OllamaTextAdapter(new Ollama(), 'llama3.2-vision').chatStream({
+        threadId: 'thread-1',
+        logger: testLogger,
+        model: 'llama3.2-vision',
+        messages: [
+          { role: 'user', content: 'Look at the page.' },
+          {
+            role: 'assistant',
+            content: '',
+            toolCalls: [
+              {
+                id: 'call_1',
+                type: 'function',
+                function: { name: 'get_screenshot', arguments: '{}' },
+              },
+            ],
+          },
+          {
+            role: 'tool',
+            toolCallId: 'call_1',
+            content: [
+              { type: 'text', content: 'Page screenshot' },
+              {
+                type: 'image',
+                source: {
+                  type: 'data',
+                  value: PNG_BASE64,
+                  mimeType: 'image/png',
+                },
+              },
+            ],
+          },
+        ],
+      }),
+    )
+    const call = chatMock.mock.calls[0]![0] as { messages: Array<unknown> }
+    expect(call.messages[2]).toEqual({
+      role: 'tool',
+      content: 'Page screenshot',
+      images: [PNG_BYTES],
+    })
   })
 })
 
@@ -639,7 +1228,7 @@ describe('OllamaTextAdapter modelOptions (nested options contract)', () => {
       ]),
     )
 
-    const adapter = createOllamaChat('llama3.2')
+    const adapter = new OllamaTextAdapter(new Ollama(), 'llama3.2')
     await collectStream(
       adapter.chatStream({
         logger: testLogger,
@@ -676,7 +1265,7 @@ describe('OllamaTextAdapter modelOptions (nested options contract)', () => {
       ]),
     )
 
-    const adapter = createOllamaChat('llama3.2')
+    const adapter = new OllamaTextAdapter(new Ollama(), 'llama3.2')
     await collectStream(
       adapter.chatStream({
         logger: testLogger,
@@ -707,7 +1296,7 @@ describe('OllamaTextAdapter modelOptions (nested options contract)', () => {
       ]),
     )
 
-    const adapter = createOllamaChat('llama3.2')
+    const adapter = new OllamaTextAdapter(new Ollama(), 'llama3.2')
     await collectStream(
       adapter.chatStream({
         threadId: 'thread-1',
@@ -734,7 +1323,7 @@ describe('OllamaTextAdapter modelOptions (nested options contract)', () => {
       ]),
     )
 
-    const adapter = createOllamaChat('llama3.2')
+    const adapter = new OllamaTextAdapter(new Ollama(), 'llama3.2')
     await collectStream(
       adapter.chatStream({
         logger: testLogger,
@@ -778,7 +1367,7 @@ describe('OllamaTextAdapter modelOptions (nested options contract)', () => {
         ]),
       )
       await collectStream(
-        createOllamaChat(model).chatStream({
+        new OllamaTextAdapter(new Ollama(), model).chatStream({
           threadId: 'thread-1',
           logger: testLogger,
           model,
@@ -804,7 +1393,7 @@ describe('OllamaTextAdapter system prompts', () => {
       ]),
     )
 
-    const adapter = createOllamaChat('llama3.2')
+    const adapter = new OllamaTextAdapter(new Ollama(), 'llama3.2')
     await collectStream(
       adapter.chatStream({
         threadId: 'thread-1',
@@ -852,7 +1441,7 @@ describe('OllamaTextAdapter system prompts', () => {
       ]),
     )
 
-    const adapter = createOllamaChat('llama3.2')
+    const adapter = new OllamaTextAdapter(new Ollama(), 'llama3.2')
     await collectStream(
       adapter.chatStream({
         threadId: 'thread-1',
@@ -873,7 +1462,7 @@ describe('OllamaTextAdapter system prompts', () => {
 describe('Ollama adapter error handling', () => {
   it('emits RUN_ERROR on pre-stream client.chat rejection without throwing', async () => {
     chatMock.mockRejectedValueOnce(new Error('connection refused'))
-    const adapter = createOllamaChat('llama3.2')
+    const adapter = new OllamaTextAdapter(new Ollama(), 'llama3.2')
     const chunks = await collectStream(
       adapter.chatStream({
         threadId: 'thread-1',

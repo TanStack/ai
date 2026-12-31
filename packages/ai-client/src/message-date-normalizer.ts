@@ -9,21 +9,49 @@ function validDate(value: unknown): Date | undefined {
 }
 
 export function normalizeMessageDates(message: UIMessage): UIMessage {
-  const messageDate = validDate(message.createdAt)
+  const rawMsgDate: unknown = message.createdAt
+  const msgDate = validDate(rawMsgDate)
+  const msgDateUnchanged =
+    (msgDate === undefined && rawMsgDate === undefined) ||
+    Object.is(rawMsgDate, msgDate)
+
+  let partsChanged = false
   const parts = message.parts.map((part) => {
     if (part.type !== 'tool-result') return part
-    const date = validDate(part.createdAt)
+    const rawPartDate: unknown = part.createdAt
+    const date = validDate(rawPartDate)
+    if (
+      (date === undefined && rawPartDate === undefined) ||
+      Object.is(rawPartDate, date)
+    ) {
+      return part
+    }
+    partsChanged = true
     const { createdAt: _ignored, ...rest } = part
     return date ? { ...rest, createdAt: date } : rest
   })
+
+  if (msgDateUnchanged && !partsChanged) {
+    return message
+  }
+  const nextParts = partsChanged ? parts : message.parts
+  if (msgDateUnchanged) {
+    return { ...message, parts: nextParts }
+  }
   const { createdAt: _ignored, ...rest } = message
-  return messageDate
-    ? { ...rest, parts, createdAt: messageDate }
-    : { ...rest, parts }
+  return msgDate
+    ? { ...rest, parts: nextParts, createdAt: msgDate }
+    : { ...rest, parts: nextParts }
 }
 
 export function normalizeMessagesDates(
   messages: Array<UIMessage>,
 ): Array<UIMessage> {
-  return messages.map(normalizeMessageDates)
+  let changed = false
+  const next = messages.map((message) => {
+    const normalized = normalizeMessageDates(message)
+    if (normalized !== message) changed = true
+    return normalized
+  })
+  return changed ? next : messages
 }

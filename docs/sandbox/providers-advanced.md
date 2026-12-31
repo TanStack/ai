@@ -195,6 +195,28 @@ const vercel = vercelSandbox({ runtime: 'node24' })
 - **Ports:** exposed-port domains for previews.
 - **Bridge:** the sandbox is a remote VM, so bridged tools need the tunnel in local dev. See [Tools](./tools).
 
+## Modal
+
+```ts
+import { modalSandbox } from '@tanstack/ai-sandbox-modal'
+
+const modal = modalSandbox({ appName: 'tanstack-ai-agent' })
+```
+
+- **Auth and image:** the SDK reads `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`. Set `appName` for the Modal App and optionally set `environment` to select a Modal environment. The default image is `node:24-slim`.
+- **Lifetime and paths:** the sandbox lifetime defaults to 30 minutes. `/workspace` is the default work directory. Set `timeoutMs` or `workdir` to change these values.
+- **Resume and destroy:** resume accepts the Modal sandbox ID returned by the handle or the `input.id` name used at creation. Name lookup uses the configured App and environment. A sandbox that already exited resumes as `null`. `destroy()` accepts either ID format and terminates the sandbox. This adapter does not keep files after termination.
+- **Ports:** set `ports` when you create the provider. Modal configures encrypted tunnels at sandbox creation. `ports.connect()` rejects ports outside this list.
+- **Network:** `policy.capabilities.network: 'deny'` maps to Modal's `blockNetwork`. The provider does not expose other network policies.
+
+### Process and filesystem limits
+
+- **Processes:** stdout and stderr stream separately. `spawn()` has writable stdin but reports `pid: -1`.
+- **Cancellation:** `killableProcesses` is `false`, because the SDK has no kill for one process. An aborted command rejects on the host and continues to run in the sandbox. `kill()` does nothing. Destroy the sandbox to stop its commands.
+- **Filesystem:** Modal provides read, write, list, create, stat, and remove calls. Rename uses `mv` through the sandbox shell.
+- **Snapshots and fork:** the provider does not expose native snapshots or fork. Use [Portable Snapshots](./portable-snapshots) to keep files outside the sandbox.
+- **Bridge:** a remote sandbox, so bridged tools need the tunnel in local dev. See [Tools](./tools).
+
 ## Sprites
 
 ```ts
@@ -279,14 +301,14 @@ const boxd = boxdSandbox({
 
 - **Isolation:** a managed [boxd](https://boxd.sh) KVM microVM that you do not run. Every machine is created `isolated`: no `boxd` CLI in the VM, no metadata endpoint, no org integrations, and no peers on the org network.
 - **Image:** Ubuntu 24.04 with Node 24, Python 3, git, Docker, and the Claude Code and Codex CLIs.
-- **Auth and env:** needs `BOXD_API_KEY` (or `apiKey`) and the org of that key (`org` or `BOXD_ORG`). Set `baseUrl` or `BOXD_BASE_URL` for another endpoint. Harness credentials are workspace secrets and travel as env for each command. The API key never goes into the machine.
+- **Auth and env:** needs `BOXD_API_KEY` (or `apiKey`) and the org of that key (`org` or `BOXD_ORG`). Set `baseUrl` or `BOXD_BASE_URL` for another endpoint. The SDK reads `BOXD_REGION` to pick the region. Keep it the same for as long as a machine lives. A `BOXD_REGION` that names no region throws. Harness credentials are workspace secrets and travel as env for each command. The API key never goes into the machine.
 - **Size:** set `vcpu` to `1`, `2`, or `4`. boxd sets memory from it: 4, 8, or 16 GiB. The default is the default size of the org. Every machine has a 100 GB disk.
 - **Working directory:** `/workspace` maps to `/home/boxd/workspace`. Set `workdir` to change it.
 - **Cancel:** if you abort create or snapshot restore during startup, the provider tries to delete the new machine after the current SDK call ends.
 - **Processes:** `spawn()` opens a streaming exec with separate stdout and stderr and a writable stdin. `kill()` signals the process group inside the machine and makes sure that it is gone. So `killableProcesses` is measured.
 - **Snapshot and resume:** `snapshot()` saves memory and disk into a boxd snapshot named `<machine>-<label>`. It waits until the snapshot can be restored (about 25 s for an 8 GiB machine). `restoreSnapshot()` boots a new machine from it in about 1 s, and the saved processes are still running. Resume by id connects to the same machine across stop (2 to 3 s to start), suspend (about 140 ms), and hibernate.
 - **Fork:** `fork()` is a live boxd fork of disk, memory, and running processes. It is ready in less than a second.
-- **Ports:** every machine has one public HTTPS URL, `https://<name>.boxd.sh`. `ports.connect(port)` points that URL at `port` and returns it. The URL is public: anyone who has it can reach the port.
+- **Ports:** every machine has one public HTTPS URL, `https://<name>.boxd.sh`. `ports.connect(port)` points that URL at `port` and returns it. If boxd bot protection on the machine is `on`, which checks every request in a browser, `connect()` sets it to `sleep_only`, so your server can call the URL while the machine runs. `off` and `sleep_only` stay as they are. A request that would wake a sleeping machine still needs a browser, so resume the sandbox before you call the URL. The setting stays on the machine, and a snapshot taken after it keeps it. The URL is public: anyone who has it, crawlers too, can reach the port while the machine runs.
 - **Golden image:** pass `fromSnapshot` to boot every new sandbox from a snapshot that you made after `setup`. The snapshot then sets the size.
 - **Bridge:** a remote VM, so bridged tools need the tunnel in local dev. See [Tools](./tools).
 
@@ -422,7 +444,7 @@ Processes on Render:
 
 ## `writableStdin` per provider
 
-- `true`: local process, Docker container, Upstash Box, E2B, boxd, and Railway.
+- `true`: local process, Docker container, Upstash Box, E2B, boxd, Railway, and Modal.
 - `false`: Docker Sandboxes (`sbx`), Daytona, Vercel, Sprites, Blaxel, Cloudflare, and Render. Daytona can write to stdin, but it cannot close stdin, so a process that reads to EOF never starts.
 
 When the value is `false`, a harness that reads its prompt from stdin gets the prompt from a file. The shell redirects that file into the process.
@@ -452,6 +474,7 @@ If a provider cannot be measured yet, it stays `false`. A `false` value only mak
 | Cloudflare | `false` | `kill()` does nothing. The `AbortSignal` of the caller reaches neither `exec` nor `spawn`, because Workers RPC cannot serialize one. |
 | boxd | `true` | **Measured.** The spawn wrapper runs under `setsid`, so the recorded pid leads its own process group. `kill()` runs a shell inside the machine that signals that group, then sends `KILL`, then checks with `kill -0`. Closing the stream alone is not a kill: the process survived it. Verified against production: a spawned `sleep 5 && touch <marker>` was killed, and the marker never appeared. Needs `BOXD_API_KEY`. |
 | Railway | `true` | **Measured.** `kill()` and an aborted `exec` send `TERM` to the process group, then `KILL` after 2 s. An aborted `spawn` sends `KILL` at once. Each one finishes only when the remote exit is confirmed. Verified against production: the shared journal conformance kill case passes. Spawned `sleep 5 && touch <marker>` commands (one with a background child) were killed before the marker appeared, for `kill()`, an aborted `exec`, and an aborted `spawn`. Needs a project token in `RAILWAY_TOKEN`, or `RAILWAY_API_TOKEN` and `RAILWAY_ENVIRONMENT_ID`. |
+| Modal | `false` | The SDK has no kill for one process and no pid. `kill()` does nothing. An aborted command rejects on the host and continues to run in the sandbox. The live test needs `TANSTACK_MODAL_LIVE_TESTS=1`, `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`, and `MODAL_APP_NAME`. |
 | Render | `true` | **Measured.** Each command records its process group. `kill()` sends the requested signal (`TERM` by default) to the group from a second command, then `KILL` after 2 s. A closed exec stream does not stop the process (measured), so every abort sends the kill. The shared journal conformance kill case passes against a real sandbox. Needs `RENDER_API_KEY` and `RENDER_WORKSPACE_ID`. |
 
 Each remote provider registers the shared journal conformance suite, so you can test each claim:

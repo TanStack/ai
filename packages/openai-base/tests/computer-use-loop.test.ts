@@ -261,7 +261,11 @@ describe('computer use loop', () => {
       {
         type: 'computer_call_output',
         call_id: 'call_cu',
-        output: { type: 'computer_screenshot' },
+        // The API refuses a call output without an image.
+        output: {
+          type: 'computer_screenshot',
+          image_url: expect.stringMatching(/^data:image\/png;base64,/),
+        },
       },
       failureMessage(
         'Computer call call_cu failed: A person did not allow the click.',
@@ -299,6 +303,24 @@ describe('computer use loop', () => {
       failureMessage(
         'Computer call call_cu_2 failed: The page has no button there.',
       ),
+    ])
+  })
+
+  it('sends text beside a screenshot in a user message', async () => {
+    const note = { type: 'text', content: 'The screen changed.' }
+    const { create } = await runLoop(async () => [note, ...screenshot])
+
+    const input: Array<Record<string, unknown>> =
+      create.mock.calls[1]?.[0].input
+    expect(input.slice(-2)).toEqual([
+      expect.objectContaining({
+        type: 'computer_call_output',
+        call_id: 'call_cu',
+        output: expect.objectContaining({
+          image_url: 'data:image/png;base64,iVBORw0KGgo=',
+        }),
+      }),
+      failureMessage('Computer call call_cu: The screen changed.'),
     ])
   })
 })

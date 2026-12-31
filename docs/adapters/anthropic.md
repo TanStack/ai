@@ -43,7 +43,7 @@ ANTHROPIC_API_KEY=sk-ant-...
 
 1. `ANTHROPIC_AUTH_TOKEN`: sent as a Bearer token. An `sk-ant-oat` token here turns on OAuth mode.
 2. `ANTHROPIC_OAUTH_TOKEN`: sent as a Bearer token, in OAuth mode.
-3. `ANTHROPIC_API_KEY`: sent as `x-api-key`.
+3. `ANTHROPIC_API_KEY`: sent as `Authorization: Bearer <key>` without an `x-api-key` header.
 
 If none of them is set, these factories throw. To pass the credential in code, use `createAnthropicChat`. The `create*` factories never read a credential from the environment:
 
@@ -136,7 +136,7 @@ const result = await summarize({
 console.log(result.summary);
 ```
 
-Some models reject a non-default `temperature`, `top_p`, or `top_k`. On those models, `summarize()` does not send its default `temperature` of `0.3`.
+The adapter omits `temperature`, `top_p`, and `top_k` on every model. `summarize()` sets a default `temperature` of `0.3`. The adapter drops that field.
 
 ## Files
 
@@ -206,7 +206,7 @@ const stream = chat({
 });
 ```
 
-- The sampling options `temperature`, `top_p`, and `top_k` also go in `modelOptions`. Claude Sonnet 5, Claude Opus 4.7 and later, and the 5-generation models reject them. The types take them only on the models that accept them, for example `claude-sonnet-4-6`.
+- `modelOptions` has no `temperature`, `top_p`, or `top_k`. The adapter omits those fields on every request.
 - When you do not set `max_tokens`, the adapter sends the full output limit of the model. See [The `max_tokens` default](./anthropic-advanced#max_tokens-default).
 - Sampling options do not go at the root of `chat()`. See [Moving Sampling Options into modelOptions](../migration/sampling-options-to-model-options).
 
@@ -260,7 +260,7 @@ const stream = chat({
 });
 ```
 
-With an `outputSchema`, every model in `ANTHROPIC_MODELS` uses native structured output, so thinking stays on. A direct `structuredOutput()` call, or a model id that is not in that list, forces a tool. Claude cannot think while a tool is forced, so that call sends no thinking. See [Reasoning](../chat/reasoning) for the levels and the nearest-level rule.
+With an `outputSchema`, every model in `ANTHROPIC_MODELS` uses native structured output, so thinking stays on. A direct `structuredOutput()` call, or a model id that is not in that list, forces a tool. Claude cannot think while a tool is forced, so that call sends no thinking. That call throws when Anthropic stops with `schema_enforcement_failed` or `server_timeout`. A stream reports the same stops as `RUN_ERROR`. See [Reasoning](../chat/reasoning) for the levels and the nearest-level rule.
 
 Anthropic does not take `oneOf` in a schema, so the adapter sends a `oneOf` as `anyOf`, unless the node already has an `anyOf`. `anyOf` also accepts a reply that matches more than one branch. A non-streaming `chat()` checks the reply against a Standard Schema such as Zod, so a `z.discriminatedUnion` stays exact. A plain JSON Schema is not checked: when its `oneOf` branches overlap, check the reply yourself.
 

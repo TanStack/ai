@@ -61,7 +61,10 @@ const events = [
   },
 ]
 
-async function run(stream: Array<unknown> = events) {
+async function run(
+  stream: Array<unknown> = events,
+  method: 'chatStream' | 'structuredOutputStream' = 'chatStream',
+) {
   const client = createOpenAIClient({
     apiKey: 'test-key',
     fetch: async () =>
@@ -71,12 +74,19 @@ async function run(stream: Array<unknown> = events) {
       ),
   })
   const chunks: Array<AdapterYieldChunk> = []
-  for await (const chunk of new Responses(model, 'openai', client).chatStream({
+  const adapter = new Responses(model, 'openai', client)
+  const options = {
     threadId: 'thread-1',
     logger,
     model,
-    messages: [{ role: 'user', content: 'Weather in Paris?' }],
-  })) {
+    messages: [{ role: 'user' as const, content: 'Weather in Paris?' }],
+  }
+  for await (const chunk of method === 'chatStream'
+    ? adapter.chatStream(options)
+    : adapter.structuredOutputStream({
+        chatOptions: options,
+        outputSchema: { type: 'object', properties: {} },
+      })) {
     chunks.push(chunk)
   }
   return chunks
@@ -122,4 +132,43 @@ describe('Responses adapter with item ids that change on each event', () => {
       chunks.filter((chunk) => chunk.type === 'TOOL_CALL_END'),
     ).toHaveLength(1)
   })
+
+  it.each([
+    ['chatStream', 'No way.'],
+    ['structuredOutputStream', 'Model refused: No way.'],
+  ] as const)(
+    'reports one streamed refusal from %s',
+    async (method, message) => {
+      const refusal = (type: string, id: string, fields: object) => ({
+        type: `response.${type}`,
+        item_id: id,
+        output_index: 0,
+        content_index: 0,
+        ...fields,
+      })
+      const chunks = await run(
+        [
+          refusal('content_part.added', 'msg_a', {
+            part: { type: 'refusal', refusal: '' },
+          }),
+          refusal('refusal.delta', 'msg_b', { delta: 'No ' }),
+          refusal('refusal.delta', 'msg_c', { delta: 'way' }),
+          refusal('refusal.done', 'msg_d', { refusal: 'No way.' }),
+          {
+            type: 'response.completed',
+            response: {
+              id: 'response-1',
+              model,
+              status: 'completed',
+              output: [],
+            },
+          },
+        ],
+        method,
+      )
+      const errors = chunks.filter((chunk) => chunk.type === 'RUN_ERROR')
+      expect(errors).toHaveLength(1)
+      expect(errors[0]).toMatchObject({ message, code: 'refusal' })
+    },
+  )
 })

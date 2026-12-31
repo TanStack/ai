@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/require-await -- trivial fixed-value fakes */
+import { spawnSync } from 'node:child_process'
 import { describe, expect, it, vi } from 'vitest'
 import { journalReadStrategy } from '@tanstack/ai-sandbox'
+import { NotFoundError } from '@boxd-sh/sdk'
 import { BOXD_CAPS, BoxdHandle } from '../src/handle'
 import type { BoxdClientLike, BoxdExecStream, BoxdLogger } from '../src/handle'
 import type { ExecParams, StreamExecParams } from '@boxd-sh/sdk'
@@ -56,7 +58,11 @@ function fakeClient(options: FakeOptions = {}) {
   const client = {
     machines: {
       create: vi.fn(),
-      get: vi.fn(),
+      // boxd's default for a new machine.
+      get: vi.fn(async () => ({
+        botProtection: true,
+        botProtectionMode: 'on',
+      })),
       delete: vi.fn(async () => undefined),
       start: vi.fn(),
       wake: vi.fn(),
@@ -103,6 +109,7 @@ function fakeClient(options: FakeOptions = {}) {
           return data
         }),
       },
+      setBotProtection: vi.fn(async () => undefined),
       proxies: {
         create: vi.fn(),
         list: vi.fn(async () => []),
@@ -169,7 +176,9 @@ describe('BoxdHandle.process.exec', () => {
     })
     const result = await handle.process.exec('echo hi')
     expect(result).toEqual({ stdout: 'hi\n', stderr: 'warn\n', exitCode: 7 })
-    expect(bashArg(execCalls[0]!)).toBe(`cd '/home/boxd/workspace' && echo hi`)
+    expect(bashArg(execCalls[0]!)).toBe(
+      `cd '/home/boxd/workspace' || exit; echo hi`,
+    )
   })
 
   it('maps /workspace cwd to the workdir and merges env.set() with per-call env', async () => {
@@ -179,8 +188,23 @@ describe('BoxdHandle.process.exec', () => {
       env: { FOO: 'override' },
       cwd: '/workspace/sub',
     })
-    expect(bashArg(execCalls[0]!)).toBe(`cd '/home/boxd/workspace/sub' && env`)
+    expect(bashArg(execCalls[0]!)).toBe(
+      `cd '/home/boxd/workspace/sub' || exit; env`,
+    )
     expect(execCalls[0]?.env).toEqual({ FOO: 'override', KEEP: '1' })
+  })
+
+  it('runs no part of the command when the cwd is missing', async () => {
+    const { handle, execCalls } = makeHandle()
+    await handle.process.exec('echo first; echo second', {
+      cwd: '/tanstack-no-such-dir',
+    })
+    // Run the generated line in a real local bash.
+    const run = spawnSync('bash', ['-c', bashArg(execCalls[0]!)], {
+      encoding: 'utf8',
+    })
+    expect(run.stdout).toBe('')
+    expect(run.status).toBe(1)
   })
 
   it('refuses to start when the signal is already aborted', async () => {
@@ -306,7 +330,7 @@ describe('BoxdHandle.process.spawn', () => {
     fake.settle(130)
     await killed
     const script = bashArg(execCalls[0]!)
-    expect(script).toContain(`cd '/' && `)
+    expect(script).toContain(`cd '/' || exit; `)
     expect(script).toContain(`pid=$(cat '/tmp/.tanstack-sandbox-spawn-`)
     expect(script).toContain(
       `kill -INT -- -"$pid" 2>/dev/null || kill -INT "$pid"`,
@@ -395,6 +419,45 @@ describe('BoxdHandle.ports / snapshot / fork / destroy', () => {
     expect(raw.machines.proxies.setPort).toHaveBeenCalledWith('vm-123', 3000)
   })
 
+  it('connect(port) lowers bot protection `on` to `sleep_only`, so a server gets through', async () => {
+    const { handle, raw } = makeHandle()
+    raw.machines.get.mockResolvedValue({
+      botProtection: true,
+      botProtectionMode: 'on',
+    })
+    await handle.ports.connect(3000)
+    expect(raw.machines.setBotProtection).toHaveBeenCalledWith(
+      'vm-123',
+      'sleep_only',
+    )
+  })
+
+  it.each(['off', 'sleep_only'] as const)(
+    'connect(port) leaves bot protection `%s` as it is',
+    async (mode) => {
+      const { handle, raw } = makeHandle()
+      raw.machines.get.mockResolvedValue({
+        botProtection: mode !== 'off',
+        botProtectionMode: mode,
+      })
+      await handle.ports.connect(3000)
+      expect(raw.machines.setBotProtection).not.toHaveBeenCalled()
+    },
+  )
+
+  it('connect(port) warns and still returns the URL with a client that has no setBotProtection', async () => {
+    const warn = vi.fn()
+    const { handle, raw } = makeHandle({ logger: { warn } })
+    delete (raw.machines as { setBotProtection?: unknown }).setBotProtection
+    expect(await handle.ports.connect(3000)).toEqual({
+      url: 'https://my-machine.boxd.sh',
+    })
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('setBotProtection'),
+      { port: 3000 },
+    )
+  })
+
   it('snapshot() names the capture after the machine and label, and waits until it is restorable', async () => {
     const { handle, raw } = makeHandle({
       snapshotStatuses: ['pending', 'pending', 'ready'],
@@ -449,6 +512,31 @@ describe('BoxdHandle.ports / snapshot / fork / destroy', () => {
     const { handle, raw } = makeHandle()
     await handle.destroy()
     expect(raw.machines.delete).toHaveBeenCalledWith('vm-123')
+  })
+
+  it('destroy() of a machine that is already gone resolves; other errors surface', async () => {
+    const { handle, raw } = makeHandle()
+    raw.machines.delete.mockRejectedValueOnce(
+      new NotFoundError('VM not found', 5),
+    )
+    await expect(handle.destroy()).resolves.toBeUndefined()
+    raw.machines.delete.mockRejectedValueOnce(new Error('boom'))
+    await expect(handle.destroy()).rejects.toThrow('boom')
+  })
+
+  it('destroy() surfaces a not-found that may still be a machine in another region', async () => {
+    const { handle, raw } = makeHandle()
+    const elsewhere = new NotFoundError('VM not found', 5)
+    elsewhere.elsewhere = [
+      { region: 'nyc', name: 'my-machine', orgId: null, id: 'vm-123' },
+    ]
+    raw.machines.delete.mockRejectedValueOnce(elsewhere)
+    await expect(handle.destroy()).rejects.toBe(elsewhere)
+    const noRegion = new NotFoundError('there is no region "xyz"', 5, {
+      reason: 'unknown_region',
+    })
+    raw.machines.delete.mockRejectedValueOnce(noRegion)
+    await expect(handle.destroy()).rejects.toBe(noRegion)
   })
 
   it('declares capabilities that put the journal reader on the follow strategy', () => {

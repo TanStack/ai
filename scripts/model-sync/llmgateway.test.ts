@@ -41,6 +41,21 @@ describe('LLM Gateway catalog rows', () => {
     expect(meta?.features).toContain('reasoning')
   })
 
+  it('keeps image input for text models', () => {
+    expect(catalogRowToMeta(minimax)?.input).toEqual(['text', 'image'])
+  })
+
+  it('skips image output even when the model also returns text', () => {
+    for (const outputs of [['image'], ['text', 'image']]) {
+      expect(
+        catalogRowToMeta({
+          id: 'example',
+          architecture: { output_modalities: outputs },
+        }),
+      ).toBeNull()
+    }
+  })
+
   it('maps none to the off level', () => {
     const meta = catalogRowToMeta({
       ...minimax,

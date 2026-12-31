@@ -3,6 +3,7 @@ export {
   automaticPartsForMessage,
   collectInlineToolNames,
   resolveInterruptComponent,
+  selectChatInterrupts,
   selectMessageUI,
 } from './ui/selectors'
 export type {

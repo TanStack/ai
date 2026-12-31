@@ -25,6 +25,32 @@ for (const api of [
       expect(ok).toBe(true)
       expect(runError?.retryAfterMs).toBe(7000)
     })
+
+    if (api === 'openai-responses' || api === 'openai-chat-completions') {
+      test('structuredOutputStream RUN_ERROR carries retryAfterMs and status', async ({
+        request,
+      }) => {
+        const res = await request.post(
+          `/api/retry-after?api=${api}&mode=structured`,
+        )
+        expect(res.ok()).toBe(true)
+
+        const { ok, runError, error } = (await res.json()) as {
+          ok: boolean
+          error?: string
+          runError?: {
+            message?: string
+            status?: number
+            retryAfterMs?: number
+          }
+        }
+
+        expect(error ?? null).toBeNull()
+        expect(ok).toBe(true)
+        expect(runError?.retryAfterMs).toBe(7000)
+        expect(runError?.status).toBe(429)
+      })
+    }
   })
 }
 

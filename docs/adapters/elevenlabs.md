@@ -21,14 +21,14 @@ The quick setup below builds a live voice conversation with an ElevenLabs agent.
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs
-vue: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs
-solid: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs
-svelte: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs
-preact: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs
-angular: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs
-vanilla: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs
-octane: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs
+react: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs zod@4
+vue: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs zod@4
+solid: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs zod@4
+svelte: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs zod@4
+preact: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs zod@4
+angular: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs zod@4
+vanilla: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs zod@4
+octane: @tanstack/ai @tanstack/ai-client @tanstack/ai-elevenlabs zod@4
 
 <!-- ::end:tabs -->
 
@@ -169,6 +169,16 @@ console.log(result.audio); // Base64-encoded audio
 - `format` takes `mp3` (the default), `pcm`, `opus`, or `wav`. The adapter throws for `aac` and `flac` before it calls the API.
 - For a dialogue with several voices, or for timings, see [Dialogue and timings](#dialogue-and-timings).
 
+If a speech option falls outside these limits, `generateSpeech()` throws before it calls ElevenLabs. All numbers must be finite.
+
+| Option | Allowed values |
+| --- | --- |
+| `voiceSettings.stability`, `voiceSettings.similarityBoost`, `voiceSettings.style` | 0 to 1 |
+| `speed`, `voiceSettings.speed` | Greater than 0 |
+| `seed` | Integer from 0 to 4294967295 |
+| `optimizeStreamingLatency` | Integer from 0 to 4 |
+| `previousRequestIds`, `nextRequestIds` | Up to 3 IDs per list |
+
 See [Text-to-Speech](../media/text-to-speech).
 
 ## Music and sound effects
@@ -213,6 +223,25 @@ console.log(result.text);
 
 See [Transcription](../media/transcription).
 
+
+## Live transcription
+
+`elevenlabsLiveTranscription` streams speech-to-text for [`transcriptionSession()`](../media/live-transcription). Send audio as it arrives, for example from a phone call:
+
+```typescript
+import { transcriptionSession } from '@tanstack/ai'
+import { elevenlabsLiveTranscription } from '@tanstack/ai-elevenlabs'
+
+const session = await transcriptionSession({
+  adapter: elevenlabsLiveTranscription('scribe_v2_realtime'),
+  audio: { encoding: 'mulaw', sampleRate: 8000 },
+})
+
+session.on('final', (event) => console.log(event.text))
+```
+
+Scribe realtime takes PCM at 8 to 48 kHz and μ-law at 8 kHz. It commits text when the speaker pauses, and each commit is a `turn-end`.
+
 ## Voice design
 
 `elevenlabsVoiceDesign` makes a new voice from a description. Use the voice id that it returns in `generateSpeech()`:
@@ -248,7 +277,7 @@ For reference audio and the other options, see [Voice Creation](../media/voice-c
 | Music | `elevenlabsAudio` | `music_v2_5`, `music_v2` |
 | Sound effects | `elevenlabsAudio` | `eleven_text_to_sound_v2` |
 | Transcription | `elevenlabsTranscription` | `scribe_v2`, `scribe_v2_medical` |
-| Voice design | `elevenlabsVoiceDesign` | `eleven_ttv_v3`, `eleven_multilingual_ttv_v2` |
+| Voice design | `elevenlabsVoiceDesign` | `eleven_ttv_v4`, `eleven_ttv_v3`, `eleven_multilingual_ttv_v2` |
 
 The adapter also accepts the deprecated ids `eleven_turbo_v2`, `eleven_turbo_v2_5`, `eleven_monolingual_v1`, `scribe_v1`, and `music_v1`. Use the newest model in the same row.
 

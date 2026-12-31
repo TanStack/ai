@@ -4,14 +4,14 @@
  *   - routes an owner and reviewer (core approval → load → areas)
  *   - posts a one-time ack comment with a deterministic pre-review checklist
  *   - reconciles `waiting-on:*` / `ready-to-merge` / `needs-repro` / `has-pr`
- *     labels so triage state is visible on the Source PR and issue pages
+ *     labels so triage state is visible in the GitHub UI
  *   - asks for a reproduction on bug reports that lack one
  *
  * Suspected drive-by/bounty PRs are left untouched (no ack, no assignment) —
  * they surface in the daily Discord digest for a human call instead.
  *
- * Reads and writes through the TanStack Source REST API only. PR code is never
- * checked out or run. Idempotent: safe to re-run at any time.
+ * Read/write via the GitHub API only; PR code is never checked out or
+ * executed. Idempotent: safe to re-run at any time.
  *
  * Usage: node scripts/maintainer/sweep.ts [--dry-run]
  */
@@ -25,22 +25,17 @@ import {
   planLabelChanges,
 } from './actions.ts'
 import { classifyAll } from './classify.ts'
-import { collectSnapshot } from './collect.ts'
+import { collectSnapshot } from './collect-github.ts'
 import { buildAckComment, buildReproComment } from './comments.ts'
 import { isRosterMaintainer, loadConfig } from './config.ts'
+import { createGitHubClient } from './github.ts'
 import {
   computeLoad,
   requiresCoreReview,
   routeIssue,
   routePR,
 } from './route.ts'
-import {
-  isDryRun,
-  resolveForge,
-  resolveToken,
-  writeStepSummary,
-} from './env.ts'
-import { createSourceClient } from './source.ts'
+import { isDryRun, resolveGitHubToken, writeStepSummary } from './env.ts'
 import type { Mutation } from './actions.ts'
 import type { PRItem, RepoSnapshot, ToolsetConfig } from './types.ts'
 
@@ -115,13 +110,6 @@ export function planSweep(
       continue
     }
     if (pr.isDraft) continue
-    // files: null becomes [] with null counts. Skip that missing diff so
-    // routePR does not assign on no paths. A truncated list still has paths.
-    if (
-      (pr.additions === null || pr.deletions === null) &&
-      pr.files.length === 0
-    )
-      continue
 
     let assignee = pr.assignees[0] ?? null
     if (assignee === null) {
@@ -146,14 +134,9 @@ export function planSweep(
     }
 
     // Repair partial runs: assignment may succeed before review request fails.
-    // Core-owned files also ask the people of @TanStack/tanstack-core. GitHub-synced PRs get no forge requests.
-    const coreReviewers = requiresCoreReview(pr.files, snapshot.codeowners)
-      ? snapshot.coreReviewers
-      : []
     for (const reviewer of new Set([
       ...pr.assignees,
       ...(assignee ? [assignee] : []),
-      ...coreReviewers,
     ])) {
       if (reviewer.toLowerCase() === pr.author?.toLowerCase()) continue
       const requested = pr.requestedReviewers.some(
@@ -254,11 +237,8 @@ function summarize(plan: SweepPlan, dryRun: boolean): string {
 
 async function main(): Promise<void> {
   const dryRun = isDryRun()
-  const loaded = await loadConfig()
-  const { baseUrl, repo } = resolveForge(loaded)
-  // The forge repo replaces the config repo, so every API path uses it.
-  const config = { ...loaded, repo }
-  const client = createSourceClient({ token: await resolveToken(), baseUrl })
+  const config = await loadConfig()
+  const client = createGitHubClient({ token: await resolveGitHubToken() })
 
   console.log(`Collecting snapshot of ${config.repo}…`)
   const snapshot = await collectSnapshot(client, config)

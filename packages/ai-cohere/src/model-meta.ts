@@ -76,3 +76,11 @@ export type InferCohereRerankProviderOptions<TModel extends string> =
   TModel extends keyof CohereRerankModelProviderOptionsByName
     ? CohereRerankModelProviderOptionsByName[TModel]
     : CohereRerankProviderOptions
+
+export const COHERE_TRANSCRIPTION_MODELS = [
+  'cohere-transcribe-2.0',
+  'cohere-transcribe-2.0-nano',
+] as const
+
+export type CohereTranscriptionModel =
+  (typeof COHERE_TRANSCRIPTION_MODELS)[number]
