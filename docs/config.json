@@ -2326,7 +2326,7 @@
           "label": "Sampling â†’ modelOptions",
           "to": "migration/sampling-options-to-model-options",
           "addedAt": "2026-06-03",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "Reasoning option",

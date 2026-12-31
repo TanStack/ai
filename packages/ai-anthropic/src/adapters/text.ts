@@ -1085,6 +1085,22 @@ export class AnthropicTextAdapter<
           { code: CONTEXT_OVERFLOW_CODE },
         )
       }
+      if (response.stop_reason === 'schema_enforcement_failed') {
+        throw Object.assign(
+          new Error(
+            'anthropic.structuredOutput: the response did not match the output schema (stop_reason=schema_enforcement_failed). Discard it and do not run its tool calls.',
+          ),
+          { code: 'schema_enforcement_failed' },
+        )
+      }
+      if (response.stop_reason === 'server_timeout') {
+        throw Object.assign(
+          new Error(
+            'anthropic.structuredOutput: the server stopped the response because it reached its time limit (stop_reason=server_timeout)',
+          ),
+          { code: 'server_timeout' },
+        )
+      }
 
       // Extract the tool use content from the response
       let parsed: unknown = null

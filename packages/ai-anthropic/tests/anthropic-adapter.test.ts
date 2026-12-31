@@ -1242,6 +1242,50 @@ describe('Anthropic adapter option mapping', () => {
     })
   })
 
+  it.each([
+    ['schema_enforcement_failed', /did not match the output schema/],
+    ['server_timeout', /reached its time limit/],
+  ] as const)(
+    'reports %s as an error in structuredOutput',
+    async (stopReason, message) => {
+      mocks.betaMessagesCreate.mockResolvedValueOnce({
+        id: 'msg_structured_stop',
+        type: 'message',
+        role: 'assistant',
+        model: 'claude-sonnet-4-5',
+        content: [
+          {
+            type: 'tool_use',
+            id: 'toolu_structured_output',
+            name: 'structured_output',
+            input: { recommendation: 'rejected' },
+          },
+        ],
+        stop_reason: stopReason,
+        usage: { input_tokens: 10, output_tokens: 20 },
+      })
+
+      await expect(
+        createAdapter('claude-sonnet-4-5').structuredOutput({
+          chatOptions: {
+            threadId: 'thread-1',
+            model: 'claude-sonnet-4-5',
+            messages: [{ role: 'user', content: 'recommend a guitar as json' }],
+            logger: resolveDebugOption(false),
+          },
+          outputSchema: {
+            type: 'object',
+            properties: { recommendation: { type: 'string' } },
+            required: ['recommendation'],
+          },
+        }),
+      ).rejects.toMatchObject({
+        code: stopReason,
+        message: expect.stringMatching(message),
+      })
+    },
+  )
+
   it('sends no thinking with the forced structuredOutput tool', async () => {
     mocks.betaMessagesCreate.mockResolvedValueOnce({
       id: 'msg_structured',
