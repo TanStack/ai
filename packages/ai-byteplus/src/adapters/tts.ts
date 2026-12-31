@@ -409,6 +409,14 @@ export function buildTTSRequestBody(options: {
 
   // An explicit `speech_rate` always wins over the derived one — it is the
   // native unit and the only way to reach the extremes precisely.
+  if (
+    modelOptions?.speech_rate !== undefined &&
+    Number.isNaN(modelOptions.speech_rate)
+  ) {
+    throw new Error(
+      'BytePlus speech_rate must be a number (received NaN)',
+    )
+  }
   const speechRate =
     modelOptions?.speech_rate ??
     (speed !== undefined ? toSpeechRate(speed, logger) : undefined)
@@ -462,6 +470,11 @@ export function buildTTSRequestBody(options: {
  * anything outside 0.5×–2× clamps (and warns) rather than erroring.
  */
 export function toSpeechRate(speed: number, logger?: InternalLogger): number {
+  // NaN slips through Math.min/Math.max clamping and would be sent as
+  // `speech_rate: null` once the body is JSON-encoded.
+  if (Number.isNaN(speed)) {
+    throw new Error('BytePlus speech speed must be a number (received NaN)')
+  }
   const rate = Math.round((speed - 1) * 100)
   const clamped = Math.min(100, Math.max(-50, rate))
   if (clamped !== rate) {
