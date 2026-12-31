@@ -5,18 +5,19 @@ import { createQuickJSIsolateDriver } from '@tanstack/ai-isolate-quickjs'
 import { fakeText } from '@tanstack/ai/testing'
 import { z } from 'zod'
 
-const address = z.object({ zip: z.string() }).meta({ id: 'Address' })
+const address = z.object({ zip: z.string() }).meta({ id: 'Order.Address' })
+const label = z.object({ 'size"': z.number() }).meta({ id: 'Order_Address' })
 
 const createOrder = toolDefinition({
   name: 'createOrder',
   description: 'Create an order',
-  inputSchema: z.object({ address }),
+  inputSchema: z.object({ address, label }),
 }).server(() => Promise.resolve({ ok: true }))
 
-test('the model sees the fields of a Zod type with an id', async () => {
+test('the model sees distinct types for Zod ids that normalize to the same name', async () => {
   const adapter = fakeText()
   adapter.setResponses([
-    ({ request }) => ({ text: JSON.stringify(request.systemPrompts) }),
+    ({ request }) => ({ text: request.systemPrompts?.join('\n') ?? '' }),
   ])
   const { tools, systemPrompt } = createCodeMode({
     driver: createQuickJSIsolateDriver(),
@@ -33,4 +34,6 @@ test('the model sees the fields of a Zod type with an id', async () => {
   })
 
   expect(text).toContain('zip: string')
+  expect(text).toContain('"size\\"": number')
+  expect(text).toContain('label: External_createOrderInput_Order_Address_2')
 })

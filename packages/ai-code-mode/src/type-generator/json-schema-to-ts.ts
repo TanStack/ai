@@ -27,16 +27,22 @@ export function generateTypeStubs(
   const { includeDescriptions = true } = options
 
   const declarations: Array<string> = []
+  // Reserve input and output names before a reference can claim a later tool's type.
+  const usedNames = new Set<string>()
+  const tools = Object.entries(bindings).map(([name, binding]) => ({
+    name,
+    binding,
+    input: uniqueName(`${capitalize(name)}Input`, usedNames),
+    output: uniqueName(`${capitalize(name)}Output`, usedNames),
+  }))
 
-  for (const [name, binding] of Object.entries(bindings)) {
-    const inputTypeName = `${capitalize(name)}Input`
-    const outputTypeName = `${capitalize(name)}Output`
-
+  for (const { name, binding, input, output } of tools) {
     // Generate input type
-    const inputType = jsonSchemaToTypeScript(
+    const inputType = convertSchema(
       binding.inputSchema,
-      inputTypeName,
+      input,
       includeDescriptions,
+      usedNames,
     )
     if (inputType.declaration) {
       declarations.push(inputType.declaration)
@@ -45,10 +51,11 @@ export function generateTypeStubs(
     // Generate output type if present
     let outputTypeRef = 'unknown'
     if (binding.outputSchema) {
-      const outputType = jsonSchemaToTypeScript(
+      const outputType = convertSchema(
         binding.outputSchema,
-        outputTypeName,
+        output,
         includeDescriptions,
+        usedNames,
       )
       if (outputType.declaration) {
         declarations.push(outputType.declaration)
@@ -75,6 +82,13 @@ interface TypeResult {
   declaration: string
 }
 
+function uniqueName(base: string, usedNames: Set<string>): string {
+  let name = base
+  for (let i = 2; usedNames.has(name); i++) name = `${base}_${i}`
+  usedNames.add(name)
+  return name
+}
+
 /**
  * Convert a JSON Schema to a TypeScript type
  *
@@ -85,24 +99,41 @@ export function jsonSchemaToTypeScript(
   typeName: string,
   includeDescriptions = true,
 ): TypeResult {
-  // The types that references point to, each declared once
+  return convertSchema(
+    schema,
+    typeName,
+    includeDescriptions,
+    new Set([typeName]),
+  )
+}
+
+function convertSchema(
+  schema: Record<string, unknown>,
+  typeName: string,
+  includeDescriptions: boolean,
+  usedNames: Set<string>,
+): TypeResult {
   const referenced = new Map<string, string>()
+  const declarations: Array<string> = []
   const nameOf = (ref: string): string => {
     if (ref === '#' && schema.type === 'object' && schema.properties) {
       return typeName
     }
+    const existing = referenced.get(ref)
+    if (existing) return existing
     const target = resolveRef(ref, schema)
     if (!target) return 'unknown'
-    const name = `${typeName}_${ref.replace(/^.*\//, '').replace(/\P{ID_Continue}/gu, '_')}`
-    if (!referenced.has(ref)) {
-      referenced.set(ref, '') // a type can contain itself
-      const type = schemaToType(
-        target as Record<string, unknown>,
-        includeDescriptions,
-        nameOf,
-      )
-      referenced.set(ref, `type ${name} = ${type}`)
-    }
+    const key = ref
+      .slice(ref.lastIndexOf('/') + 1)
+      .replace(/\P{ID_Continue}/gu, '_')
+    const name = uniqueName(`${typeName}_${key}`, usedNames)
+    referenced.set(ref, name) // Recursive references need the name immediately.
+    const type = schemaToType(
+      target as Record<string, unknown>,
+      includeDescriptions,
+      nameOf,
+    )
+    declarations.push(`type ${name} = ${type}`)
     return name
   }
   const type = schemaToType(schema, includeDescriptions, nameOf)
@@ -118,17 +149,16 @@ export function jsonSchemaToTypeScript(
   ) {
     return {
       name: typeName,
-      declaration: [
-        `interface ${typeName} ${type}`,
-        ...referenced.values(),
-      ].join('\n\n'),
+      declaration: [`interface ${typeName} ${type}`, ...declarations].join(
+        '\n\n',
+      ),
     }
   }
 
   // For simple types or empty objects, create a type alias
   return {
     name: type,
-    declaration: [...referenced.values()].join('\n\n'),
+    declaration: declarations.join('\n\n'),
   }
 }
 
@@ -187,7 +217,7 @@ function schemaToType(
         // Handle property names that need quoting
         const safeName = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key)
           ? key
-          : `"${key}"`
+          : JSON.stringify(key)
         const doc =
           includeDescriptions && typeof propSchema.description === 'string'
             ? `  /** ${propSchema.description.replace(/\*\//g, '*\\/')} */\n`
