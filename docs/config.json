@@ -141,6 +141,12 @@
           "label": "Sandbox a Tool and an Endpoint",
           "to": "tutorials/secure-sandbox-tools",
           "addedAt": "2026-11-24"
+        },
+        {
+          "label": "Voice Support Agent",
+          "to": "tutorials/voice-support-agent",
+          "addedAt": "2026-11-05",
+          "updatedAt": "2026-12-24"
         }
       ]
     },
@@ -227,6 +233,11 @@
           "label": "Secure Sandbox Tools",
           "to": "framework/react/examples/secure-sandbox-tools",
           "addedAt": "2026-11-24"
+        },
+        {
+          "label": "Voice Support Agent",
+          "to": "framework/react/examples/voice-support-agent",
+          "addedAt": "2026-11-05"
         }
       ]
     },
@@ -1063,6 +1074,18 @@
           "updatedAt": "2026-12-16"
         },
         {
+          "label": "Live Transcription",
+          "to": "media/live-transcription",
+          "addedAt": "2026-11-02",
+          "updatedAt": "2026-12-16"
+        },
+        {
+          "label": "Live Transcription: Advanced",
+          "to": "media/live-transcription-advanced",
+          "addedAt": "2026-11-02",
+          "updatedAt": "2026-12-24"
+        },
+        {
           "label": "Voice Creation",
           "to": "media/voice-creation",
           "addedAt": "2026-09-16",
@@ -1816,7 +1839,7 @@
           "label": "Debug Logging",
           "to": "advanced/debug-logging",
           "addedAt": "2026-04-22",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-05"
         },
         {
           "label": "Multimodal Content",
@@ -2004,6 +2027,11 @@
           "to": "adapters/ollaya",
           "addedAt": "2026-09-29",
           "updatedAt": "2026-10-22"
+        },
+        {
+          "label": "Deepgram",
+          "to": "adapters/deepgram",
+          "addedAt": "2026-11-02"
         },
         {
           "label": "ElevenLabs",
