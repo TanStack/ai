@@ -6,11 +6,11 @@ import {
   generateId as utilGenerateId,
 } from '../utils/client'
 import { buildFalUsage, takeBillableUnits } from '../utils/billing'
-import type { OutputType, Result } from '@fal-ai/client'
+import type { Result } from '@fal-ai/client'
 import type { TTSOptions, TTSResult } from '@tanstack/ai'
 import type { FalAdapterConfig } from '../utils/client'
 import type { FalClient } from '../client/index'
-import type { FalModel, FalModelInput } from '../model-meta'
+import type { FalModel, FalModelInput, FalModelOutput } from '../model-meta'
 
 /**
  * Provider options for TTS, excluding fields TanStack AI handles.
@@ -41,6 +41,7 @@ export class FalSpeechAdapter<TModel extends FalModel> extends BaseTTSAdapter<
 > {
   readonly name = 'fal' as const
   private readonly client: FalClient
+  private readonly configuredFetch: typeof fetch | undefined
 
   constructor(
     model: TModel,
@@ -48,6 +49,7 @@ export class FalSpeechAdapter<TModel extends FalModel> extends BaseTTSAdapter<
   ) {
     super(model, { defaultModelOptions: config?.defaultModelOptions })
     this.client = createAdapterFalClient(config)
+    this.configuredFetch = config?.fetch
   }
 
   async generateSpeech(
@@ -103,7 +105,7 @@ export class FalSpeechAdapter<TModel extends FalModel> extends BaseTTSAdapter<
   }
 
   private async transformResponse(
-    response: Result<OutputType<TModel>>,
+    response: Result<FalModelOutput<TModel>>,
     abortSignal: AbortSignal | undefined,
   ): Promise<TTSResult> {
     const data = response.data as Record<string, unknown>
@@ -131,7 +133,11 @@ export class FalSpeechAdapter<TModel extends FalModel> extends BaseTTSAdapter<
     // Fetch the audio and convert to base64 to match TTSResult contract.
     // Using a chunked helper here — spreading Uint8Array into btoa exceeds
     // V8's argument limit (~65k) for any realistic TTS clip.
-    const audioResponse = await fetch(
+    // Download through the configured fetch, like every other fal request:
+    // a proxy/instrumentation/test fetch must not be bypassed for the audio.
+    const fetchImpl =
+      this.configuredFetch ?? globalThis.fetch.bind(globalThis)
+    const audioResponse = await fetchImpl(
       audioUrl,
       abortSignal ? { signal: abortSignal } : undefined,
     )

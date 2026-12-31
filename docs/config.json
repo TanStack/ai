@@ -96,7 +96,7 @@
           "label": "Persisted subagents",
           "to": "tutorials/subagents-persisted",
           "addedAt": "2026-09-22",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Build an MCP Server",
@@ -254,37 +254,37 @@
           "label": "Streaming",
           "to": "chat/streaming",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-04"
+          "updatedAt": "2026-12-30"
         },
         {
           "label": "Stream Events",
           "to": "chat/stream-events",
           "addedAt": "2026-08-26",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-25"
         },
         {
           "label": "Subagents",
           "to": "chat/subagents",
           "addedAt": "2026-09-21",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-21"
         },
         {
           "label": "Subagents: Advanced",
           "to": "chat/subagents-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-26"
         },
         {
           "label": "Agentic Cycle",
           "to": "chat/agentic-cycle",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-05"
+          "updatedAt": "2026-12-21"
         },
         {
           "label": "Thinking & Reasoning",
           "to": "chat/thinking-content",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-27"
         },
         {
           "label": "Reasoning",
@@ -386,7 +386,7 @@
           "label": "Streaming UIs",
           "to": "structured-outputs/streaming",
           "addedAt": "2026-05-19",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Multi-Turn Chat",
@@ -398,7 +398,7 @@
           "label": "With Tools",
           "to": "structured-outputs/with-tools",
           "addedAt": "2026-05-19",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "Harness Agents",
@@ -444,7 +444,7 @@
           "label": "Client Tools",
           "to": "tools/client-tools",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-18"
+          "updatedAt": "2026-12-21"
         },
         {
           "label": "WebMCP Tools",
@@ -462,7 +462,7 @@
           "label": "Tool Approval Flow",
           "to": "tools/tool-approval",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-03"
+          "updatedAt": "2026-12-21"
         },
         {
           "label": "Provider Tools",
@@ -480,7 +480,7 @@
           "label": "Lazy Tool Discovery",
           "to": "tools/lazy-tool-discovery",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-11-30"
+          "updatedAt": "2026-12-25"
         },
         {
           "label": "Tool Architecture",
@@ -504,7 +504,7 @@
           "label": "Middleware: Advanced",
           "to": "advanced/middleware-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-16"
+          "updatedAt": "2026-12-21"
         },
         {
           "label": "Built-in Middleware",
@@ -553,7 +553,7 @@
           "label": "React",
           "to": "ui/react",
           "addedAt": "2026-08-26",
-          "updatedAt": "2026-11-20"
+          "updatedAt": "2026-12-29"
         },
         {
           "label": "Solid",
@@ -790,7 +790,7 @@
           "label": "MCP Server Tools: Advanced",
           "to": "tools/mcp-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-23"
+          "updatedAt": "2026-12-25"
         },
         {
           "label": "MCP Events",
@@ -928,19 +928,24 @@
           "label": "Chat Persistence",
           "to": "persistence/chat-persistence",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-15"
         },
         {
           "label": "Chat Persistence: Advanced",
           "to": "persistence/chat-persistence-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "Client Persistence",
           "to": "persistence/client-persistence",
           "addedAt": "2026-08-04",
           "updatedAt": "2026-12-18"
+        },
+        {
+          "label": "Load a Chat in a Route Loader",
+          "to": "persistence/load-chat-in-loader",
+          "addedAt": "2026-12-15"
         },
         {
           "label": "Generation Persistence",
@@ -1049,7 +1054,7 @@
           "label": "Transcription",
           "to": "media/transcription",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-15"
+          "updatedAt": "2026-12-27"
         },
         {
           "label": "Transcription: Advanced",
@@ -1186,7 +1191,7 @@
           "label": "Code Mode",
           "to": "code-mode/code-mode",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-17"
+          "updatedAt": "2026-12-30"
         },
         {
           "label": "Showing Code Mode in the UI",
@@ -1216,7 +1221,7 @@
           "label": "Lazy Tools",
           "to": "code-mode/lazy-tools",
           "addedAt": "2026-06-08",
-          "updatedAt": "2026-11-30"
+          "updatedAt": "2026-12-25"
         }
       ],
       "tab": "guides"
@@ -1770,7 +1775,7 @@
           "label": "Adapters",
           "to": "memory/adapters",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-12-23"
+          "updatedAt": "2026-12-24"
         },
         {
           "label": "Custom Adapter",
@@ -1817,7 +1822,7 @@
           "label": "Multimodal Content",
           "to": "advanced/multimodal-content",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-08"
+          "updatedAt": "2026-12-26"
         },
         {
           "label": "Files API",
@@ -1847,7 +1852,7 @@
           "label": "Extend Adapter",
           "to": "advanced/extend-adapter",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-30"
         },
         {
           "label": "Extend Adapter: Advanced",
@@ -1926,7 +1931,7 @@
           "label": "OpenAI: Advanced",
           "to": "adapters/openai-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-25"
         },
         {
           "label": "Anthropic",
@@ -1950,7 +1955,7 @@
           "label": "Google Gemini: Advanced",
           "to": "adapters/gemini-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-16"
+          "updatedAt": "2026-12-31"
         },
         {
           "label": "Google Vertex AI",
@@ -1980,13 +1985,13 @@
           "label": "Mistral",
           "to": "adapters/mistral",
           "addedAt": "2026-06-30",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-28"
         },
         {
           "label": "Cohere",
           "to": "adapters/cohere",
           "addedAt": "2026-06-25",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-27"
         },
         {
           "label": "TypeSafe",
@@ -2092,13 +2097,13 @@
           "label": "OpenAI-Compatible",
           "to": "adapters/openai-compatible",
           "addedAt": "2026-06-01",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-31"
         },
         {
           "label": "OpenAI-Compatible: Advanced",
           "to": "adapters/openai-compatible-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-04"
+          "updatedAt": "2026-12-29"
         },
         {
           "label": "LLM Gateway",
@@ -2152,7 +2157,7 @@
           "label": "Amazon Bedrock",
           "to": "adapters/bedrock",
           "addedAt": "2026-06-25",
-          "updatedAt": "2026-11-09"
+          "updatedAt": "2026-12-17"
         },
         {
           "label": "BytePlus",
@@ -2182,7 +2187,7 @@
           "label": "Community Adapters Guide",
           "to": "community-adapters/guide",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-21"
         },
         {
           "label": "Decart",
@@ -2225,6 +2230,18 @@
           "to": "community-adapters/claude-mem",
           "addedAt": "2026-12-22",
           "updatedAt": "2026-12-22"
+        },
+        {
+          "label": "SparkRay",
+          "to": "community-adapters/sparkray",
+          "addedAt": "2026-12-27",
+          "updatedAt": "2026-12-27"
+        },
+        {
+          "label": "Automatio",
+          "to": "community-adapters/automatio",
+          "addedAt": "2026-12-30",
+          "updatedAt": "2026-12-30"
         }
       ]
     },
@@ -2235,7 +2252,7 @@
           "label": "Upgrade to 1.0",
           "to": "migration/v1",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-25"
         },
         {
           "label": "Migration Guide",
@@ -2268,13 +2285,14 @@
         {
           "label": "AI SDK bridge compatibility",
           "to": "migration/ai-sdk-compatibility",
-          "addedAt": "2026-10-23"
+          "addedAt": "2026-10-23",
+          "updatedAt": "2026-12-16"
         },
         {
           "label": "AG-UI Client Compliance",
           "to": "migration/ag-ui-compliance",
           "addedAt": "2026-05-16",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-21"
         },
         {
           "label": "Sampling â†’ modelOptions",
@@ -2316,7 +2334,7 @@
           "label": "@tanstack/ai-client",
           "to": "api/ai-client",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-30"
         },
         {
           "label": "@tanstack/ai-react",
@@ -2380,7 +2398,7 @@
           "label": "Event metadata",
           "to": "protocol/metadata",
           "addedAt": "2026-08-21",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-21"
         },
         {
           "label": "Custom Events Reference",

@@ -49,6 +49,7 @@ import type {
   SubagentStartedEvent,
   TokenUsage,
   Tool,
+  ToolCallResultEvent,
   ToolExecutionContext,
   UIMessage,
 } from '../../../types'
@@ -315,13 +316,33 @@ function isAbortError(error: unknown, signal?: AbortSignal) {
   )
 }
 
-function stoppedEvent(subagentRunId: string) {
+export function stoppedEvent(subagentRunId: string) {
   return {
     type: SUBAGENT_ERROR,
     subagentRunId,
     message: 'Stopped',
     timestamp: Date.now(),
   } satisfies SubagentErrorEvent
+}
+
+/** The cancelled result of a call that a stopped child waits on, on the
+ * child's stream. */
+export function cancelledCallEvent(subagentRunId: string, toolCallId: string) {
+  const result = {
+    type: EventType.TOOL_CALL_RESULT,
+    messageId: toolCallId,
+    toolCallId,
+    content: JSON.stringify({ error: 'Tool execution cancelled' }),
+    role: 'tool',
+    timestamp: Date.now(),
+  } satisfies ToolCallResultEvent
+  return attributeChunk(
+    withTanstackMetadata(result, {
+      state: 'output-error',
+      toolResultOutcome: 'cancelled',
+    }),
+    subagentRunId,
+  )
 }
 
 function childThreadId(

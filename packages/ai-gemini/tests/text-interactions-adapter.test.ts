@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { EventType, chat } from '@tanstack/ai'
 import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
-import type { AdapterYieldChunk, Tool } from '@tanstack/ai'
+import type { AdapterYieldChunk, ModelMessage, Tool } from '@tanstack/ai'
 import { GeminiTextInteractionsAdapter } from '../src/experimental/text-interactions/adapter'
 import { InteractionsApiError } from '../src/client/interactions'
 import {
@@ -428,12 +428,96 @@ describe('GeminiTextInteractionsAdapter', () => {
     ])
   })
 
-  it('rejects multi-turn history without previous_interaction_id with a targeted error', async () => {
+  it.each([undefined, false])(
+    'replays history without an explicit id on a reused thread (store=%s)',
+    async (store) => {
+      mocks.interactionsCreateSpy.mockImplementation(() =>
+        mkStream([
+          {
+            event_type: 'interaction.completed',
+            interaction: { id: 'previous', status: 'completed' },
+          },
+        ]),
+      )
+      const adapter = createAdapter()
+      const threadId = 'thread-1'
+      await collectChunks(
+        chat({
+          adapter,
+          threadId,
+          messages: [{ role: 'user', content: 'Hello' }],
+        }),
+      )
+      const chunks = await collectChunks(
+        chat({
+          threadId,
+          adapter,
+          modelOptions: { store },
+          messages: [
+            { role: 'user', content: 'Hello' },
+            { role: 'assistant', content: 'Hi there' },
+            { role: 'user', content: 'How are you?' },
+          ],
+        }),
+      )
+      expect(runErrorEvent(chunks)).toBeUndefined()
+      const request = mocks.interactionsCreateSpy.mock.calls[1]![0]
+      expect(request.previous_interaction_id).toBeUndefined()
+      expect(request.input).toEqual([
+        { type: 'user_input', content: [{ type: 'text', text: 'Hello' }] },
+        { type: 'model_output', content: [{ type: 'text', text: 'Hi there' }] },
+        {
+          type: 'user_input',
+          content: [{ type: 'text', text: 'How are you?' }],
+        },
+      ])
+    },
+  )
+
+  it('replays history on a new user turn when a tool run left a captured id', async () => {
+    mocks.interactionsCreateSpy
+      .mockResolvedValueOnce(
+        mkStream([
+          {
+            event_type: 'step.start',
+            index: 0,
+            step: {
+              type: 'function_call',
+              id: 'c1',
+              name: 'lookup',
+              arguments: {},
+            },
+          },
+          { event_type: 'step.stop', index: 0 },
+          {
+            event_type: 'interaction.completed',
+            interaction: { id: 'captured', status: 'requires_action' },
+          },
+        ]),
+      )
+      .mockResolvedValueOnce(
+        mkStream([
+          {
+            event_type: 'interaction.completed',
+            interaction: { id: 'next', status: 'completed' },
+          },
+        ]),
+      )
     const adapter = createAdapter()
-    const chunks = await collectChunks(
+    const threadId = 'thread-1'
+    // A tool with no `execute` ends the run after the call, so the id stays.
+    await collectChunks(
       chat({
-        threadId: 'thread-1',
         adapter,
+        threadId,
+        messages: [{ role: 'user', content: 'Hello' }],
+        tools: [{ name: 'lookup', description: 'Find an order' }],
+      }),
+    )
+    await collectChunks(
+      chat({
+        adapter,
+        threadId,
         messages: [
           { role: 'user', content: 'Hello' },
           { role: 'assistant', content: 'Hi there' },
@@ -441,14 +525,67 @@ describe('GeminiTextInteractionsAdapter', () => {
         ],
       }),
     )
+    const request = mocks.interactionsCreateSpy.mock.calls[1]![0]
+    expect(request.previous_interaction_id).toBeUndefined()
+    expect(request.input.map((step: { type: string }) => step.type)).toEqual([
+      'user_input',
+      'model_output',
+      'user_input',
+    ])
+  })
 
-    // The Interactions API does not support stateless multi-turn replay —
-    // the adapter must error rather than send invalid Turn[] shapes that
-    // the API rejects with "value at top-level must be a list".
-    const err = chunks.find((c) => c.type === 'RUN_ERROR') as any
-    expect(err).toBeDefined()
-    expect(err.message).toMatch(/previous_interaction_id/i)
-    expect(mocks.interactionsCreateSpy).not.toHaveBeenCalled()
+  it('binds consecutive thought signatures to their own reasoning messages', async () => {
+    mocks.interactionsCreateSpy.mockResolvedValueOnce(
+      mkStream([
+        {
+          event_type: 'step.start',
+          index: 0,
+          step: {
+            type: 'thought',
+            signature: 'first',
+            summary: [{ type: 'text', text: 'summary' }],
+          },
+        },
+        { event_type: 'step.stop', index: 0 },
+        {
+          event_type: 'step.delta',
+          index: 1,
+          delta: { type: 'thought_signature', signature: 'second' },
+        },
+        { event_type: 'step.stop', index: 1 },
+        {
+          event_type: 'interaction.completed',
+          interaction: { id: 'done', status: 'completed' },
+        },
+      ]),
+    )
+    const chunks = await collectChunks(
+      chat({
+        threadId: 'signed',
+        adapter: createAdapter(),
+        messages: [{ role: 'user', content: 'Think' }],
+        modelOptions: { store: false },
+      }),
+    )
+    const starts = chunks.filter(
+      (chunk) => chunk.type === 'REASONING_MESSAGE_START',
+    )
+    expect(starts).toHaveLength(2)
+    expect(starts[0]!.messageId).not.toBe(starts[1]!.messageId)
+    expect(
+      chunks.filter((chunk) => chunk.type === 'REASONING_ENCRYPTED_VALUE'),
+    ).toMatchObject([
+      {
+        subtype: 'message',
+        entityId: starts[0]!.messageId,
+        encryptedValue: 'first',
+      },
+      {
+        subtype: 'message',
+        entityId: starts[1]!.messageId,
+        encryptedValue: 'second',
+      },
+    ])
   })
 
   it('sends a fresh single-text turn as a single user_input Step', async () => {
@@ -1758,6 +1895,236 @@ describe('GeminiTextInteractionsAdapter', () => {
 
     const secondPayload = mocks.interactionsCreateSpy.mock.calls[1]![0]
     expect(secondPayload.previous_interaction_id).toBe('int_tool_chain')
+  })
+
+  describe('a run that starts from a caller-provided previous_interaction_id', () => {
+    const lookup: Tool = {
+      name: 'lookup',
+      description: 'lookup',
+      execute: () => 'Sunny',
+    }
+    const mockCall = (id: string, callId: string) =>
+      mocks.interactionsCreateSpy.mockResolvedValueOnce(
+        mkStream([
+          {
+            event_type: 'interaction.created',
+            interaction: { id, status: 'in_progress' },
+          },
+          {
+            event_type: 'step.start',
+            index: 0,
+            step: {
+              type: 'function_call',
+              id: callId,
+              name: 'lookup',
+              arguments: {},
+            },
+          },
+          { event_type: 'step.stop', index: 0 },
+          {
+            event_type: 'interaction.completed',
+            interaction: { id, status: 'requires_action' },
+          },
+        ]),
+      )
+    const mockAnswer = () =>
+      mocks.interactionsCreateSpy.mockResolvedValueOnce(
+        mkStream(structuredJsonStreamEvents),
+      )
+    const parents = () =>
+      mocks.interactionsCreateSpy.mock.calls.map(
+        ([payload]) => payload.previous_interaction_id,
+      )
+
+    it('sends each tool result to the interaction that made the call', async () => {
+      mockCall('int_a', 'call_a')
+      mockCall('int_b', 'call_b')
+      mockAnswer()
+      mockAnswer()
+
+      const adapter = createAdapter()
+      const ask = () =>
+        collectChunks(
+          chat({
+            adapter,
+            threadId: 'thread_provided',
+            messages: [{ role: 'user', content: 'Weather?' }],
+            modelOptions: { previous_interaction_id: 'int_start' },
+            tools: [lookup],
+          }),
+        )
+      await ask()
+      expect(parents()).toEqual(['int_start', 'int_a', 'int_b'])
+
+      // A new user turn from the same id still starts at that id.
+      await ask()
+      expect(parents()[3]).toBe('int_start')
+    })
+
+    it('does so for the structured-output request after the tool loop', async () => {
+      mockCall('int_a', 'call_a')
+      mockAnswer()
+      mockAnswer()
+
+      await collectChunks(
+        chat({
+          adapter: createAdapter(),
+          threadId: 'thread_provided_structured',
+          messages: [{ role: 'user', content: 'Weather?' }],
+          modelOptions: { previous_interaction_id: 'int_start' },
+          tools: [lookup],
+          outputSchema: fooJsonSchema,
+          stream: true,
+        }),
+      )
+      expect(parents()).toEqual(['int_start', 'int_a', 'int_a'])
+    })
+
+    it('does so for structuredOutput without streaming', async () => {
+      mockCall('int_a', 'call_a')
+      mocks.interactionsCreateSpy.mockResolvedValueOnce({
+        id: 'int_b',
+        status: 'completed',
+        steps: [
+          {
+            type: 'model_output',
+            content: [{ type: 'text', text: '{"foo":"bar"}' }],
+          },
+        ],
+      })
+
+      // `chat()` uses structuredOutputStream here, so call the method directly.
+      const adapter = createAdapter()
+      const user = { role: 'user' as const, content: 'Weather?' }
+      const chatOptions = {
+        threadId: 'thread_provided_structured_unary',
+        modelOptions: { previous_interaction_id: 'int_start' },
+      }
+      await collectChunks(
+        chat({
+          ...chatOptions,
+          adapter,
+          messages: [user],
+          tools: [{ name: 'lookup', description: 'lookup' }],
+        }),
+      )
+      await adapter.structuredOutput({
+        chatOptions: {
+          ...chatOptions,
+          model: 'gemini-2.5-flash',
+          logger: testLogger,
+          messages: [
+            user,
+            {
+              role: 'assistant',
+              content: '',
+              toolCalls: [
+                {
+                  id: 'call_a',
+                  type: 'function',
+                  function: { name: 'lookup', arguments: '{}' },
+                },
+              ],
+            },
+            { role: 'tool', toolCallId: 'call_a', content: 'Sunny' },
+          ],
+        },
+        outputSchema: fooJsonSchema,
+      })
+      expect(parents()).toEqual(['int_start', 'int_a'])
+    })
+
+    it('does so again when the tool result request fails and is sent again', async () => {
+      mockCall('int_a', 'call_a')
+      mocks.interactionsCreateSpy.mockRejectedValueOnce(rateLimitError())
+      mockAnswer()
+
+      const adapter = createAdapter()
+      const send = (messages: Array<ModelMessage>) =>
+        collectChunks(
+          chat({
+            adapter,
+            threadId: 'thread_provided_retry',
+            messages,
+            modelOptions: { previous_interaction_id: 'int_start' },
+            tools: [lookup],
+          }),
+        )
+      const question: ModelMessage = { role: 'user', content: 'Weather?' }
+      await send([question])
+      await send([
+        question,
+        {
+          role: 'assistant',
+          content: '',
+          toolCalls: [
+            {
+              id: 'call_a',
+              type: 'function',
+              function: { name: 'lookup', arguments: '{}' },
+            },
+          ],
+        },
+        { role: 'tool', toolCallId: 'call_a', content: 'Sunny' },
+      ])
+      expect(parents()).toEqual(['int_start', 'int_a', 'int_a'])
+    })
+
+    it.each([
+      {
+        label: 'moves on to another id',
+        recordedCallId: 'call_a',
+        followUpParent: 'int_other',
+      },
+      {
+        label: 'sends a result for an unrelated call id',
+        recordedCallId: 'unrelated_call',
+        followUpParent: 'int_start',
+      },
+    ])(
+      'keeps the id of the caller when the caller $label',
+      async ({ recordedCallId, followUpParent }) => {
+        mockCall('int_a', recordedCallId)
+        mockAnswer()
+
+        const adapter = createAdapter()
+        const user = { role: 'user' as const, content: 'Weather?' }
+        const tools: Array<Tool> = [{ name: 'lookup', description: 'lookup' }]
+        await collectChunks(
+          chat({
+            adapter,
+            threadId: 'thread_provided_moved',
+            messages: [user],
+            modelOptions: { previous_interaction_id: 'int_start' },
+            tools,
+          }),
+        )
+        await collectChunks(
+          chat({
+            adapter,
+            threadId: 'thread_provided_moved',
+            messages: [
+              user,
+              {
+                role: 'assistant',
+                content: '',
+                toolCalls: [
+                  {
+                    id: 'call_a',
+                    type: 'function',
+                    function: { name: 'lookup', arguments: '{}' },
+                  },
+                ],
+              },
+              { role: 'tool', toolCallId: 'call_a', content: 'Sunny' },
+            ],
+            modelOptions: { previous_interaction_id: followUpParent },
+            tools,
+          }),
+        )
+        expect(parents()).toEqual(['int_start', followUpParent])
+      },
+    )
   })
 
   it('evicts the captured interactionId after a terminal RUN_FINISHED(stop)', async () => {

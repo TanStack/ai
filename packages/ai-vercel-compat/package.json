@@ -54,8 +54,8 @@
     "@ag-ui/core": "1.0.7",
     "@tanstack/ai": "workspace:*",
     "@tanstack/ai-client": "workspace:*",
-    "@vitest/coverage-v8": "4.1.12",
-    "ai": "7.0.148",
+    "@vitest/coverage-v8": "5.1.2",
+    "ai": "7.1.9",
     "zod": "^4.6.7"
   }
 }

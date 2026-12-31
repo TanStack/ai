@@ -7,7 +7,7 @@
  */
 
 /**
- * Quality options for gpt-image-1 and gpt-image-1-mini models
+ * Quality options for the gpt-image models
  */
 export type GptImageQuality = 'high' | 'medium' | 'low' | 'auto'
 
@@ -18,22 +18,22 @@ export type GptImageQuality = 'high' | 'medium' | 'low' | 'auto'
 export type GptImage25Quality = GptImageQuality | 'xhigh' | 'max'
 
 /**
- * Output format options for gpt-image-1 models
+ * Output format options for the gpt-image models
  */
 export type GptImageOutputFormat = 'png' | 'jpeg' | 'webp'
 
 /**
- * Background options for gpt-image-1 models
+ * Background options for the gpt-image models
  */
 export type GptImageBackground = 'transparent' | 'opaque' | 'auto'
 
 /**
- * Moderation level for gpt-image-1 models
+ * Moderation level for the gpt-image models
  */
 export type GptImageModeration = 'low' | 'auto'
 
 /**
- * Supported sizes for gpt-image-1 models
+ * Supported sizes for the gpt-image models
  */
 export type GptImageSize = '1024x1024' | '1536x1024' | '1024x1536' | 'auto'
 
@@ -49,10 +49,10 @@ export interface OpenAIImageBaseProviderOptions {
 }
 
 /**
- * Provider options for gpt-image-1 model
+ * Provider options for the gpt-image models
  * Field names match the OpenAI API for direct spreading
  */
-export interface GptImage1ProviderOptions extends OpenAIImageBaseProviderOptions {
+export interface GptImageProviderOptions extends OpenAIImageBaseProviderOptions {
   /**
    * The quality of the image.
    * @default 'auto'
@@ -93,18 +93,12 @@ export interface GptImage1ProviderOptions extends OpenAIImageBaseProviderOptions
 }
 
 /**
- * Provider options for gpt-image-1-mini model
- * Same as gpt-image-1
- */
-export type GptImage1MiniProviderOptions = GptImage1ProviderOptions
-
-/**
  * Provider options for the gpt-image-2.6 and gpt-image-2.5 flare and sunburst
  * models.
- * Same as gpt-image-1, plus the `xhigh` and `max` quality levels.
+ * Same as GptImageProviderOptions, plus the `xhigh` and `max` quality levels.
  */
 export interface GptImage25ProviderOptions extends Omit<
-  GptImage1ProviderOptions,
+  GptImageProviderOptions,
   'quality'
 > {
   /**
@@ -119,8 +113,7 @@ export interface GptImage25ProviderOptions extends Omit<
  */
 export type OpenAIImageProviderOptions =
   | GptImage25ProviderOptions
-  | GptImage1ProviderOptions
-  | GptImage1MiniProviderOptions
+  | GptImageProviderOptions
 
 /**
  * Type-only map from model name to its specific provider options.
@@ -131,9 +124,7 @@ export type OpenAIImageModelProviderOptionsByName = {
   'gpt-image-2.6-sunburst': GptImage25ProviderOptions
   'gpt-image-2.5-flare': GptImage25ProviderOptions
   'gpt-image-2.5-sunburst': GptImage25ProviderOptions
-  'gpt-image-2': GptImage1ProviderOptions
-  'gpt-image-1': GptImage1ProviderOptions
-  'gpt-image-1-mini': GptImage1MiniProviderOptions
+  'gpt-image-2': GptImageProviderOptions
 }
 
 /**
@@ -145,8 +136,6 @@ export type OpenAIImageModelSizeByName = {
   'gpt-image-2.5-flare': GptImageSize
   'gpt-image-2.5-sunburst': GptImageSize
   'gpt-image-2': GptImageSize
-  'gpt-image-1': GptImageSize
-  'gpt-image-1-mini': GptImageSize
 }
 
 /**
@@ -159,8 +148,6 @@ export type OpenAIImageModelInputModalitiesByName = {
   'gpt-image-2.5-flare': readonly ['image']
   'gpt-image-2.5-sunburst': readonly ['image']
   'gpt-image-2': readonly ['image']
-  'gpt-image-1': readonly ['image']
-  'gpt-image-1-mini': readonly ['image']
 }
 
 /**
@@ -187,8 +174,6 @@ export function validateImageSize(
     'gpt-image-2.5-flare': ['1024x1024', '1536x1024', '1024x1536', 'auto'],
     'gpt-image-2.5-sunburst': ['1024x1024', '1536x1024', '1024x1536', 'auto'],
     'gpt-image-2': ['1024x1024', '1536x1024', '1024x1536', 'auto'],
-    'gpt-image-1': ['1024x1024', '1536x1024', '1024x1536', 'auto'],
-    'gpt-image-1-mini': ['1024x1024', '1536x1024', '1024x1536', 'auto'],
   }
 
   const modelSizes = validSizes[model]
@@ -223,14 +208,9 @@ export const validatePrompt = (options: ImageValidationOptions) => {
   if (options.prompt.length === 0) {
     throw new Error('Prompt cannot be empty.')
   }
-  if (
-    (options.model === 'gpt-image-2' ||
-      options.model === 'gpt-image-1' ||
-      options.model === 'gpt-image-1-mini') &&
-    options.prompt.length > 32000
-  ) {
+  if (options.model === 'gpt-image-2' && options.prompt.length > 32000) {
     throw new Error(
-      'For gpt-image-2/gpt-image-1/gpt-image-1-mini, prompt length must be less than or equal to 32000 characters.',
+      'For gpt-image-2, prompt length must be less than or equal to 32000 characters.',
     )
   }
 }

@@ -20,6 +20,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'grok',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'vercel-gateway',
     'lovable',
@@ -45,6 +46,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'grok',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'vercel-gateway',
     'lovable',
@@ -75,6 +77,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
   reasoning: new Set([
     'openai',
     'anthropic',
+    'bedrock-converse',
     'gemini',
     'vertex',
     'mistral',
@@ -87,7 +90,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'neon-anthropic',
     'zai',
   ]),
-  'multi-turn-reasoning': new Set(['anthropic']),
+  'multi-turn-reasoning': new Set(['anthropic', 'bedrock-converse']),
   'multi-turn': new Set([
     'openai',
     'anthropic',
@@ -100,6 +103,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'grok',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'vercel-gateway',
     'lovable',
@@ -125,6 +129,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'grok',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'openrouter-responses',
     'vercel-gateway',
@@ -157,6 +162,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'grok',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'vercel-gateway',
     'lovable',
@@ -183,6 +189,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'vertex-mistral',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'vercel-gateway',
     'lovable',
@@ -208,6 +215,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'grok',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'vercel-gateway',
     'lovable',
@@ -233,6 +241,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'grok',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'vercel-gateway',
     'lovable',
@@ -258,6 +267,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'vertex-grok',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'vercel-gateway',
     'lovable',
@@ -291,6 +301,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'grok',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'vercel-gateway',
     'lovable',
@@ -315,6 +326,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'grok',
     'bedrock',
     'bedrock-responses',
+    'bedrock-converse',
     'openrouter',
     'vercel-gateway',
     'lovable',
@@ -345,14 +357,14 @@ export const matrix: Record<Feature, Set<Provider>> = {
     'openrouter-responses',
     'byteplus',
   ]),
-  // Bedrock excluded: the default e2e model (openai.gpt-oss-120b) is text-only
-  // (input: ['text'], no vision) — image input isn't supported, so the
-  // multimodal request never carries the image and the description comes back empty.
+  // Bedrock Converse uses Haiku with vision. The two OpenAI-compatible
+  // Bedrock entries use the text-only openai.gpt-oss-120b.
   // Mistral API default e2e model (mistral-large-latest) is text-only.
   // vertex-mistral uses mistral-medium-3, which accepts image input.
   'multimodal-image': new Set([
     'openai',
     'anthropic',
+    'bedrock-converse',
     'gemini',
     'vertex',
     'grok',
@@ -369,10 +381,11 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // OpenAI only: this feature exercises the Responses adapter's PDF
   // `input_file` conversion (base64 `file_data` + filename).
   'multimodal-document': new Set(['openai']),
-  // Bedrock excluded: same text-only default e2e model as multimodal-image above.
+  // Same Bedrock models as multimodal-image above.
   'multimodal-structured': new Set([
     'openai',
     'anthropic',
+    'bedrock-converse',
     'gemini',
     'vertex',
     'grok',
@@ -509,6 +522,7 @@ export const matrix: Record<Feature, Set<Provider>> = {
   // `elevenlabsVoiceMount` in global-setup.ts.
   'voice-design': new Set(['elevenlabs']),
   transcription: new Set([
+    'cohere',
     'openrouter',
     'openai',
     'openai-compatible',

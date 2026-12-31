@@ -7,44 +7,11 @@ import {
   pullRequest,
   setup,
 } from '@tanstack-source/ci'
-
-// The gap check of the oracles of @tanstack/ai. The Nx check is outside the if, so that an Nx error fails the step.
-// The oracle files import the dist of the workspace dependencies of @tanstack/ai, so these build first (Nx builds
-// their own dependencies through ^build). --source takes one comma list: a repeated --source keeps only the last.
-// --contexts 2 keeps the check on 2 of the 4 vCPU, so the Nx daemon and the shell keep the rest. oracle-gaps exits
-// 0 also when it finds gaps, so the step reads its last `done` line: only `done completed, 0 gaps` passes, and a
-// provisional report (a failing oracle) fails. The step prints summary.md in each case where it exists. A branch
-// without the oracle config has no oracle to check, so the step ends there.
-const oracleGapCheck = `
-affected=$(pnpm exec nx show projects --affected --projects=@tanstack/ai --json)
-if ! echo "$affected" | grep -q '"@tanstack/ai"'; then
-  echo "@tanstack/ai is not affected: no oracle gap check."
-  exit 0
-fi
-if [ ! -f packages/ai/vitest.oracle.config.ts ]; then
-  echo "packages/ai has no oracle config: no oracle gap check."
-  exit 0
-fi
-pnpm exec nx run-many -t build --projects=@tanstack/ai-utils,@tanstack/ai-event-client
-log=$(mktemp)
-set -o pipefail
-code=0
-pnpm exec oracle-gaps --package packages/ai --source src/activities/chat/messages.ts,src/activities/chat/stream/processor.ts --config vitest.oracle.config.ts --seed 1 --contexts 2 2>&1 | tee "$log" || code=$?
-last=$(grep '^oracle-gaps: done ' "$log" | tail -n 1 || true)
-report=$(echo "$last" | sed -n 's/.*, report //p')
-if [ -n "$report" ] && [ -f "$report" ]; then cat "$report"; fi
-if [ "$code" -ne 0 ]; then
-  echo "oracle-gaps exited with code $code."
-  exit "$code"
-fi
-case "$last" in
-  "oracle-gaps: done completed, 0 gaps, report "*) ;;
-  *)
-    echo "The gap check must end with 0 gaps. Its last done line: $last"
-    exit 1
-    ;;
-esac
-`
+import {
+  oracleCells,
+  oracleGapCheck,
+  oracleStoreCache,
+} from '../oracle-gap-check.ts'
 
 export default defineWorkflow('pr', {
   on: [pullRequest()],
@@ -108,8 +75,15 @@ export default defineWorkflow('pr', {
   })
   // The oracles of @tanstack/ai must leave no gap in the source that they own. The job installs, then exits early
   // when the pull request does not affect @tanstack/ai.
+  // On a pull request, the check judges only the lines it changes. oracles-sweep.ts judges every owned line on main.
+  // Each cell judges one slice of one part, with 3 contexts and the cached evidence store, so a cell takes minutes.
   .job('oracles', {
     image: 'browser',
+    timeoutMinutes: 30,
+    // The gap check holds every oracle test in memory: the default size ran out of memory.
+    size: 'xlarge',
+    // One cell for each slice of each `part` line of the gap check script in .source/oracle-gap-check.ts.
+    matrix: { cell: oracleCells },
     checkout: { depth: 0 },
     env: { NX_NO_CLOUD: 'true' },
     egress: [
@@ -125,8 +99,13 @@ export default defineWorkflow('pr', {
       setup.pnpm(),
       { name: 'Install dependencies', run: 'pnpm install --frozen-lockfile' },
       {
+        name: 'Restore the oracle evidence store',
+        do: (ctx) => oracleStoreCache(ctx, String(ctx.matrix.cell)),
+      },
+      {
         name: 'Run the oracle gap check',
-        do: (ctx) => ctx.sh`bash -ec ${oracleGapCheck}`,
+        do: (ctx) =>
+          ctx.sh`ORACLE_BASE=${ctx.base} ORACLE_CELL=${ctx.matrix.cell} bash -ec ${oracleGapCheck}`,
       },
     ],
   })

@@ -2,7 +2,7 @@
 title: "Google Gemini: Advanced"
 id: gemini-advanced
 order: 3
-description: "Advanced Gemini setup in TanStack AI: proxies, the experimental Interactions API, image sizes and edits, video understanding options, speech style, two-voice speech, every provider tool, and the API reference."
+description: "Advanced Gemini setup in TanStack AI: proxies, the experimental Interactions adapter, image sizes and edits, video understanding options, speech style, two-voice speech, every provider tool, and the API reference."
 keywords:
   - tanstack ai
   - gemini
@@ -79,14 +79,14 @@ With `agentic`, the adapter sends the request through the Interactions API of Ge
 
 Gemini gives each interaction a status. If the status is `incomplete`, the answer is cut off and the run ends with `finishReason: 'length'`. If the status is not `completed` or `incomplete` (for example `failed` or `cancelled`), the run ends with `RUN_ERROR`. The error code is the status.
 
-## Stateful conversations: Interactions API (experimental)
+## Conversation history with the experimental Interactions adapter
 
-The [Interactions API](https://ai.google.dev/gemini-api/docs/interactions) of Gemini keeps the conversation on the server. It is the Gemini equivalent of the OpenAI Responses API, and it is in Beta. You pass a `previous_interaction_id`, and the server keeps the transcript, so you do not send the full history on every turn. This also gets more cache hits for repeated starts of a prompt.
+Use `geminiTextInteractions` to choose where you keep the conversation history. The [Gemini Interactions API](https://ai.google.dev/gemini-api/docs/interactions) is generally available. The TanStack AI adapter remains experimental.
 
-The `geminiTextInteractions` adapter calls `client.interactions.create`. Right before `RUN_FINISHED`, it sends the interaction id from the server as an AG-UI `CUSTOM` event (`name: 'gemini.interactionId'`), so you can chain turns.
+- **Keep history in your app.** Set `modelOptions.store` to `false`. Send the full history on each turn without `previous_interaction_id`.
+- **Keep history on Google's server.** Leave `store` at its default of `true`. Pass `modelOptions.previous_interaction_id` to send only the new messages.
 
-> [!WARNING]
-> The Interactions API is experimental. Google marks it as Beta and can make breaking changes until it is generally available. Import the adapter from `@tanstack/ai-gemini/experimental`.
+Import the adapter from `@tanstack/ai-gemini/experimental`.
 
 What the adapter supports:
 
@@ -94,7 +94,39 @@ What the adapter supports:
 - The built-in tools `google_search`, `code_execution`, `url_context`, `file_search`, and `computer_use`.
 - `google_search_retrieval`, `google_maps`, and `mcp_server` throw on this adapter. Use `geminiText()` for the first two.
 
-### Basic usage
+### Replay history without storage
+
+Pass the earlier turns to `chat()` in order. On a new user turn without `previous_interaction_id`, the adapter sends the full history. Set `store: false` so Google does not store this interaction.
+
+```typescript
+import { chat } from "@tanstack/ai";
+import { geminiTextInteractions } from "@tanstack/ai-gemini/experimental";
+
+const stream = chat({
+  adapter: geminiTextInteractions("gemini-4-carbon"),
+  threadId: "thread-1",
+  modelOptions: { store: false },
+  messages: [
+    { role: "user", content: "My name is Amir." },
+    { role: "assistant", content: "Hello, Amir!" },
+    { role: "user", content: "What is my name?" },
+  ],
+});
+
+for await (const chunk of stream) {
+  if (chunk.type === "TEXT_MESSAGE_CONTENT") console.log(chunk.delta);
+}
+```
+
+For [stateless function calls](https://ai.google.dev/gemini-api/docs/function-calling#stateless-function-calling), `chat()` sends the signed thoughts and function calls back with the tool results. If you save messages between requests, keep the full messages. A thought can carry a signature without any visible text.
+
+The adapter discards the signatures on messages that a different model recorded. In such a message, it adds `skip_thought_signature_validator` before the first function call.
+
+### Continue a stored conversation
+
+Read the `gemini.interactionId` event before `RUN_FINISHED`. Pass that id on the next turn.
+
+When a run starts from a `previous_interaction_id`, the adapter sends each tool result in that run to the interaction that asked for it. The adapter instance keeps this record in memory. If a new adapter instance sends the tool result, for example in a later request, pass the id of the interaction that asked for the tool. For a new user turn, pass the newest interaction id.
 
 ```typescript ignore
 import { chat } from "@tanstack/ai";
@@ -134,7 +166,7 @@ for await (const chunk of chat({
 
 ### Wiring with `useChat` (React)
 
-The Interactions API **does not accept a history of many turns without a `previous_interaction_id`**. If a chat client sends `[user, assistant, user]` to a new interaction, the adapter throws `cannot send prior conversation history on a fresh interaction`. To make `useChat` work, keep the id from the server and send it back on the next turn.
+For stateless chat, pass `params.messages` to `chat()` with `modelOptions: { store: false }`. For stored conversations, the client can send the interaction id with each new turn.
 
 **Server route** (for example, a TanStack Start handler):
 
@@ -199,9 +231,8 @@ function GeminiChat() {
     },
   });
 
-  // A new provider or model starts a new chain on the server. Clear the id
-  // AND the local messages together. If you do not, the next turn sends
-  // many messages with no previous_interaction_id, and the adapter throws.
+  // To start a new conversation, clear both the id and the local history.
+  // If you clear only the id, the adapter replays the local history.
   const [provider, setProvider] = useState("gemini-interactions");
   useEffect(() => {
     setInteractionId(undefined);
@@ -219,10 +250,10 @@ The full example is in [`examples/ts-react-chat`](https://github.com/TanStack/ai
 | | `geminiText` | `geminiTextInteractions` |
 | --- | --- | --- |
 | Endpoint | `models:generateContent` | `interactions:create` |
-| Conversation state | Stateless: send the full history each turn | Stateful: the server keeps the transcript through `previous_interaction_id` |
+| Conversation state | Stateless: send the full history each turn | Send the full history or use `previous_interaction_id` |
 | Provider options | camelCase (`stopSequences`, `responseModalities`, `safetySettings`) | snake_case (`generation_config`, `response_modalities`, `previous_interaction_id`) |
 | Built-in tools | `google_search`, `code_execution`, `url_context`, `file_search`, `google_maps`, `google_search_retrieval`, `computer_use` | `google_search`, `code_execution`, `url_context`, `file_search`, `computer_use`. Only the first four stream `CUSTOM` activity events |
-| Stability | GA | Experimental (Google Beta) |
+| Stability | GA | Experimental adapter, GA API |
 
 ### Provider options
 
@@ -283,9 +314,8 @@ for await (const chunk of stream) {
 
 Know these before you ship:
 
-- **A history of many turns needs `previous_interaction_id`.** The Interactions API has no stateless replay. More than one message in `messages` without a `previous_interaction_id` throws. A chat UI with a local history must keep the id from the server and chain (see [Wiring with `useChat`](#wiring-with-usechat-react)). When the provider or model changes, also clear the local messages.
 - **Tools, `system_instruction`, and `generation_config` belong to one interaction.** Google does not carry them over through `previous_interaction_id`. Pass them again on every turn that needs them.
-- `store: false` does not work with `previous_interaction_id` (there is no state to recall) or with `background: true`.
+- With `store: false`, you cannot use the returned id on the next turn. You also cannot set `background: true`.
 - Retention, at the time of writing: **55 days on the Paid Tier, 1 day on the Free Tier.** See the [Interactions API docs](https://ai.google.dev/gemini-api/docs/interactions) of Google for the current policy.
 
 Tools and output:
@@ -333,10 +363,7 @@ Keep the interaction, so that the next edit can run:
 - If you set `store` to `false`, a later call cannot use that id.
 - A free tier keeps a stored interaction for 1 day. A paid tier keeps it for 55 days.
 
-Also:
-
-- If this edit needs a new reference image, add that image part on this call. Do not send the image from `first`.
-- The Interactions API is in Beta.
+If this edit needs a new reference image, add that image part on this call. Do not send the image from `first`.
 
 The same steps are in [Image Generation](../media/image-generation#edit-a-gemini-native-image).
 

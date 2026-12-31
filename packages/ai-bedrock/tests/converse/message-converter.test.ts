@@ -71,6 +71,49 @@ describe('toConverseMessages', () => {
     expect(messages[0]!.content![0]).toHaveProperty('image')
   })
 
+  it('sends no block for an empty text part next to an image', () => {
+    const { messages } = toConverseMessages([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', content: '' },
+          {
+            type: 'image',
+            source: { type: 'data', value: 'aGk=', mimeType: 'image/png' },
+          },
+        ],
+      },
+    ])
+    expect(messages[0]!.content).toHaveLength(1)
+    expect(messages[0]!.content![0]).toHaveProperty('image')
+  })
+
+  it('sends no block for an empty text part next to a tool call', () => {
+    const { messages } = toConverseMessages([
+      {
+        role: 'assistant',
+        content: [{ type: 'text', content: '' }],
+        toolCalls: [
+          {
+            id: 't1',
+            type: 'function',
+            function: { name: 'getX', arguments: '{"a":1}' },
+          },
+        ],
+      },
+    ])
+    expect(messages[0]!.content).toEqual([
+      { toolUse: { toolUseId: 't1', name: 'getX', input: { a: 1 } } },
+    ])
+  })
+
+  it('sends no message when the only part is an empty text part', () => {
+    const { messages } = toConverseMessages([
+      { role: 'user', content: [{ type: 'text', content: '' }] },
+    ])
+    expect(messages).toEqual([])
+  })
+
   it('merges consecutive same-role messages (Converse requires alternation)', () => {
     const { messages } = toConverseMessages([
       { role: 'user', content: 'a' },

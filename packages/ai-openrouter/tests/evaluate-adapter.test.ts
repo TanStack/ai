@@ -153,6 +153,36 @@ describe('OpenRouterEvaluateAdapter', () => {
     })
   })
 
+  it('routes through a configured baseURL instead of openrouter.ai', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(wireBody()))
+
+    await decide({
+      adapter: createOpenRouterDecider('~typesafe/jev-latest', 'sk-or-test', {
+        baseURL: 'https://proxy.example.com/api/v1',
+      }),
+      state,
+      questions,
+    })
+
+    const { url } = await capturedRequest()
+    expect(url).toBe('https://proxy.example.com/api/alpha/decisions')
+  })
+
+  it('appends the decisions path to an origin-only baseURL', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(wireBody()))
+
+    await decide({
+      adapter: createOpenRouterDecider('~typesafe/jev-latest', 'sk-or-test', {
+        baseURL: 'https://proxy.example.com/',
+      }),
+      state,
+      questions,
+    })
+
+    const { url } = await capturedRequest()
+    expect(url).toBe('https://proxy.example.com/api/alpha/decisions')
+  })
+
   it('maps prompt_tokens and completion_tokens when input_tokens is absent', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({

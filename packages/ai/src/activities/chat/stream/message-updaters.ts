@@ -223,6 +223,16 @@ export function updateToolResultPart(
           tanstackOnlyMetadata(existingResultPart?.metadata),
           metadata,
         )
+  // An empty `tanstack` bag, or an empty bag, is no metadata.
+  const tanstack = tanstackMetadata({ metadata: mergedMetadata })
+  if (
+    mergedMetadata !== undefined &&
+    tanstack !== undefined &&
+    Object.keys(tanstack).length === 0
+  ) {
+    const { tanstack: _empty, ...rest } = mergedMetadata
+    mergedMetadata = rest
+  }
   if (
     mergedMetadata !== undefined &&
     Object.keys(mergedMetadata).length === 0
