@@ -470,7 +470,11 @@ Send: tool result          ---->  Continue
 
 Each round trip adds network latency. `maxToolRounds` stops runaway scripts and caps the number of hops. The driver collects the console output from all rounds and returns it in the final result.
 
-The Daytona driver uses this loop with no parent Worker. It replays the code with the tool results that it has so far.
+Both drivers run the program again with the tool results from earlier rounds. Keep tool calls in a stable order. The driver matches each result to a call by position.
+
+Use `try/catch` around an awaited tool call to handle a tool error. The program waits for the result before it runs the `catch` or `finally` block. If you use Cloudflare, redeploy the Worker after you update the package.
+
+If you write a driver that replays code, use `wrapReplayCode(code, tools, toolResults)` from `@tanstack/ai-isolate`. Run the returned JavaScript in your sandbox. It returns `{ status, json }`. Send `json` to your server. For `need_tools`, run the requested tools and save each result by call ID. Repeat until you get `done` or `error`, or reach your round limit.
 
 The E2B driver keeps one `node` process alive for the full execution:
 
