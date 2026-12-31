@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import {
   InMemoryRunStore,
   defineRunStore,
   isRunStatus,
   isTerminalRunStatus,
 } from '../src/index'
+import { createRunRecord } from '../src/adapter-internals'
 import type {
   RunError,
   RunRecord,
@@ -146,13 +147,7 @@ describe('RunError', () => {
 describe('defineRunStore', () => {
   it('preserves the implementation type so optional methods stay known-present', async () => {
     const store = defineRunStore({
-      createOrResume: (input) =>
-        Promise.resolve({
-          runId: input.runId,
-          threadId: input.threadId,
-          startedAt: input.startedAt,
-          status: input.status ?? 'running',
-        } satisfies RunRecord),
+      createOrResume: (input) => Promise.resolve(createRunRecord(input)),
       update: () => Promise.resolve(),
       get: () => Promise.resolve(null),
       findActiveRun: (_threadId: string) =>
@@ -186,6 +181,7 @@ describe('InMemoryRunStore', () => {
       threadId: 't1',
       startedAt: 999,
       status: 'completed',
+      finishedAt: 1000,
     })
     expect(second.startedAt).toBe(100)
     expect(second.status).toBe('running')
@@ -347,6 +343,7 @@ describe('InMemoryRunStore', () => {
     // No running run for the thread → null (terminal and unknown threads alike).
     await store.update('old', { status: 'completed' })
     await store.update('new', { status: 'aborted' })
+    expect((await store.get('new'))?.finishedAt).toBeTypeOf('number')
     expect(await store.findActiveRun('t1')).toBeNull()
     expect(await store.findActiveRun('nope')).toBeNull()
   })
@@ -357,6 +354,8 @@ describe('InMemoryRunStore', () => {
     await store.createOrResume({
       runId: 'term-1',
       threadId: 'thread-a',
+      subagentRunId: 'term-1',
+      name: 'helper',
       parentRunId: 'parent-1',
       startedAt: 10,
     })
@@ -365,6 +364,8 @@ describe('InMemoryRunStore', () => {
     await store.createOrResume({
       runId: 'active-1',
       threadId: 'thread-a',
+      subagentRunId: 'active-1',
+      name: 'helper',
       parentRunId: 'parent-1',
       startedAt: 20,
     })
@@ -372,6 +373,8 @@ describe('InMemoryRunStore', () => {
     await store.createOrResume({
       runId: 'term-2',
       threadId: 'thread-b',
+      subagentRunId: 'term-2',
+      name: 'helper',
       parentRunId: 'parent-2',
       startedAt: 30,
     })
@@ -380,6 +383,8 @@ describe('InMemoryRunStore', () => {
     await store.createOrResume({
       runId: 'term-3',
       threadId: 'thread-a',
+      subagentRunId: 'term-3',
+      name: 'helper',
       parentRunId: 'parent-1',
       startedAt: 40,
     })
@@ -418,6 +423,8 @@ describe('InMemoryRunStore', () => {
     await store.createOrResume({
       runId: 'term-1',
       parentRunId: 'parent-1',
+      subagentRunId: 'child-1',
+      name: 'research',
       threadId: 'thread-a',
       startedAt: 10,
     })
@@ -473,4 +480,36 @@ describe('InMemoryRunStore', () => {
     }
     expect((await store.listByThread('thread-a')).length).toBe(5)
   })
+})
+
+it('clears failure details when a run starts again', async () => {
+  const store = new InMemoryRunStore()
+  const run = await store.createOrResume({
+    runId: 'r',
+    threadId: 't',
+    startedAt: 1,
+  })
+  await store.update('r', {
+    status: 'failed',
+    finishedAt: 2,
+    error: { message: 'down' },
+  })
+  await store.update('r', { status: 'running' })
+  expect(await store.get('r')).toStrictEqual(run)
+})
+
+it('ties the run fields to its status and child link', () => {
+  type Base = Pick<RunRecord, 'runId' | 'threadId' | 'startedAt'>
+  type Live = Base & { status: 'running' }
+  expectTypeOf<Live>().toExtend<RunRecord>()
+  expectTypeOf<Live & { finishedAt: number }>().not.toExtend<RunRecord>()
+  expectTypeOf<Live & { error: RunError }>().not.toExtend<RunRecord>()
+  expectTypeOf<Base & { status: 'completed' }>().not.toExtend<RunRecord>()
+  expectTypeOf<
+    Base & { status: 'failed'; finishedAt: number }
+  >().not.toExtend<RunRecord>()
+  expectTypeOf<Live & { parentRunId: string }>().not.toExtend<RunRecord>()
+  expectTypeOf<
+    Live & { kind: 'agent'; agent: string; subagentRunId: string }
+  >().toExtend<RunRecord>()
 })

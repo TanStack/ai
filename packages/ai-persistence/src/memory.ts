@@ -1,3 +1,4 @@
+import { InMemoryRunStore } from '@tanstack/ai'
 import {
   LogConflictError,
   LogTruncatedError,
@@ -30,7 +31,6 @@ import type {
   OrphanedLog,
   MessageStore,
   MetadataStore,
-  RunRecord,
   RunStore,
   SessionIndexEntry,
   SessionIndexKey,
@@ -79,77 +79,6 @@ class MemoryActivityStore implements ActivityStore {
   ): Promise<void> {
     this.threads.set(threadId, activities.slice())
     return Promise.resolve()
-  }
-}
-
-class MemoryRunStore implements RunStore {
-  private readonly runs = new Map<string, RunRecord>()
-  createOrResume(
-    input: Parameters<RunStore['createOrResume']>[0],
-  ): Promise<RunRecord> {
-    const existing = this.runs.get(input.runId)
-    if (existing) return Promise.resolve(existing)
-    const record: RunRecord = {
-      runId: input.runId,
-      threadId: input.threadId,
-      status: input.status ?? 'running',
-      startedAt: input.startedAt,
-      ...(input.parentRunId !== undefined
-        ? { parentRunId: input.parentRunId }
-        : {}),
-      ...(input.subagentRunId !== undefined
-        ? { subagentRunId: input.subagentRunId }
-        : {}),
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.kind !== undefined ? { kind: input.kind } : {}),
-      ...(input.activity !== undefined ? { activity: input.activity } : {}),
-      ...(input.agent !== undefined ? { agent: input.agent } : {}),
-      ...(input.principal !== undefined ? { principal: input.principal } : {}),
-    }
-    this.runs.set(record.runId, record)
-    return Promise.resolve(record)
-  }
-  update(
-    runId: string,
-    patch: Parameters<RunStore['update']>[1],
-  ): Promise<void> {
-    const existing = this.runs.get(runId)
-    if (existing) this.runs.set(runId, { ...existing, ...patch })
-    return Promise.resolve()
-  }
-  get(runId: string): Promise<RunRecord | null> {
-    return Promise.resolve(this.runs.get(runId) ?? null)
-  }
-  findActiveRun(threadId: string): Promise<RunRecord | null> {
-    const active = [...this.runs.values()]
-      .filter((run) => run.threadId === threadId && run.status === 'running')
-      .sort((a, b) => b.startedAt - a.startedAt)
-    return Promise.resolve(active[0] ?? null)
-  }
-  listByThread(threadId: string): Promise<Array<RunRecord>> {
-    const matching = [...this.runs.values()]
-      .filter((run) => run.threadId === threadId)
-      .sort((a, b) => a.startedAt - b.startedAt)
-    return Promise.resolve(matching)
-  }
-  listByParentRun(parentRunId: string): Promise<Array<RunRecord>> {
-    const matching = [...this.runs.values()]
-      .filter((run) => run.parentRunId === parentRunId)
-      .sort((a, b) => a.startedAt - b.startedAt)
-    return Promise.resolve(matching)
-  }
-  listReclaimable(opts: {
-    now: number
-    ttlMs: number
-  }): Promise<Array<RunRecord>> {
-    const cutoff = opts.now - opts.ttlMs
-    const matching = [...this.runs.values()].filter(
-      (run) =>
-        run.status === 'running' &&
-        run.detachedSince !== undefined &&
-        run.detachedSince <= cutoff,
-    )
-    return Promise.resolve(matching)
   }
 }
 
@@ -1342,7 +1271,7 @@ export function memoryPersistence() {
   const stores: MemoryPersistenceStores = {
     messages: new MemoryMessageStore(),
     activities: new MemoryActivityStore(),
-    runs: new MemoryRunStore(),
+    runs: new InMemoryRunStore(),
     generationRuns: new MemoryGenerationRunStore(),
     interrupts: new MemoryInterruptStore(),
     metadata: new MemoryMetadataStore(),

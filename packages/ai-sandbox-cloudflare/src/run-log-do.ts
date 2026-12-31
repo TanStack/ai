@@ -20,6 +20,7 @@
  * NOTE: Workers-runtime code — compiles against `@cloudflare/workers-types`.
  */
 import { isRunStatus, isTerminalRunStatus } from '@tanstack/ai'
+import { patchLogRecord } from './run-log'
 import type {
   RunEvent,
   RunEventLog,
@@ -135,13 +136,7 @@ export class DurableObjectRunEventLog implements RunEventLog {
     const record = await this.require(runId)
     if (isTerminalRunStatus(record.status)) return
     const now = Date.now()
-    const next: RunLogRecord = {
-      ...record,
-      status,
-      ...(error !== undefined ? { error } : {}),
-      finishedAt: now,
-      updatedAt: now,
-    }
+    const next = patchLogRecord(record, { status, finishedAt: now, error }, now)
     await this.storage.put(recKey(runId), next)
     this.wake(runId)
   }
@@ -207,11 +202,7 @@ export class DurableObjectRunEventLog implements RunEventLog {
         await txn.get<RunLogRecord>(recKey(runId)),
       )
       if (!record || isTerminalRunStatus(record.status)) return false
-      await txn.put(recKey(runId), {
-        ...record,
-        ...patch,
-        updatedAt: Date.now(),
-      })
+      await txn.put(recKey(runId), patchLogRecord(record, patch, Date.now()))
       return true
     })
     // A patch may terminalize the shared status field (core's driver writes its

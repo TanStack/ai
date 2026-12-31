@@ -23,6 +23,7 @@ export interface ChatRun {
   parentRunId: string | null
   subagentRunId: string | null
   name: string | null
+  agent: string | null
 }
 
 export interface ChatInterrupt {
@@ -83,9 +84,13 @@ export interface PrismaClient {
         threadId: string
         status: string
         startedAt: bigint
-        parentRunId?: string
-        subagentRunId?: string
-        name?: string
+        parentRunId?: string | null
+        subagentRunId?: string | null
+        name?: string | null
+        agent?: string | null
+        finishedAt?: bigint | null
+        error?: string | null
+        errorCode?: string | null
       }
       update: Record<string, never>
     }): Promise<ChatRun>

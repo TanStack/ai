@@ -178,8 +178,12 @@ function fakeStore(
         const record: RunRecord = {
           runId,
           threadId: `thread-${runId}`,
-          status,
           startedAt: 1,
+          ...(status === 'failed'
+            ? { status, finishedAt: 2, error: { message: 'failed' } }
+            : status === 'completed' || status === 'aborted'
+              ? { status, finishedAt: 2 }
+              : { status }),
         }
         return Promise.resolve(record)
       },
