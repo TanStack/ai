@@ -1,7 +1,7 @@
 ---
-'@tanstack/ai': major
-'@tanstack/ai-persistence': major
-'@tanstack/ai-sandbox-cloudflare': major
+'@tanstack/ai': minor
+'@tanstack/ai-persistence': minor
+'@tanstack/ai-sandbox-cloudflare': minor
 '@tanstack/ai-sandbox': patch
 '@tanstack/ai-harness': patch
 ---
