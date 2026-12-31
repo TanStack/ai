@@ -24,6 +24,7 @@ import type {
   GenerationRunStore,
   LogStore,
 } from '@tanstack/ai-persistence'
+import type { Exclusive } from '../utils'
 import type { InputState, LogViewHooks, LogWriter } from '../log'
 import type { ConfigOption } from '../config'
 import type { SessionUsage, UsageCall } from '../usage'
@@ -537,19 +538,11 @@ export type OpenChildSession = (
   },
 ) => Promise<SessionImpl>
 
-export interface QueuedTurn {
+export type QueuedTurn = {
   operation: OperationImpl<ChatTurnResult>
-  message?: UserInput
-  resume?: Array<RunAgentResumeItem>
-  /** A resolve: the interrupted turn it answers. */
-  answers?: InterruptedTurn
-  /** A `resume` input: the interrupted run it continues. */
-  parentRunId?: string
-  inputId?: string
+  inputId: string
   /** Per-run system/developer messages prepended ahead of harness prompts. */
   systemPreamble?: Array<string>
-  /** A `runTool()`: its only model call asks for this tool. */
-  tool?: ToolTurn
   /** The settings of this one turn. The log keeps the JSON ones. */
   overrides?: TurnOverrides
   /** The `ephemeral` messages of the input. The log keeps them, as `overrides`. */
@@ -558,30 +551,25 @@ export interface QueuedTurn {
   outputSchema?: SchemaInput
   /** Who sent the input. Its credentials and keys run the turn. */
   user?: HarnessUser
-  /**
-   * A resolve: who sent it. The turn runs as `user`, the sender of the
-   * stopped turn.
-   */
-  sender?: HarnessUser
   /** The `context` of the input. */
   context?: unknown
-  /** A wake input of the harness: its user message gets `metadata.harness.wake`. */
-  wake?: boolean
-  /**
-   * The message of a turn that recovery runs again. The transcript has it
-   * already, so only plugins and the router read it.
-   */
-  sentMessage?: UserInput
-  /** A `reset()`: it adds its marker to the transcript and runs no model. */
-  reset?: { note?: string }
-  /** A `continueWithoutMessage()`: it runs only when the model can answer the transcript. */
-  isContinue?: boolean
-  /**
-   * `send(text, { as: 'operator' })`: `message` goes in the transcript as
-   * the reply of an operator, and no model runs.
-   */
-  operator?: boolean
-}
+} & Exclusive<
+  | ({ kind: 'prompt' | 'wake' | 'operator' } & (
+      | { message: UserInput; sentMessage?: never }
+      // Recovery already has the message in the transcript.
+      | { sentMessage: UserInput; message?: never }
+    ))
+  | {
+      kind: 'resolve'
+      resume: Array<RunAgentResumeItem>
+      answers: InterruptedTurn
+      sender?: HarnessUser
+    }
+  | { kind: 'tool'; tool: ToolTurn }
+  | { kind: 'reset'; reset: { note?: string } }
+  // A replay continues from the saved transcript without a new input.
+  | { kind: 'continue' | 'replay' }
+>
 
 /**
  * A message for the running turn. A steer that the turn never reached (no

@@ -6,6 +6,7 @@ import {
   toolDefinition,
 } from '@tanstack/ai'
 import { createOpenaiChat } from '@tanstack/ai-openai'
+import { openaiCompatibleText } from '@tanstack/ai-openai/compatible'
 import { z } from 'zod'
 
 const DUMMY_KEY = 'sk-e2e-test-dummy-key'
@@ -23,17 +24,26 @@ function makeEventStream(events: Array<unknown>): ReadableStream<Uint8Array> {
   })
 }
 
-function makeToolCallStream(): ReadableStream<Uint8Array> {
+function makeToolCallStream(strictTools: boolean): ReadableStream<Uint8Array> {
   const responseId = 'resp_strict_tool_null'
   const itemId = 'call_strict_tool_null'
-  const args = JSON.stringify({
-    mode: null,
-    question: 'Which option?',
-    options: null,
-    nullableNote: null,
-    labels: [{ key: 'env', value: 'prod' }],
-    filter: { type: 'TEXT', operator: null, value: 'tokyo' },
-  })
+  const args = JSON.stringify(
+    strictTools
+      ? {
+          mode: null,
+          question: 'Which option?',
+          options: null,
+          nullableNote: null,
+          labels: [{ key: 'env', value: 'prod' }],
+          filter: { type: 'TEXT', operator: null, value: 'tokyo' },
+        }
+      : {
+          question: 'Which option?',
+          nullableNote: null,
+          labels: { env: 'prod' },
+          filter: { type: 'TEXT', value: 'tokyo' },
+        },
+  )
   return makeEventStream([
     {
       type: 'response.created',
@@ -162,6 +172,12 @@ export const Route = createFileRoute('/api/openai-strict-tool-null-wire')({
           body !== null &&
           'resume' in body &&
           body.resume === true
+        const strictTools = !(
+          typeof body === 'object' &&
+          body !== null &&
+          'strictTools' in body &&
+          body.strictTools === false
+        )
         let requestCount = 0
         let firstRequestBody: unknown
         let executedInput: unknown
@@ -176,7 +192,7 @@ export const Route = createFileRoute('/api/openai-strict-tool-null-wire')({
 
           return new Response(
             !approvalResume && requestCount === 1
-              ? makeToolCallStream()
+              ? makeToolCallStream(strictTools)
               : makeTextStream(),
             { headers: { 'Content-Type': 'text/event-stream' } },
           )
@@ -207,9 +223,15 @@ export const Route = createFileRoute('/api/openai-strict-tool-null-wire')({
           executedInput = input
           return { accepted: true }
         })
-        const adapter = createOpenaiChat('gpt-5.2', DUMMY_KEY, {
-          fetch: mockFetch,
-        })
+        const adapter = strictTools
+          ? createOpenaiChat('gpt-5.2', DUMMY_KEY, { fetch: mockFetch })
+          : openaiCompatibleText('local', {
+              api: 'responses',
+              baseURL: 'https://compatible.test/v1',
+              apiKey: DUMMY_KEY,
+              fetch: mockFetch,
+              strictTools: false,
+            })
         const text: Array<string> = []
 
         if (approvalResume) {

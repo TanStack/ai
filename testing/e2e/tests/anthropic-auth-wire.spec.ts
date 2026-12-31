@@ -6,8 +6,8 @@ type WireResult = {
   error?: string
   text?: string
   wire?: {
-    authorization: string | null
-    xApiKey: string | null
+    bearerMatches: boolean
+    hasApiKey: boolean
     anthropicBeta: string | null
     xApp: string | null
     system?: unknown
@@ -28,17 +28,17 @@ async function run(
 }
 
 /**
- * The route records the headers and `system` field of the request that the
+ * The route checks the headers and `system` field of the request that the
  * Anthropic SDK sends to aimock. The credentials are fake.
  */
 test.describe('anthropic — auth on the wire', () => {
-  test("auth: 'api-key' sends x-api-key and no Authorization", async ({
+  test("auth: 'api-key' sends Authorization: Bearer and no x-api-key", async ({
     request,
   }) => {
     const wire = await run(request, 'api-key')
     expect(wire).toMatchObject({
-      authorization: null,
-      xApiKey: 'sk-ant-e2e-test-dummy-key',
+      bearerMatches: true,
+      hasApiKey: false,
       anthropicBeta: null,
       xApp: null,
     })
@@ -49,8 +49,8 @@ test.describe('anthropic — auth on the wire', () => {
   }) => {
     const wire = await run(request, 'bearer')
     expect(wire).toMatchObject({
-      authorization: 'Bearer e2e-dummy-bearer-token',
-      xApiKey: null,
+      bearerMatches: true,
+      hasApiKey: false,
       anthropicBeta: null,
       xApp: null,
     })
@@ -61,8 +61,8 @@ test.describe('anthropic — auth on the wire', () => {
   }) => {
     const wire = await run(request, 'oauth')
     expect(wire).toMatchObject({
-      authorization: 'Bearer e2e-dummy-bearer-token',
-      xApiKey: null,
+      bearerMatches: true,
+      hasApiKey: false,
       xApp: 'cli',
     })
     expect(wire?.anthropicBeta?.split(',')).toEqual([

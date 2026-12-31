@@ -19,6 +19,7 @@ import {
 } from '@tanstack/ai/adapter-internals'
 import { drainAfterTerminal, generateId } from '@tanstack/ai-utils'
 import { extractRequestOptions } from '../internal/request-options'
+import { openRouterAudioFormat } from '../internal/audio-format'
 import { clientForCall } from '../internal/wrap-fetch'
 import { openRouterSupportsCombinedToolsAndSchema } from '../internal/combined-tools-and-schema'
 import {
@@ -29,6 +30,7 @@ import { makeStructuredOutputCompatible } from '../internal/schema-converter'
 import {
   convertFunctionToolToResponsesFormat,
   createToolInputNormalizer,
+  undoWireNullWidening,
 } from '../internal/responses-tool-converter'
 import {
   OPENROUTER_MODEL_INPUT_MODALITIES,
@@ -277,8 +279,7 @@ export class OpenRouterResponsesTextAdapter<
         type: EventType.RUN_ERROR,
         model: options.model,
         timestamp: Date.now(),
-        message: errorPayload.message,
-        code: errorPayload.code,
+        ...errorPayload,
         ...(rawEvent !== undefined && { rawEvent }),
         error: {
           message: errorPayload.message,
@@ -458,6 +459,7 @@ export class OpenRouterResponsesTextAdapter<
     let usage: TokenUsage<OpenRouterProviderUsageDetails> | undefined
     // A refusal is reported once the terminal event brings the usage.
     let refusal: string | undefined
+    const refusalParts = new Map<string, { text: string; finalized: boolean }>()
     let responseCompleted = false
     const refusalError = (text: string): AdapterYieldChunk => {
       const message = `Model refused: ${text}`
@@ -578,9 +580,43 @@ export class OpenRouterResponsesTextAdapter<
           continue
         }
 
-        if (chunk.type === 'response.refusal.delta') {
-          const delta = typeof chunk.delta === 'string' ? chunk.delta : ''
-          refusal = (refusal ?? '') + delta
+        if (
+          chunk.type === 'response.refusal.delta' ||
+          chunk.type === 'response.refusal.done' ||
+          (chunk.type === 'response.content_part.done' &&
+            chunk.part?.type === 'refusal')
+        ) {
+          // Some providers send a new item_id with every event, so the
+          // indexes identify the part.
+          const part = `${chunk.outputIndex}:${chunk.contentIndex}`
+          const entry = refusalParts.get(part) ?? {
+            text: '',
+            finalized: false,
+          }
+          if (chunk.type === 'response.content_part.done') {
+            if (
+              !entry.finalized &&
+              chunk.part?.type === 'refusal' &&
+              chunk.part.refusal
+            ) {
+              entry.text = chunk.part.refusal
+              entry.finalized = true
+              refusalParts.set(part, entry)
+              refusal = [...refusalParts.values()].map((p) => p.text).join('')
+            }
+            continue
+          }
+          // Non-empty refusal.done is final. It replaces the deltas.
+          if (chunk.type === 'response.refusal.done') {
+            if (chunk.refusal) {
+              entry.text = chunk.refusal
+              entry.finalized = true
+            }
+          } else if (!entry.finalized && typeof chunk.delta === 'string') {
+            entry.text += chunk.delta
+          }
+          refusalParts.set(part, entry)
+          refusal = [...refusalParts.values()].map((p) => p.text).join('')
           continue
         }
 
@@ -844,6 +880,7 @@ export class OpenRouterResponsesTextAdapter<
         timestamp: Date.now(),
         message: errorPayload.message,
         ...(resolvedCode !== undefined && { code: resolvedCode }),
+        ...(errorPayload.status && { status: errorPayload.status }),
         ...(rawEvent !== undefined && { rawEvent }),
         error: {
           message: errorPayload.message,
@@ -863,6 +900,15 @@ export class OpenRouterResponsesTextAdapter<
     originalRequired?: Array<string>,
   ): Record<string, any> {
     return makeStructuredOutputCompatible(schema, originalRequired)
+  }
+
+  /** Undo the strict wire's nulls inside discriminated-union variants. */
+  normalizeStructuredOutput(data: unknown, schema: JSONSchema): unknown {
+    return undoWireNullWidening(
+      data,
+      schema,
+      this.makeStructuredOutputCompatible.bind(this),
+    )
   }
 
   /**
@@ -979,6 +1025,17 @@ export class OpenRouterResponsesTextAdapter<
     // A refusal (or unknown content part) RUN_ERROR waits for the terminal
     // event, so it can carry the usage that only that event reports.
     let pendingRunError: AdapterYieldChunk | undefined
+    // The refusal part that set pendingRunError. A streamed refusal opens
+    // empty, and its words arrive in later events of the same part. Some
+    // providers send a new item_id with every event, so the indexes match it.
+    let refusalPart:
+      | {
+          outputIndex: number | undefined
+          contentIndex: number | undefined
+          finalized: boolean
+        }
+      | undefined
+    let streamedRefusal = ''
 
     const adapterName = this.name
     const emitModel = () => model || options.model
@@ -1109,6 +1166,52 @@ export class OpenRouterResponsesTextAdapter<
             code,
             error: { message, code },
           }
+        }
+
+        if (
+          chunk.type === 'response.refusal.delta' ||
+          chunk.type === 'response.refusal.done' ||
+          (chunk.type === 'response.content_part.done' &&
+            chunk.part?.type === 'refusal')
+        ) {
+          let active =
+            refusalPart &&
+            chunk.outputIndex === refusalPart.outputIndex &&
+            chunk.contentIndex === refusalPart.contentIndex
+              ? refusalPart
+              : undefined
+          if (!pendingRunError) {
+            active = {
+              outputIndex: chunk.outputIndex,
+              contentIndex: chunk.contentIndex,
+              finalized: false,
+            }
+            refusalPart = active
+          }
+          if (active) {
+            if (chunk.type === 'response.refusal.done') {
+              if (chunk.refusal) {
+                streamedRefusal = chunk.refusal
+                active.finalized = true
+              }
+            } else if (chunk.type === 'response.content_part.done') {
+              if (
+                !active.finalized &&
+                chunk.part?.type === 'refusal' &&
+                chunk.part.refusal
+              ) {
+                streamedRefusal = chunk.part.refusal
+                active.finalized = true
+              }
+            } else if (!active.finalized && typeof chunk.delta === 'string') {
+              streamedRefusal += chunk.delta
+            }
+            pendingRunError = handleContentPart({
+              type: 'refusal',
+              refusal: streamedRefusal,
+            })
+          }
+          continue
         }
 
         if (pendingRunError) {
@@ -1399,6 +1502,14 @@ export class OpenRouterResponsesTextAdapter<
           // pendingRunError).
           if (partChunk.type === 'RUN_ERROR') {
             pendingRunError = partChunk
+            if (contentPart.type === 'refusal') {
+              streamedRefusal = contentPart.refusal || ''
+              refusalPart = {
+                outputIndex: chunk.outputIndex,
+                contentIndex: chunk.contentIndex,
+                finalized: Boolean(contentPart.refusal),
+              }
+            }
             continue
           }
           yield partChunk
@@ -2381,7 +2492,10 @@ export class OpenRouterResponsesTextAdapter<
         }
         return {
           type: 'input_audio',
-          inputAudio: { data: source.value, format: 'mp3' },
+          inputAudio: {
+            data: source.value,
+            format: openRouterAudioFormat(source.mimeType, 'responses'),
+          },
         }
       }
       case 'video':
@@ -2452,6 +2566,7 @@ interface NormalizedStreamEvent {
   contentIndex?: number
   delta?: string | Array<string>
   text?: string
+  refusal?: string
   arguments?: string
   message?: string
   code?: unknown

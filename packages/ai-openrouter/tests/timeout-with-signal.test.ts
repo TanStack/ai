@@ -1,10 +1,14 @@
 import { createServer } from 'node:http'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
+import { HTTPClient } from '@openrouter/sdk'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   RequestAbortedError,
   RequestTimeoutError,
 } from '@openrouter/sdk/models/errors/httpclienterrors.js'
 import { createCaller } from '../src/client/http'
+import { clientForCall } from '../src/internal/wrap-fetch'
 import type { RequestListener, Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { OpenRouterClientOptions } from '../src/client/http'
@@ -12,7 +16,7 @@ import type { OpenRouterClientOptions } from '../src/client/http'
 const operation = {
   method: 'POST' as const,
   path: 'rerank',
-  body: {},
+  body: '{}',
   accept: 'application/json',
   okStatus: 200,
   okTypes: ['application/json', 'text/event-stream'],
@@ -74,6 +78,59 @@ describe('OpenRouter timeoutMs and abort signals', () => {
       send({ serverURL, timeoutMs: 60_000 }, caller.signal),
     )
     expect(error).toBeInstanceOf(RequestAbortedError)
+  })
+
+  describe('when garbage is collected during the request', () => {
+    setFlagsFromString('--expose_gc')
+    const gc: () => void = runInNewContext('gc')
+    const clients = {
+      wrappedSdk: (options: OpenRouterClientOptions) => {
+        const config = { ...options, httpClient: new HTTPClient() }
+        return clientForCall(
+          createCaller(config),
+          config,
+          (baseFetch) => baseFetch,
+          createCaller,
+        )
+      },
+      sdk: (options: OpenRouterClientOptions) =>
+        createCaller({ ...options, httpClient: new HTTPClient() }),
+      fetch: (options: OpenRouterClientOptions) => createCaller(options),
+      wrapFetch: (options: OpenRouterClientOptions) =>
+        clientForCall(
+          createCaller(options),
+          options,
+          (baseFetch) => baseFetch,
+          createCaller,
+        ),
+    }
+
+    it.each(['fetch', 'wrapFetch', 'sdk', 'wrappedSdk'] as const)(
+      'still aborts and times out with %s',
+      async (name) => {
+        let closed = 0
+        const serverURL = await serve((_req, res) => {
+          res.once('close', () => {
+            closed++
+          })
+        })
+        const call = clients[name]({ apiKey: 'sk-or-test', serverURL })
+        const caller = new AbortController()
+        const aborted = errorOf(call(operation, { signal: caller.signal }))
+        const timedOut = errorOf(
+          call(operation, {
+            signal: new AbortController().signal,
+            timeoutMs: 300,
+          }),
+        )
+        await expect.poll(() => requests).toBe(2)
+        gc()
+        caller.abort()
+        expect(await aborted).toBeInstanceOf(RequestAbortedError)
+        expect(await timedOut).toBeInstanceOf(RequestTimeoutError)
+        await expect.poll(() => closed).toBe(2)
+      },
+    )
   })
 
   it('ends the retry backoff when the timeout passes', async () => {

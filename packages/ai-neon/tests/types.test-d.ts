@@ -173,6 +173,8 @@ expectTypeOf(
 neonText('typesafeai-jev-1-14-0')
 // @ts-expect-error Chat models cannot answer System One questions.
 neonDecider('gemini-4-neon')
+// @ts-expect-error Direct image output belongs to neonImage.
+neonText('gemini-nano-banana-2-1')
 // @ts-expect-error A Responses image tool does not make this an image model.
 neonImage('gpt-6-1-terra')
 void generateImage({

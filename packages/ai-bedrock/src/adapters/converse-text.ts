@@ -44,6 +44,10 @@ import type {
 } from '@aws-sdk/client-bedrock-runtime'
 import type { MiddlewareStack } from '@smithy/types'
 import type {
+  AmazonBedrockPostModelModelidConverseBody,
+  AmazonBedrockPostModelModelidConverseStreamBody,
+} from '../generated/client/types'
+import type {
   JSONSchema,
   Modality,
   AdapterYieldChunk,
@@ -256,6 +260,7 @@ export class BedrockConverseTextAdapter<
   ): Promise<AsyncIterable<ConverseStreamOutput>> {
     const { ConverseStreamCommand } = await this.importBedrockRuntime()
     const client = await this.getClient()
+    converseBody(input)
     const command = new ConverseStreamCommand(input)
     addRestoreDocuments(command, input)
     const res = await client.send(command, { abortSignal: signal ?? undefined })
@@ -271,6 +276,7 @@ export class BedrockConverseTextAdapter<
   ): Promise<ConverseCommandOutput> {
     const { ConverseCommand } = await this.importBedrockRuntime()
     const client = await this.getClient()
+    converseBody(input)
     const command = new ConverseCommand(input)
     addRestoreDocuments(command, input)
     return client.send(command, { abortSignal: signal ?? undefined })
@@ -901,6 +907,32 @@ function extractStructuredToolInput(
   return undefined
 }
 
+/**
+ * Type-checks a Converse or ConverseStream request against the generated REST
+ * body (`modelId` is the path param). The SDK command still takes `input`: the
+ * generated unions are not tagged, so the body does not type back as one.
+ */
+function converseBody({
+  modelId: _modelId,
+  messages,
+  system,
+  toolConfig,
+  ...rest
+}:
+  | ConverseCommandInput
+  | ConverseStreamCommandInput): AmazonBedrockPostModelModelidConverseBody &
+  AmazonBedrockPostModelModelidConverseStreamBody {
+  return {
+    // @ts-expect-error public type mismatch: the SDK marks every member optional (role) and takes blobs as Uint8Array, the REST body as base64
+    messages,
+    // @ts-expect-error public type mismatch: the SDK marks every member optional (cachePoint.type)
+    system,
+    // @ts-expect-error public type mismatch: the SDK marks every member optional (tools, toolChoice.tool.name)
+    toolConfig,
+    ...rest,
+  }
+}
+
 /** The parts of a Converse request that hold documents the adapter fills from user data. */
 type ConverseDocuments = Pick<ConverseCommandInput, 'messages' | 'toolConfig'>
 
@@ -929,19 +961,24 @@ function restoreDocuments(request: unknown, input: ConverseDocuments): void {
   // Skip the parse and re-serialize of the body, which can be large (for
   // example with image bytes), unless a document has the key.
   if (!documents.some(hasProtoKey)) return
+  // Older AWS SDK versions serialize to a string, newer ones to bytes.
   if (
     typeof request !== 'object' ||
     request === null ||
     !('body' in request) ||
-    typeof request.body !== 'string'
+    !(typeof request.body === 'string' || request.body instanceof Uint8Array)
   ) {
     throw new Error(
-      'Bedrock Converse: cannot keep a `__proto__` key because the request body is not a JSON string',
+      'Bedrock Converse: cannot keep a `__proto__` key because the request body is not JSON text or bytes',
     )
   }
+  const json =
+    typeof request.body === 'string'
+      ? request.body
+      : new TextDecoder().decode(request.body)
   // The SDK serialized this body from `input` one step earlier, so the two
   // line up by position.
-  const body: ConverseDocuments = JSON.parse(request.body)
+  const body: ConverseDocuments = JSON.parse(json)
   body.messages?.forEach((message, i) =>
     message.content?.forEach((block, j) => {
       const source = input.messages?.[i]?.content?.[j]?.toolUse?.input

@@ -906,6 +906,7 @@ async function applyToolCallDecision(
         toolName,
         toolCallId: toolCall.id,
         ok: true,
+        skipped: true,
         duration: 0,
         result: skipResult,
       },

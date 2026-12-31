@@ -187,7 +187,7 @@ export function toolCacheMiddleware(
       if (cachedKey !== undefined) {
         pendingKeys.delete(info.toolCall)
       }
-      if (!info.ok) return
+      if (!info.ok || info.skipped) return
       if (allowedTools && !allowedTools.has(info.toolName)) return
 
       let key = cachedKey

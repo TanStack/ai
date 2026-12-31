@@ -64,7 +64,6 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'anthropic/claude-opus-4.7-batch',
   'anthropic/claude-opus-4.8',
   'anthropic/claude-opus-4.8-batch',
-  'anthropic/claude-opus-4.8-fast',
   'anthropic/claude-opus-5',
   'anthropic/claude-opus-5-batch',
   'anthropic/claude-opus-5-fast',
@@ -138,7 +137,6 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'google/gemma-4-26b-a4b-it',
   'google/gemma-4-31b-it',
   'humansand/ampersand-v0.1',
-  'inception/mercury-3',
   'inclusionai/ling-3.0-flash',
   'inclusionai/ling-3.0-flash-fin',
   'inclusionai/ling-3.0-flash-sante',
@@ -185,12 +183,11 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'mixedbread/toast-1',
   'moonshotai/kimi-k2.5',
   'moonshotai/kimi-k2.6',
-  'moonshotai/kimi-k2.7-code',
-  'moonshotai/kimi-k2.7-code-highspeed',
   'moonshotai/kimi-k3',
   'moonshotai/kimi-k3-fast',
   'moonshotai/kimi-k3.1-pro',
   'moonshotai/kimi-k3.1-pro-highspeed',
+  'moonshotai/kimi-k3.2-flash',
   'morph/morph-v3-fast',
   'morph/morph-v3-large',
   'nvidia/nemotron-3-super-120b-a12b',
@@ -321,9 +318,13 @@ export const VERCEL_GATEWAY_CHAT_MODELS = [
   'tencent/hy4',
   'tencent/hy4-flash',
   'tencent/hy4-preview',
+  'tencent/hy4.1-flash',
   'thinkingmachines/inkling-2-mini',
   'thinkingmachines/inkling-2-small',
   'thinkingmachines/inkling-small',
+  'upstage/solar-mini-4.5',
+  'upstage/solar-pro-4',
+  'vercel/auto',
   'xiaomi/mimo-v2.6-flash',
   'xiaomi/mimo-v2.6-pro',
   'xiaomi/mimo-v2.6-pro-ultraspeed',
@@ -370,7 +371,6 @@ export const VERCEL_GATEWAY_PROVIDERS = [
   'google',
   'heygen',
   'humansand',
-  'inception',
   'inclusionai',
   'inference-net',
   'interfaze',
@@ -409,6 +409,8 @@ export const VERCEL_GATEWAY_PROVIDERS = [
   'thinkingmachines',
   'topaz',
   'typesafe-ai',
+  'upstage',
+  'vercel',
   'voyage',
   'xiaomi',
   'zai',
@@ -562,13 +564,18 @@ export type VercelGatewaySpeechModel =
 
 export const VERCEL_GATEWAY_TRANSCRIPTION_MODELS = [
   'assemblyai/stt-3.7',
+  'assemblyai/stt-3.7-realtime',
+  'assemblyai/stt-3.7-realtime-agent',
   'assemblyai/universal-2',
+  'assemblyai/universal-3.6-pro-realtime',
   'deepgram/flux-general-en',
   'deepgram/flux-general-multi',
   'deepgram/nova-3',
   'deepgram/nova-3-medical',
   'elevenlabs/scribe-v2',
   'elevenlabs/scribe-v2-realtime',
+  'elevenlabs/scribe-v3',
+  'elevenlabs/scribe-v3-live',
   'fish-audio/transcribe-1',
   'fish-audio/transcribe-2-pro',
   'google/gemini-3.5-transcribe',
@@ -683,9 +690,9 @@ export const VERCEL_GATEWAY_EVALUATION_MODELS = [
   'microsoft/microsoft-decision-1',
   'modaic/mo',
   'nace-ai/drex-max-v2',
+  'nace-ai/drex-max-v2.5',
   'openai/gpt-6-luna-decisions',
   'parallel/parallel-decisions-fast',
-  'perplexity/pplx-decider-flash-v1.2',
   'perplexity/pplx-decider-flash-v1.3',
   'perplexity/pplx-decider-v1.2',
   'perplexity/pplx-decider-v1.3',
@@ -1151,16 +1158,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'structured_outputs'
     >
   'anthropic/claude-opus-4.8-batch': VercelGatewayCommonOptions &
-    Pick<
-      VercelGatewayBaseOptions,
-      | 'max_tokens'
-      | 'max_output_tokens'
-      | 'temperature'
-      | 'stop'
-      | 'response_format'
-      | 'structured_outputs'
-    >
-  'anthropic/claude-opus-4.8-fast': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
       | 'max_tokens'
@@ -1826,16 +1823,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       VercelGatewayBaseOptions,
       'max_tokens' | 'max_output_tokens' | 'temperature' | 'stop'
     >
-  'inception/mercury-3': VercelGatewayCommonOptions &
-    Pick<
-      VercelGatewayBaseOptions,
-      | 'max_tokens'
-      | 'max_output_tokens'
-      | 'temperature'
-      | 'stop'
-      | 'response_format'
-      | 'structured_outputs'
-    >
   'inclusionai/ling-3.0-flash': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -2231,26 +2218,6 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'response_format'
       | 'structured_outputs'
     >
-  'moonshotai/kimi-k2.7-code': VercelGatewayCommonOptions &
-    Pick<
-      VercelGatewayBaseOptions,
-      | 'max_tokens'
-      | 'max_output_tokens'
-      | 'temperature'
-      | 'stop'
-      | 'response_format'
-      | 'structured_outputs'
-    >
-  'moonshotai/kimi-k2.7-code-highspeed': VercelGatewayCommonOptions &
-    Pick<
-      VercelGatewayBaseOptions,
-      | 'max_tokens'
-      | 'max_output_tokens'
-      | 'temperature'
-      | 'stop'
-      | 'response_format'
-      | 'structured_outputs'
-    >
   'moonshotai/kimi-k3': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -2280,6 +2247,16 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'structured_outputs'
     >
   'moonshotai/kimi-k3.1-pro-highspeed': VercelGatewayCommonOptions &
+    Pick<
+      VercelGatewayBaseOptions,
+      | 'max_tokens'
+      | 'max_output_tokens'
+      | 'temperature'
+      | 'stop'
+      | 'response_format'
+      | 'structured_outputs'
+    >
+  'moonshotai/kimi-k3.2-flash': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
       | 'max_tokens'
@@ -3511,6 +3488,16 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       VercelGatewayBaseOptions,
       'max_tokens' | 'max_output_tokens' | 'temperature' | 'stop'
     >
+  'tencent/hy4.1-flash': VercelGatewayCommonOptions &
+    Pick<
+      VercelGatewayBaseOptions,
+      | 'max_tokens'
+      | 'max_output_tokens'
+      | 'temperature'
+      | 'stop'
+      | 'response_format'
+      | 'structured_outputs'
+    >
   'thinkingmachines/inkling-2-mini': VercelGatewayCommonOptions &
     Pick<
       VercelGatewayBaseOptions,
@@ -3537,6 +3524,30 @@ export type VercelGatewayChatModelProviderOptionsByName = {
       | 'max_tokens'
       | 'max_output_tokens'
       | 'temperature'
+      | 'stop'
+      | 'response_format'
+      | 'structured_outputs'
+    >
+  'upstage/solar-mini-4.5': VercelGatewayCommonOptions &
+    Pick<
+      VercelGatewayBaseOptions,
+      | 'max_tokens'
+      | 'max_output_tokens'
+      | 'temperature'
+      | 'stop'
+      | 'response_format'
+      | 'structured_outputs'
+    >
+  'upstage/solar-pro-4': VercelGatewayCommonOptions &
+    Pick<
+      VercelGatewayBaseOptions,
+      'max_tokens' | 'max_output_tokens' | 'temperature' | 'stop'
+    >
+  'vercel/auto': VercelGatewayCommonOptions &
+    Pick<
+      VercelGatewayBaseOptions,
+      | 'max_tokens'
+      | 'max_output_tokens'
       | 'stop'
       | 'response_format'
       | 'structured_outputs'
@@ -3802,7 +3813,6 @@ export type VercelGatewayModelInputModalitiesByName = {
   'anthropic/claude-opus-4.7-batch': readonly ['text', 'image', 'document']
   'anthropic/claude-opus-4.8': readonly ['text', 'image', 'document']
   'anthropic/claude-opus-4.8-batch': readonly ['text', 'image', 'document']
-  'anthropic/claude-opus-4.8-fast': readonly ['text', 'image', 'document']
   'anthropic/claude-opus-5': readonly ['text', 'image', 'document']
   'anthropic/claude-opus-5-batch': readonly ['text', 'image', 'document']
   'anthropic/claude-opus-5-fast': readonly ['text', 'image', 'document']
@@ -3901,7 +3911,6 @@ export type VercelGatewayModelInputModalitiesByName = {
   'google/gemma-4-26b-a4b-it': readonly ['text', 'image', 'document']
   'google/gemma-4-31b-it': readonly ['text', 'image', 'document']
   'humansand/ampersand-v0.1': readonly ['text']
-  'inception/mercury-3': readonly ['text']
   'inclusionai/ling-3.0-flash': readonly ['text']
   'inclusionai/ling-3.0-flash-fin': readonly ['text']
   'inclusionai/ling-3.0-flash-sante': readonly ['text']
@@ -3947,18 +3956,12 @@ export type VercelGatewayModelInputModalitiesByName = {
   'mistral/mistral-small': readonly ['text', 'image']
   'mixedbread/toast-1': readonly ['text']
   'moonshotai/kimi-k2.5': readonly ['text', 'image']
-  'moonshotai/kimi-k2.6': readonly ['text', 'image', 'video']
-  'moonshotai/kimi-k2.7-code': readonly ['text', 'image', 'document', 'video']
-  'moonshotai/kimi-k2.7-code-highspeed': readonly [
-    'text',
-    'image',
-    'document',
-    'video',
-  ]
+  'moonshotai/kimi-k2.6': readonly ['text', 'image']
   'moonshotai/kimi-k3': readonly ['text', 'image', 'document', 'video']
   'moonshotai/kimi-k3-fast': readonly ['text', 'image', 'document']
   'moonshotai/kimi-k3.1-pro': readonly ['text', 'image']
   'moonshotai/kimi-k3.1-pro-highspeed': readonly ['text', 'image']
+  'moonshotai/kimi-k3.2-flash': readonly ['text', 'image']
   'morph/morph-v3-fast': readonly ['text']
   'morph/morph-v3-large': readonly ['text']
   'nvidia/nemotron-3-super-120b-a12b': readonly ['text']
@@ -4097,9 +4100,13 @@ export type VercelGatewayModelInputModalitiesByName = {
   'tencent/hy4': readonly ['text', 'image']
   'tencent/hy4-flash': readonly ['text', 'image']
   'tencent/hy4-preview': readonly ['text']
+  'tencent/hy4.1-flash': readonly ['text', 'image', 'video']
   'thinkingmachines/inkling-2-mini': readonly ['text', 'image']
   'thinkingmachines/inkling-2-small': readonly ['text', 'image']
   'thinkingmachines/inkling-small': readonly ['text', 'image', 'document']
+  'upstage/solar-mini-4.5': readonly ['text']
+  'upstage/solar-pro-4': readonly ['text']
+  'vercel/auto': readonly ['text', 'image', 'document']
   'xiaomi/mimo-v2.6-flash': readonly ['text', 'image', 'audio', 'video']
   'xiaomi/mimo-v2.6-pro': readonly ['text', 'image', 'audio', 'video']
   'xiaomi/mimo-v2.6-pro-ultraspeed': readonly [
@@ -5439,7 +5446,6 @@ const VERCEL_GATEWAY_REASONING = {
   'anthropic/claude-opus-4.6': BUDGET_NONE_LOW_TO_HIGH_MAX,
   'anthropic/claude-opus-4.7': BUDGET_NONE_LOW_TO_MAX,
   'anthropic/claude-opus-4.8': BUDGET_NONE_LOW_TO_MAX,
-  'anthropic/claude-opus-4.8-fast': BUDGET_NONE_LOW_TO_MAX,
   'anthropic/claude-opus-5': BUDGET_NONE_LOW_TO_MAX,
   'anthropic/claude-opus-5-fast': BUDGET_NONE_LOW_TO_MAX,
   'anthropic/claude-opus-5.5': EFFORT_LOW_TO_MAX,
@@ -5491,8 +5497,6 @@ const VERCEL_GATEWAY_REASONING = {
   'mistral/mistral-medium-3.5': EFFORT_NONE_HIGH,
   'moonshotai/kimi-k2.5': EFFORT_OFF_HIGH,
   'moonshotai/kimi-k2.6': EFFORT_OFF_HIGH,
-  'moonshotai/kimi-k2.7-code': EFFORT_NONE_LOW_TO_HIGH,
-  'moonshotai/kimi-k2.7-code-highspeed': EFFORT_NONE_LOW_TO_HIGH,
   'moonshotai/kimi-k3': EFFORT_NONE_LOW_HIGH_MAX,
   'moonshotai/kimi-k3-fast': EFFORT_NONE_LOW_TO_HIGH_MAX,
   'nvidia/nemotron-3-super-120b-a12b': EFFORT_NONE_LOW_HIGH,

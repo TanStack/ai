@@ -8,7 +8,7 @@ import {
   defineHarness,
 } from '@tanstack/ai-harness'
 import { mcpConnector } from '../src/connector'
-import { approveSignIns, recorder } from './connector-helpers'
+import { approveSignIns, parallelCalls, recorder } from './connector-helpers'
 import { startProtectedServer } from './protected-server'
 import type { Credential } from '@tanstack/ai/byok'
 import type {
@@ -156,8 +156,8 @@ describe('mcpConnector with a saved sign-in', () => {
         refreshToken: 'revoked',
       },
       revoke: [],
-      // The server refused the refresh token, so it is deleted.
-      kept: null,
+      // Only a replacement sign-in or explicit sign-out changes the store.
+      kept: 'stale',
     },
     {
       failure: 'the server revokes a token that has no refresh token',
@@ -243,6 +243,48 @@ describe('mcpConnector with a saved sign-in', () => {
     expect(await credentials.get({ scope, id: 'demo' })).toMatchObject({
       accessToken: 'saved-by-other',
     })
+  })
+
+  it('sends one refresh for parallel tool calls that all get a 401', async () => {
+    const { server, credentials, host } = await setup(
+      { type: 'oauth', accessToken: 'access-1', refreshToken: 'refresh-1' },
+      { rotateRefreshTokens: true },
+    )
+    // The access token ends after the tools are listed.
+    const model = parallelCalls('demo_echo', 3, () => server.revoke('access-1'))
+    const session = await host.open(
+      defineHarness({
+        name: 'test/connector',
+        adapter: model,
+        plugins: () => [
+          mcpConnector({
+            id: 'demo',
+            label: 'Demo',
+            url: server.url,
+            // Keep the refresh open, so the 401 of each call starts one too.
+            fetch: async (input, init) => {
+              const response = await fetch(input, init)
+              const target = new URL(
+                input instanceof Request ? input.url : input,
+              )
+              if (target.pathname === '/token') {
+                await new Promise((resolve) => setTimeout(resolve, 100))
+              }
+              return response
+            },
+          }),
+        ],
+      }),
+      { threadId: 't', user: { id: 'user-1' } },
+    )
+
+    await session.send('hi')
+
+    expect(await credentials.get({ scope, id: 'demo' })).toMatchObject({
+      accessToken: 'access-2',
+      refreshToken: 'refresh-2',
+    })
+    expect(server.seen.tokenRequests).toHaveLength(1)
   })
 
   it('asks for a sign-in, and saves nothing, when the user signs out while the SDK refreshes', async () => {

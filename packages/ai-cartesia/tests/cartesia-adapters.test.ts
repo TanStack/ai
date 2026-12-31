@@ -212,6 +212,32 @@ describe('Cartesia adapters', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('rejects NaN speed and volume before fetch', async () => {
+    const fetchMock = vi.fn(async () => new Response(new Uint8Array([1])))
+    const speech = createCartesiaSpeech('sonic-3.6', 'test-key', {
+      fetch: fetchMock,
+    })
+    await expect(
+      speech.generateSpeech({
+        model: 'sonic-3.6',
+        text: 'hello',
+        voice: 'voice-1',
+        speed: Number.NaN,
+        logger,
+      }),
+    ).rejects.toThrow('Cartesia speech speed must be from 0.6 to 1.5')
+    await expect(
+      speech.generateSpeech({
+        model: 'sonic-3.6',
+        text: 'hello',
+        voice: 'voice-1',
+        modelOptions: { volume: Number.NaN },
+        logger,
+      }),
+    ).rejects.toThrow('Cartesia speech volume must be from 0.5 to 2')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('rejects empty speech audio', async () => {
     await expect(
       createCartesiaSpeech('sonic-3.6', 'test-key', {

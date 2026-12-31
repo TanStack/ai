@@ -16,6 +16,7 @@ import {
   createInterruptBinding,
   getGenericInterruptDefinitionRegistry,
   isActivityChunk,
+  isApprovalReply,
   mergeActivityRecords,
   providePendingTurn,
   rehydrateInterruptRequest,
@@ -407,24 +408,11 @@ function toolCallIdOfPendingRecord(
 }
 
 function isPendingExecutionToolMessage(message: ModelMessage): boolean {
-  if (
-    message.role !== 'tool' ||
-    message.error !== undefined ||
-    typeof message.content !== 'string'
-  ) {
-    return false
-  }
-  try {
-    const parsed: unknown = JSON.parse(message.content)
-    return (
-      typeof parsed === 'object' &&
-      parsed !== null &&
-      !Array.isArray(parsed) &&
-      (parsed as Record<string, unknown>).pendingExecution === true
-    )
-  } catch {
-    return false
-  }
+  return (
+    message.role === 'tool' &&
+    message.error === undefined &&
+    isApprovalReply(message)
+  )
 }
 
 function stripStalePendingToolRows(

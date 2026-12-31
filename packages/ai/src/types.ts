@@ -766,6 +766,13 @@ export interface TanStackMessageMetadata {
   run?: { id: string; startedAt?: number; finishedAt?: number }
   /** Card data on a child wire message. See `uiMessagesToWire`. */
   subagent?: SubagentWireInfo
+  /**
+   * The text that `convertMessagesToModelMessages` folded into this row from
+   * subagent cards, for the model. A live chat shows the cards instead, so
+   * `StreamProcessor` drops this text from a `MESSAGES_SNAPSHOT` row whose
+   * message still holds its cards.
+   */
+  subagentText?: Array<string>
   /** Thinking signature for a `role: 'reasoning'` fan-out message. */
   signature?: string
   /** Per-tool-call provider metadata keyed by tool call id (e.g. Gemini thoughtSignature). */
@@ -778,11 +785,21 @@ export interface TanStackMessageMetadata {
   /** Outcome of a cancelled or denied tool result; when present, the UI state is `error`. */
   toolResultOutcome?: ToolResultOutcome
   /**
+   * On a tool result whose call needed approval: the approval id and the
+   * user's answer (`approved`, absent when the approval was cancelled). A
+   * reload rebuilds the tool-call part's `approval` from it.
+   */
+  approval?: { id: string; approved?: boolean }
+  /**
    * `'text'` on a tool result whose tool returned a string. Its content is
    * then that string, not JSON, so a reader keeps `'42'` as `'42'`. A result
    * without it is JSON text, or plain text that does not parse.
+   *
+   * `'approval'` on the reply the approval flow writes for an approved tool
+   * that has not run yet: the content is that reply, not a tool output.
+   * Readers trust this mark, never a `pendingExecution` key in the content.
    */
-  toolResultKind?: 'text'
+  toolResultKind?: 'text' | 'approval'
   structuredOutput?: {
     status?: 'streaming' | 'complete' | 'error'
     partial?: unknown

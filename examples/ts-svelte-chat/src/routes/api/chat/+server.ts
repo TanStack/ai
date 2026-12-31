@@ -13,14 +13,14 @@ import { geminiText } from '@tanstack/ai-gemini'
 import { zaiText } from '@tanstack/ai-zai'
 
 import type { RequestHandler } from './$types'
-import { env } from '$env/dynamic/private'
+import * as env from '$app/env/private'
 import {
   addToCartToolDef,
   addToWishListToolDef,
   getGuitars,
   getPersonalGuitarPreferenceToolDef,
   recommendGuitarToolDef,
-} from '$lib/guitar-tools'
+} from '#lib/guitar-tools.ts'
 
 type Provider = 'openai' | 'anthropic' | 'gemini' | 'ollama' | 'zai'
 

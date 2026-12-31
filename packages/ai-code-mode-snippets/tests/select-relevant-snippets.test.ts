@@ -89,6 +89,34 @@ describe('selectRelevantSnippets', () => {
     )
   })
 
+  it('gives the model the text of a message that also has an image', async () => {
+    const storage = createMemorySnippetStorage([makeSnippet({ name: 'x' })])
+    chatMock.mockReturnValueOnce(streamChunks('[]'))
+
+    await selectRelevantSnippets({
+      threadId: 'thread-1',
+      adapter: dummyAdapter,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'image',
+              source: { type: 'url', value: 'https://example.com/invoice.png' },
+            },
+            { type: 'text', content: 'Add up this invoice' },
+          ],
+        },
+      ],
+      snippetIndex: await storage.loadIndex(),
+      maxSnippets: 5,
+      storage,
+    })
+    expect(chatMock.mock.lastCall?.[0].messages[0].content).toContain(
+      'user: [non-text content] Add up this invoice\n',
+    )
+  })
+
   it('strips markdown code fences around the JSON response', async () => {
     const snippet = makeSnippet({ name: 'github_stats' })
     const storage = createMemorySnippetStorage([snippet])

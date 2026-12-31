@@ -56,6 +56,22 @@ function recorder() {
   return { starts, aborts, errors, middleware }
 }
 
+class CountingEmbeddingAdapter extends BaseEmbeddingAdapter<'mock-embed'> {
+  readonly name = 'mock'
+  calls: Array<EmbeddingOptions> = []
+  constructor() {
+    super('mock-embed', {})
+  }
+  createEmbeddings(options: EmbeddingOptions): Promise<EmbeddingResult> {
+    this.calls.push(options)
+    return Promise.resolve({
+      id: 'e1',
+      model: options.model,
+      embeddings: [{ vector: [1], index: 0 }],
+    })
+  }
+}
+
 class HangingEmbeddingAdapter extends BaseEmbeddingAdapter<'mock-embed'> {
   readonly name = 'mock'
   calls: Array<EmbeddingOptions> = []
@@ -102,6 +118,72 @@ describe('embed() abortSignal and timeout', () => {
       embed({ adapter, input: 'a', timeout: 5 }),
     ).rejects.toMatchObject({ name: 'TimeoutError' })
     expect(adapter.calls[0]!.abortSignal?.aborted).toBe(true)
+  })
+
+  it('does not call the adapter when the signal is already aborted', async () => {
+    const adapter = new CountingEmbeddingAdapter()
+    const reason = new Error('stopped')
+    const aborts: Array<string | undefined> = []
+    await expect(
+      embed({
+        adapter,
+        input: 'a',
+        abortSignal: AbortSignal.abort(reason),
+        debug: false,
+        middleware: [
+          {
+            name: 'watch',
+            onAbort: (_ctx, info) => {
+              aborts.push(info.reason)
+            },
+          },
+        ],
+      }),
+    ).rejects.toBe(reason)
+    expect(adapter.calls).toHaveLength(0)
+    expect(aborts).toEqual(['stopped'])
+  })
+
+  it('does not call the adapter when middleware aborts during onStart', async () => {
+    const adapter = new CountingEmbeddingAdapter()
+    const controller = new AbortController()
+    const reason = new Error('from-middleware')
+    await expect(
+      embed({
+        adapter,
+        input: 'a',
+        abortSignal: controller.signal,
+        debug: false,
+        middleware: [
+          {
+            name: 'cancel',
+            onStart: () => {
+              controller.abort(reason)
+            },
+          },
+        ],
+      }),
+    ).rejects.toBe(reason)
+    expect(adapter.calls).toHaveLength(0)
+  })
+
+  it('does not call the adapter when timeout fires during onStart', async () => {
+    const adapter = new CountingEmbeddingAdapter()
+    await expect(
+      embed({
+        adapter,
+        input: 'a',
+        timeout: 5,
+        debug: false,
+        middleware: [
+          {
+            name: 'slow-start',
+            onStart: () => new Promise((resolve) => setTimeout(resolve, 40)),
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ name: 'TimeoutError' })
+    expect(adapter.calls).toHaveLength(0)
   })
 
   it('passes no signal when neither option is set', async () => {
@@ -282,6 +364,37 @@ describe('generateVideo cancelVideoJob', () => {
 })
 
 describe('files abortSignal', () => {
+  it.each(['upload', 'get', 'delete'] as const)(
+    '%s does not call the adapter when already aborted',
+    async (method) => {
+      const stored = new Map([['f1', { id: 'f1', provider: 'mock' as const }]])
+      const adapter = {
+        kind: 'files' as const,
+        name: 'mock' as const,
+        upload: vi.fn(async () => {
+          const handle = { id: 'f2', provider: 'mock' as const }
+          stored.set(handle.id, handle)
+          return handle
+        }),
+        get: vi.fn(async (id: string) => stored.get(id)!),
+        delete: vi.fn(async (id: string) => {
+          stored.delete(id)
+        }),
+      }
+      const reason = { message: 'cancelled before dispatch' }
+      const abortSignal = AbortSignal.abort(reason)
+      const pending =
+        method === 'upload'
+          ? uploadFile({ adapter, input: new Blob(['x']), abortSignal })
+          : method === 'get'
+            ? getFile({ adapter, id: 'f1', abortSignal })
+            : deleteFile({ adapter, id: 'f1', abortSignal })
+      await expect(pending).rejects.toBe(reason)
+      expect(adapter[method]).not.toHaveBeenCalled()
+      expect([...stored.keys()]).toEqual(['f1'])
+    },
+  )
+
   function filesAdapter() {
     const handle = { id: 'f1', provider: 'mock' as const }
     const signals: Array<AbortSignal | undefined> = []
