@@ -3592,8 +3592,8 @@ importers:
         version: link:../ai-isolate
     devDependencies:
       '@daytona/sdk':
-        specifier: ^0.244.0
-        version: 0.244.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+        specifier: ^2.20.0
+        version: 2.24.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       '@vitest/coverage-v8':
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(vitest@5.1.2)
@@ -6898,14 +6898,32 @@ packages:
   '@daytona/analytics-api-client@0.244.0':
     resolution: {integrity: sha512-8aUqZc+lRU6J4uRzTYBXD25QBMCpnBvxs/XA4LtiA2guo4srUedC5b/4+5mtwp/fDkwM6e5KzHF9xpUYxpheFA==}
 
+  '@daytona/analytics-api-client@0.245.0':
+    resolution: {integrity: sha512-MTfMM640Rljzj96ftljfk3q02QaTjt5APlOETJEuQtMeTUYeikKR+o/xT8HNWaAcPgEkIteb3xPn9RRYLgCQ2A==}
+
   '@daytona/api-client@0.244.0':
     resolution: {integrity: sha512-7RT+67IY8Mw11B2Lo9EO6VzVACMo+3Fbsx37gQFTweLt5e3J2E5+F/ry03ezZLdgVBXi2Cnl0vT2RxTYgmqpAA==}
+
+  '@daytona/api-client@0.245.0':
+    resolution: {integrity: sha512-SfFpmjjkv164dfjovrBztVa1HctvbHQkpS2vhBuNfOL2EsiY8GcPTH1K5Poc/uA3jvR0DtnTX99hUC0BO6JmfQ==}
 
   '@daytona/sdk@0.244.0':
     resolution: {integrity: sha512-Y4h2pS9vgf5cKVWz9bfCvYvu9F7e7mEIdeduR5YGxsAIJuFrjs0y1SNQYDlLGhCk0/4/0YCLud5YfQ3yPSw95A==}
 
+  '@daytona/sdk@2.24.0':
+    resolution: {integrity: sha512-wJ+VUWcT7e/NNk7dclxyxqeMgRfqp8evjvZ8RBiNtsfjbuAhHjxpvPoltySuWaH0kp3GsXtXLVfktV/G9M/lMg==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': ^1.10.0
+    peerDependenciesMeta:
+      '@opentelemetry/api':
+        optional: true
+
   '@daytona/toolbox-api-client@0.244.0':
     resolution: {integrity: sha512-GgIFrJSVVbcGh+VtkY64oBynAv9FuYyT62N0+zJGIBaAJSXxnWILE0AegTWoK+sD554Q3yfcOIwrVaspuKzRaQ==}
+
+  '@daytona/toolbox-api-client@0.245.0':
+    resolution: {integrity: sha512-t5piO3t3Lxqf6ZQ/yYZYr30txAkVArGikbzUDHlYkDP78mQ43UHW+4dKqWIzkO+gQZKOEgv4SE6omOPHiQHBfg==}
 
   '@dimforge/rapier3d-compat@0.12.0':
     resolution: {integrity: sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow==}
@@ -23859,7 +23877,21 @@ snapshots:
       - debug
       - supports-color
 
+  '@daytona/analytics-api-client@0.245.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)':
+    dependencies:
+      axios: 1.23.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+    transitivePeerDependencies:
+      - debug
+      - supports-color
+
   '@daytona/api-client@0.244.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)':
+    dependencies:
+      axios: 1.23.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+    transitivePeerDependencies:
+      - debug
+      - supports-color
+
+  '@daytona/api-client@0.245.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)':
     dependencies:
       axios: 1.23.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
     transitivePeerDependencies:
@@ -23900,7 +23932,49 @@ snapshots:
       - supports-color
       - utf-8-validate
 
+  '@daytona/sdk@2.24.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)':
+    dependencies:
+      '@aws-sdk/client-s3': 3.1197.0
+      '@aws-sdk/lib-storage': 3.1197.0
+      '@daytona/analytics-api-client': 0.245.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+      '@daytona/api-client': 0.245.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+      '@daytona/toolbox-api-client': 0.245.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+      '@iarna/toml': 2.2.5
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/exporter-trace-otlp-http': 0.302.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/instrumentation-http': 0.302.0(@opentelemetry/api@1.10.0)(supports-color@10.2.2)
+      '@opentelemetry/otlp-exporter-base': 0.302.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/resources': 3.2.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-node': 0.302.0(@opentelemetry/api@1.10.0)(supports-color@10.2.2)
+      '@opentelemetry/sdk-trace': 3.2.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/semantic-conventions': 1.45.0
+      '@types/ws': 8.18.2
+      axios: 1.23.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+      busboy: 1.6.0
+      expand-tilde: 2.0.2
+      form-data: 4.0.6
+      isomorphic-ws: 5.0.0(ws@8.23.4)
+      pathe: 2.0.3
+      shell-quote: 1.12.0
+      socket.io-client: 4.8.4(supports-color@10.2.2)
+      tar: 8.2.0
+      tinyglobby: 0.2.17
+      tslib: 2.9.1
+      ws: 8.23.4
+    transitivePeerDependencies:
+      - bufferutil
+      - debug
+      - supports-color
+      - utf-8-validate
+
   '@daytona/toolbox-api-client@0.244.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)':
+    dependencies:
+      axios: 1.23.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+    transitivePeerDependencies:
+      - debug
+      - supports-color
+
+  '@daytona/toolbox-api-client@0.245.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)':
     dependencies:
       axios: 1.23.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
     transitivePeerDependencies:
@@ -34348,6 +34422,10 @@ snapshots:
   isomorphic-ws@5.0.0(ws@8.23.1):
     dependencies:
       ws: 8.23.1
+
+  isomorphic-ws@5.0.0(ws@8.23.4):
+    dependencies:
+      ws: 8.23.4
 
   istanbul-lib-coverage@3.2.2: {}
 
