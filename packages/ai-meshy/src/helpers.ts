@@ -296,6 +296,7 @@ async function abortable<T>(
  * @param options - The `model`, an optional `printerType` and print size,
  * `pollInterval`, `abortSignal`, and the client settings.
  * @throws {Error} When both print sizes are set, before any request.
+ * @throws {Error} When a print size is outside 1 to 1000, before any request.
  * @throws {Error} When the task fails or is canceled.
  * @throws {MeshyApiError} When Meshy answers with a status that is not 2xx.
  * @throws The `abortSignal` reason when the signal aborts.
@@ -321,6 +322,24 @@ export async function analyzeMeshyPrintability(
     throw new Error(
       'analyzeMeshyPrintability: set intendedPrintHeightMm or intendedPrintLongestSideMm, not both.',
     )
+  }
+
+  // Both sizes are documented as 1 to 1000 mm. Reject anything outside that
+  // range up front: NaN/Infinity would otherwise be sent as `null` once the
+  // body is JSON-encoded, and out-of-range values only fail as an opaque
+  // Meshy HTTP error after the task is created.
+  for (const [name, value] of [
+    ['intendedPrintHeightMm', options.intendedPrintHeightMm],
+    ['intendedPrintLongestSideMm', options.intendedPrintLongestSideMm],
+  ] as const) {
+    if (
+      value !== undefined &&
+      (!Number.isFinite(value) || value < 1 || value > 1000)
+    ) {
+      throw new Error(
+        `analyzeMeshyPrintability: ${name} must be between 1 and 1000 (received ${value}).`,
+      )
+    }
   }
 
   const signal = options.abortSignal
