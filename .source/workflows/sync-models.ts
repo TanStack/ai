@@ -15,11 +15,10 @@ import {
 
 const branch = 'automated/sync-models'
 
-const prBody = `Automated daily sync of model metadata from OpenRouter, Vercel AI Gateway, Lovable AI Gateway, LLM Gateway, Neon AI Gateway, and modelschemas (native provider models, plus ElevenLabs text-to-speech, music, sound effects, and voice design).
+const prBody = `Automated daily sync of model metadata from OpenRouter, Vercel AI Gateway, LLM Gateway, Neon AI Gateway, and modelschemas (native provider models, plus ElevenLabs text-to-speech, music, sound effects, and voice design).
 
 - Fetches the latest model list from OpenRouter (chat + \`GET /api/v1/videos/models\`)
 - Fetches the latest model list from Vercel AI Gateway
-- Fetches the latest model list from Lovable AI Gateway
 - Fetches the latest model list from LLM Gateway (\`GET /v1/models\`)
 - Fetches the latest model list from Neon AI Gateway
 - Converts to the internal adapter format
@@ -58,7 +57,6 @@ export default defineWorkflow('sync-models', {
     'nodejs.org',
     'openrouter.ai',
     'ai-gateway.vercel.sh',
-    'ai.gateway.lovable.dev',
     'api.llmgateway.io',
     'neon.com',
     'modelschemas.com',
@@ -128,7 +126,7 @@ export default defineWorkflow('sync-models', {
         if (changed.code !== 0) {
           await ctx.sh`git config user.name ${'TanStack Source'}`
           await ctx.sh`git config user.email ${'ci@source.tanstack.com'}`
-          await ctx.sh`git add packages/ scripts/openrouter.models.json scripts/openrouter.video-models.json scripts/vercel-gateway.models.json scripts/lovable-gateway.models.json scripts/llmgateway.models.json scripts/neon.models.json scripts/.sync-models-last-run .changeset/`
+          await ctx.sh`git add packages/ scripts/openrouter.models.json scripts/openrouter.video-models.json scripts/vercel-gateway.models.json scripts/llmgateway.models.json scripts/neon.models.json scripts/.sync-models-last-run .changeset/`
           await ctx.sh`git commit -m ${'chore: sync model metadata'}`
           await ctx.sh`git push --force origin ${`HEAD:${branch}`}`
 
