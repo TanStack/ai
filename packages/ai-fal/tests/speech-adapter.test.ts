@@ -254,6 +254,35 @@ describe('Fal Speech Adapter', () => {
     })
   })
 
+  it('downloads the audio through the configured fetch, not the global one', async () => {
+    const configuredFetch = vi.fn().mockResolvedValue(mockFetchResponse)
+    mockSubscribe.mockResolvedValueOnce(
+      createMockSpeechResponse(
+        'https://fal.media/files/speech.wav',
+        'audio/wav',
+      ),
+    )
+
+    const adapter = falSpeech('fal-ai/index-tts-2/text-to-speech', {
+      apiKey: 'test-key',
+      fetch: configuredFetch as unknown as typeof fetch,
+    })
+
+    const result = await generateSpeech({
+      threadId: 'thread-1',
+      adapter,
+      text: 'Hello, world!',
+      modelOptions: { audio_url: REFERENCE_AUDIO },
+    })
+
+    expect(configuredFetch).toHaveBeenCalledWith(
+      'https://fal.media/files/speech.wav',
+      undefined,
+    )
+    expect(mockFetch).not.toHaveBeenCalled()
+    expect(result.format).toBe('wav')
+  })
+
   it('throws when the fetched audio response is not ok', async () => {
     mockSubscribe.mockResolvedValueOnce(
       createMockSpeechResponse('https://fal.media/files/missing.wav'),

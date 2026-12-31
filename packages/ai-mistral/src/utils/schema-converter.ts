@@ -14,7 +14,8 @@ interface MistralStructuredOutputCompatibility {
  *   `nullWideningMap` marks synthesized optional nulls only; already-nullable
  *   fields and enum/const repairs on required nodes are unmarked.
  * - `strict: false` — original schema, no map. Used when `oneOf`/`allOf`/`not`/
- *   `$ref`/`$defs` appear, or an `anyOf` branch would need a branch-dependent map.
+ *   `$ref`/`$defs` appear, an `anyOf` branch would need a branch-dependent map,
+ *   or strict mode would close an open object such as `z.record()`.
  */
 export function makeMistralStructuredOutputCompatibleWithMap(
   schema: Record<string, any>,
@@ -128,6 +129,13 @@ function schemaTypeIncludes(
   )
 }
 
+/** An object schema that accepts keys it does not list. */
+function isOpenObject(schema: Record<string, unknown>): boolean {
+  return schema.additionalProperties === undefined
+    ? !schema.properties
+    : schema.additionalProperties !== false
+}
+
 function admitNullInEnumOrConst(
   prop: Record<string, any>,
 ): Record<string, any> {
@@ -174,6 +182,9 @@ function coerceMistralStrictSchema(
   let hasUntrackableAnyOfWidening = false
 
   if (schemaTypeIncludes(result, 'object')) {
+    // Closing an open object below would forbid its extra keys, so the flag
+    // also makes the caller send the original schema.
+    hasUntrackableAnyOfWidening = isOpenObject(result)
     if (!result.properties) {
       result.properties = {}
     }

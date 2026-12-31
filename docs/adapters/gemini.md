@@ -403,6 +403,8 @@ What goes to Gemini:
 - `summary` sets `thinkingConfig.includeThoughts`, so the thinking text streams.
 - `geminiTextInteractions`: `generation_config.thinking_level` and `thinking_summaries`.
 
+For a custom model with `geminiText`, [declare its levels with `createModel`](../advanced/extend-adapter#set-reasoning-levels-for-a-custom-model).
+
 The levels of each model:
 
 | Model | Levels | `budgetTokens` |
@@ -484,7 +486,7 @@ Newest first. The package exports the full lists, for example `GeminiTextModels`
 These topics are on [Gemini: Advanced](./gemini-advanced):
 
 - Configuration and a proxy or gateway.
-- Stateful conversations with the Interactions API (experimental).
+- Conversation history with the experimental Interactions adapter.
 - Image sizes, image edits, and image options.
 - Video understanding options and speech with two speakers.
 - Every provider tool, with a full sample, and the API reference.

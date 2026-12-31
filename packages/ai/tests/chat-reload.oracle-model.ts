@@ -296,6 +296,14 @@ export interface History {
    * drops each marked chunk from the stream, as `withSandbox` does. The
    * client reads the log: the first host's chunks, then the second host's. */
   takeover: number | null
+  /** The first host also saved the STEP_STARTED that the next, unstored
+   * chunk of that call opens, and died before that chunk. The second host
+   * replays that step event marked as stored, as alignment does. */
+  cutAfterStep: boolean
+  /** The second host replays a stored STEP_FINISHED named `model-call-1`
+   * before the first live chunk. chat() adopts a stored model-call
+   * STEP_STARTED only, so this finish is dropped. */
+  storedForeignStep: boolean
   /** On a takeover, the adapter sends RUN_STARTED at the start of each model
    * call; with false it sends none, so chat() makes the run's own. */
   runStarted: boolean
@@ -752,6 +760,12 @@ const historyFields = {
     { arbitrary: fc.constant(null), weight: 4 },
     { arbitrary: fc.integer({ min: 1, max: 12 }), weight: 1 },
   ),
+  cutAfterStep: fc.boolean(),
+  // Rare: the constructed history is the one that must be able to shrink.
+  storedForeignStep: fc.oneof(
+    { arbitrary: fc.constant(false), weight: 8 },
+    { arbitrary: fc.constant(true), weight: 1 },
+  ),
   runStarted: fc.boolean(),
   storedChat: fc.boolean(),
   oldRows: fc.constant(false),
@@ -1019,10 +1033,23 @@ function withoutTanstack(metadata: ModelMessage['metadata']) {
   return Object.keys(rest).length > 0 ? rest : undefined
 }
 
-/** A takeover replays the first `chatStream` call of the first request. A
- * run without the agent loop makes none, so it has nothing to replay. */
+/** A takeover replays the first model call of the first request. A run
+ * that skips the agent loop has no `chatStream` call. Its native structured
+ * call is that first call when the log ends on the saved STEP_STARTED. */
 export const replaysFirstCall = (plan: History) =>
-  plan.takeover !== null && !skipsAgentLoop(plan)
+  plan.takeover !== null &&
+  (!skipsAgentLoop(plan) ||
+    (plan.ending.structured?.native === true &&
+      (plan.cutAfterStep || plan.storedForeignStep)))
+
+/** The saved-step cut is the first host's model-call step. It is not the
+ * adapter's own step, and the adapter did send RUN_STARTED, so that step is
+ * the next event the log holds. */
+const cutsAfterSavedStep = (plan: History) =>
+  plan.cutAfterStep &&
+  plan.runStarted &&
+  !plan.adapterSteps &&
+  plan.harnessChild === 'none'
 
 /** chat() skips the agent loop: an outputSchema run with no tools. A run
  * with an approval has tools. */
@@ -2729,6 +2756,66 @@ const constructedHistories = [
       runStarted: true,
     }),
   })),
+  // The first host saved STEP_STARTED and died before the chunk that opened
+  // it. The log still has that step once.
+  {
+    name: 'a takeover stops after the saved STEP_STARTED',
+    enters: [STATES[67]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [],
+      ending: plainAnswer,
+      takeover: 1,
+      runStarted: true,
+      cutAfterStep: true,
+      harnessChild: 'none',
+      harnessFirst: false,
+      adapterSteps: false,
+      stopsAfterRounds: false,
+    }),
+  },
+  // The same cut, when the only model call is the native structured stream.
+  {
+    name: 'a takeover stops after the saved STEP_STARTED of a structured call',
+    enters: [STATES[27], STATES[32], STATES[67]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [],
+      ending: {
+        ...plainAnswer,
+        structured: { ...fallbackJson, native: true, withoutTools: true },
+      },
+      takeover: 1,
+      runStarted: true,
+      cutAfterStep: true,
+      harnessChild: 'none',
+      harnessFirst: false,
+      adapterSteps: false,
+      stopsAfterRounds: false,
+    }),
+  },
+  // The second host replays a stored model-call STEP_FINISHED. chat() drops
+  // it, and the live chunk still opens the model-call step.
+  {
+    name: 'a takeover replays a stored model-call STEP_FINISHED',
+    enters: [STATES[27], STATES[32], STATES[67]],
+    build: (g: History): History => ({
+      ...g,
+      rounds: [],
+      ending: {
+        ...plainAnswer,
+        structured: { ...fallbackJson, native: true, withoutTools: true },
+      },
+      takeover: 1,
+      runStarted: true,
+      cutAfterStep: false,
+      storedForeignStep: true,
+      harnessChild: 'none',
+      harnessFirst: false,
+      adapterSteps: false,
+      stopsAfterRounds: false,
+    }),
+  },
   // The adapter sends no RUN_STARTED: the log's RUN_STARTED is the one the
   // first host's chat() made, before the first stored chunk.
   ...(
@@ -2801,6 +2888,12 @@ const withApproval = (c: { name: string }, built: History): History => ({
     : false,
   // A takeover runs the first request twice.
   takeover: c.name.startsWith('a takeover') ? built.takeover : null,
+  cutAfterStep: c.name.startsWith(
+    'a takeover stops after the saved STEP_STARTED',
+  ),
+  storedForeignStep: c.name.startsWith(
+    'a takeover replays a stored model-call STEP_FINISHED',
+  ),
   runStarted: c.name.startsWith('a takeover') ? built.runStarted : true,
   storedChat: c.name.startsWith('a store keeps the chat')
     ? built.storedChat
@@ -3610,37 +3703,84 @@ export const DROP_STORED_REPLAYS: ChatMiddleware = {
 }
 
 /** A takeover's second host: the first `stored` chunks of its first model
- * call come again marked as stored replays, as alignment sends them. */
-function replaying(adapter: AnyTextAdapter, stored: number) {
+ * call come again marked as stored replays, as alignment sends them.
+ * `cutAfterStep`: the log also holds the STEP_STARTED of the next chunk,
+ * so that step is replayed marked, before the chunk, as alignment yields it.
+ * `foreignStep`: a stored model-call STEP_FINISHED, which alignment can
+ * yield and chat() must not adopt. */
+function replaying(
+  adapter: AnyTextAdapter,
+  stored: number,
+  cutAfterStep: boolean,
+  foreignStep: boolean,
+) {
   let calls = 0
   const replay: AnyTextAdapter = Object.create(adapter)
-  replay.chatStream = async function* (options) {
+  // One counter: the first call, chat or structured, is the stored prefix.
+  async function* prefix(
+    source: AsyncIterable<StreamChunk>,
+  ): AsyncGenerator<StreamChunk> {
     const first = ++calls === 1
     let sent = 0
-    for await (const chunk of adapter.chatStream.call(this, options))
-      yield first && ++sent <= stored ? asStoredReplay(chunk) : chunk
+    let opened = false
+    let foreign = false
+    for await (const chunk of source) {
+      if (first && ++sent <= stored) {
+        yield asStoredReplay(chunk)
+        continue
+      }
+      if (first && foreignStep && !foreign) {
+        foreign = true
+        yield asStoredReplay({
+          type: EventType.STEP_FINISHED,
+          stepName: 'model-call-1',
+          timestamp: chunk.timestamp ?? 1,
+        })
+      }
+      if (first && cutAfterStep && !opened) {
+        opened = true
+        yield asStoredReplay({
+          type: EventType.STEP_STARTED,
+          stepName: 'model-call-1',
+          timestamp: chunk.timestamp ?? 1,
+        })
+      }
+      yield chunk
+    }
   }
+  replay.chatStream = async function* (options) {
+    yield* prefix(adapter.chatStream.call(this, options))
+  }
+  const structured = adapter.structuredOutputStream
+  if (structured)
+    replay.structuredOutputStream = async function* (options) {
+      yield* prefix(structured.call(this, options))
+    }
   return replay
 }
 
 /**
  * The event log of a takeover's first host: each chunk its stream sent
  * until it stopped, right after the log held `stored` chunks of its first
- * model call. A step event that the next chunk opens is not in the log.
+ * model call. `cutAfterStep` also keeps the STEP_STARTED that the next
+ * chunk opens, and stops before that chunk.
  */
 async function firstHostLog(
   adapter: AnyTextAdapter,
   stored: number,
+  cutAfterStep: boolean,
   run: (adapter: AnyTextAdapter) => AsyncIterable<StreamChunk>,
 ) {
   let calls = 0
   let sent = 0
   let firstCallEnded = false
   const counted: AnyTextAdapter = Object.create(adapter)
-  counted.chatStream = async function* (options) {
+  async function* count(
+    source: AsyncIterable<StreamChunk>,
+  ): AsyncGenerator<StreamChunk> {
     const first = ++calls === 1
     try {
-      for await (const chunk of adapter.chatStream.call(this, options)) {
+      for await (const chunk of source) {
         if (first) sent++
         yield chunk
       }
@@ -3648,9 +3788,32 @@ async function firstHostLog(
       if (first) firstCallEnded = true
     }
   }
+  counted.chatStream = async function* (options) {
+    yield* count(adapter.chatStream.call(this, options))
+  }
+  const structured = adapter.structuredOutputStream
+  if (structured)
+    counted.structuredOutputStream = async function* (options) {
+      yield* count(structured.call(this, options))
+    }
   const log: Array<StreamChunk> = []
-  for await (const chunk of run(counted))
-    if (!firstCallEnded && sent <= stored) log.push(chunk)
+  let cut = false
+  for await (const chunk of run(counted)) {
+    if (firstCallEnded || cut) break
+    if (sent <= stored) {
+      log.push(chunk)
+      continue
+    }
+    const parentStep =
+      chunk.type === EventType.STEP_STARTED &&
+      !('subagentRunId' in chunk && chunk.subagentRunId !== undefined)
+    if (cutAfterStep && parentStep) {
+      log.push(chunk)
+      cut = true
+      continue
+    }
+    break
+  }
   return log
 }
 
@@ -4061,7 +4224,12 @@ async function runAndReload(
       runId: 'run-1',
       // A takeover's host sends the stored chunks of its first call again.
       adapter: replaysFirstCall(plan)
-        ? replaying(live, plan.takeover ?? 0)
+        ? replaying(
+            live,
+            plan.takeover ?? 0,
+            cutsAfterSavedStep(plan),
+            plan.storedForeignStep,
+          )
         : live,
       messages: [
         ...crowded
@@ -4167,6 +4335,7 @@ async function runAndReload(
         const log = await firstHostLog(
           adapterOf(host(), () => {}),
           plan.takeover ?? 0,
+          cutsAfterSavedStep(plan),
           (adapter) => streamOf({ adapter, middleware: [] }),
         )
         back()

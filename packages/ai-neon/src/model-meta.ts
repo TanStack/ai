@@ -29,7 +29,6 @@ export const NEON_CHAT_MODELS = [
   'deepseek-v4-1-flash-1017',
   'deepseek-v4-1-flash-1017-fast',
   'deepseek-v4-1-flash-1214-fast',
-  'gemini-3-1-flash-image',
   'gemini-3-1-flash-lite',
   'gemini-3-1-pro',
   'gemini-3-5-flash',
@@ -37,14 +36,11 @@ export const NEON_CHAT_MODELS = [
   'gemini-3-7-flash',
   'gemini-3-8-flash',
   'gemini-3-flash',
-  'gemini-3-pro-image',
   'gemini-4-argon',
   'gemini-4-carbon',
   'gemini-4-hydrogen',
   'gemini-4-neon',
   'gemini-helium',
-  'gemini-nano-banana-2-1',
-  'gemini-nano-banana-3',
   'gemma-3-12b',
   'glm-5-2',
   'glm-5-3',
@@ -191,8 +187,6 @@ export const NEON_MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set([
   'gemini-4-hydrogen',
   'gemini-4-neon',
   'gemini-helium',
-  'gemini-nano-banana-2-1',
-  'gemini-nano-banana-3',
   'gpt-5-5',
   'gpt-5-5-pro',
   'gpt-5-6-luna',
@@ -214,7 +208,6 @@ export const NEON_MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set([
  */
 export const NEON_MODELS_REJECTING_STREAM_OPTIONS: ReadonlySet<string> =
   new Set([
-    'gemini-3-1-flash-image',
     'gemini-3-1-flash-lite',
     'gemini-3-1-pro',
     'gemini-3-5-flash',
@@ -222,12 +215,9 @@ export const NEON_MODELS_REJECTING_STREAM_OPTIONS: ReadonlySet<string> =
     'gemini-3-7-flash',
     'gemini-3-8-flash',
     'gemini-3-flash',
-    'gemini-3-pro-image',
     'gemini-4-argon',
     'gemini-4-carbon',
     'gemini-4-neon',
-    'gemini-nano-banana-2-1',
-    'gemini-nano-banana-3',
   ] as const)
 
 /** The input modalities of each chat model. */
@@ -254,7 +244,6 @@ export const NEON_MODEL_INPUT_MODALITIES = {
   'deepseek-v4-1-flash-1017': ['text', 'image'],
   'deepseek-v4-1-flash-1017-fast': ['text', 'image'],
   'deepseek-v4-1-flash-1214-fast': ['text', 'image'],
-  'gemini-3-1-flash-image': ['text', 'image', 'document'],
   'gemini-3-1-flash-lite': ['text', 'image', 'document', 'audio', 'video'],
   'gemini-3-1-pro': ['text', 'image', 'document', 'audio', 'video'],
   'gemini-3-5-flash': ['text', 'image', 'document', 'audio', 'video'],
@@ -262,14 +251,11 @@ export const NEON_MODEL_INPUT_MODALITIES = {
   'gemini-3-7-flash': ['text', 'image', 'document', 'audio', 'video'],
   'gemini-3-8-flash': ['text', 'image', 'document', 'audio', 'video'],
   'gemini-3-flash': ['text', 'image', 'document', 'audio', 'video'],
-  'gemini-3-pro-image': ['text', 'image', 'document'],
   'gemini-4-argon': ['text', 'image', 'document', 'audio', 'video'],
   'gemini-4-carbon': ['text', 'image', 'document', 'audio', 'video'],
   'gemini-4-hydrogen': ['text'],
   'gemini-4-neon': ['text', 'image', 'document', 'audio', 'video'],
   'gemini-helium': ['text', 'image', 'document'],
-  'gemini-nano-banana-2-1': ['text', 'image'],
-  'gemini-nano-banana-3': ['text', 'image'],
   'gemma-3-12b': ['text', 'image'],
   'glm-5-2': ['text'],
   'glm-5-3': ['text'],
@@ -325,10 +311,6 @@ const EFFORT_LOW_HIGH_TO_MAX = {
 } as const
 const EFFORT_LOW_TO_HIGH = {
   levels: { low: 'low', medium: 'medium', high: 'high' },
-  budget: false,
-} as const
-const EFFORT_LOW_TO_HIGH_MAX = {
-  levels: { low: 'low', medium: 'medium', high: 'high', max: 'max' },
   budget: false,
 } as const
 const EFFORT_LOW_TO_MAX = {
@@ -395,7 +377,6 @@ const NEON_REASONING = {
   'deepseek-v4-1-flash-1017': EFFORT_LOW_HIGH_TO_MAX,
   'deepseek-v4-1-flash-1017-fast': EFFORT_LOW_HIGH_TO_MAX,
   'deepseek-v4-1-flash-1214-fast': EFFORT_LOW_HIGH_TO_MAX,
-  'gemini-3-1-flash-image': EFFORT_LOW_TO_HIGH_MAX,
   'gemini-3-1-flash-lite': EFFORT_LOW_TO_HIGH,
   'gemini-3-1-pro': EFFORT_LOW_TO_HIGH,
   'gemini-3-5-flash': EFFORT_MINIMAL_TO_HIGH,
@@ -403,7 +384,6 @@ const NEON_REASONING = {
   'gemini-3-7-flash': EFFORT_MINIMAL_TO_HIGH,
   'gemini-3-8-flash': EFFORT_MINIMAL_TO_HIGH,
   'gemini-3-flash': EFFORT_LOW_TO_HIGH,
-  'gemini-3-pro-image': EFFORT_LOW_TO_MAX,
   'gemini-4-argon': EFFORT_LOW_TO_HIGH,
   'gemini-4-carbon': EFFORT_LOW_TO_HIGH,
   'glm-5-2': EFFORT_NONE_MINIMAL_TO_HIGH_MAX,

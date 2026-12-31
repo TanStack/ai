@@ -1,4 +1,4 @@
-import { LLMock } from '@copilotkit/aimock'
+import { LLMock, isTextResponse, loadFixtureFile } from '@copilotkit/aimock'
 import fs from 'fs'
 import type http from 'http'
 import path from 'path'
@@ -25,8 +25,35 @@ const SKIP_FIXTURE_DIRS = new Set(['recorded', 'video-gen'])
 export default async function globalSetup() {
   const mock = new LLMock({ port: 4010, host: '127.0.0.1', logLevel: 'info' })
 
-  // Load all JSON fixture directories (except skipped ones)
   const fixturesDir = path.resolve(__dirname, 'fixtures')
+  // Converse streams schema results as the forced structured_output tool's
+  // input. Register that wire shape before the shared plain-text replies.
+  for (const file of [
+    'structured-output-stream/basic.json',
+    'structured-output-stream/abort.json',
+    'multi-turn-structured/conversation.json',
+  ]) {
+    for (const fixture of loadFixtureFile(path.join(fixturesDir, file))) {
+      const { response } = fixture
+      if (typeof response === 'function' || !isTextResponse(response)) {
+        throw new Error(`Expected a JSON text response in ${file}`)
+      }
+      mock.addFixture({
+        ...fixture,
+        match: {
+          ...fixture.match,
+          toolName: 'structured_output',
+          model: /^us\.anthropic\./,
+        },
+        response: {
+          toolCalls: [
+            { name: 'structured_output', arguments: response.content },
+          ],
+        },
+      })
+    }
+  }
+  // Load all JSON fixture directories (except skipped ones)
   const entries = fs.readdirSync(fixturesDir, { withFileTypes: true })
   for (const entry of entries) {
     if (entry.isDirectory() && !SKIP_FIXTURE_DIRS.has(entry.name)) {
@@ -614,8 +641,8 @@ function geminiJsonSchemaToolMount(): Mountable {
 
 /**
  * Answers a Gemini stream request only when the reasoning request reached the
- * wire right: Gemini 4 Argon as a `MEDIUM` thinking level, any other model as
- * a thinking budget of 8192.
+ * wire right: Gemini 2.5 Flash takes a budget of 8192. The other models take
+ * a `MEDIUM` thinking level.
  */
 function geminiReasoningWireMount(): Mountable {
   return {
@@ -629,7 +656,7 @@ function geminiReasoningWireMount(): Mountable {
       const thinking = asRecord(
         asRecord(body?.generationConfig)?.thinkingConfig,
       )
-      const byLevel = pathname.includes('gemini-4-argon')
+      const byLevel = !pathname.includes('gemini-2.5-flash')
       const expected = byLevel
         ? 'a MEDIUM thinking level'
         : 'a thinking budget of 8192'

@@ -357,6 +357,8 @@ const provider = openaiCompatible({
 
 The types enforce the `input` modalities, the `modelOptions`, the provider `tools`, and the `reasoning` levels you declare. They do not read `features`. For `reasoning`, see [Reasoning levels](./openai-compatible-advanced#reasoning-levels). Function tools and structured output are always allowed on this path. If a provider rejects one of them at run time (for example, tools on a model without tool support), do not pass it for that model.
 
+If your model fills in every optional filter, [turn off strict mode for tools](./openai-compatible-advanced#keep-tool-arguments-optional).
+
 ### Providers
 
 Any provider with the OpenAI Chat Completions API works. Common ones are below. **Check the `baseURL` and the model ids in the current docs of each provider**, because they change.
@@ -378,6 +380,7 @@ Any provider with the OpenAI Chat Completions API works. Common ones are below. 
 | Z.AI (GLM) | `https://api.z.ai/api/paas/v4` | `glm-4.6` |
 | Baseten | `https://inference.baseten.co/v1` | depends on the model |
 | BF16.ai | `https://api.bf16.ai/v1` | `deepseek/deepseek-v4.1-flash-uncensored`, `zai-org/glm-5.4-uncensored` |
+| MartLLM | `https://api.martllm.com/v1` | `deepseek/deepseek-v4.1-flash`, `moonshotai/kimi-k3` |
 | Hugging Face (router) | `https://router.huggingface.co/v1` | `meta-llama/Llama-3.3-70B-Instruct` |
 | NVIDIA NIM | `https://integrate.api.nvidia.com/v1` | `meta/llama-3.3-70b-instruct` |
 | Kilo Gateway | `https://api.kilo.ai/api/gateway` | `anthropic/claude-opus-5.5` |
