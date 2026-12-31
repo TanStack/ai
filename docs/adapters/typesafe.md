@@ -190,3 +190,4 @@ The `config` fields:
 - `baseURL`: the API base URL. The default is `https://api.typesafe.ai`. `baseUrl` is an alias.
 - `defaultHeaders`: extra request headers. `headers` is an alias.
 - `fetch`: your own `fetch` function.
+- `timeout`: the request timeout in milliseconds. The default is `30_000`. Set `0` or `Infinity` to disable it.
