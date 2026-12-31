@@ -167,6 +167,7 @@ console.log(result.audio); // Base64-encoded audio
 ```
 
 - `format` takes `mp3` (the default), `pcm`, `opus`, or `wav`. The adapter throws for `aac` and `flac` before it calls the API.
+- Speech options are checked before the API call: `voiceSettings.stability`, `similarityBoost`, and `style` must be finite numbers from 0 to 1, `speed` must be finite and greater than 0, `seed` an integer from 0 to 4294967295, `optimizeStreamingLatency` an integer from 0 to 4, and `previousRequestIds` / `nextRequestIds` hold at most 3 IDs each. An invalid value throws instead of being sent.
 - For a dialogue with several voices, or for timings, see [Dialogue and timings](#dialogue-and-timings).
 
 See [Text-to-Speech](../media/text-to-speech).
