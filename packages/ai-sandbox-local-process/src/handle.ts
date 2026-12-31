@@ -10,7 +10,7 @@
  * Cloudflare providers.
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, watch as watchFs } from 'node:fs'
+import { existsSync, realpathSync, watch as watchFs } from 'node:fs'
 import * as fsp from 'node:fs/promises'
 import * as path from 'node:path'
 import {
@@ -751,7 +751,7 @@ export class LocalProcessHandle implements SandboxHandle {
     if (p === DEFAULT_WORKSPACE_ROOT) rel = ''
     else if (p.startsWith(`${DEFAULT_WORKSPACE_ROOT}/`)) {
       rel = p.slice(DEFAULT_WORKSPACE_ROOT.length + 1)
-    } else if (p.startsWith('/')) rel = p.slice(1)
+    } else if (p.startsWith('/')) rel = this.fromHostRoot(p) ?? p.slice(1)
     else rel = p
     const resolved = path.resolve(this.root, rel)
     // Containment: never let an agent's path escape the sandbox dir.
@@ -764,6 +764,19 @@ export class LocalProcessHandle implements SandboxHandle {
       )
     }
     return resolved
+  }
+
+  /**
+   * The part of `p` below the root, when `p` is already a host path, such as
+   * the one that `pwd` prints in a sandbox shell (with symlinks resolved).
+   */
+  private fromHostRoot(p: string): string | undefined {
+    for (const root of [this.root, realpathSync(this.root)]) {
+      if (p === root || p.startsWith(root + path.sep)) {
+        return path.relative(root, p)
+      }
+    }
+    return undefined
   }
 
   private resolveCwd(cwd: string | undefined): string {

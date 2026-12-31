@@ -20,24 +20,22 @@ import type { SandboxHandle } from './contracts'
 /**
  * Parse the output of `export -p` (or `declare -x`) into a plain env map.
  * Shared by the stdin shell's `forkState` and the exec-backed shell.
+ *
+ * The quotes depend on what `sh` is: dash and busybox ash write `'value'`
+ * (a `'` in the value becomes `"'"`), bash writes `"value"`. A quoted value
+ * can span lines. Variables with no value are skipped.
  */
 function parseExports(output: string): Record<string, string> {
   const env: Record<string, string> = {}
-  for (const line of output.split('\n')) {
-    const trimmed = line.trim()
-    // Match `declare -x KEY=...` or `export KEY=...` forms.
-    const match =
-      /^(?:declare\s+-x\s+|export\s+)([A-Za-z_][A-Za-z0-9_]*)(?:="((?:[^"\\]|\\.)*)")?$/.exec(
-        trimmed,
-      )
-    if (match === null) continue
-    const key = match[1]
-    if (key === undefined) continue
-    // Value may be absent for exported-but-unset vars; skip those.
-    const raw = match[2]
-    if (raw === undefined) continue
-    // Unescape backslash-escaped chars inside double quotes.
-    env[key] = raw.replace(/\\(.)/g, '$1')
+  const entry =
+    /^(?:declare\s+-x|export)\s+([A-Za-z_]\w*)=((?:'[^']*'|"[^"\\]*(?:\\[\s\S][^"\\]*)*")+)$/gm
+  for (const [, key = '', quoted = ''] of output.matchAll(entry)) {
+    env[key] = quoted.replace(
+      /'([^']*)'|"([^"\\]*(?:\\[\s\S][^"\\]*)*)"/g,
+      (_, single?: string, double = '') =>
+        // Only double quotes have backslash escapes.
+        single ?? double.replace(/\\(.)/g, '$1'),
+    )
   }
   return env
 }
