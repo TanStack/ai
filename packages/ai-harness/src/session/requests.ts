@@ -361,7 +361,8 @@ export abstract class SessionRequests<
    * It runs as a chat turn whose only model call asks for the tool, so the
    * call goes through middleware, the input check, and `permissions()`, and
    * the call and its result join the transcript. A tool that asks for
-   * approval stops the turn with an interrupt. `meta` is echoed as a
+   * approval stops the turn with an interrupt. The resolve runs the tool,
+   * then ends the turn. It does not call the model. `meta` is echoed as a
    * `tanstack.injection` custom event. The turn waits behind a running turn.
    * While interrupts wait, it is refused with `'pending_interrupts'`.
    *
