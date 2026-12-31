@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { transcriptionSession } from '@tanstack/ai'
 import { fakeWebSocket, recordEvents } from '@tanstack/ai/testing'
-import { deepgramLiveTranscription } from '../src'
+import {
+  deepgramLiveTranscription,
+  type DeepgramLiveTranscriptionProviderOptions,
+} from '../src'
 
 async function open(model: 'nova-3' | 'flux-general-en') {
   const ws = fakeWebSocket()
@@ -105,6 +108,104 @@ describe('deepgramLiveTranscription', () => {
       }),
     ).rejects.toThrow('Deepgram Flux does not take a language')
     expect(ws.sockets).toHaveLength(0)
+  })
+
+  it('rejects invalid numeric options before connecting', async () => {
+    const cases: Array<
+      [
+        'nova-3' | 'flux-general-en',
+        DeepgramLiveTranscriptionProviderOptions,
+        string,
+      ]
+    > = [
+      ['nova-3', { endpointing: -1 }, 'endpointing must be'],
+      ['nova-3', { endpointing: 10.5 }, 'endpointing must be'],
+      ['nova-3', { endpointing: Number.NaN }, 'endpointing must be'],
+      ['nova-3', { utteranceEndMs: 999 }, 'utteranceEndMs must be'],
+      ['nova-3', { utteranceEndMs: 5001 }, 'utteranceEndMs must be'],
+      ['nova-3', { utteranceEndMs: Number.NaN }, 'utteranceEndMs must be'],
+      ['flux-general-en', { eotThreshold: 0.49 }, 'eotThreshold must be'],
+      ['flux-general-en', { eotThreshold: 1.01 }, 'eotThreshold must be'],
+      [
+        'flux-general-en',
+        { eotThreshold: Number.NaN },
+        'eotThreshold must be',
+      ],
+      ['flux-general-en', { eotTimeoutMs: 499 }, 'eotTimeoutMs must be'],
+      ['flux-general-en', { eotTimeoutMs: 60001 }, 'eotTimeoutMs must be'],
+      ['flux-general-en', { eotTimeoutMs: 1500.5 }, 'eotTimeoutMs must be'],
+      ['nova-3', { params: { example: Number.NaN } }, 'params.example'],
+      [
+        'flux-general-en',
+        { params: { example: Number.POSITIVE_INFINITY } },
+        'params.example',
+      ],
+    ]
+    for (const [model, modelOptions, message] of cases) {
+      const ws = fakeWebSocket()
+      await expect(
+        transcriptionSession({
+          adapter: deepgramLiveTranscription(model, {
+            apiKey: 'dg-key',
+            WebSocket: ws.WebSocket,
+          }),
+          audio: { encoding: 'mulaw', sampleRate: 8000 },
+          modelOptions,
+        }),
+      ).rejects.toThrow(message)
+      expect(ws.sockets).toHaveLength(0)
+    }
+  })
+
+  it('accepts boundary numeric options', async () => {
+    const cases: Array<
+      [
+        'nova-3' | 'flux-general-en',
+        DeepgramLiveTranscriptionProviderOptions,
+        Record<string, string>,
+      ]
+    > = [
+      [
+        'nova-3',
+        { endpointing: 0, utteranceEndMs: 1000 },
+        { endpointing: '0', utterance_end_ms: '1000' },
+      ],
+      [
+        'nova-3',
+        { endpointing: false, utteranceEndMs: 5000 },
+        { endpointing: 'false', utterance_end_ms: '5000' },
+      ],
+      [
+        'flux-general-en',
+        { eotThreshold: 0.5, eotTimeoutMs: 500 },
+        { eot_threshold: '0.5', eot_timeout_ms: '500' },
+      ],
+      [
+        'flux-general-en',
+        { eotThreshold: 1, eotTimeoutMs: 60000, params: { example: 42 } },
+        { eot_threshold: '1', eot_timeout_ms: '60000', example: '42' },
+      ],
+    ]
+    for (const [model, modelOptions, expected] of cases) {
+      const ws = fakeWebSocket()
+      const opening = transcriptionSession({
+        adapter: deepgramLiveTranscription(model, {
+          apiKey: 'dg-key',
+          WebSocket: ws.WebSocket,
+        }),
+        audio: { encoding: 'mulaw', sampleRate: 8000 },
+        modelOptions,
+      })
+      const socket = ws.sockets[0]!
+      socket.open()
+      const session = await opening
+      expect(
+        Object.fromEntries(new URL(socket.url).searchParams),
+      ).toMatchObject(expected)
+      const closing = session.close()
+      socket.serverClose(1000)
+      await closing
+    }
   })
 
   it('sends a KeepAlive on Nova while no audio flows', async () => {
