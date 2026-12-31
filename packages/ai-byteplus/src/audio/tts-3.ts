@@ -75,6 +75,14 @@ export function buildTTS3Request(
   const audioFormat = formatOverride ?? pickTTS3Format(format, logger)
   const sampleRate =
     audioFormat === 'ogg_opus' ? 48000 : (sample_rate ?? DEFAULT_SAMPLE_RATE)
+  if (
+    voice_settings?.speed !== undefined &&
+    Number.isNaN(voice_settings.speed)
+  ) {
+    throw new Error(
+      'BytePlus voice_settings.speed must be a number (received NaN)',
+    )
+  }
   const speedSetting =
     voice_settings?.speed ??
     (speed !== undefined ? clampTTS3Speed(speed, logger) : undefined)
@@ -137,6 +145,11 @@ function pickTTS3Format(
 
 /** `voice_settings.speed` is a multiplier from 0.5 to 2.0. */
 function clampTTS3Speed(speed: number, logger: InternalLogger): number {
+  // NaN slips through Math.min/Math.max clamping and would be sent as
+  // `speed: null` once the body is JSON-encoded.
+  if (Number.isNaN(speed)) {
+    throw new Error('BytePlus speech speed must be a number (received NaN)')
+  }
   const clamped = Math.min(2, Math.max(0.5, speed))
   if (clamped !== speed) {
     logger.warn(
