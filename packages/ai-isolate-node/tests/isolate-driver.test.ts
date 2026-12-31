@@ -205,7 +205,11 @@ describe.skipIf(!addonAvailable)('createNodeIsolateDriver', () => {
       console.error('failed', new TypeError('boom'));
       console.warn(loop);
       console.info(1n);
-      console.log(Object.assign(new Error(), { toString() { throw 1 } }));
+      class Unprintable extends Error {
+        toString() { throw 1 }
+        get [Symbol.toStringTag]() { throw 1 }
+      }
+      console.log(new Unprintable(), Object.assign(() => {}, { toString() { throw 1 } }));
       return 'done';
     `)
 
@@ -215,7 +219,7 @@ describe.skipIf(!addonAvailable)('createNodeIsolateDriver', () => {
         'ERROR: failed TypeError: boom',
         'WARN: [object Object]',
         'INFO: 1',
-        '[object Error]',
+        '[Unserializable] [Unserializable]',
       ])
       await context.dispose()
     })

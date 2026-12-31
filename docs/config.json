@@ -1191,7 +1191,7 @@
           "label": "Code Mode",
           "to": "code-mode/code-mode",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-17"
+          "updatedAt": "2026-12-30"
         },
         {
           "label": "Showing Code Mode in the UI",
@@ -1323,7 +1323,8 @@
         {
           "label": "Run a tool without a model",
           "to": "harness/tool-runs",
-          "addedAt": "2026-10-15"
+          "addedAt": "2026-10-15",
+          "updatedAt": "2026-12-26"
         },
         {
           "label": "Durable sessions",
@@ -2096,7 +2097,7 @@
           "label": "OpenAI-Compatible",
           "to": "adapters/openai-compatible",
           "addedAt": "2026-06-01",
-          "updatedAt": "2026-12-30"
+          "updatedAt": "2026-12-31"
         },
         {
           "label": "OpenAI-Compatible: Advanced",

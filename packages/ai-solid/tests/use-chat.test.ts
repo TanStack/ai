@@ -335,6 +335,58 @@ describe('useChat', () => {
 
       expect(users).toEqual([1, 1])
     })
+
+    it.each(['unmount', 'thread replacement'])(
+      'aborts a pending client tool on %s and ignores its late result',
+      async (action) => {
+        let signal: AbortSignal | undefined
+        let finish: (value: unknown) => void = () => {}
+        const onConnect = vi.fn()
+        const connection = createMockConnectionAdapter({
+          chunks: createToolCallChunks([
+            { id: 'tc-1', name: 'late_tool', arguments: '{}' },
+          ]),
+          onConnect,
+        })
+        const { result, cleanup } = renderHook(() => {
+          const [threadId, setThreadId] = createSignal('first-thread')
+          const chat = useChat({
+            connection,
+            get threadId() {
+              return threadId()
+            },
+            tools: [
+              {
+                __toolSide: 'client' as const,
+                name: 'late_tool',
+                description: 'Ignores its abort signal',
+                execute: (
+                  _input: unknown,
+                  context?: { abortSignal?: AbortSignal },
+                ) => {
+                  signal = context?.abortSignal
+                  return new Promise((resolve) => {
+                    finish = resolve
+                  })
+                },
+              },
+            ],
+          })
+          return { chat, setThreadId }
+        })
+
+        const sent = result.chat.sendMessage('go')
+        await waitFor(() => expect(signal?.aborted).toBe(false))
+        if (action === 'unmount') cleanup()
+        else result.setThreadId('second-thread')
+        await waitFor(() => expect(signal?.aborted).toBe(true))
+
+        finish({ ok: true })
+        await sent
+        expect(onConnect).toHaveBeenCalledTimes(1)
+      },
+    )
+
     it('should update messages via onMessagesChange callback', async () => {
       const chunks = createTextChunks('Hello, world!')
       const adapter = createMockConnectionAdapter({ chunks })

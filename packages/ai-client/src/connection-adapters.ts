@@ -1152,8 +1152,8 @@ export interface ConnectConnectionAdapter {
    * Optional. Ask the server to cancel a run. `ChatClient.stop()` calls it
    * (best effort, not awaited) for the run that it stops. Other aborts, such
    * as an unmount, do not call it, so a durable run keeps going for them.
-   * `fetchServerSentEvents` and `fetchHttpStream` provide it when you set
-   * `cancelUrl`.
+   * `fetchServerSentEvents`, `fetchHttpStream` and `fetchJson` provide it
+   * when you set `cancelUrl`.
    */
   cancelRun?: (run: { runId: string; threadId: string }) => Promise<void>
   /**
@@ -2297,6 +2297,7 @@ export function fetchJson(
   }
 
   return {
+    ...fetchCancelRun(options),
     async *connect(messages, data, abortSignal, runContext) {
       const resolvedUrl = typeof url === 'function' ? url() : url
       const resolvedOptions =

@@ -2275,6 +2275,7 @@ export class ChatClient<
           interrupt: ResolvableChatInterrupt<TTools, TInterrupts>,
         ) => undefined),
   ): void {
+    if (this.disposed) return
     // Branch so TypeScript can select the InterruptManager.resolve overloads.
     if (typeof resolution === 'boolean') {
       this.interruptManager.resolve(resolution)
@@ -2284,6 +2285,7 @@ export class ChatClient<
   }
 
   cancelInterrupts(): void {
+    if (this.disposed) return
     const running = [...this.interruptToolControllers].filter(([id]) =>
       this.interruptManager.hasClientToolInterrupt(id),
     )
@@ -2293,6 +2295,7 @@ export class ChatClient<
   }
 
   retryInterrupts(): void {
+    if (this.disposed) return
     this.interruptManager.retry()
   }
 
@@ -2315,7 +2318,10 @@ export class ChatClient<
     target: ChatResumeState,
     continuationGeneration: number,
   ): Promise<boolean> {
-    if (continuationGeneration !== this.continuationGeneration) {
+    if (
+      this.disposed ||
+      continuationGeneration !== this.continuationGeneration
+    ) {
       return Promise.resolve(false)
     }
     // Auto-executed client tools resolve during the parent stream's
@@ -2355,6 +2361,9 @@ export class ChatClient<
   private async submitInterruptBatch(
     submission: InterruptManagerSubmission,
   ): Promise<void> {
+    // Staged before disposal, submitted after: never resume on a disposed
+    // client, and never cancel the durable server run either.
+    if (this.disposed) return
     const local = this.localApprovals
     if (local?.runId === submission.interruptedRunId) {
       // No server asked for these approvals, so no server run resumes.
@@ -3494,6 +3503,7 @@ export class ChatClient<
     body?: Record<string, any>,
     sendOptions?: SendMessageOptions,
   ): Promise<void> {
+    if (this.disposed) return
     this.mountDevtools()
     const emptyMessage = typeof content === 'string' && !content.trim()
     if (emptyMessage) {
@@ -3665,6 +3675,7 @@ export class ChatClient<
    * Append a message and stream the response
    */
   async append(message: UIMessage | ModelMessage): Promise<void> {
+    if (this.disposed) return
     this.mountDevtools()
     if (this.hasPendingInterrupts()) {
       throw new Error(
@@ -3715,10 +3726,7 @@ export class ChatClient<
    * Returns true if the stream completed successfully, false on abort or error.
    */
   private async streamResponse(): Promise<boolean> {
-    // Guard against concurrent streams - if already loading, skip
-    if (this.isLoading) {
-      return false
-    }
+    if (this.disposed || this.isLoading) return false
     this.cancelledRunId = null
 
     // Track generation so a superseded stream's cleanup doesn't clobber the new one
@@ -3736,15 +3744,6 @@ export class ChatClient<
     const runId = `run-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
     this.activeResumeThreadId = resumeThreadId ?? this.threadId
     this.activeResumeRunId = runId
-    // Persist the continuation run pointer before send() so a reload during
-    // slow tool execution (before RUN_STARTED arrives) rejoins the new run
-    // instead of resurrecting the old pending interrupt.
-    if (this.persistor && this.connection.joinRun && resumeItems?.length) {
-      this.persistResumeSnapshot(
-        { threadId: this.activeResumeThreadId, runId },
-        { includeInterrupts: false },
-      )
-    }
 
     const prevRunId = this.currentRunId
     const prevIsLoading = this.isLoading
@@ -3757,6 +3756,10 @@ export class ChatClient<
     // deliverMessage after this stream settles (while the outer deliver
     // is still on the stack).
     this.deliverClaim = false
+    // A listener can dispose the client as soon as we publish the new run.
+    // Give teardown the controller before any startup callback can run.
+    this.abortController = new AbortController()
+    const signal = this.abortController.signal
     patchAtom(this.snapshotAtom, {
       runId,
       isLoading: true,
@@ -3783,11 +3786,6 @@ export class ChatClient<
       this.events.errorChanged(null)
     }
     this.errorReportedGeneration = null
-    this.abortController = new AbortController()
-    // Capture the signal immediately so that a concurrent stop() or
-    // sendMessage() that reassigns this.abortController cannot cause
-    // connect() to receive a stale or null signal.
-    const signal = this.abortController.signal
     // Reset pending tool executions for the new stream
     this.pendingToolExecutions.clear()
     this.interruptToolControllers.clear()
@@ -3796,6 +3794,7 @@ export class ChatClient<
     let runTerminalEventEmitted = false
 
     try {
+      if (signal.aborted) return false
       // Get UIMessages with parts (preserves approval state and client tool results).
       // Activity is frontend-only — never send it as model input.
       const messages = this.messagesForSend(this.processor.getMessages())
@@ -3906,6 +3905,16 @@ export class ChatClient<
         for (const gen of this.streamReachedSend) {
           if (gen < cutoff) this.streamReachedSend.delete(gen)
         }
+      }
+      if (signal.aborted) return false
+      // Keep the pending interrupt across disposal during startup. Once we
+      // send, a reload must join the child even before RUN_STARTED arrives.
+      if (this.persistor && this.connection.joinRun && resumeItems?.length) {
+        this.persistResumeSnapshot(
+          { threadId: runContext.threadId, runId },
+          { includeInterrupts: false },
+        )
+        if (signal.aborted) return false
       }
       this.streamReachedSend.add(generation)
       await this.connection.send(messages, mergedBody, signal, runContext)
@@ -4126,6 +4135,7 @@ export class ChatClient<
    * Reload the last assistant message
    */
   async reload(): Promise<void> {
+    if (this.disposed) return
     const messages = this.processor.getMessages()
     if (messages.length === 0) return
 
@@ -4293,6 +4303,9 @@ export class ChatClient<
    * Add the result of a client-side tool execution
    */
   async addToolResult(result: ClientToolResult): Promise<void> {
+    // A late result must not mutate state or resolve an interrupt into a
+    // continuation on a disposed client.
+    if (this.disposed) return
     const clientTool = this.clientToolsRef.current.get(result.tool)
     const generation = this.interruptManager.hasClientToolInterrupt(
       result.toolCallId,
