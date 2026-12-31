@@ -175,6 +175,8 @@ async function reply(
       abortController,
     })
     for await (const chunk of stream) {
+      // `chat()` reports a model failure as a chunk. It does not throw.
+      if (chunk.type === 'RUN_ERROR') throw new Error(chunk.message)
       // The docs search takes a few seconds. Say something while it runs.
       if (chunk.type === 'TOOL_CALL_START' && !filled) {
         filled = true
