@@ -53,8 +53,8 @@ For deeper architecture details (adapter system, isomorphic tools, framework int
 
 `pnpm generate:models` is the maintainer command behind the daily `sync-models` workflow on TanStack Source (`.source/workflows/sync-models.ts`, branch `automated/sync-models`). It:
 
-1. Fetches OpenRouter, Vercel AI Gateway, Lovable AI Gateway, and Neon AI Gateway catalogs.
-2. Regenerates `packages/ai-openrouter/src/model-meta.ts` and the Vercel Gateway and Neon model lists.
+1. Fetches the OpenRouter, Vercel AI Gateway, LLM Gateway, and Neon AI Gateway catalogs.
+2. Regenerates `src/model-meta.ts` in each of the four adapter packages.
 3. Inserts **new** native-provider models from [modelschemas](https://modelschemas.com) (`@modelschemas/client`) into `ai-openai`, `ai-anthropic`, `ai-gemini`, `ai-grok`, `ai-groq`, `ai-mistral`, and `ai-byteplus`. Ids, activity, limits, modalities, capabilities, and server tools come from each provider's own catalog, with no second source. A field the catalog leaves `null` is unknown and writes nothing. The sync skips a row that is not a chat model, or that does not state its input modalities and text output (the log counts each reason). Model metadata has no prices: they change faster than a release, so apps read them live (`docs/advanced/model-prices.md`).
 4. Inserts **new** ElevenLabs text-to-speech, music, sound-effect, and voice-design ids from [modelschemas](https://modelschemas.com/v1/schemas/elevenlabs) into `packages/ai-elevenlabs/src/model-meta.ts` (`scripts/sync-elevenlabs-models.ts`, also through `@modelschemas/client`). Text-to-speech ids are catalog rows with `providerMetadata.canDoTextToSpeech`. Music, sound-effect, and voice-design ids are the `model_id` enums of their request schemas. Transcription ids stay hand-maintained.
 5. Writes a patch changeset for the packages that changed.
