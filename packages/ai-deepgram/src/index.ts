@@ -29,15 +29,15 @@ export type DeepgramLiveTranscriptionModel =
 export interface DeepgramLiveTranscriptionProviderOptions {
   /** Terms the model should recognize (Nova-3 and Flux). */
   keyterms?: Array<string>
-  /** Nova: milliseconds of silence that end an utterance, or `false`. */
+  /** Nova: milliseconds of silence that end an utterance: `false`, or a non-negative integer. */
   endpointing?: number | false
-  /** Nova: send a `turn-end` after this many ms with no new words. */
+  /** Nova: ms (1000 to 5000) with no new words before a `turn-end`. */
   utteranceEndMs?: number
   /** Nova: format numbers, dates, and so on. */
   smartFormat?: boolean
-  /** Flux: end-of-turn confidence threshold. Defaults to 0.7. */
+  /** Flux: end-of-turn confidence threshold, 0.5 to 1. Defaults to 0.7. */
   eotThreshold?: number
-  /** Flux: end the turn after this many ms of silence. Defaults to 5000. */
+  /** Flux: ms of silence (500 to 60000) that end the turn. Defaults to 5000. */
   eotTimeoutMs?: number
   /** Other query parameters, passed as is. */
   params?: Record<string, string | number | boolean>
@@ -73,6 +73,20 @@ interface DeepgramMessage {
 }
 
 const FLUX_RATES = [8000, 16000, 24000, 44100, 48000]
+
+// Deepgram documents a range for each numeric option below. A value
+// outside it, `NaN` included, used to be stringified into the query
+// (`eot_threshold=NaN`) and only failed, if at all, after connecting.
+function checkOption(
+  name: string,
+  value: number | undefined,
+  range: string,
+  valid: (value: number) => boolean,
+) {
+  if (value !== undefined && !valid(value)) {
+    throw new Error(`Deepgram ${name} must be ${range}; got ${value}.`)
+  }
+}
 
 /**
  * Deepgram live speech-to-text adapter for `transcriptionSession()`.
@@ -120,11 +134,39 @@ export function deepgramLiveTranscription<
             'Deepgram Flux does not take a language: the model sets it (flux-general-en or flux-general-multi). Remove `language`.',
           )
         }
+        checkOption(
+          'eotThreshold',
+          opts.eotThreshold,
+          'between 0.5 and 1',
+          (value) => value >= 0.5 && value <= 1,
+        )
+        checkOption(
+          'eotTimeoutMs',
+          opts.eotTimeoutMs,
+          'an integer between 500 and 60000',
+          (value) =>
+            Number.isInteger(value) && value >= 500 && value <= 60000,
+        )
         if (opts.eotThreshold !== undefined)
           query.set('eot_threshold', String(opts.eotThreshold))
         if (opts.eotTimeoutMs !== undefined)
           query.set('eot_timeout_ms', String(opts.eotTimeoutMs))
       } else {
+        if (opts.endpointing !== false) {
+          checkOption(
+            'endpointing',
+            opts.endpointing,
+            'false or a non-negative integer',
+            (value) => Number.isInteger(value) && value >= 0,
+          )
+        }
+        checkOption(
+          'utteranceEndMs',
+          opts.utteranceEndMs,
+          'an integer between 1000 and 5000',
+          (value) =>
+            Number.isInteger(value) && value >= 1000 && value <= 5000,
+        )
         query.set('interim_results', 'true')
         query.set('channels', String(channels))
         if (options.language) query.set('language', options.language)
@@ -135,8 +177,14 @@ export function deepgramLiveTranscription<
         if (opts.smartFormat) query.set('smart_format', 'true')
       }
       for (const term of opts.keyterms ?? []) query.append('keyterm', term)
-      for (const [k, v] of Object.entries(opts.params ?? {}))
+      for (const [k, v] of Object.entries(opts.params ?? {})) {
+        if (typeof v === 'number' && !Number.isFinite(v)) {
+          throw new Error(
+            `Deepgram params.${k} must be a finite number; got ${v}.`,
+          )
+        }
         query.set(k, String(v))
+      }
 
       // Nova sends both `speech_final` and `UtteranceEnd`; emit one turn-end.
       let speaking = false

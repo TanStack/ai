@@ -86,4 +86,6 @@ Pass options in `modelOptions`:
 | `eotTimeoutMs`   | Flux   | End the turn after this many ms of silence.              |
 | `params`         | All    | Other Deepgram query parameters, passed as is.           |
 
+The numeric options are checked before connecting: `endpointing` is `false` or a non-negative integer, `utteranceEndMs` is an integer from 1,000 to 5,000, `eotThreshold` is from 0.5 to 1, and `eotTimeoutMs` is an integer from 500 to 60,000. An out-of-range or `NaN` value throws instead of being sent to Deepgram, and so does a non-finite number in `params`.
+
 The adapter connects with the global `WebSocket`. On a runtime without one, pass a constructor as `WebSocket` in the second argument.
