@@ -43,9 +43,16 @@ const DEFAULT_TIMEOUT_MS = 30_000
 /** Cohere v2/embed accepts at most 96 inputs per request. */
 const COHERE_MAX_BATCH_SIZE = 96
 
+/** Redirects followed when downloading an image URL. Each hop is re-checked. */
+const MAX_IMAGE_REDIRECTS = 5
+
 /**
  * Returns true when `url` is malformed, non-http(s), or targets a private /
  * loopback / link-local host. Used to block SSRF via `allowUrlFetch`.
+ *
+ * This checks the literal host only: a public hostname that resolves to a
+ * private address (DNS rebinding) still passes, so it is a backstop rather
+ * than a complete egress control.
  */
 function isPrivateOrInternalUrl(url: string): boolean {
   let parsed: URL
@@ -57,20 +64,50 @@ function isPrivateOrInternalUrl(url: string): boolean {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     return true
   }
-  const host = parsed.hostname.toLowerCase()
-  if (
-    host === 'localhost' ||
-    host.endsWith('.localhost') ||
-    host === '::1' ||
-    host === '[::1]' ||
-    host.startsWith('127.') ||
-    host.startsWith('10.') ||
-    host.startsWith('192.168.') ||
-    host.startsWith('169.254.') ||
-    /^172\.(1[6-9]|2\d|3[01])\./.test(host)
-  ) {
-    return true
+  return isPrivateOrInternalHost(parsed.hostname)
+}
+
+function isPrivateOrInternalHost(hostname: string): boolean {
+  // A trailing dot (`localhost.`) names the same host, and `URL` keeps IPv6
+  // hostnames bracketed.
+  const host = hostname
+    .toLowerCase()
+    .replace(/\.$/, '')
+    .replace(/^\[|\]$/g, '')
+  if (host === 'localhost' || host.endsWith('.localhost')) return true
+
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host)
+  if (ipv4) {
+    const a = Number(ipv4[1])
+    const b = Number(ipv4[2])
+    // `0.0.0.0/8` reaches this machine; `127.0.0.0/8` is loopback.
+    if (a === 0 || a === 10 || a === 127) return true
+    // Shared address space. Some clouds keep metadata here.
+    if (a === 100 && b >= 64 && b <= 127) return true
+    // Link-local, with the cloud metadata address 169.254.169.254.
+    if (a === 169 && b === 254) return true
+    if (a === 172 && b >= 16 && b <= 31) return true
+    if (a === 192 && b === 168) return true
+    // Multicast and reserved.
+    if (a >= 224) return true
+    return false
   }
+
+  if (host.startsWith('::')) {
+    // IPv4-mapped IPv6 — re-check the embedded address. `new URL()`
+    // normalizes `::ffff:127.0.0.1` to the hex form `::ffff:7f00:1`. Every
+    // other `::` address (`::`, `::1`, the old compatible form) is internal.
+    const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host)
+    if (!mapped?.[1] || !mapped[2]) return true
+    const high = Number.parseInt(mapped[1], 16)
+    const low = Number.parseInt(mapped[2], 16)
+    return isPrivateOrInternalHost(
+      `${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`,
+    )
+  }
+  if (/^f[cd][0-9a-f]{2}:/.test(host)) return true // unique-local fc00::/7
+  if (/^fe[89ab][0-9a-f]:/.test(host)) return true // link-local fe80::/10
+  if (/^ff[0-9a-f]{2}:/.test(host)) return true // multicast ff00::/8
   return false
 }
 
@@ -257,32 +294,60 @@ export class CohereEmbeddingAdapter<
       )
     }
 
-    if (isPrivateOrInternalUrl(source.value)) {
-      throw new Error(
-        `Refusing to fetch internal or private URL for Cohere embedding: ${source.value}`,
+    // Follow redirects by hand so every hop goes through the private-host
+    // check: with the default `redirect: 'follow'`, a public URL could 302
+    // straight to a metadata or loopback address the check never saw. The
+    // configured timeout covers the whole chain, not each hop.
+    const deadline =
+      Date.now() + (this.clientConfig.timeout ?? DEFAULT_TIMEOUT_MS)
+    let url = source.value
+    for (let redirects = 0; ; redirects++) {
+      if (isPrivateOrInternalUrl(url)) {
+        throw new Error(
+          `Refusing to fetch internal or private URL for Cohere embedding: ${url}`,
+        )
+      }
+      const downloaded = await fetchWithTimeout(
+        url,
+        { redirect: 'manual', ...(signal ? { signal } : {}) },
+        Math.max(deadline - Date.now(), 1),
+        async (
+          response,
+        ): Promise<
+          | { redirectTo: string }
+          | { mimeType: string; bytes: ArrayBuffer }
+        > => {
+          const location = [301, 302, 303, 307, 308].includes(response.status)
+            ? response.headers.get('location')
+            : null
+          if (location) {
+            response.body?.cancel().catch(() => {})
+            return { redirectTo: new URL(location, url).href }
+          }
+          if (!response.ok) {
+            throw new Error(
+              `Failed to fetch image URL for Cohere embedding (${response.status}): ${url}`,
+            )
+          }
+          return {
+            mimeType:
+              response.headers.get('content-type') ??
+              source.mimeType ??
+              'application/octet-stream',
+            bytes: await response.arrayBuffer(),
+          }
+        },
       )
+      if (!('redirectTo' in downloaded)) {
+        return `data:${downloaded.mimeType};base64,${arrayBufferToBase64(downloaded.bytes)}`
+      }
+      if (redirects >= MAX_IMAGE_REDIRECTS) {
+        throw new Error(
+          `Too many redirects fetching image URL for Cohere embedding: ${source.value}`,
+        )
+      }
+      url = downloaded.redirectTo
     }
-
-    const downloaded = await fetchWithTimeout(
-      source.value,
-      signal ? { signal } : undefined,
-      this.clientConfig.timeout ?? DEFAULT_TIMEOUT_MS,
-      async (response) => {
-        if (!response.ok) {
-          throw new Error(
-            `Failed to fetch image URL for Cohere embedding (${response.status}): ${source.value}`,
-          )
-        }
-        return {
-          mimeType:
-            response.headers.get('content-type') ??
-            source.mimeType ??
-            'application/octet-stream',
-          bytes: await response.arrayBuffer(),
-        }
-      },
-    )
-    return `data:${downloaded.mimeType};base64,${arrayBufferToBase64(downloaded.bytes)}`
   }
 }
 
