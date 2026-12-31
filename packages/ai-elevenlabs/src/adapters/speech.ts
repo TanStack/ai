@@ -137,6 +137,14 @@ export class ElevenLabsSpeechAdapter<
         optimizeStreamingLatency,
         enableLogging,
       } = options.modelOptions ?? {}
+      validateSpeechOptions({
+        voiceSettings,
+        speed: options.speed,
+        seed,
+        previousRequestIds,
+        nextRequestIds,
+        optimizeStreamingLatency,
+      })
       const effectiveOutputFormat =
         outputFormat ?? inferOutputFormatFromResponseFormat(options.format)
       const wrapAsWav = outputFormat == null && options.format === 'wav'
@@ -355,6 +363,100 @@ function toAlignmentFields(
     }))
   }
   return fields
+}
+
+/**
+ * Reject option values outside the ranges documented on
+ * {@link ElevenLabsSpeechProviderOptions} before any request is made.
+ * Without this, a `NaN` voice setting serializes to JSON `null` and the
+ * request silently runs with the voice's stored default instead of the
+ * caller's value, while an out-of-range `seed` or latency level only
+ * fails as an opaque API error after the round trip.
+ */
+function validateSpeechOptions(options: {
+  voiceSettings: ElevenLabsVoiceSettings | undefined
+  speed: number | undefined
+  seed: number | undefined
+  previousRequestIds: Array<string> | undefined
+  nextRequestIds: Array<string> | undefined
+  optimizeStreamingLatency: number | undefined
+}): void {
+  const { voiceSettings } = options
+  assertFiniteInRange(
+    'voiceSettings.stability',
+    voiceSettings?.stability,
+    0,
+    1,
+  )
+  assertFiniteInRange(
+    'voiceSettings.similarityBoost',
+    voiceSettings?.similarityBoost,
+    0,
+    1,
+  )
+  assertFiniteInRange('voiceSettings.style', voiceSettings?.style, 0, 1)
+  assertPositiveFinite('voiceSettings.speed', voiceSettings?.speed)
+  assertPositiveFinite('speed', options.speed)
+  assertIntegerInRange('seed', options.seed, 0, 4294967295)
+  assertIntegerInRange(
+    'optimizeStreamingLatency',
+    options.optimizeStreamingLatency,
+    0,
+    4,
+  )
+  assertAtMostThreeIds('previousRequestIds', options.previousRequestIds)
+  assertAtMostThreeIds('nextRequestIds', options.nextRequestIds)
+}
+
+function assertFiniteInRange(
+  name: string,
+  value: number | undefined,
+  min: number,
+  max: number,
+): void {
+  if (
+    value != null &&
+    (!Number.isFinite(value) || value < min || value > max)
+  ) {
+    throw new Error(
+      `ElevenLabs ${name} must be a finite number between ${min} and ${max}, got ${value}.`,
+    )
+  }
+}
+
+function assertPositiveFinite(name: string, value: number | undefined): void {
+  if (value != null && (!Number.isFinite(value) || value <= 0)) {
+    throw new Error(
+      `ElevenLabs ${name} must be a finite number greater than 0, got ${value}.`,
+    )
+  }
+}
+
+function assertIntegerInRange(
+  name: string,
+  value: number | undefined,
+  min: number,
+  max: number,
+): void {
+  if (
+    value != null &&
+    (!Number.isInteger(value) || value < min || value > max)
+  ) {
+    throw new Error(
+      `ElevenLabs ${name} must be an integer between ${min} and ${max}, got ${value}.`,
+    )
+  }
+}
+
+function assertAtMostThreeIds(
+  name: string,
+  value: Array<string> | undefined,
+): void {
+  if (value != null && value.length > 3) {
+    throw new Error(
+      `ElevenLabs ${name} accepts at most 3 request IDs, got ${value.length}.`,
+    )
+  }
 }
 
 function mapVoiceSettings(
