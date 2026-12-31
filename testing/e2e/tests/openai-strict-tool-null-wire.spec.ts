@@ -92,6 +92,42 @@ test.describe('openai strict tool optional fields', () => {
     expect(result.text).toBe('Tool executed.')
   })
 
+  test('a compatible provider can omit optional filters and send a record as an object', async ({
+    request,
+  }) => {
+    const response = await request.post('/api/openai-strict-tool-null-wire', {
+      data: { strictTools: false },
+    })
+    expect(response.ok()).toBe(true)
+    expect(await response.json()).toMatchObject({
+      ok: true,
+      firstRequestBody: {
+        tools: [
+          {
+            strict: false,
+            parameters: {
+              required: ['question', 'nullableNote', 'labels', 'filter'],
+              properties: {
+                mode: { type: 'string' },
+                labels: {
+                  type: 'object',
+                  additionalProperties: { type: 'string' },
+                },
+              },
+            },
+          },
+        ],
+      },
+      executedInput: {
+        question: 'Which option?',
+        nullableNote: null,
+        labels: { env: 'prod' },
+        filter: { type: 'TEXT', value: 'tokyo' },
+      },
+      text: 'Tool executed.',
+    })
+  })
+
   test('undoes a strict null on an approved resume when repair is off', async ({
     request,
   }) => {

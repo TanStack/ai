@@ -93,6 +93,35 @@ test.describe('multimodal tool result — wire format', () => {
     expect(ok).toBe(true)
   })
 
+  test('anthropic: omits blank text parts in multimodal tool_result blocks', async ({
+    request,
+  }) => {
+    const res = await request.post(
+      '/api/multimodal-tool-result-wire?provider=anthropic&blankText=1',
+    )
+    const body = (await res.json()) as {
+      ok: boolean
+      toolResults: Array<{
+        type: string
+        tool_use_id: string
+        content: string | Array<{ type: string }>
+      }> | null
+    }
+    expect(body.ok).toBe(true)
+    expect(body.toolResults).toHaveLength(2)
+    expect(body.toolResults?.[0]?.tool_use_id).toBe('call_1')
+    expect(
+      Array.isArray(body.toolResults?.[0]?.content)
+        ? body.toolResults[0].content.map((b) => b.type)
+        : body.toolResults?.[0]?.content,
+    ).toEqual(['image'])
+    expect(body.toolResults?.[1]).toEqual({
+      type: 'tool_result',
+      tool_use_id: 'call_2',
+      content: '',
+    })
+  })
+
   // ──────────────────────────────────────────────────────────────────────────
   // Gemini (/v1beta/models/.../streamGenerateContent)
   //

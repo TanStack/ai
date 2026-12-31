@@ -34,7 +34,7 @@ import {
   restoreStrictValue,
 } from '../utils/tool-input-normalizer'
 import type {
-  OpenAIBaseTextAdapterOptions,
+  OpenAICompatibleTextAdapterOptions,
   StrictSchemaOptions,
   StructuredOutputCompatibility,
 } from '../utils/schema-converter'
@@ -541,8 +541,9 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     }
   }
 
-  /** See {@link OpenAIBaseTextAdapterOptions.strictFallbackWarning}. */
+  /** See {@link OpenAICompatibleTextAdapterOptions.strictFallbackWarning}. */
   protected readonly strictFallbackWarning: boolean
+  private readonly strictTools: boolean
 
   /** The fetch that the adapter gave the client. */
   private readonly baseFetch: Fetch | undefined
@@ -561,7 +562,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     model: TModel,
     name: string,
     client: OpenAIClientLike,
-    options: OpenAIBaseTextAdapterOptions & {
+    options: OpenAICompatibleTextAdapterOptions & {
       fetch?: Fetch | undefined
       defaultModelOptions?: TProviderOptions | undefined
     } = {},
@@ -569,7 +570,9 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     super({ defaultModelOptions: options.defaultModelOptions }, model)
     this.name = name
     this.client = client
-    this.strictFallbackWarning = options.strictFallbackWarning ?? true
+    this.strictTools = options.strictTools ?? true
+    this.strictFallbackWarning =
+      this.strictTools && (options.strictFallbackWarning ?? true)
     this.baseFetch = options.fetch
   }
 
@@ -1269,6 +1272,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       // `exactOptionalPropertyTypes` (see chatStream catch).
       const resolvedCode = isAbort ? 'aborted' : errorPayload.code
       const rawEvent = isAbort ? undefined : toRunErrorRawEvent(error)
+      const retryAfterMs = isAbort ? undefined : toRetryAfterMs(error)
       // Log before RUN_ERROR: chat() closes this generator at that yield.
       if (!isAbort) {
         chatOptions.logger.errors(`${this.name}.structuredOutputStream fatal`, {
@@ -1288,6 +1292,8 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         message: errorPayload.message,
         ...(resolvedCode !== undefined && { code: resolvedCode }),
         ...(rawEvent !== undefined && { rawEvent }),
+        ...(retryAfterMs !== undefined && { retryAfterMs }),
+        ...(!isAbort && toRunErrorDetails(error)),
         error: {
           message: errorPayload.message,
           ...(resolvedCode !== undefined && { code: resolvedCode }),
@@ -1408,6 +1414,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     input: unknown,
     tools: ReadonlyArray<AnyTool> | undefined,
   ): unknown {
+    if (!this.strictTools) return input
     return createToolInputNormalizer(tools, (schema, required, options) =>
       this.makeStructuredOutputCompatibleWithMap(schema, required, options),
     )(toolName, input)
@@ -1625,7 +1632,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     },
   ): AsyncIterable<AdapterYieldChunk> {
     const normalizeToolInput = createToolInputNormalizer(
-      options.tools,
+      this.strictTools ? options.tools : undefined,
       (schema, required, recordOptions) =>
         this.makeStructuredOutputCompatibleWithMap(
           schema,
@@ -3369,6 +3376,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     return convertToolsToResponsesFormat(
       tools,
       this.makeStructuredOutputCompatible.bind(this),
+      this.strictTools,
     )
   }
 

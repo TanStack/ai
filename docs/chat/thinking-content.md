@@ -97,6 +97,8 @@ The usual order of events:
 3. `TEXT_MESSAGE_START` starts the visible answer.
 4. `TEXT_MESSAGE_CONTENT` events stream the answer text.
 
+Some models think again in the middle of the answer. With OpenRouter, Vercel AI Gateway and other OpenAI-compatible servers, each new stretch of thinking gets its own `REASONING_START` to `REASONING_END` events and its own thinking part, in the order it arrived.
+
 `useChat` in every framework updates `messages` with both thinking parts and text parts while they arrive.
 
 To see levels and token budgets, read [Reasoning](./reasoning).
@@ -176,7 +178,7 @@ A redacted block can open an assistant message that no text or tool call names. 
 
 The stored message keeps a `blockOrder` map. The next request sends the blocks in the same order. Claude needs this, because it signs each thinking block against the blocks before it.
 
-Gemini, Mistral, Bedrock Converse, and Ollama also send thinking back on the next request, for history from the same model. History from another model goes in as plain text. See [Keep saved history when you switch](../advanced/runtime-adapter-switching#keep-saved-history-when-you-switch).
+Gemini, Mistral, Bedrock Converse, and Ollama also send thinking back on the next request, for history from the same model. `openRouterText` does this for messages with tool calls. History from another model goes in as plain text. See [Keep saved history when you switch](../advanced/runtime-adapter-switching#keep-saved-history-when-you-switch).
 
 ### Provider options
 

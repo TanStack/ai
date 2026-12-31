@@ -364,6 +364,37 @@ describe('generateVideo cancelVideoJob', () => {
 })
 
 describe('files abortSignal', () => {
+  it.each(['upload', 'get', 'delete'] as const)(
+    '%s does not call the adapter when already aborted',
+    async (method) => {
+      const stored = new Map([['f1', { id: 'f1', provider: 'mock' as const }]])
+      const adapter = {
+        kind: 'files' as const,
+        name: 'mock' as const,
+        upload: vi.fn(async () => {
+          const handle = { id: 'f2', provider: 'mock' as const }
+          stored.set(handle.id, handle)
+          return handle
+        }),
+        get: vi.fn(async (id: string) => stored.get(id)!),
+        delete: vi.fn(async (id: string) => {
+          stored.delete(id)
+        }),
+      }
+      const reason = { message: 'cancelled before dispatch' }
+      const abortSignal = AbortSignal.abort(reason)
+      const pending =
+        method === 'upload'
+          ? uploadFile({ adapter, input: new Blob(['x']), abortSignal })
+          : method === 'get'
+            ? getFile({ adapter, id: 'f1', abortSignal })
+            : deleteFile({ adapter, id: 'f1', abortSignal })
+      await expect(pending).rejects.toBe(reason)
+      expect(adapter[method]).not.toHaveBeenCalled()
+      expect([...stored.keys()]).toEqual(['f1'])
+    },
+  )
+
   function filesAdapter() {
     const handle = { id: 'f1', provider: 'mock' as const }
     const signals: Array<AbortSignal | undefined> = []

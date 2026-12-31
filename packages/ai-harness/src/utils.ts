@@ -259,3 +259,10 @@ export function unifiedDiff(options: {
   }
   return { patch: out.join(''), additions, deletions } satisfies UnifiedDiff
 }
+
+// Forbid fields from other variants, even when a value comes from a spread.
+type UnionKeys<T> = T extends unknown ? keyof T : never
+export type Exclusive<
+  T,
+  Keys extends PropertyKey = UnionKeys<T>,
+> = T extends unknown ? T & { [K in Exclude<Keys, keyof T>]?: never } : never

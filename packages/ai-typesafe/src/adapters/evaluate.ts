@@ -20,6 +20,26 @@ export interface TypesafeEvaluateConfig extends TypesafeClientConfig {
   defaultModelOptions?: Record<string, unknown>
 }
 
+/** Default request timeout, matching `TypesafeClientConfig.timeout`. */
+const DEFAULT_TIMEOUT_MS = 30_000
+
+/**
+ * The signal for one request: the caller's `abortSignal` combined with the
+ * configured `timeout` (default 30s). A non-positive or non-finite timeout
+ * disables the deadline, so only the caller's signal can abort.
+ */
+function requestSignal(
+  timeout: number | undefined,
+  abortSignal: AbortSignal | undefined,
+): AbortSignal | undefined {
+  const ms = timeout ?? DEFAULT_TIMEOUT_MS
+  const timeoutSignal =
+    Number.isFinite(ms) && ms > 0 ? AbortSignal.timeout(ms) : undefined
+  return timeoutSignal && abortSignal
+    ? AbortSignal.any([timeoutSignal, abortSignal])
+    : (timeoutSignal ?? abortSignal)
+}
+
 /** Shape of the TypeSafe `POST /v1/systemone` response we depend on. */
 interface TypesafeEvaluateResponse {
   model: string
@@ -61,6 +81,7 @@ export class TypesafeEvaluateAdapter<
   private readonly apiKey: string
   private readonly baseUrl: string
   private readonly headers: Record<string, string>
+  private readonly timeout: number | undefined
   private readonly fetchFn: typeof fetch | undefined
 
   constructor(config: TypesafeEvaluateConfig, model: TModel) {
@@ -70,6 +91,7 @@ export class TypesafeEvaluateAdapter<
     const transport = resolveTypesafeTransport(clientConfig)
     this.baseUrl = transport.baseUrl
     this.headers = transport.headers
+    this.timeout = clientConfig.timeout
     this.fetchFn = clientConfig.fetch
   }
 
@@ -126,7 +148,7 @@ export class TypesafeEvaluateAdapter<
           // @ts-expect-error public type mismatch: WireQuestion instructions take EvaluateJsonValue (`object`), the document an index-signature record
           questions,
         },
-        signal: abortSignal,
+        signal: requestSignal(this.timeout, abortSignal),
       }))
     } catch (error) {
       logger.errors(`${this.name}.evaluate fatal`, {

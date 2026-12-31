@@ -515,7 +515,7 @@ You got a `RUN_ERROR` and want to know why the provider failed, or you want to s
 `status` is the numeric HTTP status. `code` is a separate string.
 
 - If the Anthropic SDK error has no `code`, the adapter sets `code` to the status string, for example `"529"`.
-- If the SDK error has a body code, an adapter on `@tanstack/openai-base` sets `code` to that code, for example `rate_limit_exceeded`.
+- If the SDK error has a body code, an adapter on `@tanstack/openai-base` sets `code` to that code, for example `rate_limit_exceeded`. Separate structured-output requests (`structuredOutputStream`) set `status`, `retryAfterMs`, `errorType`, and `requestId` too. Streamed runs put them on `RUN_ERROR` `metadata.tanstack`, and awaited runs put them on the rejected `Error`.
 - When a Mistral chat request gets a non-2xx HTTP response, the Mistral adapter sets `status`. When the response body is a JSON object or array, the `rawEvent` of the `RUN_ERROR` is that body. `errorType` is set when the body has a valid `type`, for example `rate_limited`.
 - The Gemini adapter sets `status` when the failed request's error carries one. This applies to chat, structured output, agentic video and the experimental Interactions adapter.
   - Chat and structured output: the HTTP status, or the `code` of an error chunk in the response stream. With `httpOptions.retryOptions` set, the client throws a plain error for a failed response, so `status` is not set.

@@ -198,7 +198,7 @@ export class OpenAIVideoAdapter<
       status: string
       progress?: number
       url?: string
-      expires_at?: number
+      expires_at?: number | null
       error?: { message?: string }
     }>
     downloadContent: (
@@ -259,8 +259,8 @@ export class OpenAIVideoAdapter<
         return {
           jobId,
           url: videoInfo.url,
-          ...(videoInfo.expires_at !== undefined && {
-            expiresAt: new Date(videoInfo.expires_at),
+          ...(videoInfo.expires_at != null && {
+            expiresAt: new Date(videoInfo.expires_at * 1000),
           }),
         }
       }

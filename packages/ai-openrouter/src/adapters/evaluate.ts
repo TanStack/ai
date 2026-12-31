@@ -11,7 +11,29 @@ import type {
 } from '../evaluate/evaluate-provider-options'
 
 /** OpenRouter Decisions API. Jev is not chat completions. */
-const OPENROUTER_DECISIONS_URL = 'https://openrouter.ai/api/alpha/decisions'
+const DEFAULT_DECISIONS_URL = 'https://openrouter.ai/api/alpha/decisions'
+
+/**
+ * Decisions URL for a configured `baseURL`. The other OpenRouter adapters
+ * take `baseURL` as the API base (`https://openrouter.ai/api/v1` by
+ * default), but decisions lives under `alpha`, not `v1`, so a trailing
+ * `/v1` is swapped for `/alpha/decisions`. A base with no path gets the
+ * full `/api/alpha/decisions`; any other base gets `/alpha/decisions`
+ * appended.
+ */
+function decisionsUrl(baseURL: string | undefined): string {
+  if (!baseURL) return DEFAULT_DECISIONS_URL
+  const parsed = new URL(baseURL)
+  const pathname = parsed.pathname.replace(/\/+$/, '')
+  if (pathname === '') {
+    parsed.pathname = '/api/alpha/decisions'
+  } else if (pathname.endsWith('/v1')) {
+    parsed.pathname = `${pathname.slice(0, -'/v1'.length)}/alpha/decisions`
+  } else {
+    parsed.pathname = `${pathname}/alpha/decisions`
+  }
+  return parsed.toString()
+}
 
 export interface OpenRouterEvaluateConfig extends OpenRouterClientConfig {}
 
@@ -143,7 +165,7 @@ export class OpenRouterEvaluateAdapter<
 
     try {
       const send = options.wrapFetch ? options.wrapFetch(fetch) : fetch
-      const response = await send(OPENROUTER_DECISIONS_URL, {
+      const response = await send(decisionsUrl(this.clientConfig.baseURL), {
         method: 'POST',
         headers: buildHeaders(this.clientConfig),
         body: JSON.stringify({ model, state, questions }),
@@ -191,7 +213,7 @@ export class OpenRouterEvaluateAdapter<
  *
  * @param model OpenRouter Jev slug, for example `'~typesafe/jev-latest'`.
  * @param apiKey OpenRouter API key.
- * @param config Optional headers such as `httpReferer` and `xTitle`.
+ * @param config Optional `baseURL` and headers such as `httpReferer` and `xTitle`.
  *
  * @example
  * ```typescript
@@ -211,7 +233,7 @@ export function createOpenRouterDecider<TModel extends OpenRouterEvaluateModel>(
  * the environment.
  *
  * @param model OpenRouter Jev slug, for example `'~typesafe/jev-latest'`.
- * @param config Optional headers such as `httpReferer` and `xTitle`.
+ * @param config Optional `baseURL` and headers such as `httpReferer` and `xTitle`.
  *
  * @example
  * ```typescript

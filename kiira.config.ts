@@ -74,6 +74,7 @@ export default defineConfig({
     '@upstash/blob': '^0.0.8',
     '@ajsai47/tanstack-ai-claude-mem': '^0.1.2',
     '@sparkray/tanstack-ai': '^0.1.0',
+    '@automatio-ai/tanstack-ai': '^0.1.0',
     '@fal-ai/client': '1.11.0-alpha.5',
     // Octane is a peer of @tanstack/ai-octane, not a root workspace dep.
     octane: '^0.1.17',

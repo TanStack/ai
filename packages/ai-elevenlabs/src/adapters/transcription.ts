@@ -1,4 +1,5 @@
 import { BaseTranscriptionAdapter } from '@tanstack/ai/adapters'
+import { base64ToArrayBuffer } from '@tanstack/ai-utils'
 import { dataUrlToBlob, generateId } from '../utils/client'
 import { createElevenLabsClient } from '../client/index'
 import type { ElevenLabsClient } from '../client/index'
@@ -249,7 +250,8 @@ function normalizeAudioInput(
   if (typeof audio === 'string') {
     const blob = dataUrlToBlob(audio)
     if (blob) return { kind: 'file', value: blob }
-    return { kind: 'url', value: audio }
+    if (/^https?:\/\//i.test(audio)) return { kind: 'url', value: audio }
+    return { kind: 'file', value: new Blob([base64ToArrayBuffer(audio)]) }
   }
   // Blob or File both fit the SDK's `Uploadable` contract.
   return { kind: 'file', value: audio }
@@ -290,8 +292,18 @@ function buildWordsAndSegments(
     text: string
     speaker?: string
   } | null = null
+  // The text between two words. ElevenLabs sends it as `spacing` items, and
+  // sends none for languages without spaces, such as Japanese.
+  let spacing = ''
 
-  for (const w of timedWords) {
+  for (const w of words) {
+    if (w.type === 'spacing') {
+      spacing += w.text
+      continue
+    }
+    if (typeof w.start !== 'number' || typeof w.end !== 'number') continue
+    const gap = spacing
+    spacing = ''
     if (!current) {
       current = {
         start: w.start,
@@ -312,7 +324,7 @@ function buildWordsAndSegments(
       continue
     }
     current.end = w.end
-    current.text = current.text ? `${current.text} ${w.text}` : w.text
+    current.text += gap + w.text
   }
   if (current) segments.push({ id: segments.length, ...current })
 

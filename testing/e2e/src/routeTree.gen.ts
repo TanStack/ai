@@ -49,6 +49,7 @@ import { Route as MotionTestRouteImport } from './routes/motion-test'
 import { Route as PersistenceDurabilityRouteImport } from './routes/persistence-durability'
 import { Route as PreloadChatLoaderRouteImport } from './routes/preload-chat-loader'
 import { Route as RealtimeRelayRouteImport } from './routes/realtime-relay'
+import { Route as SmoothTextRouteImport } from './routes/smooth-text'
 import { Route as SolidReactiveChatRouteImport } from './routes/solid-reactive-chat'
 import { Route as SubagentsTestRouteImport } from './routes/subagents-test'
 import { Route as SubagentsUiTestRouteImport } from './routes/subagents-ui-test'
@@ -137,10 +138,12 @@ import { Route as ApiFileSourceWireRouteImport } from './routes/api.file-source-
 import { Route as ApiForeignChunkEventsRouteImport } from './routes/api.foreign-chunk-events'
 import { Route as ApiForeignClientToolRouteImport } from './routes/api.foreign-client-tool'
 import { Route as ApiForeignInterruptRouteImport } from './routes/api.foreign-interrupt'
+import { Route as ApiGatewayInterleavedReasoningRouteImport } from './routes/api.gateway-interleaved-reasoning'
 import { Route as ApiGeminiCustomFetchWireRouteImport } from './routes/api.gemini-custom-fetch-wire'
 import { Route as ApiGeminiEarlyStopRouteImport } from './routes/api.gemini-early-stop'
 import { Route as ApiGeminiImageGaModelsRouteImport } from './routes/api.gemini-image-ga-models'
 import { Route as ApiGeminiInteractionsSystemPromptsWireRouteImport } from './routes/api.gemini-interactions-system-prompts-wire'
+import { Route as ApiGeminiInteractionsToolResultWireRouteImport } from './routes/api.gemini-interactions-tool-result-wire'
 import { Route as ApiGeminiNanoBanana3RouteImport } from './routes/api.gemini-nano-banana-3'
 import { Route as ApiGeminiNativeImageWireRouteImport } from './routes/api.gemini-native-image-wire'
 import { Route as ApiGeminiRequestErrorRouteImport } from './routes/api.gemini-request-error'
@@ -235,8 +238,10 @@ import { Route as ApiOpenaiResponsesUsageRouteImport } from './routes/api.openai
 import { Route as ApiOpenaiShellSkillsWireRouteImport } from './routes/api.openai-shell-skills-wire'
 import { Route as ApiOpenaiStrictToolNullWireRouteImport } from './routes/api.openai-strict-tool-null-wire'
 import { Route as ApiOpenaiUsageDetailsRouteImport } from './routes/api.openai-usage-details'
+import { Route as ApiOpenaiVideoExpiresAtRouteImport } from './routes/api.openai-video-expires-at'
 import { Route as ApiOpencodeEventsRouteImport } from './routes/api.opencode-events'
 import { Route as ApiOpenrouterAbortAfterGcRouteImport } from './routes/api.openrouter-abort-after-gc'
+import { Route as ApiOpenrouterAudioWireRouteImport } from './routes/api.openrouter-audio-wire'
 import { Route as ApiOpenrouterChatRefusalWireRouteImport } from './routes/api.openrouter-chat-refusal-wire'
 import { Route as ApiOpenrouterCostRouteImport } from './routes/api.openrouter-cost'
 import { Route as ApiOpenrouterDefaultModelOptionsWireRouteImport } from './routes/api.openrouter-default-model-options-wire'
@@ -304,6 +309,7 @@ import { Route as ApiAiSdkResumeSplatRouteImport } from './routes/api.ai-sdk-res
 import { Route as ApiAudioStreamRouteImport } from './routes/api.audio.stream'
 import { Route as ApiGeminiAbnormalFinishReasonSplatRouteImport } from './routes/api.gemini-abnormal-finish-reason.$'
 import { Route as ApiGeminiIncompleteStreamSplatRouteImport } from './routes/api.gemini-incomplete-stream.$'
+import { Route as ApiGeminiStreamWhitespaceSplatRouteImport } from './routes/api.gemini-stream-whitespace.$'
 import { Route as ApiGeminiToolUseUsageSplatRouteImport } from './routes/api.gemini-tool-use-usage.$'
 import { Route as ApiHarnessHandoffSplatRouteImport } from './routes/api.harness-handoff.$'
 import { Route as ApiHarnessObservabilitySplatRouteImport } from './routes/api.harness-observability.$'
@@ -518,6 +524,11 @@ const PreloadChatLoaderRoute = PreloadChatLoaderRouteImport.update({
 const RealtimeRelayRoute = RealtimeRelayRouteImport.update({
   id: '/realtime-relay',
   path: '/realtime-relay',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SmoothTextRoute = SmoothTextRouteImport.update({
+  id: '/smooth-text',
+  path: '/smooth-text',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SolidReactiveChatRoute = SolidReactiveChatRouteImport.update({
@@ -991,6 +1002,12 @@ const ApiForeignInterruptRoute = ApiForeignInterruptRouteImport.update({
   path: '/api/foreign-interrupt',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGatewayInterleavedReasoningRoute =
+  ApiGatewayInterleavedReasoningRouteImport.update({
+    id: '/api/gateway-interleaved-reasoning',
+    path: '/api/gateway-interleaved-reasoning',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiGeminiCustomFetchWireRoute =
   ApiGeminiCustomFetchWireRouteImport.update({
     id: '/api/gemini-custom-fetch-wire',
@@ -1011,6 +1028,12 @@ const ApiGeminiInteractionsSystemPromptsWireRoute =
   ApiGeminiInteractionsSystemPromptsWireRouteImport.update({
     id: '/api/gemini-interactions-system-prompts-wire',
     path: '/api/gemini-interactions-system-prompts-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiGeminiInteractionsToolResultWireRoute =
+  ApiGeminiInteractionsToolResultWireRouteImport.update({
+    id: '/api/gemini-interactions-tool-result-wire',
+    path: '/api/gemini-interactions-tool-result-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiGeminiNanoBanana3Route = ApiGeminiNanoBanana3RouteImport.update({
@@ -1511,6 +1534,11 @@ const ApiOpenaiUsageDetailsRoute = ApiOpenaiUsageDetailsRouteImport.update({
   path: '/api/openai-usage-details',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOpenaiVideoExpiresAtRoute = ApiOpenaiVideoExpiresAtRouteImport.update({
+  id: '/api/openai-video-expires-at',
+  path: '/api/openai-video-expires-at',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOpencodeEventsRoute = ApiOpencodeEventsRouteImport.update({
   id: '/api/opencode-events',
   path: '/api/opencode-events',
@@ -1522,6 +1550,11 @@ const ApiOpenrouterAbortAfterGcRoute =
     path: '/api/openrouter-abort-after-gc',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiOpenrouterAudioWireRoute = ApiOpenrouterAudioWireRouteImport.update({
+  id: '/api/openrouter-audio-wire',
+  path: '/api/openrouter-audio-wire',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOpenrouterChatRefusalWireRoute =
   ApiOpenrouterChatRefusalWireRouteImport.update({
     id: '/api/openrouter-chat-refusal-wire',
@@ -1886,6 +1919,12 @@ const ApiGeminiIncompleteStreamSplatRoute =
     path: '/api/gemini-incomplete-stream/$',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiGeminiStreamWhitespaceSplatRoute =
+  ApiGeminiStreamWhitespaceSplatRouteImport.update({
+    id: '/api/gemini-stream-whitespace/$',
+    path: '/api/gemini-stream-whitespace/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiGeminiToolUseUsageSplatRoute =
   ApiGeminiToolUseUsageSplatRouteImport.update({
     id: '/api/gemini-tool-use-usage/$',
@@ -1987,6 +2026,7 @@ export interface FileRoutesByFullPath {
   '/persistence-durability': typeof PersistenceDurabilityRoute
   '/preload-chat-loader': typeof PreloadChatLoaderRoute
   '/realtime-relay': typeof RealtimeRelayRoute
+  '/smooth-text': typeof SmoothTextRoute
   '/solid-reactive-chat': typeof SolidReactiveChatRoute
   '/subagents-test': typeof SubagentsTestRoute
   '/subagents-ui-test': typeof SubagentsUiTestRoute
@@ -2074,10 +2114,12 @@ export interface FileRoutesByFullPath {
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
   '/api/foreign-client-tool': typeof ApiForeignClientToolRoute
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
+  '/api/gateway-interleaved-reasoning': typeof ApiGatewayInterleavedReasoningRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
   '/api/gemini-early-stop': typeof ApiGeminiEarlyStopRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
+  '/api/gemini-interactions-tool-result-wire': typeof ApiGeminiInteractionsToolResultWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-request-error': typeof ApiGeminiRequestErrorRoute
@@ -2172,8 +2214,10 @@ export interface FileRoutesByFullPath {
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
   '/api/openai-usage-details': typeof ApiOpenaiUsageDetailsRoute
+  '/api/openai-video-expires-at': typeof ApiOpenaiVideoExpiresAtRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
   '/api/openrouter-abort-after-gc': typeof ApiOpenrouterAbortAfterGcRoute
+  '/api/openrouter-audio-wire': typeof ApiOpenrouterAudioWireRoute
   '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
@@ -2242,6 +2286,7 @@ export interface FileRoutesByFullPath {
   '/api/audio/stream': typeof ApiAudioStreamRoute
   '/api/gemini-abnormal-finish-reason/$': typeof ApiGeminiAbnormalFinishReasonSplatRoute
   '/api/gemini-incomplete-stream/$': typeof ApiGeminiIncompleteStreamSplatRoute
+  '/api/gemini-stream-whitespace/$': typeof ApiGeminiStreamWhitespaceSplatRoute
   '/api/gemini-tool-use-usage/$': typeof ApiGeminiToolUseUsageSplatRoute
   '/api/harness-handoff/$': typeof ApiHarnessHandoffSplatRoute
   '/api/harness-observability/$': typeof ApiHarnessObservabilitySplatRoute
@@ -2295,6 +2340,7 @@ export interface FileRoutesByTo {
   '/persistence-durability': typeof PersistenceDurabilityRoute
   '/preload-chat-loader': typeof PreloadChatLoaderRoute
   '/realtime-relay': typeof RealtimeRelayRoute
+  '/smooth-text': typeof SmoothTextRoute
   '/solid-reactive-chat': typeof SolidReactiveChatRoute
   '/subagents-test': typeof SubagentsTestRoute
   '/subagents-ui-test': typeof SubagentsUiTestRoute
@@ -2382,10 +2428,12 @@ export interface FileRoutesByTo {
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
   '/api/foreign-client-tool': typeof ApiForeignClientToolRoute
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
+  '/api/gateway-interleaved-reasoning': typeof ApiGatewayInterleavedReasoningRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
   '/api/gemini-early-stop': typeof ApiGeminiEarlyStopRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
+  '/api/gemini-interactions-tool-result-wire': typeof ApiGeminiInteractionsToolResultWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-request-error': typeof ApiGeminiRequestErrorRoute
@@ -2480,8 +2528,10 @@ export interface FileRoutesByTo {
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
   '/api/openai-usage-details': typeof ApiOpenaiUsageDetailsRoute
+  '/api/openai-video-expires-at': typeof ApiOpenaiVideoExpiresAtRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
   '/api/openrouter-abort-after-gc': typeof ApiOpenrouterAbortAfterGcRoute
+  '/api/openrouter-audio-wire': typeof ApiOpenrouterAudioWireRoute
   '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
@@ -2550,6 +2600,7 @@ export interface FileRoutesByTo {
   '/api/audio/stream': typeof ApiAudioStreamRoute
   '/api/gemini-abnormal-finish-reason/$': typeof ApiGeminiAbnormalFinishReasonSplatRoute
   '/api/gemini-incomplete-stream/$': typeof ApiGeminiIncompleteStreamSplatRoute
+  '/api/gemini-stream-whitespace/$': typeof ApiGeminiStreamWhitespaceSplatRoute
   '/api/gemini-tool-use-usage/$': typeof ApiGeminiToolUseUsageSplatRoute
   '/api/harness-handoff/$': typeof ApiHarnessHandoffSplatRoute
   '/api/harness-observability/$': typeof ApiHarnessObservabilitySplatRoute
@@ -2604,6 +2655,7 @@ export interface FileRoutesById {
   '/persistence-durability': typeof PersistenceDurabilityRoute
   '/preload-chat-loader': typeof PreloadChatLoaderRoute
   '/realtime-relay': typeof RealtimeRelayRoute
+  '/smooth-text': typeof SmoothTextRoute
   '/solid-reactive-chat': typeof SolidReactiveChatRoute
   '/subagents-test': typeof SubagentsTestRoute
   '/subagents-ui-test': typeof SubagentsUiTestRoute
@@ -2691,10 +2743,12 @@ export interface FileRoutesById {
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
   '/api/foreign-client-tool': typeof ApiForeignClientToolRoute
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
+  '/api/gateway-interleaved-reasoning': typeof ApiGatewayInterleavedReasoningRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
   '/api/gemini-early-stop': typeof ApiGeminiEarlyStopRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
+  '/api/gemini-interactions-tool-result-wire': typeof ApiGeminiInteractionsToolResultWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-request-error': typeof ApiGeminiRequestErrorRoute
@@ -2789,8 +2843,10 @@ export interface FileRoutesById {
   '/api/openai-shell-skills-wire': typeof ApiOpenaiShellSkillsWireRoute
   '/api/openai-strict-tool-null-wire': typeof ApiOpenaiStrictToolNullWireRoute
   '/api/openai-usage-details': typeof ApiOpenaiUsageDetailsRoute
+  '/api/openai-video-expires-at': typeof ApiOpenaiVideoExpiresAtRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
   '/api/openrouter-abort-after-gc': typeof ApiOpenrouterAbortAfterGcRoute
+  '/api/openrouter-audio-wire': typeof ApiOpenrouterAudioWireRoute
   '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
@@ -2859,6 +2915,7 @@ export interface FileRoutesById {
   '/api/audio/stream': typeof ApiAudioStreamRoute
   '/api/gemini-abnormal-finish-reason/$': typeof ApiGeminiAbnormalFinishReasonSplatRoute
   '/api/gemini-incomplete-stream/$': typeof ApiGeminiIncompleteStreamSplatRoute
+  '/api/gemini-stream-whitespace/$': typeof ApiGeminiStreamWhitespaceSplatRoute
   '/api/gemini-tool-use-usage/$': typeof ApiGeminiToolUseUsageSplatRoute
   '/api/harness-handoff/$': typeof ApiHarnessHandoffSplatRoute
   '/api/harness-observability/$': typeof ApiHarnessObservabilitySplatRoute
@@ -2914,6 +2971,7 @@ export interface FileRouteTypes {
     | '/persistence-durability'
     | '/preload-chat-loader'
     | '/realtime-relay'
+    | '/smooth-text'
     | '/solid-reactive-chat'
     | '/subagents-test'
     | '/subagents-ui-test'
@@ -3001,10 +3059,12 @@ export interface FileRouteTypes {
     | '/api/foreign-chunk-events'
     | '/api/foreign-client-tool'
     | '/api/foreign-interrupt'
+    | '/api/gateway-interleaved-reasoning'
     | '/api/gemini-custom-fetch-wire'
     | '/api/gemini-early-stop'
     | '/api/gemini-image-ga-models'
     | '/api/gemini-interactions-system-prompts-wire'
+    | '/api/gemini-interactions-tool-result-wire'
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-request-error'
@@ -3099,8 +3159,10 @@ export interface FileRouteTypes {
     | '/api/openai-shell-skills-wire'
     | '/api/openai-strict-tool-null-wire'
     | '/api/openai-usage-details'
+    | '/api/openai-video-expires-at'
     | '/api/opencode-events'
     | '/api/openrouter-abort-after-gc'
+    | '/api/openrouter-audio-wire'
     | '/api/openrouter-chat-refusal-wire'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
@@ -3169,6 +3231,7 @@ export interface FileRouteTypes {
     | '/api/audio/stream'
     | '/api/gemini-abnormal-finish-reason/$'
     | '/api/gemini-incomplete-stream/$'
+    | '/api/gemini-stream-whitespace/$'
     | '/api/gemini-tool-use-usage/$'
     | '/api/harness-handoff/$'
     | '/api/harness-observability/$'
@@ -3222,6 +3285,7 @@ export interface FileRouteTypes {
     | '/persistence-durability'
     | '/preload-chat-loader'
     | '/realtime-relay'
+    | '/smooth-text'
     | '/solid-reactive-chat'
     | '/subagents-test'
     | '/subagents-ui-test'
@@ -3309,10 +3373,12 @@ export interface FileRouteTypes {
     | '/api/foreign-chunk-events'
     | '/api/foreign-client-tool'
     | '/api/foreign-interrupt'
+    | '/api/gateway-interleaved-reasoning'
     | '/api/gemini-custom-fetch-wire'
     | '/api/gemini-early-stop'
     | '/api/gemini-image-ga-models'
     | '/api/gemini-interactions-system-prompts-wire'
+    | '/api/gemini-interactions-tool-result-wire'
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-request-error'
@@ -3407,8 +3473,10 @@ export interface FileRouteTypes {
     | '/api/openai-shell-skills-wire'
     | '/api/openai-strict-tool-null-wire'
     | '/api/openai-usage-details'
+    | '/api/openai-video-expires-at'
     | '/api/opencode-events'
     | '/api/openrouter-abort-after-gc'
+    | '/api/openrouter-audio-wire'
     | '/api/openrouter-chat-refusal-wire'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
@@ -3477,6 +3545,7 @@ export interface FileRouteTypes {
     | '/api/audio/stream'
     | '/api/gemini-abnormal-finish-reason/$'
     | '/api/gemini-incomplete-stream/$'
+    | '/api/gemini-stream-whitespace/$'
     | '/api/gemini-tool-use-usage/$'
     | '/api/harness-handoff/$'
     | '/api/harness-observability/$'
@@ -3530,6 +3599,7 @@ export interface FileRouteTypes {
     | '/persistence-durability'
     | '/preload-chat-loader'
     | '/realtime-relay'
+    | '/smooth-text'
     | '/solid-reactive-chat'
     | '/subagents-test'
     | '/subagents-ui-test'
@@ -3617,10 +3687,12 @@ export interface FileRouteTypes {
     | '/api/foreign-chunk-events'
     | '/api/foreign-client-tool'
     | '/api/foreign-interrupt'
+    | '/api/gateway-interleaved-reasoning'
     | '/api/gemini-custom-fetch-wire'
     | '/api/gemini-early-stop'
     | '/api/gemini-image-ga-models'
     | '/api/gemini-interactions-system-prompts-wire'
+    | '/api/gemini-interactions-tool-result-wire'
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-request-error'
@@ -3715,8 +3787,10 @@ export interface FileRouteTypes {
     | '/api/openai-shell-skills-wire'
     | '/api/openai-strict-tool-null-wire'
     | '/api/openai-usage-details'
+    | '/api/openai-video-expires-at'
     | '/api/opencode-events'
     | '/api/openrouter-abort-after-gc'
+    | '/api/openrouter-audio-wire'
     | '/api/openrouter-chat-refusal-wire'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
@@ -3785,6 +3859,7 @@ export interface FileRouteTypes {
     | '/api/audio/stream'
     | '/api/gemini-abnormal-finish-reason/$'
     | '/api/gemini-incomplete-stream/$'
+    | '/api/gemini-stream-whitespace/$'
     | '/api/gemini-tool-use-usage/$'
     | '/api/harness-handoff/$'
     | '/api/harness-observability/$'
@@ -3839,6 +3914,7 @@ export interface RootRouteChildren {
   PersistenceDurabilityRoute: typeof PersistenceDurabilityRoute
   PreloadChatLoaderRoute: typeof PreloadChatLoaderRoute
   RealtimeRelayRoute: typeof RealtimeRelayRoute
+  SmoothTextRoute: typeof SmoothTextRoute
   SolidReactiveChatRoute: typeof SolidReactiveChatRoute
   SubagentsTestRoute: typeof SubagentsTestRoute
   SubagentsUiTestRoute: typeof SubagentsUiTestRoute
@@ -3926,10 +4002,12 @@ export interface RootRouteChildren {
   ApiForeignChunkEventsRoute: typeof ApiForeignChunkEventsRoute
   ApiForeignClientToolRoute: typeof ApiForeignClientToolRoute
   ApiForeignInterruptRoute: typeof ApiForeignInterruptRoute
+  ApiGatewayInterleavedReasoningRoute: typeof ApiGatewayInterleavedReasoningRoute
   ApiGeminiCustomFetchWireRoute: typeof ApiGeminiCustomFetchWireRoute
   ApiGeminiEarlyStopRoute: typeof ApiGeminiEarlyStopRoute
   ApiGeminiImageGaModelsRoute: typeof ApiGeminiImageGaModelsRoute
   ApiGeminiInteractionsSystemPromptsWireRoute: typeof ApiGeminiInteractionsSystemPromptsWireRoute
+  ApiGeminiInteractionsToolResultWireRoute: typeof ApiGeminiInteractionsToolResultWireRoute
   ApiGeminiNanoBanana3Route: typeof ApiGeminiNanoBanana3Route
   ApiGeminiNativeImageWireRoute: typeof ApiGeminiNativeImageWireRoute
   ApiGeminiRequestErrorRoute: typeof ApiGeminiRequestErrorRoute
@@ -4024,8 +4102,10 @@ export interface RootRouteChildren {
   ApiOpenaiShellSkillsWireRoute: typeof ApiOpenaiShellSkillsWireRoute
   ApiOpenaiStrictToolNullWireRoute: typeof ApiOpenaiStrictToolNullWireRoute
   ApiOpenaiUsageDetailsRoute: typeof ApiOpenaiUsageDetailsRoute
+  ApiOpenaiVideoExpiresAtRoute: typeof ApiOpenaiVideoExpiresAtRoute
   ApiOpencodeEventsRoute: typeof ApiOpencodeEventsRoute
   ApiOpenrouterAbortAfterGcRoute: typeof ApiOpenrouterAbortAfterGcRoute
+  ApiOpenrouterAudioWireRoute: typeof ApiOpenrouterAudioWireRoute
   ApiOpenrouterChatRefusalWireRoute: typeof ApiOpenrouterChatRefusalWireRoute
   ApiOpenrouterCostRoute: typeof ApiOpenrouterCostRoute
   ApiOpenrouterDefaultModelOptionsWireRoute: typeof ApiOpenrouterDefaultModelOptionsWireRoute
@@ -4093,6 +4173,7 @@ export interface RootRouteChildren {
   ApiAiSdkResumeSplatRoute: typeof ApiAiSdkResumeSplatRoute
   ApiGeminiAbnormalFinishReasonSplatRoute: typeof ApiGeminiAbnormalFinishReasonSplatRoute
   ApiGeminiIncompleteStreamSplatRoute: typeof ApiGeminiIncompleteStreamSplatRoute
+  ApiGeminiStreamWhitespaceSplatRoute: typeof ApiGeminiStreamWhitespaceSplatRoute
   ApiGeminiToolUseUsageSplatRoute: typeof ApiGeminiToolUseUsageSplatRoute
   ApiHarnessHandoffSplatRoute: typeof ApiHarnessHandoffSplatRoute
   ApiHarnessObservabilitySplatRoute: typeof ApiHarnessObservabilitySplatRoute
@@ -4382,6 +4463,13 @@ declare module '@tanstack/react-router' {
       path: '/realtime-relay'
       fullPath: '/realtime-relay'
       preLoaderRoute: typeof RealtimeRelayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/smooth-text': {
+      id: '/smooth-text'
+      path: '/smooth-text'
+      fullPath: '/smooth-text'
+      preLoaderRoute: typeof SmoothTextRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/solid-reactive-chat': {
@@ -5000,6 +5088,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiForeignInterruptRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gateway-interleaved-reasoning': {
+      id: '/api/gateway-interleaved-reasoning'
+      path: '/api/gateway-interleaved-reasoning'
+      fullPath: '/api/gateway-interleaved-reasoning'
+      preLoaderRoute: typeof ApiGatewayInterleavedReasoningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/gemini-custom-fetch-wire': {
       id: '/api/gemini-custom-fetch-wire'
       path: '/api/gemini-custom-fetch-wire'
@@ -5026,6 +5121,13 @@ declare module '@tanstack/react-router' {
       path: '/api/gemini-interactions-system-prompts-wire'
       fullPath: '/api/gemini-interactions-system-prompts-wire'
       preLoaderRoute: typeof ApiGeminiInteractionsSystemPromptsWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gemini-interactions-tool-result-wire': {
+      id: '/api/gemini-interactions-tool-result-wire'
+      path: '/api/gemini-interactions-tool-result-wire'
+      fullPath: '/api/gemini-interactions-tool-result-wire'
+      preLoaderRoute: typeof ApiGeminiInteractionsToolResultWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/gemini-nano-banana-3': {
@@ -5686,6 +5788,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOpenaiUsageDetailsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/openai-video-expires-at': {
+      id: '/api/openai-video-expires-at'
+      path: '/api/openai-video-expires-at'
+      fullPath: '/api/openai-video-expires-at'
+      preLoaderRoute: typeof ApiOpenaiVideoExpiresAtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/opencode-events': {
       id: '/api/opencode-events'
       path: '/api/opencode-events'
@@ -5698,6 +5807,13 @@ declare module '@tanstack/react-router' {
       path: '/api/openrouter-abort-after-gc'
       fullPath: '/api/openrouter-abort-after-gc'
       preLoaderRoute: typeof ApiOpenrouterAbortAfterGcRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/openrouter-audio-wire': {
+      id: '/api/openrouter-audio-wire'
+      path: '/api/openrouter-audio-wire'
+      fullPath: '/api/openrouter-audio-wire'
+      preLoaderRoute: typeof ApiOpenrouterAudioWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/openrouter-chat-refusal-wire': {
@@ -6169,6 +6285,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiGeminiIncompleteStreamSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gemini-stream-whitespace/$': {
+      id: '/api/gemini-stream-whitespace/$'
+      path: '/api/gemini-stream-whitespace/$'
+      fullPath: '/api/gemini-stream-whitespace/$'
+      preLoaderRoute: typeof ApiGeminiStreamWhitespaceSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/gemini-tool-use-usage/$': {
       id: '/api/gemini-tool-use-usage/$'
       path: '/api/gemini-tool-use-usage/$'
@@ -6348,6 +6471,7 @@ const rootRouteChildren: RootRouteChildren = {
   PersistenceDurabilityRoute: PersistenceDurabilityRoute,
   PreloadChatLoaderRoute: PreloadChatLoaderRoute,
   RealtimeRelayRoute: RealtimeRelayRoute,
+  SmoothTextRoute: SmoothTextRoute,
   SolidReactiveChatRoute: SolidReactiveChatRoute,
   SubagentsTestRoute: SubagentsTestRoute,
   SubagentsUiTestRoute: SubagentsUiTestRoute,
@@ -6444,11 +6568,14 @@ const rootRouteChildren: RootRouteChildren = {
   ApiForeignChunkEventsRoute: ApiForeignChunkEventsRoute,
   ApiForeignClientToolRoute: ApiForeignClientToolRoute,
   ApiForeignInterruptRoute: ApiForeignInterruptRoute,
+  ApiGatewayInterleavedReasoningRoute: ApiGatewayInterleavedReasoningRoute,
   ApiGeminiCustomFetchWireRoute: ApiGeminiCustomFetchWireRoute,
   ApiGeminiEarlyStopRoute: ApiGeminiEarlyStopRoute,
   ApiGeminiImageGaModelsRoute: ApiGeminiImageGaModelsRoute,
   ApiGeminiInteractionsSystemPromptsWireRoute:
     ApiGeminiInteractionsSystemPromptsWireRoute,
+  ApiGeminiInteractionsToolResultWireRoute:
+    ApiGeminiInteractionsToolResultWireRoute,
   ApiGeminiNanoBanana3Route: ApiGeminiNanoBanana3Route,
   ApiGeminiNativeImageWireRoute: ApiGeminiNativeImageWireRoute,
   ApiGeminiRequestErrorRoute: ApiGeminiRequestErrorRoute,
@@ -6545,8 +6672,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOpenaiShellSkillsWireRoute: ApiOpenaiShellSkillsWireRoute,
   ApiOpenaiStrictToolNullWireRoute: ApiOpenaiStrictToolNullWireRoute,
   ApiOpenaiUsageDetailsRoute: ApiOpenaiUsageDetailsRoute,
+  ApiOpenaiVideoExpiresAtRoute: ApiOpenaiVideoExpiresAtRoute,
   ApiOpencodeEventsRoute: ApiOpencodeEventsRoute,
   ApiOpenrouterAbortAfterGcRoute: ApiOpenrouterAbortAfterGcRoute,
+  ApiOpenrouterAudioWireRoute: ApiOpenrouterAudioWireRoute,
   ApiOpenrouterChatRefusalWireRoute: ApiOpenrouterChatRefusalWireRoute,
   ApiOpenrouterCostRoute: ApiOpenrouterCostRoute,
   ApiOpenrouterDefaultModelOptionsWireRoute:
@@ -6621,6 +6750,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGeminiAbnormalFinishReasonSplatRoute:
     ApiGeminiAbnormalFinishReasonSplatRoute,
   ApiGeminiIncompleteStreamSplatRoute: ApiGeminiIncompleteStreamSplatRoute,
+  ApiGeminiStreamWhitespaceSplatRoute: ApiGeminiStreamWhitespaceSplatRoute,
   ApiGeminiToolUseUsageSplatRoute: ApiGeminiToolUseUsageSplatRoute,
   ApiHarnessHandoffSplatRoute: ApiHarnessHandoffSplatRoute,
   ApiHarnessObservabilitySplatRoute: ApiHarnessObservabilitySplatRoute,

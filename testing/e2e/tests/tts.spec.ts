@@ -37,6 +37,26 @@ for (const format of ['wav', 'pcm'] as const) {
 }
 
 test.describe('elevenlabs -- tts formats', () => {
+  test('rejects NaN stability before sending speech', async ({ testId }) => {
+    let requests = 0
+    const adapter = createElevenLabsSpeech('eleven_v3', 'e2e-dummy', {
+      fetch: async () => {
+        requests++
+        return new Response(new Uint8Array([1]))
+      },
+    })
+    await expect(
+      generateSpeech({
+        threadId: testId,
+        adapter,
+        text: 'Hello',
+        voice: 'test-voice',
+        modelOptions: { voiceSettings: { stability: Number.NaN } },
+      }),
+    ).rejects.toThrow(/voiceSettings\.stability/)
+    expect(requests).toBe(0)
+  })
+
   test('returns playable WAV from the PCM endpoint', async ({
     page,
     testId,

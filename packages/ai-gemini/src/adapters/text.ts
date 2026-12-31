@@ -62,6 +62,7 @@ import type { GeminiClient, GeminiContentResponse } from '../client/index'
 import type {
   ContentPart,
   Modality,
+  ModelReasoning,
   ModelMessage,
   MessageSource,
   ToolCall,
@@ -239,7 +240,7 @@ type InteractionContent =
       mime_type?: string
     }
 
-type InteractionStep =
+export type InteractionStep =
   | {
       type: 'user_input' | 'model_output'
       content: Array<InteractionContent>
@@ -310,7 +311,7 @@ function contentPartToInteraction(part: ContentPart): InteractionContent {
  * blocks — the wrapping the Python SDK performs implicitly but the JS SDK
  * does not. Calls and results use the SDK's matching function steps.
  */
-function buildInteractionsInput(
+export function buildInteractionsInput(
   messages: Array<ModelMessage>,
 ): Array<InteractionStep> {
   const steps: Array<InteractionStep> = []
@@ -507,6 +508,10 @@ export class GeminiTextAdapter<
   // Consumes Gemini Files API references (geminiFiles()) as fileData.fileUri.
   override readonly supportsFileSources = true
   override readonly inputModalities = GEMINI_MODEL_INPUT_MODALITIES[this.model]
+  // Only unlisted models can supply their own reasoning levels.
+  '~customReasoning': ModelReasoning | undefined = this.inputModalities
+    ? false
+    : undefined
 
   private readonly client: GeminiClient
 
@@ -1081,9 +1086,9 @@ export class GeminiTextAdapter<
     const threadId = options.threadId
     const messageId = generateId(this.name)
     let reasoningMessageId: string | null = null
-    let hasClosedReasoning = false
     let hasEmittedRunStarted = false
     let hasEmittedTextMessageStart = false
+    let hasTextInSegment = false
     let groundingMetadata: GroundingMetadata | undefined
     let groundingCallEmitted = false
     // Gemini needs a step's built-in tool parts back only when the step can
@@ -1102,17 +1107,18 @@ export class GeminiTextAdapter<
     const adapterName = this.name
 
     const closeReasoning = function* (): Generator<AdapterYieldChunk> {
-      if (!reasoningMessageId || hasClosedReasoning) return
-      hasClosedReasoning = true
+      if (!reasoningMessageId) return
+      const id = reasoningMessageId
+      reasoningMessageId = null
       yield {
         type: EventType.REASONING_MESSAGE_END,
-        messageId: reasoningMessageId,
+        messageId: id,
         model,
         timestamp: Date.now(),
       }
       yield {
         type: EventType.REASONING_END,
-        messageId: reasoningMessageId,
+        messageId: id,
         model,
         timestamp: Date.now(),
       }
@@ -1120,7 +1126,9 @@ export class GeminiTextAdapter<
 
     const closeOpenMessages = function* (): Generator<AdapterYieldChunk> {
       yield* closeReasoning()
+      hasTextInSegment = false
       if (hasEmittedTextMessageStart) {
+        hasEmittedTextMessageStart = false
         yield {
           type: EventType.TEXT_MESSAGE_END,
           messageId,
@@ -1220,12 +1228,15 @@ export class GeminiTextAdapter<
         const parts = chunk.candidates[0].content.parts
 
         for (const part of parts) {
-          if (keepServerParts && isServerPart(part)) {
-            serverParts.push({
-              part,
-              ...(lastCallId !== undefined && { afterCallId: lastCallId }),
-              ...(textSinceCall && { afterText: true }),
-            })
+          if (isServerPart(part)) {
+            hasTextInSegment = false
+            if (keepServerParts) {
+              serverParts.push({
+                part,
+                ...(lastCallId !== undefined && { afterCallId: lastCallId }),
+                ...(textSinceCall && { afterText: true }),
+              })
+            }
           }
           if (part.text?.trim() && !part.thought) textSinceCall = true
 
@@ -1259,11 +1270,12 @@ export class GeminiTextAdapter<
                 model,
                 timestamp: Date.now(),
               }
-            } else if (part.text.trim()) {
+            } else if (hasTextInSegment || part.text.trim()) {
+              hasTextInSegment = true
               // Close reasoning before text starts
               yield* closeReasoning()
 
-              // Skip whitespace-only text parts (e.g. "\n" during auto-continuation)
+              // Leading whitespace-only parts (e.g. "\n" during auto-continuation) are skipped above
               // Emit TEXT_MESSAGE_START on first text content
               if (!hasEmittedTextMessageStart) {
                 hasEmittedTextMessageStart = true
@@ -1296,6 +1308,7 @@ export class GeminiTextAdapter<
             const functionArgs = functionCall.args || {}
             lastCallId = toolCallId
             textSinceCall = false
+            hasTextInSegment = false
 
             // Gemini emits thoughtSignature as a Part-level sibling of
             // functionCall (per @google/genai Part type), not nested inside
@@ -1396,13 +1409,13 @@ export class GeminiTextAdapter<
         // registered and started by the per-part loop above.
         yield* emitToolCallEnds()
 
+        // Close reasoning, and text if we had text content
+        yield* closeOpenMessages()
+
         // Reset so a new TEXT_MESSAGE_START is emitted if text follows tool calls
         if (toolCallMap.size > 0) {
           hasEmittedTextMessageStart = false
         }
-
-        // Close reasoning, and text if we had text content
-        yield* closeOpenMessages()
 
         const abnormal =
           finishReason === FinishReason.MAX_TOKENS
@@ -1884,7 +1897,7 @@ export class GeminiTextAdapter<
     const mappedThinkingConfig = geminiThinkingConfig(
       options.model,
       options.reasoning,
-      GEMINI_MODEL_REASONING[options.model],
+      GEMINI_MODEL_REASONING[options.model] ?? this['~customReasoning'],
     )
 
     const normalizedPrompts = normalizeSystemPrompts(options.systemPrompts)

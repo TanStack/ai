@@ -197,7 +197,7 @@ type ChunkFamily = 'TEXT_MESSAGE' | 'TOOL_CALL' | 'REASONING_MESSAGE'
  * Subagent lifecycle events stay here too: the child processor owns that
  * lane, and SUBAGENT_FINISHED or SUBAGENT_ERROR finalizes the child.
  */
-const CHUNK_PASS_THROUGH: ReadonlySet<string> = new Set([
+export const CHUNK_PASS_THROUGH: ReadonlySet<string> = new Set([
   'RAW',
   'ACTIVITY_SNAPSHOT',
   'ACTIVITY_DELTA',

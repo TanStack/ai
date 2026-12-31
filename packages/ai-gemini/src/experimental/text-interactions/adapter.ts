@@ -19,15 +19,18 @@ import {
 } from '../../tools/gemini-provider-tool'
 import {
   assertUniqueToolNames,
+  tanstackMetadata,
   toRunErrorDetails,
 } from '@tanstack/ai/adapter-internals'
 import { interactionsThinking } from '../../text/reasoning'
 import { GEMINI_MODEL_REASONING } from '../../model-meta'
 import { buildGeminiInteractionsUsage } from '../../usage'
 import {
+  buildInteractionsInput,
   prepareGeminiMessagesForReplay,
   withGeminiSource,
 } from '../../adapters/text'
+import type { InteractionStep } from '../../adapters/text'
 import type { InternalLogger } from '@tanstack/ai/adapter-internals'
 import type {
   GeminiChatModelToolCapabilitiesByName,
@@ -93,14 +96,7 @@ type UserInputStep = {
   type: 'user_input'
   content: Array<ContentBlock>
 }
-type FunctionResultStep = {
-  type: 'function_result'
-  call_id: string
-  name?: string
-  result: string
-}
-type InteractionsStep = UserInputStep | FunctionResultStep
-type InteractionsRequestInput = Array<InteractionsStep>
+type InteractionsRequestInput = Array<UserInputStep | InteractionStep>
 
 // Concrete wire shape we send to `client.interactions.create`. The SDK's
 // own param union types `input` as `string | Content[] | Turn[] | ...`
@@ -174,18 +170,16 @@ type ResolveToolCapabilities<TModel extends string> =
     : readonly []
 
 /**
- * Tree-shakeable adapter for Gemini's stateful Interactions API. Routes
+ * Tree-shakeable adapter for Gemini's Interactions API. Routes
  * through `client.interactions.create` and surfaces the server-assigned
  * `interactionId` via an AG-UI `CUSTOM` event with
  * `name: 'gemini.interactionId'` emitted just before `RUN_FINISHED`; pass
  * that id back on the next turn via `modelOptions.previous_interaction_id`
  * to continue the conversation without resending history.
  *
- * The Interactions API does NOT support stateless multi-turn replay —
- * passing more than one message in `messages` without a
- * `previous_interaction_id` throws. For a chat UI that maintains local
- * history (e.g. `useChat`), see the "Wiring with `useChat`" section of
- * `docs/adapters/gemini.md` for the canonical client/server pattern.
+ * On a new user turn without `previous_interaction_id`, the adapter sends
+ * the full `messages`, including signed thinking steps and tool calls. Set
+ * `modelOptions.store` to false to keep nothing on Google's server.
  *
  * Supports user-defined function tools and the built-in tools
  * `google_search`, `code_execution`, `url_context`, `file_search`, and
@@ -201,7 +195,7 @@ type ResolveToolCapabilities<TModel extends string> =
  * merely *named* `mcp_server` is an ordinary function and is sent as a function
  * declaration like any other.
  *
- * @experimental Interactions API is in Beta per Google; shapes may change.
+ * @experimental The adapter can change between minor releases.
  * @see https://ai.google.dev/gemini-api/docs/interactions
  */
 export class GeminiTextInteractionsAdapter<
@@ -237,13 +231,15 @@ export class GeminiTextInteractionsAdapter<
   //      `chatStream` call with accumulated tool messages).
   //   2. The agentic-structured composition: a `chatStream` run followed
   //      by `structuredOutput` on the accumulated messages.
-  // Cross-request chaining is the caller's job via
-  // `modelOptions.previous_interaction_id`. To keep stale ids from
-  // chaining a brand-new turn, `chatStream` evicts at the START when
-  // the caller signals fresh-turn intent (no caller-provided id AND a
-  // single user message — anything else is a follow-up). Errors evict
-  // immediately so a failed turn never chains into the next one.
+  // A new user turn needs an explicit id to chain. Unstored responses
+  // cannot serve as parents, even inside the same tool loop.
   private readonly interactionIdByThread = new Map<string, string>()
+  // The last interaction per threadId that called tools in a run with a
+  // caller-provided id. See `buildRequest`.
+  private readonly toolCallsByThread = new Map<
+    string,
+    { startedFrom: string; interactionId: string; toolCallIds: Set<string> }
+  >()
 
   constructor(
     { defaultModelOptions, ...config }: GeminiTextInteractionsConfig,
@@ -264,6 +260,50 @@ export class GeminiTextInteractionsAdapter<
         ? 'google-vertex'
         : 'google'
     this.client = createGeminiClient(config)
+  }
+
+  /**
+   * Builds the request and picks `previous_interaction_id`.
+   *
+   * Default: the caller's id, else the id captured on this thread. The captured
+   * id chains the iterations of an agent loop, and the `structuredOutput` call
+   * after one. A new user turn or `store: false` drops the captured id, so the
+   * request carries the full history.
+   *
+   * Exception: the caller's id stays the same for the whole run, but a tool
+   * result must go to the interaction that made the call. If the input has a
+   * `function_result` for a call in `toolCallsByThread`, and the caller still
+   * passes the id that run started from, the recorded interaction id is used.
+   * Only stored interactions are recorded.
+   */
+  private buildRequest(
+    options: TextOptions<GeminiTextInteractionsProviderOptions>,
+  ): GeminiInteractionsRequestBody {
+    const { threadId, modelOptions, messages } = options
+    const provided = modelOptions?.previous_interaction_id
+    const newTurn = messages.at(-1)?.role === 'user'
+    if (modelOptions?.store === false || newTurn) {
+      this.interactionIdByThread.delete(threadId)
+    }
+    if (newTurn && !provided) this.toolCallsByThread.delete(threadId)
+    const request = buildInteractionsRequest(
+      options,
+      provided ?? this.interactionIdByThread.get(threadId),
+      this.provider,
+    )
+    const calls = this.toolCallsByThread.get(threadId)
+    if (
+      calls &&
+      calls.startedFrom === provided &&
+      request.input.some(
+        (step) =>
+          step.type === 'function_result' &&
+          calls.toolCallIds.has(step.call_id),
+      )
+    ) {
+      request.previous_interaction_id = calls.interactionId
+    }
+    return request
   }
 
   async *chatStream(
@@ -290,25 +330,7 @@ export class GeminiTextInteractionsAdapter<
     const timestamp = Date.now()
     const { logger } = options
 
-    // Fresh-turn intent: caller didn't thread an id AND only a single
-    // user message is queued. Drop any stale captured id so we don't
-    // silently chain off a prior turn the caller doesn't know about.
-    // Multi-message inputs are follow-ups (agent-loop iteration or
-    // structuredOutput composition) and keep the Map entry.
-    if (
-      !options.modelOptions?.previous_interaction_id &&
-      options.messages.length === 1 &&
-      options.messages[0]?.role === 'user'
-    ) {
-      this.interactionIdByThread.delete(threadId)
-    }
-
-    // Resolve `previous_interaction_id`. Caller-provided wins; otherwise
-    // fall back to the id we captured during a prior iteration of this
-    // same agent-loop run (matched by threadId).
-    const effectivePreviousInteractionId =
-      options.modelOptions?.previous_interaction_id ??
-      this.interactionIdByThread.get(threadId)
+    const toolCallIds = new Set<string>()
 
     let sawTerminalEvent = false
     // Sentinel for the `.return()` abandonment path. Set to `true` only at
@@ -320,13 +342,7 @@ export class GeminiTextInteractionsAdapter<
     // map entry for an agent-loop iteration that will now never run.
     let completedTryBlock = false
     try {
-      const request = buildInteractionsRequest({
-        ...options,
-        modelOptions: {
-          ...options.modelOptions,
-          previous_interaction_id: effectivePreviousInteractionId,
-        },
-      })
+      const request = this.buildRequest(options)
       logger.request(
         `activity=chat provider=gemini-text-interactions model=${this.model} messages=${options.messages.length} tools=${options.tools?.length ?? 0} stream=true`,
         {
@@ -362,12 +378,24 @@ export class GeminiTextInteractionsAdapter<
         // narrow via the literal `name` and trust the typed
         // construction inside `translateInteractionEvents`.
         if (
+          options.modelOptions?.store !== false &&
           chunk.type === EventType.CUSTOM &&
           chunk.name === 'gemini.interactionId'
         ) {
           const value =
             chunk.value as GeminiInteractionsCustomEventValue<'gemini.interactionId'>
           this.interactionIdByThread.set(threadId, value.interactionId)
+          const startedFrom = options.modelOptions?.previous_interaction_id
+          if (startedFrom && toolCallIds.size > 0) {
+            this.toolCallsByThread.set(threadId, {
+              startedFrom,
+              interactionId: value.interactionId,
+              toolCallIds,
+            })
+          }
+        }
+        if (chunk.type === EventType.TOOL_CALL_START) {
+          toolCallIds.add(chunk.toolCallId)
         }
         if (chunk.type === EventType.RUN_FINISHED) {
           sawTerminalEvent = true
@@ -447,29 +475,13 @@ export class GeminiTextInteractionsAdapter<
   ): Promise<StructuredOutputResult<unknown>> {
     const { chatOptions, outputSchema } = options
     const { logger } = chatOptions
-    const threadId = chatOptions.threadId
-
-    // Mirror the chatStream fallback: the agentic-structured flow runs
-    // the chat loop first and then calls structuredOutput with the
-    // accumulated `messages`. If any tool ran during the loop, the
-    // messages include assistant/tool turns; without a chained
-    // previous_interaction_id those would throw "cannot send prior
-    // conversation history on a fresh interaction".
-    const effectivePreviousInteractionId =
-      chatOptions.modelOptions?.previous_interaction_id ??
-      this.interactionIdByThread.get(threadId)
-
-    const baseRequest = buildInteractionsRequest({
+    const baseRequest = this.buildRequest({
       ...chatOptions,
       messages: prepareGeminiMessagesForReplay(chatOptions.messages, {
         provider: this.provider,
         api: this.api,
         model: chatOptions.model,
       }),
-      modelOptions: {
-        ...chatOptions.modelOptions,
-        previous_interaction_id: effectivePreviousInteractionId,
-      },
     })
 
     // SDK 2.x: `response_mime_type` has been removed and `response_format`
@@ -571,16 +583,7 @@ export class GeminiTextInteractionsAdapter<
     const runId = chatOptions.runId ?? generateId(this.name)
     const threadId = chatOptions.threadId
     const timestamp = Date.now()
-    const effectivePreviousInteractionId =
-      chatOptions.modelOptions?.previous_interaction_id ??
-      this.interactionIdByThread.get(threadId)
-    const baseRequest = buildInteractionsRequest({
-      ...chatOptions,
-      modelOptions: {
-        ...chatOptions.modelOptions,
-        previous_interaction_id: effectivePreviousInteractionId,
-      },
-    })
+    const baseRequest = this.buildRequest(chatOptions)
     const request: GeminiInteractionsRequestBody = {
       ...baseRequest,
       stream: true,
@@ -620,6 +623,7 @@ export class GeminiTextInteractionsAdapter<
         if (chunk.type === EventType.TEXT_MESSAGE_CONTENT)
           rawText += chunk.delta
         if (
+          chatOptions.modelOptions?.store !== false &&
           chunk.type === EventType.CUSTOM &&
           chunk.name === 'gemini.interactionId'
         ) {
@@ -735,7 +739,7 @@ function interactionsStructuredStreamError(
   }
 }
 
-/** @experimental Interactions API is in Beta. */
+/** @experimental The adapter can change between minor releases. */
 export function createGeminiTextInteractions<TModel extends GeminiModels>(
   model: TModel,
   apiKey: string,
@@ -749,7 +753,7 @@ export function createGeminiTextInteractions<TModel extends GeminiModels>(
   return new GeminiTextInteractionsAdapter({ apiKey, ...config }, model)
 }
 
-/** @experimental Interactions API is in Beta. */
+/** @experimental The adapter can change between minor releases. */
 export function geminiTextInteractions<TModel extends GeminiModels>(
   model: TModel,
   config?: Omit<GeminiTextInteractionsConfig, 'apiKey'>,
@@ -765,6 +769,8 @@ export function geminiTextInteractions<TModel extends GeminiModels>(
 
 function buildInteractionsRequest(
   options: TextOptions<GeminiTextInteractionsProviderOptions>,
+  previousId: string | undefined,
+  provider: string,
 ): GeminiInteractionsRequestBody {
   const modelOpts = options.modelOptions
 
@@ -787,13 +793,15 @@ function buildInteractionsRequest(
 
   const input = convertMessagesToInteractionsInput(
     options.messages,
-    modelOpts?.previous_interaction_id !== undefined,
+    previousId !== undefined,
+    provider,
+    options.model,
   )
 
   return {
     model: options.model,
     input,
-    previous_interaction_id: modelOpts?.previous_interaction_id,
+    previous_interaction_id: previousId,
     system_instruction: systemInstruction,
     tools: convertToolsToInteractionsFormat(options.tools),
     generation_config: hasGenerationConfig ? generationConfig : undefined,
@@ -817,12 +825,12 @@ function buildInteractionsRequest(
 // When `hasPreviousInteraction` is true the server holds the transcript
 // up through the last assistant turn, so we only send the steps that
 // come after it (a new `user_input`, one or more `function_result`s
-// continuing a tool call, etc.). Otherwise the conversation is fresh
-// and only the latest user turn is supported — multi-turn replay
-// without `previous_interaction_id` is not part of the API contract.
+// continuing a tool call, etc.). Otherwise replay the full history.
 function convertMessagesToInteractionsInput(
   messages: Array<ModelMessage>,
   hasPreviousInteraction: boolean,
+  provider: string,
+  model: string,
 ): InteractionsRequestInput {
   const toolCallIdToName = new Map<string, string>()
   for (const msg of messages) {
@@ -844,34 +852,18 @@ function convertMessagesToInteractionsInput(
   }
 
   if (!hasPreviousInteraction) {
-    const [only, ...rest] = source
-    if (!only) {
+    const first = source[0]
+    if (!first) {
       throw new Error('Gemini Interactions adapter: no messages to send.')
     }
-    if (rest.length > 0) {
+    if (first.role !== 'user') {
       throw new Error(
-        'Gemini Interactions adapter: cannot send prior conversation history on a fresh interaction. Either set modelOptions.previous_interaction_id to chain prior turns server-side, or trim the message list to a single new user turn. See docs/adapters/gemini.md ("Wiring with useChat") for the canonical client/server pattern.',
+        `Gemini Interactions adapter: the first message of a fresh interaction must be a user turn (got role="${first.role}"). Set modelOptions.previous_interaction_id to continue an existing interaction.`,
       )
     }
-    if (only.role !== 'user') {
-      throw new Error(
-        `Gemini Interactions adapter: the first message of a fresh interaction must be a user turn (got role="${only.role}"). Set modelOptions.previous_interaction_id to continue an existing interaction.`,
-      )
-    }
-    const content = messageToContentBlocks(only)
-    if (content.length === 0) {
-      throw new Error(
-        'Gemini Interactions adapter: the user message produced no content blocks to send.',
-      )
-    }
-    return [{ type: 'user_input', content }]
   }
 
-  // Chained path: each post-assistant message becomes one Step. A user
-  // reply maps to `user_input`; a tool reply maps to `function_result`.
-  // Assistant turns shouldn't appear here (sliced off above) — if one
-  // somehow does we skip it rather than letting it shape the wire.
-  const steps: Array<InteractionsStep> = []
+  const steps: InteractionsRequestInput = []
   for (const msg of source) {
     if (msg.role === 'tool' && msg.toolCallId) {
       const result = serializeToolResultContent(msg.content)
@@ -885,7 +877,34 @@ function convertMessagesToInteractionsInput(
       const content = messageToContentBlocks(msg)
       if (content.length > 0) {
         steps.push({ type: 'user_input', content })
+      } else if (!hasPreviousInteraction && msg === source[0]) {
+        throw new Error(
+          'Gemini Interactions adapter: the user message produced no content blocks to send.',
+        )
       }
+    } else if (msg.role === 'assistant') {
+      // Use the same ordered thoughts, text and calls as agentic video.
+      const assistant = buildInteractionsInput([msg])
+      const origin = tanstackMetadata(msg.metadata)?.source
+      if (
+        origin &&
+        (origin.provider !== provider ||
+          origin.api !== 'google-interactions' ||
+          origin.model !== model)
+      ) {
+        // Replay strips signatures from other models. Only the first call
+        // in a parallel batch needs Google's placeholder for imported calls.
+        const firstCall = assistant.findIndex(
+          (step) => step.type === 'function_call',
+        )
+        if (firstCall !== -1)
+          assistant.splice(firstCall, 0, {
+            type: 'thought',
+            signature: 'skip_thought_signature_validator',
+            summary: [],
+          })
+      }
+      steps.push(...assistant)
     }
   }
   if (steps.length === 0) {
@@ -1260,7 +1279,7 @@ async function* translateInteractionEvents(
   const toolCalls = new Map<string, ToolCallState>()
   let nextToolIndex = 0
   let reasoningMessageId: string | null = null
-  let hasClosedReasoning = false
+  let thoughtSignature: string | undefined
   // SDK 2.x routes events by step `index`, not by content id. We need to
   // map the index of an in-flight `function_call` step back to the tool
   // call id so subsequent `step.delta` (arguments_delta) and `step.stop`
@@ -1273,9 +1292,39 @@ async function* translateInteractionEvents(
   // fragment isn't yet syntactically complete.
   const argStringByToolCallId = new Map<string, string>()
 
+  const openReasoning = function* (): Generator<AdapterYieldChunk, string> {
+    if (reasoningMessageId === null) {
+      reasoningMessageId = generateId(adapterName)
+      yield {
+        type: EventType.REASONING_START,
+        messageId: reasoningMessageId,
+        model,
+        timestamp,
+      }
+      yield {
+        type: EventType.REASONING_MESSAGE_START,
+        messageId: reasoningMessageId,
+        role: 'reasoning',
+        model,
+        timestamp,
+      }
+    }
+    return reasoningMessageId
+  }
+
   const closeReasoningIfNeeded = function* (): Generator<AdapterYieldChunk> {
-    if (reasoningMessageId && !hasClosedReasoning) {
-      hasClosedReasoning = true
+    if (reasoningMessageId) {
+      if (thoughtSignature) {
+        yield {
+          type: EventType.REASONING_ENCRYPTED_VALUE,
+          subtype: 'message',
+          entityId: reasoningMessageId,
+          encryptedValue: thoughtSignature,
+          model,
+          timestamp,
+        }
+        thoughtSignature = undefined
+      }
       yield {
         type: EventType.REASONING_MESSAGE_END,
         messageId: reasoningMessageId,
@@ -1293,7 +1342,6 @@ async function* translateInteractionEvents(
       // fresh reasoning block instead of re-using an already-ended
       // messageId, which would violate AG-UI ordering.
       reasoningMessageId = null
-      hasClosedReasoning = false
     }
   }
 
@@ -1420,31 +1468,17 @@ async function* translateInteractionEvents(
             break
           }
           case 'thought': {
+            thoughtSignature = step.signature
             // Open the reasoning block lazily — content lands here via
             // `step.delta { thought_summary }` events. If the server
             // ships a non-empty `summary` array up-front (rare, unary
             // responses), surface it immediately.
-            if (reasoningMessageId === null) {
-              reasoningMessageId = generateId(adapterName)
-              yield {
-                type: EventType.REASONING_START,
-                messageId: reasoningMessageId,
-                model,
-                timestamp,
-              }
-              yield {
-                type: EventType.REASONING_MESSAGE_START,
-                messageId: reasoningMessageId,
-                role: 'reasoning',
-                model,
-                timestamp,
-              }
-            }
+            const id = yield* openReasoning()
             for (const part of step.summary ?? []) {
               if (part.type !== 'text' || !part.text) continue
               yield {
                 type: EventType.REASONING_MESSAGE_CONTENT,
-                messageId: reasoningMessageId,
+                messageId: id,
                 delta: part.text,
                 model,
                 timestamp,
@@ -1653,29 +1687,20 @@ async function* translateInteractionEvents(
             }
             break
           }
+          case 'thought_signature':
+            if (delta.signature) {
+              yield* openReasoning()
+              thoughtSignature = delta.signature
+            }
+            break
           case 'thought_summary': {
             const thoughtText =
               delta.content && 'text' in delta.content ? delta.content.text : ''
             if (!thoughtText) break
-            if (reasoningMessageId === null) {
-              reasoningMessageId = generateId(adapterName)
-              yield {
-                type: EventType.REASONING_START,
-                messageId: reasoningMessageId,
-                model,
-                timestamp,
-              }
-              yield {
-                type: EventType.REASONING_MESSAGE_START,
-                messageId: reasoningMessageId,
-                role: 'reasoning',
-                model,
-                timestamp,
-              }
-            }
+            const id = yield* openReasoning()
             yield {
               type: EventType.REASONING_MESSAGE_CONTENT,
-              messageId: reasoningMessageId,
+              messageId: id,
               delta: thoughtText,
               model,
               timestamp,
@@ -1685,13 +1710,12 @@ async function* translateInteractionEvents(
           // The remaining StepDelta variants (image/audio/video/document
           // for output modalities a text adapter shouldn't see, tool
           // call/result deltas which are surfaced via step.start in this
-          // adapter, thought_signature, annotation deltas, mcp/google
+          // adapter, annotation deltas, mcp/google
           // maps variants) fall through to the observability default.
           case 'image':
           case 'audio':
           case 'video':
           case 'document':
-          case 'thought_signature':
           case 'text_annotation_delta':
           case 'code_execution_call':
           case 'code_execution_result':
@@ -1717,9 +1741,8 @@ async function* translateInteractionEvents(
       }
 
       case 'step.stop': {
-        // Close any open function_call so downstream consumers get the
-        // matching TOOL_CALL_END once the arguments are complete. Other
-        // step types don't carry adapter-level open state.
+        // Each thought has its own signature, even with no summary.
+        yield* closeReasoningIfNeeded()
         const toolCallId = indexToToolCallId.get(event.index)
         if (toolCallId) {
           const state = toolCalls.get(toolCallId)
