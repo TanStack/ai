@@ -36,6 +36,8 @@ function isUsageCount(value: unknown): value is UsageCount {
     value.schemaVersion === 1 &&
     'tokens' in value &&
     typeof value.tokens === 'number' &&
+    Number.isFinite(value.tokens) &&
+    value.tokens >= 0 &&
     'coveredCount' in value &&
     typeof value.coveredCount === 'number' &&
     Number.isInteger(value.coveredCount) &&
