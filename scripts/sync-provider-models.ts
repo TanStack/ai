@@ -551,12 +551,34 @@ async function createChangeset(changedPackages: Set<string>) {
   )
   console.log(`  Packages: ${Array.from(changedPackages).sort().join(', ')}`)
 }
-function buildChangesetContent(packages: Set<string>): string {
-  const packageLines = Array.from(packages)
-    .sort()
-    .map((pkg) => `'${pkg}': patch`)
-    .join('\n')
-  return `---\n${packageLines}\n---\n\nUpdate model metadata from modelschemas\n`
+
+const catalogByPackage = new Map<string, string>([
+  ...Object.values(PROVIDER_MAP).map(
+    ({ packageName }) => [packageName, 'modelschemas'] as const,
+  ),
+  ['@tanstack/ai-elevenlabs', 'modelschemas'],
+  ['@tanstack/ai-llmgateway', 'LLM Gateway'],
+  ['@tanstack/ai-neon', 'Neon AI Gateway'],
+  ['@tanstack/ai-openrouter', 'OpenRouter'],
+  ['@tanstack/ai-vercel-gateway', 'Vercel AI Gateway'],
+])
+
+export function buildChangesetContent(packages: Set<string>): string {
+  const sorted = Array.from(packages).sort()
+  const packageLines = sorted.map((pkg) => `'${pkg}': patch`).join('\n')
+  const catalogs = new Set(
+    sorted.map((pkg) => {
+      const catalog = catalogByPackage.get(pkg)
+      if (!catalog) {
+        throw new Error(
+          `No catalog name for ${pkg}. Add it to catalogByPackage.`,
+        )
+      }
+      return catalog
+    }),
+  )
+  const sources = new Intl.ListFormat('en').format(catalogs)
+  return `---\n${packageLines}\n---\n\nUpdate model metadata from ${sources}\n`
 }
 
 // Run only as a script, so a test can import `PROVIDER_MAP`.
