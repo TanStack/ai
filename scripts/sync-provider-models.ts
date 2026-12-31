@@ -567,7 +567,15 @@ export function buildChangesetContent(packages: Set<string>): string {
   const sorted = Array.from(packages).sort()
   const packageLines = sorted.map((pkg) => `'${pkg}': patch`).join('\n')
   const catalogs = new Set(
-    sorted.map((pkg) => catalogByPackage.get(pkg) ?? 'provider catalogs'),
+    sorted.map((pkg) => {
+      const catalog = catalogByPackage.get(pkg)
+      if (!catalog) {
+        throw new Error(
+          `No catalog name for ${pkg}. Add it to catalogByPackage.`,
+        )
+      }
+      return catalog
+    }),
   )
   const sources = new Intl.ListFormat('en').format(catalogs)
   return `---\n${packageLines}\n---\n\nUpdate model metadata from ${sources}\n`

@@ -38,4 +38,10 @@ Update model metadata from LLM Gateway, Neon AI Gateway, OpenRouter, and Vercel 
       '\nUpdate model metadata from modelschemas and Neon AI Gateway\n',
     )
   })
+
+  it('rejects a package with no catalog name', () => {
+    expect(() =>
+      buildChangesetContent(new Set(['@tanstack/ai-lovable'])),
+    ).toThrow('No catalog name for @tanstack/ai-lovable')
+  })
 })
