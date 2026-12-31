@@ -29,11 +29,11 @@
 
 # @tanstack/ai-cohere
 
-Cohere adapter for [TanStack AI](https://tanstack.com/ai). It gives you two
-things: multimodal embeddings with `embed-v4.0`, and document reranking with
-Cohere's rerank models — the precision step for RAG and search pipelines.
+Cohere adapter for [TanStack AI](https://tanstack.com/ai). Use it for
+multimodal embeddings, document reranking, and audio transcription.
 
-For chat, summarization, or media, use OpenAI, Anthropic, or Gemini.
+See the [Cohere adapter guide](https://tanstack.com/ai/latest/docs/adapters/cohere)
+for transcription examples and model options.
 
 ## Install
 

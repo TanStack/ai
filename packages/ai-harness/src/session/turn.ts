@@ -78,6 +78,8 @@ import type {
   UIMessage,
 } from '@tanstack/ai'
 import type { AnyHarness } from '../define'
+import type { InputState } from '../log'
+import type { ToolTurn } from '../tool-turn'
 import type { AnyCommand } from '../commands'
 import type { ModelErrorContext } from '../turn'
 import type { MountedPlugins } from '../plugins'
@@ -390,7 +392,17 @@ export abstract class SessionTurn<
       return
     }
     if (this.activeTurn || this.holdTurns > 0) return
-    const next = this.queue.shift()
+    // While the thread waits for interrupts, only the turn that answers them
+    // may start: a prompt queued behind the turn that stopped would fail
+    // with pending interrupts and be lost. It stays queued, in order, and
+    // runs after the answer.
+    let at = 0
+    if (this.interrupted !== undefined) {
+      at = this.queue.findIndex((turn) => turn.resume !== undefined)
+      // A thread that waits for a human is idle once nothing else is queued.
+      if (at < 0) return this.checkIdle()
+    }
+    const [next] = this.queue.splice(at, 1)
     if (!next) return this.checkIdle()
     this.activeTurn = next.operation
     this.activeResume = next.resume !== undefined
@@ -658,6 +670,20 @@ export abstract class SessionTurn<
         return failEarly(error)
       }
     }
+    // A resolve of a `runTool()` turn. The stopped input is still `{ op:
+    // 'tool' }` in the log. Keep that tool, and the call id it used, so
+    // this turn ends when the tool has a result and no model runs.
+    let toolCallInputId = turn.inputId
+    if (turn.answers && turn.tool === undefined) {
+      const saved = resumedToolTurn(
+        this.writer.state.inputs.values(),
+        turn.answers.runId,
+      )
+      if (saved) {
+        turn.tool = saved.tool
+        toolCallInputId = saved.inputId
+      }
+    }
     // While a person answers the thread, no model runs. A resolve and a
     // tool turn still run: they answer work that started before.
     const isHeld =
@@ -868,7 +894,10 @@ export abstract class SessionTurn<
         )
       }
       const model = turn.tool
-        ? new ToolTurnAdapter(turn.tool, `tool-${turn.inputId ?? operation.id}`)
+        ? new ToolTurnAdapter(
+            turn.tool,
+            `tool-${toolCallInputId ?? operation.id}`,
+          )
         : (overrides?.adapter ??
           turnModel ??
           forced ??
@@ -2148,6 +2177,30 @@ function savedRouterPick(
  * new message. The run id goes to `metadata.harness.routedRunId`, so the
  * routed history of a later turn still finds the children of the pass.
  */
+/**
+ * The `runTool()` input that started run `runId`, when the log still has it.
+ * A resolve has its own input id, so the tool call id stays `tool-<inputId>`
+ * of this input.
+ */
+function resumedToolTurn(
+  inputs: Iterable<InputState>,
+  runId: string,
+): { inputId: string; tool: ToolTurn } | undefined {
+  for (const row of inputs) {
+    if (row.operationId !== runId || row.input.op !== 'tool') continue
+    const { name, args, meta } = row.input
+    return {
+      inputId: row.inputId,
+      tool: {
+        name,
+        ...(args !== undefined ? { args } : {}),
+        ...(meta ? { meta } : {}),
+      },
+    }
+  }
+  return undefined
+}
+
 function keptAnswer(message: ModelMessage, index: number) {
   const { metadata } = message
   const tanstack = isRecord(metadata) ? metadata.tanstack : undefined

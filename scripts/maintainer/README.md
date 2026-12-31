@@ -1,9 +1,8 @@
 # Maintainer toolset
 
-Automation that keeps on top of open PRs, issues, and discussions on TanStack
-Source. Discussions are Source Community posts (feature requests and questions).
+Automation that keeps on top of open PRs, issues, and discussions:
 
-- **Sweep** (`.source/workflows/maintainer-sweep.ts`, every 3h): assigns each
+- **Sweep** (`.github/workflows/maintainer-sweep.yml`, every 3h): assigns each
   eligible open PR/issue to a maintainer (drafts and suspected drive-by PRs
   and bot items are skipped), requests the assigned PR maintainer’s review,
   posts a one-time ack comment with a deterministic pre-review checklist, asks
@@ -16,7 +15,7 @@ Source. Discussions are Source Community posts (feature requests and questions).
   contributor replies), new/flagged/stale items, unanswered discussions,
   response-time stats, and review velocity.
 
-Both are **stateless and API-only**. They call only the Source REST API.
+Both are **stateless and API-only**. The sweep uses GitHub and the scorecard uses Source.
 
 - **Metrics:** each run recomputes every metric (first-response time, 7-day
   deltas, SLA clocks) from Source timelines.
@@ -46,9 +45,8 @@ Both are **stateless and API-only**. They call only the Source REST API.
    them. This wins over the core-review rule. The first linked issue with a
    qualifying assignee wins. A missing issue, a non-roster assignee, or an
    assignee who authored the PR falls through to the steps below.
-2. Route unassigned core-owned PRs first. Read the CODEOWNERS rules of the
-   default branch from Source `/codeowners`, including last-match and ownerless
-   exceptions.
+2. Route unassigned core-owned PRs first. Read `.github/CODEOWNERS` from the
+   default branch through GitHub, including last-match and ownerless exceptions.
    Assign these PRs to `AlemTuzlak`, regardless of load. If Alem authored the PR,
    choose another maintainer with the fewest assigned PRs.
 3. Route other unassigned PRs to the least-loaded maintainer who is not the
@@ -64,12 +62,9 @@ in place. Core approval and author exclusions can prevent a perfectly even
 split; later assignments fill the smaller queues first.
 
 The sweep requests reviews from PR assignees unless they authored the PR,
-already have a pending request, or have submitted a review. A core-owned PR
-also requests each person listed on `@TanStack/tanstack-core` in `/codeowners`.
-This also repairs a run that assigned a PR but failed before requesting review.
-It does not keep re-requesting completed reviews. Dry-run output includes
-review requests. A forbidden assign does not post the ack that would name that
-assignee.
+already have a pending request, or have submitted a review. This also repairs a
+run that assigned a PR but failed before requesting review. It does not keep
+re-requesting completed reviews. Dry-run output includes review requests.
 
 ## Review velocity
 
@@ -88,28 +83,18 @@ PR files, review requests, and review timelines are paginated, so a core-owned
 path or first review beyond the first page is included. Assignment/request
 activity does not count as a conversation reply or reset SLA clocks.
 
-## What the jobs need on Source
+## Running in CI
 
-- **Token:** each job uses its run token (`TSS_TOKEN`). You do not add a
-  secret.
-- **Sweep permissions:** `issues: 'triage'` (labels, assignees, review
-  requests) and `comment: 'any'` (comments on issues and PRs), set in
-  `maintainer-sweep.ts`. Both work only in a protected run. The `main` branch
-  rule requires a PR, so the scheduled run on `main` is protected.
-- **Scorecard:** read only. A Discord webhook URL cannot be a Source CI secret,
-  so the CI digest stays in the job log.
+The sweep uses the default GitHub Actions token. Manual runs default to a
+dry run. Scheduled runs write to GitHub every three hours.
 
-The sweep writes as the TanStack Source bot. If a token cannot assign people or
-request reviews (HTTP 403), the sweep skips that write with a warning and goes
-on.
-
-**Dry run in CI:** start a manual run of `maintainer-sweep`. Its `dry_run`
-input is on by default. A scheduled run always writes.
+The scorecard uses the read-only Source run token and logs the digest.
 
 ## Running locally
 
 ```bash
-# Log in once. The scripts use the token of this login.
+# GitHub for the sweep, Source for the scorecard
+gh auth login
 src auth login
 
 # Dry-run: prints the mutation plan / digest, changes nothing
@@ -120,13 +105,14 @@ pnpm maintainer:scorecard --dry-run
 pnpm test:maintainer
 ```
 
-Both entries use the first token that they find:
+The sweep uses `GITHUB_TOKEN`, `GH_TOKEN`, or `gh auth token`.
+The scorecard uses the first available token in this order.
 
 1. `SOURCE_MAINTAINER_TOKEN`
 2. `TSS_TOKEN` (set in every Source CI job)
 3. `src auth token` (your `src` login)
 
-Two more variables change the target:
+Two more variables change the scorecard target.
 
 - `TSS_FORGE_URL`: the API base URL. The default is
   `https://source.tanstack.com/api/v1`.
@@ -137,10 +123,11 @@ To post the digest to Discord, set `DISCORD_WEBHOOK_URL` and run
 
 ## Layout
 
-Only the I/O files call Source. To change the routing or SLA rules, edit the
+Only the I/O files call GitHub or Source. To change the routing or SLA rules, edit the
 pure files.
 
-- **Reads:** `source.ts` (REST client and cursor pager) and `collect.ts` (open
+- **GitHub reads:** `github.ts` and `collect-github.ts`.
+- **Source reads:** `source.ts` (REST client and cursor pager) and `collect.ts` (open
   and closed items, timelines, PR detail, files, check runs, `/codeowners`,
   `/assignees`, Community discussions).
 - **Writes:** `actions.ts` (assignees, review requests, comments, labels).

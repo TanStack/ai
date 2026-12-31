@@ -75,6 +75,6 @@
     "@tanstack/ai-code-mode": "workspace:*",
     "@tanstack/ai-isolate-quickjs": "workspace:*",
     "@tanstack/ai-mcp": "workspace:*",
-    "@vitest/coverage-v8": "4.1.12"
+    "@vitest/coverage-v8": "5.1.2"
   }
 }

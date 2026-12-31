@@ -3,8 +3,8 @@ import type { CustomEvent, StreamChunk } from '@tanstack/ai'
 
 /**
  * `CUSTOM` event carrying the server-assigned Interactions API id. Emitted
- * immediately before `RUN_FINISHED` on a successful run; pass `interactionId`
- * back as `modelOptions.previous_interaction_id` to continue the conversation.
+ * immediately before `RUN_FINISHED` on a successful run. For stored
+ * interactions, pass `interactionId` as `modelOptions.previous_interaction_id` to continue.
  */
 export interface GeminiInteractionIdEvent extends Omit<
   CustomEvent,

@@ -21,16 +21,26 @@ const messages = [
 /**
  * `?mode=many`: `keyedAdapters` with OpenAI and Anthropic. The route builds the
  * adapter of the provider whose key the user sent, and reports which provider
- * got which credential.
+ * received the test key.
  */
 async function many(request: Request, testId: string | undefined) {
-  const sent: { provider?: string; credential?: string | null } = {}
+  const sent: {
+    provider?: string
+    bearerMatches?: boolean
+    hasApiKey?: boolean
+  } = {}
   const record =
-    (provider: string, header: string): typeof fetch =>
+    (provider: string, expectedKey: string): typeof fetch =>
     (input, init) => {
+      const outgoing = new Request(input, init)
+      const authorization = outgoing.headers.get('authorization')
       sent.provider = provider
-      sent.credential = new Headers(init?.headers).get(header)
-      return fetch(input, init)
+      sent.bearerMatches = authorization === 'Bearer ' + expectedKey
+      sent.hasApiKey = outgoing.headers.has('x-api-key')
+      if (!sent.bearerMatches || sent.hasApiKey) {
+        throw new Error('Unexpected provider authentication headers')
+      }
+      return fetch(outgoing)
     }
   const defaultHeaders = testId ? { 'X-Test-Id': testId } : undefined
   const models = keyedAdapters({
@@ -38,13 +48,13 @@ async function many(request: Request, testId: string | undefined) {
       createOpenaiChat('gpt-5.2', key, {
         baseURL: `${LLMOCK_DEFAULT_BASE}/v1`,
         defaultHeaders,
-        fetch: record('openai', 'authorization'),
+        fetch: record('openai', 'sk-e2e-keyed-1234'),
       }),
     anthropic: (key) =>
       createAnthropicChat('claude-haiku-4-5', key, {
         baseURL: LLMOCK_DEFAULT_BASE,
         defaultHeaders,
-        fetch: record('anthropic', 'x-api-key'),
+        fetch: record('anthropic', 'sk-e2e-keyed-5678'),
       }),
   })
   const adapter = keyedAdapterFromRequest(request, models)
@@ -61,13 +71,13 @@ async function many(request: Request, testId: string | undefined) {
 /**
  * Builds a `keyedAdapter` with the user's key from the BYOK request header,
  * then chats against aimock. aimock redacts `authorization` in its journal,
- * so the adapter's `fetch` records the header the provider gets.
+ * so the adapter's `fetch` checks the header the provider gets.
  */
 export const Route = createFileRoute('/api/keyed-adapter')({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        let authorization: string | null = null
+        let bearerMatches = false
         const testId = request.headers.get('x-test-id') ?? undefined
         if (new URL(request.url).searchParams.get('mode') === 'many') {
           return many(request, testId)
@@ -77,8 +87,13 @@ export const Route = createFileRoute('/api/keyed-adapter')({
             baseURL: `${LLMOCK_DEFAULT_BASE}/v1`,
             defaultHeaders: testId ? { 'X-Test-Id': testId } : undefined,
             fetch: (input, init) => {
-              authorization = new Headers(init?.headers).get('authorization')
-              return fetch(input, init)
+              const outgoing = new Request(input, init)
+              bearerMatches =
+                outgoing.headers.get('authorization') ===
+                'Bearer sk-e2e-keyed-1234'
+              if (!bearerMatches)
+                throw new Error('Unexpected provider authentication headers')
+              return fetch(outgoing)
             },
           }),
         )
@@ -92,7 +107,7 @@ export const Route = createFileRoute('/api/keyed-adapter')({
           messages,
           stream: false,
         })
-        return Response.json({ text, authorization })
+        return Response.json({ text, bearerMatches })
       },
     },
   },

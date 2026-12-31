@@ -34,7 +34,9 @@ const DUMMY_KEY = 'sk-e2e-test-dummy-key'
  * detail level. The model response is irrelevant to the assertion.
  *
  * With `catalog=search` the catalog lists no names, and the scripted model
- * finds `check_stock` with a query, then calls it.
+ * finds `check_stock` with a query, then calls it. The 11 reports share two
+ * words with that query, so `check_stock` is found only if a rare word counts
+ * more than common ones.
  */
 const searchInventory = toolDefinition({
   name: 'search_inventory',
@@ -49,6 +51,15 @@ const checkStock = toolDefinition({
   inputSchema: z.object({ guitarId: z.number() }),
   lazy: true,
 }).server(async () => JSON.stringify({ ok: true }))
+
+const reports = Array.from({ length: 11 }, (_, index) =>
+  toolDefinition({
+    name: `report_${index}`,
+    description: 'Get the current report.',
+    inputSchema: z.object({}),
+    lazy: true,
+  }).server(async () => JSON.stringify({ ok: true })),
+)
 
 const VALID_INCLUDE = new Set<
   NonNullable<LazyToolsConfig['includeDescription']>
@@ -164,6 +175,7 @@ export const Route = createFileRoute('/api/lazy-tools-wire')({
             tools: [
               searchInventory,
               initRestore ? trackCheckStock : checkStock,
+              ...(search ? reports : []),
             ],
             middleware,
             lazyToolsConfig: search

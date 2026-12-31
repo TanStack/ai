@@ -30,7 +30,7 @@ export function contentSourceToFalUrl(source: ContentPartSource): string {
 /**
  * The image-conditioning fields the mappers may set, narrowed to the ones
  * that actually exist on the given endpoint's input type. For endpoints
- * unknown to the installed `@fal-ai/client` this widens to all known field
+ * unknown to the generated endpoint map, this widens to all known field
  * names.
  */
 export type FalImageInputFields<TModel extends string> = Partial<
@@ -43,8 +43,8 @@ export type FalImageInputFields<TModel extends string> = Partial<
 /**
  * Default field per routing role. Endpoint-specific deviations live in the
  * generated `FAL_IMAGE_FIELD_OVERRIDES` map (regenerate with
- * `pnpm generate:fal-image-fields`); these defaults must stay in sync with
- * `DEFAULTS` in scripts/generate-fal-image-field-map.ts.
+ * `pnpm generate:provider-clients`). These defaults are the fallback when
+ * an endpoint has no override.
  */
 const DEFAULT_FIELDS = {
   single: 'image_url',
@@ -57,8 +57,8 @@ const DEFAULT_FIELDS = {
 } satisfies Required<FalImageFieldOverride>
 
 /**
- * Field names that accept an array of images. The generator asserts the
- * SDK types agree with this set, so wrap-vs-scalar decisions stay correct.
+ * Field names that accept an array of images. The mapper uses this set
+ * to decide wrap-vs-scalar.
  */
 const LIST_FIELDS = new Set<string>([
   'image_urls',
@@ -71,12 +71,15 @@ const LIST_FIELDS = new Set<string>([
  * Resolve the per-role field names for a model: defaults, then the generated
  * overrides, or the hand-kept ones for live endpoints the SDK has no types for.
  */
-function fieldSpecFor(model: string): Required<FalImageFieldOverride> {
+function fieldSpecFor(
+  model: string,
+  override?: FalImageFieldOverride,
+): Required<FalImageFieldOverride> {
   const overrides =
     (FAL_IMAGE_FIELD_OVERRIDES as Record<string, FalImageFieldOverride>)[
       model
     ] ?? FAL_LEGACY_IMAGE_FIELD_OVERRIDES[model]
-  return { ...DEFAULT_FIELDS, ...overrides }
+  return { ...DEFAULT_FIELDS, ...overrides, ...override }
 }
 
 /**
@@ -170,10 +173,16 @@ function bucketByRole(
 export function mapImageInputsToFalFields<TModel extends FalModel>(
   model: TModel,
   imageInputs?: ReadonlyArray<ImagePart<MediaInputMetadata>>,
+  /**
+   * Field names for one call. The 3D mapper passes these when the endpoint
+   * is not in the image-activity map (Hunyuan `input_image_url`, Rodin
+   * `input_image_urls`).
+   */
+  override?: FalImageFieldOverride,
 ): FalImageInputFields<TModel> {
   if (!imageInputs || imageInputs.length === 0) return {}
 
-  const spec = fieldSpecFor(model)
+  const spec = fieldSpecFor(model, override)
   const { sources, masks, controls, references, starts, ends } =
     bucketByRole(imageInputs)
   // Frame roles aren't meaningful for image generation; treat as the

@@ -135,6 +135,7 @@ export function createBindingFetch({
       returnRawResponse: true,
       ...(gateway && { gateway }),
       ...(defaultHeaders && { extraHeaders: defaultHeaders }),
+      ...(init?.signal && { signal: init.signal }),
     })) as Response
     return await normalizeResponse(response)
   }
@@ -215,14 +216,15 @@ export function cloudflareBindingFetch(
       JSON.parse(init.body)
     const id = model ?? ''
     const extraHeaders = forwardedHeaders(init.headers)
+    const { signal } = init
+    signal?.throwIfAborted()
     const pending = run(id.startsWith(prefix) ? id : prefix + id, body, {
       returnRawResponse: true,
       ...(gateway && { gateway }),
       ...(Object.keys(extraHeaders).length > 0 && { extraHeaders }),
+      ...(signal && { signal }),
     })
-    // `env.AI.run` takes no signal, so an abort rejects the wait instead.
-    const { signal } = init
-    signal?.throwIfAborted()
+    // An older runtime ignores the signal, so an abort also rejects the wait.
     const response = await (signal
       ? Promise.race([
           pending,

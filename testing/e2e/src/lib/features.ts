@@ -91,7 +91,12 @@ export const featureConfigs: Record<Feature, FeatureConfig> = {
   'structured-output-stream': {
     tools: [],
     modelOptions: {},
-    modelOverrides: { byteplus: BYTEPLUS_STRUCTURED_MODEL },
+    modelOverrides: {
+      byteplus: BYTEPLUS_STRUCTURED_MODEL,
+      // Gemini 3+ sends a whole Chat Completions answer in one chunk, and this
+      // feature counts deltas.
+      neon: 'glm-5-2',
+    },
   },
   'multi-turn-structured': {
     tools: [],

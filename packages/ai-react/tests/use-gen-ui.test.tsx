@@ -70,4 +70,52 @@ describe('useGenUi', () => {
     expect(result.current[0]?.extra).toEqual({ version: 'v2' })
     expect(calls).toBe(2)
   })
+
+  it('calls extractSurfaces when sendActivityTypes match no parts', () => {
+    const adapter = defineGenUIAdapter({
+      name: 'text-surface',
+      client: {
+        sendActivityTypes: ['activity-only'],
+        extractSurfaces(messages) {
+          const texts: Array<{ content: string }> = []
+          for (const message of messages) {
+            for (const part of message.parts) {
+              if (
+                typeof part === 'object' &&
+                part !== null &&
+                'type' in part &&
+                part.type === 'text' &&
+                'content' in part &&
+                typeof part.content === 'string'
+              ) {
+                texts.push({ content: part.content })
+              }
+            }
+          }
+          return texts.map((part, index) => ({
+            id: `text-${index}`,
+            status: 'ready' as const,
+            document: { text: part.content },
+            issues: [],
+            extra: {},
+          }))
+        },
+      },
+    })
+    const { result } = renderHook(() =>
+      useGenUi({
+        adapter,
+        messages: [{ parts: [{ type: 'text', content: 'hi' }] }],
+      }),
+    )
+    expect(result.current).toEqual([
+      {
+        id: 'text-0',
+        status: 'ready',
+        document: { text: 'hi' },
+        issues: [],
+        extra: {},
+      },
+    ])
+  })
 })
