@@ -16,7 +16,7 @@
   "dependencies": {
     "@ai-sdk/openai": "4.0.137",
     "@ai-sdk/react": "4.0.205",
-    "@anthropic-ai/sdk": "^0.135.0",
+    "@anthropic-ai/sdk": "^1.20.0",
     "@copilotkit/aimock": "^1.62.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@modelcontextprotocol/server": "^2.6.0",

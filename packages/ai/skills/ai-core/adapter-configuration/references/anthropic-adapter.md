@@ -25,12 +25,12 @@ import { anthropicText } from '@tanstack/ai-anthropic'
 | ------------------- | -------------- | ---------- | ------------------------------------------- |
 | `claude-fable-5-1`  | 1M             | 128K       | Newest; thinking always on (adaptive)       |
 | `claude-fable-5`    | 1M             | 128K       | Most capable; thinking always on (adaptive) |
-| `claude-opus-5`     | 1M             | 128K       | Opus tier; budget thinking + sampling       |
-| `claude-sonnet-5-5` | 1M             | 128K       | Sonnet tier; adaptive-only, no sampling     |
-| `claude-haiku-5-5`  | 1M             | 128K       | Fastest; adaptive thinking, no sampling     |
+| `claude-opus-5`     | 1M             | 128K       | Opus tier; budget thinking                  |
+| `claude-sonnet-5-5` | 1M             | 128K       | Sonnet tier; adaptive thinking              |
+| `claude-haiku-5-5`  | 1M             | 128K       | Fastest; adaptive thinking                  |
 | `claude-sonnet-5`   | 1M             | 128K       | Best balance; adaptive thinking by default  |
-| `claude-opus-4-8`   | 1M             | 128K       | Opus tier; adaptive thinking, no sampling   |
-| `claude-opus-4-7`   | 1M             | 128K       | Older Opus; adaptive thinking, no sampling  |
+| `claude-opus-4-8`   | 1M             | 128K       | Opus tier; adaptive thinking                |
+| `claude-opus-4-7`   | 1M             | 128K       | Older Opus; adaptive thinking               |
 | `claude-opus-4-6`   | 200K           | 128K       | Older Opus, adaptive + budget thinking      |
 | `claude-sonnet-4-6` | 1M             | 64K        | Previous gen balanced, adaptive + budget    |
 | `claude-sonnet-4-5` | 200K           | 64K        | Previous gen balanced                       |
@@ -59,9 +59,6 @@ chat({
   messages,
   threadId: 'thread-1',
   modelOptions: {
-    // Sampling
-    temperature: 0.7,
-    // top_p: 0.9, // cannot be combined with temperature
     max_tokens: 16000,
     // Service tier
     service_tier: 'auto', // 'auto' | 'standard_only'
@@ -84,8 +81,6 @@ chat({
     container: {
       id: 'container-id',
     },
-    // Sampling
-    top_k: 40,
   },
   // Thinking: chat({ reasoning }) sets the thinking fields for the model
   reasoning: { level: 'high', budgetTokens: 8000 },
@@ -116,7 +111,6 @@ chat({
   reasoning: 'xhigh',
   modelOptions: {
     max_tokens: 64_000,
-    // NO temperature / top_p / top_k — the API rejects them on these models
   },
 })
 ```
@@ -125,10 +119,9 @@ chat({
 
 - `budgetTokens` must be at least 1024. The adapter raises `max_tokens` above
   the budget when it is lower.
-- Cannot set both `top_p` and `temperature` at the same time (throws error).
+- `modelOptions` has no `temperature`, `top_p`, or `top_k` on any Claude model.
 - `claude-sonnet-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-fable-5`,
-  `claude-fable-5-1`, `claude-opus-4-8`, and `claude-opus-4-7` do NOT accept
-  `temperature`, `top_p`, or `top_k`, and take no `budgetTokens` (typed per
-  model).
+  `claude-fable-5-1`, `claude-opus-4-8`, and `claude-opus-4-7` take no
+  `budgetTokens` (typed per model).
 - System prompts support prompt caching via `cache_control` on `TextBlockParam[]`.
 - All Claude models accept `text`, `image`, and `document` (PDF) input.

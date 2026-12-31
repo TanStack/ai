@@ -893,8 +893,8 @@ chat({
 })
 ```
 
-`temperature` works on most models (Claude 5 models reject sampling
-parameters; see ai-core/adapter-configuration/SKILL.md). Token limits use provider-native
+The Anthropic adapter does not accept `temperature`, `top_p`, or `top_k`.
+Other providers keep those keys in `modelOptions`. Token limits use provider-native
 keys (`max_output_tokens` for OpenAI, `max_tokens` for Anthropic/Grok,
 `maxOutputTokens` for Gemini, `max_completion_tokens` for Groq,
 `maxCompletionTokens` for OpenRouter, and `num_predict` nested under
