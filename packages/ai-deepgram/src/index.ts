@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { openLiveSocket } from '@tanstack/ai/adapter-internals'
 import { getApiKeyFromEnv } from '@tanstack/ai-utils'
 import type { WebSocketConstructor } from '@tanstack/ai/adapter-internals'
@@ -74,19 +75,40 @@ interface DeepgramMessage {
 
 const FLUX_RATES = [8000, 16000, 24000, 44100, 48000]
 
-// Deepgram documents a range for each numeric option below. A value
-// outside it, `NaN` included, used to be stringified into the query
-// (`eot_threshold=NaN`) and only failed, if at all, after connecting.
-function checkOption(
-  name: string,
-  value: number | undefined,
-  range: string,
-  valid: (value: number) => boolean,
-) {
-  if (value !== undefined && !valid(value)) {
-    throw new Error(`Deepgram ${name} must be ${range}; got ${value}.`)
-  }
+const params = z
+  .record(
+    z.string(),
+    z.union(
+      [z.string(), z.boolean(), z.number()],
+      'must be a string, a boolean or a finite number',
+    ),
+  )
+  .optional()
+
+function milliseconds(min: number, max: number) {
+  const message = `must be an integer between ${min} and ${max}`
+  return z.int(message).min(min, message).max(max, message).optional()
 }
+
+const threshold = 'must be between 0.5 and 1'
+const fluxOptions = z.object({
+  eotThreshold: z
+    .number(threshold)
+    .min(0.5, threshold)
+    .max(1, threshold)
+    .optional(),
+  eotTimeoutMs: milliseconds(500, 60000),
+  params,
+})
+
+const endpointing = 'must be false or a non-negative integer'
+const novaOptions = z.object({
+  endpointing: z
+    .union([z.literal(false), z.int().nonnegative(endpointing)], endpointing)
+    .optional(),
+  utteranceEndMs: milliseconds(1000, 5000),
+  params,
+})
 
 /**
  * Deepgram live speech-to-text adapter for `transcriptionSession()`.
@@ -128,45 +150,23 @@ export function deepgramLiveTranscription<
         encoding,
         sample_rate: String(sampleRate),
       })
+      if (flux && options.language) {
+        throw new Error(
+          'Deepgram Flux does not take a language: the model sets it (flux-general-en or flux-general-multi). Remove `language`.',
+        )
+      }
+      const result = (flux ? fluxOptions : novaOptions).safeParse(opts)
+      if (!result.success) {
+        const [issue] = result.error.issues
+        if (!issue) throw result.error
+        throw new Error(`Deepgram ${issue.path.join('.')} ${issue.message}.`)
+      }
       if (flux) {
-        if (options.language) {
-          throw new Error(
-            'Deepgram Flux does not take a language: the model sets it (flux-general-en or flux-general-multi). Remove `language`.',
-          )
-        }
-        checkOption(
-          'eotThreshold',
-          opts.eotThreshold,
-          'between 0.5 and 1',
-          (value) => value >= 0.5 && value <= 1,
-        )
-        checkOption(
-          'eotTimeoutMs',
-          opts.eotTimeoutMs,
-          'an integer between 500 and 60000',
-          (value) =>
-            Number.isInteger(value) && value >= 500 && value <= 60000,
-        )
         if (opts.eotThreshold !== undefined)
           query.set('eot_threshold', String(opts.eotThreshold))
         if (opts.eotTimeoutMs !== undefined)
           query.set('eot_timeout_ms', String(opts.eotTimeoutMs))
       } else {
-        if (opts.endpointing !== false) {
-          checkOption(
-            'endpointing',
-            opts.endpointing,
-            'false or a non-negative integer',
-            (value) => Number.isInteger(value) && value >= 0,
-          )
-        }
-        checkOption(
-          'utteranceEndMs',
-          opts.utteranceEndMs,
-          'an integer between 1000 and 5000',
-          (value) =>
-            Number.isInteger(value) && value >= 1000 && value <= 5000,
-        )
         query.set('interim_results', 'true')
         query.set('channels', String(channels))
         if (options.language) query.set('language', options.language)
@@ -178,11 +178,6 @@ export function deepgramLiveTranscription<
       }
       for (const term of opts.keyterms ?? []) query.append('keyterm', term)
       for (const [k, v] of Object.entries(opts.params ?? {})) {
-        if (typeof v === 'number' && !Number.isFinite(v)) {
-          throw new Error(
-            `Deepgram params.${k} must be a finite number; got ${v}.`,
-          )
-        }
         query.set(k, String(v))
       }
 
