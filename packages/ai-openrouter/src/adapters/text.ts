@@ -17,6 +17,7 @@ import {
 } from '@tanstack/ai/adapter-internals'
 import { generateId } from '@tanstack/ai-utils'
 import { extractRequestOptions } from '../internal/request-options'
+import { openRouterAudioFormat } from '../internal/audio-format'
 import { clientForCall } from '../internal/wrap-fetch'
 import { makeStructuredOutputCompatible } from '../internal/schema-converter'
 import { undoWireNullWidening } from '../internal/responses-tool-converter'
@@ -1883,7 +1884,10 @@ export class OpenRouterTextAdapter<
         }
         return {
           type: 'input_audio',
-          inputAudio: { data: source.value, format: 'mp3' },
+          inputAudio: {
+            data: source.value,
+            format: openRouterAudioFormat(source.mimeType, 'chat'),
+          },
         }
       case 'video':
         return {
