@@ -62,9 +62,9 @@
  * that hands its calls to the client. A foreign stream has one
  * run with plain text messages and tool-call starts, and the warning is
  * counted, not read. One child run, in the first model call; its call of a
- * client tool is answered after the run. A takeover log never ends with a
- * step event the first host saved before the next chunk: the second host
- * sends that step event again (a known bug, #2599).
+ * client tool is answered after the run. A takeover whose log ends on the
+ * STEP_STARTED the first host saved before the next chunk still has that
+ * step once, also when that call is the native structured stream (issue 2599).
  */
 import fc from 'fast-check'
 import { z } from 'zod'
@@ -348,9 +348,9 @@ oracleProperty<History, Expected>({
     statement:
       "For every chat() run, the public stream starts with its one RUN_STARTED, so every event of the run comes after it, also in a resumed request; and each model call that sends output is one AG-UI step: STEP_STARTED before its first model event, its model events inside, and STEP_FINISHED with the same stepName and the call finish reason before the next step or RUN_FINISHED. On a durable takeover the stream is the event log the client reads: the first host's chunks, then each chunk the second host does not mark as stored; the log has one RUN_STARTED also when the adapter sends none. When the adapter sends its RUN_STARTED before any other event of a request, the stream's RUN_STARTED is that one, with the adapter's own fields such as the model name (in metadata.tanstack).",
     authority:
-      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-17 (seventeenth round): in a resumed request RUN_STARTED comes first; every event of a run comes after its RUN_STARTED; the histories include a takeover of an adapter that sends no RUN_STARTED. 2026-12-16: this law is adopted; chat() emits STEP_STARTED / STEP_FINISHED around each model call, with that call finishReason, model and responseId on STEP_FINISHED, drops the step events an adapter sends itself, and StreamProcessor seals an assistant message on STEP_FINISHED. Decision by Tom Beckenham (GitHub tombeckenham), 2026-12-25: only the STEP_FINISHED of a chat() model call (its stepName from modelCallStepName) seals a message. 2026-12-15: RUN_STARTED comes first, also in outputSchema runs. TextEngine.modelStep: on a takeover, a step event that a stored chunk opens or closes is in the event log too, so the log does not get it a second time (test "marks the step events of a replayed stored prefix as stored too" in chat.test.ts). 2026-12-21 (eighteenth round, D17): the public RUN_STARTED keeps the own fields of the adapter, such as the model name; docs/adapters/anthropic.md: RUN_STARTED names the model of the call; docs/chat/stream-events.md: if the adapter does not send RUN_STARTED first, chat() sends its own, and TanStack extras live under metadata.tanstack.',
+      'Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-17 (seventeenth round): in a resumed request RUN_STARTED comes first; every event of a run comes after its RUN_STARTED; the histories include a takeover of an adapter that sends no RUN_STARTED. 2026-12-16: this law is adopted; chat() emits STEP_STARTED / STEP_FINISHED around each model call, with that call finishReason, model and responseId on STEP_FINISHED, drops the step events an adapter sends itself, and StreamProcessor seals an assistant message on STEP_FINISHED. Decision by Tom Beckenham (GitHub tombeckenham), 2026-12-25: only the STEP_FINISHED of a chat() model call (its stepName from modelCallStepName) seals a message. 2026-12-15: RUN_STARTED comes first, also in outputSchema runs. TextEngine.modelStep: on a takeover, a step event that a stored chunk opens or closes is in the event log too, so the log does not get it a second time (test "marks the step events of a replayed stored prefix as stored too" in chat.test.ts). Decision by Alem Tuzlak (GitHub AlemTuzlak), 2026-12-26: a takeover whose log ends on the STEP_STARTED saved before the next chunk still has that step once (issue 2599). 2026-12-21 (eighteenth round, D17): the public RUN_STARTED keeps the own fields of the adapter, such as the model name; docs/adapters/anthropic.md: RUN_STARTED names the model of the call; docs/chat/stream-events.md: if the adapter does not send RUN_STARTED first, chat() sends its own, and TanStack extras live under metadata.tanstack.',
     limits: [
-      'A failed model call ends the run with RUN_ERROR and no STEP_FINISHED; only the last model call of a run fails in these histories. A takeover replays the first model call of the first request, and the log ends right after one of its chunks. A log that ends with a step event the first host saved before the next chunk is not generated: the second host sends that step event again, so the log has it twice (a known bug, #2599).',
+      'A failed model call ends the run with RUN_ERROR and no STEP_FINISHED; only the last model call of a run fails in these histories. A takeover replays the first model call of the first request, and the log ends right after one of its chunks.',
       CROWDED_CHAT_LIMIT,
     ].join(' '),
   },
@@ -358,6 +358,8 @@ oracleProperty<History, Expected>({
     'src/activities/chat/index.ts#TextEngine.modelStep',
     'src/activities/chat/index.ts#TextEngine.streamModelResponse',
     'src/activities/chat/index.ts#TextEngine.startRun',
+    // The structured call is a model call too. Its loop adopts a stored step.
+    'src/activities/chat/index.ts#TextEngine.runStructuredFinalization',
   ],
   ...reading('run errors', 'stream lifecycle', 'run starts'),
   check: (_plan, observations, expected) => {

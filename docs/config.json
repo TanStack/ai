@@ -1851,7 +1851,7 @@
           "label": "Extend Adapter",
           "to": "advanced/extend-adapter",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-30"
         },
         {
           "label": "Extend Adapter: Advanced",
@@ -2096,7 +2096,7 @@
           "label": "OpenAI-Compatible",
           "to": "adapters/openai-compatible",
           "addedAt": "2026-06-01",
-          "updatedAt": "2026-12-29"
+          "updatedAt": "2026-12-31"
         },
         {
           "label": "OpenAI-Compatible: Advanced",

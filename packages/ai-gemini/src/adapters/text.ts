@@ -62,6 +62,7 @@ import type { GeminiClient, GeminiContentResponse } from '../client/index'
 import type {
   ContentPart,
   Modality,
+  ModelReasoning,
   ModelMessage,
   MessageSource,
   ToolCall,
@@ -507,6 +508,10 @@ export class GeminiTextAdapter<
   // Consumes Gemini Files API references (geminiFiles()) as fileData.fileUri.
   override readonly supportsFileSources = true
   override readonly inputModalities = GEMINI_MODEL_INPUT_MODALITIES[this.model]
+  // Only unlisted models can supply their own reasoning levels.
+  '~customReasoning': ModelReasoning | undefined = this.inputModalities
+    ? false
+    : undefined
 
   private readonly client: GeminiClient
 
@@ -1892,7 +1897,7 @@ export class GeminiTextAdapter<
     const mappedThinkingConfig = geminiThinkingConfig(
       options.model,
       options.reasoning,
-      GEMINI_MODEL_REASONING[options.model],
+      GEMINI_MODEL_REASONING[options.model] ?? this['~customReasoning'],
     )
 
     const normalizedPrompts = normalizeSystemPrompts(options.systemPrompts)

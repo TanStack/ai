@@ -134,7 +134,7 @@ chat({
 ```
 
 - A model with `budget: true` also takes `budgetTokens`.
-- A model added with `extendAdapter` has no reasoning data, so it takes no `reasoning`.
+- For Gemini and OpenAI, you can [declare levels for a custom model](./extend-adapter#set-reasoning-levels-for-a-custom-model) with `createModel`.
 
 Does your provider use another wire format? Then do these steps:
 
