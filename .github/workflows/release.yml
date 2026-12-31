@@ -81,9 +81,20 @@ jobs:
 
           published_releases="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" --jq '.[].tag_name')"
           while IFS= read -r tag; do
-            if ! grep -Fxq "$tag" <<<"$published_releases"; then
-              gh release create "$tag" --title "$tag" --generate-notes
+            if grep -Fxq "$tag" <<<"$published_releases"; then
+              continue
             fi
+            # The body is the package's own changelog entry, as
+            # changesets/action writes it. --generate-notes lists every PR
+            # in the repo since the last release of any package.
+            notes="$(node scripts/release-notes.mjs "$tag")"
+            if [ -z "$notes" ]; then
+              echo "skip $tag: no changelog entry"
+              continue
+            fi
+            gh release create "$tag" --title "$tag" --notes "$notes"
+            # Stay under GitHub's limit on content creation when backfilling.
+            sleep 1
           done < <(git tag --list '@tanstack/*')
       - name: Generate Docs
         if: steps.changesets.outputs.published == 'true'
