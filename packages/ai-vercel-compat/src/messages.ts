@@ -165,6 +165,8 @@ export function fromAISDKMessages(
  * The message metadata, with `tanstack` from `toUIMessageStream`. The OpenAI
  * Responses adapter replays `tanstack.responseItems`, which name the items
  * of one model call. A message of more steps drops them and replays as text.
+ * `tanstack.openRouterReasoning` is the reasoning of one model call too, so
+ * it is dropped the same way.
  */
 function messageMetadata(
   message: AISDKUIMessage,
@@ -172,9 +174,12 @@ function messageMetadata(
   if (!isRecord(message.metadata)) return undefined
   const tanstack = message.metadata.tanstack
   const steps = message.parts.filter((part) => part.type === 'step-start')
-  if (!isRecord(tanstack) || !('responseItems' in tanstack) || steps.length < 2)
-    return message.metadata
-  const { responseItems: _dropped, ...rest } = tanstack
+  if (!isRecord(tanstack) || steps.length < 2) return message.metadata
+  const {
+    responseItems: _responseItems,
+    openRouterReasoning: _openRouterReasoning,
+    ...rest
+  } = tanstack
   return { ...message.metadata, tanstack: rest }
 }
 

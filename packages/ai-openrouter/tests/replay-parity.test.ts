@@ -64,7 +64,10 @@ const collect = async (stream: AsyncIterable<AdapterYieldChunk>) => {
 function sdk(
   api: 'chat' | 'responses',
   events?: Array<unknown>,
-  id: typeof model | 'aion-labs/aion-2.0' = model,
+  id:
+    | typeof model
+    | 'aion-labs/aion-2.0'
+    | '~anthropic/claude-haiku-latest' = model,
 ) {
   const bodies: Array<unknown> = []
   const requests: Array<Request> = []
@@ -339,6 +342,92 @@ describe('native OpenRouter replay parity', () => {
     const finished = chunks.find((c) => c.type === EventType.RUN_FINISHED)
     expect(finished).toBeDefined()
     expect(tanstackMetadata(finished)?.openRouterReasoning).toBeUndefined()
+  })
+
+  it('joins streamed reasoning fragments and stores them for replay', async () => {
+    const mock = sdk('chat', [
+      chatChunk(
+        {
+          reasoning_details: [
+            { type: 'reasoning.text', index: 0, text: 'Look up ' },
+            { type: 'reasoning.encrypted', index: 1, data: 'opaque-' },
+          ],
+        },
+        null,
+      ),
+      chatChunk(
+        {
+          reasoning_details: [
+            {
+              type: 'reasoning.text',
+              index: 0,
+              text: 'Boston',
+              signature: 'sig',
+            },
+            { type: 'reasoning.encrypted', index: 1, data: 'data' },
+          ],
+          content: 'Done',
+        },
+        'stop',
+      ),
+    ])
+    const chunks = await collect(
+      mock.adapter.chatStream({
+        threadId: 'thread-1',
+        logger,
+        model,
+        messages: [{ role: 'user', content: 'Hi' }],
+      }),
+    )
+    const finished = chunks.find((c) => c.type === EventType.RUN_FINISHED)
+    expect(tanstackMetadata(finished)?.openRouterReasoning).toEqual({
+      details: [
+        {
+          type: 'reasoning.text',
+          index: 0,
+          text: 'Look up Boston',
+          signature: 'sig',
+        },
+        { type: 'reasoning.encrypted', index: 1, data: 'opaque-data' },
+      ],
+    })
+  })
+
+  it('replays reasoning for a ~ alias that resolved to a concrete model', async () => {
+    const alias = '~anthropic/claude-haiku-latest'
+    const mock = sdk('chat', undefined, alias)
+    const details = [{ type: 'reasoning.text', text: 'Earlier reasoning' }]
+    await collect(
+      mock.adapter.chatStream({
+        threadId: 'thread-1',
+        logger,
+        model: alias,
+        messages: [
+          {
+            role: 'assistant',
+            content: 'Earlier reply',
+            metadata: {
+              tanstack: {
+                source: {
+                  provider: 'openrouter',
+                  api: 'openai-completions',
+                  model: alias,
+                },
+                model: 'anthropic/claude-haiku-5.5',
+                openRouterReasoning: { details },
+              },
+            },
+          },
+          { role: 'user', content: 'Continue' },
+        ],
+      }),
+    )
+    expect(mock.bodies[0]).toMatchObject({
+      messages: [
+        { role: 'assistant', reasoning_details: details },
+        { role: 'user' },
+      ],
+    })
   })
 
   it.each([

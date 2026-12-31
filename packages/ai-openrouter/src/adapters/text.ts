@@ -1456,6 +1456,12 @@ export class OpenRouterTextAdapter<
 
         const finalUsage = runUsage()
 
+        if (!canReplayReasoningDetails)
+          options.logger.warn(
+            `${this.name}.processStreamChunks dropped reasoning_details: a block is unknown, malformed, or conflicts with another block. The next request omits this reasoning.`,
+            { source: `${this.name}.processStreamChunks`, model: lastModel },
+          )
+
         yield {
           type: EventType.RUN_FINISHED,
           ...(responseId && { responseId }),
@@ -1749,7 +1755,11 @@ export class OpenRouterTextAdapter<
         source?.provider === this.provider &&
         source.api === this.api &&
         source.model === model &&
-        (servedModel === model || servedModel === requestModel)
+        // A `~` alias resolves to a concrete id, so the served model never
+        // equals it.
+        (servedModel === model ||
+          servedModel === requestModel ||
+          model.startsWith('~'))
           ? metadata?.openRouterReasoning
           : undefined
       const details = reasoning?.details
