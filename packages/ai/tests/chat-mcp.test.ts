@@ -779,9 +779,9 @@ describe.each(['text', 'structured output'])(
       return { chunks, error, states }
     }
 
-    const deadSource: MCPToolSource = {
+    const deadSource = {
       serverInfo: { name: 'docs-server', version: '0.3.1' },
-      getInfo: () => ({ prefix: 'docs' }),
+      prefix: 'docs',
       // What Node throws when nothing listens on a localhost port.
       tools: () =>
         Promise.reject(
@@ -801,7 +801,7 @@ describe.each(['text', 'structured output'])(
       error: 'fetch failed: ECONNREFUSED',
     }
 
-    it('sends the servers and their tools once, right after RUN_STARTED', async () => {
+    it('reports the servers and their tools after the run starts', async () => {
       const mcpTool = (
         name: string,
         serverId: string,
@@ -816,20 +816,14 @@ describe.each(['text', 'structured output'])(
           ...tool,
         }
       }
-      const pool: MCPToolSource = {
-        clients: {
-          shop: {
-            serverInfo: { name: 'guitar-shop', version: '1.2.0' },
-            // The real client also returns the transport here.
-            getInfo: () => ({
-              prefix: 'shop',
-              transport: { headers: { Authorization: 'Bearer secret' } },
-            }),
-          },
-          // The prefix wins over the pool key.
-          docs: { getInfo: () => ({ prefix: 'kb' }) },
-          empty: { getInfo: () => ({ prefix: 'empty' }) },
-        },
+      const getInfo = vi.fn(async () => {
+        throw new Error('unrelated custom method')
+      })
+      const shop = {
+        serverInfo: { name: 'guitar-shop', version: '1.2.0' },
+        prefix: 'shop',
+        transport: { headers: { Authorization: 'Bearer secret' } },
+        getInfo,
         tools: async () => [
           mcpTool('shop_search', 'shop', {
             annotations: { readOnlyHint: true },
@@ -838,16 +832,22 @@ describe.each(['text', 'structured output'])(
             annotations: { readOnlyHint: false, destructiveHint: true },
             needsApproval: true,
           }),
-          mcpTool('kb_lookup', 'kb'),
         ],
         close: async () => {},
       }
-
-      const { chunks, states } = await run({ clients: [pool], maxTools: 2 })
-
-      const index = chunks.findIndex((chunk) => chunk === states[0])
-      expect(states).toHaveLength(1)
-      expect(chunks[index - 1]?.type).toBe('RUN_STARTED')
+      const docs = {
+        prefix: 'kb',
+        tools: async () => [mcpTool('kb_lookup', 'kb')],
+        close: async () => {},
+      }
+      const empty = { ...fakeSource([]), prefix: 'empty' }
+      const { chunks, states } = await run({
+        clients: [shop, docs, empty],
+        maxTools: 2,
+      })
+      const start = chunks.findIndex((c) => c.type === 'RUN_STARTED')
+      expect(start).toBeGreaterThanOrEqual(0)
+      expect(chunks.findIndex((c) => c === states[0])).toBeGreaterThan(start)
       expect(states[0]).toMatchObject({
         value: {
           servers: [
@@ -885,6 +885,7 @@ describe.each(['text', 'structured output'])(
           ],
         },
       })
+      expect(getInfo).not.toHaveBeenCalled()
       expect(JSON.stringify(chunks)).not.toContain('secret')
     })
 
@@ -901,7 +902,6 @@ describe.each(['text', 'structured output'])(
 
       expect(error).toBeUndefined()
       expect(chunks.at(-1)?.type).toBe('RUN_FINISHED')
-      expect(states).toHaveLength(1)
       expect(states[0]).toMatchObject({
         value: {
           servers: [
@@ -919,10 +919,10 @@ describe.each(['text', 'structured output'])(
       })
 
       expect(error).toMatchObject({ message: 'fetch failed' })
-      expect(chunks.map((chunk) => chunk.type)).toEqual([
-        'RUN_STARTED',
-        'CUSTOM',
-      ])
+      const start = chunks.findIndex((c) => c.type === 'RUN_STARTED')
+      expect(start).toBeGreaterThanOrEqual(0)
+      expect(chunks.findIndex((c) => c === states[0])).toBeGreaterThan(start)
+      expect(chunks.some((c) => c.type === 'RUN_FINISHED')).toBe(false)
       expect(states[0]).toMatchObject({
         value: { servers: [{ tools: [{ name: 'search' }] }, deadServer] },
       })

@@ -197,7 +197,9 @@ When a chat passes clients to [`chat({ mcp })`](../tools/mcp-managed.md), the **
 - **Tools:** the name that the model calls and the description. Labels mark the tools that are read-only, destructive, or lazy, and the tools that need approval.
 - **Error:** why `chat()` got no tools from the server.
 
-The state gets to the panel over the chat stream, so this tab does not need the server bus. In development (`NODE_ENV=development`), your server sends the state when a run starts. In all other environments, it sends nothing.
+If you pass a pool, the tab shows the tools and errors for each server, even without prefixes. If one server fails, the pool offers no tools to the model. You can still see which servers returned tools.
+
+Only a server with `NODE_ENV=development` sends MCP state. The panel reads it from the chat stream after the run starts. This tab does not need the server bus.
 
 The tab does not show:
 

@@ -30,7 +30,7 @@ import {
   resolveByokProviderId,
 } from './byok/resolve'
 import { rejectClientResultMetadata } from './client-tool-utils'
-import { scheduleStreamingSnapshot } from './devtools-internal'
+import { isMcpSnapshot, scheduleStreamingSnapshot } from './devtools-internal'
 import { createNoOpChatDevtoolsBridge } from './devtools-noop'
 import {
   anySignal,
@@ -1403,12 +1403,7 @@ export class ChatClient<
           if (eventType === 'skills:state') {
             this.devtoolsBridge.recordSkillsState(data)
           }
-          // `chat({ mcp })` sends it only in development. The app never sees it,
-          // so no app can come to depend on it.
-          if (eventType === 'mcp:state') {
-            this.devtoolsBridge.recordMcpState(data)
-            return
-          }
+          if (eventType === 'mcp:state' && isMcpSnapshot(data)) return
           // `@tanstack/ai-persistence` sends it once the answers of a resume
           // are committed, before the follow-up model call.
           if (eventType === 'interrupts:committed') {

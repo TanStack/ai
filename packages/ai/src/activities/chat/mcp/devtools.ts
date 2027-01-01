@@ -4,7 +4,8 @@ import type {
   MCPToolSnapshot,
 } from '@tanstack/ai-event-client'
 import type { AnyServerTool } from '../tools/tool-definition'
-import type { MCPToolSource } from './types'
+import { EventType } from '../../../types'
+import type { CustomEvent } from '../../../types'
 
 /**
  * True only when the server says that it runs in development. The MCP state has
@@ -44,7 +45,6 @@ function mcpMetadata(tool: AnyServerTool) {
     tool.metadata as
       | {
           mcp?: {
-            serverId?: string
             annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean }
           }
         }
@@ -67,35 +67,59 @@ function describeTool(
   }
 }
 
-/**
- * Describes the servers behind one source: a client is one server, a pool has
- * many. It copies single fields, because the rest of `getInfo()` has the
- * transport with its headers and env.
- */
-export function describeServers(
-  source: MCPToolSource,
-  result: PromiseSettledResult<Array<AnyServerTool>>,
+export interface ServerDiscovery {
+  client: object
+  result: PromiseSettledResult<Array<AnyServerTool>>
+}
+
+// Custom sources only promise tools() and close(). Read the optional identity
+// separately, so even a throwing getter cannot hide a successful listing.
+function identity(client: object) {
+  const fields: Pick<MCPServerSnapshot, 'name' | 'version' | 'prefix'> = {}
+  try {
+    if ('serverInfo' in client) {
+      const info = client.serverInfo
+      if (info && typeof info === 'object') {
+        const name = 'name' in info ? info.name : undefined
+        const version = 'version' in info ? info.version : undefined
+        if (typeof name === 'string') fields.name = name
+        if (typeof version === 'string') fields.version = version
+      }
+    }
+    // getInfo() includes transport settings and can be an unrelated async
+    // method on a custom source. Only read the client's display prefix.
+    const prefix = 'prefix' in client ? client.prefix : undefined
+    if (typeof prefix === 'string' && prefix) fields.prefix = prefix
+  } catch {
+    // A source may already have closed after discovery failed.
+  }
+  return fields
+}
+
+export function describeServer(
+  { client, result }: ServerDiscovery,
   lazyNames: ReadonlySet<string>,
   agent: string | undefined,
-): Array<MCPServerSnapshot> {
-  const clients = source.clients ? Object.values(source.clients) : [source]
-  const tools = result.status === 'fulfilled' ? result.value : []
-  return clients.map((client) => {
-    const prefix = client.getInfo?.().prefix
-    const { serverInfo } = client
-    return {
-      ...(prefix && { prefix }),
-      ...(serverInfo && { name: serverInfo.name, version: serverInfo.version }),
-      ...(agent && { agent }),
-      tools: tools
-        // ponytail: two pool servers with `prefix: ''` both list each other's
-        // tools. To fix it, put the pool key on the tool metadata.
-        .filter(
-          (tool) =>
-            clients.length === 1 || mcpMetadata(tool)?.serverId === prefix,
-        )
-        .map((tool) => describeTool(tool, lazyNames)),
-      ...(result.status === 'rejected' && { error: errorText(result.reason) }),
-    }
-  })
+): MCPServerSnapshot {
+  return {
+    ...identity(client),
+    ...(agent && { agent }),
+    tools:
+      result.status === 'fulfilled'
+        ? result.value.map((tool) => describeTool(tool, lazyNames))
+        : [],
+    ...(result.status === 'rejected' && { error: errorText(result.reason) }),
+  }
+}
+
+export function mcpStateChunk(
+  servers: Array<MCPServerSnapshot>,
+  runId: string,
+): CustomEvent {
+  return {
+    type: EventType.CUSTOM,
+    name: 'mcp:state',
+    value: { type: 'tanstack.ai.mcp', runId, servers },
+    timestamp: Date.now(),
+  }
 }

@@ -18,7 +18,11 @@ import { EventType, chat } from '@tanstack/ai'
 import type { AdapterYieldChunk, AnyTextAdapter } from '@tanstack/ai'
 import type { Transport } from '@modelcontextprotocol/client'
 import { createMCPClients } from '../src/pool'
-import { makeServerWithWeatherTool } from './helpers/in-memory-server'
+import {
+  makeServerWithWeatherTool,
+  makeServerWithBrokenToolList,
+  makeServerWithFailingTool,
+} from './helpers/in-memory-server'
 
 /**
  * Minimal text adapter: captures the tool names handed to `chatStream` (so we
@@ -149,7 +153,7 @@ describe('createMCPClients pool → chat({ mcp })', () => {
     expect(chunks).toContainEqual(
       expect.objectContaining({
         name: 'mcp:state',
-        value: {
+        value: expect.objectContaining({
           servers: [
             {
               prefix: 'weather',
@@ -158,10 +162,61 @@ describe('createMCPClients pool → chat({ mcp })', () => {
               tools: [expect.objectContaining({ name: 'weather_get_weather' })],
             },
           ],
-        },
+        }),
       }),
     )
   })
+
+  it.each([true, false])(
+    'attributes tools and errors without prefixes (broken list: %s)',
+    async (broken) => {
+      vi.stubEnv('NODE_ENV', 'development')
+      const first = await makeServerWithWeatherTool()
+      const second = await (broken
+        ? makeServerWithBrokenToolList()
+        : makeServerWithFailingTool())
+      const pool = await createMCPClients({
+        first: { transport: first.clientTransport, prefix: '' },
+        second: { transport: second.clientTransport, prefix: '' },
+      })
+      let offered: Array<string> = []
+      const chunks = await drain(
+        chat({
+          threadId: 'pool',
+          adapter: makeMockAdapter((names) => {
+            offered = names
+          }),
+          messages: [{ role: 'user', content: 'hi' }],
+          mcp: { clients: [pool], onDiscoveryError: () => {} },
+        }),
+      )
+      expect(offered).toEqual(broken ? [] : ['get_weather', 'always_fails'])
+      expect(chunks).toContainEqual(
+        expect.objectContaining({
+          name: 'mcp:state',
+          value: expect.objectContaining({
+            servers: [
+              {
+                name: 'weather',
+                version: '1.0.0',
+                tools: [expect.objectContaining({ name: 'get_weather' })],
+              },
+              broken
+                ? expect.objectContaining({
+                    name: 'broken-list',
+                    tools: [],
+                    error: expect.stringContaining('tools/list unavailable'),
+                  })
+                : expect.objectContaining({
+                    name: 'failing',
+                    tools: [expect.objectContaining({ name: 'always_fails' })],
+                  }),
+            ],
+          }),
+        }),
+      )
+    },
+  )
 
   it('discovers tools from a spec 2026 server', async () => {
     const clientTransport = await makeModernWeatherTransport()

@@ -179,6 +179,7 @@ import { provideRunDisconnect } from './middleware/run-disconnect'
 import { CapabilityRegistry } from './middleware/capabilities'
 import { validateCapabilities } from './middleware/validate'
 import { MCPManager, mergeMcpContextIntoMessages } from './mcp/manager'
+import { mcpStateChunk } from './mcp/devtools'
 import type {
   InterruptBinding,
   InterruptSubmissionError,
@@ -7711,7 +7712,7 @@ async function* applyMcpToStream(
     subagentName?: string
     abortController?: AbortController
   },
-): AsyncGenerator<StreamChunk, CustomEvent | undefined, void> {
+): AsyncGenerator<StreamChunk, ReturnType<MCPManager['snapshot']>, void> {
   try {
     await applyMcpToTextOptions(
       mcpManager,
@@ -7719,19 +7720,21 @@ async function* applyMcpToStream(
       run.abortController?.signal,
     )
   } catch (error) {
-    const mcpState = mcpManager.stateChunk(run.subagentName)
+    const mcpState = mcpManager.snapshot(run.subagentName)
     if (mcpState) {
+      const timestamp = Date.now()
+      const runId = run.runId ?? `run-${timestamp}`
       yield {
         type: EventType.RUN_STARTED,
         threadId: run.threadId,
-        runId: run.runId ?? `run-${Date.now()}`,
-        timestamp: Date.now(),
+        runId,
+        timestamp,
       }
-      yield mcpState
+      yield mcpStateChunk(mcpState, runId)
     }
     throw error
   }
-  return mcpManager.stateChunk(run.subagentName)
+  return mcpManager.snapshot(run.subagentName)
 }
 
 /**
@@ -7740,11 +7743,12 @@ async function* applyMcpToStream(
  */
 async function* withMcpState(
   run: AsyncIterable<StreamChunk>,
-  mcpState: CustomEvent,
+  mcpState: NonNullable<ReturnType<MCPManager['snapshot']>>,
 ): AsyncGenerator<StreamChunk> {
   for await (const chunk of run) {
     yield chunk
-    if (chunk.type === EventType.RUN_STARTED) yield mcpState
+    if (chunk.type === EventType.RUN_STARTED)
+      yield mcpStateChunk(mcpState, chunk.runId)
   }
 }
 

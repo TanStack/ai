@@ -1725,12 +1725,15 @@ describe('ChatClient devtools bridge', () => {
   })
 
   describe('mcp:state', () => {
-    function mcpStateChunk(...servers: Array<MCPServerSnapshot>): StreamChunk {
+    function mcpStateChunk(
+      runId: string,
+      ...servers: Array<MCPServerSnapshot>
+    ): Extract<StreamChunk, { type: 'CUSTOM' }> {
       return {
         type: EventType.CUSTOM,
         timestamp: Date.now(),
         name: 'mcp:state',
-        value: { servers },
+        value: { type: 'tanstack.ai.mcp', runId, servers },
       }
     }
 
@@ -1743,6 +1746,37 @@ describe('ChatClient devtools bridge', () => {
 
     const docs = { prefix: 'docs', tools: [{ name: 'docs_search' }] }
 
+    it('passes app-defined mcp:state events through even when they contain servers', async () => {
+      const onCustomEvent = vi.fn()
+      const value = { servers: [docs] }
+      const client = createClient({
+        onCustomEvent,
+        connection: createRunTrackingAdapter(
+          [
+            [
+              runStartedChunk({ threadId: 'thread-1', runId: 'run-1' }),
+              {
+                type: EventType.CUSTOM,
+                name: 'mcp:state',
+                value,
+                timestamp: Date.now(),
+              },
+              runFinishedChunk({ threadId: 'thread-1', runId: 'run-1' }),
+            ],
+          ],
+          [],
+        ),
+      })
+      await client.sendMessage('hi')
+      expect(onCustomEvent).toHaveBeenCalledWith(
+        'mcp:state',
+        value,
+        expect.anything(),
+      )
+      expect(latestServers()).toEqual([])
+      client.dispose()
+    })
+
     it('re-emits it as mcp:snapshot, replays it, and hides it from the app', async () => {
       const onCustomEvent = vi.fn()
       const client = createClient({
@@ -1751,7 +1785,7 @@ describe('ChatClient devtools bridge', () => {
           [
             [
               runStartedChunk({ threadId: 'thread-1', runId: 'run-1' }),
-              mcpStateChunk(docs),
+              mcpStateChunk('run-1', docs),
               textContentChunk({ messageId: 'msg-1', delta: 'Hi' }),
               runFinishedChunk({ threadId: 'thread-1', runId: 'run-1' }),
             ],
@@ -1771,6 +1805,9 @@ describe('ChatClient devtools bridge', () => {
       eventClientMock.dispatch('devtools:request-state', {})
       await waitForCondition(() => latestServers() !== undefined)
       expect(latestServers()).toEqual([docs])
+      expect(eventClientMock.emitted('mcp:snapshot').at(-1)?.[1]).toMatchObject(
+        { runId: 'run-1' },
+      )
 
       client.dispose()
     })
@@ -1785,19 +1822,42 @@ describe('ChatClient devtools bridge', () => {
           [
             [
               runStartedChunk({ threadId: 'thread-1', runId: 'run-1' }),
-              mcpStateChunk(files),
-              mcpStateChunk(web),
-              mcpStateChunk(git),
+              {
+                type: EventType.SUBAGENT_STARTED,
+                subagentRunId: 'child-1',
+                name: 'coder',
+                timestamp: Date.now(),
+              },
+              { ...mcpStateChunk('one', files), subagentRunId: 'child-1' },
+              {
+                type: EventType.SUBAGENT_STARTED,
+                subagentRunId: 'child-2',
+                name: 'coder',
+                timestamp: Date.now(),
+              },
+              { ...mcpStateChunk('two', git), subagentRunId: 'child-2' },
+              {
+                type: EventType.SUBAGENT_STARTED,
+                subagentRunId: 'child-3',
+                name: 'researcher',
+                timestamp: Date.now(),
+              },
+              { ...mcpStateChunk('three', web), subagentRunId: 'child-3' },
               // The agent loop sends one of these after each tool step.
               runFinishedChunk({ threadId: 'thread-1', runId: 'run-1' }),
-              mcpStateChunk({ ...web, error: 'fetch failed' }),
+              {
+                ...mcpStateChunk('three', { ...web, error: 'fetch failed' }),
+                subagentRunId: 'child-3',
+              },
               // A handoff to the main agent starts the same run again.
               runStartedChunk({ threadId: 'thread-1', runId: 'run-1' }),
-              mcpStateChunk(docs),
+              mcpStateChunk('run-1', docs),
             ],
             [
               runStartedChunk({ threadId: 'thread-1', runId: 'run-2' }),
-              mcpStateChunk(docs),
+              mcpStateChunk('run-2', docs),
+              mcpStateChunk('run-1', files),
+              { ...mcpStateChunk('three', web), subagentRunId: 'child-3' },
               runFinishedChunk({ threadId: 'thread-1', runId: 'run-2' }),
             ],
             [
@@ -1833,7 +1893,7 @@ describe('ChatClient devtools bridge', () => {
           [
             [
               runStartedChunk({ threadId: 'thread-1', runId: 'run-1' }),
-              mcpStateChunk(docs),
+              mcpStateChunk('run-1', docs),
               runFinishedChunk({ threadId: 'thread-1', runId: 'run-1' }),
             ],
           ],

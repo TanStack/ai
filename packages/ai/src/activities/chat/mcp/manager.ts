@@ -1,7 +1,7 @@
-import { EventType } from '../../../types'
 import type { AnyServerTool } from '../tools/tool-definition'
-import type { ContentPart, CustomEvent, ModelMessage } from '../../../types'
-import { describeServers, isDevelopment } from './devtools'
+import type { ContentPart, ModelMessage } from '../../../types'
+import { describeServer, isDevelopment } from './devtools'
+import type { ServerDiscovery } from './devtools'
 import { mcpPromptToMessages } from './prompt-messages'
 import { mcpResourceToContentPart } from './resource-parts'
 import type {
@@ -14,6 +14,9 @@ import type {
   MCPToolSource,
   McpResourceReadResult,
 } from './types'
+
+// Shared by the pool and chat without adding an option to custom sources.
+const MCP_SERVER_LISTING = Symbol.for('tanstack.ai.mcp.serverListing')
 
 /**
  * Bind a read of the source's resources onto a ui-linked tool's `metadata.mcp`
@@ -190,8 +193,8 @@ export class MCPManager {
     error: unknown,
     source: MCPToolSource,
   ) => void | Promise<void>
-  // What discovery gave: one result per source, and the tools the run offers.
-  #settled: Array<PromiseSettledResult<Array<AnyServerTool>>> = []
+  // Per discovery, even when concurrent chats share the same pool.
+  #discovery?: Array<ServerDiscovery>
   #offered: Array<AnyServerTool> = []
 
   private constructor(options: ChatMCPOptions | undefined) {
@@ -219,16 +222,33 @@ export class MCPManager {
     if (this.#sources.length === 0) return []
     const requestMeta = this.#requestMeta
     try {
+      const pools = isDevelopment()
+        ? this.#sources.map((): Array<ServerDiscovery> => [])
+        : undefined
       const settled = await Promise.allSettled(
-        this.#sources.map((s) =>
+        this.#sources.map((s, i) =>
           s.tools({
             lazy: this.#lazyTools,
             ...(signal && { signal }),
             ...(requestMeta && { requestMeta }),
+            ...(pools && {
+              [MCP_SERVER_LISTING]: (
+                client: object,
+                result: ServerDiscovery['result'],
+              ) => {
+                pools[i]?.push({ client, result })
+              },
+            }),
           }),
         ),
       )
-      this.#settled = settled
+      this.#discovery = pools?.flatMap((members, i) => {
+        const client = this.#sources[i]
+        const result = settled[i]
+        return members.length || !client || !result
+          ? members
+          : [{ client, result }]
+      })
       const tools: Array<AnyServerTool> = []
       const zipped = this.#sources.map(
         (source, i) => [source, settled[i]] as const,
@@ -261,26 +281,18 @@ export class MCPManager {
     }
   }
 
-  /**
-   * One CUSTOM chunk with the servers of this run, their tools, and their
-   * discovery errors. The client passes it on to the devtools. `undefined`
-   * outside development, and when the run has no MCP servers.
-   */
-  stateChunk(agent: string | undefined): CustomEvent | undefined {
-    if (!isDevelopment()) return undefined
-    const lazyNames = new Set(
-      this.#offered.filter((tool) => tool.lazy).map((tool) => tool.name),
-    )
-    const servers = this.#sources.flatMap((source, i) => {
-      const result = this.#settled[i]
-      return result ? describeServers(source, result, lazyNames, agent) : []
-    })
-    if (servers.length === 0) return undefined
-    return {
-      type: EventType.CUSTOM,
-      name: 'mcp:state',
-      value: { servers },
-      timestamp: Date.now(),
+  /** Diagnostics must never abort discovery or replace its original error. */
+  snapshot(agent: string | undefined) {
+    if (!this.#discovery?.length) return undefined
+    try {
+      const lazyNames = new Set(
+        this.#offered.filter((tool) => tool.lazy).map((tool) => tool.name),
+      )
+      return this.#discovery.map((member) =>
+        describeServer(member, lazyNames, agent),
+      )
+    } catch {
+      return undefined
     }
   }
 

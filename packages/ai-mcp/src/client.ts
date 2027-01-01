@@ -271,7 +271,8 @@ class MCPClientImpl<TServer extends ServerDescriptor> implements Omit<
   #toolDefinitions?: Map<string, McpToolDef>
   // Open only after a spec 2026 connect when the server can report list changes.
   #listSubscription?: McpSubscription
-  private readonly prefix?: string
+  // Read by chat() for the MCP tab without requesting transport settings.
+  readonly prefix?: string
   // The ORIGINAL serializable transport config (undefined for clients built
   // from a ready-made Transport instance, which is single-use / not reconnectable).
   readonly #transport: TransportConfig | undefined
