@@ -21,7 +21,6 @@ import type {
   RunStore,
 } from '@tanstack/ai-persistence'
 import type { SessionActivity } from './session/types'
-import type { ToolTurn } from './tool-turn'
 import type {
   HarnessInput,
   RunNode,
@@ -75,8 +74,6 @@ export interface InterruptedTurnRecord {
   context?: unknown
   /** The JSON overrides of the stopped turn, so a resolve keeps them. */
   overrides?: NamedTurnOverrides
-  /** A `runTool()` turn stopped for interrupts, so a resolve keeps using no model. */
-  tool?: ToolTurn
 }
 
 // A type, not an interface: a record type must fit the index of `LogRecord`.

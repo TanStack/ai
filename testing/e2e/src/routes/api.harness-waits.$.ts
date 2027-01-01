@@ -12,7 +12,7 @@ import { permissions } from '@tanstack/ai-harness/plugins'
 import { createHarnessHandler } from '@tanstack/ai-harness/server'
 import { memoryLogState, memoryLogStore } from '@tanstack/ai-persistence'
 import { z } from 'zod'
-import type { HarnessHost } from '@tanstack/ai-harness'
+import type { HarnessHost, HarnessRunContext } from '@tanstack/ai-harness'
 import type { LogStore } from '@tanstack/ai-persistence'
 
 /**
@@ -186,9 +186,12 @@ function harnessWith(scenario: Scenario, toolExecutions: { count: number }) {
     description: 'Guarded tool that needs approval before running.',
     inputSchema: z.object({}),
     needsApproval: true,
-  }).server(() => {
+  }).server<HarnessRunContext>((_, ctx) => {
     toolExecutions.count += 1
-    return Promise.resolve({ guarded: 'ok' })
+    return Promise.resolve({
+      guarded: 'ok',
+      user: ctx.context.run.user?.id ?? null,
+    })
   })
   // The model of `writer` calls `deploy`. Its calls count with the main model.
   const writer = defineAgent({
@@ -342,7 +345,9 @@ async function start(request: Request) {
     const handlerB = createHarnessHandler({
       host: hostB,
       harness: b.harness,
-      openAccess: true,
+      // A named approver answers a tool that host A started without a user.
+      openAccess:
+        scenario === 'run-tool-approval' ? { user: { id: 'approver' } } : true,
     })
     const turn: Run['turn'] = {}
     const operation =

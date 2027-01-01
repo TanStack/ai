@@ -2,4 +2,4 @@
 '@tanstack/ai-harness': patch
 ---
 
-Keep `runTool()` turn metadata on `InterruptedTurn` and `InterruptedTurnRecord` so resolving an interrupted `runTool()` turn (including rejections and host restarts) reuses `ToolTurnAdapter` with the original `tool-${inputId}` call id instead of calling the harness model.
+Keep the original user's credentials when `runTool()` resumes after approval or sign-in. Calls that start without a user stay anonymous. Recovery after a host restart no longer calls the model for an approved tool.

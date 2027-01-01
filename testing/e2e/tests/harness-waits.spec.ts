@@ -365,7 +365,10 @@ test.describe('harness: durable waits', () => {
         'assistant',
         'tool',
       ])
-      expect(read.transcript[1]?.text).toBe('{"guarded":"ok"}')
+      expect(JSON.parse(read.transcript[1]!.text)).toEqual({
+        guarded: 'ok',
+        user: null,
+      })
     } finally {
       await stop(request, started.runId)
     }

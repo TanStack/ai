@@ -34,19 +34,17 @@ import {
   tapFeed,
   toolCallOf,
 } from './helpers'
-import { resolveToolCallId, SessionTurn } from './turn'
+import { SessionTurn } from './turn'
 import { commandStepScope, stepWaitPrefix } from './turn-parts'
 import { MAX_TIMER_MS } from '../utils'
 import { agentCardOf } from '../waits'
 import type { ModelMessage } from '@tanstack/ai'
-import type { InterruptRecord } from '@tanstack/ai-persistence'
 import type { AccessRun } from '../access'
 import type { InputState, LogWriter } from '../log'
 import type { AnyHarness } from '../define'
 import type { RecoverContext, RecoverDecision } from '../turn'
 import type { HarnessInput, SettlementOutcome, TurnOverrides } from '../types'
-import type { InterruptedTurn, ScheduleOptions, WaitingSteer } from './types'
-import type { ToolTurn } from '../tool-turn'
+import type { ScheduleOptions, WaitingSteer } from './types'
 
 /**
  * The members of the session class that {@link HarnessSession} has. Only
@@ -1275,10 +1273,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
             inputId: input.inputId,
             kind: 'resolve',
             resume,
-            answers: this.interrupted,
-            user: this.interrupted.user ?? input.user,
-            ...(input.user ? { sender: input.user } : {}),
-            context: this.interrupted.context,
+            ...this.resolveOrigin(this.interrupted, input.user),
             ...this.resolveInterruptedExtras(input.inputId, decision.overrides),
           })
           continue
@@ -1298,6 +1293,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
           continue
         }
         if (input.input.op === 'tool') {
+          const { name, args, meta } = input.input
           const operation = this.createTurnOperation()
           this.bindTurn(input.inputId, operation)
           this.enqueueTurn({
@@ -1305,7 +1301,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
             inputId: input.inputId,
             user: input.user,
             kind: 'tool',
-            tool: toolFromInput(input.input),
+            tool: { name, args, ...(meta ? { meta } : {}) },
           })
           continue
         }
@@ -1489,16 +1485,12 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
         )
         continue
       }
-      let resolvedToolContinuation:
-        | { tool: ToolTurn; toolCallId: string }
-        | undefined
       if (input.input.op === 'resolve') {
         const { resume } = input.input
         const store = this.interruptStore
         const records = await Promise.all(
           resume.map((item) => store.get(item.interruptId)),
         )
-        const interruptedBeforeDrop = this.interrupted
         const newPhase =
           this.interrupted && this.interrupted.runId === operationId
         // The tools of the resume that already ran are used up, so they
@@ -1544,79 +1536,10 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
           newPhase ||
           (!this.interrupted && run?.status === 'completed')
         ) {
-          const currentInterruptIds = new Set(
-            interruptedBeforeDrop?.interrupts.map(
-              (candidate) => candidate.id,
-            ) ?? [],
-          )
-          const belongsToInterrupted =
-            Boolean(newPhase) ||
-            (this.interrupted !== undefined &&
-              (resume.some((item) =>
-                currentInterruptIds.has(item.interruptId),
-              ) ||
-                records.some(
-                  (record) =>
-                    record !== null && record.runId === this.interrupted?.runId,
-                )))
-          if (
-            this.interrupted &&
-            !this.interrupted.tool &&
-            belongsToInterrupted
-          ) {
-            const resolvedTool = await this.resolveToolOf(
-              writer,
-              records,
-              interruptedBeforeDrop,
-            )
-            if (resolvedTool) {
-              this.interrupted = {
-                ...this.interrupted,
-                tool: resolvedTool.tool,
-              }
-              await this.saveInterrupted(this.interrupted)
-            }
-          }
           await ended({
             outcome: this.interrupted ? 'interrupted' : 'completed',
           })
           continue
-        }
-        // A consumed resolve for a `runTool()` turn has no model continuation:
-        // settle once its tool result exists, or continue via ToolTurnAdapter.
-        if (consumed) {
-          const resolvedTool = await this.resolveToolOf(
-            writer,
-            records,
-            interruptedBeforeDrop,
-          )
-          if (resolvedTool) {
-            if (hasToolResult(writer, resolvedTool.toolCallId)) {
-              const hasTranscriptResult = writer.state.transcript.some(
-                (message) =>
-                  message.role === 'tool' &&
-                  message.toolCallId === resolvedTool.toolCallId,
-              )
-              if (!hasTranscriptResult) {
-                await repairTranscript({
-                  messages: this.messages,
-                  threadId: this.threadId,
-                  pending,
-                  finished: writer.state.toolResults,
-                  interrupted: this.harness.durability?.interruptedToolResult,
-                  truncated: this.harness.durability?.truncatedToolResult,
-                })
-              }
-              await this.settleRecoveredOperation(
-                writer,
-                operationId,
-                { outcome: 'completed' },
-                () => ended({ outcome: 'completed' }),
-              )
-              continue
-            }
-            resolvedToolContinuation = resolvedTool
-          }
         }
         // A used-up resume with no answer: the host stopped in its
         // continuation. That runs again below, like a stopped chat turn.
@@ -1651,10 +1574,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
             inputId: input.inputId,
             kind: 'resolve',
             resume: remainingResume,
-            answers: this.interrupted,
-            user: this.interrupted.user ?? input.user,
-            ...(input.user ? { sender: input.user } : {}),
-            context: this.interrupted.context,
+            ...this.resolveOrigin(this.interrupted, input.user),
             ...this.resolveInterruptedExtras(input.inputId, decision.overrides),
           })
           continue
@@ -1673,6 +1593,21 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
         interrupted: this.harness.durability?.interruptedToolResult,
         truncated: this.harness.durability?.truncatedToolResult,
       })
+      // A consumed approval can outlive its interrupted snapshot. After
+      // transcript repair a finished tool has no model continuation.
+      const tool =
+        sent.op === 'resolve' || sent.op === 'tool'
+          ? this.toolTurnOf(operationId)
+          : undefined
+      if (tool && hasToolResult(writer, tool.toolCallId)) {
+        await this.settleRecoveredOperation(
+          writer,
+          operationId,
+          { outcome: 'completed' },
+          () => ended({ outcome: 'completed' }),
+        )
+        continue
+      }
       if (partial && (partial.text !== '' || partial.thinking.length > 0)) {
         const history = await this.messages.loadThread(this.threadId)
         const notes = [
@@ -1719,12 +1654,8 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
         ...('context' in sent ? { context: sent.context } : {}),
         ...this.recoveredExtras(input.inputId, decision.overrides),
       }
-      const toolTurn =
-        sent.op === 'tool'
-          ? { tool: toolFromInput(sent) }
-          : resolvedToolContinuation
-      if (toolTurn) {
-        this.enqueueTurn({ ...recovered, kind: 'tool', ...toolTurn })
+      if (tool) {
+        this.enqueueTurn({ ...recovered, kind: 'tool', ...tool })
         continue
       }
       if (!('message' in sent)) {
@@ -1745,53 +1676,6 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
           : { message: sent.message }),
       })
     }
-  }
-
-  /**
-   * Recover the `ToolTurn` and original `tool-${inputId}` call id of a
-   * `resolve` input when `this.interrupted` was already cleared.
-   */
-  private async resolveToolOf(
-    writer: LogWriter,
-    records: ReadonlyArray<InterruptRecord | null>,
-    interrupted: InterruptedTurn | undefined,
-  ): Promise<{ tool: ToolTurn; toolCallId: string } | undefined> {
-    if (interrupted?.tool) {
-      return {
-        tool: interrupted.tool,
-        toolCallId: resolveToolCallId(
-          interrupted.tool,
-          interrupted,
-          writer.state.inputs.values(),
-          writer.state.transcript,
-        ),
-      }
-    }
-    const store = this.interruptStore
-    const seen = new Set<string>()
-    let runId = records.find((record) => record !== null)?.runId
-    while (runId && !seen.has(runId)) {
-      seen.add(runId)
-      let source: InputState | undefined
-      for (const entry of writer.state.inputs.values()) {
-        if (entry.operationId === runId) {
-          source = entry
-          break
-        }
-      }
-      if (!source) return undefined
-      if (source.input.op === 'tool') {
-        return {
-          tool: toolFromInput(source.input),
-          toolCallId: `tool-${source.inputId}`,
-        }
-      }
-      if (source.input.op !== 'resolve') return undefined
-      const parentId = source.input.resume[0]?.interruptId
-      if (!parentId) return undefined
-      runId = (await store.get(parentId))?.runId
-    }
-    return undefined
   }
 }
 
@@ -1815,15 +1699,6 @@ function hasToolResult(writer: LogWriter, toolCallId: string) {
       (message) => message.role === 'tool' && message.toolCallId === toolCallId,
     )
   )
-}
-
-/** Extract the `ToolTurn` fields of a `tool` input, omitting unset keys so log records stay minimal. */
-function toolFromInput(input: Extract<HarnessInput, { op: 'tool' }>): ToolTurn {
-  return {
-    name: input.name,
-    ...(input.args !== undefined ? { args: input.args } : {}),
-    ...(input.meta ? { meta: input.meta } : {}),
-  }
 }
 
 /**

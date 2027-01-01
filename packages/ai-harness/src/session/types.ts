@@ -563,14 +563,11 @@ export type QueuedTurn = {
       kind: 'resolve'
       resume: Array<RunAgentResumeItem>
       answers: InterruptedTurn
+      tool?: ToolTurn
+      toolCallId?: string
       sender?: HarnessUser
     }
-  | {
-      kind: 'tool'
-      tool: ToolTurn
-      /** The original call id when replaying a consumed resolve. */
-      toolCallId?: string
-    }
+  | { kind: 'tool'; tool: ToolTurn; toolCallId?: string }
   | { kind: 'reset'; reset: { note?: string } }
   // A replay continues from the saved transcript without a new input.
   | { kind: 'continue' | 'replay' }
@@ -624,8 +621,6 @@ export interface InterruptedTurn {
   context?: unknown
   /** The JSON overrides of the stopped turn, so a resolve keeps them. */
   overrides?: NamedTurnOverrides
-  /** A `runTool()` turn stopped for interrupts, so a resolve keeps using no model. */
-  tool?: ToolTurn
 }
 
 /** What `resolveForRun` takes: the `resolve` options, plus the run id. */
