@@ -65,7 +65,7 @@ console.log('Video ready:', videoUrl)
 
 If you use middleware, such as `withGenerationPersistence`, pass the same `middleware` and `threadId` to `generateVideo()` and to `getVideoJobStatus()`. The submit call only opens the run. The poll that sees the finished job closes the run and records the result.
 
-To cancel one poll, pass `abortSignal`. To limit it, pass `timeout` in milliseconds. The limit covers the status request and the video download.
+To cancel one poll, pass `abortSignal`. To limit it, pass `timeout` in milliseconds. The limit covers the status request and the video download, including buffering the downloaded bytes.
 
 ```typescript
 import { getVideoJobStatus } from '@tanstack/ai'

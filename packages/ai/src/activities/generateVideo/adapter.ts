@@ -1,6 +1,7 @@
 import type { DefaultModelOptionsConfig } from '../default-model-options'
 import { arrayBufferToBase64 } from '@tanstack/ai-utils'
 import { snapToDurationOption } from './snap'
+import { raceWithAbort } from '../../utilities/activity-abort'
 import type {
   ModelInputModalitiesByName,
   VideoGenerationOptions,
@@ -181,11 +182,17 @@ export async function inlineVideoStream<
     body?: ReadableStream<Uint8Array>
     contentType?: string
   },
->(video: T): Promise<Omit<T, 'body' | 'contentType'> & { url: string }> {
+>(
+  video: T,
+  signal?: AbortSignal,
+): Promise<Omit<T, 'body' | 'contentType'> & { url: string }> {
   const { body, contentType, ...rest } = video
   if (rest.url !== undefined) return { ...rest, url: rest.url }
   if (!body) throw new Error('Video result has no url and no body')
-  const buffer = await new Response(body).arrayBuffer()
+  const stream = signal
+    ? body.pipeThrough(new TransformStream(), { signal })
+    : body
+  const buffer = await raceWithAbort(new Response(stream).arrayBuffer(), signal)
   if (buffer.byteLength > LARGE_VIDEO_BYTES) {
     console.warn(
       `[generateVideo] buffered ${(buffer.byteLength / 1024 / 1024).toFixed(1)} MiB of video into memory for a base64 data: URL. ` +
