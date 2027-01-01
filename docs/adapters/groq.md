@@ -21,14 +21,14 @@ The Groq adapter calls Llama, gpt-oss, Qwen, and Kimi with low latency. It also 
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai-groq
-vue: @tanstack/ai-groq
-solid: @tanstack/ai-groq
-svelte: @tanstack/ai-groq
-preact: @tanstack/ai-groq
-angular: @tanstack/ai-groq
-vanilla: @tanstack/ai-groq
-octane: @tanstack/ai-groq
+react: @tanstack/ai-groq zod@4
+vue: @tanstack/ai-groq zod@4
+solid: @tanstack/ai-groq zod@4
+svelte: @tanstack/ai-groq zod@4
+preact: @tanstack/ai-groq zod@4
+angular: @tanstack/ai-groq zod@4
+vanilla: @tanstack/ai-groq zod@4
+octane: @tanstack/ai-groq zod@4
 
 <!-- ::end:tabs -->
 

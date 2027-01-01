@@ -18,14 +18,14 @@ Call `cartesiaSpeech()` to generate audio with Sonic, or call `cartesiaTranscrip
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai @tanstack/ai-cartesia
-vue: @tanstack/ai @tanstack/ai-cartesia
-solid: @tanstack/ai @tanstack/ai-cartesia
-svelte: @tanstack/ai @tanstack/ai-cartesia
-preact: @tanstack/ai @tanstack/ai-cartesia
-angular: @tanstack/ai @tanstack/ai-cartesia
-vanilla: @tanstack/ai @tanstack/ai-cartesia
-octane: @tanstack/ai @tanstack/ai-cartesia
+react: @tanstack/ai @tanstack/ai-cartesia zod@4
+vue: @tanstack/ai @tanstack/ai-cartesia zod@4
+solid: @tanstack/ai @tanstack/ai-cartesia zod@4
+svelte: @tanstack/ai @tanstack/ai-cartesia zod@4
+preact: @tanstack/ai @tanstack/ai-cartesia zod@4
+angular: @tanstack/ai @tanstack/ai-cartesia zod@4
+vanilla: @tanstack/ai @tanstack/ai-cartesia zod@4
+octane: @tanstack/ai @tanstack/ai-cartesia zod@4
 
 <!-- ::end:tabs -->
 

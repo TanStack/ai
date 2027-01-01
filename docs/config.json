@@ -2031,7 +2031,7 @@
           "label": "Groq",
           "to": "adapters/groq",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "Mistral",
@@ -2072,7 +2072,7 @@
           "label": "Cartesia",
           "to": "adapters/cartesia",
           "addedAt": "2026-11-05",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "fal.ai",

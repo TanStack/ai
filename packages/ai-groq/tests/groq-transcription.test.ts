@@ -18,10 +18,7 @@ describe('Groq transcription usage', () => {
         Response.json({ text: 'hello world', language: 'en', duration: 7.5 }),
       ),
     )
-    const adapter = createGroqTranscription(
-      'whisper-large-v3',
-      'test-api-key',
-    )
+    const adapter = createGroqTranscription('whisper-large-v3', 'test-api-key')
 
     const result = await adapter.transcribe({
       model: 'whisper-large-v3',
@@ -266,42 +263,35 @@ describe('Groq transcription model option validation', () => {
     Number.NEGATIVE_INFINITY,
     -0.1,
     1.1,
-  ])(
-    'rejects temperature %s before sending a request',
-    async (temperature) => {
-      const fetchMock = vi.fn(async () => Response.json({ text: 'hello' }))
-      vi.stubGlobal('fetch', fetchMock)
-      const adapter = createGroqTranscription(
-      'whisper-large-v3',
-      'test-api-key',
-    )
+  ])('rejects temperature %s before sending a request', async (temperature) => {
+    const fetchMock = vi.fn(async () => Response.json({ text: 'hello' }))
+    vi.stubGlobal('fetch', fetchMock)
+    const adapter = createGroqTranscription('whisper-large-v3', 'test-api-key')
 
-      await expect(
-        adapter.transcribe({
-          model: 'whisper-large-v3',
-          audio: new ArrayBuffer(8),
-          logger: testLogger,
-          modelOptions: { temperature },
-        }),
-      ).rejects.toThrow(
-        'Groq transcription temperature must be a finite number between 0 and 1',
-      )
-      expect(fetchMock).not.toHaveBeenCalled()
-    },
-  )
+    await expect(
+      adapter.transcribe({
+        model: 'whisper-large-v3',
+        audio: new ArrayBuffer(8),
+        logger: testLogger,
+        modelOptions: { temperature },
+      }),
+    ).rejects.toThrow(
+      'Groq transcription temperature must be a finite number between 0 and 1',
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
 
   it.each([0, 0.5, 1])(
     'sends valid temperature %s as a form field',
     async (temperature) => {
-      const fetchMock = vi.fn(
-        async (_url: string, _init?: RequestInit) =>
-          Response.json({ text: 'hello', language: 'en', duration: 1 }),
+      const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
+        Response.json({ text: 'hello', language: 'en', duration: 1 }),
       )
       vi.stubGlobal('fetch', fetchMock)
       const adapter = createGroqTranscription(
-      'whisper-large-v3',
-      'test-api-key',
-    )
+        'whisper-large-v3',
+        'test-api-key',
+      )
 
       await adapter.transcribe({
         model: 'whisper-large-v3',
@@ -320,6 +310,7 @@ describe('Groq transcription model option validation', () => {
 
   it.each([
     ['an empty array', []],
+    ['an array-like object', { 0: 'word', length: 1 }],
     ['an unknown granularity', ['word', 'paragraph']],
     ['a sparse array', sparseGranularities],
   ])(
@@ -328,9 +319,9 @@ describe('Groq transcription model option validation', () => {
       const fetchMock = vi.fn(async () => Response.json({ text: 'hello' }))
       vi.stubGlobal('fetch', fetchMock)
       const adapter = createGroqTranscription(
-      'whisper-large-v3',
-      'test-api-key',
-    )
+        'whisper-large-v3',
+        'test-api-key',
+      )
 
       await expect(
         adapter.transcribe({
@@ -353,10 +344,7 @@ describe('Groq transcription model option validation', () => {
   it('rejects timestamp_granularities without verbose_json', async () => {
     const fetchMock = vi.fn(async () => Response.json({ text: 'hello' }))
     vi.stubGlobal('fetch', fetchMock)
-    const adapter = createGroqTranscription(
-      'whisper-large-v3',
-      'test-api-key',
-    )
+    const adapter = createGroqTranscription('whisper-large-v3', 'test-api-key')
 
     await expect(
       adapter.transcribe({
@@ -377,10 +365,7 @@ describe('Groq transcription model option validation', () => {
       Response.json({ text: 'hello', language: 'en', duration: 1 }),
     )
     vi.stubGlobal('fetch', fetchMock)
-    const adapter = createGroqTranscription(
-      'whisper-large-v3',
-      'test-api-key',
-    )
+    const adapter = createGroqTranscription('whisper-large-v3', 'test-api-key')
 
     await adapter.transcribe({
       model: 'whisper-large-v3',

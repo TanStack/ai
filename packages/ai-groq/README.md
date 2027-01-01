@@ -25,11 +25,11 @@ Groq adapter for TanStack AI
 ## Installation
 
 ```bash
-npm install @tanstack/ai-groq
+npm install @tanstack/ai-groq zod@4
 # or
-pnpm add @tanstack/ai-groq
+pnpm add @tanstack/ai-groq zod@4
 # or
-yarn add @tanstack/ai-groq
+yarn add @tanstack/ai-groq zod@4
 ```
 
 ## Setup

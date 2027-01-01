@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { BaseTTSAdapter } from '@tanstack/ai/adapters'
 import { arrayBufferToBase64 } from '@tanstack/ai-utils'
 import { createCartesiaClient } from './client'
@@ -5,6 +6,9 @@ import type { Cartesia } from '@cartesia/cartesia-js'
 import type { TTSOptions, TTSResult } from '@tanstack/ai'
 import type { CartesiaAdapterConfig } from './client'
 import type { CartesiaTTSModel } from './model-meta'
+
+const speechSpeed = z.number().min(0.6).max(1.5).nullish()
+const speechVolume = z.number().min(0.5).max(2).nullish()
 
 export interface CartesiaSpeechOptions extends Pick<
   Cartesia.TTSGenerateParams,
@@ -49,25 +53,15 @@ export class CartesiaSpeechAdapter<
       if (format !== 'mp3' && format !== 'wav' && format !== 'pcm') {
         throw new Error(`Cartesia speech does not support format '${format}'`)
       }
-      if (
-        options.speed != null &&
-        (!Number.isFinite(options.speed) ||
-          options.speed < 0.6 ||
-          options.speed > 1.5)
-      ) {
+      if (!speechSpeed.safeParse(options.speed).success) {
         throw new Error(
           `Cartesia speech speed must be from 0.6 to 1.5 (received ${options.speed})`,
         )
       }
       const modelOptions = options.modelOptions
-      if (
-        modelOptions?.volume != null &&
-        (!Number.isFinite(modelOptions.volume) ||
-          modelOptions.volume < 0.5 ||
-          modelOptions.volume > 2)
-      ) {
+      if (!speechVolume.safeParse(modelOptions?.volume).success) {
         throw new Error(
-          `Cartesia speech volume must be from 0.5 to 2 (received ${modelOptions.volume})`,
+          `Cartesia speech volume must be from 0.5 to 2 (received ${modelOptions?.volume})`,
         )
       }
       const outputFormat: Cartesia.TTSGenerateParams['output_format'] =

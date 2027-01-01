@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { BaseTranscriptionAdapter } from '@tanstack/ai/adapters'
 import {
   audioExtension,
@@ -15,6 +16,9 @@ import type {
 import type { GroqTranscriptionModel } from '../model-meta'
 import type { GroqTranscriptionProviderOptions } from '../audio/transcription-provider-options'
 import type { GroqClientConfig } from '../utils/client'
+
+const transcriptionTemperature = z.number().min(0).max(1).optional()
+const timestampLevels = z.array(z.enum(['word', 'segment'])).nonempty()
 
 /**
  * Configuration for the Groq Transcription adapter.
@@ -112,15 +116,8 @@ export class GroqTranscriptionAdapter<
     const effectiveFormat = responseFormat ?? 'verbose_json'
     const useVerbose = effectiveFormat === 'verbose_json'
 
-    // Reject invalid model options up front instead of sending them to Groq.
-    // A NaN/Infinity temperature would otherwise go out as the literal form
-    // values "NaN"/"Infinity", and an out-of-range value only fails after a
-    // network round trip with an opaque provider error.
     const temperature = modelOptions?.temperature
-    if (
-      temperature !== undefined &&
-      (!Number.isFinite(temperature) || temperature < 0 || temperature > 1)
-    ) {
+    if (!transcriptionTemperature.safeParse(temperature).success) {
       throw new Error(
         `Groq transcription temperature must be a finite number between 0 and 1. ` +
           `Received: ${String(temperature)}.`,
@@ -129,19 +126,11 @@ export class GroqTranscriptionAdapter<
 
     const timestampGranularities = modelOptions?.timestamp_granularities
     if (timestampGranularities !== undefined) {
-      // Array.from materializes holes in a sparse array as undefined, so a
-      // hole is rejected instead of being sent as "undefined".
-      const granularities = Array.from(timestampGranularities)
-      if (
-        granularities.length === 0 ||
-        granularities.some(
-          (granularity) => granularity !== 'word' && granularity !== 'segment',
-        )
-      ) {
+      if (!timestampLevels.safeParse(timestampGranularities).success) {
         throw new Error(
           `Groq transcription timestamp_granularities must be a non-empty ` +
             `array containing only 'word' and/or 'segment'. ` +
-            `Received: ${JSON.stringify(granularities)}.`,
+            `Received: ${JSON.stringify(timestampGranularities)}.`,
         )
       }
       // Word/segment timestamps only come back in the verbose_json payload;
