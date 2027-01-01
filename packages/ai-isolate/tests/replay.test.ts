@@ -122,6 +122,19 @@ describe('wrapReplayCode', () => {
       { value: 'done', calls: ['echo 1'] },
     ],
     [
+      'an input that changes after the call',
+      `const input = { n: 1 };
+      const first = echo(input);
+      input.n = 2;
+      return Promise.all([first, echo(input)])`,
+      { value: [{ n: 1 }, { n: 2 }], calls: ['echo 1', 'echo 2'] },
+    ],
+    [
+      'an input that JSON cannot hold',
+      `try { return await echo({ n: 1n }) } catch { return echo({ n: 2 }) }`,
+      { value: { n: 2 }, calls: ['echo 2'] },
+    ],
+    [
       'two chains that run at the same time',
       `const first = async () => { await echo({ n: 1 }); return echo({ n: 2 }) };
       const second = async () => { await null; return echo({ n: 3 }) };

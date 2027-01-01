@@ -135,6 +135,33 @@ describe('redis scope-key hardening', () => {
     expect(other.systemPrompt).toBe('')
     expect(other.fragments ?? []).toHaveLength(0)
   })
+
+  it('does not collide literal "_" tenantId or userId with omitted scope dimensions', async () => {
+    const prefix = `test:${crypto.randomUUID()}`
+    const adapter = redis({ redis: mockClient(), prefix })
+
+    await adapter.save(
+      { tenantId: '_', userId: 'u', threadId: 't' },
+      { user: 'literal underscore tenant secret', assistant: 'ok' },
+    )
+    const omittedTenant = await adapter.recall(
+      { userId: 'u', threadId: 't' },
+      'literal underscore tenant',
+    )
+    expect(omittedTenant.systemPrompt).toBe('')
+    expect(omittedTenant.fragments ?? []).toHaveLength(0)
+
+    await adapter.save(
+      { tenantId: 'acme', userId: '_', threadId: 't' },
+      { user: 'literal underscore user secret', assistant: 'ok' },
+    )
+    const omittedUser = await adapter.recall(
+      { tenantId: 'acme', threadId: 't' },
+      'literal underscore user',
+    )
+    expect(omittedUser.systemPrompt).toBe('')
+    expect(omittedUser.fragments ?? []).toHaveLength(0)
+  })
 })
 
 describe('fromNodeRedis', () => {
