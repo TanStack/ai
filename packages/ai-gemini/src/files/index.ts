@@ -63,6 +63,25 @@ export async function uploadGeminiFile(
     abortSignal,
   } = options
 
+  // Validate before uploading: a NaN/negative/oversized poll interval makes
+  // setTimeout fire after ~1ms, busy-polling the Files API, and a NaN
+  // timeout makes the deadline comparison always false, so a file stuck in
+  // PROCESSING would be polled forever.
+  if (
+    !Number.isFinite(pollIntervalMs) ||
+    pollIntervalMs <= 0 ||
+    pollIntervalMs > 2_147_483_647
+  ) {
+    throw new Error(
+      `pollIntervalMs must be a finite number greater than 0 and at most 2147483647, got ${pollIntervalMs}.`,
+    )
+  }
+  if (Number.isNaN(timeoutMs) || timeoutMs < 0) {
+    throw new Error(
+      `timeoutMs must be a non-negative number, got ${timeoutMs}.`,
+    )
+  }
+
   const client = createGeminiClient({ apiKey })
 
   let uploaded = await client.files.upload({
