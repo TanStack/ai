@@ -102,6 +102,7 @@ import type {
   ThinkingPart,
   ToolCall,
   ToolCallPart,
+  ToolResultOutcome,
   ToolResultPart,
   SubagentPart,
   UIMessage,
@@ -197,7 +198,7 @@ type ChunkFamily = 'TEXT_MESSAGE' | 'TOOL_CALL' | 'REASONING_MESSAGE'
  * Subagent lifecycle events stay here too: the child processor owns that
  * lane, and SUBAGENT_FINISHED or SUBAGENT_ERROR finalizes the child.
  */
-const CHUNK_PASS_THROUGH: ReadonlySet<string> = new Set([
+export const CHUNK_PASS_THROUGH: ReadonlySet<string> = new Set([
   'RAW',
   'ACTIVITY_SNAPSHOT',
   'ACTIVITY_DELTA',
@@ -731,9 +732,15 @@ export class StreamProcessor {
   }
 
   /**
-   * Add a tool result (called by client after handling onToolCall)
+   * Add a tool result (called by client after handling onToolCall). `outcome`
+   * tells a denied or cancelled call from a failed one.
    */
-  addToolResult(toolCallId: string, output: any, error?: string): void {
+  addToolResult(
+    toolCallId: string,
+    output: any,
+    error?: string,
+    outcome?: ToolResultOutcome,
+  ): void {
     // Find the tool call and the message that holds it
     const [found] = this.messages.flatMap((message) =>
       message.parts.flatMap((part) =>
@@ -747,7 +754,7 @@ export class StreamProcessor {
       const owner = this.childOwningToolCall((part) => part.id === toolCallId)
       if (owner !== undefined) {
         this.updateChild(owner, (child) =>
-          child.addToolResult(toolCallId, output, error),
+          child.addToolResult(toolCallId, output, error, outcome),
         )
         return
       }
@@ -784,7 +791,7 @@ export class StreamProcessor {
       content,
       toolResultState,
       error,
-      undefined,
+      outcome,
       {
         tanstack: {
           ...textToolResultMark(result),

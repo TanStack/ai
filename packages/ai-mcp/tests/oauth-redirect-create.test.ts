@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { McpOAuthPending, McpTokenSet } from '../src/oauth-redirect'
 
 type RedirectAuthProvider = {
+  state: () => string
   redirectToAuthorization: (url: URL) => void
   saveCodeVerifier: (value: string) => void
   saveClientInformation: (info: { client_id: string }) => void
@@ -33,8 +34,10 @@ function memoryStore() {
     savePending: async (value: McpOAuthPending) => {
       pending = value
     },
-    clearPending: async () => {
+    consumePending: async (state: string) => {
+      if (!pending || pending.state !== state) return false
       pending = undefined
+      return true
     },
     get pending() {
       return pending
@@ -45,6 +48,10 @@ function memoryStore() {
 describe('createMCPClientWithOAuthRedirect redirect', () => {
   beforeEach(() => {
     createMCPClient.mockReset()
+    vi.useFakeTimers({ toFake: ['Date'], now: 1_000_000 })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('returns status redirect and persists PKCE pending state', async () => {
@@ -57,9 +64,9 @@ describe('createMCPClientWithOAuthRedirect redirect', () => {
         const provider = opts.transport.authProvider
         provider.saveClientInformation({ client_id: 'client-1' })
         provider.saveCodeVerifier('pkce-verifier')
-        provider.redirectToAuthorization(
-          new URL('https://as.example/authorize?client_id=client-1'),
-        )
+        const url = new URL('https://as.example/authorize?client_id=client-1')
+        url.searchParams.set('state', provider.state())
+        provider.redirectToAuthorization(url)
         throw new Error('authorization redirect')
       },
     )
@@ -70,13 +77,15 @@ describe('createMCPClientWithOAuthRedirect redirect', () => {
       tokenStore,
     })
 
-    expect(result).toEqual({
-      status: 'redirect',
-      authorizationUrl: 'https://as.example/authorize?client_id=client-1',
-    })
+    if (result.status !== 'redirect') throw new Error('Expected a redirect')
+    const state = new URL(result.authorizationUrl).searchParams.get('state')
+    expect(state).toMatch(/^[a-f0-9]{64}$/)
     expect(tokenStore.pending).toEqual({
       codeVerifier: 'pkce-verifier',
       client: { clientId: 'client-1' },
+      state,
+      // 10 minutes
+      expiresAt: 1_000_000 + 600_000,
     })
   })
 

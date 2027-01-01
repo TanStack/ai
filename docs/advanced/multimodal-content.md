@@ -317,6 +317,7 @@ const getScreenshot = toolDefinition({
 The adapter sends the image in the form that its API accepts:
 
 - **Responses APIs** (`openaiText`, `openRouterResponsesText`): the image stays in the tool output.
+- **Anthropic** (`anthropicText`): the text and media parts go in the `tool_result` block. The adapter omits blank text parts in an array. If an array has only blank text parts, the adapter sends `""`.
 - **Chat Completions APIs** (`openRouterText`, `openaiChatCompletions`, and the other Chat Completions adapters built on `@tanstack/openai-base`): a tool message holds text only. The text goes in the tool message. The images go in one user message after the tool results. If a result has only images, its tool text is `(see attached image)`.
 - **Ollama** (`ollamaText`): the text and the images both go in the tool message. The images go in its `images` field.
 

@@ -83,6 +83,37 @@ test.describe('Middleware Lifecycle', () => {
     })
   }
 
+  test('image transform respects the activity deadline', async ({
+    request,
+    testId,
+    aimockPort,
+  }) => {
+    const res = await request.post('/api/otel-media', {
+      data: {
+        prompt: 'a guitar in a music store',
+        provider: 'openai',
+        testId,
+        aimockPort,
+        deadlineTest: true,
+      },
+    })
+    const result = await res.json()
+    expect(result).toMatchObject({
+      outcome: 'TimeoutError',
+      events: ['usage', 'abort'],
+      aborted: true,
+      uploadStarted: true,
+      usage: { promptTokens: 5, completionTokens: 2, totalTokens: 7 },
+    })
+    expect(result.spans).toHaveLength(1)
+    expect(result.spans[0].ended).toBe(true)
+    expect(result.spans[0].attributes).toMatchObject({
+      'gen_ai.usage.input_tokens': 5,
+      'gen_ai.usage.output_tokens': 2,
+      'gen_ai.usage.total_tokens': 7,
+    })
+  })
+
   test('toolCacheMiddleware does not serve a guard denial to the next call', async ({
     page,
     testId,
@@ -684,6 +715,36 @@ test.describe('Middleware Lifecycle', () => {
     }
   })
 
+  test('otel middleware traces a server tool through the sandbox bridge', async ({
+    request,
+  }) => {
+    const response = await request.post('/api/otel-usage', {
+      data: { provider: 'sandbox-bridge' },
+    })
+    expect(response.ok()).toBe(true)
+    const { text, spans } = await response.json()
+    expect(JSON.parse(text)).toMatchObject({
+      city: 'Paris',
+      condition: 'sunny',
+    })
+    const calls = spans.filter(
+      (s: { name: string }) => s.name === 'execute_tool get_weather',
+    )
+    expect(calls).toMatchObject([
+      {
+        ended: true,
+        attributes: {
+          'gen_ai.tool.name': 'get_weather',
+          'tanstack.ai.tool.outcome': 'success',
+        },
+      },
+    ])
+    expect(calls[0].attributes).not.toHaveProperty([
+      'gen_ai.tool.call.arguments',
+    ])
+    expect(calls[0].attributes).not.toHaveProperty(['gen_ai.tool.call.result'])
+  })
+
   test('otel middleware rolls up usage across a tool loop', async ({
     request,
     testId,
@@ -859,7 +920,7 @@ test.describe('Middleware Lifecycle', () => {
     expect(mediaSpans[0].attributes).toMatchObject({
       'gen_ai.system': 'openai',
       'gen_ai.operation.name': 'image_generation',
-      'gen_ai.request.model': 'gpt-image-1',
+      'gen_ai.request.model': 'gpt-image-2',
     })
     // captureContent (#1526): the prompt lands as input. The mock returns a
     // `data:` URL, so the output is a placeholder, never the bytes.

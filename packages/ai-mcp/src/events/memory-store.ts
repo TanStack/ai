@@ -22,7 +22,9 @@ export function inMemoryMCPEventStore(): MCPEventStore {
   }
 
   function unindex(record: MCPEventSubscription | undefined) {
-    if (record?.id !== undefined) byId.delete(record.id)
+    if (record?.id !== undefined && byId.get(record.id) === record.key) {
+      byId.delete(record.id)
+    }
   }
 
   return {
@@ -39,7 +41,7 @@ export function inMemoryMCPEventStore(): MCPEventStore {
     async set(subscription) {
       const previous = byKey.get(subscription.key)
       if (previous?.id !== undefined && previous.id !== subscription.id) {
-        byId.delete(previous.id)
+        unindex(previous)
       }
       const stored = structuredClone(subscription)
       byKey.set(stored.key, stored)
@@ -48,14 +50,11 @@ export function inMemoryMCPEventStore(): MCPEventStore {
     async update(key, patch) {
       const stored = byKey.get(key)
       if (stored === undefined) return
-      if (
-        patch.id !== undefined &&
-        stored.id !== undefined &&
-        patch.id !== stored.id
-      ) {
-        byId.delete(stored.id)
+      const cloned = structuredClone(patch)
+      if ('id' in cloned && cloned.id !== stored.id) {
+        unindex(stored)
       }
-      Object.assign(stored, patch)
+      Object.assign(stored, cloned)
       index(stored)
     },
     async delete(key) {

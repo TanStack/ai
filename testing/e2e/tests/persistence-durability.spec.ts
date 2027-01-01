@@ -294,6 +294,26 @@ test.describe('server persistence', () => {
     })
   })
 
+  test('a retried run drops its previous finish time and error', async ({
+    request,
+  }) => {
+    const runId = crypto.randomUUID()
+    const threadId = crypto.randomUUID()
+    const response = await request.post(
+      '/api/persistence-durability?scenario=retry-run',
+      {
+        data: { threadId, runId },
+      },
+    )
+    expect(response.ok()).toBe(true)
+    expect(await response.json()).toEqual({
+      runId,
+      threadId,
+      startedAt: 1,
+      status: 'running',
+    })
+  })
+
   test('reconstructChat with includeRuns returns run timings (issue #1061)', async ({
     request,
   }) => {

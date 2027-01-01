@@ -311,7 +311,7 @@ console.log(result.usage?.promptTokens);
 
 ### Cancel or time out
 
-Pass `abortSignal` to cancel the call, or `timeout` in milliseconds to stop it after a fixed time. The adapter cancels the provider request, and `embed()` rejects. A timeout rejects with a `TimeoutError`.
+Pass `abortSignal` to cancel the call, or `timeout` in milliseconds to stop it after a fixed time. If the signal is already aborted, or it aborts while startup middleware runs, `embed()` does not call the adapter. If `onStart` cancels the request and then throws, `embed()` calls `onAbort` once and rejects with the cancellation reason. Otherwise the adapter cancels the provider request, and `embed()` rejects. A timeout rejects with a `TimeoutError`.
 
 ```typescript
 import { embed } from "@tanstack/ai";

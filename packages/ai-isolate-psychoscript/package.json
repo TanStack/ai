@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-isolate-psychoscript",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Experimental PsychoScript sandbox driver for TanStack AI Code Mode.",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -58,7 +58,7 @@
     "psychoscript": "0.21.0"
   },
   "devDependencies": {
-    "@vitest/coverage-v8": "4.1.12"
+    "@vitest/coverage-v8": "5.1.2"
   },
   "engines": {
     "node": ">=24"

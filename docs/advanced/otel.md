@@ -83,6 +83,8 @@ chat gpt-6.1-sol              (root, kind: INTERNAL)
 - Each **iteration span** is one model call: one turn of the agent loop, or the final structured-output request. The spans are numbered (`#0`, `#1`) in the order of the model calls. Model calls (across adapters and custom `fetch` wrappers) run with the iteration span active on OTel context.
 - Each **tool span** is one tool call. Server tool execution runs with the tool span active on OTel context so nested database, HTTP, or custom spans inside `execute()` parent under `execute_tool`.
 
+The [sandbox bridge](../sandbox/tools) runs your server tools on the host. Each call gets an `execute_tool` span under the current model call. The bridge does not receive the provider call ID, so the middleware generates a local ID for `gen_ai.tool.call.id`.
+
 When you give a `Meter`, the middleware also records two token and duration histograms. See [Metrics](#metrics).
 
 By default, only metadata goes onto the spans. Prompts and answers stay off until you turn them on.
@@ -321,7 +323,7 @@ The four extension points also apply to media spans. Media spans report `kind: '
 
 The shared lifecycle hooks (`onStart`, `onUsage`, `onFinish`, `onAbort`, `onError`) use the `GenerationMiddlewareContext`, which is the same for each activity. That is why one instance works everywhere. For a custom backend, implement the base `GenerationMiddleware` contract. Its hooks get the `GenerationMiddlewareContext` and fire for each activity, chat included.
 
-In a custom middleware, `ctx.signal` is the effective abort signal of the activity call: the caller `abortSignal` and the `timeout` together. It is `undefined` when the call has neither. Pass it to async work in a result transform, such as an upload, so that a cancelled call also stops that work.
+In a custom middleware, `ctx.signal` is the effective abort signal of the activity call: the caller `abortSignal` and the `timeout` together. It is `undefined` when the call has neither. Pass it to async work in a result transform, such as an upload, so that a cancelled call also stops that work. For `generateImage`, `generateAudio`, `generateSpeech`, and `summarize`, the timeout also covers result transforms. Cancellation cannot undo an external write that has already completed. Async work must use the signal to stop itself. For `generateImage`, `generateAudio`, and `summarize`, a cancelled transform reports provider usage before `onAbort`.
 
 The `GenerationMiddleware` types come from the package root. The `otelMiddleware` value lives on the `@tanstack/ai/middlewares/otel` subpath, so an import of `@tanstack/ai` never needs the optional `@opentelemetry/api` peer.
 

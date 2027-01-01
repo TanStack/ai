@@ -131,7 +131,7 @@ function reasoningOf(
 
 /**
  * `null` when the row is not a chat model we emit: `custom`, a `provider/`
- * id, or a model whose output is not text.
+ * id, or a model that generates images or lacks text output.
  */
 export function catalogRowToMeta(
   row: LlmGatewayCatalogRow,
@@ -140,6 +140,7 @@ export function catalogRowToMeta(
   if (row.id === 'custom' || row.id.includes('/')) return null
 
   const outputs = stringList(row.architecture?.output_modalities)
+  if (outputs.includes('image')) return null
   if (outputs.length > 0 && !outputs.includes('text')) return null
 
   const providers = providersOf(row)

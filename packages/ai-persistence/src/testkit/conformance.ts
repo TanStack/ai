@@ -55,6 +55,7 @@ import type {
   LogStore,
   RunStore,
   SessionIndexEntry,
+  SessionParent,
   SessionIndexPage,
 } from '../types'
 
@@ -3151,10 +3152,11 @@ export function runPersistenceConformance(
     // default tenant use new thread ids.
     describe('sessions', () => {
       const newId = () => `sessions-${crypto.randomUUID()}`
+      type EntryFields = Partial<SessionIndexEntry> & SessionParent
       const sessionEntry = (
         threadId: string,
         updatedAt: number,
-        extra: Partial<SessionIndexEntry> = {},
+        extra: EntryFields = {},
       ) => ({ threadId, members: [], createdAt: 1, updatedAt, ...extra })
       /** A new tenant, with an entry and a key factory for it. */
       const newTenant = () => {
@@ -3164,7 +3166,7 @@ export function runPersistenceConformance(
           entry: (
             threadId: string,
             updatedAt: number,
-            extra: Partial<SessionIndexEntry> = {},
+            extra: EntryFields = {},
           ) => sessionEntry(threadId, updatedAt, { tenantId, ...extra }),
           key: (threadId: string) => ({ tenantId, threadId }),
         }

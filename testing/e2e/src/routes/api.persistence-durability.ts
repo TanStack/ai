@@ -757,6 +757,7 @@ function scenarioOf(
   | 'structured-output'
   | 'harness-output'
   | 'usage'
+  | 'retry-run'
   | 'tool-error'
   | 'subagent-stopped'
   | 'stopped-progress'
@@ -771,6 +772,7 @@ function scenarioOf(
     if (value === 'server-interrupt') return 'server-interrupt'
     if (value === 'structured-output') return 'structured-output'
     if (value === 'harness-output') return 'harness-output'
+    if (value === 'retry-run') return value
     if (value === 'usage') return 'usage'
     if (value === 'tool-error') return 'tool-error'
     if (value === 'subagent-stopped') return 'subagent-stopped'
@@ -887,6 +889,7 @@ export const Route = createFileRoute('/api/persistence-durability')({
             threadId,
             status: 'completed',
             startedAt,
+            finishedAt: startedAt,
           })
           await stores.messages.saveThread(threadId, [
             {
@@ -904,9 +907,8 @@ export const Route = createFileRoute('/api/persistence-durability')({
             name: 'researcher',
             status: 'aborted',
             startedAt,
+            finishedAt: startedAt,
           })
-          // A stopped child has no error on its run record.
-          await stores.runs.update(childRunId, { finishedAt: startedAt })
           await stores.messages.saveThread(`subagent:${childRunId}`, [
             {
               id: `child:${childRunId}`,
@@ -944,6 +946,17 @@ export const Route = createFileRoute('/api/persistence-durability')({
           })
           for await (const _ of stream) void _
           return Response.json({ runId, threadId })
+        }
+        if (scenario === 'retry-run') {
+          const { runs } = memoryPersistence().stores
+          await runs.createOrResume({ runId, threadId, startedAt: 1 })
+          await runs.update(runId, {
+            status: 'failed',
+            finishedAt: 2,
+            error: { message: 'Provider unavailable' },
+          })
+          await runs.update(runId, { status: 'running' })
+          return Response.json(await runs.findActiveRun(threadId))
         }
         if (scenario === 'usage') {
           const run = await cumulativeUsage(threadId, runId)

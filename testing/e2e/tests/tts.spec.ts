@@ -1,3 +1,4 @@
+import { createBytePlusSpeech } from '@tanstack/ai-byteplus'
 import { generateSpeech } from '@tanstack/ai'
 import type { GenerationMiddleware } from '@tanstack/ai'
 import { createElevenLabsSpeech } from '@tanstack/ai-elevenlabs'
@@ -10,6 +11,24 @@ import {
   featureUrl,
 } from './helpers'
 import { providersFor } from './test-matrix'
+
+for (const model of ['seed-audio-1.0', 'dola-seed-tts-3.0'] as const) {
+  test(`BytePlus ${model} rejects NaN speed before sending speech`, async ({
+    testId,
+  }) => {
+    let requests = 0
+    const adapter = createBytePlusSpeech(model, 'e2e-dummy', {
+      fetch: async () => {
+        requests++
+        return new Response(null, { status: 400 })
+      },
+    })
+    await expect(
+      generateSpeech({ threadId: testId, adapter, text: 'Hello', speed: NaN }),
+    ).rejects.toThrow(/speed/)
+    expect(requests).toBe(0)
+  })
+}
 
 for (const format of ['wav', 'pcm'] as const) {
   test(`cartesia -- generates ${format} audio`, async ({
@@ -37,6 +56,26 @@ for (const format of ['wav', 'pcm'] as const) {
 }
 
 test.describe('elevenlabs -- tts formats', () => {
+  test('rejects NaN stability before sending speech', async ({ testId }) => {
+    let requests = 0
+    const adapter = createElevenLabsSpeech('eleven_v3', 'e2e-dummy', {
+      fetch: async () => {
+        requests++
+        return new Response(new Uint8Array([1]))
+      },
+    })
+    await expect(
+      generateSpeech({
+        threadId: testId,
+        adapter,
+        text: 'Hello',
+        voice: 'test-voice',
+        modelOptions: { voiceSettings: { stability: Number.NaN } },
+      }),
+    ).rejects.toThrow(/voiceSettings\.stability/)
+    expect(requests).toBe(0)
+  })
+
   test('returns playable WAV from the PCM endpoint', async ({
     page,
     testId,

@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { meshyMeshSourceFields } from './adapters/model3d'
 import { createMeshyClient, mapMeshyStatus, meshyTaskPath } from './client'
 import type { ContentPartSource } from '@tanstack/ai'
@@ -241,6 +242,12 @@ export interface AnalyzeMeshyPrintabilityOptions extends MeshyClientConfig {
   abortSignal?: AbortSignal
 }
 
+const printSize = z.number().min(1).max(1000).optional()
+const printSizes = z.object({
+  intendedPrintHeightMm: printSize,
+  intendedPrintLongestSideMm: printSize,
+})
+
 // The `GET /v2/tasks/<id>` body of a printability task.
 interface MeshyPrintAnalyzeTask extends MeshyTask {
   output?: { printability?: MeshyPrintabilityReport | null } | null
@@ -295,7 +302,7 @@ async function abortable<T>(
  *
  * @param options - The `model`, an optional `printerType` and print size,
  * `pollInterval`, `abortSignal`, and the client settings.
- * @throws {Error} When both print sizes are set, before any request.
+ * @throws {Error} Before any request if both sizes are set or a size is outside 1 to 1000 mm.
  * @throws {Error} When the task fails or is canceled.
  * @throws {MeshyApiError} When Meshy answers with a status that is not 2xx.
  * @throws The `abortSignal` reason when the signal aborts.
@@ -323,6 +330,16 @@ export async function analyzeMeshyPrintability(
     )
   }
 
+  const sizes = printSizes.safeParse(options)
+  if (!sizes.success) {
+    const [issue] = sizes.error.issues
+    if (!issue) throw sizes.error
+    const field = issue.path.join('.')
+    throw new Error(
+      `analyzeMeshyPrintability: ${field} must be a finite number from 1 to 1000 mm.`,
+    )
+  }
+
   const signal = options.abortSignal
   const pollInterval = options.pollInterval ?? 2000
   const client = createMeshyClient(options)
@@ -334,8 +351,8 @@ export async function analyzeMeshyPrintability(
         ...meshyMeshSourceFields(options.model, 'input_task_id', 'gltf'),
         // JSON drops the fields that are undefined.
         printer_type: options.printerType,
-        intended_print_height_mm: options.intendedPrintHeightMm,
-        intended_print_longest_side_mm: options.intendedPrintLongestSideMm,
+        intended_print_height_mm: sizes.data.intendedPrintHeightMm,
+        intended_print_longest_side_mm: sizes.data.intendedPrintLongestSideMm,
       },
       signal,
     ),

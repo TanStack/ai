@@ -130,6 +130,7 @@ export async function applyGenerationResultTransforms<TResult>(
   const transformCtx: GenerationResultTransformContext = { middleware: ctx }
 
   for (const transform of ctx.resultTransforms ?? []) {
+    ctx.signal?.throwIfAborted()
     const transformed = await transform(current, transformCtx)
     if (transformed !== undefined) {
       current = transformed as TResult

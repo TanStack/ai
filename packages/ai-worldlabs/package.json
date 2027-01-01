@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-worldlabs",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "World Labs adapter for TanStack AI world generation (Marble).",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -37,7 +37,6 @@
   "scripts": {
     "build": "vite build",
     "clean": "premove ./build ./dist",
-    "generate:client": "openapi-ts",
     "lint:fix": "oxlint src --type-aware --fix",
     "test:build": "publint --strict",
     "test:oxlint": "oxlint src --type-aware",
@@ -61,9 +60,8 @@
     "@tanstack/ai-utils": "workspace:^"
   },
   "devDependencies": {
-    "@hey-api/openapi-ts": "^0.99.0",
     "@tanstack/ai": "workspace:*",
-    "@vitest/coverage-v8": "4.1.12",
+    "@vitest/coverage-v8": "5.1.2",
     "vite": "^8.4.6"
   },
   "peerDependencies": {

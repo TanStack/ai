@@ -668,7 +668,9 @@ export class RealtimeClient {
             try {
               const output = await execute(input)
               sendResult(
-                typeof output === 'string' ? output : JSON.stringify(output),
+                typeof output === 'string'
+                  ? output
+                  : JSON.stringify(output ?? null),
               )
             } catch (error) {
               const errMsg =

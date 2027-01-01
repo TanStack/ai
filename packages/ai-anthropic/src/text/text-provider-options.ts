@@ -115,10 +115,9 @@ If you want the model to stop generating when it encounters custom strings of te
 }
 
 /**
- * `max_tokens` on its own, for models that reject the sampling parameters
- * (`temperature`, `top_p`, `top_k`) — e.g. Claude Fable 5 and Claude Opus
- * 4.7/4.8 reject them outright, and Claude Sonnet 5 returns a 400 when a
- * non-default sampling value is sent.
+ * `max_tokens` on its own. API version 2026-10-21 returns 400 when
+ * `temperature`, `top_p`, or `top_k` is present, so no model option includes
+ * those fields.
  */
 export interface AnthropicMaxTokensOptions {
   /**
@@ -132,36 +131,6 @@ export interface AnthropicToolChoiceOptions {
   tool_choice?: BetaToolChoiceAny | BetaToolChoiceTool | BetaToolChoiceAuto
 }
 
-export interface AnthropicSamplingOptions {
-  /**
-   * Only sample from the top K options for each subsequent token.
-
-Used to remove "long tail" low probability responses.
-Recommended for advanced use cases only. You usually only need to use temperature.
-
-Required range: x >= 0
-   */
-  top_k?: number
-  /**
-   * Amount of randomness injected into the response.
-   * Either use this or top_p, but not both.
-   * Defaults to 1.0. Ranges from 0.0 to 1.0. Use temperature closer to 0.0 for analytical / multiple choice, and closer to 1.0 for creative and generative tasks.
-   * @default 1.0
-   */
-  temperature?: number
-  /**
-   * Use nucleus sampling.
-   *
-   * In nucleus sampling, we compute the cumulative distribution over all the options for each subsequent token in decreasing probability order and cut it off once it reaches a particular probability specified by top_p. You should either alter temperature or top_p, but not both.
-   */
-  top_p?: number
-  /**
-   * The maximum number of tokens to generate before stopping. This parameter only specifies the absolute maximum number of tokens to generate. Required by the API; the adapter defaults to 1024 when omitted.
-   * Range x >= 1.
-   */
-  max_tokens?: number
-}
-
 export type ExternalTextProviderOptions = AnthropicCacheControlOptions &
   AnthropicContainerOptions &
   AnthropicContextManagementOptions &
@@ -170,7 +139,7 @@ export type ExternalTextProviderOptions = AnthropicCacheControlOptions &
   AnthropicServiceTierOptions &
   AnthropicStopSequencesOptions &
   AnthropicToolChoiceOptions &
-  AnthropicSamplingOptions
+  AnthropicMaxTokensOptions
 
 export interface InternalTextProviderOptions
   extends
@@ -185,6 +154,14 @@ export interface InternalTextProviderOptions
    * Range x >= 1.
    */
   max_tokens: number
+  /**
+   * Present only so a cast cannot leak these through the request spread.
+   * `messagesBody` drops them. API version 2026-10-21 returns 400 if they
+   * are sent.
+   */
+  temperature?: number
+  top_p?: number
+  top_k?: number
   /**
    * Whether to incrementally stream the response using server-sent events.
    */

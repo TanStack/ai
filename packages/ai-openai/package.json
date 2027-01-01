@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-openai",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "OpenAI adapter for TanStack AI chat, tools, images, video, speech, transcription, realtime, and structured outputs.",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -83,7 +83,7 @@
     "@tanstack/ai-utils": "workspace:^",
     "@tanstack/openai-base": "workspace:^",
     "@types/ws": "^8.18.2",
-    "openai": "^7.30.0"
+    "openai": "^7.82.1"
   },
   "peerDependencies": {
     "@tanstack/ai": "workspace:^",
@@ -96,7 +96,7 @@
   },
   "devDependencies": {
     "@tanstack/ai": "workspace:*",
-    "@vitest/coverage-v8": "4.1.12",
+    "@vitest/coverage-v8": "5.1.2",
     "vite": "^8.4.6",
     "ws": "^8.23.4",
     "zod": "^4.6.7"

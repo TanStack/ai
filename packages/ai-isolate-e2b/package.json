@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-isolate-e2b",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "E2B sandbox driver for TanStack AI Code Mode TypeScript execution.",
   "author": "",
   "license": "MIT",
@@ -55,7 +55,7 @@
   "devDependencies": {
     "@tanstack/ai": "workspace:*",
     "@tanstack/ai-code-mode": "workspace:*",
-    "@vitest/coverage-v8": "4.1.12",
+    "@vitest/coverage-v8": "5.1.2",
     "e2b": "^2.68.0",
     "zod": "^4.6.7"
   }
