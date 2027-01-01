@@ -12,7 +12,7 @@ import {
   automaticPartsForMessage,
   collectInlineToolNames,
   resolveInterruptComponent,
-  selectChatUI,
+  selectChatInterrupts,
   selectMessageUI,
 } from '@tanstack/ai-client/ui'
 import type {
@@ -764,16 +764,19 @@ export function createChatUI<
   }) {
     const chat = useChatContext()
     const selected = () =>
-      selectChatUI({
-        messages: readMessages(chat),
+      selectChatInterrupts({
+        // Only track the transcript when an inline approval needs a tool call.
+        get messages() {
+          return readMessages(chat)
+        },
         interrupts: readInterrupts(chat),
         inlineToolNames,
       })
     if (props.children) {
-      return <>{props.children(() => selected().interrupts)}</>
+      return <>{props.children(selected)}</>
     }
     return (
-      <For each={selected().interrupts}>
+      <For each={selected()}>
         {(interrupt) => <Interrupt interrupt={interrupt} />}
       </For>
     )

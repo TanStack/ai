@@ -519,6 +519,40 @@ describe('Solid 2 createChatUI', () => {
     expect(container.querySelector('em')?.textContent).toBe('Owned elsewhere')
   })
 
+  it('reads messages for inline approvals only and lists the remaining interrupts', () => {
+    const UI = factory()(chatOptions, baseConfig)
+    const [interrupts, setInterrupts] = createSignal<Array<ChatUIInterrupt>>([
+      genericInterrupt,
+    ])
+    const chat = host([purchaseApprovalMessage])
+    const messages = vi.fn(chat.messages)
+    const current = { ...chat, messages, interrupts } as ChatUIHost<
+      typeof chatOptions
+    >
+    const container = mount(() => (
+      <UI.Provider chat={current}>
+        <UI.Interrupts>
+          {(items) => (
+            <span>
+              {items()
+                .map((item) => item.id)
+                .join(',')}
+            </span>
+          )}
+        </UI.Interrupts>
+      </UI.Provider>
+    ))
+    expect(container.textContent).toBe(genericInterrupt.id)
+    expect(messages).not.toHaveBeenCalled()
+    setInterrupts([purchaseApprovalInterrupt, genericInterrupt])
+    flush()
+    expect(messages).toHaveBeenCalled()
+    expect(container.textContent).toBe(genericInterrupt.id)
+    setInterrupts([])
+    flush()
+    expect(container.textContent).toBe('')
+  })
+
   it('updates inline tool approvals without replacing the message', () => {
     const [interrupts, setInterrupts] = createSignal<Array<ChatUIInterrupt>>([])
     const chat = {
