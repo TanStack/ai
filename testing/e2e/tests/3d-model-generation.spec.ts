@@ -1,4 +1,5 @@
-import { analyzeMeshyPrintability } from '@tanstack/ai-meshy'
+import { generate3dModel } from '@tanstack/ai'
+import { analyzeMeshyPrintability, meshy3dModel } from '@tanstack/ai-meshy'
 import { test, expect } from './fixtures'
 import type { APIRequestContext } from '@playwright/test'
 
@@ -510,4 +511,26 @@ test.describe('generate3dModel activity (tripo)', () => {
     ])
     expect(events.at(-1)?.type).toBe('RUN_FINISHED')
   })
+})
+
+test('invalid polling intervals stop Meshy job submission', async () => {
+  let requests = 0
+  const adapter = meshy3dModel('text-to-3d', 'meshy-t3-preview', {
+    apiKey: 'test',
+    fetch: () => {
+      requests++
+      throw new Error('Unexpected Meshy request')
+    },
+  })
+
+  await expect(
+    generate3dModel({
+      adapter,
+      prompt: 'A cube',
+      threadId: 'invalid-interval',
+      wait: true,
+      pollInterval: -1,
+    }),
+  ).rejects.toThrow('Invalid pollInterval')
+  expect(requests).toBe(0)
 })

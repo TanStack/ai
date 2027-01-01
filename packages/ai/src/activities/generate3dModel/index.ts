@@ -8,6 +8,7 @@
  * @experimental 3D model generation is experimental and may change.
  */
 
+import * as z from 'zod/mini'
 import { EventType } from '@ag-ui/core'
 import { toRunErrorPayload } from '../error-payload'
 import { resolveDebugOption } from '../../logger/resolve'
@@ -215,6 +216,9 @@ export type Model3dActivityResult<
 
 const DEFAULT_POLL_INTERVAL_MS = 2000
 const DEFAULT_TIMEOUT_MS = 600_000
+const pollIntervalSchema = z
+  .number()
+  .check(z.nonnegative(), z.lte(2_147_483_647))
 
 function createId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
@@ -449,14 +453,7 @@ async function* run3dModelJob(
   assertPromptFileSourceSupport(options.adapter, options.prompt)
   const { adapter, middleware } = options
   const pollInterval = options.pollInterval ?? DEFAULT_POLL_INTERVAL_MS
-  // Reject before a job is created: `setTimeout` clamps a NaN, negative,
-  // infinite, or over-2^31-1 delay to about 1 ms, so the poll loop below
-  // would hammer the provider instead of waiting the asked-for interval.
-  if (
-    !Number.isFinite(pollInterval) ||
-    pollInterval < 0 ||
-    pollInterval > 2_147_483_647
-  ) {
+  if (!pollIntervalSchema.safeParse(pollInterval).success) {
     throw new Error(
       `Invalid pollInterval: expected a finite number between 0 and 2147483647, got ${String(pollInterval)}`,
     )

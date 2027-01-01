@@ -107,7 +107,8 @@
     "@tanstack/ai-event-client": "workspace:^",
     "@tanstack/ai-utils": "workspace:^",
     "fast-json-patch": "^3.2.0",
-    "partial-json": "^0.1.7"
+    "partial-json": "^0.1.7",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "@opentelemetry/api": ">=1.9.0"
@@ -120,7 +121,6 @@
   "devDependencies": {
     "@opentelemetry/api": "^1.10.0",
     "@vitest/coverage-v8": "5.1.2",
-    "arktype": "^2.2.10",
-    "zod": "^4.6.7"
+    "arktype": "^2.2.10"
   }
 }
