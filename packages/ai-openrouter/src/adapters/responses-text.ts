@@ -1984,6 +1984,20 @@ export class OpenRouterResponsesTextAdapter<
         return
       }
 
+      // The stream had no event at all. The catch below reports it. An abort
+      // also ends the stream, but that is not an error.
+      if (
+        !aguiState.hasEmittedRunStarted &&
+        !options.request?.signal?.aborted
+      ) {
+        throw Object.assign(
+          new Error(
+            `${this.name}.chatStream ended before the provider sent any event`,
+          ),
+          { code: 'incomplete-stream' },
+        )
+      }
+
       // The stream ended without a terminal event (e.g. a truncated
       // connection). Completion was never confirmed, so this is not a
       // successful stop (#1447). The partial text was already emitted.
