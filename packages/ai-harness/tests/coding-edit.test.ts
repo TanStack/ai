@@ -2,6 +2,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createWorkspaceTools } from '../src/first-party/coding/workspace'
+import { findMatches } from '../src/first-party/coding/edit'
 import type { AnyTool } from '@tanstack/ai'
 import type { WorkspaceBackend } from '../src/first-party/coding/backend'
 
@@ -146,12 +147,45 @@ describe('edit_file', () => {
       new: '1\r\n2',
       expected: '1\n2\nthree\n',
     },
+    {
+      name: 'a CRLF file with trailing spaces on matched lines',
+      file: 'one  \r\ntwo\r\nthree\r\n',
+      old: 'one\ntwo',
+      new: '1\n2',
+      expected: '1\r\n2\r\nthree\r\n',
+    },
+    {
+      name: 'a CRLF file with trailing whitespace on the last matched line',
+      file: 'one  \r\ntwo\t \r\nthree\r\n',
+      old: 'one\ntwo',
+      new: '1\n2',
+      expected: '1\r\n2\r\nthree\r\n',
+    },
+    {
+      name: 'a clean CRLF file matched by old text with trailing spaces',
+      file: 'one\r\ntwo\r\nthree\r\n',
+      old: 'one\ntwo  ',
+      new: '1\n2',
+      expected: '1\r\n2\r\nthree\r\n',
+    },
+    {
+      name: 'a CRLF file with trailing whitespace at EOF',
+      file: 'one  \r\ntwo\t  ',
+      old: 'one\ntwo',
+      new: '1\n2',
+      expected: '1\r\n2',
+    },
   ])('edits $name, and keeps the line endings of the file', async (example) => {
     const { text } = await edit('endings.txt', example.file, {
       old: example.old,
       new: example.new,
     })
     expect(text).toBe(example.expected)
+  })
+
+  it('does not include CR in trailing-whitespace match bounds on CRLF files', () => {
+    const content = 'one  \r\ntwo\r\nthree\r\n'
+    expect(findMatches(content, 'one\ntwo')).toEqual([{ start: 0, end: 10 }])
   })
 
   it.each([
