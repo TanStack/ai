@@ -385,6 +385,7 @@ Any provider with the OpenAI Chat Completions API works. Common ones are below. 
 | Voight | `https://gateway.voight.xyz/v1` | `qwen/qwen4-35b-a3b`, `z-ai/glm-5.4` |
 | OakLM | `https://api.oaklm.com/v1` | `deepseek-v4.1-flash-1214`, `glm-5.4` |
 | GMI Cloud | `https://api.gmi-serving.com/v1` | `deepseek-ai/DeepSeek-V4.1-Flash`, `zai-org/GLM-5.4` |
+| Infer | `https://infer.flow7.org/v1` | `infer/claude-sonnet-5-6:low-cost`, `infer/gpt-6.3-astra:low-cost` |
 | Hugging Face (router) | `https://router.huggingface.co/v1` | `meta-llama/Llama-3.3-70B-Instruct` |
 | NVIDIA NIM | `https://integrate.api.nvidia.com/v1` | `meta/llama-3.3-70b-instruct` |
 | Kilo Gateway | `https://api.kilo.ai/api/gateway` | `anthropic/claude-opus-5.5` |
