@@ -140,11 +140,11 @@ describe('client tools from a foreign AG-UI server', () => {
     ['finishReason tool_calls', { finishReason: 'tool_calls' }],
   ])('with %s', (_, finished) => {
     it.each([
-      [true, '{\\"reply\\":\\"pong\\"}'],
-      [false, 'User declined tool execution'],
+      [true, '{\\"reply\\":\\"pong\\"}', undefined],
+      [false, 'User declined tool execution', 'denied'],
     ])(
       'asks for approval of a tool that needs it (approved: %s)',
-      async (approved, sent) => {
+      async (approved, sent, outcome) => {
         const execute = vi.fn(() => ({ reply: 'pong' }))
         const ping = toolDefinition({
           name: 'ping',
@@ -175,6 +175,14 @@ describe('client tools from a foreign AG-UI server', () => {
         expect(execute).toHaveBeenCalledTimes(approved ? 1 : 0)
         expect(JSON.stringify(requests[1])).toContain(sent)
         expect(client.getInterrupts()).toEqual([])
+
+        // A denial is told from a failure by its outcome.
+        const result = client
+          .getMessages()
+          .flatMap((message) => message.parts)
+          .find((part) => part.type === 'tool-result')
+        expect(result?.state).toBe(approved ? 'complete' : 'error')
+        expect(result?.outcome).toBe(outcome)
       },
     )
   })

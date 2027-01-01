@@ -36,6 +36,16 @@ const mediaListShape = z.object({
   media: z.array(z.object({ id: z.string(), uri: z.string() })),
 })
 const linkShape = z.object({ uri: z.string() })
+const attachmentKindsShape = z.object({
+  items: z.object({
+    anyOf: z.array(
+      z.object({
+        required: z.array(z.string()),
+        additionalProperties: z.boolean().optional(),
+      }),
+    ),
+  }),
+})
 
 function textTurn(text: string): Array<StreamChunk> {
   return [
@@ -296,31 +306,20 @@ describe('chat attachments', () => {
   it.each([
     {
       given: "a '..' path out of filePaths",
-      filePaths: true,
       // Not `join`: it would remove the '..'.
       path: (allowed: string) =>
         `${allowed}${sep}..${sep}outside${sep}secret.png`,
       refusal: outsideRefusal,
     },
     {
-      given: 'a path when the server has no filePaths',
-      filePaths: false,
-      path: (allowed: string) => join(allowed, 'cat.png'),
-      refusal: () =>
-        'This server does not read files. Send the file as data or url.',
-    },
-    {
       given: 'a file type it does not know',
-      filePaths: true,
       path: (allowed: string) => join(allowed, 'notes.xyz'),
       refusal: () =>
         'Unknown file type: notes.xyz. Send the file as data with its mimeType.',
     },
-  ])('refuses $given', async ({ filePaths, path, refusal }) => {
+  ])('refuses $given', async ({ path, refusal }) => {
     const { allowed } = await folders()
-    const { client, calls } = await chatServer(
-      filePaths ? { filePaths: [allowed] } : {},
-    )
+    const { client, calls } = await chatServer({ filePaths: [allowed] })
 
     const reply = await chat(client, {
       message: 'Read this',
@@ -328,6 +327,61 @@ describe('chat attachments', () => {
     })
 
     expect(reply).toMatchObject(toolError(refusal(path(allowed))))
+    expect(calls).toEqual([])
+  })
+
+  it.each([
+    { given: 'no filePaths', options: {}, kinds: ['url', 'data'] },
+    {
+      given: 'filePaths',
+      options: { filePaths: ['/srv/files'] },
+      kinds: ['path', 'url', 'data'],
+    },
+  ])(
+    'lists the attachment kinds $kinds with $given',
+    async ({ options, kinds }) => {
+      const { client } = await chatServer(options)
+
+      const { tools } = await client.listTools()
+      const chatTool = tools.find((tool) => tool.name === 'chat')
+      const listed = attachmentKindsShape.parse(
+        chatTool?.inputSchema.properties?.attachments,
+      ).items.anyOf
+      expect(listed.map(({ required }) => required[0])).toEqual(kinds)
+      for (const kind of listed) expect(kind.additionalProperties).toBe(false)
+    },
+  )
+
+  it.each([
+    {
+      given: 'a path when the server has no filePaths',
+      attachment: { path: '/srv/files/cat.png' },
+    },
+    {
+      given: 'a path with an unknown key',
+      attachment: { path: '/srv/files/cat.png', size: 5 },
+      options: { filePaths: ['/srv/files'] },
+    },
+    {
+      given: 'a url with an unknown key',
+      attachment: { url: 'https://cdn.example.com/cat.png', size: 5 },
+    },
+    {
+      given: 'data with an unknown key',
+      attachment: { data: helloBase64, mimeType: 'image/png', alt: 'cat' },
+    },
+  ])('refuses $given before the model', async ({ attachment, options }) => {
+    const { client, calls } = await chatServer(options)
+
+    const reply = await chat(client, {
+      message: 'Read this',
+      attachments: [attachment],
+    })
+
+    expect(reply.isError).toBe(true)
+    expect(JSON.stringify(reply.content)).toContain(
+      'Invalid arguments for tool chat',
+    )
     expect(calls).toEqual([])
   })
 

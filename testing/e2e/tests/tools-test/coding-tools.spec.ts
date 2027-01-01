@@ -114,6 +114,20 @@ test.describe('Coding tools', () => {
     expect(await read('notes.txt')).toBe('gamma\nbeta\n')
   })
 
+  test('edit_file preserves CRLF endings when matching lines with trailing whitespace', async ({
+    request,
+    testId,
+  }) => {
+    // The fixture sends LF old/new text (`alpha\nbeta` -> `gamma\nbeta`).
+    await writeFile(file('notes.txt'), 'alpha  \t\r\nbeta\r\n')
+
+    expect(await runScenario(request, 'coding-edit', testId)).toEqual({
+      results: ['Edited notes.txt (1 change).'],
+      text: 'Edited notes.txt.',
+    })
+    expect(await read('notes.txt')).toBe('gamma\r\nbeta\r\n')
+  })
+
   test('patch updates one file and adds another', async ({
     request,
     testId,

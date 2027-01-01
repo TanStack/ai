@@ -319,6 +319,13 @@ for (const track of result.content?.audios ?? []) {
 - `dola-seed-tts-3.0`: one voice, up to 10000 characters, `mp3`, `pcm`, or `ogg_opus`.
 - `seed-audio-1.0`: voice cloning, dialogue, `wav` output, and up to 120 seconds of audio.
 
+Without an override, both models clamp `speed` to the range from `0.5` to `2`. If the adapter receives `NaN` for the selected speed, it throws before it sends a request.
+
+The following options override `speed` and must be finite numbers.
+
+- For `dola-seed-tts-3.0`, use `modelOptions.voice_settings.speed`.
+- For `seed-audio-1.0`, use `modelOptions.speech_rate`.
+
 ### Seed TTS 3.0
 
 Seed TTS 3.0 has its own voice list. The ids contain `_v3_`, for example `multi_female_stokie_v3_uranus_bigtts`. A voice id of Seed Audio 1.0 does not work here.
@@ -343,7 +350,6 @@ const result = await generateSpeech({
 console.log(result.alignment?.endSeconds.at(-1));
 ```
 
-- `speed` goes from `0.5` to `2`. The adapter clamps a value outside this range.
 - `format: "wav"`, `"aac"`, or `"flac"` falls back to `mp3`, and the adapter logs a warning.
 - `modelOptions.ssml` sends an SSML document in place of `text`.
 - `modelOptions.session_id` links the requests of one conversation, so that the voice stays consistent.

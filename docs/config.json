@@ -13,13 +13,13 @@
           "label": "Overview",
           "to": "getting-started/overview",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-16"
+          "updatedAt": "2026-12-25"
         },
         {
           "label": "Quick Start",
           "to": "getting-started/quick-start",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-16"
+          "updatedAt": "2026-12-25"
         },
         {
           "label": "Quick Start: React Native",
@@ -37,7 +37,7 @@
           "label": "Devtools",
           "to": "getting-started/devtools",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-31"
         },
         {
           "label": "Agent Skills (TanStack Intent)",
@@ -133,6 +133,11 @@
           "addedAt": "2026-11-06"
         },
         {
+          "label": "Workflow listing",
+          "to": "tutorials/workflow-listing",
+          "addedAt": "2026-12-25"
+        },
+        {
           "label": "Generate Motion",
           "to": "tutorials/generate-motion",
           "addedAt": "2026-11-19"
@@ -226,6 +231,11 @@
           "addedAt": "2026-11-06"
         },
         {
+          "label": "Workflow listing",
+          "to": "framework/react/examples/workflow-listing",
+          "addedAt": "2026-12-25"
+        },
+        {
           "label": "Generate Motion",
           "to": "framework/react/examples/generate-motion",
           "addedAt": "2026-11-19"
@@ -266,7 +276,7 @@
           "label": "Streaming",
           "to": "chat/streaming",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-30"
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "Stream Events",
@@ -504,6 +514,18 @@
       "tab": "guides"
     },
     {
+      "label": "Workflows",
+      "children": [
+        {
+          "label": "Run an AI agent in a Workflow",
+          "to": "advanced/workflow",
+          "addedAt": "2026-12-15",
+          "updatedAt": "2026-12-25"
+        }
+      ],
+      "tab": "guides"
+    },
+    {
       "label": "Middleware",
       "children": [
         {
@@ -534,7 +556,7 @@
           "label": "OpenTelemetry",
           "to": "advanced/otel",
           "addedAt": "2026-05-08",
-          "updatedAt": "2026-11-19"
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "Compaction",
@@ -572,6 +594,12 @@
           "to": "ui/solid",
           "addedAt": "2026-08-26",
           "updatedAt": "2026-11-20"
+        },
+        {
+          "label": "Solid 2",
+          "to": "framework/solid2",
+          "addedAt": "2026-11-12",
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "Vue",
@@ -778,13 +806,13 @@
           "label": "Managed MCP with chat()",
           "to": "tools/mcp-managed",
           "addedAt": "2026-06-05",
-          "updatedAt": "2026-11-18"
+          "updatedAt": "2026-12-31"
         },
         {
           "label": "Manual MCP",
           "to": "tools/mcp-manual",
           "addedAt": "2026-06-05",
-          "updatedAt": "2026-12-29"
+          "updatedAt": "2026-12-31"
         },
         {
           "label": "MCP Type Generation",
@@ -1203,7 +1231,7 @@
           "label": "Evaluate",
           "to": "evaluate/evaluate",
           "addedAt": "2026-09-18",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-18"
         }
       ],
       "tab": "guides"
@@ -1557,7 +1585,7 @@
           "label": "Use from any MCP client",
           "to": "harness/mcp-server",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-12-16"
+          "updatedAt": "2026-12-27"
         },
         {
           "label": "Use a harness from an editor (ACP)",
@@ -2126,7 +2154,7 @@
           "label": "OpenAI-Compatible",
           "to": "adapters/openai-compatible",
           "addedAt": "2026-06-01",
-          "updatedAt": "2026-12-31"
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "OpenAI-Compatible: Advanced",
@@ -2433,7 +2461,7 @@
           "label": "Custom Events Reference",
           "to": "protocol/custom-events",
           "addedAt": "2026-07-03",
-          "updatedAt": "2026-12-10"
+          "updatedAt": "2026-12-31"
         }
       ],
       "tab": "api"

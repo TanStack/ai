@@ -141,23 +141,27 @@ const nameSchema: JSONSchema = {
   description: 'The file name. Optional.',
 }
 
-const attachmentsSchema: JSONSchema = {
+const pathAttachmentSchema: JSONSchema = {
+  type: 'object',
+  properties: {
+    path: {
+      type: 'string',
+      description:
+        'A file path on the machine of the server. The file must be in a folder that the server allows.',
+    },
+    name: nameSchema,
+  },
+  required: ['path'],
+  additionalProperties: false,
+}
+
+// A server with no `filePaths` refuses every `path`, so it does not list one.
+const attachmentsSchema = (readsFiles: boolean): JSONSchema => ({
   type: 'array',
   description: 'Files to send with the message.',
   items: {
     anyOf: [
-      {
-        type: 'object',
-        properties: {
-          path: {
-            type: 'string',
-            description:
-              'A file path on the machine of the server. The file must be in a folder that the server allows.',
-          },
-          name: nameSchema,
-        },
-        required: ['path'],
-      },
+      ...(readsFiles ? [pathAttachmentSchema] : []),
       {
         type: 'object',
         properties: {
@@ -174,6 +178,7 @@ const attachmentsSchema: JSONSchema = {
           name: nameSchema,
         },
         required: ['url'],
+        additionalProperties: false,
       },
       {
         type: 'object',
@@ -186,10 +191,11 @@ const attachmentsSchema: JSONSchema = {
           name: nameSchema,
         },
         required: ['data', 'mimeType'],
+        additionalProperties: false,
       },
     ],
   },
-}
+})
 
 /**
  * Serves a harness as an MCP server, so any MCP client (Claude Code, Claude
@@ -227,7 +233,7 @@ const attachmentsSchema: JSONSchema = {
  * turn, or the waits of a background agent run: `approved` for an
  * approval, and `payload` for the others. `answer` answers a question.
  *
- * `chat` takes `attachments`: `{ path }` (only inside `filePaths`),
+ * `chat` takes `attachments`: `{ path }` (listed only with `filePaths`),
  * `{ url, mimeType? }` (the model reads the URL, the server does not fetch
  * it), or `{ data, mimeType }` (base64). A result lists the media that the
  * work made in `media`. An image or audio file up to 5 MB comes back inline.
@@ -450,11 +456,11 @@ export async function createHarnessMcpServer<
     name: 'chat',
     description:
       'Send a message to the harness and wait for its answer. While a turn runs, the message waits in the queue. The result has the answer text, the status, the interrupts and questions that wait for you, and the media that the turn made.',
-    inputSchema: withThreadId({
+    inputSchema: strictInput({
       type: 'object',
       properties: {
         message: { type: 'string', description: 'The message.' },
-        attachments: attachmentsSchema,
+        attachments: attachmentsSchema(filePaths.length > 0),
       },
       required: ['message'],
     }),
@@ -470,7 +476,7 @@ export async function createHarnessMcpServer<
     name: 'steer',
     description:
       'Add a message to the running turn. The model reads it at its next step. With no running turn, the message starts a new turn.',
-    inputSchema: withThreadId({
+    inputSchema: strictInput({
       type: 'object',
       properties: {
         message: { type: 'string', description: 'The message.' },
@@ -487,14 +493,14 @@ export async function createHarnessMcpServer<
   const cancel = toolDefinition({
     name: 'cancel',
     description: 'Cancel the running turn.',
-    inputSchema: withThreadId(undefined),
+    inputSchema: strictInput(undefined),
   }).server<CallContext>(onSession(async (session) => session.cancel()))
 
   const approve = toolDefinition({
     name: 'approve',
     description:
       'Approve every tool call that waits for approval, then wait for the turn to continue. When an interrupt of another kind also waits, use resolve.',
-    inputSchema: withThreadId(undefined),
+    inputSchema: strictInput(undefined),
   }).server<CallContext>(
     onSession(async (session, _args, context) =>
       decideAll(session, true, context),
@@ -505,7 +511,7 @@ export async function createHarnessMcpServer<
     name: 'reject',
     description:
       'Reject every tool call that waits for approval, then wait for the turn to continue. When an interrupt of another kind also waits, use resolve.',
-    inputSchema: withThreadId(undefined),
+    inputSchema: strictInput(undefined),
   }).server<CallContext>(
     onSession(async (session, _args, context) =>
       decideAll(session, false, context),
@@ -516,11 +522,12 @@ export async function createHarnessMcpServer<
     name: 'resolve',
     description:
       'Answer every interrupt of the stopped turn, or every wait of a background agent run, then wait for the work to continue. Give one decision for each one, by its id (interruptId is the waitId). For an approval, set approved. For a client tool, set payload to the tool output. For any other kind, set payload to a value that matches its schema.',
-    inputSchema: withThreadId({
+    inputSchema: strictInput({
       type: 'object',
       properties: {
         decisions: {
           type: 'array',
+          description: 'One decision for each interrupt or wait.',
           items: {
             type: 'object',
             properties: {
@@ -539,6 +546,7 @@ export async function createHarnessMcpServer<
               },
             },
             required: ['interruptId'],
+            additionalProperties: false,
           },
         },
       },
@@ -596,7 +604,7 @@ export async function createHarnessMcpServer<
     name: 'answer',
     description:
       'Answer a question from the harness (in questions), then wait for the work that asked it.',
-    inputSchema: withThreadId({
+    inputSchema: strictInput({
       type: 'object',
       properties: {
         questionId: { type: 'string', description: 'The id of the question.' },
@@ -632,7 +640,7 @@ export async function createHarnessMcpServer<
     name: 'status',
     description:
       'Show what the harness does now: the status, every wait (the interrupts, the questions, and the waits of background agents), the background agents, and the queued turns.',
-    inputSchema: withThreadId(undefined),
+    inputSchema: strictInput(undefined),
   }).server<CallContext>(
     onView(async (view) => {
       const snapshot = await view.snapshot()
@@ -764,7 +772,7 @@ export async function createHarnessMcpServer<
           toolDefinition({
             name: 'append',
             description: `Add records to the session log of a thread. The model sees what the host makes of them at its next call. Record types: ${recordTypes.join(', ')}.`,
-            inputSchema: withThreadId({
+            inputSchema: strictInput({
               type: 'object',
               properties: {
                 records: {
@@ -1335,6 +1343,12 @@ function withThreadId(schema: JSONSchema | undefined) {
     type: 'object',
     properties: { ...schema?.properties, threadId: threadIdSchema },
   }
+}
+
+// The input of a built-in tool: the SDK refuses an argument it does not list,
+// so a typo fails instead of being dropped.
+function strictInput(schema: JSONSchema | undefined) {
+  return { ...withThreadId(schema), additionalProperties: false }
 }
 
 // The tool input without `threadId`, or `undefined` when nothing is left.

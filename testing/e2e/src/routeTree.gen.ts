@@ -24,6 +24,7 @@ import { Route as ChatClientWatcherStatusRouteImport } from './routes/chat-clien
 import { Route as ClientMountHydrateRouteImport } from './routes/client-mount-hydrate'
 import { Route as DevtoolsChatRouteImport } from './routes/devtools-chat'
 import { Route as DevtoolsGenerationHooksRouteImport } from './routes/devtools-generation-hooks'
+import { Route as DevtoolsMcpRouteImport } from './routes/devtools-mcp'
 import { Route as DevtoolsMemoryRouteImport } from './routes/devtools-memory'
 import { Route as DevtoolsRouteARouteImport } from './routes/devtools-route-a'
 import { Route as DevtoolsRouteBRouteImport } from './routes/devtools-route-b'
@@ -120,6 +121,7 @@ import { Route as ApiContextOverflowRouteImport } from './routes/api.context-ove
 import { Route as ApiCopilotWireRouteImport } from './routes/api.copilot-wire'
 import { Route as ApiCrossModelReplayWireRouteImport } from './routes/api.cross-model-replay-wire'
 import { Route as ApiCustomOutputSchemaToolRouteImport } from './routes/api.custom-output-schema-tool'
+import { Route as ApiDevtoolsMcpRouteImport } from './routes/api.devtools-mcp'
 import { Route as ApiDevtoolsMemoryRouteImport } from './routes/api.devtools-memory'
 import { Route as ApiDurableDeliveryRouteImport } from './routes/api.durable-delivery'
 import { Route as ApiDurableDeliveryCancelRouteImport } from './routes/api.durable-delivery-cancel'
@@ -132,6 +134,7 @@ import { Route as ApiEvaluateGeminiRouteImport } from './routes/api.evaluate-gem
 import { Route as ApiEvaluateHttpStatusRouteImport } from './routes/api.evaluate-http-status'
 import { Route as ApiEvaluateRefusalRouteImport } from './routes/api.evaluate-refusal'
 import { Route as ApiEvaluateUsageOnFailureRouteImport } from './routes/api.evaluate-usage-on-failure'
+import { Route as ApiEvaluateWrapFetchWireRouteImport } from './routes/api.evaluate-wrap-fetch-wire'
 import { Route as ApiFakeTextRouteImport } from './routes/api.fake-text'
 import { Route as ApiFileSourceWireRouteImport } from './routes/api.file-source-wire'
 import { Route as ApiForeignChunkEventsRouteImport } from './routes/api.foreign-chunk-events'
@@ -159,6 +162,7 @@ import { Route as ApiHarnessContinueRouteImport } from './routes/api.harness-con
 import { Route as ApiHarnessContinueRecoveredRouteImport } from './routes/api.harness-continue-recovered'
 import { Route as ApiHarnessFirstPartyRouteImport } from './routes/api.harness-first-party'
 import { Route as ApiHarnessForwardingRouteImport } from './routes/api.harness-forwarding'
+import { Route as ApiHarnessMcpStrictRouteImport } from './routes/api.harness-mcp-strict'
 import { Route as ApiHarnessRetryAfterRouteImport } from './routes/api.harness-retry-after'
 import { Route as ApiHarnessSnapshotBacklogRouteImport } from './routes/api.harness-snapshot-backlog'
 import { Route as ApiHarnessToolResultMetadataRouteImport } from './routes/api.harness-tool-result-metadata'
@@ -302,6 +306,7 @@ import { Route as ApiVideoRouteImport } from './routes/api.video'
 import { Route as ApiVideoLiveRouteImport } from './routes/api.video-live'
 import { Route as ApiVoiceRouteImport } from './routes/api.voice'
 import { Route as ApiWebMcpPageToolsRouteImport } from './routes/api.web-mcp-page-tools'
+import { Route as ApiWorkflowOrchestrationRouteImport } from './routes/api.workflow-orchestration'
 import { Route as ApiWorldRouteImport } from './routes/api.world'
 import { Route as ApiWrapFetchWireRouteImport } from './routes/api.wrap-fetch-wire'
 import { Route as ApiAiSdkResumeSplatRouteImport } from './routes/api.ai-sdk-resume.$'
@@ -396,6 +401,11 @@ const DevtoolsChatRoute = DevtoolsChatRouteImport.update({
 const DevtoolsGenerationHooksRoute = DevtoolsGenerationHooksRouteImport.update({
   id: '/devtools-generation-hooks',
   path: '/devtools-generation-hooks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevtoolsMcpRoute = DevtoolsMcpRouteImport.update({
+  id: '/devtools-mcp',
+  path: '/devtools-mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DevtoolsMemoryRoute = DevtoolsMemoryRouteImport.update({
@@ -908,6 +918,11 @@ const ApiCustomOutputSchemaToolRoute =
     path: '/api/custom-output-schema-tool',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiDevtoolsMcpRoute = ApiDevtoolsMcpRouteImport.update({
+  id: '/api/devtools-mcp',
+  path: '/api/devtools-mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiDevtoolsMemoryRoute = ApiDevtoolsMemoryRouteImport.update({
   id: '/api/devtools-memory',
   path: '/api/devtools-memory',
@@ -968,6 +983,12 @@ const ApiEvaluateUsageOnFailureRoute =
   ApiEvaluateUsageOnFailureRouteImport.update({
     id: '/api/evaluate-usage-on-failure',
     path: '/api/evaluate-usage-on-failure',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiEvaluateWrapFetchWireRoute =
+  ApiEvaluateWrapFetchWireRouteImport.update({
+    id: '/api/evaluate-wrap-fetch-wire',
+    path: '/api/evaluate-wrap-fetch-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiFakeTextRoute = ApiFakeTextRouteImport.update({
@@ -1113,6 +1134,11 @@ const ApiHarnessFirstPartyRoute = ApiHarnessFirstPartyRouteImport.update({
 const ApiHarnessForwardingRoute = ApiHarnessForwardingRouteImport.update({
   id: '/api/harness-forwarding',
   path: '/api/harness-forwarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHarnessMcpStrictRoute = ApiHarnessMcpStrictRouteImport.update({
+  id: '/api/harness-mcp-strict',
+  path: '/api/harness-mcp-strict',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHarnessRetryAfterRoute = ApiHarnessRetryAfterRouteImport.update({
@@ -1880,6 +1906,12 @@ const ApiWebMcpPageToolsRoute = ApiWebMcpPageToolsRouteImport.update({
   path: '/api/web-mcp-page-tools',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWorkflowOrchestrationRoute =
+  ApiWorkflowOrchestrationRouteImport.update({
+    id: '/api/workflow-orchestration',
+    path: '/api/workflow-orchestration',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiWorldRoute = ApiWorldRouteImport.update({
   id: '/api/world',
   path: '/api/world',
@@ -1994,6 +2026,7 @@ export interface FileRoutesByFullPath {
   '/client-mount-hydrate': typeof ClientMountHydrateRoute
   '/devtools-chat': typeof DevtoolsChatRoute
   '/devtools-generation-hooks': typeof DevtoolsGenerationHooksRoute
+  '/devtools-mcp': typeof DevtoolsMcpRoute
   '/devtools-memory': typeof DevtoolsMemoryRoute
   '/devtools-route-a': typeof DevtoolsRouteARoute
   '/devtools-route-b': typeof DevtoolsRouteBRoute
@@ -2089,6 +2122,7 @@ export interface FileRoutesByFullPath {
   '/api/copilot-wire': typeof ApiCopilotWireRoute
   '/api/cross-model-replay-wire': typeof ApiCrossModelReplayWireRoute
   '/api/custom-output-schema-tool': typeof ApiCustomOutputSchemaToolRoute
+  '/api/devtools-mcp': typeof ApiDevtoolsMcpRoute
   '/api/devtools-memory': typeof ApiDevtoolsMemoryRoute
   '/api/durable-delivery': typeof ApiDurableDeliveryRoute
   '/api/durable-delivery-cancel': typeof ApiDurableDeliveryCancelRoute
@@ -2101,6 +2135,7 @@ export interface FileRoutesByFullPath {
   '/api/evaluate-http-status': typeof ApiEvaluateHttpStatusRoute
   '/api/evaluate-refusal': typeof ApiEvaluateRefusalRoute
   '/api/evaluate-usage-on-failure': typeof ApiEvaluateUsageOnFailureRoute
+  '/api/evaluate-wrap-fetch-wire': typeof ApiEvaluateWrapFetchWireRoute
   '/api/fake-text': typeof ApiFakeTextRoute
   '/api/file-source-wire': typeof ApiFileSourceWireRoute
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
@@ -2128,6 +2163,7 @@ export interface FileRoutesByFullPath {
   '/api/harness-continue-recovered': typeof ApiHarnessContinueRecoveredRoute
   '/api/harness-first-party': typeof ApiHarnessFirstPartyRoute
   '/api/harness-forwarding': typeof ApiHarnessForwardingRoute
+  '/api/harness-mcp-strict': typeof ApiHarnessMcpStrictRoute
   '/api/harness-retry-after': typeof ApiHarnessRetryAfterRoute
   '/api/harness-snapshot-backlog': typeof ApiHarnessSnapshotBacklogRoute
   '/api/harness-tool-result-metadata': typeof ApiHarnessToolResultMetadataRoute
@@ -2271,6 +2307,7 @@ export interface FileRoutesByFullPath {
   '/api/video-live': typeof ApiVideoLiveRoute
   '/api/voice': typeof ApiVoiceRoute
   '/api/web-mcp-page-tools': typeof ApiWebMcpPageToolsRoute
+  '/api/workflow-orchestration': typeof ApiWorkflowOrchestrationRoute
   '/api/world': typeof ApiWorldRoute
   '/api/wrap-fetch-wire': typeof ApiWrapFetchWireRoute
   '/$provider/': typeof ProviderIndexRoute
@@ -2307,6 +2344,7 @@ export interface FileRoutesByTo {
   '/client-mount-hydrate': typeof ClientMountHydrateRoute
   '/devtools-chat': typeof DevtoolsChatRoute
   '/devtools-generation-hooks': typeof DevtoolsGenerationHooksRoute
+  '/devtools-mcp': typeof DevtoolsMcpRoute
   '/devtools-memory': typeof DevtoolsMemoryRoute
   '/devtools-route-a': typeof DevtoolsRouteARoute
   '/devtools-route-b': typeof DevtoolsRouteBRoute
@@ -2402,6 +2440,7 @@ export interface FileRoutesByTo {
   '/api/copilot-wire': typeof ApiCopilotWireRoute
   '/api/cross-model-replay-wire': typeof ApiCrossModelReplayWireRoute
   '/api/custom-output-schema-tool': typeof ApiCustomOutputSchemaToolRoute
+  '/api/devtools-mcp': typeof ApiDevtoolsMcpRoute
   '/api/devtools-memory': typeof ApiDevtoolsMemoryRoute
   '/api/durable-delivery': typeof ApiDurableDeliveryRoute
   '/api/durable-delivery-cancel': typeof ApiDurableDeliveryCancelRoute
@@ -2414,6 +2453,7 @@ export interface FileRoutesByTo {
   '/api/evaluate-http-status': typeof ApiEvaluateHttpStatusRoute
   '/api/evaluate-refusal': typeof ApiEvaluateRefusalRoute
   '/api/evaluate-usage-on-failure': typeof ApiEvaluateUsageOnFailureRoute
+  '/api/evaluate-wrap-fetch-wire': typeof ApiEvaluateWrapFetchWireRoute
   '/api/fake-text': typeof ApiFakeTextRoute
   '/api/file-source-wire': typeof ApiFileSourceWireRoute
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
@@ -2441,6 +2481,7 @@ export interface FileRoutesByTo {
   '/api/harness-continue-recovered': typeof ApiHarnessContinueRecoveredRoute
   '/api/harness-first-party': typeof ApiHarnessFirstPartyRoute
   '/api/harness-forwarding': typeof ApiHarnessForwardingRoute
+  '/api/harness-mcp-strict': typeof ApiHarnessMcpStrictRoute
   '/api/harness-retry-after': typeof ApiHarnessRetryAfterRoute
   '/api/harness-snapshot-backlog': typeof ApiHarnessSnapshotBacklogRoute
   '/api/harness-tool-result-metadata': typeof ApiHarnessToolResultMetadataRoute
@@ -2584,6 +2625,7 @@ export interface FileRoutesByTo {
   '/api/video-live': typeof ApiVideoLiveRoute
   '/api/voice': typeof ApiVoiceRoute
   '/api/web-mcp-page-tools': typeof ApiWebMcpPageToolsRoute
+  '/api/workflow-orchestration': typeof ApiWorkflowOrchestrationRoute
   '/api/world': typeof ApiWorldRoute
   '/api/wrap-fetch-wire': typeof ApiWrapFetchWireRoute
   '/$provider': typeof ProviderIndexRoute
@@ -2621,6 +2663,7 @@ export interface FileRoutesById {
   '/client-mount-hydrate': typeof ClientMountHydrateRoute
   '/devtools-chat': typeof DevtoolsChatRoute
   '/devtools-generation-hooks': typeof DevtoolsGenerationHooksRoute
+  '/devtools-mcp': typeof DevtoolsMcpRoute
   '/devtools-memory': typeof DevtoolsMemoryRoute
   '/devtools-route-a': typeof DevtoolsRouteARoute
   '/devtools-route-b': typeof DevtoolsRouteBRoute
@@ -2716,6 +2759,7 @@ export interface FileRoutesById {
   '/api/copilot-wire': typeof ApiCopilotWireRoute
   '/api/cross-model-replay-wire': typeof ApiCrossModelReplayWireRoute
   '/api/custom-output-schema-tool': typeof ApiCustomOutputSchemaToolRoute
+  '/api/devtools-mcp': typeof ApiDevtoolsMcpRoute
   '/api/devtools-memory': typeof ApiDevtoolsMemoryRoute
   '/api/durable-delivery': typeof ApiDurableDeliveryRoute
   '/api/durable-delivery-cancel': typeof ApiDurableDeliveryCancelRoute
@@ -2728,6 +2772,7 @@ export interface FileRoutesById {
   '/api/evaluate-http-status': typeof ApiEvaluateHttpStatusRoute
   '/api/evaluate-refusal': typeof ApiEvaluateRefusalRoute
   '/api/evaluate-usage-on-failure': typeof ApiEvaluateUsageOnFailureRoute
+  '/api/evaluate-wrap-fetch-wire': typeof ApiEvaluateWrapFetchWireRoute
   '/api/fake-text': typeof ApiFakeTextRoute
   '/api/file-source-wire': typeof ApiFileSourceWireRoute
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
@@ -2755,6 +2800,7 @@ export interface FileRoutesById {
   '/api/harness-continue-recovered': typeof ApiHarnessContinueRecoveredRoute
   '/api/harness-first-party': typeof ApiHarnessFirstPartyRoute
   '/api/harness-forwarding': typeof ApiHarnessForwardingRoute
+  '/api/harness-mcp-strict': typeof ApiHarnessMcpStrictRoute
   '/api/harness-retry-after': typeof ApiHarnessRetryAfterRoute
   '/api/harness-snapshot-backlog': typeof ApiHarnessSnapshotBacklogRoute
   '/api/harness-tool-result-metadata': typeof ApiHarnessToolResultMetadataRoute
@@ -2898,6 +2944,7 @@ export interface FileRoutesById {
   '/api/video-live': typeof ApiVideoLiveRoute
   '/api/voice': typeof ApiVoiceRoute
   '/api/web-mcp-page-tools': typeof ApiWebMcpPageToolsRoute
+  '/api/workflow-orchestration': typeof ApiWorkflowOrchestrationRoute
   '/api/world': typeof ApiWorldRoute
   '/api/wrap-fetch-wire': typeof ApiWrapFetchWireRoute
   '/$provider/': typeof ProviderIndexRoute
@@ -2936,6 +2983,7 @@ export interface FileRouteTypes {
     | '/client-mount-hydrate'
     | '/devtools-chat'
     | '/devtools-generation-hooks'
+    | '/devtools-mcp'
     | '/devtools-memory'
     | '/devtools-route-a'
     | '/devtools-route-b'
@@ -3031,6 +3079,7 @@ export interface FileRouteTypes {
     | '/api/copilot-wire'
     | '/api/cross-model-replay-wire'
     | '/api/custom-output-schema-tool'
+    | '/api/devtools-mcp'
     | '/api/devtools-memory'
     | '/api/durable-delivery'
     | '/api/durable-delivery-cancel'
@@ -3043,6 +3092,7 @@ export interface FileRouteTypes {
     | '/api/evaluate-http-status'
     | '/api/evaluate-refusal'
     | '/api/evaluate-usage-on-failure'
+    | '/api/evaluate-wrap-fetch-wire'
     | '/api/fake-text'
     | '/api/file-source-wire'
     | '/api/foreign-chunk-events'
@@ -3070,6 +3120,7 @@ export interface FileRouteTypes {
     | '/api/harness-continue-recovered'
     | '/api/harness-first-party'
     | '/api/harness-forwarding'
+    | '/api/harness-mcp-strict'
     | '/api/harness-retry-after'
     | '/api/harness-snapshot-backlog'
     | '/api/harness-tool-result-metadata'
@@ -3213,6 +3264,7 @@ export interface FileRouteTypes {
     | '/api/video-live'
     | '/api/voice'
     | '/api/web-mcp-page-tools'
+    | '/api/workflow-orchestration'
     | '/api/world'
     | '/api/wrap-fetch-wire'
     | '/$provider/'
@@ -3249,6 +3301,7 @@ export interface FileRouteTypes {
     | '/client-mount-hydrate'
     | '/devtools-chat'
     | '/devtools-generation-hooks'
+    | '/devtools-mcp'
     | '/devtools-memory'
     | '/devtools-route-a'
     | '/devtools-route-b'
@@ -3344,6 +3397,7 @@ export interface FileRouteTypes {
     | '/api/copilot-wire'
     | '/api/cross-model-replay-wire'
     | '/api/custom-output-schema-tool'
+    | '/api/devtools-mcp'
     | '/api/devtools-memory'
     | '/api/durable-delivery'
     | '/api/durable-delivery-cancel'
@@ -3356,6 +3410,7 @@ export interface FileRouteTypes {
     | '/api/evaluate-http-status'
     | '/api/evaluate-refusal'
     | '/api/evaluate-usage-on-failure'
+    | '/api/evaluate-wrap-fetch-wire'
     | '/api/fake-text'
     | '/api/file-source-wire'
     | '/api/foreign-chunk-events'
@@ -3383,6 +3438,7 @@ export interface FileRouteTypes {
     | '/api/harness-continue-recovered'
     | '/api/harness-first-party'
     | '/api/harness-forwarding'
+    | '/api/harness-mcp-strict'
     | '/api/harness-retry-after'
     | '/api/harness-snapshot-backlog'
     | '/api/harness-tool-result-metadata'
@@ -3526,6 +3582,7 @@ export interface FileRouteTypes {
     | '/api/video-live'
     | '/api/voice'
     | '/api/web-mcp-page-tools'
+    | '/api/workflow-orchestration'
     | '/api/world'
     | '/api/wrap-fetch-wire'
     | '/$provider'
@@ -3562,6 +3619,7 @@ export interface FileRouteTypes {
     | '/client-mount-hydrate'
     | '/devtools-chat'
     | '/devtools-generation-hooks'
+    | '/devtools-mcp'
     | '/devtools-memory'
     | '/devtools-route-a'
     | '/devtools-route-b'
@@ -3657,6 +3715,7 @@ export interface FileRouteTypes {
     | '/api/copilot-wire'
     | '/api/cross-model-replay-wire'
     | '/api/custom-output-schema-tool'
+    | '/api/devtools-mcp'
     | '/api/devtools-memory'
     | '/api/durable-delivery'
     | '/api/durable-delivery-cancel'
@@ -3669,6 +3728,7 @@ export interface FileRouteTypes {
     | '/api/evaluate-http-status'
     | '/api/evaluate-refusal'
     | '/api/evaluate-usage-on-failure'
+    | '/api/evaluate-wrap-fetch-wire'
     | '/api/fake-text'
     | '/api/file-source-wire'
     | '/api/foreign-chunk-events'
@@ -3696,6 +3756,7 @@ export interface FileRouteTypes {
     | '/api/harness-continue-recovered'
     | '/api/harness-first-party'
     | '/api/harness-forwarding'
+    | '/api/harness-mcp-strict'
     | '/api/harness-retry-after'
     | '/api/harness-snapshot-backlog'
     | '/api/harness-tool-result-metadata'
@@ -3839,6 +3900,7 @@ export interface FileRouteTypes {
     | '/api/video-live'
     | '/api/voice'
     | '/api/web-mcp-page-tools'
+    | '/api/workflow-orchestration'
     | '/api/world'
     | '/api/wrap-fetch-wire'
     | '/$provider/'
@@ -3876,6 +3938,7 @@ export interface RootRouteChildren {
   ClientMountHydrateRoute: typeof ClientMountHydrateRoute
   DevtoolsChatRoute: typeof DevtoolsChatRoute
   DevtoolsGenerationHooksRoute: typeof DevtoolsGenerationHooksRoute
+  DevtoolsMcpRoute: typeof DevtoolsMcpRoute
   DevtoolsMemoryRoute: typeof DevtoolsMemoryRoute
   DevtoolsRouteARoute: typeof DevtoolsRouteARoute
   DevtoolsRouteBRoute: typeof DevtoolsRouteBRoute
@@ -3971,6 +4034,7 @@ export interface RootRouteChildren {
   ApiCopilotWireRoute: typeof ApiCopilotWireRoute
   ApiCrossModelReplayWireRoute: typeof ApiCrossModelReplayWireRoute
   ApiCustomOutputSchemaToolRoute: typeof ApiCustomOutputSchemaToolRoute
+  ApiDevtoolsMcpRoute: typeof ApiDevtoolsMcpRoute
   ApiDevtoolsMemoryRoute: typeof ApiDevtoolsMemoryRoute
   ApiDurableDeliveryRoute: typeof ApiDurableDeliveryRoute
   ApiDurableDeliveryCancelRoute: typeof ApiDurableDeliveryCancelRoute
@@ -3983,6 +4047,7 @@ export interface RootRouteChildren {
   ApiEvaluateHttpStatusRoute: typeof ApiEvaluateHttpStatusRoute
   ApiEvaluateRefusalRoute: typeof ApiEvaluateRefusalRoute
   ApiEvaluateUsageOnFailureRoute: typeof ApiEvaluateUsageOnFailureRoute
+  ApiEvaluateWrapFetchWireRoute: typeof ApiEvaluateWrapFetchWireRoute
   ApiFakeTextRoute: typeof ApiFakeTextRoute
   ApiFileSourceWireRoute: typeof ApiFileSourceWireRoute
   ApiForeignChunkEventsRoute: typeof ApiForeignChunkEventsRoute
@@ -4010,6 +4075,7 @@ export interface RootRouteChildren {
   ApiHarnessContinueRecoveredRoute: typeof ApiHarnessContinueRecoveredRoute
   ApiHarnessFirstPartyRoute: typeof ApiHarnessFirstPartyRoute
   ApiHarnessForwardingRoute: typeof ApiHarnessForwardingRoute
+  ApiHarnessMcpStrictRoute: typeof ApiHarnessMcpStrictRoute
   ApiHarnessRetryAfterRoute: typeof ApiHarnessRetryAfterRoute
   ApiHarnessSnapshotBacklogRoute: typeof ApiHarnessSnapshotBacklogRoute
   ApiHarnessToolResultMetadataRoute: typeof ApiHarnessToolResultMetadataRoute
@@ -4153,6 +4219,7 @@ export interface RootRouteChildren {
   ApiVideoLiveRoute: typeof ApiVideoLiveRoute
   ApiVoiceRoute: typeof ApiVoiceRoute
   ApiWebMcpPageToolsRoute: typeof ApiWebMcpPageToolsRoute
+  ApiWorkflowOrchestrationRoute: typeof ApiWorkflowOrchestrationRoute
   ApiWorldRoute: typeof ApiWorldRoute
   ApiWrapFetchWireRoute: typeof ApiWrapFetchWireRoute
   ProviderIndexRoute: typeof ProviderIndexRoute
@@ -4274,6 +4341,13 @@ declare module '@tanstack/react-router' {
       path: '/devtools-generation-hooks'
       fullPath: '/devtools-generation-hooks'
       preLoaderRoute: typeof DevtoolsGenerationHooksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/devtools-mcp': {
+      id: '/devtools-mcp'
+      path: '/devtools-mcp'
+      fullPath: '/devtools-mcp'
+      preLoaderRoute: typeof DevtoolsMcpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/devtools-memory': {
@@ -4948,6 +5022,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCustomOutputSchemaToolRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/devtools-mcp': {
+      id: '/api/devtools-mcp'
+      path: '/api/devtools-mcp'
+      fullPath: '/api/devtools-mcp'
+      preLoaderRoute: typeof ApiDevtoolsMcpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/devtools-memory': {
       id: '/api/devtools-memory'
       path: '/api/devtools-memory'
@@ -5030,6 +5111,13 @@ declare module '@tanstack/react-router' {
       path: '/api/evaluate-usage-on-failure'
       fullPath: '/api/evaluate-usage-on-failure'
       preLoaderRoute: typeof ApiEvaluateUsageOnFailureRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/evaluate-wrap-fetch-wire': {
+      id: '/api/evaluate-wrap-fetch-wire'
+      path: '/api/evaluate-wrap-fetch-wire'
+      fullPath: '/api/evaluate-wrap-fetch-wire'
+      preLoaderRoute: typeof ApiEvaluateWrapFetchWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/fake-text': {
@@ -5219,6 +5307,13 @@ declare module '@tanstack/react-router' {
       path: '/api/harness-forwarding'
       fullPath: '/api/harness-forwarding'
       preLoaderRoute: typeof ApiHarnessForwardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/harness-mcp-strict': {
+      id: '/api/harness-mcp-strict'
+      path: '/api/harness-mcp-strict'
+      fullPath: '/api/harness-mcp-strict'
+      preLoaderRoute: typeof ApiHarnessMcpStrictRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/harness-retry-after': {
@@ -6222,6 +6317,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebMcpPageToolsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/workflow-orchestration': {
+      id: '/api/workflow-orchestration'
+      path: '/api/workflow-orchestration'
+      fullPath: '/api/workflow-orchestration'
+      preLoaderRoute: typeof ApiWorkflowOrchestrationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/world': {
       id: '/api/world'
       path: '/api/world'
@@ -6425,6 +6527,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClientMountHydrateRoute: ClientMountHydrateRoute,
   DevtoolsChatRoute: DevtoolsChatRoute,
   DevtoolsGenerationHooksRoute: DevtoolsGenerationHooksRoute,
+  DevtoolsMcpRoute: DevtoolsMcpRoute,
   DevtoolsMemoryRoute: DevtoolsMemoryRoute,
   DevtoolsRouteARoute: DevtoolsRouteARoute,
   DevtoolsRouteBRoute: DevtoolsRouteBRoute,
@@ -6529,6 +6632,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCopilotWireRoute: ApiCopilotWireRoute,
   ApiCrossModelReplayWireRoute: ApiCrossModelReplayWireRoute,
   ApiCustomOutputSchemaToolRoute: ApiCustomOutputSchemaToolRoute,
+  ApiDevtoolsMcpRoute: ApiDevtoolsMcpRoute,
   ApiDevtoolsMemoryRoute: ApiDevtoolsMemoryRoute,
   ApiDurableDeliveryRoute: ApiDurableDeliveryRoute,
   ApiDurableDeliveryCancelRoute: ApiDurableDeliveryCancelRoute,
@@ -6541,6 +6645,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEvaluateHttpStatusRoute: ApiEvaluateHttpStatusRoute,
   ApiEvaluateRefusalRoute: ApiEvaluateRefusalRoute,
   ApiEvaluateUsageOnFailureRoute: ApiEvaluateUsageOnFailureRoute,
+  ApiEvaluateWrapFetchWireRoute: ApiEvaluateWrapFetchWireRoute,
   ApiFakeTextRoute: ApiFakeTextRoute,
   ApiFileSourceWireRoute: ApiFileSourceWireRoute,
   ApiForeignChunkEventsRoute: ApiForeignChunkEventsRoute,
@@ -6570,6 +6675,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHarnessContinueRecoveredRoute: ApiHarnessContinueRecoveredRoute,
   ApiHarnessFirstPartyRoute: ApiHarnessFirstPartyRoute,
   ApiHarnessForwardingRoute: ApiHarnessForwardingRoute,
+  ApiHarnessMcpStrictRoute: ApiHarnessMcpStrictRoute,
   ApiHarnessRetryAfterRoute: ApiHarnessRetryAfterRoute,
   ApiHarnessSnapshotBacklogRoute: ApiHarnessSnapshotBacklogRoute,
   ApiHarnessToolResultMetadataRoute: ApiHarnessToolResultMetadataRoute,
@@ -6721,6 +6827,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiVideoLiveRoute: ApiVideoLiveRoute,
   ApiVoiceRoute: ApiVoiceRoute,
   ApiWebMcpPageToolsRoute: ApiWebMcpPageToolsRoute,
+  ApiWorkflowOrchestrationRoute: ApiWorkflowOrchestrationRoute,
   ApiWorldRoute: ApiWorldRoute,
   ApiWrapFetchWireRoute: ApiWrapFetchWireRoute,
   ProviderIndexRoute: ProviderIndexRoute,

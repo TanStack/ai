@@ -109,6 +109,7 @@ Also there when you need it:
 
 - **Tool fixture replay:** build a tool payload from the input schema of a tool, and add the result to the chat. See [Tool Fixtures](#tool-fixtures).
 - **Memory inspector:** for chats with `memoryMiddleware`, see what memory recalled and added each turn. See [Memory Inspector](#memory-inspector).
+- **MCP servers:** for chats with `mcp`, see each server, its tools, and why a server failed. See [MCP Servers](#mcp-servers).
 
 ## How it works
 
@@ -187,3 +188,20 @@ Memory runs on the server. Its state gets to the panel over the chat stream, as 
 
 - The snapshot shows memory as it was at the start of each turn. So the writes of a turn show up in the snapshot of the next turn.
 - If you open the panel after a turn, it replays the latest memory state. The tab has data even when you open devtools in the middle of a conversation.
+
+### MCP Servers
+
+When a chat passes clients to [`chat({ mcp })`](../tools/mcp-managed.md), the **MCP** tab of the hook shows the servers of the last run:
+
+- **Server:** the name and version, the `prefix` of the client, and the subagent that uses it.
+- **Tools:** the name that the model calls and the description. Labels mark the tools that are read-only, destructive, or lazy, and the tools that need approval.
+- **Error:** why `chat()` got no tools from the server.
+
+If you pass a pool, the tab shows the tools and errors for each server, even without prefixes. If one server fails, the pool offers no tools to the model. You can still see which servers returned tools.
+
+Only a server with `NODE_ENV=development` sends MCP state. The panel reads it from the chat stream after the run starts. This tab does not need the server bus.
+
+The tab does not show:
+
+- Servers that `createMCPClient()` cannot connect to. That call throws before `chat()` starts.
+- Tools that you pass in `tools`, as in [Manual MCP](../tools/mcp-manual.md).

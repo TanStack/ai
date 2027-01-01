@@ -319,6 +319,7 @@ On the TypeSafe wire, the `boolean` question type is named `noul`.
 | `modelOptions` | provider options              | Provider-specific options                                    |
 | `middleware`   | `Array<GenerationMiddleware>` | Observe-only lifecycle hooks (usage, finish, error, abort)   |
 | `debug`        | `DebugOption`                 | Debug logging                                                |
+| `wrapFetch`    | `FetchWrapper`                | Wraps the fetch of the request, for example to add a header to this one call. See [Change the HTTP request of a call](#change-the-http-request-of-a-call). |
 
 `instructions` on each question can also be a string, an object, or an array.
 
@@ -382,6 +383,42 @@ console.log(result.refund.value)
 
 > [!TIP]
 > Pass `otelMiddleware()` to emit OpenTelemetry spans for evaluate calls. See [OpenTelemetry](../advanced/otel).
+
+### Change the HTTP request of a call
+
+Middleware only observes a call. Pass `wrapFetch` to `decide()` to change the HTTP request of that one call. For example, tag the request with a trace id and time it:
+
+```typescript
+import { decide, boolean } from '@tanstack/ai'
+import { typesafeDecider } from '@tanstack/ai-typesafe'
+
+const traceId = crypto.randomUUID()
+
+const result = await decide({
+  adapter: typesafeDecider('jev-latest'),
+  state: 'Please refund the extra payment.',
+  questions: {
+    refund: boolean({
+      instructions: 'Is the customer asking for a refund?',
+    }),
+  },
+  wrapFetch: (next) => async (input, init) => {
+    const headers = new Headers(init?.headers)
+    headers.set('x-trace-id', traceId)
+    const started = performance.now()
+    const response = await next(input, { ...init, headers })
+    console.log(`decide request took ${performance.now() - started} ms`)
+    return response
+  },
+})
+```
+
+- A wrapper gets the next `fetch` and gives back a new one. It can change the URL, the headers, the request, or the response.
+- The wrapper applies to this call only. A header that is the same for every call goes in the adapter config.
+- When the adapter config has its own `fetch`, the wrapper's `next` is that `fetch`.
+- `chat()` and `generateTranscription()` take the same option. See [Change the HTTP requests of a call](../advanced/middleware#change-the-http-requests-of-a-call).
+
+Every evaluate adapter supports `wrapFetch`: Ollaya, TypeSafe, OpenRouter, Vercel AI Gateway, Neon, OpenAI, and Gemini. Cloudflare supports it on the REST path. In binding mode, the adapter sends no HTTP request, so it ignores `wrapFetch`.
 
 ### Errors
 

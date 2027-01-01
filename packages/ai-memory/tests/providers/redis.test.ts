@@ -73,6 +73,69 @@ describe('redis scope isolation', () => {
     expect(sameTenant.systemPrompt.toLowerCase()).toContain('penguins')
   })
 
+  it('does not recall a record whose stored scope differs from the index it was found in', async () => {
+    const prefix = `test:${crypto.randomUUID()}`
+    const client = mockClient()
+    const adapter = redis({ redis: client, prefix })
+    await adapter.save(
+      { threadId: 's', userId: 'u', tenantId: 'tenant-a' },
+      {
+        user: 'tenant A confidential penguins',
+        assistant: 'ok',
+      },
+    )
+    // Simulate a stale index entry: tenant-b's index now also points at a
+    // tenant-a record (for example after the record id was rewritten under
+    // another scope). The index alone must not grant access to it.
+    const ids = await client.smembers(`${prefix}:index:tenant-a:u:s`)
+    expect(ids.length).toBeGreaterThan(0)
+    const foreignIndex = `${prefix}:index:tenant-b:u:s`
+    await client.sadd(foreignIndex, ...ids)
+
+    const otherTenant = await adapter.recall(
+      { threadId: 's', userId: 'u', tenantId: 'tenant-b' },
+      'penguins',
+    )
+    expect(otherTenant.systemPrompt).toBe('')
+    expect(otherTenant.fragments ?? []).toHaveLength(0)
+
+    // The stale pointer is cleaned out of tenant-b's index, but the record
+    // itself is left in place for its own scope.
+    expect(await client.smembers(foreignIndex)).toHaveLength(0)
+    for (const id of ids) {
+      expect(await client.get(`${prefix}:record:${id}`)).not.toBeNull()
+    }
+    const sameTenant = await adapter.recall(
+      { threadId: 's', userId: 'u', tenantId: 'tenant-a' },
+      'penguins',
+    )
+    expect(sameTenant.systemPrompt.toLowerCase()).toContain('penguins')
+  })
+
+  it('skips a record with no stored scope instead of throwing', async () => {
+    const prefix = `test:${crypto.randomUUID()}`
+    const client = mockClient()
+    const adapter = redis({ redis: client, prefix })
+    const scope = { threadId: 's', userId: 'u', tenantId: 't' }
+    await client.set(
+      `${prefix}:record:scopeless`,
+      JSON.stringify({
+        id: 'scopeless',
+        text: 'scopeless penguins',
+        kind: 'message',
+        createdAt: Date.now(),
+      }),
+    )
+    await client.sadd(`${prefix}:index:t:u:s`, 'scopeless')
+
+    const result = await adapter.recall(scope, 'penguins')
+    expect(result.systemPrompt).toBe('')
+    expect(result.fragments ?? []).toHaveLength(0)
+    // Index entry dropped, record left in place in case it is recoverable.
+    expect(await client.smembers(`${prefix}:index:t:u:s`)).toHaveLength(0)
+    expect(await client.get(`${prefix}:record:scopeless`)).not.toBeNull()
+  })
+
   it('does not hit a tenant-scoped index when tenantId is omitted on recall', async () => {
     // Redis keys missing dims as `_`, so omit ≠ "match any".
     const prefix = `test:${crypto.randomUUID()}`
@@ -134,6 +197,33 @@ describe('redis scope-key hardening', () => {
     )
     expect(other.systemPrompt).toBe('')
     expect(other.fragments ?? []).toHaveLength(0)
+  })
+
+  it('does not collide literal "_" tenantId or userId with omitted scope dimensions', async () => {
+    const prefix = `test:${crypto.randomUUID()}`
+    const adapter = redis({ redis: mockClient(), prefix })
+
+    await adapter.save(
+      { tenantId: '_', userId: 'u', threadId: 't' },
+      { user: 'literal underscore tenant secret', assistant: 'ok' },
+    )
+    const omittedTenant = await adapter.recall(
+      { userId: 'u', threadId: 't' },
+      'literal underscore tenant',
+    )
+    expect(omittedTenant.systemPrompt).toBe('')
+    expect(omittedTenant.fragments ?? []).toHaveLength(0)
+
+    await adapter.save(
+      { tenantId: 'acme', userId: '_', threadId: 't' },
+      { user: 'literal underscore user secret', assistant: 'ok' },
+    )
+    const omittedUser = await adapter.recall(
+      { tenantId: 'acme', threadId: 't' },
+      'literal underscore user',
+    )
+    expect(omittedUser.systemPrompt).toBe('')
+    expect(omittedUser.fragments ?? []).toHaveLength(0)
   })
 })
 

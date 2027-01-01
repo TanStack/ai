@@ -16,11 +16,11 @@ export class ImmediateStrategy implements ChunkStrategy {
 }
 
 /**
- * Punctuation Strategy - emit when chunk contains punctuation
- * Useful for natural text flow in UI
+ * Emit a text update when a chunk contains a newline or Unicode terminal
+ * punctuation, such as a comma, a full stop or a question mark.
  */
 export class PunctuationStrategy implements ChunkStrategy {
-  private readonly punctuation = /[.,!?;:\n]/
+  private readonly punctuation = /[\p{Terminal_Punctuation}\n]/u
 
   shouldEmit(chunk: string, _accumulated: string): boolean {
     return this.punctuation.test(chunk)

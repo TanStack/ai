@@ -1,5 +1,9 @@
 import { EventType } from '@tanstack/ai'
-import { ChatClient, SmoothStrategy } from '@tanstack/ai-client'
+import {
+  ChatClient,
+  PunctuationStrategy,
+  SmoothStrategy,
+} from '@tanstack/ai-client'
 import type { StreamChunk } from '@tanstack/ai'
 import { expect, test } from './fixtures'
 
@@ -33,6 +37,34 @@ test('SmoothStrategy shows the reply word by word, and tool calls do not wait', 
   expect(
     parts.some((lines) => lines.length > 1 && lines[0] !== BEFORE_TOOL),
   ).toBe(true)
+})
+
+test('PunctuationStrategy shows text before the stream ends', async () => {
+  const run = { threadId: 'punctuation', runId: 'run-1' }
+  const updates: Array<string> = []
+  const client = new ChatClient({
+    threadId: run.threadId,
+    streamProcessor: { chunkStrategy: new PunctuationStrategy() },
+    onMessagesChange(messages) {
+      const message = messages.at(-1)
+      const part = message?.parts[0]
+      if (message?.role === 'assistant' && part?.type === 'text') {
+        updates.push(part.content)
+      }
+    },
+    connection: {
+      async *connect(): AsyncIterable<StreamChunk> {
+        yield { type: EventType.RUN_STARTED, ...run }
+        for (const delta of ['Բարև', '։', ' Հաջող']) {
+          yield { type: EventType.TEXT_MESSAGE_CHUNK, messageId: 'a', delta }
+        }
+        yield { type: EventType.RUN_FINISHED, ...run }
+      },
+    },
+  })
+  await client.sendMessage('Go')
+  expect(updates).toContain('Բարև։')
+  expect(updates.at(-1)).toBe('Բարև։ Հաջող')
 })
 
 test('a shorthand message finishes while the next one is still open', async () => {

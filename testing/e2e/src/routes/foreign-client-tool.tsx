@@ -74,6 +74,12 @@ function ForeignClientToolPage() {
     ),
   )
 
+  const pingOutcomes = messages.flatMap((message) =>
+    message.parts.flatMap((part) =>
+      part.type === 'tool-result' && part.outcome ? [part.outcome] : [],
+    ),
+  )
+
   useEffect(() => {
     void sendMessage('ping me')
     if (queue) void sendMessage('queued')
@@ -84,6 +90,7 @@ function ForeignClientToolPage() {
   return (
     <div data-testid="foreign-client-tool-page">
       <div data-testid="ping-outputs">{pingOutputs.join(',')}</div>
+      <div data-testid="ping-outcomes">{pingOutcomes.join(',')}</div>
       <div data-testid="assistant-text">{assistantText}</div>
       {interrupts.map((interrupt) =>
         interrupt.kind === 'tool-approval' ? (

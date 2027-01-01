@@ -83,6 +83,37 @@ test.describe('Middleware Lifecycle', () => {
     })
   }
 
+  test('image transform respects the activity deadline', async ({
+    request,
+    testId,
+    aimockPort,
+  }) => {
+    const res = await request.post('/api/otel-media', {
+      data: {
+        prompt: 'a guitar in a music store',
+        provider: 'openai',
+        testId,
+        aimockPort,
+        deadlineTest: true,
+      },
+    })
+    const result = await res.json()
+    expect(result).toMatchObject({
+      outcome: 'TimeoutError',
+      events: ['usage', 'abort'],
+      aborted: true,
+      uploadStarted: true,
+      usage: { promptTokens: 5, completionTokens: 2, totalTokens: 7 },
+    })
+    expect(result.spans).toHaveLength(1)
+    expect(result.spans[0].ended).toBe(true)
+    expect(result.spans[0].attributes).toMatchObject({
+      'gen_ai.usage.input_tokens': 5,
+      'gen_ai.usage.output_tokens': 2,
+      'gen_ai.usage.total_tokens': 7,
+    })
+  })
+
   test('toolCacheMiddleware does not serve a guard denial to the next call', async ({
     page,
     testId,
