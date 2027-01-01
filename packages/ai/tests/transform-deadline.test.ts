@@ -134,3 +134,30 @@ describe.each(Object.entries(runs))(
     )
   },
 )
+
+describe.each([
+  ['image', runs.image, image],
+  ['audio', runs.audio, audio],
+  ['summary', runs.summary, summary],
+] as const)('%s successful result', (_name, run, expected) => {
+  it('clears the deadline before a slow finish hook', async () => {
+    vi.useFakeTimers()
+    try {
+      let signal: AbortSignal | undefined
+      const pending = run({
+        name: 'slow-finish',
+        onStart(ctx) {
+          signal = ctx.signal
+        },
+        async onFinish() {
+          await new Promise((resolve) => setTimeout(resolve, 25))
+        },
+      })
+      await vi.advanceTimersByTimeAsync(25)
+      await expect(pending).resolves.toEqual(expected)
+      expect(signal?.aborted).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

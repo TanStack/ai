@@ -312,6 +312,7 @@ async function runSummarize(
       applyGenerationResultTransforms(mwCtx, rawResult),
       abortControls.signal,
     )
+    abortControls.clear()
 
     const duration = Date.now() - startTime
     const outputLength = result.summary.length
@@ -345,7 +346,6 @@ async function runSummarize(
       usage: result.usage,
     })
 
-    abortControls.clear()
     return result
   } catch (error) {
     abortControls.clear()

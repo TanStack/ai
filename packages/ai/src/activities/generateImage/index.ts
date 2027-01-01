@@ -359,6 +359,7 @@ async function runGenerateImage<
       applyGenerationResultTransforms(mwCtx, rawResult),
       abortControls.signal,
     )
+    abortControls.clear()
     const duration = Date.now() - startTime
 
     aiEventClient.emit('image:request:completed', {
@@ -399,7 +400,6 @@ async function runGenerateImage<
       usage: result.usage,
     })
 
-    abortControls.clear()
     return result
   } catch (error) {
     abortControls.clear()
