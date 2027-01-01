@@ -1990,6 +1990,15 @@ export class OpenRouterResponsesTextAdapter<
         !aguiState.hasEmittedRunStarted &&
         !options.request?.signal?.aborted
       ) {
+        aguiState.hasEmittedRunStarted = true
+        yield {
+          type: EventType.RUN_STARTED,
+          runId: aguiState.runId,
+          threadId: aguiState.threadId,
+          model: options.model,
+          timestamp: Date.now(),
+          parentRunId: options.parentRunId,
+        }
         throw Object.assign(
           new Error(
             `${this.name}.chatStream ended before the provider sent any event`,

@@ -62,6 +62,20 @@ describe.each([
     expect(onFinish).not.toHaveBeenCalled()
   })
 
+  it('sends the start event to a direct caller too', async () => {
+    const events = []
+    for await (const event of adapterFor('', 'text/event-stream').chatStream({
+      model: 'test-model',
+      threadId: 'thread-1',
+      messages,
+      logger: resolveDebugOption(false),
+    })) {
+      events.push(event.type)
+    }
+
+    expect(events).toEqual(['RUN_STARTED', 'RUN_ERROR'])
+  })
+
   it('does not report a caller abort before the first event', async () => {
     const abort = new AbortController()
     // Aborts when the client reads the body, not when the stream is made.
