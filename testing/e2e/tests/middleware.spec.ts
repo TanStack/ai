@@ -97,11 +97,20 @@ test.describe('Middleware Lifecycle', () => {
         deadlineTest: true,
       },
     })
-    expect(await res.json()).toEqual({
+    const result = await res.json()
+    expect(result).toMatchObject({
       outcome: 'TimeoutError',
-      events: ['abort'],
+      events: ['usage', 'abort'],
       aborted: true,
       uploadStarted: true,
+      usage: { promptTokens: 5, completionTokens: 2, totalTokens: 7 },
+    })
+    expect(result.spans).toHaveLength(1)
+    expect(result.spans[0].ended).toBe(true)
+    expect(result.spans[0].attributes).toMatchObject({
+      'gen_ai.usage.input_tokens': 5,
+      'gen_ai.usage.output_tokens': 2,
+      'gen_ai.usage.total_tokens': 7,
     })
   })
 

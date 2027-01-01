@@ -43,10 +43,26 @@ export const Route = createFileRoute('/api/otel-media')({
             const events: Array<string> = []
             let signal: AbortSignal | undefined
             let uploadDone: Promise<void> | undefined
+            let reportedUsage: unknown
+            const providerUsage = {
+              promptTokens: 5,
+              completionTokens: 2,
+              totalTokens: 7,
+            }
+            const deadlineAdapter = {
+              ...adapter,
+              kind: 'image',
+              name: adapter.name,
+              model: adapter.model,
+              generateImages: async (...args: Array<any>) => ({
+                ...(await adapter.generateImages(...args)),
+                usage: providerUsage,
+              }),
+            }
             try {
               await generateImage({
                 threadId: 'deadline-media',
-                adapter,
+                adapter: deadlineAdapter,
                 prompt,
                 timeout: 2_000,
                 abortSignal: new AbortController().signal,
@@ -63,6 +79,10 @@ export const Route = createFileRoute('/api/otel-media')({
                         return result
                       })
                     },
+                    onUsage(_ctx, usage) {
+                      reportedUsage = usage
+                      events.push('usage')
+                    },
                     onAbort() {
                       events.push('abort')
                     },
@@ -73,6 +93,7 @@ export const Route = createFileRoute('/api/otel-media')({
                       events.push('error')
                     },
                   },
+                  otelMiddleware({ tracer }),
                 ],
               })
               return Response.json({ outcome: 'resolved', events })
@@ -83,6 +104,8 @@ export const Route = createFileRoute('/api/otel-media')({
                 events,
                 aborted: signal?.aborted,
                 uploadStarted: !!uploadDone,
+                usage: reportedUsage,
+                spans,
               })
             }
           }
