@@ -341,7 +341,9 @@ Does the server also need a value from the client? Send it with `forwardedProps`
 
 ### Stop a client tool when the chat stops
 
-The second argument also has `abortSignal`. It aborts when you call `stop()` on the chat. Pass it to `fetch` and other long work:
+When you call `stop()` or `clear()`, the chat aborts the `abortSignal` in the second argument of each active client tool. If a tool ignores the signal, its work can continue. After `clear()`, the chat ignores late results and gives the next tool a fresh signal.
+
+Pass `ctx.abortSignal` to `fetch` so the request stops with the tool.
 
 ```typescript
 import { toolDefinition } from "@tanstack/ai";

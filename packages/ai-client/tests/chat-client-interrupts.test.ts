@@ -1724,6 +1724,119 @@ describe('ChatClient native interrupts', () => {
     }
   })
 
+  it.each(['external', 'inside execute'])(
+    'does not repeat a pending tool or block a later join after clear (%s)',
+    async (mode) => {
+      let nextRun = false
+      let joined: string | undefined
+      const execute = vi.fn(() => {
+        if (mode === 'inside execute') client.clear()
+        return new Promise<never>(() => {})
+      })
+      const client = new ChatClient({
+        threadId: 'thread-1',
+        persistence: true,
+        tools: [lookupDefinition.client(execute)],
+        connection: {
+          async *connect() {},
+          async hydrate() {
+            return {
+              messages: [],
+              activeRun: nextRun ? { runId: 'run-2', status: 'running' } : null,
+              interrupts: nextRun
+                ? null
+                : { runId: 'run-1', pending: [pendingLookup()] },
+            }
+          },
+          async *joinRun(runId) {
+            joined = runId
+            yield {
+              type: EventType.RUN_FINISHED,
+              runId,
+              threadId: 'thread-1',
+              timestamp: 1,
+              outcome: { type: 'success' },
+            }
+          },
+        },
+      })
+      try {
+        client.attach()
+        await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1))
+        if (mode === 'external') client.clear()
+        client.detach()
+        client.attach()
+        await vi.waitFor(() =>
+          expect(client.getInterruptDescriptors()).toHaveLength(1),
+        )
+        expect(execute).toHaveBeenCalledTimes(1)
+        client.detach()
+        nextRun = true
+        client.attach()
+        await vi.waitFor(() => {
+          expect(joined).toBe('run-2')
+          expect(client.getStatus()).toBe('ready')
+          expect(client.getIsLoading()).toBe(false)
+          expect(client.getCurrentRunId()).toBeNull()
+        })
+      } finally {
+        client.dispose()
+      }
+    },
+  )
+
+  it('does not start another pending tool from an abort listener during clear', async () => {
+    const second = toolDefinition({
+      name: 'second',
+      description: 'Second lookup',
+      outputSchema: lookupDefinition.outputSchema,
+    })
+    const execute = vi.fn(() => ({ accountId: 'unexpected' }))
+    const first = lookupDefinition.client((_input, ctx) => {
+      ctx?.abortSignal?.addEventListener('abort', () => {
+        client.updateOptions({ tools: [first, second.client(execute)] })
+      })
+      return new Promise<never>(() => {})
+    })
+    const hash = hashSchemaInput(second.outputSchema)
+    const pending = descriptor({
+      v: INTERRUPT_BINDING_VERSION,
+      kind: 'client-tool-execution',
+      interruptId: 'client-2',
+      interruptedRunId: 'run-1',
+      generation: 1,
+      toolName: 'second',
+      toolCallId: 'call-2',
+      outputSchemaHash: hash,
+      responseSchemaHash: hash,
+    })
+    const client = new ChatClient({
+      threadId: 'thread-1',
+      persistence: true,
+      tools: [first, second.client()],
+      connection: {
+        async *connect() {},
+        async hydrate() {
+          return {
+            messages: [],
+            activeRun: null,
+            interrupts: { runId: 'run-1', pending: [pendingLookup(), pending] },
+          }
+        },
+      },
+    })
+    try {
+      client.attach()
+      await vi.waitFor(() =>
+        expect(client.getInterruptDescriptors()).toHaveLength(2),
+      )
+      client.clear()
+      expect(execute).not.toHaveBeenCalled()
+    } finally {
+      client.dispose()
+    }
+  })
+
   async function startPendingLookup() {
     let resolveTool!: (value: { accountId: string }) => void
     let rejectToolExecution!: (reason: unknown) => void

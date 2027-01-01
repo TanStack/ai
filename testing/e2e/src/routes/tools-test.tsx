@@ -15,6 +15,7 @@ interface ToolEvent {
   timestamp: number
   type:
     | 'execution-start'
+    | 'execution-aborted'
     | 'execution-complete'
     | 'approval-granted'
     | 'approval-denied'
@@ -84,7 +85,16 @@ function createTrackedTools(
       displayed: z.boolean(),
       timestamp: z.number(),
     }),
-  }).client(async (args) => {
+  }).client(async (args, ctx) => {
+    if (args.message === STOP_CLIENT_TOOL_MESSAGE) {
+      ctx?.abortSignal?.addEventListener(
+        'abort',
+        () => {
+          addEvent({ type: 'execution-aborted', toolName: 'show_notification' })
+        },
+        { once: true },
+      )
+    }
     addEvent({
       type: 'execution-start',
       toolName: 'show_notification',
@@ -242,8 +252,8 @@ function ToolsTestPage() {
     [historyFixture],
   )
 
-  const { messages, sendMessage, isLoading, stop, interrupts, error } = useChat(
-    {
+  const { messages, sendMessage, isLoading, stop, clear, interrupts, error } =
+    useChat({
       // Include scenario in ID so client is recreated when scenario changes
       threadId: `tools-test-${scenario}-${historyFixture || 'empty'}`,
       connection: fetchServerSentEvents('/api/tools-test'),
@@ -270,8 +280,7 @@ function ToolsTestPage() {
           details: JSON.stringify(data),
         })
       },
-    },
-  )
+    })
 
   // Track when test completes (all tool calls are complete and not loading)
   useEffect(() => {
@@ -437,6 +446,7 @@ function ToolsTestPage() {
         >
           Run Test
         </button>
+        <button onClick={clear}>Clear chat</button>
         {isLoading && (
           <button
             id="stop-button"

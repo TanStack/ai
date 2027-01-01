@@ -982,7 +982,9 @@ export class ChatClient<
   // Stream generations whose request reached `connection.send`.
   private readonly streamReachedSend = new Set<number>()
   private continuationGeneration = 0
+  // stop() preserves late results for DevTools. clear() discards them.
   private clearGeneration = 0
+  private clearing = false
   // Generation of the run that opened the current stream. Public
   // `addToolResult` must use this, not the live counter: `stop()` increments
   // the live counter, so a post-stop call would otherwise look current.
@@ -4252,6 +4254,17 @@ export class ChatClient<
    * Clear all messages
    */
   clear(): void {
+    // Abort listeners can synchronously update tools and replay pending calls.
+    if (this.clearing) return
+    this.clearing = true
+    try {
+      this.clearConversation()
+    } finally {
+      this.clearing = false
+    }
+  }
+
+  private clearConversation(): void {
     // Invalidate deferred continuations queued before this clear.
     this.continuationGeneration++
     this.clearGeneration++
@@ -4419,7 +4432,7 @@ export class ChatClient<
     clientTool: AnyClientTool,
   ): void {
     const executeFunc = clientTool.execute
-    if (!executeFunc) return
+    if (!executeFunc || this.clearing) return
     // Hydration and the live stream can both ask for the same call. Run it once.
     if (this.interruptToolControllers.has(args.toolCallId)) return
     const continuationGeneration = this.continuationGeneration
@@ -4434,6 +4447,8 @@ export class ChatClient<
       controller.signal,
       this.clientToolAbortController.signal,
     )
+    const cancelled = () =>
+      controller.signal.aborted || clearGeneration !== this.clearGeneration
     this.interruptToolControllers.set(args.toolCallId, controller)
     // Create and track the execution promise
     const executionPromise = (async () => {
@@ -4448,9 +4463,7 @@ export class ChatClient<
           emitCustomEvent: () => {},
           setResultMetadata: rejectClientResultMetadata,
         })
-        if (controller.signal.aborted || clearGeneration !== this.clearGeneration) {
-          return
-        }
+        if (cancelled()) return
         await this.addToolResultForClientTool(
           {
             toolCallId: args.toolCallId,
@@ -4468,9 +4481,7 @@ export class ChatClient<
         // observeInterruptState hydrates a client_tool interrupt. Yield so
         // the chunk handler can register it first.
         await Promise.resolve()
-        if (controller.signal.aborted || clearGeneration !== this.clearGeneration) {
-          return
-        }
+        if (cancelled()) return
         await this.addToolResultForClientTool(
           {
             toolCallId: args.toolCallId,
@@ -4499,7 +4510,7 @@ export class ChatClient<
           this.pendingToolExecutions.delete(args.toolCallId)
         }
       })
-    if (continuationGeneration === this.continuationGeneration) {
+    if (clearGeneration === this.clearGeneration) {
       this.pendingToolExecutions.set(args.toolCallId, wait)
     }
   }
@@ -4511,6 +4522,7 @@ export class ChatClient<
     context?: ChatClientRunEventContext,
     interruptSignal?: AbortSignal,
   ): Promise<void> {
+    const clearGeneration = this.clearGeneration
     if (result.state !== 'output-error') {
       try {
         let output =
@@ -4538,7 +4550,9 @@ export class ChatClient<
     }
 
     // Cancellation can arrive while the output schema validates.
-    if (interruptSignal?.aborted) return
+    if (interruptSignal?.aborted || clearGeneration !== this.clearGeneration) {
+      return
+    }
     this.events.toolResultAdded(
       result.toolCallId,
       result.tool,

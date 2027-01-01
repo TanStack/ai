@@ -120,7 +120,7 @@ Callbacks:
 | `append(message)` | Adds a `UIMessage` or `ModelMessage` and starts a run. |
 | `reload()` | Removes the answer after the last user message and runs that message again. |
 | `stop()` | Aborts the request in flight. Client tool results for that turn are ignored. |
-| `clear()` | Clears all messages. |
+| `clear()` | Clears all messages, signals active client tools to stop, and ignores their late results. |
 | `setMessagesManually(messages)` | Replaces the messages. |
 | `addToolResult(result)` | Gives a client tool result by hand: `{ toolCallId, tool, output, state?, errorText? }`. |
 | `respondToSandboxApproval(approvalId, granted)` | Answers a pending `sandbox.approval` row from a harness adapter, then starts the next run. `true` allows the action. `false` denies it. |

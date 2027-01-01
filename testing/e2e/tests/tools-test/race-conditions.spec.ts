@@ -23,6 +23,24 @@ import {
  */
 
 test.describe('Race Condition Tests', () => {
+  test('clear aborts the pending client tool and drops its late result', async ({
+    page,
+    testId,
+    aimockPort,
+  }) => {
+    await selectScenario(page, 'client-tool-stop', testId, aimockPort)
+    await runTest(page)
+    const metadata = page.locator('#test-metadata')
+    await expect(metadata).toHaveAttribute('data-execution-start-count', '1')
+    await page.getByRole('button', { name: 'Clear chat' }).click()
+    await expect(metadata).toHaveAttribute('data-execution-complete-count', '1')
+    expect((await getEventLog(page)).map((event) => event.type)).toContain(
+      'execution-aborted',
+    )
+    await expect(page.locator('#messages-json-content')).toHaveText('[]')
+    await expect(metadata).toHaveAttribute('data-is-loading', 'false')
+  })
+
   test('stop prevents a pending client tool from resuming', async ({
     page,
     testId,
