@@ -1,7 +1,14 @@
+import * as z from 'zod/mini'
 import { FileState } from '../client/enums'
 import { createGeminiClient, getGeminiApiKeyFromEnv } from '../utils'
 import type { GeminiVideoMetadata } from '../message-types'
 import type { VideoPart } from '@tanstack/ai'
+
+const pollIntervalSchema = z.number().check(z.positive(), z.lte(2_147_483_647))
+const timeoutSchema = z.union([
+  z.number().check(z.nonnegative()),
+  z.literal(Number.POSITIVE_INFINITY),
+])
 
 /**
  * A file uploaded to the Gemini Files API and ready to reference in a message.
@@ -62,6 +69,17 @@ export async function uploadGeminiFile(
     timeoutMs = 300_000,
     abortSignal,
   } = options
+
+  if (!pollIntervalSchema.safeParse(pollIntervalMs).success) {
+    throw new Error(
+      `pollIntervalMs must be a finite number greater than 0 and at most 2147483647, got ${pollIntervalMs}.`,
+    )
+  }
+  if (!timeoutSchema.safeParse(timeoutMs).success) {
+    throw new Error(
+      `timeoutMs must be a non-negative number, got ${timeoutMs}.`,
+    )
+  }
 
   const client = createGeminiClient({ apiKey })
 

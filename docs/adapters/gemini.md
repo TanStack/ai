@@ -144,6 +144,10 @@ Ask questions about a video: "what happens at 0:30?", "summarize the demo", "lis
 - `uploadGeminiFile()` uploads the file and waits until it is ready.
 - `geminiVideoPart()` turns that upload into a content part for a message.
 
+Set `pollIntervalMs` to a value above 0 and at most 2,147,483,647 milliseconds. The default is 5,000.
+Set `timeoutMs` to 0 or more milliseconds, or use `Infinity` to wait without a deadline. The default is 300,000.
+`uploadGeminiFile()` rejects invalid values before it uploads the file.
+
 ```typescript
 import { chat, toServerSentEventsResponse } from "@tanstack/ai";
 import { geminiText, uploadGeminiFile, geminiVideoPart } from "@tanstack/ai-gemini";
