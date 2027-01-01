@@ -25,6 +25,17 @@ test('updates a typed activity and uses the fallback for other activity types', 
   await expect(page.getByTestId('sandbox-status')).toHaveText('ready')
 })
 
+test('clears a part draft when another thread reuses the same message id', async ({
+  page,
+}) => {
+  const input = page.getByRole('textbox', { name: 'Part draft' })
+  await expect(page.getByTestId('part-content')).toHaveText('thread-a')
+  await input.fill('private draft for A')
+  await page.getByRole('button', { name: 'Switch thread' }).click()
+  await expect(page.getByTestId('part-content')).toHaveText('thread-b')
+  await expect(input).toHaveValue('')
+})
+
 test('keeps a part draft and focus when its message is replaced', async ({
   page,
 }) => {
@@ -40,6 +51,25 @@ test('keeps a part draft and focus when its message is replaced', async ({
   await expect(page.getByTestId('part-content')).toHaveText('partial complete')
   await expect(input).toHaveValue('unfinished reply')
   await expect(input).toBeFocused()
+})
+
+test('clearing options removes tools and restores queueing during a stream', async ({
+  page,
+}) => {
+  const send = page.getByRole('button', { name: 'Send', exact: true })
+  const release = page.getByRole('button', { name: 'Release reply' })
+  await send.click()
+  await expect(page.getByTestId('tools')).toHaveText('1')
+  await page
+    .getByRole('button', { name: 'Clear tools and queue policy' })
+    .click()
+  await send.click()
+  await expect(page.getByTestId('queued')).toHaveText('1')
+  await release.click()
+  await expect(page.getByTestId('tools')).toHaveText('0')
+  await expect(page.getByTestId('queued')).toHaveText('0')
+  await release.click()
+  await expect(page.getByTestId('finished')).toHaveText('2')
 })
 
 test('streams partial and final messages through the public root import', async ({

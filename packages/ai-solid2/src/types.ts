@@ -149,6 +149,9 @@ interface BaseUseChatReturn<
     readonly [],
   TActivities extends ReadonlyArray<AnyActivityTypeDefinition> = readonly [],
 > {
+  /** Thread that owns the current messages and chat UI. */
+  threadId: Accessor<string>
+
   /**
    * Current messages in the conversation. When `outputSchema` is supplied,
    * `messages()[i].parts.find(p => p.type === 'structured-output')` is typed

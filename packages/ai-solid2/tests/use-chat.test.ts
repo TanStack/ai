@@ -1,5 +1,5 @@
 import { renderHook, waitFor } from '@solidjs/testing-library'
-import { defineGenUIAdapter } from '@tanstack/ai'
+import { defineGenUIAdapter, toolDefinition } from '@tanstack/ai'
 import { ChatClient } from '@tanstack/ai-client'
 import { createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
@@ -387,6 +387,83 @@ describe('useChat', () => {
 
       expect(bodies[0]).toEqual({ provider: 'openai' })
       expect(bodies[1]).not.toHaveProperty('provider')
+    })
+
+    it('stops advertising and executing a tool when the tools getter clears', async () => {
+      const execute = vi.fn(() => ({ ok: true }))
+      const tool = toolDefinition({
+        name: 'counter',
+        description: 'Read the counter',
+        inputSchema: { type: 'object', properties: {} },
+      }).client(execute)
+      const advertised: Array<Array<string>> = []
+      const [enabled, setEnabled] = createSignal(true)
+      const { result } = renderHook(() =>
+        useChat({
+          threadId: 'tools',
+          get tools() {
+            return enabled() ? [tool] : undefined
+          },
+          connection: {
+            async *connect(_messages, _data, _signal, context) {
+              advertised.push(
+                context.clientTools?.map((entry) => entry.name) ?? [],
+              )
+              if (advertised.length === 2) {
+                yield* createToolCallChunks([
+                  { id: 'late', name: 'counter', arguments: '{}' },
+                ])
+              } else {
+                yield* createTextChunks('Ready')
+              }
+            },
+          },
+        }),
+      )
+
+      await result.sendMessage('First')
+      setEnabled(false)
+      flush()
+      await result.sendMessage('Second')
+      expect(execute).not.toHaveBeenCalled()
+      expect(advertised).toEqual([['counter'], []])
+    })
+
+    it('restores FIFO delivery when the queue getter clears', async () => {
+      const [drop, setDrop] = createSignal(true)
+      const { result } = renderHook(() =>
+        useChat({
+          threadId: 'queue',
+          get queue() {
+            return drop() ? ('drop' as const) : undefined
+          },
+          connection: createMockConnectionAdapter({
+            chunks: createTextChunks('OK'),
+          }),
+        }),
+      )
+
+      await Promise.all([
+        result.sendMessage('First'),
+        result.sendMessage('Dropped'),
+      ])
+      setDrop(false)
+      flush()
+      await Promise.all([
+        result.sendMessage('Second'),
+        result.sendMessage('Queued'),
+      ])
+      flush()
+      expect(
+        result
+          .messages()
+          .filter((m) => m.role === 'user')
+          .map((m) => m.parts[0]),
+      ).toEqual([
+        { type: 'text', content: 'First' },
+        { type: 'text', content: 'Second' },
+        { type: 'text', content: 'Queued' },
+      ])
     })
 
     it('starts a new client when reactive threadId changes', async () => {

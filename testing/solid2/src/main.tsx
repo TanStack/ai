@@ -13,6 +13,7 @@ function App() {
   const [requests, setRequests] = createSignal<
     Array<{ threadId: string; provider: unknown; users: number }>
   >([])
+  const [toolCount, setToolCount] = createSignal(0)
   const [active, setActive] = createSignal(0)
   const [aborted, setAborted] = createSignal(0)
   const [finished, setFinished] = createSignal(0)
@@ -27,6 +28,7 @@ function App() {
       signal,
       context,
     ): AsyncGenerator<StreamChunk> {
+      setToolCount(context.clientTools?.length ?? 0)
       setRequests((current) => [
         ...current,
         {
@@ -86,7 +88,22 @@ function App() {
   }
 
   function Chat() {
+    const [custom, setCustom] = createSignal(true)
+    const tools = [
+      {
+        __toolSide: 'client' as const,
+        name: 'counter',
+        description: 'Read the counter',
+        execute: () => ({ count: 1 }),
+      },
+    ]
     const chat = useChat({
+      get tools() {
+        return custom() ? tools : undefined
+      },
+      get queue() {
+        return custom() ? ('drop' as const) : undefined
+      },
       get threadId() {
         return threadId()
       },
@@ -99,6 +116,11 @@ function App() {
 
     return (
       <section>
+        <button type="button" onClick={() => setCustom(false)}>
+          Clear tools and queue policy
+        </button>
+        <output data-testid="tools">{toolCount()}</output>
+        <output data-testid="queued">{chat.queue().length}</output>
         <output data-testid="status">{chat.status()}</output>
         <output data-testid="loading">{String(chat.isLoading())}</output>
         <output data-testid="error">{chat.error()?.message ?? ''}</output>
@@ -113,11 +135,7 @@ function App() {
             )}
           </For>
         </div>
-        <button
-          type="button"
-          disabled={chat.isLoading()}
-          onClick={() => void chat.sendMessage('Hello')}
-        >
+        <button type="button" onClick={() => void chat.sendMessage('Hello')}>
           Send
         </button>
       </section>
@@ -149,7 +167,7 @@ function App() {
       <output data-testid="active">{active()}</output>
       <output data-testid="aborted">{aborted()}</output>
       <output data-testid="finished">{finished()}</output>
-      <PartState />
+      <PartState threadId={threadId()} />
       <Show when={mounted()}>
         <Chat />
       </Show>

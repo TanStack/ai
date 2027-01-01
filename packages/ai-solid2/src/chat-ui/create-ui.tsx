@@ -447,9 +447,10 @@ export function createChatUI<
     chat: ChatUIHost<TOptions>
     children?: JSX.Element
   }) {
+    // Message ids can repeat across threads. Remount stateful widgets on a switch.
     return (
-      <Show when={props.chat} keyed>
-        {(chat) => <ChatContext value={chat}>{props.children}</ChatContext>}
+      <Show when={{ chat: props.chat, threadId: props.chat.threadId() }} keyed>
+        {({ chat }) => <ChatContext value={chat}>{props.children}</ChatContext>}
       </Show>
     )
   }

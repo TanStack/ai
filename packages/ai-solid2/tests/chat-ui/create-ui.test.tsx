@@ -32,9 +32,10 @@ function factory() {
 function host(
   ...args: Parameters<typeof createSolidChatResult>
 ): ChatUIHost<typeof chatOptions> {
-  return createSolidChatResult(...args) as unknown as ChatUIHost<
-    typeof chatOptions
-  >
+  return {
+    ...createSolidChatResult(...args),
+    threadId: () => 'test-thread',
+  } as unknown as ChatUIHost<typeof chatOptions>
 }
 function mount(node: Parameters<typeof render>[0]) {
   const container = document.createElement('div')

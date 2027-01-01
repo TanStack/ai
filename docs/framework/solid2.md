@@ -174,7 +174,13 @@ Solid 2 batches signal writes. In tests, wait for the update or call `flush()` b
 
 ## Read reactive options
 
-Pass changing values through getters. A `forwardedProps` change keeps the transcript. A `threadId` change selects a new chat client.
+Pass changing values through getters. A `forwardedProps` change keeps the transcript.
+
+- If the `tools` getter returns `undefined`, the next request has no client tools.
+- If the `queue` getter returns `undefined`, the client queues new messages in the order you send them.
+- When `threadId` changes, `useChat` selects a new client. Read `chat.threadId()` for the thread that owns the current messages.
+
+The chat UI keeps local drafts during a stream. When you switch threads, it resets widget state even if the threads share message IDs.
 
 ```tsx
 import { createSignal } from 'solid-js'
@@ -198,7 +204,7 @@ export function ThreadChat() {
       <button onClick={() => setThreadId('thread-b')}>Open thread B</button>
       <button onClick={() => setLocale('fr')}>Use French locale</button>
       <button onClick={() => void chat.sendMessage('Hello')}>Send</button>
-      <output>{chat.messages().length} messages</output>
+      <output>{chat.threadId()} has {chat.messages().length} messages</output>
     </section>
   )
 }

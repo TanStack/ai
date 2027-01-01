@@ -1,5 +1,6 @@
 import { createSignal } from 'solid-js'
 import { useChat } from '@tanstack/ai-solid2'
+import type { UIMessage } from '@tanstack/ai-solid2'
 import { createChatUI } from '@tanstack/ai-solid2/ui'
 
 const UI = createChatUI(
@@ -37,7 +38,7 @@ const UI = createChatUI(
   },
 )
 
-export function PartState() {
+export function PartState(props: { threadId: string }) {
   const activity = (status: string) => ({
     id: 'sandbox',
     role: 'activity' as const,
@@ -55,16 +56,20 @@ export function PartState() {
     ],
   })
   const chat = useChat({
-    threadId: 'part-state',
+    get threadId() {
+      return props.threadId
+    },
     connection: { async *connect() {} },
-    initialMessages: [
-      activity('starting'),
-      {
-        id: 'streaming-part',
-        role: 'assistant',
-        parts: [{ type: 'text', content: 'partial' }],
-      },
-    ],
+    get initialMessages(): Array<UIMessage> {
+      return [
+        activity('starting'),
+        {
+          id: 'streaming-part',
+          role: 'assistant',
+          parts: [{ type: 'text', content: props.threadId }],
+        },
+      ]
+    },
   })
   const finish = () =>
     chat.setMessages([

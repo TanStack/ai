@@ -126,19 +126,25 @@ export function useChat<
   }
   // Only the thread id replaces the client. Other reactive options are
   // synchronized below without discarding the transcript.
-  const client = createMemo(
+  const scope = createMemo(
     () => {
       const threadId = options.threadId
-      return untrack(() => createClient(threadId))
+      return { threadId, target: untrack(() => createClient(threadId)) }
     },
     { transparent: true },
   )
 
+  const client = () => scope().target
+  // Publish the thread and its snapshot together so a new view never sees the old messages.
+  const [activeThreadId, setActiveThreadId] = createSignal(
+    untrack(() => scope().threadId),
+  )
   // Seed from the constructor snapshot; setup must not write Solid 2 signals.
   const [snapshot, setSnapshot] = createSignal(
     untrack(() => client().getSnapshot()),
   )
-  createEffect(client, (target) => {
+  createEffect(scope, ({ target, threadId }) => {
+    setActiveThreadId(threadId)
     const update = () => {
       setSnapshot(() => target.getSnapshot())
     }
@@ -174,15 +180,15 @@ export function useChat<
         // `undefined` leaves the client's copy unchanged, so send `{}` to clear.
         forwardedProps: forwardedProps ?? {},
         context,
-        ...(queue !== undefined && { queue }),
+        queue: queue ?? {},
       })
     },
   )
   createEffect(
     () => ({ target: client(), tools: options.tools }),
-    ({ target, tools }) => {
-      if (tools !== undefined) target.updateOptions({ tools })
-    },
+    // updateOptions expects the original tuple type, but an empty list clears it.
+    ({ target, tools }) =>
+      target.updateOptions({ tools: (tools ?? []) as TTools }),
   )
   createEffect(
     () => ({ target: client(), genUi: options.genUi }),
@@ -321,6 +327,7 @@ export function useChat<
   // return type hides them when no `outputSchema` is supplied.
   // oxlint-disable-next-line eslint-js/no-restricted-syntax -- primitive return shape diverges from generic UseChatReturn<TTools, TSchema>; TS can't structurally narrow the conditional partial/final fields
   return {
+    threadId: activeThreadId,
     messages,
     queue: pick('queue'),
     sendMessage,

@@ -18,10 +18,10 @@ The test command builds the adapter and its workspace dependencies first. Playwr
 ## Scope
 
 - Partial and final streamed messages from the compiled public entry.
-- Reactive `forwardedProps` without transcript loss.
+- Reactive `forwardedProps` without transcript loss. Clearing `tools` and `queue` removes client tools and restores the default queue policy.
 - Reactive `threadId` with old-stream cancellation and fresh chat state.
 - Owner disposal with stream cancellation, no late finish callback, and a fresh remount.
-- Draft input and focus retained when a message part receives a streaming update through the public `/ui` entry.
+- Drafts and focus survive stream updates. A thread switch clears the draft even if both threads use the same message ID.
 
 The transport emits deterministic test fixtures, not recorded or live AI responses. A button releases the final chunk, so assertions do not depend on timing. No provider API key is required.
 
