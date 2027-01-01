@@ -97,10 +97,10 @@ export {
   transformMessagesForReplay,
   hashToolCallId,
 } from './utilities/replay-messages'
+export { toAnthropicOutputSchema } from './utilities/anthropic-output-schema'
 export type {
   ReplayMessages,
   ReplayToolIdRule,
 } from './utilities/replay-messages'
 export { isApprovalReply } from './utilities/tool-result'
 export { asStoredReplay, isStoredReplayChunk } from './utilities/stored-replay'
-export { toAnthropicOutputSchema } from './utilities/anthropic-output-schema'
