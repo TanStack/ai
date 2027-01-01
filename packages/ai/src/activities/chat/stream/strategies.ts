@@ -20,7 +20,9 @@ export class ImmediateStrategy implements ChunkStrategy {
  * Useful for natural text flow in UI
  */
 export class PunctuationStrategy implements ChunkStrategy {
-  private readonly punctuation = /[.,!?;:\n]/
+  // Full-width and CJK, Arabic, and Devanagari marks do the same job as the
+  // ASCII ones.
+  private readonly punctuation = /[.,!?;:\n。，、！？；：،؛؟۔।॥]/
 
   shouldEmit(chunk: string, _accumulated: string): boolean {
     return this.punctuation.test(chunk)

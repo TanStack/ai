@@ -60,6 +60,13 @@ describe('Chunk Strategies', () => {
       expect(strategy.shouldEmit('world,', 'Hello, world,')).toBe(true)
     })
 
+    it.each(['你好。', '首先，', '苹果、', '真的？', 'سلام،', 'خوبی؟', 'नमस्ते।'])(
+      'should emit on non-ASCII punctuation: %s',
+      (chunk) => {
+        expect(new PunctuationStrategy().shouldEmit(chunk, chunk)).toBe(true)
+      },
+    )
+
     it('should handle punctuation in middle of chunk', () => {
       const strategy = new PunctuationStrategy()
 
