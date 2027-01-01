@@ -364,6 +364,12 @@ describe('uthana3dMotion', () => {
         'Uthana: formats must be a non-empty list containing only "fbx" and "glb" (received fbx, mp4).',
     },
     {
+      // Sparse array: the empty slot must not slip past validation.
+      formats: new Array(1),
+      message:
+        'Uthana: formats must be a non-empty list containing only "fbx" and "glb" (received []).',
+    },
+    {
       formats: ['fbx', 'fbx'],
       message:
         'Uthana: formats must not contain duplicates (received fbx, fbx).',
