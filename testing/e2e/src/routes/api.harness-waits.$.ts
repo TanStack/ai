@@ -34,8 +34,8 @@ import type { LogStore } from '@tanstack/ai-persistence'
  *     stops for approval without calling the model, and resolves on host B
  *     with zero model calls and an empty resolved turn text.
  *   - `run-tool-ask`: `session.runTool({ name: 'confirm', args: {} })`
- *     stops on `step.ask` without calling the model, and resolves on host B
- *     with zero model calls and an empty resolved turn text.
+ *     waits on `step.ask`. Host A loses the log before the answer, so host B
+ *     must recover the tool and finish it without calling the model.
  * - `POST .../control?runId=` goes to the handler of host B.
  * - `GET .../debug?runId=` returns what the test checks: how the first turn
  *   on host A ended, the snapshot and the transcript that host B reads from
@@ -226,7 +226,7 @@ function harnessWith(scenario: Scenario, toolExecutions: { count: number }) {
       counter,
     ),
     tools: [deploy, guarded],
-    expose: { tools: ['deploy', 'guarded'] },
+    expose: { tools: ['guarded'] },
     subagents: { agents: [writer] },
     plugins: () => [
       permissions({ rules: [{ tool: 'deploy', decision: 'ask' }] }),
@@ -253,7 +253,7 @@ function harnessWith(scenario: Scenario, toolExecutions: { count: number }) {
   return { harness, counter }
 }
 
-/** The records of the log of `threadId` that open or end a wait, and resolved text. */
+/** Wait and recovery records, plus any text after the initial operation. */
 async function readLogDetails(
   log: LogStore,
   threadId: string,
@@ -273,7 +273,9 @@ async function readLogDetails(
         type === 'harness.interrupt' ||
         type === 'harness.interrupt.end' ||
         type === 'harness.wait' ||
-        type === 'harness.wait.settled'
+        type === 'harness.wait.settled' ||
+        (type === 'harness.input.applied' &&
+          entry.record.inputId === 'ask-tool')
       ) {
         records.push(entry.record)
       }
@@ -331,7 +333,8 @@ async function start(request: Request) {
   const { scenario }: { scenario: Scenario } = await request.json()
   const runId = crypto.randomUUID()
   const threadId = `e2e-harness-waits-${scenario}-${runId}`
-  const logState = memoryLogState()
+  let clockOffset = 0
+  const logState = memoryLogState({ now: () => Date.now() + clockOffset })
   const log = memoryLogStore({ state: logState })
   const hostA = createHarnessHost({ persistence: { stores: { log } } })
   const hostB = createHarnessHost({
@@ -354,7 +357,7 @@ async function start(request: Request) {
       scenario === 'run-tool-approval'
         ? owner.runTool({ name: 'guarded', args: {} })
         : scenario === 'run-tool-ask'
-          ? owner.runTool({ name: 'confirm', args: {} })
+          ? owner.runTool({ name: 'confirm', args: {}, inputId: 'ask-tool' })
           : owner.send(`[harness-waits] ${scenario}`)
     operation.then(
       (result) => {
@@ -379,7 +382,12 @@ async function start(request: Request) {
       a,
       b,
       toolExecutions,
-      handlerB,
+      handlerB: (request) => {
+        // Expire A's ownership before B answers. Otherwise B forwards
+        // the answer to A and the original call never restarts.
+        if (scenario === 'run-tool-ask') clockOffset += 60_000
+        return handlerB(request)
+      },
       turn,
       stop,
     })

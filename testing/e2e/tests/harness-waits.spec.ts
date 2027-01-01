@@ -353,7 +353,7 @@ test.describe('harness: durable waits', () => {
       const read = await readUntil(
         request,
         started.runId,
-        (done) => done.status === 'idle' && done.transcript.length === 2,
+        (done) => done.status === 'idle' && done.transcript.length >= 2,
       )
       expect(read.modelCallsA).toBe(0)
       expect(read.modelCallsB).toBe(0)
@@ -393,7 +393,7 @@ test.describe('harness: durable waits', () => {
       const read = await readUntil(
         request,
         started.runId,
-        (done) => done.status === 'idle' && done.transcript.length === 2,
+        (done) => done.status === 'idle' && done.transcript.length >= 2,
       )
       expect(read.modelCallsA).toBe(0)
       expect(read.modelCallsB).toBe(0)
@@ -410,7 +410,7 @@ test.describe('harness: durable waits', () => {
     }
   })
 
-  test('runTool() stopped for step.ask resolves with zero model calls, empty turn text, and [assistant, tool] transcript', async ({
+  test('runTool() resumes a step.ask on a new host without calling the model', async ({
     request,
   }) => {
     const started = await start(request, 'run-tool-ask')
@@ -434,11 +434,17 @@ test.describe('harness: durable waits', () => {
       const read = await readUntil(
         request,
         started.runId,
-        (done) => done.status === 'idle' && done.transcript.length === 2,
+        (done) => done.status === 'idle' && done.transcript.length >= 2,
       )
       expect(read.modelCallsA).toBe(0)
       expect(read.modelCallsB).toBe(0)
-      expect(read.turn).toEqual({ text: '', interrupts: 0 })
+      expect(read.records).toContainEqual(
+        expect.objectContaining({
+          type: 'harness.input.applied',
+          inputId: 'ask-tool',
+          attempt: 2,
+        }),
+      )
       expect(read.resolveText).toBe('')
       expect(read.pendingWaits).toEqual([])
       expect(read.transcript.map((message) => message.role)).toEqual([
