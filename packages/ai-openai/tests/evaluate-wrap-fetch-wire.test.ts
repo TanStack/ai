@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { boolean, decide } from '@tanstack/ai'
 import { createOpenaiDecider } from '../src/adapters/evaluate'
 import type { FetchWrapper } from '@tanstack/ai'
@@ -36,8 +36,7 @@ function traceWrapper(seen: Array<SeenRequest>): FetchWrapper {
   }
 }
 
-/** Runs one decision. Gives back what the wrapper and the configured fetch saw. */
-async function send(wrapped?: Array<SeenRequest>) {
+function setup() {
   const sent: Array<SeenRequest> = []
   const fetch: typeof globalThis.fetch = async (input, init) => {
     sent.push(await read(input, init))
@@ -47,11 +46,17 @@ async function send(wrapped?: Array<SeenRequest>) {
       usage: { input_tokens: 12, output_tokens: 0, total_tokens: 12 },
     })
   }
+  const adapter = createOpenaiDecider('gpt-6-luna', 'test-key', {
+    fetch,
+    maxRetries: 0,
+  })
+  return { adapter, sent }
+}
+
+async function send(wrapped?: Array<SeenRequest>) {
+  const { adapter, sent } = setup()
   await decide({
-    adapter: createOpenaiDecider('gpt-6-luna', 'test-key', {
-      fetch,
-      maxRetries: 0,
-    }),
+    adapter,
     state: 'I want my money back.',
     questions,
     ...(wrapped ? { wrapFetch: traceWrapper(wrapped) } : {}),
@@ -60,6 +65,25 @@ async function send(wrapped?: Array<SeenRequest>) {
 }
 
 describe('OpenAI decide() with wrapFetch', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('keeps the original base URL when the environment changes', async () => {
+    vi.stubEnv('OPENAI_BASE_URL', 'https://first.example/v1')
+    const { adapter, sent } = setup()
+    vi.stubEnv('OPENAI_BASE_URL', 'https://second.example/v1')
+
+    const call = { adapter, state: 'Refund please.', questions }
+    await decide(call)
+    await decide({ ...call, wrapFetch: (next) => next })
+
+    expect(sent.map((request) => request.url)).toEqual([
+      'https://first.example/v1/decisions',
+      'https://first.example/v1/decisions',
+    ])
+  })
+
   it('gives the wrapper the real request', async () => {
     const wrapped: Array<SeenRequest> = []
     await send(wrapped)

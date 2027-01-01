@@ -189,6 +189,9 @@ export class OpenAIEvaluateAdapter<
         this.client,
         options,
         this.baseFetch,
+        // Keep the resolved endpoint even if OPENAI_BASE_URL changed.
+        (fetch) =>
+          this.client.withOptions({ baseURL: this.client.baseURL, fetch }),
       ).decisions.create(
         {
           ...providerOptions,
