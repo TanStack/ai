@@ -1,0 +1,12 @@
+{
+  "fixtures": [
+    {
+      "match": {
+        "userMessage": "[harness-mcp-strict] what is in this picture"
+      },
+      "response": {
+        "content": "A small red dot."
+      }
+    }
+  ]
+}
