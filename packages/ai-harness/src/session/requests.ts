@@ -294,7 +294,7 @@ export abstract class SessionRequests<
               message,
               inputId,
               user,
-              operator: true,
+              kind: 'operator',
             })
             return
           }
@@ -314,11 +314,11 @@ export abstract class SessionRequests<
           const sent = {
             user,
             context,
-            ...(wake ? { wake } : {}),
             ...(outputSchema ? { outputSchema } : {}),
           }
           if (running) {
             this.steerQueue.push({
+              ...(wake ? { wake } : {}),
               inputId,
               message,
               operation,
@@ -330,6 +330,7 @@ export abstract class SessionRequests<
             return
           }
           this.enqueueTurn({
+            kind: wake ? 'wake' : 'prompt',
             operation,
             message,
             inputId,
@@ -361,7 +362,8 @@ export abstract class SessionRequests<
    * It runs as a chat turn whose only model call asks for the tool, so the
    * call goes through middleware, the input check, and `permissions()`, and
    * the call and its result join the transcript. A tool that asks for
-   * approval stops the turn with an interrupt. `meta` is echoed as a
+   * approval stops the turn with an interrupt. The resolve runs the tool,
+   * then ends the turn. It does not call the model. `meta` is echoed as a
    * `tanstack.injection` custom event. The turn waits behind a running turn.
    * While interrupts wait, it is refused with `'pending_interrupts'`.
    *
@@ -420,6 +422,7 @@ export abstract class SessionRequests<
             operation,
             inputId,
             user,
+            kind: 'tool',
             tool: { name, args, ...(meta ? { meta } : {}) },
           })
         },
@@ -504,7 +507,7 @@ export abstract class SessionRequests<
             ephemeral: options?.ephemeral,
             user,
             context,
-            isContinue: true,
+            kind: 'continue',
           })
         },
         (error: unknown) => {
@@ -783,6 +786,7 @@ export abstract class SessionRequests<
         // the owner's keys. A copy from an older version has no sender.
         const turn: QueuedTurn = {
           operation,
+          kind: 'resolve',
           resume,
           inputId,
           answers,
@@ -902,6 +906,7 @@ export abstract class SessionRequests<
       await this.refreshTurnInterrupts(target)
       target.fail('cancelled', new Error('Cancelled before it started.'))
       this.publishFinished(target)
+      this.drain()
     } else {
       // A question of this turn gets no answer now.
       for (const [questionId, question] of [...this.questions]) {
@@ -1109,21 +1114,28 @@ export abstract class SessionRequests<
   // in its transcript. chat() repairs them at the next turn.
   protected async expireInterrupted(): Promise<void> {
     const stopped = this.interrupted
-    if (!stopped || this.activeTurn || this.queue.length > 0) return
+    // A prompt queued behind the turn that stopped waits for the answer, so
+    // only a running turn or a queued resume holds the expiry back.
+    if (!stopped || this.activeTurn || this.resumeQueued()) return
     const now = Date.now()
     const isDue = (at: number | undefined) => at !== undefined && at <= now
     const { interrupts } = stopped
     if (!interrupts.some((item) => isDue(this.interruptExpiry(item)))) return
     if (!(await this.writer.own()) || this.interrupted !== stopped) return
+    // A resolve during own() queued or started the answer. Leave that batch.
+    if (this.activeTurn || this.resumeQueued()) return
     const resume = interrupts.map((interrupt) => ({
       interruptId: interrupt.id,
       status: 'cancelled' as const,
     }))
     if (interrupts.some((interrupt) => isDue(timeOf(interrupt.expiresAt)))) {
       await this.consumeResume(resume)
+      if (this.activeTurn || this.resumeQueued()) return
       this.interrupted = undefined
       await this.saveInterrupted(undefined)
-      this.checkIdle()
+      // The prompts that waited behind the interrupts run now. With none,
+      // drain() tells the idle listeners.
+      this.drain()
       return
     }
     const user = stopped.user
@@ -1399,7 +1411,12 @@ export abstract class SessionRequests<
   protected steerTurn(steer: WaitingSteer) {
     const operation = steer.operation ?? this.createTurnOperation()
     this.bindTurn(steer.inputId, operation)
-    const turn: QueuedTurn = { ...steer, operation }
+    const { wake, ...fields } = steer
+    const turn: QueuedTurn = {
+      ...fields,
+      operation,
+      kind: wake ? 'wake' : 'prompt',
+    }
     return turn
   }
 
@@ -1480,6 +1497,7 @@ export abstract class SessionRequests<
       operation,
       inputId,
       user,
+      kind: 'reset',
       reset: note !== undefined ? { note } : {},
     }
     this.queue.splice(

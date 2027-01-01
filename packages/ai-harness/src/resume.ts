@@ -70,6 +70,50 @@ export function truncationMiddleware(
   }
 }
 
+/** `metadata.tanstack.run.id` of a message, when set. */
+function runTagOf(message: ModelMessage): string | undefined {
+  const tanstack: unknown = message.metadata?.tanstack
+  if (typeof tanstack !== 'object' || tanstack === null) return
+  const run: unknown = (tanstack as { run?: unknown }).run
+  if (typeof run !== 'object' || run === null) return
+  const id: unknown = (run as { id?: unknown }).id
+  return typeof id === 'string' && id !== '' ? id : undefined
+}
+
+function withRunTag(message: ModelMessage, runId: string): ModelMessage {
+  const metadata = message.metadata ?? {}
+  const tanstack: unknown = metadata.tanstack
+  return {
+    ...message,
+    metadata: {
+      ...metadata,
+      tanstack: {
+        ...(typeof tanstack === 'object' && tanstack !== null ? tanstack : {}),
+        run: { id: runId },
+      },
+    },
+  }
+}
+
+/**
+ * The messages to save, with this run's id on the assistant messages it added
+ * (metadata.tanstack.run.id), matching what persistence saves at the end of
+ * the run so later saves only append.
+ */
+function runMessages(
+  ctx: { runId: string; messages: ReadonlyArray<ModelMessage> },
+  state: { firstRunMessage: number },
+): Array<ModelMessage> {
+  const from = state.firstRunMessage
+  return ctx.messages.map((message, index) =>
+    index >= from &&
+    message.role === 'assistant' &&
+    runTagOf(message) === undefined
+      ? withRunTag(message, ctx.runId)
+      : message,
+  )
+}
+
 /**
  * Chat middleware that makes a turn resumable after a crash:
  *
@@ -90,7 +134,10 @@ export function checkpointMiddleware(options: {
   }) => void | Promise<void>
 }): AnyChatMiddleware {
   const { runs, messages } = options
-  const state = new WeakMap<object, { pending: Array<PendingTool> }>()
+  const state = new WeakMap<
+    object,
+    { pending: Array<PendingTool>; firstRunMessage: number }
+  >()
 
   const saveCheckpoint = async (runId: string, pending: Array<PendingTool>) => {
     await runs?.update(runId, {
@@ -104,7 +151,21 @@ export function checkpointMiddleware(options: {
   return {
     name: 'harness:checkpoint',
     onStart(ctx) {
-      state.set(ctx, { pending: [] })
+      state.set(ctx, { pending: [], firstRunMessage: ctx.messages.length })
+    },
+    onConfig(ctx, config) {
+      if (ctx.phase !== 'beforeModel') return
+      const entry = state.get(ctx)
+      if (!entry || config.messages.length <= entry.firstRunMessage) return
+      // Steering and syncFold save this list again before the next model call.
+      const tagged = runMessages(
+        { runId: ctx.runId, messages: config.messages },
+        entry,
+      )
+      if (tagged.some((message, index) => message !== config.messages[index])) {
+        return { messages: tagged }
+      }
+      return undefined
     },
     async onBeforeToolCall(ctx, hook) {
       const entry = state.get(ctx)
@@ -112,7 +173,7 @@ export function checkpointMiddleware(options: {
       // The first call of a phase: the transcript now holds the assistant
       // message with the tool calls. Save it, so resume can find them.
       if (entry.pending.length === 0) {
-        await messages.saveThread(ctx.threadId, [...ctx.messages])
+        await messages.saveThread(ctx.threadId, runMessages(ctx, entry))
       }
       entry.pending.push({
         toolCallId: hook.toolCallId,
@@ -136,7 +197,7 @@ export function checkpointMiddleware(options: {
     async onToolPhaseComplete(ctx) {
       const entry = state.get(ctx)
       if (!entry) return
-      await messages.saveThread(ctx.threadId, [...ctx.messages])
+      await messages.saveThread(ctx.threadId, runMessages(ctx, entry))
       entry.pending = []
       await saveCheckpoint(ctx.runId, [])
     },

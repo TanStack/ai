@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { createModel, extendAdapter } from '@tanstack/ai'
 import { resolveDebugOption } from '@tanstack/ai/adapter-internals'
 import { OpenAITextAdapter } from '../src/adapters/text'
 import { OpenAIChatCompletionsTextAdapter } from '../src/adapters/text-chat-completions'
@@ -85,27 +86,55 @@ describe('OpenAI chat({ reasoning })', () => {
 })
 
 describe('OpenAI Chat Completions chat({ reasoning })', () => {
-  class ChatAdapter extends OpenAIChatCompletionsTextAdapter<'gpt-5.2'> {
+  class ChatAdapter extends OpenAIChatCompletionsTextAdapter<OpenAIChatModel> {
     get sdk() {
       return this.client
     }
   }
 
-  it('sends reasoning_effort, clamped to the model levels', async () => {
-    const adapter = new ChatAdapter({ apiKey: 'test' }, 'gpt-5.2')
+  const makeChat = (model: OpenAIChatModel) =>
+    new ChatAdapter({ apiKey: 'test' }, model)
+
+  async function effortFor(
+    adapter: Pick<ChatAdapter, 'sdk' | 'model' | 'chatStream'>,
+  ) {
     const create = vi
       .spyOn(adapter.sdk.chat.completions, 'create')
       .mockResolvedValue(noEvents())
     for await (const _chunk of adapter.chatStream({
       threadId: 'thread-1',
       logger,
-      model: 'gpt-5.2',
+      model: adapter.model,
       messages: [{ role: 'user', content: 'hi' }],
       reasoning: { level: 'max', summary: true },
     })) {
       // Drain the stream.
     }
-    const [body] = create.mock.calls[0] ?? []
-    expect(body).toMatchObject({ reasoning_effort: 'xhigh' })
+    return create.mock.calls[0]?.[0].reasoning_effort
+  }
+
+  it('sends reasoning_effort, clamped to the model levels', async () => {
+    expect(await effortFor(makeChat('gpt-5.2'))).toBe('xhigh')
+  })
+
+  it('keeps custom levels local to each factory and leaves built-ins alone', async () => {
+    const reasoning = { levels: { high: 'high' }, budget: false }
+    const first = extendAdapter(makeChat, [
+      createModel('custom', { reasoning }),
+      createModel('plain', ['text']),
+      createModel('gpt-4.1', { reasoning }),
+      createModel('gpt-5.2', { reasoning }),
+    ])
+    const second = extendAdapter(makeChat, [
+      createModel('custom', {
+        reasoning: { levels: { low: 'low' }, budget: false },
+      }),
+    ])
+    const adapter = first('custom')
+    expect(await effortFor(second('custom'))).toBe('low')
+    expect(await effortFor(adapter)).toBe('high')
+    expect(await effortFor(first('plain'))).toBeUndefined()
+    expect(await effortFor(first('gpt-4.1'))).toBeUndefined()
+    expect(await effortFor(first('gpt-5.2'))).toBe('xhigh')
   })
 })

@@ -1,5 +1,49 @@
 # @tanstack/ai-ollama
 
+## 1.2.2
+
+### Patch Changes
+
+- [#2105](https://github.com/TanStack/ai/pull/2105) [`58a8848`](https://github.com/TanStack/ai/commit/58a8848d61b92dd5bf09f77b6d40435a825837ad) - The provider clients now build their requests with a client that Kubb generates from the modelschemas OpenAPI document of each provider. Adapter options, results, errors, retries, and headers do not change. Calls that the documents do not describe (file uploads, job status, model lists) still use the hand-written code. `@tanstack/ai-utils` has a new `@tanstack/ai-utils/kubb` entry point with the shared runtime of the generated clients and `sendWith()`, which sends a generated request through a provider's own fetch code.
+
+  `createElevenLabsClient()` takes an optional `fetch`, like the ElevenLabs SDK option of the same name.
+
+  Each request body is now type-checked against the generated OpenAPI types. Groq, Lovable, Neon, and the Vercel AI Gateway type-check those bodies the same way.
+
+  Breaking for `@tanstack/openai-base`: `OpenAIClientLike` takes the generated request body types, so an `OpenAI` or `AzureOpenAI` SDK instance type-checks as the adapter client only while the installed `openai` types agree with the generated ones. Build the client with `createOpenAIClient({ apiKey, baseURL })` instead. `@tanstack/openai-base` also exports the generated body types for speech, transcription, embeddings, image generation, image edit and video.
+
+  `@tanstack/ai-mistral` sends a `json_schema` response format in snake_case on the streaming path, as the API expects. `@tanstack/ai-elevenlabs` sends a string `entityDetection` or `entityRedaction` value in transcription requests, where before it dropped it.
+
+  Cohere (embed), Ollama (chat and embed), World Labs, Ollaya, TypeSafe and Reactor (session token) now send through generated clients too. World Labs no longer carries its own copy of the OpenAPI spec. Bedrock checks its Converse request bodies against the generated types and still sends through the AWS SDK. Muse checks its Chat Completions request against Meta's own generated types. Ollama requests built from adapter config no longer send the `ollama-js` `User-Agent`, and in Node an image string that is a local file path is sent as is, not read from disk.
+
+  Breaking for `@tanstack/ai-fal`: the per-model types (`FalModelInput`, `FalModelOutput`, image sizes and video durations) come from the fal schemas on modelschemas instead of `@fal-ai/client`. Field types follow the live schemas, so some fields change (for example a duration that the API takes as a number). `*_url` and `*_urls` fields still accept a `Blob` for the client to upload.
+
+  The Sora and Grok Imagine video duration tables are generated from the modelschemas video documents, as fal's are. The values do not change. `GROK_VIDEO_DURATIONS` now also lists `grok-imagine-video-1.5-lite` and leaves out `step`, which defaults to 1.
+
+  The media-generation skill tells you to regenerate fal image fields with `pnpm generate:provider-clients`. It says fal video `duration` comes from the activity schemas.
+
+- [#2549](https://github.com/TanStack/ai/pull/2549) [`5fcbc72`](https://github.com/TanStack/ai/commit/5fcbc728901f1ed59860d5ff257dc5cb42758a0f) - Keep the text and reasoning that arrive on the final `done: true` chunk of an Ollama chat stream. Ollama flushes what its tool-call and think-tag parsers still hold back on that chunk, and the adapter dropped it, so a reply could lose its tail (or all of it, when it looked like the start of a tool call). The chunk now goes through the same handling as the others before the run finishes.
+
+- [#2675](https://github.com/TanStack/ai/pull/2675) [`9dd4ecb`](https://github.com/TanStack/ai/commit/9dd4ecb12fb0bb5821a7079e197375472254d99d) - Forward the top-level `dimensions` option in `OllamaEmbeddingAdapter.createEmbeddings()` to Ollama's `/api/embed` request when supplied, and omit it when absent so Ollama handles model-specific dimension constraints.
+
+- [#2545](https://github.com/TanStack/ai/pull/2545) [`83ac507`](https://github.com/TanStack/ai/commit/83ac5074bc8fc5124c24de7dd25cc0e92f516c43) - An Ollama chat stream whose body ends before a chunk with `done: true` now ends in `RUN_ERROR` with code `incomplete-stream`, like the Anthropic, Bedrock and Mistral adapters. The open reasoning and text are closed first. Before, the run ended with the `ollama` error "Did not receive done or success response in stream." and no code, and the text message stayed open. Every `RUN_ERROR` from an Ollama chat stream now carries the `runId` the caller passed to `chat()`, if any. Other stream errors keep their message and code, and aborted requests are unchanged.
+
+- [#2720](https://github.com/TanStack/ai/pull/2720) [`dc64349`](https://github.com/TanStack/ai/commit/dc64349a23028a5212f84a455ae5636ae66e01aa) - `ollamaText` now sends the thinking in a chunk before the text or tool calls in the same chunk. Ollama can put the end of the thinking and the start of the answer in one chunk. Before, that thinking came after the answer, or under a reasoning message that had already ended.
+
+- [#2612](https://github.com/TanStack/ai/pull/2612) [`ed1efff`](https://github.com/TanStack/ai/commit/ed1effffb066b88de9dddc24140bd6e4b102d8aa) - When an Ollama chat or structured output request gets a non-2xx HTTP response, the error now carries the HTTP `status`, and its `code` is that status as a string. Before, a missing model (404) and a bad key (401) differed only in the message text.
+
+- [#2691](https://github.com/TanStack/ai/pull/2691) [`c40e90a`](https://github.com/TanStack/ai/commit/c40e90ae9c4661c5dfda1c2c117f76f7c972063d) - Send the thinking of an assistant message back to Ollama in its `thinking` field. Before, a thinking model lost its reasoning after each tool call. Thinking from another model goes out as text.
+
+- [#2626](https://github.com/TanStack/ai/pull/2626) [`6518001`](https://github.com/TanStack/ai/commit/6518001f9ea7d326b627e1b582c2efff7d04ef6a) - Fix `ollamaSummarize(model, { host })` and `createOllamaSummarize(model, undefined, { host })` ignoring the `host` option and calling `OLLAMA_HOST` or localhost instead. A host passed as the second argument of `createOllamaSummarize` still comes first.
+
+- [#2674](https://github.com/TanStack/ai/pull/2674) [`e1237de`](https://github.com/TanStack/ai/commit/e1237deeb10a9f74599ce8115be0fc3b47c55f3e) - Send the image of a tool result to Ollama once. The adapter put the image in the `images` field, and also put its base64 data in the text of the tool message. The text now has only the text parts of the result.
+
+- [#2572](https://github.com/TanStack/ai/pull/2572) [`4a9cec1`](https://github.com/TanStack/ai/commit/4a9cec1b910203aa16f481aafa38e2cfd40fc8ef) - Send a `url` image source with a base64 `data:` URL as its base64 bytes. Ollama does not fetch URLs and rejected both kinds with `illegal base64 data`. A remote URL now throws a clear error before the request. Image sources are now decoded and passed to the Ollama SDK as bytes, so an image value that happens to name a local file is no longer read from disk by the Node SDK.
+
+- Updated dependencies [[`527cf12`](https://github.com/TanStack/ai/commit/527cf128cc953e85c1adfb954dd02035a4372ac0), [`4f2ed1c`](https://github.com/TanStack/ai/commit/4f2ed1c6153db2ca3b3b148662633a05169dc7de), [`0bddbb3`](https://github.com/TanStack/ai/commit/0bddbb3747e24731812c0c0e006d1592abdff65a), [`c3ae9e5`](https://github.com/TanStack/ai/commit/c3ae9e5d4eee76212fbb3ca1f55eb8914a6e9478), [`93dab2d`](https://github.com/TanStack/ai/commit/93dab2d8df36b4f544208c27ef54898d357f784d), [`f8160b5`](https://github.com/TanStack/ai/commit/f8160b5b7c4dd448c6298bdc193fa2df5b3a5563), [`76c4f52`](https://github.com/TanStack/ai/commit/76c4f524a8ebf20cf6833a69098ccfc18753eef7), [`6a18e9e`](https://github.com/TanStack/ai/commit/6a18e9e32c46b7be43b7fe92e2f56a5378990930), [`acc2a0b`](https://github.com/TanStack/ai/commit/acc2a0b441b7361e1f386d0d918a769d0fb8ddfa), [`97800bb`](https://github.com/TanStack/ai/commit/97800bb0cb951b8674f4d40279ac68d200be7211), [`58a8848`](https://github.com/TanStack/ai/commit/58a8848d61b92dd5bf09f77b6d40435a825837ad), [`b9302a1`](https://github.com/TanStack/ai/commit/b9302a1c2f8b3c06304e5def1a5e87b3964b5d3e), [`da2b8cd`](https://github.com/TanStack/ai/commit/da2b8cd3c1a3b88dd7fc8ab7cf69f03a44c64130), [`da2b8cd`](https://github.com/TanStack/ai/commit/da2b8cd3c1a3b88dd7fc8ab7cf69f03a44c64130), [`46d0819`](https://github.com/TanStack/ai/commit/46d08190890b5193e7df4d4530552a8b87a57570), [`a109380`](https://github.com/TanStack/ai/commit/a109380f16ba62453112b683e9de39a043cdc198), [`56293f8`](https://github.com/TanStack/ai/commit/56293f8563ab8ef54eaaef30c9a196a1fb7b52d2), [`0f69074`](https://github.com/TanStack/ai/commit/0f69074a50275719745b8dd2b8f76ce167c13368), [`d1d6881`](https://github.com/TanStack/ai/commit/d1d6881b7be20f078aa7c0af4a68dfdb0095fa94), [`892ab57`](https://github.com/TanStack/ai/commit/892ab57f87120ac5ebbcb281abe8d772c0297f7c), [`c6f5cec`](https://github.com/TanStack/ai/commit/c6f5cecbc931e1c3e1a0ab49ae9dfcbc91596c4b), [`6d1d821`](https://github.com/TanStack/ai/commit/6d1d821701cd4aa0321490f0aae987c5f19661a4), [`28a5f1f`](https://github.com/TanStack/ai/commit/28a5f1ff95ed02f26f035b3ee843604f24574a4f), [`bbcfb12`](https://github.com/TanStack/ai/commit/bbcfb12f1ef3b3b1bf9cae2240c849106604dcf2)]:
+  - @tanstack/ai@1.17.0
+  - @tanstack/ai-utils@1.3.0
+
 ## 1.2.1
 
 ### Patch Changes

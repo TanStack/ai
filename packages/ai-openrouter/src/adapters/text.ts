@@ -17,8 +17,10 @@ import {
 } from '@tanstack/ai/adapter-internals'
 import { generateId } from '@tanstack/ai-utils'
 import { extractRequestOptions } from '../internal/request-options'
+import { openRouterAudioFormat } from '../internal/audio-format'
 import { clientForCall } from '../internal/wrap-fetch'
 import { makeStructuredOutputCompatible } from '../internal/schema-converter'
+import { undoWireNullWidening } from '../internal/responses-tool-converter'
 import { openRouterSupportsCombinedToolsAndSchema } from '../internal/combined-tools-and-schema'
 import {
   openRouterUsesJsonObject,
@@ -32,7 +34,10 @@ import { openRouterEffort } from '../internal/reasoning'
 import { addPromptCacheMarkers } from '../prompt-cache'
 import { convertToolsToProviderFormat } from '../tools'
 import { getOpenRouterApiKeyFromEnv } from '../utils'
-import { toOpenRouterRunErrorPayload } from '../utils/run-error'
+import {
+  isOpenRouterAbort,
+  toOpenRouterRunErrorPayload,
+} from '../utils/run-error'
 import { buildOpenRouterUsage } from '../usage'
 import { extractUsageCost } from './cost'
 import type { SDKOptions } from '@openrouter/sdk'
@@ -44,6 +49,7 @@ import type {
   ChatRequestEffort,
   ChatStreamChoice,
   ChatStreamChunk,
+  ReasoningDetailUnion,
 } from '@openrouter/sdk/models'
 import type {
   StructuredOutputOptions,
@@ -165,8 +171,8 @@ export class OpenRouterTextAdapter<
   ResolveInputModalities<TModel>,
   OpenRouterMessageMetadataByModality,
   TToolCapabilities,
-  // TToolCallMetadata — OpenRouter has no tool-call metadata round-tripping.
-  unknown,
+  // TToolCallMetadata — a tool call carries the reasoning of its model call.
+  OpenRouterToolCallMetadata,
   // TSystemPromptMetadata — narrows `systemPrompts[i].metadata` at the chat()
   // call site so users get `cache_control` autocomplete.
   OpenRouterSystemPromptMetadata,
@@ -287,8 +293,7 @@ export class OpenRouterTextAdapter<
         type: EventType.RUN_ERROR,
         model: options.model,
         timestamp: Date.now(),
-        message: errorPayload.message,
-        code: errorPayload.code,
+        ...errorPayload,
         ...(rawEvent !== undefined && { rawEvent }),
         error: {
           message: errorPayload.message,
@@ -379,6 +384,13 @@ export class OpenRouterTextAdapter<
       }
       const fail = (message: string) =>
         Object.assign(new Error(message), usage && { usage })
+
+      if (choice?.message.refusal) {
+        throw Object.assign(
+          fail(`Model refused to respond: ${choice.message.refusal}`),
+          { code: 'refusal' },
+        )
+      }
 
       // A response cut off at the output cap is a truncated JSON document —
       // or, for reasoning models, no content at all once the budget went to
@@ -489,6 +501,7 @@ export class OpenRouterTextAdapter<
     }
 
     let accumulatedContent = ''
+    let refusal = ''
     let accumulatedReasoning = ''
     let hasEmittedTextMessageStart = false
     let reasoningMessageId: string | undefined
@@ -497,6 +510,20 @@ export class OpenRouterTextAdapter<
     let responseId: string | undefined
     let finishReason: string | null | undefined
     let lastUsage: ReturnType<typeof buildOpenRouterUsage>
+
+    const refusalError = (): AdapterYieldChunk => {
+      const message = `Model refused: ${refusal}`
+      return {
+        type: EventType.RUN_ERROR,
+        ...(lastUsage && { usage: lastUsage }),
+        runId: aguiState.runId,
+        model: lastModel || chatOptions.model,
+        timestamp: Date.now(),
+        message,
+        code: 'refusal',
+        error: { message, code: 'refusal' },
+      }
+    }
 
     const closeReasoningLifecycle = function* (this: {
       name: string
@@ -627,6 +654,8 @@ export class OpenRouterTextAdapter<
         if (!choice) continue
         if (choice.finishReason) finishReason = choice.finishReason
 
+        if (choice.delta.refusal) refusal += choice.delta.refusal
+
         const deltaContent = choice.delta.content
         if (deltaContent) {
           yield* closeReasoningLifecycle()
@@ -664,6 +693,11 @@ export class OpenRouterTextAdapter<
           model: lastModel || chatOptions.model,
           timestamp: Date.now(),
         }
+      }
+
+      if (refusal) {
+        yield refusalError()
+        return
       }
 
       // Same truncation check as `structuredOutput()`: report the token limit
@@ -763,20 +797,25 @@ export class OpenRouterTextAdapter<
         }
       }
 
-      // OpenRouter SDK raises a proprietary `RequestAbortedError` on
-      // caller-initiated abort. Map it (plus the standard DOM `AbortError`)
-      // to `code: 'aborted'` so consumers can distinguish abort from a real
-      // upstream failure.
-      const errName =
-        error && typeof error === 'object'
-          ? ((error as { name?: unknown }).name ?? '')
-          : ''
-      const isAbort =
-        errName === 'AbortError' || errName === 'RequestAbortedError'
+      const isAbort = isOpenRouterAbort(error)
       const errorPayload = toOpenRouterRunErrorPayload(
         error,
         `${this.name}.structuredOutputStream failed`,
       )
+
+      // The model refused before the stream failed: report the refusal.
+      // A caller abort stays an abort.
+      if (refusal && !isAbort) {
+        chatOptions.logger.errors(
+          `${this.name}.structuredOutputStream failed after a refusal`,
+          {
+            error: errorPayload,
+            source: `${this.name}.structuredOutputStream`,
+          },
+        )
+        yield refusalError()
+        return
+      }
 
       const resolvedCode = isAbort ? 'aborted' : errorPayload.code
       const rawEvent = isAbort ? undefined : toRunErrorRawEvent(error)
@@ -788,6 +827,7 @@ export class OpenRouterTextAdapter<
         timestamp: Date.now(),
         message: errorPayload.message,
         ...(resolvedCode !== undefined && { code: resolvedCode }),
+        ...(errorPayload.status && { status: errorPayload.status }),
         ...(rawEvent !== undefined && { rawEvent }),
         error: {
           message: errorPayload.message,
@@ -841,6 +881,15 @@ export class OpenRouterTextAdapter<
     return makeStructuredOutputCompatible(schema, originalRequired)
   }
 
+  /** Undo the strict wire's nulls inside discriminated-union variants. */
+  normalizeStructuredOutput(data: unknown, schema: JSONSchema): unknown {
+    return undoWireNullWidening(
+      data,
+      schema,
+      this.makeStructuredOutputCompatible.bind(this),
+    )
+  }
+
   /**
    * Final shaping pass applied to parsed structured-output JSON before it is
    * returned to the caller. OpenRouter routes through a wide variety of
@@ -887,9 +936,38 @@ export class OpenRouterTextAdapter<
       return usage && { ...usage, ...extractUsageCost(lastUsage) }
     }
     let pendingFinishReason: ChatStreamChoice['finishReason'] | undefined
+    let refusal = ''
+    const refusalError = (): AdapterYieldChunk => {
+      const usage = runUsage()
+      return {
+        type: EventType.RUN_ERROR,
+        ...(usage && { usage }),
+        runId: aguiState.runId,
+        model: lastModel || options.model,
+        timestamp: Date.now(),
+        message: refusal,
+        code: 'refusal',
+        error: { message: refusal, code: 'refusal' },
+      }
+    }
     // Set from the last chunk only. A usage-only tail completes the body.
     // An early EOF has no finish reason and no usage-only tail.
     let endsWithUsageOnlyChunk = false
+    const reasoningDetails: Array<ReplayableReasoningDetail> = []
+    const reasoningIndexes = new Map<string, number>()
+    const plainReasoning: Array<string> = []
+    let canReplayReasoningDetails = true
+    // The reasoning so far, for the metadata of the next tool call. One
+    // unknown or conflicting detail stops replay for the whole model call.
+    const replayReasoning = (): OpenRouterToolCallMetadata['reasoning'] => {
+      if (!canReplayReasoningDetails) return undefined
+      if (reasoningDetails.length > 0) return { details: [...reasoningDetails] }
+      return plainReasoning.length > 0
+        ? { text: plainReasoning.join('') }
+        : undefined
+    }
+    let toolCallStarted = false
+    let reasoningAfterToolCall = false
 
     // Track tool calls being streamed (arguments come in chunks).
     const toolCallsInProgress = new Map<
@@ -1021,8 +1099,24 @@ export class OpenRouterTextAdapter<
         if (!choice) continue
 
         const delta = choice.delta
+        if (delta.refusal) refusal += delta.refusal
         const deltaContent = delta.content
         const deltaToolCalls = delta.toolCalls
+        if (typeof delta.reasoning === 'string' && delta.reasoning !== '')
+          plainReasoning.push(delta.reasoning)
+        const details: unknown = delta.reasoningDetails
+        if (toolCallStarted && (delta.reasoning || details != null))
+          reasoningAfterToolCall = true
+        if (details != null && !Array.isArray(details))
+          canReplayReasoningDetails = false
+        for (const detail of Array.isArray(details) ? details : []) {
+          if (!isReplayableReasoningDetail(detail)) {
+            // A signed sequence must stay intact. A partial replay can be rejected.
+            canReplayReasoningDetails = false
+          } else if (canReplayReasoningDetails) {
+            appendReasoningDetail(reasoningDetails, reasoningIndexes, detail)
+          }
+        }
 
         // Handle content delta
         if (deltaContent) {
@@ -1100,6 +1194,10 @@ export class OpenRouterTextAdapter<
             // Emit TOOL_CALL_START when we have id and name
             if (toolCall.id && toolCall.name && !toolCall.started) {
               toolCall.started = true
+              toolCallStarted = true
+              // This tool call holds all the reasoning so far.
+              reasoningAfterToolCall = false
+              const reasoning = replayReasoning()
               yield {
                 type: EventType.TOOL_CALL_START,
                 toolCallId: toolCall.id,
@@ -1108,6 +1206,7 @@ export class OpenRouterTextAdapter<
                 model: chunk.model || options.model,
                 timestamp: Date.now(),
                 index,
+                ...(reasoning && { metadata: { reasoning } }),
               }
             }
 
@@ -1300,6 +1399,12 @@ export class OpenRouterTextAdapter<
           reasoningMessageId = undefined
         }
 
+        // A refusal is not an answer: report it instead of an empty stop.
+        if (refusal) {
+          yield refusalError()
+          return
+        }
+
         if (!pendingFinishReason && !endsWithUsageOnlyChunk) {
           const message = `${this.name}.chatStream ended before the provider sent a finish reason`
           const usage = runUsage()
@@ -1363,6 +1468,17 @@ export class OpenRouterTextAdapter<
 
         const finalUsage = runUsage()
 
+        if (!canReplayReasoningDetails)
+          options.logger.warn(
+            `${this.name}.processStreamChunks dropped reasoning_details: a block is unknown or malformed. The next request omits this reasoning.`,
+            { source: `${this.name}.processStreamChunks`, model: lastModel },
+          )
+        if (reasoningAfterToolCall)
+          options.logger.warn(
+            `${this.name}.processStreamChunks received reasoning after the last tool call started. The next request sends only the reasoning from before that tool call.`,
+            { source: `${this.name}.processStreamChunks`, model: lastModel },
+          )
+
         yield {
           type: EventType.RUN_FINISHED,
           ...(responseId && { responseId }),
@@ -1392,6 +1508,13 @@ export class OpenRouterTextAdapter<
         error: errorPayload,
         source: `${this.name}.processStreamChunks`,
       })
+
+      // A refusal wins over a later stream error. A caller abort stays an
+      // abort.
+      if (refusal && !isOpenRouterAbort(error)) {
+        yield refusalError()
+        return
+      }
 
       // Emit AG-UI RUN_ERROR. `rawEvent` carries the provider's structured
       // error body (e.g. the mid-stream `chunk.error` rethrown above) when
@@ -1429,7 +1552,7 @@ export class OpenRouterTextAdapter<
     // so the remaining sampling/provider options flow through `...restModelOptions`.
     const { variant, ...restModelOptions } = (options.modelOptions ??
       {}) as ExternalTextProviderOptions
-    const variantSuffix = variant ? `:${variant}` : ''
+    const requestModel = variant ? `${options.model}:${variant}` : options.model
     // `chat({ reasoning })`. `ChatRequestEffort` is an open enum, so a newer
     // effort value still goes out.
     const effort = openRouterEffort(
@@ -1499,7 +1622,7 @@ export class OpenRouterTextAdapter<
     for (const m of replay.messages) {
       if (m.role !== 'tool' && toolImages.length > 0)
         messages.push({ role: 'user', content: toolImages.splice(0) })
-      messages.push(this.convertMessage(m))
+      messages.push(this.convertMessage(m, options.model, requestModel))
       if (
         m.role === 'tool' &&
         Array.isArray(m.content) &&
@@ -1547,7 +1670,7 @@ export class OpenRouterTextAdapter<
       ...toolChoiceField,
       ...restModelOptions,
       ...(effort && { reasoning: { effort: effort as ChatRequestEffort } }),
-      model: options.model + variantSuffix,
+      model: requestModel,
       messages,
       ...(tools && tools.length > 0 && { tools }),
       ...(combinedSchema && {
@@ -1585,7 +1708,11 @@ export class OpenRouterTextAdapter<
    * Convert a ModelMessage to OpenRouter's ChatMessages discriminated union
    * (camelCase: `toolCallId`, `toolCalls`).
    */
-  protected convertMessage(message: ModelMessage): ChatMessages {
+  protected convertMessage(
+    message: ModelMessage,
+    model: string = this.model,
+    requestModel: string = model,
+  ): ChatMessages {
     if (message.role === 'tool') {
       // For structured (Array<ContentPart>) tool results, extract the text
       // content rather than JSON-stringifying the parts — sending the raw
@@ -1633,10 +1760,35 @@ export class OpenRouterTextAdapter<
       // literal part shape into the next-turn prompt.
       const textContent = this.extractTextContent(message.content)
       const hasToolCalls = !!toolCalls && toolCalls.length > 0
+      const metadata = tanstackMetadata(message.metadata)
+      const source = metadata?.source
+      const servedModel = metadata?.model ?? source?.model
+      const reasoning =
+        source?.provider === this.provider &&
+        source.api === this.api &&
+        source.model === model &&
+        // A `~` alias resolves to a concrete id, so the served model never
+        // equals it. A fallback from another vendor is not the alias.
+        (servedModel === model ||
+          servedModel === requestModel ||
+          (model.startsWith('~') &&
+            servedModel?.startsWith(model.slice(1, model.indexOf('/') + 1))))
+          ? storedReasoning(message.toolCalls)
+          : undefined
+      const details = reasoning?.details
+      const hasStructuredDetails =
+        details != null && (!Array.isArray(details) || details.length > 0)
       return {
         role: 'assistant',
         content: hasToolCalls && !textContent ? null : textContent,
         toolCalls,
+        ...(hasStructuredDetails
+          ? Array.isArray(details) && details.every(isReplayableReasoningDetail)
+            ? { reasoningDetails: details }
+            : {}
+          : typeof reasoning?.text === 'string' && reasoning.text !== ''
+            ? { reasoning: reasoning.text }
+            : {}),
       }
     }
 
@@ -1732,7 +1884,10 @@ export class OpenRouterTextAdapter<
         }
         return {
           type: 'input_audio',
-          inputAudio: { data: source.value, format: 'mp3' },
+          inputAudio: {
+            data: source.value,
+            format: openRouterAudioFormat(source.mimeType, 'chat'),
+          },
         }
       case 'video':
         return {
@@ -1800,6 +1955,122 @@ export class OpenRouterTextAdapter<
   }
 }
 
+export type ReplayableReasoningDetail = Exclude<
+  ReasoningDetailUnion,
+  { type: 'UNKNOWN' }
+>
+
+/**
+ * The metadata of a tool call from `openRouterText`: the reasoning of the
+ * model call that made it. The adapter sends it back with the tool result.
+ */
+export interface OpenRouterToolCallMetadata {
+  reasoning?: { details: Array<ReplayableReasoningDetail> } | { text: string }
+}
+
+/**
+ * The reasoning on the last tool call that has it. Each tool call holds the
+ * reasoning up to its start, so the last one is the most complete.
+ */
+function storedReasoning(
+  toolCalls: ModelMessage['toolCalls'],
+): { details?: unknown; text?: unknown } | undefined {
+  let reasoning: { details?: unknown; text?: unknown } | undefined
+  for (const toolCall of toolCalls ?? []) {
+    const metadata: unknown = toolCall.metadata
+    if (
+      metadata !== null &&
+      typeof metadata === 'object' &&
+      'reasoning' in metadata &&
+      metadata.reasoning !== null &&
+      typeof metadata.reasoning === 'object'
+    )
+      reasoning = metadata.reasoning
+  }
+  return reasoning
+}
+
+function isReplayableReasoningDetail(
+  value: unknown,
+): value is ReplayableReasoningDetail {
+  if (value === null || typeof value !== 'object' || Array.isArray(value))
+    return false
+  const detail = value as Record<string, unknown>
+  if (
+    ![detail.id, detail.format].every(
+      (field) => field == null || typeof field === 'string',
+    ) ||
+    (detail.index !== undefined && !Number.isSafeInteger(detail.index))
+  )
+    return false
+  switch (detail.type) {
+    case 'reasoning.text':
+      return [detail.text, detail.signature].every(
+        (field) => field == null || typeof field === 'string',
+      )
+    case 'reasoning.summary':
+      return typeof detail.summary === 'string'
+    case 'reasoning.encrypted':
+      return typeof detail.data === 'string'
+    default:
+      return false
+  }
+}
+
+/**
+ * Join the fragments of one block and keep the blocks in first-seen order.
+ * A block is its type plus its index, or its id when it has no index.
+ */
+function appendReasoningDetail(
+  details: Array<ReplayableReasoningDetail>,
+  positions: Map<string, number>,
+  incoming: ReplayableReasoningDetail,
+): void {
+  const key = `${incoming.type}:${incoming.index ?? incoming.id ?? details.length}`
+  const position = positions.get(key)
+  const previous = position === undefined ? undefined : details[position]
+  if (position === undefined || previous === undefined) {
+    positions.set(key, details.length)
+    details.push(incoming)
+    return
+  }
+  const index = incoming.index ?? previous.index
+  const common = {
+    ...(index !== undefined ? { index } : {}),
+    id: incoming.id || previous.id,
+    format: incoming.format || previous.format,
+  }
+  if (previous.type === 'reasoning.text' && incoming.type === previous.type) {
+    details[position] = {
+      ...previous,
+      ...common,
+      text:
+        incoming.text == null
+          ? previous.text
+          : (previous.text ?? '') + incoming.text,
+      signature: incoming.signature || previous.signature,
+    }
+  } else if (
+    previous.type === 'reasoning.summary' &&
+    incoming.type === previous.type
+  ) {
+    details[position] = {
+      ...previous,
+      ...common,
+      summary: previous.summary + incoming.summary,
+    }
+  } else if (
+    previous.type === 'reasoning.encrypted' &&
+    incoming.type === previous.type
+  ) {
+    details[position] = {
+      ...previous,
+      ...common,
+      data: previous.data + incoming.data,
+    }
+  }
+}
+
 /**
  * Flatten any reasoning deltas in a stream chunk into a single string.
  * OpenRouter emits reasoning content via `delta.reasoningDetails`, a union of
@@ -1813,6 +2084,7 @@ function extractReasoningText(chunk: ChatStreamChunk): string {
       .reasoningDetails
     if (!Array.isArray(details)) continue
     for (const detail of details) {
+      if (!detail || typeof detail !== 'object') continue
       const d = detail as { type?: string; text?: unknown; summary?: unknown }
       if (d.type === 'reasoning.text' && typeof d.text === 'string') {
         text += d.text

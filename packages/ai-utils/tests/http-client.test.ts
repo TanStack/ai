@@ -349,4 +349,79 @@ describe('createHttpClient timeout and abort', () => {
     expect(calls).toHaveLength(1)
     expect(error).toEqual(new Error('custom abort'))
   })
+
+  it.each([Number.NaN, 0, -1, Number.POSITIVE_INFINITY])(
+    'falls back to the default timeout for an invalid timeout (%s)',
+    async (timeout) => {
+      vi.useFakeTimers()
+      const { fetch, calls } = fakeFetch('hang')
+      let settled = false
+      const result = settle(
+        makeClient(fetch, { timeout, maxRetries: 0 }).request({
+          method: 'GET',
+          path: '/m',
+        }),
+      ).then((value) => {
+        settled = true
+        return value
+      })
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(calls).toHaveLength(1)
+      expect(settled).toBe(false)
+      await vi.advanceTimersByTimeAsync(600000 - 1000)
+      const { error } = await result
+      expect(error).toBeInstanceOf(Error)
+      if (!(error instanceof Error)) return
+      expect(error.name).toBe('APIConnectionTimeoutError')
+    },
+  )
+
+  it('falls back to the client timeout for an invalid request timeout', async () => {
+    vi.useFakeTimers()
+    const { fetch, calls } = fakeFetch('hang')
+    let settled = false
+    const result = settle(
+      makeClient(fetch, { timeout: 100, maxRetries: 0 }).request({
+        method: 'GET',
+        path: '/m',
+        timeout: Number.NaN,
+      }),
+    ).then((value) => {
+      settled = true
+      return value
+    })
+    await vi.advanceTimersByTimeAsync(50)
+    expect(calls).toHaveLength(1)
+    expect(settled).toBe(false)
+    await vi.advanceTimersByTimeAsync(50)
+    const { error } = await result
+    expect(error).toBeInstanceOf(Error)
+    if (!(error instanceof Error)) return
+    expect(error.name).toBe('APIConnectionTimeoutError')
+  })
+
+  it('does not abort at once for a timeout above the timer limit', async () => {
+    vi.useFakeTimers()
+    const { fetch, calls } = fakeFetch('hang')
+    const controller = new AbortController()
+    let settled = false
+    const result = settle(
+      makeClient(fetch, { timeout: 2 ** 31, maxRetries: 0 }).request({
+        method: 'GET',
+        path: '/m',
+        signal: controller.signal,
+      }),
+    ).then((value) => {
+      settled = true
+      return value
+    })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(calls).toHaveLength(1)
+    expect(settled).toBe(false)
+    controller.abort()
+    const { error } = await result
+    expect(error).toBeInstanceOf(Error)
+    if (!(error instanceof Error)) return
+    expect(error.name).toBe('APIUserAbortError')
+  })
 })

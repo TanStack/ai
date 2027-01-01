@@ -138,6 +138,7 @@ for (const segment of result.segments ?? []) {
 - `audio` takes a `File`, a `Blob`, an `ArrayBuffer`, a base64 string, a data URL, or an `https://` URL. The adapter sends a URL to Groq as it is, with no new upload.
 - Models: `whisper-large-v3-turbo`, `whisper-large-v3`.
 - `responseFormat` takes `json`, `text`, or `verbose_json` (the default). Groq does not support `srt` or `vtt`.
+- `config.fetch` sets a custom fetch function for transcription requests. Failed HTTP responses throw an `Error` with the numeric `status` code.
 
 See [Transcription](../media/transcription).
 

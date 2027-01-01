@@ -1,6 +1,22 @@
 let mockInstance: any = null
 let startPromise: Promise<any> | null = null
 
+// aimock forwards Bedrock bearer auth from the SDK. Only give the local
+// recorder a real key, never a replay server or a custom mock URL.
+const recorderURL = 'http://127.0.0.1:4010'
+export function bedrockRecordingKey(
+  baseURL = process.env.LLMOCK_URL || recorderURL,
+) {
+  if (process.env.LLMOCK_RECORD !== 'true' || baseURL !== recorderURL) {
+    return undefined
+  }
+  return (
+    process.env.BEDROCK_API_KEY?.trim() ||
+    process.env.AWS_BEARER_TOKEN_BEDROCK?.trim() ||
+    undefined
+  )
+}
+
 export async function ensureLLMock() {
   if (!process.env.LLMOCK_RECORD) {
     return null
@@ -25,6 +41,9 @@ export async function ensureLLMock() {
           openai: process.env.OPENAI_API_KEY,
           anthropic: process.env.ANTHROPIC_API_KEY,
           gemini: process.env.GOOGLE_API_KEY,
+          bedrock: bedrockRecordingKey()
+            ? 'https://bedrock-runtime.us-east-1.amazonaws.com'
+            : undefined,
           ollama: 'http://localhost:11434',
           elevenlabs: process.env.ELEVENLABS_API_KEY,
         },

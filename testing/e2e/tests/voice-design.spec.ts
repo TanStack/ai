@@ -63,3 +63,22 @@ for (const provider of providersFor('voice-design')) {
     })
   })
 }
+
+test('elevenlabs -- eleven_ttv_v4 sends its reference audio', async ({
+  request,
+  testId,
+  aimockPort,
+}) => {
+  // The mock answers a v4 request only when it has this reference audio.
+  const response = await request.post('/api/voice', {
+    data: {
+      provider: 'elevenlabs',
+      model: 'eleven_ttv_v4',
+      prompt: PROMPT,
+      referenceAudio: 'QUJD',
+      testId,
+      aimockPort,
+    },
+  })
+  expect(await response.json()).toMatchObject({ model: 'eleven_ttv_v4' })
+})

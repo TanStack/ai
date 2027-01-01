@@ -10,6 +10,8 @@ export {
   type OpenRouterConfig,
   type OpenRouterTextConfig,
   type OpenRouterTextModelOptions,
+  type OpenRouterToolCallMetadata,
+  type ReplayableReasoningDetail,
 } from './adapters/text'
 
 // Responses (beta) adapter - for the OpenRouter beta Responses API

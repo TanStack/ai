@@ -51,7 +51,9 @@ export class CartesiaSpeechAdapter<
       }
       if (
         options.speed != null &&
-        (options.speed < 0.6 || options.speed > 1.5)
+        (!Number.isFinite(options.speed) ||
+          options.speed < 0.6 ||
+          options.speed > 1.5)
       ) {
         throw new Error(
           `Cartesia speech speed must be from 0.6 to 1.5 (received ${options.speed})`,
@@ -60,7 +62,9 @@ export class CartesiaSpeechAdapter<
       const modelOptions = options.modelOptions
       if (
         modelOptions?.volume != null &&
-        (modelOptions.volume < 0.5 || modelOptions.volume > 2)
+        (!Number.isFinite(modelOptions.volume) ||
+          modelOptions.volume < 0.5 ||
+          modelOptions.volume > 2)
       ) {
         throw new Error(
           `Cartesia speech volume must be from 0.5 to 2 (received ${modelOptions.volume})`,

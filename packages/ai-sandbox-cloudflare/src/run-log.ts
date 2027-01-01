@@ -20,6 +20,7 @@
  * fields only an event log needs: the `lastSeq` cursor and the `updatedAt`
  * activity clock.
  */
+import { updateRunRecord } from '@tanstack/ai/adapter-internals'
 import { isTerminalRunStatus } from '@tanstack/ai'
 import type {
   RunError,
@@ -39,7 +40,7 @@ export type RunRecordPatch = Parameters<RunStore['update']>[1]
  * Durable bookkeeping for one run in the event log: core's {@link RunRecord}
  * plus the two fields only an event log needs.
  */
-export interface RunLogRecord extends RunRecord {
+export type RunLogRecord = RunRecord & {
   /** Seq of the last appended event, or `-1` when no events yet. */
   lastSeq: number
   /**
@@ -63,6 +64,18 @@ export interface RunEventLogReadOptions {
   fromSeq?: number
   /** Stop tailing when this fires (e.g. the client disconnected). */
   signal?: AbortSignal
+}
+
+export function patchLogRecord(
+  record: RunLogRecord,
+  patch: RunRecordPatch,
+  updatedAt: number,
+): RunLogRecord {
+  return {
+    ...updateRunRecord(record, patch, () => updatedAt),
+    lastSeq: record.lastSeq,
+    updatedAt,
+  }
 }
 
 /**
@@ -207,10 +220,11 @@ export class InMemoryRunEventLog implements RunEventLog {
     }
     if (isTerminalRunStatus(state.record.status)) return Promise.resolve()
     const now = this.now()
-    state.record.status = status
-    if (error !== undefined) state.record.error = error
-    state.record.finishedAt = now
-    state.record.updatedAt = now
+    state.record = patchLogRecord(
+      state.record,
+      { status, finishedAt: now, error },
+      now,
+    )
     this.wake(state)
     return Promise.resolve()
   }
@@ -258,7 +272,7 @@ export class InMemoryRunEventLog implements RunEventLog {
     if (!state || isTerminalRunStatus(state.record.status)) {
       return Promise.resolve()
     }
-    state.record = { ...state.record, ...patch, updatedAt: this.now() }
+    state.record = patchLogRecord(state.record, patch, this.now())
     // A patch may terminalize the shared status field (core's driver writes its
     // terminal status through `RunStore.update`) — parked readers must see it.
     this.wake(state)

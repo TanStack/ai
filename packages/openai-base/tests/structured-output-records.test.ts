@@ -240,4 +240,90 @@ describe('structured output records', () => {
       expect(result).toEqual({ entries: { first: { label: 'A' } } })
     },
   )
+
+  it.each([
+    ['chat-completions', chatCompletionsAdapter],
+    ['responses', responsesAdapter],
+  ] as const)(
+    'keeps a discriminated union strict and drops its strict nulls on %s',
+    async (api, makeAdapter) => {
+      const requests: Array<Record<string, any>> = []
+      const result = await chat({
+        threadId: 'thread-1',
+        adapter: makeAdapter(
+          requests,
+          '{"filters":[{"key":"stage","value":{"type":"LIST","values":["2"],"label":null}}]}',
+        ),
+        messages: [{ role: 'user', content: 'Return the filters' }],
+        outputSchema: z.object({
+          filters: z.record(
+            z.string(),
+            z.discriminatedUnion('type', [
+              z.object({
+                type: z.literal('LIST'),
+                values: z.array(z.string()),
+                label: z.string().optional(),
+              }),
+              z.object({ type: z.literal('TEXT'), value: z.string() }),
+            ]),
+          ),
+        }),
+      })
+
+      const request = requests[0]!
+      const format =
+        api === 'chat-completions'
+          ? request['response_format'].json_schema
+          : request['text'].format
+      expect(format.strict).toBe(true)
+      const value = wireSchema(request, api).properties.filters.items.properties
+        .value
+      expect(value.oneOf).toBeUndefined()
+      expect(value.anyOf).toHaveLength(2)
+      expect(result).toEqual({
+        filters: { stage: { type: 'LIST', values: ['2'] } },
+      })
+    },
+  )
+
+  // `@tanstack/ai` leaves an optional union out of `required`, so the adapter
+  // adds the null branch itself and can still drop a null inside a variant.
+  const variants = [
+    z.object({ kind: z.literal('circle'), radius: z.number().optional() }),
+    z.object({ kind: z.literal('square'), side: z.number() }),
+  ] as const
+  const adapters = [
+    ['chat-completions', chatCompletionsAdapter],
+    ['responses', responsesAdapter],
+  ] as const
+  const unions = [
+    ['z.union', z.union(variants)],
+    ['z.discriminatedUnion', z.discriminatedUnion('kind', variants)],
+  ] as const
+  it.each(
+    adapters.flatMap(([api, makeAdapter]) =>
+      unions.map(([name, union]) => ({ api, makeAdapter, name, union })),
+    ),
+  )(
+    'drops the strict nulls of an optional $name on $api',
+    async ({ api, makeAdapter, union }) => {
+      const requests: Array<Record<string, any>> = []
+      const ask = (answer: string) =>
+        chat({
+          threadId: 'thread-1',
+          adapter: makeAdapter(requests, answer),
+          messages: [{ role: 'user', content: 'Return a shape' }],
+          outputSchema: z.object({ shape: union.optional() }),
+        })
+
+      expect(await ask('{"shape":{"kind":"circle","radius":null}}')).toEqual({
+        shape: { kind: 'circle' },
+      })
+      expect(await ask('{"shape":null}')).toEqual({})
+      const { shape } = wireSchema(requests[0]!, api).properties
+      expect(shape.oneOf).toBeUndefined()
+      expect(shape.anyOf).toHaveLength(3)
+      expect(shape.anyOf[2]).toEqual({ type: 'null' })
+    },
+  )
 })

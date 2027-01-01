@@ -217,7 +217,9 @@ Function tools work on every model. Z.AI accepts a `tool_choice` of `auto`
 only, so the adapter cannot force a call. With `toolChoice: 'none'` it sends
 no tools at all, which gives you the text-only answer you asked for. With
 `'required'` or a named tool it warns once and sends `auto`, so the model
-decides. See [Choose when the model calls a tool](../tools/tools#choose-when-the-model-calls-a-tool).
+decides. A `tool_choice` set in `modelOptions` is ignored the same way, so
+it never reaches Z.AI when no tools are sent. See
+[Choose when the model calls a tool](../tools/tools#choose-when-the-model-calls-a-tool).
 
 Z.AI also runs a search on the provider side. Add it with `zaiWebSearchTool`:
 

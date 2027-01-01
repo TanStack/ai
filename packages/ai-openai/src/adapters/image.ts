@@ -17,8 +17,11 @@ import type {
   ImagePart,
   MediaInputMetadata,
 } from '@tanstack/ai'
-import type OpenAI_SDK from 'openai'
-import type { OpenAIClientLike } from '@tanstack/openai-base'
+import type {
+  OpenAIClientLike,
+  OpenaiPostImagesEditsBody,
+  OpenaiPostImagesGenerationsBody,
+} from '@tanstack/openai-base'
 import type { OpenAIImageModel } from '../model-meta'
 import type {
   OpenAIImageModelInputModalitiesByName,
@@ -59,8 +62,7 @@ export interface OpenAIImageConfig<
  *
  * Tree-shakeable adapter for OpenAI image generation functionality.
  * Supports gpt-image-2.6-flare, gpt-image-2.6-sunburst, gpt-image-2.5-flare,
- * gpt-image-2.5-sunburst, gpt-image-2, gpt-image-1, and gpt-image-1-mini
- * models.
+ * gpt-image-2.5-sunburst, and gpt-image-2 models.
  *
  * Features:
  * - Model-specific type-safe provider options
@@ -125,17 +127,14 @@ export class OpenAIImageAdapter<
       })
     }
 
-    // With exactOptionalPropertyTypes, vendor SDK request shapes reject
-    // `T | undefined` in optional fields. Build the request incrementally and
-    // only set `size` when it's actually defined. The SDK's `quality` type
-    // does not list the gpt-image-2.5 / 2.6 `xhigh` / `max` levels yet, so
-    // cast the spread.
-    const request: OpenAI_SDK.Images.ImageGenerateParams = {
+    // With exactOptionalPropertyTypes, request shapes reject `T | undefined`
+    // in optional fields. Build the request incrementally and only set `size`
+    // when it's actually defined.
+    const request: OpenaiPostImagesGenerationsBody = {
       model,
       prompt,
       n: numberOfImages ?? 1,
-      ...((modelOptions ??
-        {}) as Partial<OpenAI_SDK.Images.ImageGenerateParamsNonStreaming>),
+      ...modelOptions,
     }
     if (size !== undefined) {
       request.size = size
@@ -263,9 +262,7 @@ export class OpenAIImageAdapter<
         )
       : undefined
 
-    // The SDK's edit params do not list every gpt-image option (e.g. the
-    // gpt-image-2.5 / 2.6 `xhigh` / `max` quality levels), so cast the spread.
-    const request: OpenAI_SDK.Images.ImageEditParamsNonStreaming = {
+    const request: OpenaiPostImagesEditsBody & { stream: false } = {
       model,
       prompt,
       image:
@@ -274,8 +271,7 @@ export class OpenAIImageAdapter<
           : sourceFiles,
       n: numberOfImages ?? 1,
       stream: false,
-      ...((modelOptions ??
-        {}) as Partial<OpenAI_SDK.Images.ImageEditParamsNonStreaming>),
+      ...modelOptions,
     }
     if (size !== undefined) {
       request.size = size
@@ -341,7 +337,7 @@ export class OpenAIImageAdapter<
  * Creates an OpenAI image adapter with explicit API key.
  * Type resolution happens here at the call site.
  *
- * @param model - The model name (e.g., 'gpt-image-2.5-flare', 'gpt-image-1')
+ * @param model - The model name (e.g., 'gpt-image-2.5-flare', 'gpt-image-2')
  * @param apiKey - Your OpenAI API key
  * @param config - Optional additional configuration
  * @returns Configured OpenAI image adapter instance with resolved types
@@ -372,7 +368,7 @@ export function createOpenaiImage<TModel extends OpenAIImageModel>(
  * - `process.env` (Node.js)
  * - `window.env` (Browser with injected env)
  *
- * @param model - The model name (e.g., 'gpt-image-2.5-flare', 'gpt-image-1')
+ * @param model - The model name (e.g., 'gpt-image-2.5-flare', 'gpt-image-2')
  * @param config - Optional configuration (excluding apiKey which is auto-detected)
  * @returns Configured OpenAI image adapter instance with resolved types
  * @throws Error if OPENAI_API_KEY is not found in environment

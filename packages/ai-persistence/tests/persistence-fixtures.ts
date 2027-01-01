@@ -1,3 +1,4 @@
+import { InMemoryRunStore } from '@tanstack/ai'
 import type { ModelMessage } from '@tanstack/ai'
 import type {
   GenerationRunRecord,
@@ -6,7 +7,6 @@ import type {
   MessagePage,
   MessageStore,
   MetadataStore,
-  RunRecord,
   RunStore,
 } from '../src'
 
@@ -29,33 +29,7 @@ export function createMessageStore(
 }
 
 export function createRunStore(): RunStore {
-  const runs = new Map<string, RunRecord>()
-  return {
-    createOrResume: (input) => {
-      const existing = runs.get(input.runId)
-      if (existing) return Promise.resolve(existing)
-      const record: RunRecord = {
-        runId: input.runId,
-        threadId: input.threadId,
-        status: input.status ?? 'running',
-        startedAt: input.startedAt,
-      }
-      runs.set(record.runId, record)
-      return Promise.resolve(record)
-    },
-    update: (runId, patch) => {
-      const existing = runs.get(runId)
-      if (existing) runs.set(runId, { ...existing, ...patch })
-      return Promise.resolve()
-    },
-    get: (runId) => Promise.resolve(runs.get(runId) ?? null),
-    findActiveRun: (threadId) => {
-      const active = [...runs.values()]
-        .filter((run) => run.threadId === threadId && run.status === 'running')
-        .sort((a, b) => b.startedAt - a.startedAt)
-      return Promise.resolve(active[0] ?? null)
-    },
-  }
+  return new InMemoryRunStore()
 }
 
 export function createGenerationRunStore(): GenerationRunStore {

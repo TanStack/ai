@@ -40,9 +40,9 @@ describe('OpenAI computer tool kind', () => {
     ])
   })
 
-  it('o3-mini rejects the computer tool, because it has no image input', () => {
-    typedTools(openaiText('o3-mini'), [
-      // @ts-expect-error - o3-mini cannot read the screenshots
+  it('gpt-3.5-turbo rejects the computer tool, because it has no image input', () => {
+    typedTools(openaiText('gpt-3.5-turbo'), [
+      // @ts-expect-error - gpt-3.5-turbo cannot read the screenshots
       computerTool,
     ])
   })

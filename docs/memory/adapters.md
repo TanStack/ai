@@ -194,7 +194,7 @@ const memory = honcho({
 | `mem0()` | yes (`run_id`) | yes (`user_id` or `user` option) | **no** | ignored |
 | `honcho()` | yes (session key) | yes (peer id or `user` option) | yes (session and peer prefix) | ignored |
 
-An optional field matches exactly. A read with no `tenantId` does not match a record written with one. mem0 does not model tenants, so for multi-tenant isolation, put the tenant into the `user` option.
+An optional field matches exactly. A read with no `tenantId` does not match a record written with one. `redis()` also checks each loaded record's stored scope against the requested scope, so a stale index entry cannot surface another scope's record; the entry is removed from that index and the record is left in place for its own scope. mem0 does not model tenants, so for multi-tenant isolation, put the tenant into the `user` option.
 
 ## Third-party adapters
 
@@ -203,8 +203,11 @@ These adapters are published outside TanStack AI. They have the same `recall` an
 | Adapter | Package | Backend | Recall |
 | --- | --- | --- | --- |
 | [`upstashMemory()`](../community-adapters/upstash#memory) | `@upstash/agentkit-tanstack-ai/memory` | Upstash Redis (HTTP client) | BM25 full-text query in Redis Search |
+| [`claudeMem()`](../community-adapters/claude-mem) | `@ajsai47/tanstack-ai-claude-mem` | Claude-Mem (local worker, stdio MCP, or OAuth 2.1 Streamable-HTTP MCP) | Hybrid / SQLite FTS5 + decision-chain recall |
 
 `upstashMemory()` passes `runMemoryAdapterContract` from `@tanstack/ai-memory/testkit`. It ranks inside Redis, so it does not load records into your process. It honors `namespace` as well as `tenantId`, `userId`, and `threadId`.
+
+`claudeMem()` passes `runMemoryAdapterContract` from `@tanstack/ai-memory/testkit`. It encodes `tenantId`, `userId`, `threadId`, and `namespace` injectively into the Claude-Mem `project` scope and supports opt-in local worker HTTP, local stdio MCP (`claude-mem@17.18.1`), or hosted OAuth 2.1 Streamable-HTTP MCP (`https://cmem.ai/api/mcp`).
 
 ## Advanced
 
@@ -231,6 +234,7 @@ These adapters are published outside TanStack AI. They have the same `recall` an
 ### How `inMemory()` and `redis()` score
 
 - Each record gets a weighted score: semantic match 0.55, word overlap 0.20, recency 0.15, importance 0.10.
+- Word overlap compares runs of letters, numbers, and underscores, in any script. So `don't` counts as `don` and `t`. For text without spaces between words, such as Chinese or Japanese, pass an `embedder`.
 - Recency halves every 30 days.
 - A raw user or assistant message is saved with importance 0.4. An extracted fact uses the `importance` that `extract` returns, or 0.
 - With no `embedder`, the semantic part is 0.

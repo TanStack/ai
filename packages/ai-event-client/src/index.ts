@@ -1380,6 +1380,38 @@ export interface SkillsSnapshotEvent extends BaseEventContext {
   activated: Array<string>
 }
 
+/** One tool of an {@link MCPServerSnapshot}. */
+export interface MCPToolSnapshot {
+  /** The name the model sees, with the client prefix. */
+  name: string
+  description?: string
+  /** Hints from the server. A missing hint means that the server sent none. */
+  readOnly?: boolean
+  destructive?: boolean
+  /** The model must discover this tool before it can call it. */
+  lazy?: boolean
+  needsApproval?: boolean
+}
+
+/** One MCP server of a `chat({ mcp })` run. */
+export interface MCPServerSnapshot {
+  /** The client prefix. Absent when the client has none. */
+  prefix?: string
+  /** Name and version from the server's handshake. */
+  name?: string
+  version?: string
+  /** The subagent that uses this server. Absent for the root run. */
+  agent?: string
+  tools: Array<MCPToolSnapshot>
+  /** Why tool discovery failed. The model gets no tools from this server. */
+  error?: string
+}
+
+/** Emitted when `chat({ mcp })` sends its servers over the chat stream. */
+export interface MCPSnapshotEvent extends BaseEventContext {
+  servers: Array<MCPServerSnapshot>
+}
+
 // ===========================
 // Client Events
 // ===========================
@@ -1661,13 +1693,67 @@ export interface AIDevtoolsEventMap {
   'memory:error': MemoryErrorEvent
   'memory:snapshot': MemorySnapshotEvent
   'skills:snapshot': SkillsSnapshotEvent
+
+  // MCP events
+  'mcp:snapshot': MCPSnapshotEvent
 }
 
 class AiEventClient extends EventClient<AIDevtoolsEventMap> {
+  private listenerCount = 0
+
   constructor() {
     super({
       pluginId: 'tanstack-ai-devtools',
     })
+  }
+
+  private trackSubscription(unsubscribe: () => void): () => void {
+    this.listenerCount++
+    let active = true
+    return () => {
+      if (!active) return
+      active = false
+      if (this.listenerCount > 0) {
+        this.listenerCount--
+      }
+      unsubscribe()
+    }
+  }
+
+  override on<TEvent extends keyof AIDevtoolsEventMap & string>(
+    eventSuffix: TEvent,
+    cb: (event: {
+      type: TEvent
+      payload: AIDevtoolsEventMap[TEvent]
+      pluginId?: string
+    }) => void,
+    options?: {
+      withEventTarget?: boolean
+      internal?: boolean
+    },
+  ): () => void {
+    const unsub = super.on(eventSuffix, cb, options)
+    return options?.internal ? unsub : this.trackSubscription(unsub)
+  }
+
+  override onAll(
+    cb: Parameters<EventClient<AIDevtoolsEventMap>['onAll']>[0],
+  ): () => void {
+    return this.trackSubscription(super.onAll(cb))
+  }
+
+  override onAllPluginEvents(
+    cb: Parameters<EventClient<AIDevtoolsEventMap>['onAllPluginEvents']>[0],
+  ): () => void {
+    return this.trackSubscription(super.onAllPluginEvents(cb))
+  }
+
+  hasActiveListeners(): boolean {
+    if (this.listenerCount > 0) return true
+    const globalTarget = (
+      globalThis as { __TANSTACK_EVENT_TARGET__?: EventTarget | null }
+    ).__TANSTACK_EVENT_TARGET__
+    return Boolean(globalTarget)
   }
 }
 
@@ -1688,6 +1774,12 @@ function getAiEventClient(): AiEventClient {
 const aiEventClient = getAiEventClient()
 
 export { aiEventClient }
+
+export function hasAIDevtoolsListeners(): boolean {
+  return typeof aiEventClient.hasActiveListeners === 'function'
+    ? aiEventClient.hasActiveListeners()
+    : true
+}
 
 export function emitAIDevtoolsEvent<
   TEvent extends keyof AIDevtoolsEventMap & string,

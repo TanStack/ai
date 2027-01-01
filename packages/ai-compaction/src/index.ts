@@ -715,7 +715,7 @@ export function clearToolResults(
     stub?: string
   } = {},
 ): CompactionStrategy {
-  const keepN = options.keepRecentToolResults ?? 3
+  const keepN = Math.max(0, options.keepRecentToolResults ?? 3)
   const stub = options.stub ?? '[tool output cleared to save context]'
   const strategy: CompactionStrategy = (messages) => {
     const toolIndexes: Array<number> = []
@@ -723,7 +723,10 @@ export function clearToolResults(
       if (m.role === 'tool') toolIndexes.push(i)
     })
     if (toolIndexes.length <= keepN) return null
-    const clearBefore = toolIndexes[toolIndexes.length - keepN] ?? 0
+    const clearBefore =
+      keepN === 0
+        ? messages.length
+        : (toolIndexes[toolIndexes.length - keepN] ?? 0)
     let changed = false
     const next = messages.map((m, i) => {
       if (m.role === 'tool' && i < clearBefore && m.content !== stub) {
@@ -734,7 +737,10 @@ export function clearToolResults(
     })
     return changed ? next : null
   }
-  return identifyStrategy(strategy, `clear-tool-results:${keepN}:${stub}`)
+  return identifyStrategy(
+    strategy,
+    `clear-tool-results:${keepN === 0 ? 'all' : keepN}:${stub}`,
+  )
 }
 
 /**
@@ -811,11 +817,11 @@ export function withCompaction(
   const native = options.native
   const nativeCompact = native?.compact?.bind(native)
   /**
-   * The chat fields of the last `onConfig`, so a compact after the turn
-   * (no config argument) still sends the tools and the system prompts.
+   * The chat fields of this run's last `onConfig`, so a compact after the
+   * turn (no config argument) still sends the tools and the system prompts.
    */
-  const nativeInputs = new Map<
-    string,
+  const nativeInputs = new WeakMap<
+    ChatMiddlewareContext,
     Pick<
       ChatMiddlewareConfig,
       'systemPrompts' | 'tools' | 'modelOptions' | 'reasoning' | 'wrapFetch'
@@ -837,7 +843,7 @@ export function withCompaction(
           if (failedNative.get(native)?.has(ctx.model)) {
             return configured(messages, compaction)
           }
-          const input = config ?? nativeInputs.get(ctx.threadId)
+          const input = config ?? nativeInputs.get(ctx)
           const systemPrompts = input?.systemPrompts ?? ctx.systemPrompts
           const modelOptions = input?.modelOptions ?? ctx.modelOptions
           try {
@@ -1128,15 +1134,21 @@ export function withCompaction(
       ctx.retry()
     },
     async onConfig(ctx, config) {
-      nativeInputs.set(ctx.threadId, {
-        systemPrompts: config.systemPrompts,
-        tools: config.tools,
-        ...(config.modelOptions !== undefined && {
-          modelOptions: config.modelOptions,
-        }),
-        ...(config.reasoning !== undefined && { reasoning: config.reasoning }),
-        ...(config.wrapFetch !== undefined && { wrapFetch: config.wrapFetch }),
-      })
+      if (nativeCompact) {
+        nativeInputs.set(ctx, {
+          systemPrompts: config.systemPrompts,
+          tools: config.tools,
+          ...(config.modelOptions !== undefined && {
+            modelOptions: config.modelOptions,
+          }),
+          ...(config.reasoning !== undefined && {
+            reasoning: config.reasoning,
+          }),
+          ...(config.wrapFetch !== undefined && {
+            wrapFetch: config.wrapFetch,
+          }),
+        })
+      }
       // init is discarded by the engine rebuild and can run before persistence
       // hydrates the thread. Compact only on model-bound phases.
       if (ctx.phase === 'init') return

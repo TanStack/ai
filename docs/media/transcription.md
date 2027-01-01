@@ -15,7 +15,7 @@ keywords:
   - fal
 ---
 
-Transcription sends audio to a speech-to-text model and returns the text, with timestamps when you request them.
+Transcription sends audio to a speech-to-text model and returns the text, with timestamps when you request them. To get text while someone talks, for example on a phone call, use [Live Transcription](./live-transcription).
 
 ## Transcribe your first file
 
@@ -203,6 +203,7 @@ Swap the adapter to change the provider. Each adapter reads its key from the env
 | Provider | Adapter | Models | Key |
 | --- | --- | --- | --- |
 | OpenAI | `openaiTranscription` | `gpt-transcribe`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`, `gpt-4o-transcribe-diarize`, `whisper-1` | `OPENAI_API_KEY` |
+| [Cohere](../adapters/cohere#5-transcribe-audio) | `cohereTranscription` | `cohere-transcribe-2.0`, `cohere-transcribe-2.0-nano` | `COHERE_API_KEY` |
 | [OpenRouter](../adapters/openrouter#transcribe-audio) | `openRouterTranscription` | `openai/whisper-1`, `openai/gpt-4o-transcribe`, or another STT model id | `OPENROUTER_API_KEY` |
 | ElevenLabs | `elevenlabsTranscription` | `scribe_v2`, `scribe_v2_medical` | `ELEVENLABS_API_KEY` |
 | Cartesia | `cartesiaTranscription` | `ink-whisper` | `CARTESIA_API_KEY` |

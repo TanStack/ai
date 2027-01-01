@@ -1029,7 +1029,7 @@ export interface SessionIndexKey {
  * @property updatedAt - Epoch ms of the last change. {@link SessionIndexStore.list}
  *   sorts by it.
  */
-export interface SessionIndexEntry<TMetadata = Record<string, unknown>> {
+export type SessionIndexEntry<TMetadata = Record<string, unknown>> = {
   /**
    * The tenant of the thread. Without it, the entry is in the default tenant.
    * The tenant and `threadId` together are the key, so one thread id in two
@@ -1047,13 +1047,6 @@ export interface SessionIndexEntry<TMetadata = Record<string, unknown>> {
   /** The name of the setup that runs the thread. */
   harness?: string
   title?: string
-  /**
-   * The thread that started this one. A subagent child has the thread id
-   * `subagent:<runId>` and the thread of its parent here.
-   */
-  parentThreadId?: string
-  /** The tool call in the parent thread that started this thread. */
-  parentToolCallId?: string
   createdAt: number
   updatedAt: number
   pinned?: boolean
@@ -1079,7 +1072,12 @@ export interface SessionIndexEntry<TMetadata = Record<string, unknown>> {
   }
   /** Data the app owns, for example the context items a user pinned. */
   metadata?: TMetadata
-}
+} & SessionParent
+
+/** A harness or router can start a child without a tool call. */
+export type SessionParent =
+  | { parentThreadId?: never; parentToolCallId?: never }
+  | { parentThreadId: string; parentToolCallId?: string }
 
 /** Options for {@link SessionIndexStore.list}. */
 export interface SessionIndexListOptions {

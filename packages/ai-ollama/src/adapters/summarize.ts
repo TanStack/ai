@@ -37,7 +37,10 @@ export function createOllamaSummarize<TModel extends OllamaSummarizeModel>(
 > {
   return new ChatStreamSummarizeAdapter(
     new OllamaTextAdapter(
-      { host, defaultModelOptions: options?.defaultModelOptions },
+      {
+        host: host ?? options?.host,
+        defaultModelOptions: options?.defaultModelOptions,
+      },
       model,
     ),
     model,
@@ -46,8 +49,8 @@ export function createOllamaSummarize<TModel extends OllamaSummarizeModel>(
 }
 
 /**
- * Creates an Ollama summarize adapter with host from `OLLAMA_HOST` env var
- * (falling back to the Ollama default).
+ * Creates an Ollama summarize adapter with the `host` option, else the host
+ * from the `OLLAMA_HOST` env var (falling back to the Ollama default).
  *
  * @example
  * ```typescript
@@ -62,5 +65,9 @@ export function ollamaSummarize<TModel extends OllamaSummarizeModel>(
   TModel,
   InferTextProviderOptions<OllamaTextAdapter<TModel>>
 > {
-  return createOllamaSummarize(model, getOllamaHostFromEnv(), options)
+  return createOllamaSummarize(
+    model,
+    options?.host ?? getOllamaHostFromEnv(),
+    options,
+  )
 }

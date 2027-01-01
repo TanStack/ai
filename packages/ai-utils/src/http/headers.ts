@@ -79,6 +79,24 @@ export function toHeaderRecord(headers: HeadersLike) {
   return record
 }
 
+// The SDK merges its own defaults after this step. Keep explicit removals
+// so those defaults cannot restore headers the caller cleared.
+export function mergeSdkHeaders(...sources: Array<HeadersLike>) {
+  const result = new Map<string, Array<string> | null>()
+  for (const source of sources) {
+    const seen = new Set<string>()
+    for (const [name, value] of headerEntries(source)) {
+      const key = name.toLowerCase()
+      const previous = seen.has(key) ? result.get(key) : null
+      if (value === null) result.set(key, null)
+      else if (previous) previous.push(value)
+      else result.set(key, [value])
+      seen.add(key)
+    }
+  }
+  return Object.fromEntries(result)
+}
+
 /**
  * Merges header sources into one `Headers`, with the same rules as the
  * Stainless SDKs:
@@ -86,7 +104,8 @@ export function toHeaderRecord(headers: HeadersLike) {
  * - A later source replaces a name from an earlier source (names are
  *   case-insensitive).
  * - Inside one source, repeated values for a name are appended.
- * - A `null` value deletes the name. An `undefined` value does nothing.
+ * - A `null` value deletes the name, including a value set earlier in the
+ *   same source. An `undefined` value does nothing.
  *
  * @example
  * mergeHeaders({ 'x-api-key': 'k' }, { 'X-Api-Key': null }) // no x-api-key
@@ -97,11 +116,13 @@ export function mergeHeaders(...sources: Array<HeadersLike>) {
     const seen = new Set<string>()
     for (const [name, value] of headerEntries(source)) {
       const key = name.toLowerCase()
-      if (!seen.has(key)) {
+      if (value === null) {
         merged.delete(key)
-        seen.add(key)
+      } else {
+        if (!seen.has(key)) merged.delete(key)
+        merged.append(key, value)
       }
-      if (value !== null) merged.append(key, value)
+      seen.add(key)
     }
   }
   return merged

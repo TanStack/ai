@@ -638,6 +638,72 @@ export function otelMiddleware(
     return entry
   }
 
+  // A harness can call execute() through the sandbox bridge while the model
+  // streams. The bridge has no provider call id and never enters the engine's
+  // tool hooks. Bind the span where the tool runs, even on a separate MCP request.
+  // The mark is on the tool, so it survives a later middleware that copies the
+  // tool and replaces execute(). Its value is the request state of the wrap.
+  const TRACED = Symbol('otel.traced')
+  const traceAdapterTool = (
+    ctx: ChatMiddlewareContext,
+    state: RequestState,
+    tool: Tool,
+  ): Tool => {
+    const execute = tool.execute
+    if (!execute || Reflect.get(tool, TRACED) === state) return tool
+    // The receiver is the caller's tool. The copy below has no prototype.
+    const wrapped: NonNullable<Tool['execute']> = (args, context) => {
+      // Engine calls have their own span and may carry transformed arguments.
+      const bind = middleware[BIND_EXECUTION_SCOPE]?.tool
+      if (context?.toolCallId !== undefined || !bind)
+        return execute.call(tool, args, context)
+
+      const toolCallId = ctx.createId('bridge')
+      const toolCall: ToolCall = {
+        id: toolCallId,
+        type: 'function',
+        function: {
+          name: tool.name,
+          arguments: captureContent ? normalizeModelToolArgs(args) : '',
+        },
+      }
+      const call = { tool, toolCall, toolCallId, toolName: tool.name, args }
+      const start = Date.now()
+      const success = (result: unknown) => {
+        void middleware.onAfterToolCall?.(ctx, {
+          ...call,
+          ok: true,
+          result,
+          duration: Date.now() - start,
+        })
+        return result
+      }
+      const failure = (error: unknown): never => {
+        void middleware.onAfterToolCall?.(ctx, {
+          ...call,
+          ok: false,
+          error,
+          duration: Date.now() - start,
+        })
+        throw error
+      }
+      try {
+        const result = bind(ctx, call, () => execute.call(tool, args, context))
+        return result &&
+          typeof result === 'object' &&
+          'then' in result &&
+          typeof result.then === 'function'
+          ? Promise.resolve(result).then(success, failure)
+          : success(result)
+      } catch (error) {
+        return failure(error)
+      }
+    }
+    const traced: Tool = { ...tool, execute: wrapped }
+    Object.defineProperty(traced, TRACED, { value: state, enumerable: true })
+    return traced
+  }
+
   const middleware: WithExecutionScope<GenerationMiddleware & ChatMiddleware> =
     {
       name: 'otel',
@@ -710,7 +776,7 @@ export function otelMiddleware(
         // already opened spans via `beforeModel` is not double-counted.
         if (ctx.phase !== 'beforeModel' && ctx.phase !== 'structuredOutput')
           return
-        safeCall('otel.onConfig', () => {
+        return safeCall('otel.onConfig', () => {
           const state = stateByCtx.get(ctx)
           if (!state) return
 
@@ -826,48 +892,47 @@ export function otelMiddleware(
                 JSON.stringify(systemPromptMetadata),
               )
             }
-            // Span events follow the original GenAI semconv (one event per
-            // message). Backends that read events get content this way.
-            for (const sys of systemPromptContents) {
-              iterSpan.addEvent('gen_ai.system.message', {
-                content: redactContent(sys),
-              })
-            }
-            for (const m of config.messages) {
-              const body = serializeContent(m.content)
-              if (body.length === 0) continue
-              iterSpan.addEvent(messageEventName(m.role), {
-                content: redactContent(body),
-              })
-            }
 
-            // Also emit the current GenAI-semconv attribute form
-            // (`gen_ai.input.messages`) — backends like PostHog read prompt
-            // content from this attribute, not from span events.
-            // Multimodal messages keep their parts structured so image / audio /
-            // video / document references survive into the trace (#1525).
+            // Build span events (older semconv) and `gen_ai.input.messages`
+            // (current semconv, #1525) in a single pass so serializeContent and
+            // redactContent execute once per message.
             const inputMessages: Array<{
               role: string
               content: string | Array<InputPart>
             }> = []
             for (const sys of systemPromptContents) {
+              const redacted = redactContent(sys)
+              iterSpan.addEvent('gen_ai.system.message', {
+                content: redacted,
+              })
               inputMessages.push({
                 role: 'system',
-                content: redactContent(sys),
+                content: redacted,
               })
             }
             for (const m of config.messages) {
               if (Array.isArray(m.content)) {
+                const body = serializeContent(m.content)
+                if (body.length > 0) {
+                  iterSpan.addEvent(messageEventName(m.role), {
+                    content: redactContent(body),
+                  })
+                }
                 const parts = serializeParts(m.content, redactContent)
-                if (parts.length === 0) continue
-                inputMessages.push({ role: m.role, content: parts })
+                if (parts.length > 0) {
+                  inputMessages.push({ role: m.role, content: parts })
+                }
                 continue
               }
               const body = serializeContent(m.content)
               if (body.length === 0) continue
+              const redacted = redactContent(body)
+              iterSpan.addEvent(messageEventName(m.role), {
+                content: redacted,
+              })
               inputMessages.push({
                 role: m.role,
-                content: redactContent(body),
+                content: redacted,
               })
             }
             if (inputMessages.length > 0) {
@@ -897,11 +962,24 @@ export function otelMiddleware(
           }
 
           state.iterationCount += 1
+          if (ctx.phase === 'beforeModel' && config.tools.length) {
+            const tools = config.tools.map((tool) =>
+              traceAdapterTool(ctx, state, tool),
+            )
+            if (tools.some((tool, i) => tool !== config.tools[i]))
+              return { tools }
+          }
+          return undefined
         })
-        return undefined
       },
 
       onChunk(ctx, chunk) {
+        if (
+          chunk.type !== 'RUN_FINISHED' &&
+          (!captureContent || chunk.type !== 'TEXT_MESSAGE_CONTENT')
+        ) {
+          return undefined
+        }
         safeCall('otel.onChunk', () => {
           const state = stateByCtx.get(ctx)
           if (!state) return

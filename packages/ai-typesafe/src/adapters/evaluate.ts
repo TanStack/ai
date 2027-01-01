@@ -1,4 +1,6 @@
 import { BaseEvaluateAdapter } from '@tanstack/ai/adapters'
+import { sendWith } from '@tanstack/ai-utils/kubb'
+import { typesafePostV1Systemone } from '../generated/client/sdk'
 import type { EvaluateOptions } from '@tanstack/ai/adapters'
 import type { TokenUsage, WireAnswer } from '@tanstack/ai'
 import {
@@ -16,6 +18,26 @@ export interface TypesafeEvaluateConfig extends TypesafeClientConfig {
    * in full.
    */
   defaultModelOptions?: Record<string, unknown>
+}
+
+/** Default request timeout, matching `TypesafeClientConfig.timeout`. */
+const DEFAULT_TIMEOUT_MS = 30_000
+
+/**
+ * The signal for one request: the caller's `abortSignal` combined with the
+ * configured `timeout` (default 30s). A non-positive or non-finite timeout
+ * disables the deadline, so only the caller's signal can abort.
+ */
+function requestSignal(
+  timeout: number | undefined,
+  abortSignal: AbortSignal | undefined,
+): AbortSignal | undefined {
+  const ms = timeout ?? DEFAULT_TIMEOUT_MS
+  const timeoutSignal =
+    Number.isFinite(ms) && ms > 0 ? AbortSignal.timeout(ms) : undefined
+  return timeoutSignal && abortSignal
+    ? AbortSignal.any([timeoutSignal, abortSignal])
+    : (timeoutSignal ?? abortSignal)
 }
 
 /** Shape of the TypeSafe `POST /v1/systemone` response we depend on. */
@@ -59,6 +81,7 @@ export class TypesafeEvaluateAdapter<
   private readonly apiKey: string
   private readonly baseUrl: string
   private readonly headers: Record<string, string>
+  private readonly timeout: number | undefined
   private readonly fetchFn: typeof fetch | undefined
 
   constructor(config: TypesafeEvaluateConfig, model: TModel) {
@@ -68,6 +91,7 @@ export class TypesafeEvaluateAdapter<
     const transport = resolveTypesafeTransport(clientConfig)
     this.baseUrl = transport.baseUrl
     this.headers = transport.headers
+    this.timeout = clientConfig.timeout
     this.fetchFn = clientConfig.fetch
   }
 
@@ -81,7 +105,6 @@ export class TypesafeEvaluateAdapter<
   async evaluate(options: EvaluateOptions) {
     const { model, state, questions, modelOptions, abortSignal, logger } =
       options
-    const body = { ...modelOptions, model, state, questions }
     const fetchFn = this.fetchFn ?? globalThis.fetch
 
     logger.request(`activity=evaluate provider=${this.name} model=${model}`, {
@@ -91,34 +114,42 @@ export class TypesafeEvaluateAdapter<
 
     let response: Response
     try {
-      response = await fetchFn(`${this.baseUrl}/v1/systemone`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${this.apiKey}`,
-          'Content-Type': 'application/json',
-          ...this.headers,
+      ;({ response } = await typesafePostV1Systemone({
+        client: sendWith(async (request) => {
+          const res = await fetchFn(`${this.baseUrl}${request.path}`, {
+            method: request.method,
+            headers: {
+              Authorization: `Bearer ${this.apiKey}`,
+              'Content-Type': 'application/json',
+              ...this.headers,
+            },
+            body: request.body,
+            ...(request.signal ? { signal: request.signal } : {}),
+          })
+          if (!res.ok) {
+            const detail = await res.text().catch(() => '')
+            throw Object.assign(
+              new Error(
+                `TypeSafe evaluate request failed: ${res.status} ${res.statusText}${
+                  detail ? ` — ${detail}` : ''
+                }`,
+              ),
+              { status: res.status },
+            )
+          }
+          return res
+        }),
+        body: {
+          ...modelOptions,
+          model,
+          // @ts-expect-error public type mismatch: EvaluateJsonValue uses `object`, the document an index-signature record
+          state,
+          // @ts-expect-error public type mismatch: WireQuestion instructions take EvaluateJsonValue (`object`), the document an index-signature record
+          questions,
         },
-        body: JSON.stringify(body),
-        ...(abortSignal ? { signal: abortSignal } : {}),
-      })
+        signal: requestSignal(this.timeout, abortSignal),
+      }))
     } catch (error) {
-      logger.errors(`${this.name}.evaluate fatal`, {
-        error,
-        source: `${this.name}.evaluate`,
-      })
-      throw error
-    }
-
-    if (!response.ok) {
-      const detail = await response.text().catch(() => '')
-      const error = Object.assign(
-        new Error(
-          `TypeSafe evaluate request failed: ${response.status} ${response.statusText}${
-            detail ? ` — ${detail}` : ''
-          }`,
-        ),
-        { status: response.status },
-      )
       logger.errors(`${this.name}.evaluate fatal`, {
         error,
         source: `${this.name}.evaluate`,
