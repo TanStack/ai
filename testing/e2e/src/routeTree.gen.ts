@@ -303,6 +303,7 @@ import { Route as ApiUseChatHiddenViewRouteImport } from './routes/api.use-chat-
 import { Route as ApiVercelGatewayDecisionRouteImport } from './routes/api.vercel-gateway-decision'
 import { Route as ApiVercelGatewayRerankRouteImport } from './routes/api.vercel-gateway-rerank'
 import { Route as ApiVideoRouteImport } from './routes/api.video'
+import { Route as ApiVideoBodyAbortRouteImport } from './routes/api.video-body-abort'
 import { Route as ApiVideoLiveRouteImport } from './routes/api.video-live'
 import { Route as ApiVoiceRouteImport } from './routes/api.voice'
 import { Route as ApiWebMcpPageToolsRouteImport } from './routes/api.web-mcp-page-tools'
@@ -1891,6 +1892,11 @@ const ApiVideoRoute = ApiVideoRouteImport.update({
   path: '/api/video',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVideoBodyAbortRoute = ApiVideoBodyAbortRouteImport.update({
+  id: '/api/video-body-abort',
+  path: '/api/video-body-abort',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiVideoLiveRoute = ApiVideoLiveRouteImport.update({
   id: '/api/video-live',
   path: '/api/video-live',
@@ -2304,6 +2310,7 @@ export interface FileRoutesByFullPath {
   '/api/vercel-gateway-decision': typeof ApiVercelGatewayDecisionRoute
   '/api/vercel-gateway-rerank': typeof ApiVercelGatewayRerankRoute
   '/api/video': typeof ApiVideoRouteWithChildren
+  '/api/video-body-abort': typeof ApiVideoBodyAbortRoute
   '/api/video-live': typeof ApiVideoLiveRoute
   '/api/voice': typeof ApiVoiceRoute
   '/api/web-mcp-page-tools': typeof ApiWebMcpPageToolsRoute
@@ -2622,6 +2629,7 @@ export interface FileRoutesByTo {
   '/api/vercel-gateway-decision': typeof ApiVercelGatewayDecisionRoute
   '/api/vercel-gateway-rerank': typeof ApiVercelGatewayRerankRoute
   '/api/video': typeof ApiVideoRouteWithChildren
+  '/api/video-body-abort': typeof ApiVideoBodyAbortRoute
   '/api/video-live': typeof ApiVideoLiveRoute
   '/api/voice': typeof ApiVoiceRoute
   '/api/web-mcp-page-tools': typeof ApiWebMcpPageToolsRoute
@@ -2941,6 +2949,7 @@ export interface FileRoutesById {
   '/api/vercel-gateway-decision': typeof ApiVercelGatewayDecisionRoute
   '/api/vercel-gateway-rerank': typeof ApiVercelGatewayRerankRoute
   '/api/video': typeof ApiVideoRouteWithChildren
+  '/api/video-body-abort': typeof ApiVideoBodyAbortRoute
   '/api/video-live': typeof ApiVideoLiveRoute
   '/api/voice': typeof ApiVoiceRoute
   '/api/web-mcp-page-tools': typeof ApiWebMcpPageToolsRoute
@@ -3261,6 +3270,7 @@ export interface FileRouteTypes {
     | '/api/vercel-gateway-decision'
     | '/api/vercel-gateway-rerank'
     | '/api/video'
+    | '/api/video-body-abort'
     | '/api/video-live'
     | '/api/voice'
     | '/api/web-mcp-page-tools'
@@ -3579,6 +3589,7 @@ export interface FileRouteTypes {
     | '/api/vercel-gateway-decision'
     | '/api/vercel-gateway-rerank'
     | '/api/video'
+    | '/api/video-body-abort'
     | '/api/video-live'
     | '/api/voice'
     | '/api/web-mcp-page-tools'
@@ -3897,6 +3908,7 @@ export interface FileRouteTypes {
     | '/api/vercel-gateway-decision'
     | '/api/vercel-gateway-rerank'
     | '/api/video'
+    | '/api/video-body-abort'
     | '/api/video-live'
     | '/api/voice'
     | '/api/web-mcp-page-tools'
@@ -4216,6 +4228,7 @@ export interface RootRouteChildren {
   ApiVercelGatewayDecisionRoute: typeof ApiVercelGatewayDecisionRoute
   ApiVercelGatewayRerankRoute: typeof ApiVercelGatewayRerankRoute
   ApiVideoRoute: typeof ApiVideoRouteWithChildren
+  ApiVideoBodyAbortRoute: typeof ApiVideoBodyAbortRoute
   ApiVideoLiveRoute: typeof ApiVideoLiveRoute
   ApiVoiceRoute: typeof ApiVoiceRoute
   ApiWebMcpPageToolsRoute: typeof ApiWebMcpPageToolsRoute
@@ -6296,6 +6309,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVideoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/video-body-abort': {
+      id: '/api/video-body-abort'
+      path: '/api/video-body-abort'
+      fullPath: '/api/video-body-abort'
+      preLoaderRoute: typeof ApiVideoBodyAbortRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/video-live': {
       id: '/api/video-live'
       path: '/api/video-live'
@@ -6824,6 +6844,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiVercelGatewayDecisionRoute: ApiVercelGatewayDecisionRoute,
   ApiVercelGatewayRerankRoute: ApiVercelGatewayRerankRoute,
   ApiVideoRoute: ApiVideoRouteWithChildren,
+  ApiVideoBodyAbortRoute: ApiVideoBodyAbortRoute,
   ApiVideoLiveRoute: ApiVideoLiveRoute,
   ApiVoiceRoute: ApiVoiceRoute,
   ApiWebMcpPageToolsRoute: ApiWebMcpPageToolsRoute,
