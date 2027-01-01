@@ -41,7 +41,10 @@ export async function getTripoBalance(options?: GetTripoBalanceOptions) {
  * @experimental Tripo support is experimental and may change.
  */
 export interface CheckTripoRigOptions extends TripoClientConfig {
-  /** The time between status checks, in ms. Defaults to 2000. */
+  /**
+   * The time between status checks, in ms. Defaults to 2000. Must be a
+   * finite number from 0 to 2147483647.
+   */
   pollInterval?: number
   /** Stops the polling. Use `AbortSignal.timeout(ms)` to set a time limit. */
   abortSignal?: AbortSignal
@@ -108,6 +111,8 @@ async function abortable<T>(
  * link. A `file` source is a Tripo task id or `file_token`, for example a
  * `jobId` from `tripo3dModel()`. A `data` source is uploaded to Tripo first.
  * @param options - `pollInterval`, `abortSignal`, and the client settings.
+ * @throws {Error} When `pollInterval` is not a finite number from 0 to
+ * 2147483647, before any request.
  * @throws {Error} When the task fails, with a message that starts with
  * `tripo: `.
  * @throws {TripoApiError} When Tripo answers with a status that is not 2xx,
@@ -128,6 +133,18 @@ export async function checkTripoRig(
 ) {
   const signal = options?.abortSignal
   const pollInterval = options?.pollInterval ?? 2000
+  // `setTimeout` clamps NaN, a negative value, Infinity, and a value over
+  // 2^31 - 1 to about 1 ms, so the wait would become a busy poll loop.
+  // Reject those before any request, so no task is created or charged.
+  if (
+    !Number.isFinite(pollInterval) ||
+    pollInterval < 0 ||
+    pollInterval > 2_147_483_647
+  ) {
+    throw new Error(
+      `tripo: pollInterval must be a finite number between 0 and 2147483647 (received ${pollInterval}).`,
+    )
+  }
   const client = createTripoClient(options)
   const created = await abortable(signal, async () =>
     client.post<{ task_id: string }>(
