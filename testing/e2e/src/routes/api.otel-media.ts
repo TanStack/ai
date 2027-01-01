@@ -39,6 +39,77 @@ export const Route = createFileRoute('/api/otel-media')({
           )
           const { tracer, spans } = createLocalCaptureTracer()
 
+          if (data.deadlineTest === true) {
+            const events: Array<string> = []
+            let signal: AbortSignal | undefined
+            let uploadDone: Promise<void> | undefined
+            let reportedUsage: unknown
+            const providerUsage = {
+              promptTokens: 5,
+              completionTokens: 2,
+              totalTokens: 7,
+            }
+            const deadlineAdapter = {
+              ...adapter,
+              kind: 'image',
+              name: adapter.name,
+              model: adapter.model,
+              generateImages: async (...args: Array<any>) => ({
+                ...(await adapter.generateImages(...args)),
+                usage: providerUsage,
+              }),
+            }
+            try {
+              await generateImage({
+                threadId: 'deadline-media',
+                adapter: deadlineAdapter,
+                prompt,
+                timeout: 2_000,
+                abortSignal: new AbortController().signal,
+                middleware: [
+                  {
+                    name: 'delayed-upload',
+                    onStart(ctx) {
+                      signal = ctx.signal
+                      ctx.resultTransforms.push(async (result) => {
+                        uploadDone = new Promise((resolve) =>
+                          setTimeout(resolve, 2_500),
+                        )
+                        await uploadDone
+                        return result
+                      })
+                    },
+                    onUsage(_ctx, usage) {
+                      reportedUsage = usage
+                      events.push('usage')
+                    },
+                    onAbort() {
+                      events.push('abort')
+                    },
+                    onFinish() {
+                      events.push('finish')
+                    },
+                    onError() {
+                      events.push('error')
+                    },
+                  },
+                  otelMiddleware({ tracer }),
+                ],
+              })
+              return Response.json({ outcome: 'resolved', events })
+            } catch (error) {
+              await uploadDone
+              return Response.json({
+                outcome: error instanceof Error ? error.name : String(error),
+                events,
+                aborted: signal?.aborted,
+                uploadStarted: !!uploadDone,
+                usage: reportedUsage,
+                spans,
+              })
+            }
+          }
+
           await generateImage({
             threadId: 'otel-media',
             adapter,

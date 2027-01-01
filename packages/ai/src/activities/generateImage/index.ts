@@ -345,6 +345,7 @@ async function runGenerateImage<
     model,
   })
 
+  let pendingUsage: ImageGenerationResult['usage']
   try {
     const rawResult = await raceWithAbort(
       adapter.generateImages({
@@ -355,8 +356,13 @@ async function runGenerateImage<
       }),
       abortControls.signal,
     )
+    pendingUsage = rawResult.usage
+    const result = await raceWithAbort(
+      applyGenerationResultTransforms(mwCtx, rawResult),
+      abortControls.signal,
+    )
+    pendingUsage = undefined
     abortControls.clear()
-    const result = await applyGenerationResultTransforms(mwCtx, rawResult)
     const duration = Date.now() - startTime
 
     aiEventClient.emit('image:request:completed', {
@@ -402,7 +408,10 @@ async function runGenerateImage<
     abortControls.clear()
     const duration = Date.now() - startTime
     // The provider can bill a call that then fails (no image came back).
-    const usage = readErrorUsage(error)
+    const usage =
+      (isActivityAbortError(error, abortControls.signal)
+        ? pendingUsage
+        : undefined) ?? readErrorUsage(error)
     if (usage) {
       aiEventClient.emit('image:usage', {
         requestId,
