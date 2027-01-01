@@ -7,7 +7,11 @@ import { BaseImageAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
 import { buildImagesUsage, createOpenAIClient } from '@tanstack/openai-base'
 import { generateId } from '@tanstack/ai-utils'
-import { getGrokApiKeyFromEnv, withGrokDefaults } from '../utils/client'
+import {
+  getGrokApiKeyFromEnv,
+  grokRequest,
+  withGrokDefaults,
+} from '../utils/client'
 import {
   isGrokImagineImageModel,
   parseGrokImagineSize,
@@ -271,18 +275,11 @@ export class GrokImageAdapter<
         { provider: this.name, model },
       )
 
-      const response = await fetch(
-        `${this.clientConfig.baseURL}/images/edits`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${this.clientConfig.apiKey}`,
-          },
-          body: JSON.stringify(request),
-          signal: options.abortSignal,
-        },
-      )
+      const response = await grokRequest(this.clientConfig, '/images/edits', {
+        method: 'POST',
+        body: JSON.stringify(request),
+        signal: options.abortSignal,
+      })
       if (!response.ok) {
         const body = await response.text()
         throw new Error(

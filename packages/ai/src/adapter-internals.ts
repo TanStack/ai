@@ -103,3 +103,16 @@ export type {
 } from './utilities/replay-messages'
 export { isApprovalReply } from './utilities/tool-result'
 export { asStoredReplay, isStoredReplayChunk } from './utilities/stored-replay'
+export {
+  createRunRecord,
+  updateRunRecord,
+} from './activities/chat/middleware/run-store'
+export {
+  openLiveSocket,
+  bytesToBase64,
+} from './activities/transcriptionSession/socket'
+export type {
+  LiveSocket,
+  LiveSocketOptions,
+  WebSocketConstructor,
+} from './activities/transcriptionSession/socket'

@@ -15,8 +15,13 @@ import {
   resourceDefinition,
 } from '../../src/server/definitions'
 import { createMCPServer } from '../../src/server/create-server'
-import type { MCPHandleOptions } from '../../src/server/create-server'
+import type {
+  MCPHandleOptions,
+  MCPServer,
+} from '../../src/server/create-server'
 import type { MCPToolContext, SampleRequest } from '../../src/server/context'
+import { createMCPClient } from '../../src/client'
+import { inMemoryListChangeBus } from '../../src/server/list-changes'
 import { inMemoryTaskStore } from '../../src/server/stores'
 import { MCPInputRequiredError } from '../../src/input-required'
 import { callMcpTool } from '../../src/tools'
@@ -163,10 +168,37 @@ function mcpRequest(token: string | undefined) {
   })
 }
 
-async function openSession(
-  server: { fetch(request: Request): Promise<Response> },
-  token: string,
-) {
+function listenRequest(signal?: AbortSignal, token?: string) {
+  return new Request(serverUrl, {
+    method: 'POST',
+    signal,
+    headers: {
+      ...(token && { authorization: `Bearer ${token}` }),
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      'mcp-protocol-version': '2026-07-28',
+      'mcp-method': 'subscriptions/listen',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 7,
+      method: 'subscriptions/listen',
+      params: {
+        notifications: { toolsListChanged: true, resourcesListChanged: true },
+        _meta: {
+          'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+          'io.modelcontextprotocol/clientInfo': {
+            name: 'tester',
+            version: '1.0.0',
+          },
+          'io.modelcontextprotocol/clientCapabilities': {},
+        },
+      },
+    }),
+  })
+}
+
+async function openSession(server: Pick<MCPServer, 'fetch'>, token: string) {
   const opened = await server.fetch(initializeRequest(token))
   const sessionId = opened.headers.get('mcp-session-id')
   if (sessionId === null) throw new Error('The server opened no session')
@@ -186,10 +218,7 @@ function deferredText() {
 }
 
 async function withClient(
-  server: {
-    fetch(request: Request): Promise<Response>
-    handle(request: Request, options?: MCPHandleOptions): Promise<Response>
-  },
+  server: Pick<MCPServer, 'fetch' | 'handle'>,
   hooks: {
     era: '2025' | '2026'
     authToken?: string
@@ -253,33 +282,7 @@ describe('createMCPServer', () => {
 
   it('rejects subscriptions/listen without opening an SSE stream', async () => {
     const server = surfaceServer()
-    const response = await server.fetch(
-      new Request(serverUrl, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          accept: 'application/json, text/event-stream',
-          'mcp-protocol-version': '2026-07-28',
-          'mcp-method': 'subscriptions/listen',
-        },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 7,
-          method: 'subscriptions/listen',
-          params: {
-            notifications: { toolsListChanged: true },
-            _meta: {
-              'io.modelcontextprotocol/protocolVersion': '2026-07-28',
-              'io.modelcontextprotocol/clientInfo': {
-                name: 'tester',
-                version: '1.0.0',
-              },
-              'io.modelcontextprotocol/clientCapabilities': {},
-            },
-          },
-        }),
-      }),
-    )
+    const response = await server.fetch(listenRequest())
     expect(response.headers.get('content-type')).toContain('application/json')
     expect(await response.json()).toEqual({
       jsonrpc: '2.0',
@@ -287,6 +290,137 @@ describe('createMCPServer', () => {
       error: { code: -32601, message: 'Method not found' },
     })
   })
+
+  it('only advertises enabled lists on spec 2026 HTTP', async () => {
+    const server = createMCPServer({
+      name: 'library',
+      version: '1',
+      listChanges: { lists: ['resources'] },
+    })
+    for (const era of ['2025', '2026'] as const) {
+      await withClient(server, { era }, async (client) => {
+        expect(client.getServerCapabilities()).toMatchObject({
+          tools: { listChanged: false },
+          prompts: { listChanged: false },
+          resources: { listChanged: era === '2026' },
+        })
+      })
+    }
+    await expect(server.publishListChanged('tools')).rejects.toThrow('disabled')
+  })
+
+  it('refreshes a resource template after an in-process publication', async () => {
+    const resources: Array<{ name: string; uri: string }> = []
+    const server = createMCPServer({
+      name: 'notes',
+      version: '1',
+      listChanges: { lists: ['resources'] },
+      resources: [
+        resourceDefinition({
+          name: 'note',
+          mimeType: 'text/plain',
+          uriTemplate: 'notes://{id}',
+          list: () => ({ resources }),
+        }).read(() => ({ text: 'Hello' })),
+      ],
+    })
+    const changed = vi.fn()
+    await using client = await createMCPClient({
+      transport: {
+        type: 'http',
+        url: serverUrl.href,
+        fetch: (input, init) => server.fetch(new Request(input, init)),
+      },
+      onResourceListChanged: changed,
+    })
+    expect(await client.resources()).toEqual([])
+    resources.push({ name: 'Hello', uri: 'notes://1' })
+    await server.publishListChanged('resources')
+    await vi.waitFor(() => expect(changed).toHaveBeenCalledTimes(1))
+    expect(await client.resources()).toMatchObject(resources)
+  })
+
+  it('filters a shared bus by client, subject and requested list', async () => {
+    const bus = inMemoryListChangeBus()
+    const options = {
+      name: 'library',
+      version: '1',
+      auth: subjectAuth,
+      listChanges: { lists: ['resources', 'prompts'] as const, bus },
+    }
+    const publisher = createMCPServer(options)
+    const server = createMCPServer(options)
+    expect((await server.fetch(listenRequest())).status).toBe(401)
+    const controller = new AbortController()
+    const alice = { clientId: 'tester', extra: { sub: 'alice' } }
+    const bob = { clientId: 'tester', extra: { sub: 'bob' } }
+    const first = await server.fetch(listenRequest(controller.signal, 'alice'))
+    const second = await server.handle(listenRequest(controller.signal), {
+      authInfo: { ...bob, token: 'private', scopes: [] },
+    })
+    try {
+      await publisher.publishListChanged('resources')
+      await publisher.publishListChanged('resources', {
+        ...alice,
+        clientId: 'other',
+      })
+      await publisher.publishListChanged('prompts', alice)
+      await publisher.publishListChanged('resources', alice)
+      await publisher.publishListChanged('resources', bob)
+      await publisher.publishListChanged('resources', bob)
+    } finally {
+      controller.abort()
+    }
+    // Abort closes the stream and leaves the queued frames readable.
+    for (const [response, count] of [
+      [first, 1],
+      [second, 2],
+    ] as const) {
+      const frames = await response.text()
+      expect(frames).toContain('"notifications":{"resourcesListChanged":true}')
+      expect(frames).not.toContain('notifications/prompts/list_changed')
+      expect(
+        frames.match(/notifications\/resources\/list_changed/g),
+      ).toHaveLength(count)
+    }
+  })
+
+  it.each(['abort', 'cancel'])(
+    'keeps an idle stream alive and cleans up on %s',
+    async (end) => {
+      vi.useFakeTimers()
+      const unsubscribe = vi.fn()
+      const server = createMCPServer({
+        name: 'library',
+        version: '1',
+        listChanges: {
+          lists: ['tools'],
+          bus: { publish: vi.fn(), subscribe: () => unsubscribe },
+        },
+      })
+      const controller = new AbortController()
+      try {
+        const response = await server.fetch(listenRequest(controller.signal))
+        const reader = response.body!.getReader()
+        const decoder = new TextDecoder()
+        expect(decoder.decode((await reader.read()).value)).toContain(
+          'subscriptions/acknowledged',
+        )
+        vi.advanceTimersByTime(15_000)
+        expect(decoder.decode((await reader.read()).value)).toBe(
+          ': keepalive\n\n',
+        )
+        if (end === 'cancel') await reader.cancel()
+        controller.abort()
+        expect((await reader.read()).done).toBe(true)
+        expect(unsubscribe).toHaveBeenCalledTimes(1)
+        expect(vi.getTimerCount()).toBe(0)
+      } finally {
+        controller.abort()
+        vi.useRealTimers()
+      }
+    },
+  )
 
   it('lists and calls a tool for a spec 2026 request', async () => {
     const server = surfaceServer()

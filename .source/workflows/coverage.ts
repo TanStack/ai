@@ -7,6 +7,7 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { defineWorkflow, pullRequest, push, setup } from '@tanstack-source/ci'
+import { projectNames, vitestArgs } from '../coverage-shared.ts'
 import type { StepContext } from '@tanstack-source/ci'
 
 // npm for packages and pnpm, nodejs.org when .nvmrc names another Node than the image,
@@ -18,13 +19,6 @@ const egress = [
   // cdn.playwright.dev redirects the Chrome download of Playwright 1.65 here.
   'storage.googleapis.com',
   'playwright.download.prss.microsoft.com',
-]
-
-// Nx puts the args after `--` in the task hash. Keep them identical to pr.yml and coverage.yml,
-// or the merge-base run does not get the cache that the warm job fills.
-const vitestArgs = [
-  '--coverage.reporter=json-summary',
-  '--coverage.include=src/**',
 ]
 
 // Outside the checkout: the merge-base checkout can remove or change the scripts,
@@ -58,15 +52,6 @@ if (typeof script === "string" && script.includes("playwright install")) {
 // The packages to measure, decided once, so that the base run measures what the head run does.
 let projects: Array<string> = []
 const hasProjects = () => projects.length > 0
-
-// The sorted names that `nx show projects --json` printed.
-function projectNames(stdout: string) {
-  const names: unknown = JSON.parse(stdout)
-  if (!Array.isArray(names)) {
-    throw new Error(`nx show projects did not print a JSON array: ${stdout}`)
-  }
-  return names.map(String).sort()
-}
 
 // Runs test:coverage for the packages, and collects the summaries into dir.
 // On a failure, it prints the logs of the failed tasks, then throws.
@@ -138,6 +123,7 @@ export default defineWorkflow('coverage', {
         },
       },
       {
+        // The test job of pr.ts runs the same tasks. The job that runs them second restores them from the task cache.
         name: 'Coverage for this PR',
         if: hasProjects,
         do: async (ctx) => {

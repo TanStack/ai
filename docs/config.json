@@ -37,7 +37,7 @@
           "label": "Devtools",
           "to": "getting-started/devtools",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-31"
         },
         {
           "label": "Agent Skills (TanStack Intent)",
@@ -102,7 +102,7 @@
           "label": "Build an MCP Server",
           "to": "tutorials/mcp-server",
           "addedAt": "2026-09-22",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-29"
         },
         {
           "label": "Computer Use",
@@ -141,6 +141,12 @@
           "label": "Sandbox a Tool and an Endpoint",
           "to": "tutorials/secure-sandbox-tools",
           "addedAt": "2026-11-24"
+        },
+        {
+          "label": "Voice Support Agent",
+          "to": "tutorials/voice-support-agent",
+          "addedAt": "2026-11-05",
+          "updatedAt": "2026-12-24"
         }
       ]
     },
@@ -191,7 +197,8 @@
         {
           "label": "MCP Server",
           "to": "framework/react/examples/mcp-server",
-          "addedAt": "2026-09-22"
+          "addedAt": "2026-09-22",
+          "updatedAt": "2026-12-29"
         },
         {
           "label": "Computer Use",
@@ -227,6 +234,11 @@
           "label": "Secure Sandbox Tools",
           "to": "framework/react/examples/secure-sandbox-tools",
           "addedAt": "2026-11-24"
+        },
+        {
+          "label": "Voice Support Agent",
+          "to": "framework/react/examples/voice-support-agent",
+          "addedAt": "2026-11-05"
         }
       ]
     },
@@ -284,7 +296,7 @@
           "label": "Thinking & Reasoning",
           "to": "chat/thinking-content",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-27"
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "Reasoning",
@@ -562,6 +574,12 @@
           "updatedAt": "2026-11-20"
         },
         {
+          "label": "Solid 2",
+          "to": "framework/solid2",
+          "addedAt": "2026-11-12",
+          "updatedAt": "2027-01-01"
+        },
+        {
           "label": "Vue",
           "to": "ui/vue",
           "addedAt": "2026-08-26",
@@ -766,13 +784,13 @@
           "label": "Managed MCP with chat()",
           "to": "tools/mcp-managed",
           "addedAt": "2026-06-05",
-          "updatedAt": "2026-11-18"
+          "updatedAt": "2026-12-31"
         },
         {
           "label": "Manual MCP",
           "to": "tools/mcp-manual",
           "addedAt": "2026-06-05",
-          "updatedAt": "2026-12-08"
+          "updatedAt": "2026-12-31"
         },
         {
           "label": "MCP Type Generation",
@@ -790,7 +808,7 @@
           "label": "MCP Server Tools: Advanced",
           "to": "tools/mcp-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-25"
+          "updatedAt": "2026-12-26"
         },
         {
           "label": "MCP Events",
@@ -807,7 +825,7 @@
           "label": "Serve Tools over HTTP",
           "to": "mcp/server",
           "addedAt": "2026-09-22",
-          "updatedAt": "2026-12-25"
+          "updatedAt": "2026-12-29"
         },
         {
           "label": "Serve Resources and Prompts",
@@ -995,7 +1013,7 @@
           "label": "Build a Chat Adapter",
           "to": "persistence/build-your-own-chat-adapter",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-11-18"
+          "updatedAt": "2026-12-29"
         },
         {
           "label": "Build a Generation Adapter",
@@ -1013,7 +1031,7 @@
           "label": "Store Reference",
           "to": "persistence/store-reference",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-29"
         },
         {
           "label": "How Persistence Works",
@@ -1061,6 +1079,18 @@
           "to": "media/transcription-advanced",
           "addedAt": "2026-10-21",
           "updatedAt": "2026-12-16"
+        },
+        {
+          "label": "Live Transcription",
+          "to": "media/live-transcription",
+          "addedAt": "2026-11-02",
+          "updatedAt": "2026-12-16"
+        },
+        {
+          "label": "Live Transcription: Advanced",
+          "to": "media/live-transcription-advanced",
+          "addedAt": "2026-11-02",
+          "updatedAt": "2026-12-24"
         },
         {
           "label": "Voice Creation",
@@ -1191,7 +1221,7 @@
           "label": "Code Mode",
           "to": "code-mode/code-mode",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-17"
+          "updatedAt": "2026-12-30"
         },
         {
           "label": "Showing Code Mode in the UI",
@@ -1209,7 +1239,7 @@
           "label": "Code Mode Isolate Drivers",
           "to": "code-mode/code-mode-isolates",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-18"
+          "updatedAt": "2026-12-31"
         },
         {
           "label": "Code Mode Process Isolation",
@@ -1323,7 +1353,8 @@
         {
           "label": "Run a tool without a model",
           "to": "harness/tool-runs",
-          "addedAt": "2026-10-15"
+          "addedAt": "2026-10-15",
+          "updatedAt": "2026-12-26"
         },
         {
           "label": "Durable sessions",
@@ -1815,7 +1846,7 @@
           "label": "Debug Logging",
           "to": "advanced/debug-logging",
           "addedAt": "2026-04-22",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-11-05"
         },
         {
           "label": "Multimodal Content",
@@ -1851,7 +1882,7 @@
           "label": "Extend Adapter",
           "to": "advanced/extend-adapter",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-30"
         },
         {
           "label": "Extend Adapter: Advanced",
@@ -1936,7 +1967,7 @@
           "label": "Anthropic",
           "to": "adapters/anthropic",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-08"
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "Anthropic: Advanced",
@@ -1954,7 +1985,7 @@
           "label": "Google Gemini: Advanced",
           "to": "adapters/gemini-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-16"
+          "updatedAt": "2026-12-31"
         },
         {
           "label": "Google Vertex AI",
@@ -2003,6 +2034,11 @@
           "to": "adapters/ollaya",
           "addedAt": "2026-09-29",
           "updatedAt": "2026-10-22"
+        },
+        {
+          "label": "Deepgram",
+          "to": "adapters/deepgram",
+          "addedAt": "2026-11-02"
         },
         {
           "label": "ElevenLabs",
@@ -2066,7 +2102,7 @@
           "label": "OpenRouter Adapter",
           "to": "adapters/openrouter",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "OpenRouter: Advanced",
@@ -2096,13 +2132,13 @@
           "label": "OpenAI-Compatible",
           "to": "adapters/openai-compatible",
           "addedAt": "2026-06-01",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "OpenAI-Compatible: Advanced",
           "to": "adapters/openai-compatible-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-04"
+          "updatedAt": "2026-12-29"
         },
         {
           "label": "LLM Gateway",
@@ -2297,7 +2333,7 @@
           "label": "Sampling â†’ modelOptions",
           "to": "migration/sampling-options-to-model-options",
           "addedAt": "2026-06-03",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "Reasoning option",
@@ -2403,7 +2439,7 @@
           "label": "Custom Events Reference",
           "to": "protocol/custom-events",
           "addedAt": "2026-07-03",
-          "updatedAt": "2026-12-10"
+          "updatedAt": "2026-12-31"
         }
       ],
       "tab": "api"

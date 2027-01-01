@@ -26,6 +26,113 @@ describe('chat() timeout option', () => {
     vi.useRealTimers()
   })
 
+  it('keeps caller-only cancellation cleanup when MCP discovery rejects', async () => {
+    const { adapter } = createMockAdapter({ iterations: [] })
+    const abortController = new AbortController()
+    const events: Array<string> = []
+    const source: MCPToolSource = {
+      tools: async () => {
+        abortController.abort('caller')
+        throw new Error('discovery aborted')
+      },
+      close: async () => {
+        events.push('close')
+      },
+    }
+    await collectChunks(
+      chat({
+        threadId: 'caller-only',
+        adapter,
+        messages: [{ role: 'user', content: 'hi' }],
+        abortController,
+        mcp: { clients: [source] },
+        middleware: [
+          {
+            name: 'observer',
+            onAbort() {
+              events.push('abort')
+            },
+          },
+        ],
+      }),
+    )
+    // Discovery cleans up its failure before the engine handles the abort.
+    // The run then performs its usual final cleanup.
+    expect(events).toEqual(['close', 'abort', 'close'])
+  })
+
+  it('adds no timer or request signal when timeout is omitted', async () => {
+    vi.useFakeTimers()
+    const ready = deferred()
+    const resume = deferred()
+    const { adapter } = createMockAdapter({
+      chatStreamFn: async function* (options) {
+        expect(options.request?.signal).toBeUndefined()
+        ready.resolve()
+        await resume.promise
+        yield ev.runStarted()
+        yield ev.textStart()
+        yield ev.textContent('done')
+        yield ev.textEnd()
+        yield ev.runFinished('stop')
+      },
+    })
+    const result = chat({
+      threadId: 'no-deadline',
+      adapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      stream: false,
+    })
+    await ready.promise
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(86_400_000)
+    resume.resolve()
+    expect((await result).text).toBe('done')
+  })
+
+  it.each([undefined, 30_000])(
+    'keeps middleware cancellation graceful with timeout %s',
+    async (timeout) => {
+      const { adapter } = createMockAdapter({
+        iterations: [
+          [
+            ev.runStarted(),
+            ev.textStart(),
+            ev.textContent('ignored'),
+            ev.textEnd(),
+            ev.runFinished('stop'),
+          ],
+        ],
+      })
+      const onAbort = vi.fn()
+      const onError = vi.fn()
+      const stream = chat({
+        threadId: 'middleware-abort',
+        adapter,
+        messages: [{ role: 'user', content: 'hi' }],
+        timeout,
+        middleware: [
+          {
+            name: 'observer',
+            onChunk(ctx, chunk) {
+              if (chunk.type === 'TEXT_MESSAGE_START') ctx.abort('halt')
+            },
+            onAbort,
+            onError,
+          },
+        ],
+      })
+      await collectChunks(stream)
+      expect(onError).not.toHaveBeenCalled()
+      expect(onAbort).toHaveBeenCalledTimes(1)
+      expect(onAbort.mock.calls[0]![1]).toMatchObject({
+        reason: 'halt',
+        cancelRequested: false,
+      })
+      expect(onAbort.mock.calls[0]![1]).not.toHaveProperty('timedOut')
+    },
+  )
+
   it('rejects invalid timeout values synchronously', () => {
     const { adapter } = createMockAdapter({ iterations: [] })
 

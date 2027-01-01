@@ -75,8 +75,8 @@ interface AbortScenario {
 async function driveAbort(
   runId: string,
   scenario: AbortScenario,
+  persistence = memoryPersistence(),
 ): Promise<AIPersistence> {
-  const persistence = memoryPersistence()
   const runs = persistence.stores.runs
   if (!runs) throw new Error('memoryPersistence must provide a run store')
   const controller = new AbortController()
@@ -151,6 +151,34 @@ describe('chat onAbort status', () => {
     const run = await persistence.stores.runs!.get('detach-plain')
     expect(run?.status).toBe('running')
     expect(run?.finishedAt).toBeUndefined()
+  })
+
+  it('leaves the run open if an explicit cancel cannot retire pending interrupts', async () => {
+    const persistence = memoryPersistence()
+    const interrupts = persistence.stores.interrupts!
+    const runId = 'cancel-store-failure'
+    const cancel = vi
+      .spyOn(interrupts, 'cancel')
+      .mockRejectedValue(new Error('offline'))
+    await driveAbort(
+      runId,
+      {
+        detachable: true,
+        reason: RUN_CANCEL_REASON,
+        beforeAbort: async () => {
+          await interrupts.create({
+            interruptId: 'pending',
+            threadId: 't1',
+            runId,
+            payload: { toolCallId: 'tc-1', toolName: 'run', input: {} },
+            requestedAt: 4,
+          })
+        },
+      },
+      persistence,
+    )
+    expect(cancel).toHaveBeenCalledWith('pending')
+    expect((await persistence.stores.runs!.get(runId))?.status).toBe('running')
   })
 
   it('writes aborted when a detachable run times out (timedOut: true, cancelRequested: false)', async () => {
@@ -265,14 +293,9 @@ describe('chat onAbort status', () => {
   it('still writes aborted run status and updates streaming rows when interrupt cancellation fails on timeout', async () => {
     const persistence = memoryPersistence()
     const runId = 'timeout-interrupt-cancel-fails'
-    const origCancel = persistence.stores.interrupts!.cancel.bind(
-      persistence.stores.interrupts!,
-    )
     persistence.stores.interrupts!.cancel = async () => {
       throw new Error('interrupt store unavailable')
     }
-    // Keep reference so TypeScript knows origCancel is unused only if not needed
-    void origCancel
 
     const adapter = {
       kind: 'text',

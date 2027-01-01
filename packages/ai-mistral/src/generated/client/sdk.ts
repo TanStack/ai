@@ -74,7 +74,7 @@ export function mistralPostV1AudioSpeech<ThrowOnError extends boolean = true>(
 }
 
 /**
- * @summary Create Transcription
+ * @summary Create transcription
  * {@link /v1/audio/transcriptions}
  */
 export function mistralPostV1AudioTranscriptions<

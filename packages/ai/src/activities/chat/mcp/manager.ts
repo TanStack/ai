@@ -1,5 +1,7 @@
 import type { AnyServerTool } from '../tools/tool-definition'
 import type { ContentPart, ModelMessage } from '../../../types'
+import { describeServer, isDevelopment } from './devtools'
+import type { ServerDiscovery } from './devtools'
 import { mcpPromptToMessages } from './prompt-messages'
 import { mcpResourceToContentPart } from './resource-parts'
 import type {
@@ -12,6 +14,9 @@ import type {
   MCPToolSource,
   McpResourceReadResult,
 } from './types'
+
+// Shared by the pool and chat without adding an option to custom sources.
+const MCP_SERVER_LISTING = Symbol.for('tanstack.ai.mcp.serverListing')
 
 /**
  * Bind a read of the source's resources onto a ui-linked tool's `metadata.mcp`
@@ -153,8 +158,11 @@ export class MCPManager {
     error: unknown,
     source: MCPToolSource,
   ) => void | Promise<void>
-  readonly #inFlightOps = new Map<MCPToolSource, Set<Promise<unknown>>>()
+  #inFlightOps?: Map<MCPToolSource, Set<Promise<unknown>>>
   #disposePromise?: Promise<void>
+  // Per discovery, even when concurrent chats share the same pool.
+  #discovery?: Array<ServerDiscovery>
+  #offered: Array<AnyServerTool> = []
 
   private constructor(options: ChatMCPOptions | undefined) {
     this.#sources = options?.clients ?? []
@@ -177,18 +185,19 @@ export class MCPManager {
   ): Promise<T> {
     // Only a run with a timeout can leave an operation behind to wait for.
     if (!stopOnAbort) return fn()
+    const inFlight = (this.#inFlightOps ??= new Map())
     stopOnAbort.throwIfAborted()
     const promise = Promise.resolve(fn())
-    let ops = this.#inFlightOps.get(source)
+    let ops = inFlight.get(source)
     if (!ops) {
       ops = new Set()
-      this.#inFlightOps.set(source, ops)
+      inFlight.set(source, ops)
     }
     ops.add(promise)
     return promise.finally(() => {
       ops.delete(promise)
       if (ops.size === 0) {
-        this.#inFlightOps.delete(source)
+        inFlight.delete(source)
       }
     })
   }
@@ -207,10 +216,12 @@ export class MCPManager {
     if (this.#sources.length === 0) return []
     const stopOnAbort = options?.stopOnAbort
     const requestMeta = this.#requestMeta
-    const onDiscoveryError = this.#onDiscoveryError
     try {
+      const pools = isDevelopment()
+        ? this.#sources.map((): Array<ServerDiscovery> => [])
+        : undefined
       const settled = await Promise.allSettled(
-        this.#sources.map((s) =>
+        this.#sources.map((s, i) =>
           this.#trackSourceOp(
             s,
             () =>
@@ -218,12 +229,27 @@ export class MCPManager {
                 lazy: this.#lazyTools,
                 ...(signal && { signal }),
                 ...(requestMeta && { requestMeta }),
+                ...(pools && {
+                  [MCP_SERVER_LISTING]: (
+                    client: object,
+                    result: ServerDiscovery['result'],
+                  ) => {
+                    pools[i]?.push({ client, result })
+                  },
+                }),
               }),
             stopOnAbort,
           ),
         ),
       )
       stopOnAbort?.throwIfAborted()
+      this.#discovery = pools?.flatMap((members, i) => {
+        const client = this.#sources[i]
+        const result = settled[i]
+        return members.length || !client || !result
+          ? members
+          : [{ client, result }]
+      })
       const tools: Array<AnyServerTool> = []
       const zipped = this.#sources.map(
         (source, i) => [source, settled[i]] as const,
@@ -235,12 +261,13 @@ export class MCPManager {
             bindReadResource(t, source, requestMeta)
             tools.push(t)
           }
-        } else if (onDiscoveryError) {
+        } else if (this.#onDiscoveryError) {
           stopOnAbort?.throwIfAborted()
           // throw/reject inside handler ⇒ propagate (fail-fast); return ⇒ skip
           await this.#trackSourceOp(
             source,
-            () => Promise.resolve(onDiscoveryError(result.reason, source)),
+            () =>
+              Promise.resolve(this.#onDiscoveryError?.(result.reason, source)),
             stopOnAbort,
           )
         } else {
@@ -255,12 +282,28 @@ export class MCPManager {
         seen.add(t.name)
       }
       const ranked = rankTools(tools, this.#rankTools)
-      return applyMaxTools(ranked, this.#maxTools)
+      this.#offered = applyMaxTools(ranked, this.#maxTools)
+      return this.#offered
     } catch (err) {
       if (!stopOnAbort?.aborted) {
         await this.dispose() // cleanup-on-failure (no-op if keep-alive)
       }
       throw err
+    }
+  }
+
+  /** Diagnostics must never abort discovery or replace its original error. */
+  snapshot(agent: string | undefined) {
+    if (!this.#discovery?.length) return undefined
+    try {
+      const lazyNames = new Set(
+        this.#offered.filter((tool) => tool.lazy).map((tool) => tool.name),
+      )
+      return this.#discovery.map((member) =>
+        describeServer(member, lazyNames, agent),
+      )
+    } catch {
+      return undefined
     }
   }
 
@@ -361,12 +404,13 @@ export class MCPManager {
     stopOnAbort?: AbortSignal,
   ): Promise<McpResourceReadResult | undefined> {
     const errors: Array<unknown> = []
+    const requestMeta = this.#requestMeta
     for (const source of this.#sources) {
       stopOnAbort?.throwIfAborted()
       const readResource = source.readResource
       if (!readResource) continue
       try {
-        const meta = await this.#requestMeta?.({
+        const meta = await requestMeta?.({
           method: 'resources/read',
           serverId: undefined,
           uri,
@@ -459,18 +503,24 @@ export class MCPManager {
     return uris
   }
 
-  /** Close sources iff policy is 'close'. Idempotent; never throws. */
+  /** Close managed sources. Only deadline races can leave operations in flight. */
   dispose(): Promise<void> {
     if (!this.#shouldClose || this.#sources.length === 0) {
       return Promise.resolve()
     }
-    // Coalesce concurrent/repeated dispose() calls so each source closes once.
+    const inFlight = this.#inFlightOps
+    if (!inFlight) {
+      return Promise.allSettled(
+        this.#sources.map((s) => Promise.resolve().then(() => s.close())),
+      ).then(() => undefined)
+    }
+    // A deadline can race with discovery cleanup. Share one close per source.
     // Already-settled sources close promptly; sources still in flight inside
     // discover() or resolveContext() defer their single close() until their
     // own in-flight operations settle (disposeMcp bounds or detaches waiting).
     this.#disposePromise ??= Promise.allSettled(
       this.#sources.map((s) => {
-        const ops = this.#inFlightOps.get(s)
+        const ops = inFlight.get(s)
         if (ops && ops.size > 0) {
           return Promise.allSettled([...ops]).then(() => s.close())
         }

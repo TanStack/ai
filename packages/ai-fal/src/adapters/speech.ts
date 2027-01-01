@@ -41,6 +41,7 @@ export class FalSpeechAdapter<TModel extends FalModel> extends BaseTTSAdapter<
 > {
   readonly name = 'fal' as const
   private readonly client: FalClient
+  private readonly configuredFetch: typeof fetch | undefined
 
   constructor(
     model: TModel,
@@ -48,6 +49,7 @@ export class FalSpeechAdapter<TModel extends FalModel> extends BaseTTSAdapter<
   ) {
     super(model, { defaultModelOptions: config?.defaultModelOptions })
     this.client = createAdapterFalClient(config)
+    this.configuredFetch = config?.fetch
   }
 
   async generateSpeech(
@@ -131,7 +133,10 @@ export class FalSpeechAdapter<TModel extends FalModel> extends BaseTTSAdapter<
     // Fetch the audio and convert to base64 to match TTSResult contract.
     // Using a chunked helper here — spreading Uint8Array into btoa exceeds
     // V8's argument limit (~65k) for any realistic TTS clip.
-    const audioResponse = await fetch(
+    // Download through the configured fetch, like every other fal request:
+    // a proxy/instrumentation/test fetch must not be bypassed for the audio.
+    const fetchImpl = this.configuredFetch ?? globalThis.fetch.bind(globalThis)
+    const audioResponse = await fetchImpl(
       audioUrl,
       abortSignal ? { signal: abortSignal } : undefined,
     )

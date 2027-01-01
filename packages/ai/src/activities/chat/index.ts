@@ -5,7 +5,10 @@
  * This is a self-contained module with implementation, types, and JSDoc.
  */
 
-import { devtoolsMiddleware } from '@tanstack/ai-event-client'
+import {
+  devtoolsMiddleware,
+  hasAIDevtoolsListeners,
+} from '@tanstack/ai-event-client'
 import { undoNullWidening } from '@tanstack/ai-utils'
 import type { NullWideningMap } from '@tanstack/ai-utils'
 import { streamToText } from '../../stream-to-response.js'
@@ -59,7 +62,10 @@ import {
   subagentHostMessageId,
 } from '../../utilities/subagent-wire'
 import { withDurabilityBatchHint } from '../../utilities/durability-batch'
-import { modelCallStepName } from '../../utilities/model-call-step'
+import {
+  isModelCallStep,
+  modelCallStepName,
+} from '../../utilities/model-call-step'
 import {
   normalizeStreamChunk,
   normalizeStreamChunkSingle,
@@ -181,6 +187,7 @@ import { provideRunDisconnect } from './middleware/run-disconnect'
 import { CapabilityRegistry } from './middleware/capabilities'
 import { validateCapabilities } from './middleware/validate'
 import { MCPManager, mergeMcpContextIntoMessages } from './mcp/manager'
+import { mcpStateChunk } from './mcp/devtools'
 import type {
   InterruptBinding,
   InterruptSubmissionError,
@@ -1509,7 +1516,9 @@ class TextEngine<
     // consumers still see TokenUsage and tool aliases.
     const allMiddleware: Array<
       ChatMiddleware<TContext, InterruptDefinition<any, any, any, any>>
-    > = [devtoolsMiddleware(), ...(config.middleware || [])]
+    > = hasAIDevtoolsListeners()
+      ? [devtoolsMiddleware(), ...(config.middleware || [])]
+      : [...(config.middleware || [])]
     this.middlewareRunner = new MiddlewareRunner(allMiddleware, logger)
     this.middlewareAbortController = new AbortController()
     const combinedToolAbort = combineAbortSignals(
@@ -1716,14 +1725,13 @@ class TextEngine<
   }
 
   private async *runTerminalHook(): AsyncGenerator<StreamChunk> {
-    if (this.terminalHookCalled) return
     this.throwIfTimedOut()
-    if (this.isCancelled()) return
+    if (this.terminalHookCalled || this.isCancelled()) return
 
     this.terminalHookCalled = true
+    this.committedNonAbort = true
 
     if (this.finalizationError) {
-      this.committedNonAbort = true
       const errForHook = errorFromRunDetails(this.finalizationError)
       if (this.middlewareRunner.hasOnError) {
         yield* this.runWhileYielding(
@@ -1736,7 +1744,6 @@ class TextEngine<
       return
     }
 
-    this.committedNonAbort = true
     this.addTerminalAssistantMessages()
     if (this.middlewareRunner.hasOnFinish) {
       yield* this.runWhileYielding(
@@ -2156,6 +2163,18 @@ class TextEngine<
         yield this.buildInterruptRunErrorChunk(error)
         return
       }
+      // A raced read can reject for a deadline, caller cancellation or
+      // ctx.abort(). The finally block reports all three through onAbort.
+      // Once a terminal hook starts, preserve its result or error.
+      if (
+        this.timeoutSignal &&
+        !this.terminalHookCalled &&
+        this.isCancelled() &&
+        !(error instanceof MiddlewareAbortError)
+      ) {
+        this.throwIfTimedOut()
+        return
+      }
       if (!this.terminalHookCalled) {
         this.terminalHookCalled = true
         if (error instanceof MiddlewareAbortError) {
@@ -2168,28 +2187,6 @@ class TextEngine<
               cancelRequested: isCancelRequestedReason(error.message),
             }),
           )
-        } else if (
-          this.isTimedOut() ||
-          (this.timeoutSignal !== undefined && this.isAborted())
-        ) {
-          // Opted-in timeout (or caller abort winning a timeout-raced call) —
-          // call onAbort, not onError. Live-signal provider TimeoutError /
-          // AbortError falls through to onError and propagates.
-          const reason = this.resolveAbortReason()
-          const onAbort = this.middlewareRunner.runOnAbort(this.middlewareCtx, {
-            reason,
-            duration: Date.now() - this.streamStartTime,
-            cancelRequested: isCancelRequestedReason(reason),
-            ...(this.isTimedOut() ? { timedOut: true } : {}),
-          })
-          if (this.consumerStopped) {
-            const hook = this.runWhileYielding(onAbort)
-            while (!(await hook.next()).done) {
-              // the consumer is gone
-            }
-          } else {
-            yield* this.runWhileYielding(onAbort)
-          }
         } else {
           // Genuine error — commit before awaiting onError so a later abort or
           // deadline inside onError cannot mask or swallow this error.
@@ -2206,20 +2203,8 @@ class TextEngine<
           )
         }
       }
-      // Once terminal handling has committed to `onFinish` or `onError`,
-      // propagate the error as-is even if a timeout or caller abort landed
-      // during the hook. Otherwise: don't rethrow middleware abort errors;
-      // timeouts reject with TimeoutError; caller aborts on a timeout-raced
-      // stream stop cleanly to preserve durable detach and existing callers.
-      if (this.committedNonAbort) {
-        throw error
-      } else if (error instanceof MiddlewareAbortError) {
-        // stop gracefully
-      } else if (this.isTimedOut()) {
-        throw toAbortError(this.timeoutSignal?.reason)
-      } else if (this.timeoutSignal !== undefined && this.isAborted()) {
-        // Caller abort won over opted-in timeout; stop stream cleanly.
-      } else {
+      // Don't rethrow middleware abort errors — the run just stops gracefully
+      if (!(error instanceof MiddlewareAbortError)) {
         throw error
       }
     } finally {
@@ -2608,7 +2593,16 @@ class TextEngine<
           patchedActivityRecords = patched.records
         }
       }
-      if (isAdapterStep(raw) || isChildRunEvent(raw)) continue
+      if (isAdapterStep(raw)) {
+        // A stored model-call step is the one the log already holds.
+        // An adapter's own step stays dropped, stored or not.
+        if (isStoredModelCallStep(raw)) {
+          yield* step.started(raw)
+          yield* step.finished(raw)
+        }
+        continue
+      }
+      if (isChildRunEvent(raw)) continue
 
       yield* this.startRun(raw)
       yield* step.started(raw)
@@ -2791,6 +2785,8 @@ class TextEngine<
    * with `asStoredReplay`. A step event that a stored chunk opens or closes
    * is in the event log too (it went out just before that chunk), so it gets
    * the same mark: the log and the live stream do not get it a second time.
+   * A stored model-call step (the host died before the chunk that opened
+   * it) takes the same path: the mark keeps it out of the log.
    */
   private modelStep() {
     const engine = this
@@ -5611,7 +5607,7 @@ class TextEngine<
     return (
       this.timeoutSignal !== undefined &&
       this.timeoutSignal.aborted &&
-      this.effectiveSignal?.reason === this.timeoutSignal.reason
+      this.linkedSignal?.reason === this.timeoutSignal.reason
     )
   }
 
@@ -5961,7 +5957,14 @@ class TextEngine<
         continue
       }
 
-      if (isAdapterStep(raw) || isChildRunEvent(raw)) continue
+      if (isAdapterStep(raw)) {
+        if (isStoredModelCallStep(raw)) {
+          yield* step.started(raw)
+          yield* step.finished(raw)
+        }
+        continue
+      }
+      if (isChildRunEvent(raw)) continue
       // A structured stream that opens with an error or text still starts
       // its run first, as streamModelResponse does. A Promise caller drops it.
       yield* this.startRun(raw)
@@ -7716,13 +7719,17 @@ function runStreamingText(
   options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, boolean>,
   engineRef: DeliveryEngineRef = {},
 ): AsyncIterable<StreamChunk> {
-  const stream =
-    options.timeout === undefined &&
-    readParentTimeoutSignal(options) === undefined &&
-    !(options.subagents?.agents && options.subagents.agents.length > 0) &&
-    !hasMcpConfig(options.mcp)
+  const stream = hasChatTimeout(options)
+    ? streamTextChunks(options, engineRef)
+    : !(options.subagents?.agents && options.subagents.agents.length > 0) &&
+        !hasMcpConfig(options.mcp)
       ? createDirectEngineStream(options, engineRef)
-      : streamTextChunks(options, engineRef)
+      : streamTextChunksWithSignal(
+          options,
+          engineRef,
+          options.abortController?.signal,
+          undefined,
+        )
   publishDeliverySeams(stream, engineRef)
   return stream
 }
@@ -7806,6 +7813,63 @@ async function applyMcpToTextOptions(
   }
 }
 
+/**
+ * `applyMcpToTextOptions` for the streaming paths. Returns the MCP state for
+ * the devtools. When discovery fails, it sends that state and then throws, so
+ * the devtools show which server stopped the run. No engine exists yet, so
+ * RUN_STARTED, which must be first, also comes from here.
+ */
+async function* applyMcpToStream(
+  mcpManager: MCPManager,
+  textOptions: Parameters<typeof applyMcpToTextOptions>[1],
+  run: {
+    threadId: string
+    runId?: string
+    subagentName?: string
+  },
+  signal: AbortSignal | undefined,
+  timeoutSignal: AbortSignal | undefined,
+): AsyncGenerator<StreamChunk, ReturnType<MCPManager['snapshot']>, void> {
+  try {
+    await applyMcpToTextOptions(
+      mcpManager,
+      textOptions,
+      signal,
+      timeoutSignal !== undefined,
+    )
+  } catch (error) {
+    const mcpState = mcpManager.snapshot(run.subagentName)
+    if (mcpState) {
+      const timestamp = Date.now()
+      const runId = run.runId ?? `run-${timestamp}`
+      yield {
+        type: EventType.RUN_STARTED,
+        threadId: run.threadId,
+        runId,
+        timestamp,
+      }
+      yield mcpStateChunk(mcpState, runId)
+    }
+    throw error
+  }
+  return mcpManager.snapshot(run.subagentName)
+}
+
+/**
+ * Sends the MCP state right after RUN_STARTED, because AG-UI allows no event
+ * before it. The engine sends RUN_STARTED once.
+ */
+async function* withMcpState(
+  run: AsyncIterable<StreamChunk>,
+  mcpState: NonNullable<ReturnType<MCPManager['snapshot']>>,
+): AsyncGenerator<StreamChunk> {
+  for await (const chunk of run) {
+    yield chunk
+    if (chunk.type === EventType.RUN_STARTED)
+      yield mcpStateChunk(mcpState, chunk.runId)
+  }
+}
+
 async function* runChatEngine(
   options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, boolean>,
   engineRef: DeliveryEngineRef,
@@ -7826,14 +7890,15 @@ async function* runChatEngine(
   const effectiveSignal = abortSignal ?? options.abortController?.signal
 
   const mcpManager = hasMcpConfig(mcp) ? MCPManager.from(mcp) : null
-  if (mcpManager) {
-    await applyMcpToTextOptions(
+  const mcpState =
+    mcpManager &&
+    (yield* applyMcpToStream(
       mcpManager,
       textOptions,
+      options,
       effectiveSignal,
-      timeoutSignal !== undefined,
-    )
-  }
+      timeoutSignal,
+    ))
 
   const engine = new TextEngine(
     {
@@ -7854,12 +7919,19 @@ async function* runChatEngine(
   engineRef.current = engine
 
   try {
-    yield* engine.run()
+    yield* mcpState ? withMcpState(engine.run(), mcpState) : engine.run()
   } finally {
     if (mcpManager) {
       await disposeMcp(mcpManager, effectiveSignal, timeoutSignal)
     }
   }
+}
+
+function hasChatTimeout(options: { timeout?: number }): boolean {
+  return (
+    options.timeout !== undefined ||
+    readParentTimeoutSignal(options) !== undefined
+  )
 }
 
 function readParentTimeoutSignal(options: object): AbortSignal | undefined {
@@ -8623,7 +8695,7 @@ function readRoutedSubagentPersistence(
  * Runs the full agentic loop (if tools are provided) but returns the joined
  * text plus every chunk the run produced.
  */
-async function runNonStreamingText(
+function runNonStreamingText(
   options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, false>,
 ) {
   const engineRef: DeliveryEngineRef = {}
@@ -8635,16 +8707,15 @@ async function runNonStreamingText(
     engineRef,
   )
 
-  const result = await streamToText(stream)
-  if (
-    (options.timeout !== undefined ||
-      readParentTimeoutSignal(options) !== undefined) &&
-    engineRef.current?.hasCommittedNonAbort() !== true &&
-    options.abortController?.signal.aborted
-  ) {
-    throw toAbortError(options.abortController.signal.reason)
-  }
-  return result
+  const result = streamToText(stream)
+  if (!hasChatTimeout(options) || !options.abortController) return result
+  const { signal } = options.abortController
+  return result.then((value) => {
+    if (engineRef.current?.hasCommittedNonAbort() !== true && signal.aborted) {
+      throw toAbortError(signal.reason)
+    }
+    return value
+  })
 }
 
 /**
@@ -8740,6 +8811,8 @@ async function runAgenticStructuredOutput<TSchema extends SchemaInput>(
 
   const abortControls = createChatAbortControls(options)
   const mcpManager = hasMcpConfig(mcp) ? MCPManager.from(mcp) : null
+  // Failed setup performs its own cleanup before propagating the error.
+  let mcpReady = false
   try {
     if (mcpManager) {
       await applyMcpToTextOptions(
@@ -8748,6 +8821,7 @@ async function runAgenticStructuredOutput<TSchema extends SchemaInput>(
         abortControls.signal,
         abortControls.timeoutSignal !== undefined,
       )
+      mcpReady = true
     }
 
     const engine = new TextEngine(
@@ -8806,7 +8880,7 @@ async function runAgenticStructuredOutput<TSchema extends SchemaInput>(
     return result.data as InferSchemaType<TSchema>
   } finally {
     try {
-      if (mcpManager) {
+      if (mcpManager && mcpReady) {
         await disposeMcp(
           mcpManager,
           abortControls.signal,
@@ -8901,6 +8975,17 @@ function isAdapterStep(chunk: AdapterYieldChunk): boolean {
     chunk.type === EventType.STEP_STARTED ||
     chunk.type === EventType.STEP_FINISHED
   return isStep && !isSubagentChunk(chunk)
+}
+
+/** A stored `model-call-N` STEP_STARTED. Alignment yields it when the log
+ * saved it and the adapter replay has no copy. An adapter's own step, and a
+ * stored STEP_FINISHED, are not this. */
+function isStoredModelCallStep(chunk: AdapterYieldChunk): boolean {
+  return (
+    isStoredReplayChunk(chunk) &&
+    chunk.type === EventType.STEP_STARTED &&
+    isModelCallStep(chunk.stepName)
+  )
 }
 
 async function* fallbackStructuredOutputStream(
@@ -9168,15 +9253,19 @@ async function* runStreamingStructuredOutputImpl<TSchema extends SchemaInput>(
 
   const abortControls = createChatAbortControls(options)
   const mcpManager = hasMcpConfig(mcp) ? MCPManager.from(mcp) : null
+  // Failed setup performs its own cleanup before propagating the error.
+  let mcpReady = false
   try {
-    if (mcpManager) {
-      await applyMcpToTextOptions(
+    const mcpState =
+      mcpManager &&
+      (yield* applyMcpToStream(
         mcpManager,
         textOptions,
+        options,
         abortControls.signal,
-        abortControls.timeoutSignal !== undefined,
-      )
-    }
+        abortControls.timeoutSignal,
+      ))
+    mcpReady = true
 
     // Inputs may be UIMessages (from useChat) or ModelMessages (from server-side
     // callers). TextEngine handles the conversion uniformly.
@@ -9205,10 +9294,10 @@ async function* runStreamingStructuredOutputImpl<TSchema extends SchemaInput>(
     )
     engineRef.current = engine
 
-    yield* engine.run()
+    yield* mcpState ? withMcpState(engine.run(), mcpState) : engine.run()
   } finally {
     try {
-      if (mcpManager) {
+      if (mcpManager && mcpReady) {
         await disposeMcp(
           mcpManager,
           abortControls.signal,

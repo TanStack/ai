@@ -395,7 +395,7 @@ export function observedSession<THarness extends AnyHarness>(
             throw new InputRejectedError({
               inputId,
               status: 'rejected',
-              reason: logged.reason ?? 'rejected',
+              reason: logged.reason,
             })
           }
           return logged?.settlement

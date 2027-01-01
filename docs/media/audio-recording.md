@@ -134,6 +134,11 @@ export function VoiceComposer() {
 
 The chat model must accept audio input.
 
+OpenRouter chat adapters send WAV and MP3 with their matching format. Chat
+Completions also sends Ogg when the model supports it. The adapters reject
+other recorded formats, such as WebM. Convert the recording to a supported
+format before sending it. The Responses adapter accepts WAV and MP3.
+
 ## Handle errors
 
 Errors come through two channels. Handle one of them, not both:
@@ -145,7 +150,7 @@ When they reject:
 
 - `start()` rejects when the user denies the microphone.
 - `stop()` rejects when the recorder fails.
-- `stop()` rejects with `Recording cancelled` if the recording is cancelled while a stop is in progress. This happens, for example, when the component unmounts during a recording.
+- `stop()` rejects with `Recording cancelled` if the recording is cancelled while a stop is in progress. This happens, for example, when the component unmounts during a recording. A later recording keeps its own audio and microphone stream.
 
 If you handle errors through the promises, `await start()` and `await stop()` in `try`/`catch`. Do not discard the promises with `void`.
 

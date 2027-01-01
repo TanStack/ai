@@ -109,17 +109,20 @@ interface RunError {
   code?: string
 }
 
-interface RunRecord {
+type RunLifecycle =
+  | { status: 'running' | 'interrupted'; finishedAt?: never; error?: never }
+  | { status: 'completed' | 'aborted'; finishedAt: number; error?: never }
+  | { status: 'failed'; finishedAt: number; error: RunError }
+
+type RunLink =
+  | { parentRunId?: never; subagentRunId?: never; name?: never }
+  | { parentRunId: string; subagentRunId: string; name: string }
+  | { kind: 'agent'; agent: string; subagentRunId: string; parentRunId?: string; name?: never }
+
+type RunRecord = RunLifecycle & RunLink & {
   runId: string
   threadId: string
-  // Present on a subagent child run. Absent on the parent chat run.
-  parentRunId?: string
-  subagentRunId?: string
-  name?: string
-  status: RunStatus
   startedAt: number // epoch ms
-  finishedAt?: number // epoch ms, set at a terminal status
-  error?: RunError
   usage?: TokenUsage // reported usage added up for this runId
   // ---------------------------------------------------------------------------
   // DURABLE SANDBOXED RUNS ONLY. A chat app never writes these four, and
@@ -154,20 +157,10 @@ interface RunRecord {
 interface RunStore {
   // Required. Insert-if-absent: an existing runId returns the stored record
   // unchanged, so a resume never resets its startedAt or status.
-  createOrResume(input: {
-    runId: string
-    threadId: string
-    status?: RunStatus
-    startedAt: number
-    // Copied on the first insert only. A later call leaves them unchanged.
-    parentRunId?: string
-    subagentRunId?: string
-    name?: string
-    kind?: RunRecord['kind']
-    activity?: string
-    agent?: string
-    principal?: { id: string }
-  }): Promise<RunRecord>
+  createOrResume(
+    input: Pick<RunRecord, 'runId' | 'threadId' | 'startedAt' | 'kind' | 'activity' | 'agent' | 'principal'> &
+      RunLink & (RunLifecycle | { status?: never; finishedAt?: never; error?: never }),
+  ): Promise<RunRecord>
   // Required. A patch for an unknown runId does nothing. It does not throw.
   update(
     runId: string,
@@ -208,12 +201,22 @@ interface RunStore {
 }
 ```
 
+If you omit `status`, the run starts as `running`. When you update a run, keep these fields together.
+
+| Status | `finishedAt` | `error` |
+| --- | --- | --- |
+| `running` or `interrupted` | Omit | Omit |
+| `completed` or `aborted` | Required | Omit |
+| `failed` | Required | Required |
+
+When you retry a failed run, clear both fields. The memory store supplies the current time and a generic error for a status-only failure.
+
 Required methods and their rules:
 
 | Method | Rule |
 | --- | --- |
 | `createOrResume` | Idempotent. A second call for an existing `runId` returns the complete stored record unchanged, `usage` included. Retries can repeat the same run id. |
-| `createOrResume` | Copies `parentRunId`, `subagentRunId`, and `name` on the first insert only. If the caller leaves a field out, leave it out of the record. Do not write `''`. |
+| `createOrResume` | For a chat child, store `parentRunId`, `subagentRunId`, and `name` together on the first insert. A harness agent can have a `subagentRunId` without a parent. |
 | `update` | A patch for an unknown `runId` does nothing. |
 | `get` | Returns `null` for an unknown `runId`. |
 | `findActiveRun` | Must do a real query. A stub that returns `null` makes `reconstructChat` always report `activeRun: null`. A reloaded client then restores the transcript but never resumes the live reply, and nothing reports the fault, because `null` is also correct for an idle thread. |
@@ -977,6 +980,8 @@ and the token totals. Reading every transcript to build that list is slow.
 `SessionIndexStore` keeps one small entry per tenant and thread. The index holds no
 messages. The data of each thread stays in the stores that hold it.
 
+For a child session, set `parentThreadId`. If a tool call started the child, also set `parentToolCallId`.
+
 ```ts
 interface SessionMember {
   userId: string
@@ -988,14 +993,15 @@ interface SessionIndexKey {
   threadId: string
 }
 
-interface SessionIndexEntry {
+type SessionIndexEntry = (
+  | { parentThreadId?: never; parentToolCallId?: never }
+  | { parentThreadId: string; parentToolCallId?: string }
+) & {
   tenantId?: string // with `threadId`, the key of the entry
   threadId: string
   members: Array<SessionMember> // the users who can open the thread. The owner has the role `owner`. Empty for a subagent child
   harness?: string // the name of the setup that runs the thread
   title?: string
-  parentThreadId?: string // the parent thread. A subagent child's own threadId is `subagent:<runId>`
-  parentToolCallId?: string // the tool call in the parent thread that started it
   createdAt: number // epoch ms, the first open
   updatedAt: number // epoch ms, the last change
   pinned?: boolean

@@ -24,6 +24,7 @@ import { Route as ChatClientWatcherStatusRouteImport } from './routes/chat-clien
 import { Route as ClientMountHydrateRouteImport } from './routes/client-mount-hydrate'
 import { Route as DevtoolsChatRouteImport } from './routes/devtools-chat'
 import { Route as DevtoolsGenerationHooksRouteImport } from './routes/devtools-generation-hooks'
+import { Route as DevtoolsMcpRouteImport } from './routes/devtools-mcp'
 import { Route as DevtoolsMemoryRouteImport } from './routes/devtools-memory'
 import { Route as DevtoolsRouteARouteImport } from './routes/devtools-route-a'
 import { Route as DevtoolsRouteBRouteImport } from './routes/devtools-route-b'
@@ -121,6 +122,7 @@ import { Route as ApiContextOverflowRouteImport } from './routes/api.context-ove
 import { Route as ApiCopilotWireRouteImport } from './routes/api.copilot-wire'
 import { Route as ApiCrossModelReplayWireRouteImport } from './routes/api.cross-model-replay-wire'
 import { Route as ApiCustomOutputSchemaToolRouteImport } from './routes/api.custom-output-schema-tool'
+import { Route as ApiDevtoolsMcpRouteImport } from './routes/api.devtools-mcp'
 import { Route as ApiDevtoolsMemoryRouteImport } from './routes/api.devtools-memory'
 import { Route as ApiDurableDeliveryRouteImport } from './routes/api.durable-delivery'
 import { Route as ApiDurableDeliveryCancelRouteImport } from './routes/api.durable-delivery-cancel'
@@ -138,10 +140,12 @@ import { Route as ApiFileSourceWireRouteImport } from './routes/api.file-source-
 import { Route as ApiForeignChunkEventsRouteImport } from './routes/api.foreign-chunk-events'
 import { Route as ApiForeignClientToolRouteImport } from './routes/api.foreign-client-tool'
 import { Route as ApiForeignInterruptRouteImport } from './routes/api.foreign-interrupt'
+import { Route as ApiGatewayInterleavedReasoningRouteImport } from './routes/api.gateway-interleaved-reasoning'
 import { Route as ApiGeminiCustomFetchWireRouteImport } from './routes/api.gemini-custom-fetch-wire'
 import { Route as ApiGeminiEarlyStopRouteImport } from './routes/api.gemini-early-stop'
 import { Route as ApiGeminiImageGaModelsRouteImport } from './routes/api.gemini-image-ga-models'
 import { Route as ApiGeminiInteractionsSystemPromptsWireRouteImport } from './routes/api.gemini-interactions-system-prompts-wire'
+import { Route as ApiGeminiInteractionsToolResultWireRouteImport } from './routes/api.gemini-interactions-tool-result-wire'
 import { Route as ApiGeminiNanoBanana3RouteImport } from './routes/api.gemini-nano-banana-3'
 import { Route as ApiGeminiNativeImageWireRouteImport } from './routes/api.gemini-native-image-wire'
 import { Route as ApiGeminiRequestErrorRouteImport } from './routes/api.gemini-request-error'
@@ -239,6 +243,7 @@ import { Route as ApiOpenaiUsageDetailsRouteImport } from './routes/api.openai-u
 import { Route as ApiOpenaiVideoExpiresAtRouteImport } from './routes/api.openai-video-expires-at'
 import { Route as ApiOpencodeEventsRouteImport } from './routes/api.opencode-events'
 import { Route as ApiOpenrouterAbortAfterGcRouteImport } from './routes/api.openrouter-abort-after-gc'
+import { Route as ApiOpenrouterAudioWireRouteImport } from './routes/api.openrouter-audio-wire'
 import { Route as ApiOpenrouterChatRefusalWireRouteImport } from './routes/api.openrouter-chat-refusal-wire'
 import { Route as ApiOpenrouterCostRouteImport } from './routes/api.openrouter-cost'
 import { Route as ApiOpenrouterDefaultModelOptionsWireRouteImport } from './routes/api.openrouter-default-model-options-wire'
@@ -394,6 +399,11 @@ const DevtoolsChatRoute = DevtoolsChatRouteImport.update({
 const DevtoolsGenerationHooksRoute = DevtoolsGenerationHooksRouteImport.update({
   id: '/devtools-generation-hooks',
   path: '/devtools-generation-hooks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevtoolsMcpRoute = DevtoolsMcpRouteImport.update({
+  id: '/devtools-mcp',
+  path: '/devtools-mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DevtoolsMemoryRoute = DevtoolsMemoryRouteImport.update({
@@ -911,6 +921,11 @@ const ApiCustomOutputSchemaToolRoute =
     path: '/api/custom-output-schema-tool',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiDevtoolsMcpRoute = ApiDevtoolsMcpRouteImport.update({
+  id: '/api/devtools-mcp',
+  path: '/api/devtools-mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiDevtoolsMemoryRoute = ApiDevtoolsMemoryRouteImport.update({
   id: '/api/devtools-memory',
   path: '/api/devtools-memory',
@@ -998,6 +1013,12 @@ const ApiForeignInterruptRoute = ApiForeignInterruptRouteImport.update({
   path: '/api/foreign-interrupt',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGatewayInterleavedReasoningRoute =
+  ApiGatewayInterleavedReasoningRouteImport.update({
+    id: '/api/gateway-interleaved-reasoning',
+    path: '/api/gateway-interleaved-reasoning',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiGeminiCustomFetchWireRoute =
   ApiGeminiCustomFetchWireRouteImport.update({
     id: '/api/gemini-custom-fetch-wire',
@@ -1018,6 +1039,12 @@ const ApiGeminiInteractionsSystemPromptsWireRoute =
   ApiGeminiInteractionsSystemPromptsWireRouteImport.update({
     id: '/api/gemini-interactions-system-prompts-wire',
     path: '/api/gemini-interactions-system-prompts-wire',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiGeminiInteractionsToolResultWireRoute =
+  ApiGeminiInteractionsToolResultWireRouteImport.update({
+    id: '/api/gemini-interactions-tool-result-wire',
+    path: '/api/gemini-interactions-tool-result-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiGeminiNanoBanana3Route = ApiGeminiNanoBanana3RouteImport.update({
@@ -1534,6 +1561,11 @@ const ApiOpenrouterAbortAfterGcRoute =
     path: '/api/openrouter-abort-after-gc',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiOpenrouterAudioWireRoute = ApiOpenrouterAudioWireRouteImport.update({
+  id: '/api/openrouter-audio-wire',
+  path: '/api/openrouter-audio-wire',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOpenrouterChatRefusalWireRoute =
   ApiOpenrouterChatRefusalWireRouteImport.update({
     id: '/api/openrouter-chat-refusal-wire',
@@ -1980,6 +2012,7 @@ export interface FileRoutesByFullPath {
   '/client-mount-hydrate': typeof ClientMountHydrateRoute
   '/devtools-chat': typeof DevtoolsChatRoute
   '/devtools-generation-hooks': typeof DevtoolsGenerationHooksRoute
+  '/devtools-mcp': typeof DevtoolsMcpRoute
   '/devtools-memory': typeof DevtoolsMemoryRoute
   '/devtools-route-a': typeof DevtoolsRouteARoute
   '/devtools-route-b': typeof DevtoolsRouteBRoute
@@ -2076,6 +2109,7 @@ export interface FileRoutesByFullPath {
   '/api/copilot-wire': typeof ApiCopilotWireRoute
   '/api/cross-model-replay-wire': typeof ApiCrossModelReplayWireRoute
   '/api/custom-output-schema-tool': typeof ApiCustomOutputSchemaToolRoute
+  '/api/devtools-mcp': typeof ApiDevtoolsMcpRoute
   '/api/devtools-memory': typeof ApiDevtoolsMemoryRoute
   '/api/durable-delivery': typeof ApiDurableDeliveryRoute
   '/api/durable-delivery-cancel': typeof ApiDurableDeliveryCancelRoute
@@ -2093,10 +2127,12 @@ export interface FileRoutesByFullPath {
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
   '/api/foreign-client-tool': typeof ApiForeignClientToolRoute
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
+  '/api/gateway-interleaved-reasoning': typeof ApiGatewayInterleavedReasoningRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
   '/api/gemini-early-stop': typeof ApiGeminiEarlyStopRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
+  '/api/gemini-interactions-tool-result-wire': typeof ApiGeminiInteractionsToolResultWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-request-error': typeof ApiGeminiRequestErrorRoute
@@ -2194,6 +2230,7 @@ export interface FileRoutesByFullPath {
   '/api/openai-video-expires-at': typeof ApiOpenaiVideoExpiresAtRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
   '/api/openrouter-abort-after-gc': typeof ApiOpenrouterAbortAfterGcRoute
+  '/api/openrouter-audio-wire': typeof ApiOpenrouterAudioWireRoute
   '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
@@ -2291,6 +2328,7 @@ export interface FileRoutesByTo {
   '/client-mount-hydrate': typeof ClientMountHydrateRoute
   '/devtools-chat': typeof DevtoolsChatRoute
   '/devtools-generation-hooks': typeof DevtoolsGenerationHooksRoute
+  '/devtools-mcp': typeof DevtoolsMcpRoute
   '/devtools-memory': typeof DevtoolsMemoryRoute
   '/devtools-route-a': typeof DevtoolsRouteARoute
   '/devtools-route-b': typeof DevtoolsRouteBRoute
@@ -2387,6 +2425,7 @@ export interface FileRoutesByTo {
   '/api/copilot-wire': typeof ApiCopilotWireRoute
   '/api/cross-model-replay-wire': typeof ApiCrossModelReplayWireRoute
   '/api/custom-output-schema-tool': typeof ApiCustomOutputSchemaToolRoute
+  '/api/devtools-mcp': typeof ApiDevtoolsMcpRoute
   '/api/devtools-memory': typeof ApiDevtoolsMemoryRoute
   '/api/durable-delivery': typeof ApiDurableDeliveryRoute
   '/api/durable-delivery-cancel': typeof ApiDurableDeliveryCancelRoute
@@ -2404,10 +2443,12 @@ export interface FileRoutesByTo {
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
   '/api/foreign-client-tool': typeof ApiForeignClientToolRoute
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
+  '/api/gateway-interleaved-reasoning': typeof ApiGatewayInterleavedReasoningRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
   '/api/gemini-early-stop': typeof ApiGeminiEarlyStopRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
+  '/api/gemini-interactions-tool-result-wire': typeof ApiGeminiInteractionsToolResultWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-request-error': typeof ApiGeminiRequestErrorRoute
@@ -2505,6 +2546,7 @@ export interface FileRoutesByTo {
   '/api/openai-video-expires-at': typeof ApiOpenaiVideoExpiresAtRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
   '/api/openrouter-abort-after-gc': typeof ApiOpenrouterAbortAfterGcRoute
+  '/api/openrouter-audio-wire': typeof ApiOpenrouterAudioWireRoute
   '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
@@ -2603,6 +2645,7 @@ export interface FileRoutesById {
   '/client-mount-hydrate': typeof ClientMountHydrateRoute
   '/devtools-chat': typeof DevtoolsChatRoute
   '/devtools-generation-hooks': typeof DevtoolsGenerationHooksRoute
+  '/devtools-mcp': typeof DevtoolsMcpRoute
   '/devtools-memory': typeof DevtoolsMemoryRoute
   '/devtools-route-a': typeof DevtoolsRouteARoute
   '/devtools-route-b': typeof DevtoolsRouteBRoute
@@ -2699,6 +2742,7 @@ export interface FileRoutesById {
   '/api/copilot-wire': typeof ApiCopilotWireRoute
   '/api/cross-model-replay-wire': typeof ApiCrossModelReplayWireRoute
   '/api/custom-output-schema-tool': typeof ApiCustomOutputSchemaToolRoute
+  '/api/devtools-mcp': typeof ApiDevtoolsMcpRoute
   '/api/devtools-memory': typeof ApiDevtoolsMemoryRoute
   '/api/durable-delivery': typeof ApiDurableDeliveryRoute
   '/api/durable-delivery-cancel': typeof ApiDurableDeliveryCancelRoute
@@ -2716,10 +2760,12 @@ export interface FileRoutesById {
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
   '/api/foreign-client-tool': typeof ApiForeignClientToolRoute
   '/api/foreign-interrupt': typeof ApiForeignInterruptRoute
+  '/api/gateway-interleaved-reasoning': typeof ApiGatewayInterleavedReasoningRoute
   '/api/gemini-custom-fetch-wire': typeof ApiGeminiCustomFetchWireRoute
   '/api/gemini-early-stop': typeof ApiGeminiEarlyStopRoute
   '/api/gemini-image-ga-models': typeof ApiGeminiImageGaModelsRoute
   '/api/gemini-interactions-system-prompts-wire': typeof ApiGeminiInteractionsSystemPromptsWireRoute
+  '/api/gemini-interactions-tool-result-wire': typeof ApiGeminiInteractionsToolResultWireRoute
   '/api/gemini-nano-banana-3': typeof ApiGeminiNanoBanana3Route
   '/api/gemini-native-image-wire': typeof ApiGeminiNativeImageWireRoute
   '/api/gemini-request-error': typeof ApiGeminiRequestErrorRoute
@@ -2817,6 +2863,7 @@ export interface FileRoutesById {
   '/api/openai-video-expires-at': typeof ApiOpenaiVideoExpiresAtRoute
   '/api/opencode-events': typeof ApiOpencodeEventsRoute
   '/api/openrouter-abort-after-gc': typeof ApiOpenrouterAbortAfterGcRoute
+  '/api/openrouter-audio-wire': typeof ApiOpenrouterAudioWireRoute
   '/api/openrouter-chat-refusal-wire': typeof ApiOpenrouterChatRefusalWireRoute
   '/api/openrouter-cost': typeof ApiOpenrouterCostRoute
   '/api/openrouter-default-model-options-wire': typeof ApiOpenrouterDefaultModelOptionsWireRoute
@@ -2916,6 +2963,7 @@ export interface FileRouteTypes {
     | '/client-mount-hydrate'
     | '/devtools-chat'
     | '/devtools-generation-hooks'
+    | '/devtools-mcp'
     | '/devtools-memory'
     | '/devtools-route-a'
     | '/devtools-route-b'
@@ -3012,6 +3060,7 @@ export interface FileRouteTypes {
     | '/api/copilot-wire'
     | '/api/cross-model-replay-wire'
     | '/api/custom-output-schema-tool'
+    | '/api/devtools-mcp'
     | '/api/devtools-memory'
     | '/api/durable-delivery'
     | '/api/durable-delivery-cancel'
@@ -3029,10 +3078,12 @@ export interface FileRouteTypes {
     | '/api/foreign-chunk-events'
     | '/api/foreign-client-tool'
     | '/api/foreign-interrupt'
+    | '/api/gateway-interleaved-reasoning'
     | '/api/gemini-custom-fetch-wire'
     | '/api/gemini-early-stop'
     | '/api/gemini-image-ga-models'
     | '/api/gemini-interactions-system-prompts-wire'
+    | '/api/gemini-interactions-tool-result-wire'
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-request-error'
@@ -3130,6 +3181,7 @@ export interface FileRouteTypes {
     | '/api/openai-video-expires-at'
     | '/api/opencode-events'
     | '/api/openrouter-abort-after-gc'
+    | '/api/openrouter-audio-wire'
     | '/api/openrouter-chat-refusal-wire'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
@@ -3227,6 +3279,7 @@ export interface FileRouteTypes {
     | '/client-mount-hydrate'
     | '/devtools-chat'
     | '/devtools-generation-hooks'
+    | '/devtools-mcp'
     | '/devtools-memory'
     | '/devtools-route-a'
     | '/devtools-route-b'
@@ -3323,6 +3376,7 @@ export interface FileRouteTypes {
     | '/api/copilot-wire'
     | '/api/cross-model-replay-wire'
     | '/api/custom-output-schema-tool'
+    | '/api/devtools-mcp'
     | '/api/devtools-memory'
     | '/api/durable-delivery'
     | '/api/durable-delivery-cancel'
@@ -3340,10 +3394,12 @@ export interface FileRouteTypes {
     | '/api/foreign-chunk-events'
     | '/api/foreign-client-tool'
     | '/api/foreign-interrupt'
+    | '/api/gateway-interleaved-reasoning'
     | '/api/gemini-custom-fetch-wire'
     | '/api/gemini-early-stop'
     | '/api/gemini-image-ga-models'
     | '/api/gemini-interactions-system-prompts-wire'
+    | '/api/gemini-interactions-tool-result-wire'
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-request-error'
@@ -3441,6 +3497,7 @@ export interface FileRouteTypes {
     | '/api/openai-video-expires-at'
     | '/api/opencode-events'
     | '/api/openrouter-abort-after-gc'
+    | '/api/openrouter-audio-wire'
     | '/api/openrouter-chat-refusal-wire'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
@@ -3538,6 +3595,7 @@ export interface FileRouteTypes {
     | '/client-mount-hydrate'
     | '/devtools-chat'
     | '/devtools-generation-hooks'
+    | '/devtools-mcp'
     | '/devtools-memory'
     | '/devtools-route-a'
     | '/devtools-route-b'
@@ -3634,6 +3692,7 @@ export interface FileRouteTypes {
     | '/api/copilot-wire'
     | '/api/cross-model-replay-wire'
     | '/api/custom-output-schema-tool'
+    | '/api/devtools-mcp'
     | '/api/devtools-memory'
     | '/api/durable-delivery'
     | '/api/durable-delivery-cancel'
@@ -3651,10 +3710,12 @@ export interface FileRouteTypes {
     | '/api/foreign-chunk-events'
     | '/api/foreign-client-tool'
     | '/api/foreign-interrupt'
+    | '/api/gateway-interleaved-reasoning'
     | '/api/gemini-custom-fetch-wire'
     | '/api/gemini-early-stop'
     | '/api/gemini-image-ga-models'
     | '/api/gemini-interactions-system-prompts-wire'
+    | '/api/gemini-interactions-tool-result-wire'
     | '/api/gemini-nano-banana-3'
     | '/api/gemini-native-image-wire'
     | '/api/gemini-request-error'
@@ -3752,6 +3813,7 @@ export interface FileRouteTypes {
     | '/api/openai-video-expires-at'
     | '/api/opencode-events'
     | '/api/openrouter-abort-after-gc'
+    | '/api/openrouter-audio-wire'
     | '/api/openrouter-chat-refusal-wire'
     | '/api/openrouter-cost'
     | '/api/openrouter-default-model-options-wire'
@@ -3850,6 +3912,7 @@ export interface RootRouteChildren {
   ClientMountHydrateRoute: typeof ClientMountHydrateRoute
   DevtoolsChatRoute: typeof DevtoolsChatRoute
   DevtoolsGenerationHooksRoute: typeof DevtoolsGenerationHooksRoute
+  DevtoolsMcpRoute: typeof DevtoolsMcpRoute
   DevtoolsMemoryRoute: typeof DevtoolsMemoryRoute
   DevtoolsRouteARoute: typeof DevtoolsRouteARoute
   DevtoolsRouteBRoute: typeof DevtoolsRouteBRoute
@@ -3946,6 +4009,7 @@ export interface RootRouteChildren {
   ApiCopilotWireRoute: typeof ApiCopilotWireRoute
   ApiCrossModelReplayWireRoute: typeof ApiCrossModelReplayWireRoute
   ApiCustomOutputSchemaToolRoute: typeof ApiCustomOutputSchemaToolRoute
+  ApiDevtoolsMcpRoute: typeof ApiDevtoolsMcpRoute
   ApiDevtoolsMemoryRoute: typeof ApiDevtoolsMemoryRoute
   ApiDurableDeliveryRoute: typeof ApiDurableDeliveryRoute
   ApiDurableDeliveryCancelRoute: typeof ApiDurableDeliveryCancelRoute
@@ -3963,10 +4027,12 @@ export interface RootRouteChildren {
   ApiForeignChunkEventsRoute: typeof ApiForeignChunkEventsRoute
   ApiForeignClientToolRoute: typeof ApiForeignClientToolRoute
   ApiForeignInterruptRoute: typeof ApiForeignInterruptRoute
+  ApiGatewayInterleavedReasoningRoute: typeof ApiGatewayInterleavedReasoningRoute
   ApiGeminiCustomFetchWireRoute: typeof ApiGeminiCustomFetchWireRoute
   ApiGeminiEarlyStopRoute: typeof ApiGeminiEarlyStopRoute
   ApiGeminiImageGaModelsRoute: typeof ApiGeminiImageGaModelsRoute
   ApiGeminiInteractionsSystemPromptsWireRoute: typeof ApiGeminiInteractionsSystemPromptsWireRoute
+  ApiGeminiInteractionsToolResultWireRoute: typeof ApiGeminiInteractionsToolResultWireRoute
   ApiGeminiNanoBanana3Route: typeof ApiGeminiNanoBanana3Route
   ApiGeminiNativeImageWireRoute: typeof ApiGeminiNativeImageWireRoute
   ApiGeminiRequestErrorRoute: typeof ApiGeminiRequestErrorRoute
@@ -4064,6 +4130,7 @@ export interface RootRouteChildren {
   ApiOpenaiVideoExpiresAtRoute: typeof ApiOpenaiVideoExpiresAtRoute
   ApiOpencodeEventsRoute: typeof ApiOpencodeEventsRoute
   ApiOpenrouterAbortAfterGcRoute: typeof ApiOpenrouterAbortAfterGcRoute
+  ApiOpenrouterAudioWireRoute: typeof ApiOpenrouterAudioWireRoute
   ApiOpenrouterChatRefusalWireRoute: typeof ApiOpenrouterChatRefusalWireRoute
   ApiOpenrouterCostRoute: typeof ApiOpenrouterCostRoute
   ApiOpenrouterDefaultModelOptionsWireRoute: typeof ApiOpenrouterDefaultModelOptionsWireRoute
@@ -4246,6 +4313,13 @@ declare module '@tanstack/react-router' {
       path: '/devtools-generation-hooks'
       fullPath: '/devtools-generation-hooks'
       preLoaderRoute: typeof DevtoolsGenerationHooksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/devtools-mcp': {
+      id: '/devtools-mcp'
+      path: '/devtools-mcp'
+      fullPath: '/devtools-mcp'
+      preLoaderRoute: typeof DevtoolsMcpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/devtools-memory': {
@@ -4927,6 +5001,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCustomOutputSchemaToolRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/devtools-mcp': {
+      id: '/api/devtools-mcp'
+      path: '/api/devtools-mcp'
+      fullPath: '/api/devtools-mcp'
+      preLoaderRoute: typeof ApiDevtoolsMcpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/devtools-memory': {
       id: '/api/devtools-memory'
       path: '/api/devtools-memory'
@@ -5046,6 +5127,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiForeignInterruptRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gateway-interleaved-reasoning': {
+      id: '/api/gateway-interleaved-reasoning'
+      path: '/api/gateway-interleaved-reasoning'
+      fullPath: '/api/gateway-interleaved-reasoning'
+      preLoaderRoute: typeof ApiGatewayInterleavedReasoningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/gemini-custom-fetch-wire': {
       id: '/api/gemini-custom-fetch-wire'
       path: '/api/gemini-custom-fetch-wire'
@@ -5072,6 +5160,13 @@ declare module '@tanstack/react-router' {
       path: '/api/gemini-interactions-system-prompts-wire'
       fullPath: '/api/gemini-interactions-system-prompts-wire'
       preLoaderRoute: typeof ApiGeminiInteractionsSystemPromptsWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/gemini-interactions-tool-result-wire': {
+      id: '/api/gemini-interactions-tool-result-wire'
+      path: '/api/gemini-interactions-tool-result-wire'
+      fullPath: '/api/gemini-interactions-tool-result-wire'
+      preLoaderRoute: typeof ApiGeminiInteractionsToolResultWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/gemini-nano-banana-3': {
@@ -5753,6 +5848,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOpenrouterAbortAfterGcRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/openrouter-audio-wire': {
+      id: '/api/openrouter-audio-wire'
+      path: '/api/openrouter-audio-wire'
+      fullPath: '/api/openrouter-audio-wire'
+      preLoaderRoute: typeof ApiOpenrouterAudioWireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/openrouter-chat-refusal-wire': {
       id: '/api/openrouter-chat-refusal-wire'
       path: '/api/openrouter-chat-refusal-wire'
@@ -6383,6 +6485,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClientMountHydrateRoute: ClientMountHydrateRoute,
   DevtoolsChatRoute: DevtoolsChatRoute,
   DevtoolsGenerationHooksRoute: DevtoolsGenerationHooksRoute,
+  DevtoolsMcpRoute: DevtoolsMcpRoute,
   DevtoolsMemoryRoute: DevtoolsMemoryRoute,
   DevtoolsRouteARoute: DevtoolsRouteARoute,
   DevtoolsRouteBRoute: DevtoolsRouteBRoute,
@@ -6488,6 +6591,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCopilotWireRoute: ApiCopilotWireRoute,
   ApiCrossModelReplayWireRoute: ApiCrossModelReplayWireRoute,
   ApiCustomOutputSchemaToolRoute: ApiCustomOutputSchemaToolRoute,
+  ApiDevtoolsMcpRoute: ApiDevtoolsMcpRoute,
   ApiDevtoolsMemoryRoute: ApiDevtoolsMemoryRoute,
   ApiDurableDeliveryRoute: ApiDurableDeliveryRoute,
   ApiDurableDeliveryCancelRoute: ApiDurableDeliveryCancelRoute,
@@ -6505,11 +6609,14 @@ const rootRouteChildren: RootRouteChildren = {
   ApiForeignChunkEventsRoute: ApiForeignChunkEventsRoute,
   ApiForeignClientToolRoute: ApiForeignClientToolRoute,
   ApiForeignInterruptRoute: ApiForeignInterruptRoute,
+  ApiGatewayInterleavedReasoningRoute: ApiGatewayInterleavedReasoningRoute,
   ApiGeminiCustomFetchWireRoute: ApiGeminiCustomFetchWireRoute,
   ApiGeminiEarlyStopRoute: ApiGeminiEarlyStopRoute,
   ApiGeminiImageGaModelsRoute: ApiGeminiImageGaModelsRoute,
   ApiGeminiInteractionsSystemPromptsWireRoute:
     ApiGeminiInteractionsSystemPromptsWireRoute,
+  ApiGeminiInteractionsToolResultWireRoute:
+    ApiGeminiInteractionsToolResultWireRoute,
   ApiGeminiNanoBanana3Route: ApiGeminiNanoBanana3Route,
   ApiGeminiNativeImageWireRoute: ApiGeminiNativeImageWireRoute,
   ApiGeminiRequestErrorRoute: ApiGeminiRequestErrorRoute,
@@ -6609,6 +6716,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOpenaiVideoExpiresAtRoute: ApiOpenaiVideoExpiresAtRoute,
   ApiOpencodeEventsRoute: ApiOpencodeEventsRoute,
   ApiOpenrouterAbortAfterGcRoute: ApiOpenrouterAbortAfterGcRoute,
+  ApiOpenrouterAudioWireRoute: ApiOpenrouterAudioWireRoute,
   ApiOpenrouterChatRefusalWireRoute: ApiOpenrouterChatRefusalWireRoute,
   ApiOpenrouterCostRoute: ApiOpenrouterCostRoute,
   ApiOpenrouterDefaultModelOptionsWireRoute:

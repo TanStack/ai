@@ -217,7 +217,7 @@ What happens:
 
 - **`maxWaitMs`**: after 10 seconds, the server replies with the chunks it has and `done: false`. The run keeps going and fills the log.
 - **Polling**: `fetchJson` waits `pollIntervalMs`, then sends `GET ?runId=<id>&offset=<offset>`. Each reply holds only new chunks. It stops at `done: true`.
-- **`signal`**: when the client leaves, the run does not stop. It keeps going in the log.
+- **`signal`**: when the client leaves, the run does not stop. It keeps going in the log. To let `stop()` end it, set [`cancelUrl`](../resumable-streams/advanced#cancel-the-run-on-stop).
 - **Reloads**: after a reload, `joinRun` sends `GET ?runId=<id>&offset=-1` to the same handler and reads the run from the start.
 
 `resumeJsonResponse` waits at most 1000 ms for new chunks before it replies. It never calls the model.

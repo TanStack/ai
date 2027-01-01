@@ -139,7 +139,8 @@ What to know:
   - A `data` source: GLB or glTF only.
   - A Meshy task id as a `file` source.
 - With `printerType`, a print size, or both, Meshy also checks the wall thickness. That check takes about 10 seconds. Without them, the analysis takes about 1 second.
-- Set `intendedPrintHeightMm` or `intendedPrintLongestSideMm`, not both. With a printer type but no size, Meshy uses its default size.
+- Set only one size, either `intendedPrintHeightMm` or `intendedPrintLongestSideMm`. With a printer type but no size, Meshy uses its default size.
+- Use a finite number from 1 to 1000 mm, inclusive. An invalid size causes an error before the adapter sends a request.
 - The function has no time limit. Pass `abortSignal: AbortSignal.timeout(ms)` to set one.
 
 ### Repair, color, and split

@@ -6,7 +6,7 @@
  * real local-process sandbox over stdio, exercising the full path: spawn → ACP
  * `initialize`/`newSession`/`prompt` → `session/update` → AG-UI translation.
  */
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, assert, describe, expect, it } from 'vitest'
 import * as fsp from 'node:fs/promises'
 import * as os from 'node:os'
 import * as path from 'node:path'
@@ -15,6 +15,7 @@ import { pathToFileURL } from 'node:url'
 import { localProcessSandbox } from '@tanstack/ai-sandbox-local-process'
 import { SandboxCapability } from '@tanstack/ai-sandbox'
 import { acpCompatible, acpCompatibleText, buildAcpPrompt } from '../src/index'
+import type { AcpSessionUpdate } from '../src/types/acp-types'
 import type { InternalLogger } from '@tanstack/ai/adapter-internals'
 import type {
   AdapterYieldChunk,
@@ -35,6 +36,7 @@ function fakeAcpAgent(
   protocolVersionExpr = 'PROTOCOL_VERSION',
   reply = 'pong',
   promptResultExpr = "{ stopReason: 'end_turn' }",
+  updates: Array<AcpSessionUpdate> = [],
 ): string {
   return `
 import { agent, ndJsonStream, PROTOCOL_VERSION } from ${JSON.stringify(SDK_URL)}
@@ -60,6 +62,9 @@ agent()
   })
   .onRequest('session/prompt', async ({ params, client }) => {
     writeFileSync('acp-prompt.txt', JSON.stringify(params))
+    for (const update of ${JSON.stringify(updates)}) {
+      await client.notify('session/update', { sessionId: params.sessionId, update })
+    }
     await client.notify('session/update', {
       sessionId: params.sessionId,
       update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: ${JSON.stringify(reply)} } },
@@ -178,7 +183,24 @@ describe('acpCompatible config validation', () => {
 describe('acpCompatible in-sandbox adapter (stdio)', () => {
   it('spawns the harness over stdio and streams translated ACP events', async () => {
     const sbx = await provider.create({})
-    await sbx.fs.write('/workspace/fake-acp-agent.mjs', FAKE_ACP_AGENT)
+    const diff = [{ type: 'diff', path: '/a.ts', oldText: 'a', newText: 'b' }]
+    const agent = fakeAcpAgent(undefined, undefined, undefined, [
+      {
+        sessionUpdate: 'tool_call',
+        toolCallId: 'edit',
+        title: 'Edit',
+        kind: 'edit',
+        status: 'in_progress',
+        content: diff,
+        rawOutput: null,
+      },
+      {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'edit',
+        status: 'completed',
+      },
+    ])
+    await sbx.fs.write('/workspace/fake-acp-agent.mjs', agent)
 
     const pi = acpCompatible({
       name: 'pi',
@@ -196,6 +218,10 @@ describe('acpCompatible in-sandbox adapter (stdio)', () => {
     )
 
     expect((chunks[0] as { type: string }).type).toBe('RUN_STARTED')
+    const result = chunks.find((c) => c.type === 'TOOL_CALL_RESULT')
+    expect(result?.toolCallId).toBe('edit')
+    assert(typeof result?.content === 'string')
+    expect(JSON.parse(result.content)).toEqual(diff)
     expect(textOf(chunks)).toContain('pong')
     expect(chunks.some((c) => c.type === 'RUN_FINISHED')).toBe(true)
 

@@ -434,6 +434,17 @@ describe('fold robustness', () => {
   })
 })
 
+it('rejects an applied input with an empty operation id before recovery', () => {
+  const state = emptyLogState()
+  const record = {
+    type: 'harness.input.applied',
+    inputId: 'i',
+    operationId: '',
+    attempt: 1,
+  }
+  expect(() => foldEntry(state, { seq: 1, record })).toThrow('no operation id')
+})
+
 describe('kept host records', () => {
   it('keeps the last records of each type that keep names, and no other', () => {
     const state = emptyLogState()
@@ -1227,6 +1238,17 @@ describe('snapshots', () => {
   it.each([
     ['a state that is not an object', { seq: 1, version: '5', state: 'x' }],
     ['another snapshot version', snapshotOf({}, threadOf(), '4')],
+    [
+      'an applied input without its operation id',
+      snapshotOf({
+        sessions: [
+          [
+            THREAD,
+            snapshotSession({ inputs: [{ inputId: 'i', status: 'applied' }] }),
+          ],
+        ],
+      }),
+    ],
     ['a session with no thread state', snapshotOf({}, null)],
     [
       'a thread state that is not shaped',
