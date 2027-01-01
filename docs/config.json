@@ -266,7 +266,7 @@
           "label": "Streaming",
           "to": "chat/streaming",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-30"
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "Stream Events",
@@ -534,7 +534,7 @@
           "label": "OpenTelemetry",
           "to": "advanced/otel",
           "addedAt": "2026-05-08",
-          "updatedAt": "2026-11-19"
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "Compaction",
@@ -572,6 +572,12 @@
           "to": "ui/solid",
           "addedAt": "2026-08-26",
           "updatedAt": "2026-11-20"
+        },
+        {
+          "label": "Solid 2",
+          "to": "framework/solid2",
+          "addedAt": "2026-11-12",
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "Vue",
@@ -1203,7 +1209,7 @@
           "label": "Evaluate",
           "to": "evaluate/evaluate",
           "addedAt": "2026-09-18",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-18"
         }
       ],
       "tab": "guides"
@@ -1557,7 +1563,7 @@
           "label": "Use from any MCP client",
           "to": "harness/mcp-server",
           "addedAt": "2026-10-13",
-          "updatedAt": "2026-12-16"
+          "updatedAt": "2026-12-27"
         },
         {
           "label": "Use a harness from an editor (ACP)",

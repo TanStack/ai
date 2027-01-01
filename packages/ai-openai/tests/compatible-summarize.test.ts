@@ -14,7 +14,11 @@ function setup(api: 'chat-completions' | 'responses', name?: string) {
     maxRetries: 0,
     fetch: async (_input, init) => {
       requests.push(JSON.parse(String(init?.body)))
-      return new Response('data: [DONE]\n\n', {
+      const done =
+        api === 'responses'
+          ? { type: 'response.completed', response: { status: 'completed' } }
+          : { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }
+      return new Response(`data: ${JSON.stringify(done)}\n\n`, {
         headers: { 'content-type': 'text/event-stream' },
       })
     },
