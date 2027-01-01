@@ -1,5 +1,5 @@
 ---
-"@tanstack/ai-client": patch
+'@tanstack/ai-client': patch
 ---
 
 Keep cancelled audio recordings from affecting later captures.
