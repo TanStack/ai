@@ -524,7 +524,7 @@ Options for special cases:
 
 `stop()` only aborts the local stream. Work that already runs on the provider continues. To cancel or poll that provider job, send `runId` to your own endpoint.
 
-If your `fetcher` returns an SSE `Response`, stopping the generation cancels its body and ends `generate()` even while no events arrive.
+If your `fetcher` returns an SSE `Response`, stopping the generation cancels its body even while no events arrive. If the fetcher has not returned yet, `generate()` waits for it. The client tries to cancel an unused, unlocked body when it arrives.
 
 ### Result transforms
 

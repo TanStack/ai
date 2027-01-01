@@ -17,6 +17,7 @@ import {
 } from './generation-types'
 import { createNoOpVideoDevtoolsBridge } from './devtools-noop'
 import { parseSSEResponse } from './sse-parser'
+import { cancelUnusedResponse } from './response-stream'
 import { restoreInboundChunk } from '@tanstack/ai/client'
 import type { StreamChunk } from '@tanstack/ai/client'
 import type { ByokClient } from './byok'
@@ -391,7 +392,10 @@ export class VideoGenerationClient<TOutput = VideoGenerateResult> {
       ...this.createRunContext(runId, headers),
       signal,
     })
-    if (!ownsRun(this.abortController, abortController)) return
+    if (!ownsRun(this.abortController, abortController)) {
+      cancelUnusedResponse(result)
+      return
+    }
 
     if (result instanceof Response) {
       // Server function returned SSE Response — parse stream
