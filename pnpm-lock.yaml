@@ -2817,6 +2817,9 @@ importers:
       partial-json:
         specifier: ^0.1.7
         version: 0.1.7
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@opentelemetry/api':
         specifier: ^1.10.0
@@ -2827,9 +2830,6 @@ importers:
       arktype:
         specifier: ^2.2.10
         version: 2.2.10
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
 
   packages/ai-a2ui:
     devDependencies:

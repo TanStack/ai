@@ -8,6 +8,7 @@
  * @experimental 3D model generation is experimental and may change.
  */
 
+import * as z from 'zod/mini'
 import { EventType } from '@ag-ui/core'
 import { toRunErrorPayload } from '../error-payload'
 import { resolveDebugOption } from '../../logger/resolve'
@@ -113,7 +114,12 @@ interface Model3dActivityBaseOptions<
   threadId: string
   /** Stable run id. A new one is made when you do not set it. */
   runId?: string
-  /** Time between two status polls, in milliseconds (`stream` and `wait` only). @default 2000 */
+  /**
+   * Time between two status polls, in milliseconds (`stream` and `wait`
+   * only). Must be a finite number from 0 to 2147483647.
+   *
+   * @default 2000
+   */
   pollInterval?: number
   /**
    * Maximum duration of this call, in milliseconds. Composed with
@@ -210,6 +216,9 @@ export type Model3dActivityResult<
 
 const DEFAULT_POLL_INTERVAL_MS = 2000
 const DEFAULT_TIMEOUT_MS = 600_000
+const pollIntervalSchema = z
+  .number()
+  .check(z.nonnegative(), z.lte(2_147_483_647))
 
 function createId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
@@ -444,6 +453,11 @@ async function* run3dModelJob(
   assertPromptFileSourceSupport(options.adapter, options.prompt)
   const { adapter, middleware } = options
   const pollInterval = options.pollInterval ?? DEFAULT_POLL_INTERVAL_MS
+  if (!pollIntervalSchema.safeParse(pollInterval).success) {
+    throw new Error(
+      `Invalid pollInterval: expected a finite number between 0 and 2147483647, got ${String(pollInterval)}`,
+    )
+  }
   const logger = resolveDebugOption(options.debug)
   const startTime = Date.now()
   const abortControls = createActivityAbortControls({

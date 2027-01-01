@@ -327,7 +327,7 @@ The options of `generate3dModel()`:
 | `modelOptions` | `object` | Options for this model only |
 | `stream` | `boolean` | `true` runs the full job and returns events for SSE |
 | `wait` | `boolean` | `true` runs the full job and returns the model. Do not use it with `stream`. |
-| `pollInterval` | `number` | Milliseconds between polls. Default `2000`. |
+| `pollInterval` | `number` | Milliseconds between polls, from `0` to `2147483647`. Wait and stream modes reject invalid values before starting a job. Default `2000`. |
 | `timeout` | `number` | Milliseconds before the run stops. Default `600000` with `stream` or `wait`. |
 | `abortSignal` | `AbortSignal` | Stops the run and cancels the job |
 
