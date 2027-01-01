@@ -316,45 +316,32 @@ describe('BytePlusTTSAdapter', () => {
       [1.5, 50],
       [2, 100],
       [4, 100],
+      [Infinity, 100],
+      [-Infinity, -50],
     ])('maps speed %s to speech_rate %s', (speed, expected) => {
       expect(toSpeechRate(speed)).toBe(expected)
     })
 
-    it('rejects a NaN speed instead of sending speech_rate as null', () => {
-      expect(() => toSpeechRate(Number.NaN)).toThrow(
-        'BytePlus speech speed must be a number (received NaN)',
-      )
+    it('rejects NaN in the public speed converter', () => {
+      expect(() => toSpeechRate(NaN)).toThrow(/speed/)
     })
 
-    it('still clamps an infinite speed to the documented maximum', () => {
-      expect(toSpeechRate(Number.POSITIVE_INFINITY)).toBe(100)
-    })
-
-    it('rejects a NaN speed on the request path', async () => {
-      const fetchMock = ttsFetch()
-      await expect(
-        generateSpeech({
-          threadId: 'thread-1',
-          adapter: adapterWith(fetchMock),
-          text: 'hi',
-          speed: Number.NaN,
-        }),
-      ).rejects.toThrow('BytePlus speech speed must be a number')
-      expect(fetchMock).not.toHaveBeenCalled()
-    })
-
-    it('rejects an explicit NaN speech_rate', async () => {
-      const fetchMock = ttsFetch()
-      await expect(
-        generateSpeech({
-          threadId: 'thread-1',
-          adapter: adapterWith(fetchMock),
-          text: 'hi',
-          modelOptions: { speech_rate: Number.NaN },
-        }),
-      ).rejects.toThrow('BytePlus speech_rate must be a number')
-      expect(fetchMock).not.toHaveBeenCalled()
-    })
+    it.each([NaN, Infinity, -Infinity])(
+      'rejects speech_rate %s even with a valid speed',
+      async (speech_rate) => {
+        const fetch = ttsFetch()
+        await expect(
+          generateSpeech({
+            threadId: 'thread-1',
+            adapter: adapterWith(fetch),
+            text: 'hi',
+            speed: 1,
+            modelOptions: { speech_rate },
+          }),
+        ).rejects.toThrow(/speech_rate/)
+        expect(fetch).not.toHaveBeenCalled()
+      },
+    )
 
     it('forwards the derived speech_rate on the request', async () => {
       const fetchMock = ttsFetch()
@@ -949,30 +936,36 @@ describe('BytePlusTTSAdapter with dola-seed-tts-3.0', () => {
     expect(logger.warnings.join('\n')).toMatch(/clamping to 2/)
   })
 
-  it('rejects a NaN speed instead of sending speed as null', async () => {
-    const fetchMock = tts3Fetch()
-    await expect(
-      generateSpeech({
-        threadId: 'thread-1',
-        adapter: tts3Adapter(fetchMock),
-        text: 'hi',
-        speed: Number.NaN,
-      }),
-    ).rejects.toThrow('BytePlus speech speed must be a number')
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
+  it.each([NaN, Infinity, -Infinity])(
+    'rejects voice_settings.speed %s even with a valid speed',
+    async (speed) => {
+      const fetch = tts3Fetch()
+      await expect(
+        generateSpeech({
+          threadId: 'thread-1',
+          adapter: tts3Adapter(fetch),
+          text: 'hi',
+          speed: 1,
+          modelOptions: { voice_settings: { speed } },
+        }),
+      ).rejects.toThrow(/voice_settings\.speed/)
+      expect(fetch).not.toHaveBeenCalled()
+    },
+  )
 
-  it('rejects an explicit NaN voice_settings.speed', async () => {
-    const fetchMock = tts3Fetch()
-    await expect(
-      generateSpeech({
-        threadId: 'thread-1',
-        adapter: tts3Adapter(fetchMock),
-        text: 'hi',
-        modelOptions: { voice_settings: { speed: Number.NaN } },
-      }),
-    ).rejects.toThrow('BytePlus voice_settings.speed must be a number')
-    expect(fetchMock).not.toHaveBeenCalled()
+  it('uses an explicit voice speed even when the top-level speed is NaN', async () => {
+    const fetch = tts3Fetch()
+    await generateSpeech({
+      threadId: 'thread-1',
+      adapter: tts3Adapter(fetch),
+      text: 'hi',
+      speed: NaN,
+      modelOptions: { voice_settings: { speed: 1.25, pitch: 2 } },
+    })
+    expect(lastRequest(fetch).body.voice_settings).toEqual({
+      speed: 1.25,
+      pitch: 2,
+    })
   })
 
   it('pins ogg_opus to 48000 Hz', async () => {

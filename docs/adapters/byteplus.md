@@ -27,14 +27,14 @@ keywords:
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai-byteplus
-vue: @tanstack/ai-byteplus
-solid: @tanstack/ai-byteplus
-svelte: @tanstack/ai-byteplus
-preact: @tanstack/ai-byteplus
-angular: @tanstack/ai-byteplus
-vanilla: @tanstack/ai-byteplus
-octane: @tanstack/ai-byteplus
+react: @tanstack/ai-byteplus zod@4
+vue: @tanstack/ai-byteplus zod@4
+solid: @tanstack/ai-byteplus zod@4
+svelte: @tanstack/ai-byteplus zod@4
+preact: @tanstack/ai-byteplus zod@4
+angular: @tanstack/ai-byteplus zod@4
+vanilla: @tanstack/ai-byteplus zod@4
+octane: @tanstack/ai-byteplus zod@4
 
 <!-- ::end:tabs -->
 
