@@ -18,7 +18,10 @@ describe('Groq transcription usage', () => {
         Response.json({ text: 'hello world', language: 'en', duration: 7.5 }),
       ),
     )
-    const adapter = createGroqTranscription('whisper-large-v3', 'test-api-key')
+    const adapter = createGroqTranscription(
+      'whisper-large-v3',
+      'test-api-key',
+    )
 
     const result = await adapter.transcribe({
       model: 'whisper-large-v3',
@@ -249,5 +252,147 @@ describe('Groq transcription config.fetch and HTTP error status', () => {
       message: 'Rate limit exceeded',
       code: '429',
     })
+  })
+})
+
+describe('Groq transcription model option validation', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it.each([
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    Number.NEGATIVE_INFINITY,
+    -0.1,
+    1.1,
+  ])(
+    'rejects temperature %s before sending a request',
+    async (temperature) => {
+      const fetchMock = vi.fn(async () => Response.json({ text: 'hello' }))
+      vi.stubGlobal('fetch', fetchMock)
+      const adapter = createGroqTranscription(
+      'whisper-large-v3',
+      'test-api-key',
+    )
+
+      await expect(
+        adapter.transcribe({
+          model: 'whisper-large-v3',
+          audio: new ArrayBuffer(8),
+          logger: testLogger,
+          modelOptions: { temperature },
+        }),
+      ).rejects.toThrow(
+        'Groq transcription temperature must be a finite number between 0 and 1',
+      )
+      expect(fetchMock).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([0, 0.5, 1])(
+    'sends valid temperature %s as a form field',
+    async (temperature) => {
+      const fetchMock = vi.fn(
+        async (_url: string, _init?: RequestInit) =>
+          Response.json({ text: 'hello', language: 'en', duration: 1 }),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      const adapter = createGroqTranscription(
+      'whisper-large-v3',
+      'test-api-key',
+    )
+
+      await adapter.transcribe({
+        model: 'whisper-large-v3',
+        audio: new ArrayBuffer(8),
+        logger: testLogger,
+        modelOptions: { temperature },
+      })
+
+      const form = fetchMock.mock.calls[0]![1]!.body as FormData
+      expect(form.get('temperature')).toBe(String(temperature))
+    },
+  )
+
+  const sparseGranularities = new Array<string>(2)
+  sparseGranularities[1] = 'word'
+
+  it.each([
+    ['an empty array', []],
+    ['an unknown granularity', ['word', 'paragraph']],
+    ['a sparse array', sparseGranularities],
+  ])(
+    'rejects timestamp_granularities with %s before sending a request',
+    async (_label, timestamp_granularities) => {
+      const fetchMock = vi.fn(async () => Response.json({ text: 'hello' }))
+      vi.stubGlobal('fetch', fetchMock)
+      const adapter = createGroqTranscription(
+      'whisper-large-v3',
+      'test-api-key',
+    )
+
+      await expect(
+        adapter.transcribe({
+          model: 'whisper-large-v3',
+          audio: new ArrayBuffer(8),
+          logger: testLogger,
+          modelOptions: {
+            timestamp_granularities: timestamp_granularities as Array<
+              'word' | 'segment'
+            >,
+          },
+        }),
+      ).rejects.toThrow(
+        'Groq transcription timestamp_granularities must be a non-empty array',
+      )
+      expect(fetchMock).not.toHaveBeenCalled()
+    },
+  )
+
+  it('rejects timestamp_granularities without verbose_json', async () => {
+    const fetchMock = vi.fn(async () => Response.json({ text: 'hello' }))
+    vi.stubGlobal('fetch', fetchMock)
+    const adapter = createGroqTranscription(
+      'whisper-large-v3',
+      'test-api-key',
+    )
+
+    await expect(
+      adapter.transcribe({
+        model: 'whisper-large-v3',
+        audio: new ArrayBuffer(8),
+        logger: testLogger,
+        responseFormat: 'json',
+        modelOptions: { timestamp_granularities: ['word'] },
+      }),
+    ).rejects.toThrow(
+      "Groq transcription timestamp_granularities requires responseFormat='verbose_json'",
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('sends valid timestamp_granularities as form fields', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
+      Response.json({ text: 'hello', language: 'en', duration: 1 }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const adapter = createGroqTranscription(
+      'whisper-large-v3',
+      'test-api-key',
+    )
+
+    await adapter.transcribe({
+      model: 'whisper-large-v3',
+      audio: new ArrayBuffer(8),
+      logger: testLogger,
+      modelOptions: { timestamp_granularities: ['word', 'segment'] },
+    })
+
+    const form = fetchMock.mock.calls[0]![1]!.body as FormData
+    expect(form.getAll('timestamp_granularities[]')).toEqual([
+      'word',
+      'segment',
+    ])
   })
 })
