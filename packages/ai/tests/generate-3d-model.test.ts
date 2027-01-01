@@ -58,7 +58,11 @@ class FakeModel3dAdapter extends BaseModel3dAdapter {
 
 function waitFor(
   adapter: FakeModel3dAdapter,
-  extra: { timeout?: number; abortSignal?: AbortSignal } = {},
+  extra: {
+    timeout?: number
+    abortSignal?: AbortSignal
+    pollInterval?: number
+  } = {},
 ) {
   return generate3dModel({
     adapter,
@@ -73,7 +77,7 @@ function waitFor(
 
 function streamFrom(
   adapter: FakeModel3dAdapter,
-  extra: { abortSignal?: AbortSignal } = {},
+  extra: { abortSignal?: AbortSignal; pollInterval?: number } = {},
 ) {
   return generate3dModel({
     adapter,
@@ -187,6 +191,41 @@ describe('generate3dModel', () => {
     await expect(
       waitFor(adapter, { abortSignal: controller.signal }),
     ).rejects.toThrow('user stopped')
+    expect(adapter.createCalls).toBe(0)
+  })
+
+  it.each([
+    Number.NaN,
+    -1,
+    Number.POSITIVE_INFINITY,
+    Number.NEGATIVE_INFINITY,
+    2_147_483_648,
+  ])(
+    'rejects a pollInterval of %s before it creates a job',
+    async (pollInterval) => {
+      const adapter = new FakeModel3dAdapter([{ status: 'completed' }])
+
+      await expect(waitFor(adapter, { pollInterval })).rejects.toThrow(
+        `Invalid pollInterval: expected a finite number between 0 and 2147483647, got ${String(pollInterval)}`,
+      )
+      expect(adapter.createCalls).toBe(0)
+      expect(adapter.statusCalls).toBe(0)
+    },
+  )
+
+  it('ends the stream with RUN_ERROR for an invalid pollInterval', async () => {
+    const adapter = new FakeModel3dAdapter([{ status: 'completed' }])
+
+    const chunks = await collectChunks(
+      streamFrom(adapter, { pollInterval: Number.NaN }),
+    )
+
+    expect(chunks.map(chunkLabel)).toEqual(['RUN_STARTED', 'RUN_ERROR'])
+    expect(chunks.at(-1)).toMatchObject({
+      type: 'RUN_ERROR',
+      message:
+        'Invalid pollInterval: expected a finite number between 0 and 2147483647, got NaN',
+    })
     expect(adapter.createCalls).toBe(0)
   })
 
