@@ -12,6 +12,7 @@ import { resolveDebugOption } from '../../logger/resolve'
 import {
   applyGenerationResultTransforms,
   createGenerationContext,
+  runFailedGenerationUsage,
   runGenerationAbort,
   runGenerationError,
   runGenerationFinish,
@@ -234,6 +235,7 @@ async function runGenerateAudio<
     model,
   })
 
+  let pendingUsage: AudioGenerationResult['usage']
   try {
     const rawResult = await raceWithAbort(
       adapter.generateAudio({
@@ -244,8 +246,13 @@ async function runGenerateAudio<
       }),
       abortControls.signal,
     )
+    pendingUsage = rawResult.usage
+    const result = await raceWithAbort(
+      applyGenerationResultTransforms(mwCtx, rawResult),
+      abortControls.signal,
+    )
+    pendingUsage = undefined
     abortControls.clear()
-    const result = await applyGenerationResultTransforms(mwCtx, rawResult)
     const elapsedMs = Date.now() - startTime
 
     aiEventClient.emit('audio:request:completed', {
@@ -294,6 +301,18 @@ async function runGenerateAudio<
       timestamp: Date.now(),
     })
     if (isActivityAbortError(error, abortControls.signal)) {
+      if (pendingUsage) {
+        aiEventClient.emit('audio:usage', {
+          requestId,
+          model,
+          usage: pendingUsage,
+          modelOptions: rest.modelOptions as
+            | Record<string, unknown>
+            | undefined,
+          timestamp: Date.now(),
+        })
+        await runFailedGenerationUsage(middleware, mwCtx, pendingUsage, logger)
+      }
       await runGenerationAbort(middleware, mwCtx, {
         reason: abortReasonMessage(error, abortControls.signal),
         duration: elapsedMs,

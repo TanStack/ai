@@ -1456,6 +1456,21 @@ export abstract class OpenAIBaseChatCompletionsTextAdapter<
         }
       }
 
+      // The body had no event at all, for example an HTML page or a JSON error
+      // with status 200. The catch below reports it. An abort also ends the
+      // body, but that is not an error.
+      if (
+        !aguiState.hasEmittedRunStarted &&
+        !options.request?.signal?.aborted
+      ) {
+        throw Object.assign(
+          new Error(
+            `${this.name}.chatStream ended before the provider sent any event`,
+          ),
+          { code: 'incomplete-stream' },
+        )
+      }
+
       // Drain lifecycles before classifying the exhausted stream. Waiting for
       // EOF also preserves usage that arrives after the finish_reason chunk.
       if (aguiState.hasEmittedRunStarted) {

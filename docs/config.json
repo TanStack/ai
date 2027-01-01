@@ -13,13 +13,13 @@
           "label": "Overview",
           "to": "getting-started/overview",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-16"
+          "updatedAt": "2026-12-25"
         },
         {
           "label": "Quick Start",
           "to": "getting-started/quick-start",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-16"
+          "updatedAt": "2026-12-25"
         },
         {
           "label": "Quick Start: React Native",
@@ -133,6 +133,11 @@
           "addedAt": "2026-11-06"
         },
         {
+          "label": "Workflow listing",
+          "to": "tutorials/workflow-listing",
+          "addedAt": "2026-12-25"
+        },
+        {
           "label": "Generate Motion",
           "to": "tutorials/generate-motion",
           "addedAt": "2026-11-19"
@@ -226,6 +231,11 @@
           "addedAt": "2026-11-06"
         },
         {
+          "label": "Workflow listing",
+          "to": "framework/react/examples/workflow-listing",
+          "addedAt": "2026-12-25"
+        },
+        {
           "label": "Generate Motion",
           "to": "framework/react/examples/generate-motion",
           "addedAt": "2026-11-19"
@@ -266,7 +276,7 @@
           "label": "Streaming",
           "to": "chat/streaming",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-30"
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "Stream Events",
@@ -504,6 +514,18 @@
       "tab": "guides"
     },
     {
+      "label": "Workflows",
+      "children": [
+        {
+          "label": "Run an AI agent in a Workflow",
+          "to": "advanced/workflow",
+          "addedAt": "2026-12-15",
+          "updatedAt": "2026-12-25"
+        }
+      ],
+      "tab": "guides"
+    },
+    {
       "label": "Middleware",
       "children": [
         {
@@ -534,7 +556,7 @@
           "label": "OpenTelemetry",
           "to": "advanced/otel",
           "addedAt": "2026-05-08",
-          "updatedAt": "2026-11-19"
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "Compaction",
@@ -1209,7 +1231,7 @@
           "label": "Evaluate",
           "to": "evaluate/evaluate",
           "addedAt": "2026-09-18",
-          "updatedAt": "2026-12-14"
+          "updatedAt": "2026-12-18"
         }
       ],
       "tab": "guides"
