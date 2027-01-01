@@ -2,6 +2,7 @@ import { merge } from 'solid-js'
 import type { Component } from 'solid-js'
 import type { InferredClientContext } from '@tanstack/ai-client'
 import type {
+  ChatUIActivitiesOf,
   ChatUIInterruptsOf,
   ChatUISchemaOf,
   ChatUIToolsOf,
@@ -15,7 +16,8 @@ type HeadlessOptions<TOptions> = UseChatOptions<
   ChatUIToolsOf<TOptions>,
   ChatUISchemaOf<TOptions>,
   InferredClientContext<ChatUIToolsOf<TOptions>>,
-  ChatUIInterruptsOf<TOptions>
+  ChatUIInterruptsOf<TOptions>,
+  ChatUIActivitiesOf<TOptions>
 >
 
 type ChatInstanceOverrides<TOptions> = {

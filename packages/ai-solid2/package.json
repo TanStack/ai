@@ -68,20 +68,20 @@
     "@tanstack/markdown": "^1.2.4"
   },
   "peerDependencies": {
-    "@solidjs/web": "^2.0.0-rc.21",
+    "@solidjs/web": "^2.0.6",
     "@tanstack/ai": "workspace:^",
-    "solid-js": "^2.0.0-rc.21"
+    "solid-js": "^2.0.6"
   },
   "devDependencies": {
     "@solidjs/testing-library": "^1.0.0-rc.2",
-    "@solidjs/vite-plugin": "3.0.0-next.57",
-    "@solidjs/web": "^2.0.0-rc.21",
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@solidjs/web": "^2.0.6",
     "@standard-schema/spec": "^1.1.0",
     "@tanstack/ai": "workspace:*",
     "@types/node": "^24.19.5",
     "@vitest/coverage-v8": "5.1.2",
     "jsdom": "^27.4.0",
-    "solid-js": "^2.0.0-rc.21",
+    "solid-js": "^2.0.6",
     "tsdown": "^0.23.12",
     "typescript": "5.9.3",
     "vite": "^8.4.6",

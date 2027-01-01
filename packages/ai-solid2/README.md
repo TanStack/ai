@@ -23,8 +23,8 @@ Use TanStack AI in a Solid 2 app. For Solid 1, use `@tanstack/ai-solid`.
 ## Install
 
 ```bash
-pnpm add @tanstack/ai @tanstack/ai-solid2 solid-js@^2.0.0-rc.21 @solidjs/web@^2.0.0-rc.21
-pnpm add -D @solidjs/vite-plugin@3.0.0-next.57
+pnpm add @tanstack/ai @tanstack/ai-solid2 solid-js@^2.0.6 @solidjs/web@^2.0.6
+pnpm add -D @solidjs/vite-plugin@^3.0.1
 ```
 
 Set `jsxImportSource` to `@solidjs/web` in your TypeScript config. Use `@solidjs/vite-plugin` to compile JSX.

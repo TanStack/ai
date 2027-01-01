@@ -16,6 +16,15 @@ test.afterEach(async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('updates a typed activity and uses the fallback for other activity types', async ({
+  page,
+}) => {
+  await expect(page.getByTestId('sandbox-status')).toHaveText('starting')
+  await expect(page.getByTestId('other-activity')).toHaveText('deploy.progress')
+  await page.getByRole('button', { name: 'Update part' }).click()
+  await expect(page.getByTestId('sandbox-status')).toHaveText('ready')
+})
+
 test('keeps a part draft and focus when its message is replaced', async ({
   page,
 }) => {

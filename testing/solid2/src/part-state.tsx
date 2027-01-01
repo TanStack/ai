@@ -9,7 +9,17 @@ const UI = createChatUI(
       layout: (props) => <props.Messages />,
       message: (props) => <props.Parts />,
     },
+    activitiesComponents: {
+      'sandbox.status': (props) => (
+        <output data-testid="sandbox-status">
+          {props.part.content.status}
+        </output>
+      ),
+    },
     partsComponents: {
+      activity: (props) => (
+        <output data-testid="other-activity">{props.part.activityType}</output>
+      ),
       text: (props) => {
         const [draft, setDraft] = createSignal('')
         return (
@@ -28,10 +38,27 @@ const UI = createChatUI(
 )
 
 export function PartState() {
+  const activity = (status: string) => ({
+    id: 'sandbox',
+    role: 'activity' as const,
+    parts: [
+      {
+        type: 'activity' as const,
+        activityType: 'sandbox.status',
+        content: { status, provider: 'e2b' },
+      },
+      {
+        type: 'activity' as const,
+        activityType: 'deploy.progress',
+        content: { step: 1 },
+      },
+    ],
+  })
   const chat = useChat({
     threadId: 'part-state',
     connection: { async *connect() {} },
     initialMessages: [
+      activity('starting'),
       {
         id: 'streaming-part',
         role: 'assistant',
@@ -41,6 +68,7 @@ export function PartState() {
   })
   const finish = () =>
     chat.setMessages([
+      activity('ready'),
       {
         id: 'streaming-part',
         role: 'assistant',
@@ -49,9 +77,7 @@ export function PartState() {
     ])
   return (
     <section aria-label="Part state fixture">
-      <UI.Provider chat={chat}>
-        <UI.Message message={chat.messages()[0]!} />
-      </UI.Provider>
+      <UI.Chat chat={chat} />
       <button type="button" onClick={finish}>
         Update part
       </button>

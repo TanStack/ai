@@ -21,7 +21,7 @@ For Solid 1, keep [`@tanstack/ai-solid`](../ui/solid). The packages target diffe
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-solid: @tanstack/ai @tanstack/ai-solid2 @tanstack/ai-openai solid-js@^2.0.0-rc.21 @solidjs/web@^2.0.0-rc.21
+solid: @tanstack/ai @tanstack/ai-solid2 @tanstack/ai-openai solid-js@^2.0.6 @solidjs/web@^2.0.6
 
 <!-- ::end:tabs -->
 
@@ -29,7 +29,7 @@ solid: @tanstack/ai @tanstack/ai-solid2 @tanstack/ai-openai solid-js@^2.0.0-rc.2
 
 <!-- ::start:tabs variant="package-manager" mode="dev-install" -->
 
-solid: @solidjs/vite-plugin@3.0.0-next.57 vite typescript
+solid: @solidjs/vite-plugin@^3.0.1 vite typescript
 
 <!-- ::end:tabs -->
 
@@ -116,7 +116,7 @@ export function Chat() {
         onSubmit={(event) => {
           event.preventDefault()
           const text = input().trim()
-          if (!text || chat.isLoading()) return
+          if (!text || chat.isLoading() || chat.hasPendingInterrupts()) return
           void chat.sendMessage(text)
           setInput('')
         }}
@@ -126,7 +126,9 @@ export function Chat() {
           value={input()}
           onInput={(event) => setInput(event.currentTarget.value)}
         />
-        <button type="submit" disabled={chat.isLoading()}>Send</button>
+        <button type="submit" disabled={chat.isLoading() || chat.hasPendingInterrupts()}>
+          Send
+        </button>
       </form>
       <p role="alert">{chat.error()?.message}</p>
     </section>
@@ -159,6 +161,14 @@ Send a message and the reply appears in the page.
 The root entry retains chat, generation, recorder, BYOK, and WebMCP hooks. It also re-exports the client helpers. Generation hooks cover image, audio, speech, transcription, summarization, video, and the experimental 3D model hook.
 
 The `/ui` entry provides `createChatHook` and the chat components. The `/byok` entry provides the framework-independent keyring helpers.
+
+## Use client features in Solid 2
+
+- Call `hasPendingInterrupts()` to see whether the chat needs a response before you send another message.
+- For a sandbox approval, call `respondToSandboxApproval(approvalId, granted)`.
+- Pass your activity types to `useChat({ activities, ...options })`. In `createChatUI`, register a component for each type in `activitiesComponents`. Other types use `partsComponents.activity`.
+- Pass `genUi` to send the activity types that each adapter requests.
+- Import `SmoothStrategy` and `StreamHttpError` from `@tanstack/ai-solid2`.
 
 Solid 2 batches signal writes. In tests, wait for the update or call `flush()` before an assertion that needs the committed value.
 

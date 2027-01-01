@@ -1,4 +1,5 @@
 import type {
+  AnyActivityTypeDefinition,
   AnyClientTool,
   InterruptDefinition,
   InferSchemaType,
@@ -73,8 +74,8 @@ export type DeepPartial<T> =
  * validation still runs against the schema passed to `chat({ outputSchema })`
  * on the server route.
  *
- * Note: Connection changes will recreate the ChatClient instance.
- * To update these options, remount the component or use a key prop.
+ * Only a threadId change recreates the client. Remount the component to
+ * change the connection for the same thread.
  */
 export type UseChatOptions<
   TTools extends ReadonlyArray<AnyClientTool> = any,
@@ -82,8 +83,9 @@ export type UseChatOptions<
   TContext = InferredClientContext<TTools>,
   TInterrupts extends ReadonlyArray<InterruptDefinition<any, any, any, any>> =
     readonly [],
+  TActivities extends ReadonlyArray<AnyActivityTypeDefinition> = readonly [],
 > = DistributedOmit<
-  ChatClientOptions<TTools, TContext, TInterrupts>,
+  ChatClientOptions<TTools, TContext, TInterrupts, TActivities>,
   | 'onMessagesChange'
   | 'onLoadingChange'
   | 'onErrorChange'
@@ -118,10 +120,12 @@ export type UseChatReturn<
   TSchema extends SchemaInput | undefined = undefined,
   TInterrupts extends ReadonlyArray<InterruptDefinition<any, any, any, any>> =
     readonly [],
+  TActivities extends ReadonlyArray<AnyActivityTypeDefinition> = readonly [],
 > = BaseUseChatReturn<
   TTools,
   TSchema extends SchemaInput ? InferSchemaType<TSchema> : unknown,
-  TInterrupts
+  TInterrupts,
+  TActivities
 > &
   (TSchema extends SchemaInput
     ? {
@@ -143,13 +147,19 @@ interface BaseUseChatReturn<
   TData = unknown,
   TInterrupts extends ReadonlyArray<InterruptDefinition<any, any, any, any>> =
     readonly [],
+  TActivities extends ReadonlyArray<AnyActivityTypeDefinition> = readonly [],
 > {
   /**
    * Current messages in the conversation. When `outputSchema` is supplied,
    * `messages()[i].parts.find(p => p.type === 'structured-output')` is typed
    * by the schema — `data: T`, `partial: DeepPartial<T>`.
+   *
+   * Activity parts are typed too: `part.activityType === 'sandbox.status'`
+   * narrows `content` for a built-in type or a type in `activities`.
    */
-  messages: Accessor<ReadonlyArray<UIMessage<TTools, TData>>>
+  messages: Accessor<
+    ReadonlyArray<UIMessage<TTools, TData, undefined, TActivities>>
+  >
 
   /**
    * Pending messages queued while the client is busy (streaming, claiming a
@@ -192,6 +202,14 @@ interface BaseUseChatReturn<
   }) => Promise<void>
 
   /**
+   * Answer a pending `sandbox.approval` row, then continue the run.
+   */
+  respondToSandboxApproval: (
+    approvalId: string,
+    granted: boolean,
+  ) => Promise<void>
+
+  /**
    * The id of the run this client has in flight — one it started or rejoined —
    * or `null` when there is none (including while a run sits paused on an
    * interrupt, waiting on approval).
@@ -207,6 +225,8 @@ interface BaseUseChatReturn<
   interruptErrors: Accessor<
     ChatInterruptState<TTools, TInterrupts>['interruptErrors']
   >
+  /** True while an interrupt blocks normal input, including a pending client tool. */
+  hasPendingInterrupts: Accessor<boolean>
   resuming: Accessor<boolean>
   resolveInterrupts: {
     (approved: boolean): void

@@ -10,6 +10,7 @@ import type {
   StructuredOutputPart,
 } from '@tanstack/ai-client'
 import type {
+  AnyActivityTypeDefinition,
   AnyClientTool,
   InterruptDefinition,
   InferSchemaType,
@@ -33,9 +34,11 @@ export function useChat<
   const TInterrupts extends ReadonlyArray<
     InterruptDefinition<any, any, any, any>
   > = readonly [],
+  const TActivities extends ReadonlyArray<AnyActivityTypeDefinition> =
+    readonly [],
 >(
-  options: UseChatOptions<TTools, TSchema, TContext, TInterrupts>,
-): UseChatReturn<TTools, TSchema, TInterrupts> {
+  options: UseChatOptions<TTools, TSchema, TContext, TInterrupts, TActivities>,
+): UseChatReturn<TTools, TSchema, TInterrupts, TActivities> {
   // The hook's identity is its `threadId`. Reload with the same `threadId`
   // restores the same conversation.
 
@@ -60,7 +63,7 @@ export function useChat<
     const transport = options.connection
       ? { connection: options.connection }
       : { fetcher: options.fetcher }
-    const instance = new ChatClient<TTools, TContext, TInterrupts>({
+    return new ChatClient<TTools, TContext, TInterrupts, TActivities>({
       devtoolsBridgeFactory: createChatDevtoolsBridge,
       ...transport,
       ...(options.initialMessages !== undefined && {
@@ -106,6 +109,7 @@ export function useChat<
       // Untracked: a tools change must not rebuild the client. The effect
       // below syncs it instead.
       tools: untrack(() => options.tools),
+      ...(options.genUi !== undefined && { genUi: options.genUi }),
       ...(options.interrupts !== undefined && {
         interrupts: options.interrupts,
       }),
@@ -119,7 +123,6 @@ export function useChat<
         options.onInterruptStateChange?.(nextInterruptState, context)
       },
     })
-    return instance
   }
   // Only the thread id replaces the client. Other reactive options are
   // synchronized below without discarding the transcript.
@@ -182,6 +185,10 @@ export function useChat<
     },
   )
   createEffect(
+    () => ({ target: client(), genUi: options.genUi }),
+    ({ target, genUi }) => target.updateOptions({ genUi: genUi ?? [] }),
+  )
+  createEffect(
     () => ({ target: client(), live: options.live }),
     ({ target, live }) => {
       if (live) target.subscribe()
@@ -235,6 +242,9 @@ export function useChat<
   }) => {
     await client().addToolResult(result)
   }
+
+  const respondToSandboxApproval = (approvalId: string, granted: boolean) =>
+    client().respondToSandboxApproval(approvalId, granted)
 
   const cancelQueued = (id: string) => client().cancelQueued(id)
 
@@ -329,10 +339,12 @@ export function useChat<
     setMessages: setMessagesManually,
     clear,
     addToolResult,
+    respondToSandboxApproval,
     cancelQueued,
     runId: pick('runId'),
     interrupts,
     interruptErrors,
+    hasPendingInterrupts: () => interruptState().hasPendingInterrupts,
     resuming,
     resolveInterrupts,
     cancelInterrupts,
@@ -340,5 +352,5 @@ export function useChat<
     resumeInterruptsUnsafe,
     partial,
     final,
-  } as unknown as UseChatReturn<TTools, TSchema, TInterrupts>
+  } as unknown as UseChatReturn<TTools, TSchema, TInterrupts, TActivities>
 }

@@ -1,4 +1,5 @@
 import { renderHook, waitFor } from '@solidjs/testing-library'
+import { defineGenUIAdapter } from '@tanstack/ai'
 import { ChatClient } from '@tanstack/ai-client'
 import { createSignal, flush } from 'solid-js'
 import { describe, expect, it, vi } from 'vitest'
@@ -27,6 +28,7 @@ describe('useChat', () => {
       )
       const chat = rendered.result
 
+      expect(chat.hasPendingInterrupts()).toBe(true)
       expect(Object.isFrozen(chat.interrupts())).toBe(true)
       expect(chat.interrupts()[0]).toMatchObject({
         id: 'staged-interrupt',
@@ -62,6 +64,9 @@ describe('useChat', () => {
     })
 
     it('delegates every root interrupt control to ChatClient', async () => {
+      const approval = vi
+        .spyOn(ChatClient.prototype, 'respondToSandboxApproval')
+        .mockResolvedValue(undefined)
       const resolve = vi
         .spyOn(ChatClient.prototype, 'resolveInterrupts')
         .mockImplementation(() => {})
@@ -84,6 +89,10 @@ describe('useChat', () => {
       const resolver = () => undefined
       const resume = [{ interruptId: 'one', status: 'cancelled' as const }]
 
+      expect(chat.hasPendingInterrupts()).toBe(false)
+      await chat.respondToSandboxApproval('sandbox-1', true)
+      expect(approval).toHaveBeenCalledWith('sandbox-1', true)
+      approval.mockRestore()
       chat.resolveInterrupts(resolver)
       chat.cancelInterrupts()
       chat.retryInterrupts()
@@ -94,6 +103,46 @@ describe('useChat', () => {
       expect(retry).toHaveBeenCalledOnce()
       expect(unsafe).toHaveBeenCalledWith(resume, undefined)
     })
+  })
+
+  it('sends only the activity types requested by the current GenUI adapters', async () => {
+    const adapter = defineGenUIAdapter({
+      name: 'surfaces',
+      client: { sendActivityTypes: ['surface-ui'], extractSurfaces: () => [] },
+    })
+    const [enabled, setEnabled] = createSignal(true)
+    const onConnect = vi.fn()
+    const { result } = renderHook(() =>
+      useChat({
+        threadId: 'activities',
+        connection: createMockConnectionAdapter({
+          chunks: createTextChunks('done'),
+          onConnect,
+        }),
+        initialMessages: [
+          {
+            id: 'form',
+            role: 'activity',
+            parts: [
+              { type: 'activity', activityType: 'surface-ui', content: {} },
+            ],
+          },
+        ],
+        get genUi() {
+          return enabled() ? [adapter] : undefined
+        },
+      }),
+    )
+    await result.sendMessage('Edit the form')
+    expect(onConnect.mock.calls[0]?.[0]).toContainEqual(
+      expect.objectContaining({ id: 'form' }),
+    )
+    setEnabled(false)
+    flush()
+    await result.sendMessage('Continue')
+    expect(onConnect.mock.calls[1]?.[0]).not.toContainEqual(
+      expect.objectContaining({ id: 'form' }),
+    )
   })
 
   describe('initialization', () => {
@@ -368,6 +417,57 @@ describe('useChat', () => {
 
       expect(users).toEqual([1, 1])
     })
+    it.each(['unmount', 'thread replacement'])(
+      'aborts a pending client tool on %s and ignores its late result',
+      async (action) => {
+        let signal: AbortSignal | undefined
+        let finish: (value: unknown) => void = () => {}
+        const onConnect = vi.fn()
+        const connection = createMockConnectionAdapter({
+          chunks: createToolCallChunks([
+            { id: 'tc-1', name: 'late_tool', arguments: '{}' },
+          ]),
+          onConnect,
+        })
+        const { result, cleanup } = renderHook(() => {
+          const [threadId, setThreadId] = createSignal('first-thread')
+          const chat = useChat({
+            connection,
+            get threadId() {
+              return threadId()
+            },
+            tools: [
+              {
+                __toolSide: 'client' as const,
+                name: 'late_tool',
+                description: 'Ignores its abort signal',
+                execute: (
+                  _input: unknown,
+                  context?: { abortSignal?: AbortSignal },
+                ) => {
+                  signal = context?.abortSignal
+                  return new Promise((resolve) => {
+                    finish = resolve
+                  })
+                },
+              },
+            ],
+          })
+          return { chat, setThreadId }
+        })
+
+        const sent = result.chat.sendMessage('go')
+        await waitFor(() => expect(signal?.aborted).toBe(false))
+        if (action === 'unmount') cleanup()
+        else result.setThreadId('second-thread')
+        await waitFor(() => expect(signal?.aborted).toBe(true))
+
+        finish({ ok: true })
+        await sent
+        expect(onConnect).toHaveBeenCalledTimes(1)
+      },
+    )
+
     it('should update messages via onMessagesChange callback', async () => {
       const chunks = createTextChunks('Hello, world!')
       const adapter = createMockConnectionAdapter({ chunks })
