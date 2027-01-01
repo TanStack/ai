@@ -113,7 +113,12 @@ interface Model3dActivityBaseOptions<
   threadId: string
   /** Stable run id. A new one is made when you do not set it. */
   runId?: string
-  /** Time between two status polls, in milliseconds (`stream` and `wait` only). @default 2000 */
+  /**
+   * Time between two status polls, in milliseconds (`stream` and `wait`
+   * only). Must be a finite number from 0 to 2147483647.
+   *
+   * @default 2000
+   */
   pollInterval?: number
   /**
    * Maximum duration of this call, in milliseconds. Composed with
@@ -444,6 +449,18 @@ async function* run3dModelJob(
   assertPromptFileSourceSupport(options.adapter, options.prompt)
   const { adapter, middleware } = options
   const pollInterval = options.pollInterval ?? DEFAULT_POLL_INTERVAL_MS
+  // Reject before a job is created: `setTimeout` clamps a NaN, negative,
+  // infinite, or over-2^31-1 delay to about 1 ms, so the poll loop below
+  // would hammer the provider instead of waiting the asked-for interval.
+  if (
+    !Number.isFinite(pollInterval) ||
+    pollInterval < 0 ||
+    pollInterval > 2_147_483_647
+  ) {
+    throw new Error(
+      `Invalid pollInterval: expected a finite number between 0 and 2147483647, got ${String(pollInterval)}`,
+    )
+  }
   const logger = resolveDebugOption(options.debug)
   const startTime = Date.now()
   const abortControls = createActivityAbortControls({
