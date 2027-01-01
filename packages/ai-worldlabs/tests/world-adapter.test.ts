@@ -396,6 +396,49 @@ describe('World Labs world adapter', () => {
     ).rejects.toThrow(/exactly one of/)
   })
 
+  it('rejects an empty images list before any request', async () => {
+    const fetchImpl = vi.fn()
+    await expect(
+      generateMarble(fetchImpl, { modelOptions: { images: [] } }),
+    ).rejects.toThrow(/images must contain at least one image/)
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY])(
+    'rejects a non-finite azimuth (%s) before any request',
+    async (azimuth) => {
+      const fetchImpl = vi.fn()
+      await expect(
+        generateMarble(fetchImpl, {
+          modelOptions: {
+            images: [{ uri: 'https://example.com/a.jpg', azimuth }],
+          },
+        }),
+      ).rejects.toThrow(/azimuth must be a finite number/)
+      expect(fetchImpl).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([Number.NaN, 0, -1, Number.POSITIVE_INFINITY, 2_147_483_648])(
+    'rejects an invalid pollIntervalMs (%s) before any request',
+    async (pollIntervalMs) => {
+      const fetchImpl = vi.fn()
+      await expect(
+        generateMarble(fetchImpl, { modelOptions: { pollIntervalMs } }),
+      ).rejects.toThrow(/pollIntervalMs must be a finite number/)
+      expect(fetchImpl).not.toHaveBeenCalled()
+    },
+  )
+
+  it('ignores pollIntervalMs when wait is false', async () => {
+    const fetchImpl = vi.fn(async () => completedWorld())
+    const result = await generateMarble(fetchImpl, {
+      modelOptions: { wait: false, pollIntervalMs: Number.POSITIVE_INFINITY },
+    })
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+    expect(result.status).toBe('ready')
+  })
+
   it('aborts while waiting to poll', async () => {
     const controller = new AbortController()
     const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
