@@ -110,7 +110,7 @@ function validateMotionOptions(
     if (
       !Array.isArray(formats) ||
       formats.length === 0 ||
-      formats.some((format) => !isFormat(format))
+      Array.from(formats).some((format) => !isFormat(format))
     ) {
       const received = Array.isArray(formats)
         ? formats.join(', ') || '[]'
