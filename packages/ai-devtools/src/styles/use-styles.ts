@@ -1984,6 +1984,7 @@ const stylesFactory = (theme: 'light' | 'dark') => {
       `,
       rowHeader: css`
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: ${size[2]};
         font-size: ${fontSize.xs};

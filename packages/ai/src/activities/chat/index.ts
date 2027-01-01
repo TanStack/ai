@@ -179,6 +179,7 @@ import { provideRunDisconnect } from './middleware/run-disconnect'
 import { CapabilityRegistry } from './middleware/capabilities'
 import { validateCapabilities } from './middleware/validate'
 import { MCPManager, mergeMcpContextIntoMessages } from './mcp/manager'
+import { mcpStateChunk } from './mcp/devtools'
 import type {
   InterruptBinding,
   InterruptSubmissionError,
@@ -7696,6 +7697,61 @@ async function applyMcpToTextOptions(
   }
 }
 
+/**
+ * `applyMcpToTextOptions` for the streaming paths. Returns the MCP state for
+ * the devtools. When discovery fails, it sends that state and then throws, so
+ * the devtools show which server stopped the run. No engine exists yet, so
+ * RUN_STARTED, which must be first, also comes from here.
+ */
+async function* applyMcpToStream(
+  mcpManager: MCPManager,
+  textOptions: Parameters<typeof applyMcpToTextOptions>[1],
+  run: {
+    threadId: string
+    runId?: string
+    subagentName?: string
+    abortController?: AbortController
+  },
+): AsyncGenerator<StreamChunk, ReturnType<MCPManager['snapshot']>, void> {
+  try {
+    await applyMcpToTextOptions(
+      mcpManager,
+      textOptions,
+      run.abortController?.signal,
+    )
+  } catch (error) {
+    const mcpState = mcpManager.snapshot(run.subagentName)
+    if (mcpState) {
+      const timestamp = Date.now()
+      const runId = run.runId ?? `run-${timestamp}`
+      yield {
+        type: EventType.RUN_STARTED,
+        threadId: run.threadId,
+        runId,
+        timestamp,
+      }
+      yield mcpStateChunk(mcpState, runId)
+    }
+    throw error
+  }
+  return mcpManager.snapshot(run.subagentName)
+}
+
+/**
+ * Sends the MCP state right after RUN_STARTED, because AG-UI allows no event
+ * before it. The engine sends RUN_STARTED once.
+ */
+async function* withMcpState(
+  run: AsyncIterable<StreamChunk>,
+  mcpState: NonNullable<ReturnType<MCPManager['snapshot']>>,
+): AsyncGenerator<StreamChunk> {
+  for await (const chunk of run) {
+    yield chunk
+    if (chunk.type === EventType.RUN_STARTED)
+      yield mcpStateChunk(mcpState, chunk.runId)
+  }
+}
+
 async function* runChatEngine(
   options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, boolean>,
   engineRef: DeliveryEngineRef,
@@ -7719,13 +7775,8 @@ async function* runChatEngine(
       mcp.attachResources !== undefined)
       ? MCPManager.from(mcp)
       : null
-  if (mcpManager) {
-    await applyMcpToTextOptions(
-      mcpManager,
-      textOptions,
-      options.abortController?.signal,
-    )
-  }
+  const mcpState =
+    mcpManager && (yield* applyMcpToStream(mcpManager, textOptions, options))
 
   const engine = new TextEngine(
     {
@@ -7744,7 +7795,7 @@ async function* runChatEngine(
   engineRef.current = engine
 
   try {
-    yield* engine.run()
+    yield* mcpState ? withMcpState(engine.run(), mcpState) : engine.run()
   } finally {
     if (mcpManager) {
       await mcpManager.dispose()
@@ -8936,13 +8987,8 @@ async function* runStreamingStructuredOutputImpl<TSchema extends SchemaInput>(
       mcp.attachResources !== undefined)
       ? MCPManager.from(mcp)
       : null
-  if (mcpManager) {
-    await applyMcpToTextOptions(
-      mcpManager,
-      textOptions,
-      options.abortController?.signal,
-    )
-  }
+  const mcpState =
+    mcpManager && (yield* applyMcpToStream(mcpManager, textOptions, options))
 
   // Inputs may be UIMessages (from useChat) or ModelMessages (from server-side
   // callers). TextEngine handles the conversion uniformly.
@@ -8970,7 +9016,7 @@ async function* runStreamingStructuredOutputImpl<TSchema extends SchemaInput>(
   engineRef.current = engine
 
   try {
-    yield* engine.run()
+    yield* mcpState ? withMcpState(engine.run(), mcpState) : engine.run()
   } finally {
     if (mcpManager) {
       await mcpManager.dispose()

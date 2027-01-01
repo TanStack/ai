@@ -8,7 +8,7 @@
  * its connections closed when the run drains — proving the pool genuinely
  * satisfies the `MCPToolSource` shape `chat({ mcp })` consumes.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   InMemoryTransport,
   SUPPORTED_PROTOCOL_VERSIONS,
@@ -18,7 +18,11 @@ import { EventType, chat } from '@tanstack/ai'
 import type { AdapterYieldChunk, AnyTextAdapter } from '@tanstack/ai'
 import type { Transport } from '@modelcontextprotocol/client'
 import { createMCPClients } from '../src/pool'
-import { makeServerWithWeatherTool } from './helpers/in-memory-server'
+import {
+  makeServerWithWeatherTool,
+  makeServerWithBrokenToolList,
+  makeServerWithFailingTool,
+} from './helpers/in-memory-server'
 
 /**
  * Minimal text adapter: captures the tool names handed to `chatStream` (so we
@@ -90,10 +94,10 @@ async function* textEvents(): AsyncGenerator<AdapterYieldChunk> {
   }
 }
 
-async function drain(stream: AsyncIterable<unknown>): Promise<void> {
-  for await (const _chunk of stream) {
-    // discard
-  }
+async function drain(stream: AsyncIterable<unknown>): Promise<Array<unknown>> {
+  const chunks: Array<unknown> = []
+  for await (const chunk of stream) chunks.push(chunk)
+  return chunks
 }
 
 async function runPoolChat(transport: Transport, connection?: 'keep-alive') {
@@ -114,11 +118,15 @@ async function runPoolChat(transport: Transport, connection?: 'keep-alive') {
       ...(connection === undefined ? {} : { connection }),
     },
   })
-  await drain(stream)
-  return { pool, closeSpy, seenTools }
+  const chunks = await drain(stream)
+  return { pool, closeSpy, seenTools, chunks }
 }
 
 describe('createMCPClients pool → chat({ mcp })', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   it("discovers the pool's prefixed tools and closes the pool after the run", async () => {
     const { clientTransport } = await makeServerWithWeatherTool()
     const { seenTools, closeSpy } = await runPoolChat(clientTransport)
@@ -136,6 +144,79 @@ describe('createMCPClients pool → chat({ mcp })', () => {
     expect(closeSpy).not.toHaveBeenCalled()
     await pool.close() // clean up the kept-alive connection
   })
+
+  it('names the server of each pool client for the devtools', async () => {
+    vi.stubEnv('NODE_ENV', 'development')
+    const { clientTransport } = await makeServerWithWeatherTool()
+    const { chunks } = await runPoolChat(clientTransport)
+
+    expect(chunks).toContainEqual(
+      expect.objectContaining({
+        name: 'mcp:state',
+        value: expect.objectContaining({
+          servers: [
+            {
+              prefix: 'weather',
+              name: 'weather',
+              version: '1.0.0',
+              tools: [expect.objectContaining({ name: 'weather_get_weather' })],
+            },
+          ],
+        }),
+      }),
+    )
+  })
+
+  it.each([true, false])(
+    'attributes tools and errors without prefixes (broken list: %s)',
+    async (broken) => {
+      vi.stubEnv('NODE_ENV', 'development')
+      const first = await makeServerWithWeatherTool()
+      const second = await (broken
+        ? makeServerWithBrokenToolList()
+        : makeServerWithFailingTool())
+      const pool = await createMCPClients({
+        first: { transport: first.clientTransport, prefix: '' },
+        second: { transport: second.clientTransport, prefix: '' },
+      })
+      let offered: Array<string> = []
+      const chunks = await drain(
+        chat({
+          threadId: 'pool',
+          adapter: makeMockAdapter((names) => {
+            offered = names
+          }),
+          messages: [{ role: 'user', content: 'hi' }],
+          mcp: { clients: [pool], onDiscoveryError: () => {} },
+        }),
+      )
+      expect(offered).toEqual(broken ? [] : ['get_weather', 'always_fails'])
+      expect(chunks).toContainEqual(
+        expect.objectContaining({
+          name: 'mcp:state',
+          value: expect.objectContaining({
+            servers: [
+              {
+                name: 'weather',
+                version: '1.0.0',
+                tools: [expect.objectContaining({ name: 'get_weather' })],
+              },
+              broken
+                ? expect.objectContaining({
+                    name: 'broken-list',
+                    tools: [],
+                    error: expect.stringContaining('tools/list unavailable'),
+                  })
+                : expect.objectContaining({
+                    name: 'failing',
+                    tools: [expect.objectContaining({ name: 'always_fails' })],
+                  }),
+            ],
+          }),
+        }),
+      )
+    },
+  )
 
   it('discovers tools from a spec 2026 server', async () => {
     const clientTransport = await makeModernWeatherTransport()

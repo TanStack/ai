@@ -65,6 +65,7 @@ import type {
   ElicitRequest,
   ElicitResult,
   GetPromptResult,
+  Implementation,
   McpSubscription,
   PriorDiscovery,
   Prompt,
@@ -115,6 +116,13 @@ export interface MCPClient<
    * Optional so an existing hand-rolled `MCPClient` keeps compiling.
    */
   readonly instructions?: string
+  /**
+   * The server's name and version from the connect handshake. `undefined`
+   * when the server sends none.
+   *
+   * Optional so an existing hand-rolled `MCPClient` keeps compiling.
+   */
+  readonly serverInfo?: Implementation
   /**
    * The `server/discover` result of this connection, or the `prior` it
    * adopted. Save it and pass it back as `prior: { kind: 'modern', discover }`
@@ -253,6 +261,7 @@ class MCPClientImpl<TServer extends ServerDescriptor> implements Omit<
 > {
   capabilities: TServer['capabilities'] = {}
   instructions: string | undefined
+  serverInfo: Implementation | undefined
   experimental_events?: MCPEvents | ManagedMCPEvents
   readonly #client: Client
   #closed = false
@@ -262,7 +271,8 @@ class MCPClientImpl<TServer extends ServerDescriptor> implements Omit<
   #toolDefinitions?: Map<string, McpToolDef>
   // Open only after a spec 2026 connect when the server can report list changes.
   #listSubscription?: McpSubscription
-  private readonly prefix?: string
+  // Read by chat() for the MCP tab without requesting transport settings.
+  readonly prefix?: string
   // The ORIGINAL serializable transport config (undefined for clients built
   // from a ready-made Transport instance, which is single-use / not reconnectable).
   readonly #transport: TransportConfig | undefined
@@ -400,6 +410,7 @@ class MCPClientImpl<TServer extends ServerDescriptor> implements Omit<
       })
       this.capabilities = this.#client.getServerCapabilities() ?? {}
       this.instructions = this.#client.getInstructions()
+      this.serverInfo = this.#client.getServerVersion()
       this.experimental_events = this.#createEventsApi()
       // A failed listen only means that list changes are not pushed.
       // The connection still works, so the error does not fail connect.
