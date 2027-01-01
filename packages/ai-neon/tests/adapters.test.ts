@@ -88,7 +88,11 @@ describe('neon summarize adapter', () => {
       fetch: async (input, init) => {
         expect(new Request(input).url).toBe(`${HOST}/openai/v1/responses`)
         bodies.push(JSON.parse(String(init?.body)))
-        return new Response('', {
+        const done = {
+          type: 'response.completed',
+          response: { status: 'completed' },
+        }
+        return new Response(`data: ${JSON.stringify(done)}\n\n`, {
           headers: { 'content-type': 'text/event-stream' },
         })
       },
