@@ -72,7 +72,8 @@
   "dependencies": {
     "@google/genai": "^2.10.0",
     "@tanstack/ai-utils": "workspace:^",
-    "partial-json": "^0.1.7"
+    "partial-json": "^0.1.7",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "@tanstack/ai": "workspace:^"
@@ -80,7 +81,6 @@
   "devDependencies": {
     "@tanstack/ai": "workspace:*",
     "@vitest/coverage-v8": "5.1.2",
-    "vite": "^8.4.6",
-    "zod": "^4.6.7"
+    "vite": "^8.4.6"
   }
 }

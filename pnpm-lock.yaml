@@ -3458,6 +3458,9 @@ importers:
       partial-json:
         specifier: ^0.1.7
         version: 0.1.7
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@tanstack/ai':
         specifier: workspace:*
@@ -3468,9 +3471,6 @@ importers:
       vite:
         specifier: ^8.4.6
         version: 8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.6)(sass-embedded@1.108.2)(sass@1.108.2)(terser@5.44.1)(tsx@4.23.16)(yaml@2.9.0)
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
 
   packages/ai-generative-ui:
     devDependencies:

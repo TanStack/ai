@@ -1,7 +1,14 @@
+import * as z from 'zod/mini'
 import { FileState } from '../client/enums'
 import { createGeminiClient, getGeminiApiKeyFromEnv } from '../utils'
 import type { GeminiVideoMetadata } from '../message-types'
 import type { VideoPart } from '@tanstack/ai'
+
+const pollIntervalSchema = z.number().check(z.positive(), z.lte(2_147_483_647))
+const timeoutSchema = z.union([
+  z.number().check(z.nonnegative()),
+  z.literal(Number.POSITIVE_INFINITY),
+])
 
 /**
  * A file uploaded to the Gemini Files API and ready to reference in a message.
@@ -63,20 +70,12 @@ export async function uploadGeminiFile(
     abortSignal,
   } = options
 
-  // Validate before uploading: a NaN/negative/oversized poll interval makes
-  // setTimeout fire after ~1ms, busy-polling the Files API, and a NaN
-  // timeout makes the deadline comparison always false, so a file stuck in
-  // PROCESSING would be polled forever.
-  if (
-    !Number.isFinite(pollIntervalMs) ||
-    pollIntervalMs <= 0 ||
-    pollIntervalMs > 2_147_483_647
-  ) {
+  if (!pollIntervalSchema.safeParse(pollIntervalMs).success) {
     throw new Error(
       `pollIntervalMs must be a finite number greater than 0 and at most 2147483647, got ${pollIntervalMs}.`,
     )
   }
-  if (Number.isNaN(timeoutMs) || timeoutMs < 0) {
+  if (!timeoutSchema.safeParse(timeoutMs).success) {
     throw new Error(
       `timeoutMs must be a non-negative number, got ${timeoutMs}.`,
     )
