@@ -679,8 +679,7 @@ export abstract class SessionTurn<
     const toolCallInputId = savedTool?.inputId ?? turn.inputId
     // While a person answers the thread, no model runs. A resolve and a
     // tool turn still run: they answer work that started before.
-    const isHeld =
-      this.humanHandoff() !== undefined && !turn.answers && !tool
+    const isHeld = this.humanHandoff() !== undefined && !turn.answers && !tool
     if (turn.kind === 'operator' || isHeld) return this.runWithoutModel(turn)
     const stopTimer = this.startTimeout(turn.inputId, operation)
     this.publishStarted(operation)
