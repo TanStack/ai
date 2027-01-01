@@ -75,11 +75,26 @@ async function settleVideoUrl<
     body?: ReadableStream<Uint8Array>
     contentType?: string
   },
->(result: T) {
+>(result: T, signal?: AbortSignal) {
   if (result.url !== undefined && result.body && !result.body.locked) {
-    await result.body.cancel().catch(() => {})
+    void result.body.cancel().catch(() => {})
   }
-  return await inlineVideoStream(result)
+  return await raceWithAbort(inlineVideoStream(result, signal), signal)
+}
+
+async function getVideoWithAbort(
+  download: Promise<VideoUrlResult | VideoStreamResult>,
+  signal?: AbortSignal,
+) {
+  return await raceWithAbort(download, signal).catch((error: unknown) => {
+    download.then(
+      (late) => {
+        if ('body' in late) void late.body?.cancel().catch(() => undefined)
+      },
+      () => undefined,
+    )
+    throw error
+  })
 }
 
 /** The adapter kind this activity handles */
@@ -697,19 +712,7 @@ async function* runStreamingVideoGeneration<
         // The caller can abort when it reads the status above.
         abortControls.signal?.throwIfAborted()
         const download = adapter.getVideo(jobResult.jobId, signalOptions)
-        const video = await raceWithAbort(download, abortControls.signal).catch(
-          (error: unknown) => {
-            // Nobody reads a video stream that comes after the abort, so
-            // cancel its body to close the download.
-            download.then(
-              (late) => {
-                if ('body' in late) late.body?.cancel().catch(() => undefined)
-              },
-              () => undefined,
-            )
-            throw error
-          },
-        )
+        const video = await getVideoWithAbort(download, abortControls.signal)
 
         logger.output(
           `activity=generateVideo jobId=${jobResult.jobId} status=completed`,
@@ -733,6 +736,7 @@ async function* runStreamingVideoGeneration<
         }
         const result = await settleVideoUrl(
           await applyGenerationResultTransforms(mwCtx, rawResult),
+          abortControls.signal,
         )
 
         // Fire finish before yielding the terminal chunks: the generation has
@@ -1022,7 +1026,7 @@ async function runGetVideoJobStatus<
     // surface as itself, not be relabelled "failed to get video URL" and then
     // re-reported to the very middleware that threw.
     try {
-      video = await raceWithAbort(
+      video = await getVideoWithAbort(
         adapter.getVideo(jobId, signalOptions),
         signal,
       )
@@ -1097,7 +1101,7 @@ async function runGetVideoJobStatus<
     })
     let result: VideoJobStatusResult
     try {
-      result = await settleVideoUrl(transformed)
+      result = await settleVideoUrl(transformed, signal)
     } catch (error) {
       if (signal?.aborted) throw error
       // The download broke mid-stream: the job is terminal, so fail the run.

@@ -134,6 +134,7 @@ import { Route as ApiEvaluateGeminiRouteImport } from './routes/api.evaluate-gem
 import { Route as ApiEvaluateHttpStatusRouteImport } from './routes/api.evaluate-http-status'
 import { Route as ApiEvaluateRefusalRouteImport } from './routes/api.evaluate-refusal'
 import { Route as ApiEvaluateUsageOnFailureRouteImport } from './routes/api.evaluate-usage-on-failure'
+import { Route as ApiEvaluateWrapFetchWireRouteImport } from './routes/api.evaluate-wrap-fetch-wire'
 import { Route as ApiFakeTextRouteImport } from './routes/api.fake-text'
 import { Route as ApiFileSourceWireRouteImport } from './routes/api.file-source-wire'
 import { Route as ApiForeignChunkEventsRouteImport } from './routes/api.foreign-chunk-events'
@@ -302,9 +303,11 @@ import { Route as ApiUseChatHiddenViewRouteImport } from './routes/api.use-chat-
 import { Route as ApiVercelGatewayDecisionRouteImport } from './routes/api.vercel-gateway-decision'
 import { Route as ApiVercelGatewayRerankRouteImport } from './routes/api.vercel-gateway-rerank'
 import { Route as ApiVideoRouteImport } from './routes/api.video'
+import { Route as ApiVideoBodyAbortRouteImport } from './routes/api.video-body-abort'
 import { Route as ApiVideoLiveRouteImport } from './routes/api.video-live'
 import { Route as ApiVoiceRouteImport } from './routes/api.voice'
 import { Route as ApiWebMcpPageToolsRouteImport } from './routes/api.web-mcp-page-tools'
+import { Route as ApiWorkflowOrchestrationRouteImport } from './routes/api.workflow-orchestration'
 import { Route as ApiWorldRouteImport } from './routes/api.world'
 import { Route as ApiWrapFetchWireRouteImport } from './routes/api.wrap-fetch-wire'
 import { Route as ApiAiSdkResumeSplatRouteImport } from './routes/api.ai-sdk-resume.$'
@@ -981,6 +984,12 @@ const ApiEvaluateUsageOnFailureRoute =
   ApiEvaluateUsageOnFailureRouteImport.update({
     id: '/api/evaluate-usage-on-failure',
     path: '/api/evaluate-usage-on-failure',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiEvaluateWrapFetchWireRoute =
+  ApiEvaluateWrapFetchWireRouteImport.update({
+    id: '/api/evaluate-wrap-fetch-wire',
+    path: '/api/evaluate-wrap-fetch-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiFakeTextRoute = ApiFakeTextRouteImport.update({
@@ -1883,6 +1892,11 @@ const ApiVideoRoute = ApiVideoRouteImport.update({
   path: '/api/video',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVideoBodyAbortRoute = ApiVideoBodyAbortRouteImport.update({
+  id: '/api/video-body-abort',
+  path: '/api/video-body-abort',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiVideoLiveRoute = ApiVideoLiveRouteImport.update({
   id: '/api/video-live',
   path: '/api/video-live',
@@ -1898,6 +1912,12 @@ const ApiWebMcpPageToolsRoute = ApiWebMcpPageToolsRouteImport.update({
   path: '/api/web-mcp-page-tools',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWorkflowOrchestrationRoute =
+  ApiWorkflowOrchestrationRouteImport.update({
+    id: '/api/workflow-orchestration',
+    path: '/api/workflow-orchestration',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiWorldRoute = ApiWorldRouteImport.update({
   id: '/api/world',
   path: '/api/world',
@@ -2121,6 +2141,7 @@ export interface FileRoutesByFullPath {
   '/api/evaluate-http-status': typeof ApiEvaluateHttpStatusRoute
   '/api/evaluate-refusal': typeof ApiEvaluateRefusalRoute
   '/api/evaluate-usage-on-failure': typeof ApiEvaluateUsageOnFailureRoute
+  '/api/evaluate-wrap-fetch-wire': typeof ApiEvaluateWrapFetchWireRoute
   '/api/fake-text': typeof ApiFakeTextRoute
   '/api/file-source-wire': typeof ApiFileSourceWireRoute
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
@@ -2289,9 +2310,11 @@ export interface FileRoutesByFullPath {
   '/api/vercel-gateway-decision': typeof ApiVercelGatewayDecisionRoute
   '/api/vercel-gateway-rerank': typeof ApiVercelGatewayRerankRoute
   '/api/video': typeof ApiVideoRouteWithChildren
+  '/api/video-body-abort': typeof ApiVideoBodyAbortRoute
   '/api/video-live': typeof ApiVideoLiveRoute
   '/api/voice': typeof ApiVoiceRoute
   '/api/web-mcp-page-tools': typeof ApiWebMcpPageToolsRoute
+  '/api/workflow-orchestration': typeof ApiWorkflowOrchestrationRoute
   '/api/world': typeof ApiWorldRoute
   '/api/wrap-fetch-wire': typeof ApiWrapFetchWireRoute
   '/$provider/': typeof ProviderIndexRoute
@@ -2437,6 +2460,7 @@ export interface FileRoutesByTo {
   '/api/evaluate-http-status': typeof ApiEvaluateHttpStatusRoute
   '/api/evaluate-refusal': typeof ApiEvaluateRefusalRoute
   '/api/evaluate-usage-on-failure': typeof ApiEvaluateUsageOnFailureRoute
+  '/api/evaluate-wrap-fetch-wire': typeof ApiEvaluateWrapFetchWireRoute
   '/api/fake-text': typeof ApiFakeTextRoute
   '/api/file-source-wire': typeof ApiFileSourceWireRoute
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
@@ -2605,9 +2629,11 @@ export interface FileRoutesByTo {
   '/api/vercel-gateway-decision': typeof ApiVercelGatewayDecisionRoute
   '/api/vercel-gateway-rerank': typeof ApiVercelGatewayRerankRoute
   '/api/video': typeof ApiVideoRouteWithChildren
+  '/api/video-body-abort': typeof ApiVideoBodyAbortRoute
   '/api/video-live': typeof ApiVideoLiveRoute
   '/api/voice': typeof ApiVoiceRoute
   '/api/web-mcp-page-tools': typeof ApiWebMcpPageToolsRoute
+  '/api/workflow-orchestration': typeof ApiWorkflowOrchestrationRoute
   '/api/world': typeof ApiWorldRoute
   '/api/wrap-fetch-wire': typeof ApiWrapFetchWireRoute
   '/$provider': typeof ProviderIndexRoute
@@ -2754,6 +2780,7 @@ export interface FileRoutesById {
   '/api/evaluate-http-status': typeof ApiEvaluateHttpStatusRoute
   '/api/evaluate-refusal': typeof ApiEvaluateRefusalRoute
   '/api/evaluate-usage-on-failure': typeof ApiEvaluateUsageOnFailureRoute
+  '/api/evaluate-wrap-fetch-wire': typeof ApiEvaluateWrapFetchWireRoute
   '/api/fake-text': typeof ApiFakeTextRoute
   '/api/file-source-wire': typeof ApiFileSourceWireRoute
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
@@ -2922,9 +2949,11 @@ export interface FileRoutesById {
   '/api/vercel-gateway-decision': typeof ApiVercelGatewayDecisionRoute
   '/api/vercel-gateway-rerank': typeof ApiVercelGatewayRerankRoute
   '/api/video': typeof ApiVideoRouteWithChildren
+  '/api/video-body-abort': typeof ApiVideoBodyAbortRoute
   '/api/video-live': typeof ApiVideoLiveRoute
   '/api/voice': typeof ApiVoiceRoute
   '/api/web-mcp-page-tools': typeof ApiWebMcpPageToolsRoute
+  '/api/workflow-orchestration': typeof ApiWorkflowOrchestrationRoute
   '/api/world': typeof ApiWorldRoute
   '/api/wrap-fetch-wire': typeof ApiWrapFetchWireRoute
   '/$provider/': typeof ProviderIndexRoute
@@ -3072,6 +3101,7 @@ export interface FileRouteTypes {
     | '/api/evaluate-http-status'
     | '/api/evaluate-refusal'
     | '/api/evaluate-usage-on-failure'
+    | '/api/evaluate-wrap-fetch-wire'
     | '/api/fake-text'
     | '/api/file-source-wire'
     | '/api/foreign-chunk-events'
@@ -3240,9 +3270,11 @@ export interface FileRouteTypes {
     | '/api/vercel-gateway-decision'
     | '/api/vercel-gateway-rerank'
     | '/api/video'
+    | '/api/video-body-abort'
     | '/api/video-live'
     | '/api/voice'
     | '/api/web-mcp-page-tools'
+    | '/api/workflow-orchestration'
     | '/api/world'
     | '/api/wrap-fetch-wire'
     | '/$provider/'
@@ -3388,6 +3420,7 @@ export interface FileRouteTypes {
     | '/api/evaluate-http-status'
     | '/api/evaluate-refusal'
     | '/api/evaluate-usage-on-failure'
+    | '/api/evaluate-wrap-fetch-wire'
     | '/api/fake-text'
     | '/api/file-source-wire'
     | '/api/foreign-chunk-events'
@@ -3556,9 +3589,11 @@ export interface FileRouteTypes {
     | '/api/vercel-gateway-decision'
     | '/api/vercel-gateway-rerank'
     | '/api/video'
+    | '/api/video-body-abort'
     | '/api/video-live'
     | '/api/voice'
     | '/api/web-mcp-page-tools'
+    | '/api/workflow-orchestration'
     | '/api/world'
     | '/api/wrap-fetch-wire'
     | '/$provider'
@@ -3704,6 +3739,7 @@ export interface FileRouteTypes {
     | '/api/evaluate-http-status'
     | '/api/evaluate-refusal'
     | '/api/evaluate-usage-on-failure'
+    | '/api/evaluate-wrap-fetch-wire'
     | '/api/fake-text'
     | '/api/file-source-wire'
     | '/api/foreign-chunk-events'
@@ -3872,9 +3908,11 @@ export interface FileRouteTypes {
     | '/api/vercel-gateway-decision'
     | '/api/vercel-gateway-rerank'
     | '/api/video'
+    | '/api/video-body-abort'
     | '/api/video-live'
     | '/api/voice'
     | '/api/web-mcp-page-tools'
+    | '/api/workflow-orchestration'
     | '/api/world'
     | '/api/wrap-fetch-wire'
     | '/$provider/'
@@ -4021,6 +4059,7 @@ export interface RootRouteChildren {
   ApiEvaluateHttpStatusRoute: typeof ApiEvaluateHttpStatusRoute
   ApiEvaluateRefusalRoute: typeof ApiEvaluateRefusalRoute
   ApiEvaluateUsageOnFailureRoute: typeof ApiEvaluateUsageOnFailureRoute
+  ApiEvaluateWrapFetchWireRoute: typeof ApiEvaluateWrapFetchWireRoute
   ApiFakeTextRoute: typeof ApiFakeTextRoute
   ApiFileSourceWireRoute: typeof ApiFileSourceWireRoute
   ApiForeignChunkEventsRoute: typeof ApiForeignChunkEventsRoute
@@ -4189,9 +4228,11 @@ export interface RootRouteChildren {
   ApiVercelGatewayDecisionRoute: typeof ApiVercelGatewayDecisionRoute
   ApiVercelGatewayRerankRoute: typeof ApiVercelGatewayRerankRoute
   ApiVideoRoute: typeof ApiVideoRouteWithChildren
+  ApiVideoBodyAbortRoute: typeof ApiVideoBodyAbortRoute
   ApiVideoLiveRoute: typeof ApiVideoLiveRoute
   ApiVoiceRoute: typeof ApiVoiceRoute
   ApiWebMcpPageToolsRoute: typeof ApiWebMcpPageToolsRoute
+  ApiWorkflowOrchestrationRoute: typeof ApiWorkflowOrchestrationRoute
   ApiWorldRoute: typeof ApiWorldRoute
   ApiWrapFetchWireRoute: typeof ApiWrapFetchWireRoute
   ProviderIndexRoute: typeof ProviderIndexRoute
@@ -5083,6 +5124,13 @@ declare module '@tanstack/react-router' {
       path: '/api/evaluate-usage-on-failure'
       fullPath: '/api/evaluate-usage-on-failure'
       preLoaderRoute: typeof ApiEvaluateUsageOnFailureRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/evaluate-wrap-fetch-wire': {
+      id: '/api/evaluate-wrap-fetch-wire'
+      path: '/api/evaluate-wrap-fetch-wire'
+      fullPath: '/api/evaluate-wrap-fetch-wire'
+      preLoaderRoute: typeof ApiEvaluateWrapFetchWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/fake-text': {
@@ -6261,6 +6309,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVideoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/video-body-abort': {
+      id: '/api/video-body-abort'
+      path: '/api/video-body-abort'
+      fullPath: '/api/video-body-abort'
+      preLoaderRoute: typeof ApiVideoBodyAbortRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/video-live': {
       id: '/api/video-live'
       path: '/api/video-live'
@@ -6280,6 +6335,13 @@ declare module '@tanstack/react-router' {
       path: '/api/web-mcp-page-tools'
       fullPath: '/api/web-mcp-page-tools'
       preLoaderRoute: typeof ApiWebMcpPageToolsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/workflow-orchestration': {
+      id: '/api/workflow-orchestration'
+      path: '/api/workflow-orchestration'
+      fullPath: '/api/workflow-orchestration'
+      preLoaderRoute: typeof ApiWorkflowOrchestrationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/world': {
@@ -6603,6 +6665,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEvaluateHttpStatusRoute: ApiEvaluateHttpStatusRoute,
   ApiEvaluateRefusalRoute: ApiEvaluateRefusalRoute,
   ApiEvaluateUsageOnFailureRoute: ApiEvaluateUsageOnFailureRoute,
+  ApiEvaluateWrapFetchWireRoute: ApiEvaluateWrapFetchWireRoute,
   ApiFakeTextRoute: ApiFakeTextRoute,
   ApiFileSourceWireRoute: ApiFileSourceWireRoute,
   ApiForeignChunkEventsRoute: ApiForeignChunkEventsRoute,
@@ -6781,9 +6844,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiVercelGatewayDecisionRoute: ApiVercelGatewayDecisionRoute,
   ApiVercelGatewayRerankRoute: ApiVercelGatewayRerankRoute,
   ApiVideoRoute: ApiVideoRouteWithChildren,
+  ApiVideoBodyAbortRoute: ApiVideoBodyAbortRoute,
   ApiVideoLiveRoute: ApiVideoLiveRoute,
   ApiVoiceRoute: ApiVoiceRoute,
   ApiWebMcpPageToolsRoute: ApiWebMcpPageToolsRoute,
+  ApiWorkflowOrchestrationRoute: ApiWorkflowOrchestrationRoute,
   ApiWorldRoute: ApiWorldRoute,
   ApiWrapFetchWireRoute: ApiWrapFetchWireRoute,
   ProviderIndexRoute: ProviderIndexRoute,

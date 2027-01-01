@@ -300,16 +300,22 @@ async function runSummarize(
     ...(abortControls.signal ? { abortSignal: abortControls.signal } : {}),
   }
 
+  let pendingUsage: SummarizationResult['usage'] | undefined
   try {
     const rawResult = await raceWithAbort(
       adapter.summarize(summarizeOptions),
       abortControls.signal,
     )
-    abortControls.clear()
     // Transforms run before anything observes the result — the same order every
     // media activity uses — so the run record and the returned value are the
     // same object.
-    const result = await applyGenerationResultTransforms(mwCtx, rawResult)
+    pendingUsage = rawResult.usage
+    const result = await raceWithAbort(
+      applyGenerationResultTransforms(mwCtx, rawResult),
+      abortControls.signal,
+    )
+    pendingUsage = undefined
+    abortControls.clear()
 
     const duration = Date.now() - startTime
     const outputLength = result.summary.length
@@ -348,7 +354,10 @@ async function runSummarize(
     abortControls.clear()
     const duration = Date.now() - startTime
     // A run cut off at `maxLength` fails, but the provider billed it.
-    const usage = readErrorUsage(error)
+    const usage =
+      (isActivityAbortError(error, abortControls.signal)
+        ? pendingUsage
+        : undefined) ?? readErrorUsage(error)
     if (usage) {
       aiEventClient.emit('summarize:usage', {
         requestId,
@@ -495,6 +504,7 @@ async function* runNativeSummarizeStream(
   const { adapter, middleware, modelOptions } = options
   const mwCtx = createGenerationContext({
     requestId: createId('summarize'),
+    signal,
     activity: 'summarize',
     provider: adapter.name,
     model: adapter.model,
@@ -510,6 +520,7 @@ async function* runNativeSummarizeStream(
   // Tracks whether a terminal hook already fired, so the `finally` can report an
   // abandoned stream without double-firing. Mirrors the streaming video path.
   let settled = false
+  let pendingUsage: TokenUsage | undefined
   const reportUsage = async (usage: TokenUsage) => {
     aiEventClient.emit('summarize:usage', {
       requestId: mwCtx.requestId,
@@ -530,10 +541,12 @@ async function* runNativeSummarizeStream(
         if (usage) await reportUsage(usage)
       }
       if (chunk.type === 'CUSTOM' && chunk.name === 'generation:result') {
-        const result = await applyGenerationResultTransforms<unknown>(
-          mwCtx,
-          chunk.value,
+        pendingUsage = usageOf(chunk.value)
+        const result = await raceWithAbort(
+          applyGenerationResultTransforms<unknown>(mwCtx, chunk.value),
+          signal,
         )
+        pendingUsage = undefined
         const usage = usageOf(result)
         // Finish before yielding the terminal chunks: a consumer that stops
         // reading once it has the result must not trip the abandonment path.
@@ -567,6 +580,15 @@ async function* runNativeSummarizeStream(
     settled = true
     const duration = Date.now() - startTime
     if (isActivityAbortError(error, signal)) {
+      if (pendingUsage) {
+        aiEventClient.emit('summarize:usage', {
+          requestId: mwCtx.requestId,
+          model: adapter.model,
+          usage: pendingUsage,
+          timestamp: Date.now(),
+        })
+        await runFailedGenerationUsage(middleware, mwCtx, pendingUsage, logger)
+      }
       await runGenerationAbort(middleware, mwCtx, {
         reason: abortReasonMessage(error, signal),
         duration,

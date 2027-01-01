@@ -3256,6 +3256,16 @@ export abstract class OpenAIBaseResponsesTextAdapter<
           ...(errorPayload.code !== undefined && { code: errorPayload.code }),
         },
       }
+      return
+    }
+
+    if (!aguiState.hasEmittedRunStarted && !options.request?.signal?.aborted) {
+      throw Object.assign(
+        new Error(
+          `${this.name}.chatStream ended before the provider sent any event`,
+        ),
+        { code: 'incomplete-stream' },
+      )
     }
   }
 
