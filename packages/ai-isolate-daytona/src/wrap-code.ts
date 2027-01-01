@@ -14,13 +14,10 @@ export function wrapCode(
     const __hostProcess = globalThis.process;
 
     ${wrapReplayCode(code, tools, toolResults)}
-      .then(({ status, json }) => {
+      .then(({ json }) => {
         __hostConsole.log(${JSON.stringify(resultMarker)} + json);
-        // A suspended program can still have timers. Flush stdout before exit,
-        // including when a tool argument could not be serialized.
-        if (status !== 'done') {
-          __hostProcess?.stdout.write('', () => __hostProcess.exit());
-        }
+        // The program can leave a timer active. Flush stdout before exit.
+        __hostProcess?.stdout.write('', () => __hostProcess.exit());
       });
   `
 }

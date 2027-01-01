@@ -52,6 +52,16 @@ class FakeMediaRecorderNoStopNoData extends FakeMediaRecorder {
   }
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (error: Error) => void
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise
+    reject = rejectPromise
+  })
+  return { promise, resolve, reject }
+}
+
 function makeStream() {
   const track = { stop: vi.fn() }
   return {
@@ -218,6 +228,86 @@ describe('AudioRecorder', () => {
     expect(rejected).toBe(1)
     expect(resolved).toBe(0)
     expect(recorder.state).toBe('idle')
+  })
+
+  it('keeps a cancelled finalization from affecting the next recording', async () => {
+    let capture = 0
+    class DistinctRecorder extends FakeMediaRecorder {
+      override stop(): void {
+        this.ondataavailable?.({
+          data: new Blob([new Uint8Array([++capture])]),
+        })
+        this.onstop?.()
+      }
+    }
+    vi.stubGlobal('MediaRecorder', DistinctRecorder)
+    const streams = [makeStream(), makeStream()]
+    getUserMedia
+      .mockResolvedValueOnce(streams[0])
+      .mockResolvedValueOnce(streams[1])
+    const reads = [deferred<void>(), deferred<void>()]
+    const originalRead = Blob.prototype.arrayBuffer
+    const firstReadDone = deferred<void>()
+    let index = 0
+    const spy = vi
+      .spyOn(Blob.prototype, 'arrayBuffer')
+      .mockImplementation(async function (this: Blob) {
+        const readIndex = index++
+        await reads[readIndex]!.promise
+        const buffer = await originalRead.call(this)
+        if (readIndex === 0) firstReadDone.resolve()
+        return buffer
+      })
+    const recorder = new AudioRecorder()
+    await recorder.start()
+    const first = recorder.stop()
+    const firstRejected = expect(first).rejects.toThrow('Recording cancelled')
+    recorder.cancel()
+    await firstRejected
+    await recorder.start()
+    const second = recorder.stop()
+    reads[0]!.resolve()
+    await firstReadDone.promise
+    await Promise.resolve()
+    const stateAfterFirst = recorder.state
+    const secondTrackStopped = streams[1]!._track.stop.mock.calls.length
+    reads[1]!.resolve()
+    const result = await second
+    expect(result.base64).toBe('Ag==')
+    expect(stateAfterFirst).toBe('stopping')
+    expect(secondTrackStopped).toBe(0)
+    expect(streams[1]!._track.stop).toHaveBeenCalledTimes(1)
+    spy.mockRestore()
+    expect(new Uint8Array(await result.blob.arrayBuffer())).toEqual(
+      new Uint8Array([2]),
+    )
+  })
+
+  it('ignores a cancelled finalization failure during the next recording', async () => {
+    const streams = [makeStream(), makeStream()]
+    getUserMedia
+      .mockResolvedValueOnce(streams[0])
+      .mockResolvedValueOnce(streams[1])
+    const read = deferred<ArrayBuffer>()
+    const spy = vi
+      .spyOn(Blob.prototype, 'arrayBuffer')
+      .mockImplementationOnce(() => read.promise)
+    const onError = vi.fn()
+    const recorder = new AudioRecorder({ onError })
+    await recorder.start()
+    const first = recorder.stop()
+    const firstRejected = expect(first).rejects.toThrow('Recording cancelled')
+    recorder.cancel()
+    await firstRejected
+    await recorder.start()
+    read.reject(new Error('late failure'))
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(recorder.state).toBe('recording')
+    expect(streams[1]!._track.stop).not.toHaveBeenCalled()
+    expect(onError).not.toHaveBeenCalled()
+    expect((await recorder.stop()).base64).toBe('AQID')
+    spy.mockRestore()
   })
 
   it('routes a finalize failure to onError and rejects stop()', async () => {

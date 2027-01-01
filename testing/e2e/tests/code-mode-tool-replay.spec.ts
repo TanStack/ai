@@ -82,4 +82,47 @@ for (const [name, driver] of Object.entries(drivers)) {
     expect(text).toContain('reserved')
     expect(calls).toBe(2)
   })
+
+  test(`${name} sends the input that each call had`, async () => {
+    const sent: Array<number> = []
+    const getPage = toolDefinition({
+      name: 'getPage',
+      description: 'Get one page of results',
+      inputSchema: z.object({ page: z.number() }),
+    }).server(async ({ page }) => {
+      sent.push(page)
+      return `page ${page}`
+    })
+
+    const adapter = fakeText()
+    adapter.setResponses([
+      {
+        toolCalls: [
+          {
+            name: 'execute_typescript',
+            input: {
+              typescriptCode: `
+                const query = { page: 1 }
+                const pages = []
+                for (let i = 0; i < 3; i++) {
+                  pages.push(external_getPage(query))
+                  query.page++
+                }
+                return Promise.all(pages)
+              `,
+            },
+          },
+        ],
+      },
+      ({ request }) => ({ text: String(request.messages.at(-1)?.content) }),
+    ])
+    await chat({
+      adapter,
+      threadId: `code-mode-replay-input-${name}`,
+      messages: [{ role: 'user', content: 'Get three pages' }],
+      tools: [createCodeModeTool({ driver, tools: [getPage] })],
+      stream: false,
+    })
+    expect(sent).toEqual([1, 2, 3])
+  })
 }

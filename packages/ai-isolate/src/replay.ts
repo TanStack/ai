@@ -86,10 +86,13 @@ export function wrapReplayCode(
     assertSafeToolName(name)
     return `
       async function ${name}(input) {
+        // Copy the input now: the program can change it before the round ends.
+        // This comes before the id, so an input that JSON cannot hold uses none.
+        const args = JSON.parse(JSON.stringify(input ?? {}));
         const callId = 'tc_' + (__toolCallIdx++);
         const result = __toolResults[callId];
         if (!result) {
-          return __requestTool({ id: callId, name: '${name}', args: input ?? {} });
+          return __requestTool({ id: callId, name: '${name}', args });
         }
         if (!result.success) throw new Error(result.error || 'Tool call failed');
         return result.value;
