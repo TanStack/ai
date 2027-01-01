@@ -101,6 +101,10 @@ describe.each(Object.entries(runs))(
                 })
                 return result
               })
+              ctx.resultTransforms.push((result) => {
+                events.push('persist')
+                return result
+              })
             },
             onAbort() {
               events.push('abort')
