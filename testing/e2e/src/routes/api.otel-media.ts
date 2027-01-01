@@ -39,6 +39,54 @@ export const Route = createFileRoute('/api/otel-media')({
           )
           const { tracer, spans } = createLocalCaptureTracer()
 
+          if (data.deadlineTest === true) {
+            const events: Array<string> = []
+            let signal: AbortSignal | undefined
+            let uploadDone: Promise<void> | undefined
+            try {
+              await generateImage({
+                threadId: 'deadline-media',
+                adapter,
+                prompt,
+                timeout: 2_000,
+                abortSignal: new AbortController().signal,
+                middleware: [
+                  {
+                    name: 'delayed-upload',
+                    onStart(ctx) {
+                      signal = ctx.signal
+                      ctx.resultTransforms.push(async (result) => {
+                        uploadDone = new Promise((resolve) =>
+                          setTimeout(resolve, 2_500),
+                        )
+                        await uploadDone
+                        return result
+                      })
+                    },
+                    onAbort() {
+                      events.push('abort')
+                    },
+                    onFinish() {
+                      events.push('finish')
+                    },
+                    onError() {
+                      events.push('error')
+                    },
+                  },
+                ],
+              })
+              return Response.json({ outcome: 'resolved', events })
+            } catch (error) {
+              await uploadDone
+              return Response.json({
+                outcome: error instanceof Error ? error.name : String(error),
+                events,
+                aborted: signal?.aborted,
+                uploadStarted: !!uploadDone,
+              })
+            }
+          }
+
           await generateImage({
             threadId: 'otel-media',
             adapter,

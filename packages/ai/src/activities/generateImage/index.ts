@@ -355,8 +355,10 @@ async function runGenerateImage<
       }),
       abortControls.signal,
     )
-    abortControls.clear()
-    const result = await applyGenerationResultTransforms(mwCtx, rawResult)
+    const result = await raceWithAbort(
+      applyGenerationResultTransforms(mwCtx, rawResult),
+      abortControls.signal,
+    )
     const duration = Date.now() - startTime
 
     aiEventClient.emit('image:request:completed', {
@@ -397,6 +399,7 @@ async function runGenerateImage<
       usage: result.usage,
     })
 
+    abortControls.clear()
     return result
   } catch (error) {
     abortControls.clear()

@@ -244,8 +244,10 @@ async function runGenerateAudio<
       }),
       abortControls.signal,
     )
-    abortControls.clear()
-    const result = await applyGenerationResultTransforms(mwCtx, rawResult)
+    const result = await raceWithAbort(
+      applyGenerationResultTransforms(mwCtx, rawResult),
+      abortControls.signal,
+    )
     const elapsedMs = Date.now() - startTime
 
     aiEventClient.emit('audio:request:completed', {
@@ -279,6 +281,7 @@ async function runGenerateAudio<
       usage: result.usage,
     })
 
+    abortControls.clear()
     return result
   } catch (error) {
     abortControls.clear()
