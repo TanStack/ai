@@ -305,6 +305,89 @@ describe('uthana3dMotion', () => {
     ).rejects.toThrow('Uthana: Insufficient balance')
   })
 
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, 0, -3])(
+    'rejects a duration of %s before any request',
+    async (duration) => {
+      const uthana = fakeUthana({})
+
+      await expect(
+        generate3dMotion({
+          adapter: uthana3dMotion('text-to-motion-3.0', {
+            apiKey: 'uth-test',
+            fetch: uthana.fetch,
+          }),
+          threadId: 'orc',
+          prompt: 'a heavy warrior swings an axe',
+          duration,
+        }),
+      ).rejects.toThrow(
+        `Uthana: duration must be a finite number greater than 0 (received ${duration}).`,
+      )
+      expect(uthana.seen).toEqual([])
+    },
+  )
+
+  it.each([25, Number.NaN])(
+    'rejects an fps of %s before any request',
+    async (fps) => {
+      const uthana = fakeUthana({})
+
+      await expect(
+        generate3dMotion({
+          adapter: uthana3dMotion('text-to-motion-3.0', {
+            apiKey: 'uth-test',
+            fetch: uthana.fetch,
+          }),
+          threadId: 'orc',
+          prompt: 'a heavy warrior swings an axe',
+          modelOptions: { fps: fps as never },
+        }),
+      ).rejects.toThrow(`Uthana: fps must be 24, 30, or 60 (received ${fps}).`)
+      expect(uthana.seen).toEqual([])
+    },
+  )
+
+  it.each([
+    {
+      formats: ['mp4'],
+      message:
+        'Uthana: formats must be a non-empty list containing only "fbx" and "glb" (received mp4).',
+    },
+    {
+      formats: [],
+      message:
+        'Uthana: formats must be a non-empty list containing only "fbx" and "glb" (received []).',
+    },
+    {
+      formats: ['fbx', 'mp4'],
+      message:
+        'Uthana: formats must be a non-empty list containing only "fbx" and "glb" (received fbx, mp4).',
+    },
+    {
+      formats: ['fbx', 'fbx'],
+      message:
+        'Uthana: formats must not contain duplicates (received fbx, fbx).',
+    },
+  ])(
+    'rejects formats $formats before any request',
+    async ({ formats, message }) => {
+      const uthana = fakeUthana({})
+
+      await expect(
+        generate3dMotion({
+          adapter: uthana3dMotion('text-to-motion-3.0', {
+            apiKey: 'uth-test',
+            fetch: uthana.fetch,
+          }),
+          threadId: 'orc',
+          prompt: 'a heavy warrior swings an axe',
+          modelOptions: { formats: formats as never },
+        }),
+      ).rejects.toThrow(message)
+      expect(uthana.seen).toEqual([])
+    },
+  )
+
   it('has no remote cancel', async () => {
     const uthana = fakeUthana({ jobs: [{ status: 'RESERVED' }] })
 
