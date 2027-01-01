@@ -1,7 +1,6 @@
 import type { DefaultModelOptionsConfig } from '../default-model-options'
 import { arrayBufferToBase64 } from '@tanstack/ai-utils'
 import { snapToDurationOption } from './snap'
-import { raceWithAbort } from '../../utilities/activity-abort'
 import type {
   ModelInputModalitiesByName,
   VideoGenerationOptions,
@@ -192,7 +191,7 @@ export async function inlineVideoStream<
   const stream = signal
     ? body.pipeThrough(new TransformStream(), { signal })
     : body
-  const buffer = await raceWithAbort(new Response(stream).arrayBuffer(), signal)
+  const buffer = await new Response(stream).arrayBuffer()
   if (buffer.byteLength > LARGE_VIDEO_BYTES) {
     console.warn(
       `[generateVideo] buffered ${(buffer.byteLength / 1024 / 1024).toFixed(1)} MiB of video into memory for a base64 data: URL. ` +
