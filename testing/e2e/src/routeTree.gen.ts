@@ -134,6 +134,7 @@ import { Route as ApiEvaluateGeminiRouteImport } from './routes/api.evaluate-gem
 import { Route as ApiEvaluateHttpStatusRouteImport } from './routes/api.evaluate-http-status'
 import { Route as ApiEvaluateRefusalRouteImport } from './routes/api.evaluate-refusal'
 import { Route as ApiEvaluateUsageOnFailureRouteImport } from './routes/api.evaluate-usage-on-failure'
+import { Route as ApiEvaluateWrapFetchWireRouteImport } from './routes/api.evaluate-wrap-fetch-wire'
 import { Route as ApiFakeTextRouteImport } from './routes/api.fake-text'
 import { Route as ApiFileSourceWireRouteImport } from './routes/api.file-source-wire'
 import { Route as ApiForeignChunkEventsRouteImport } from './routes/api.foreign-chunk-events'
@@ -981,6 +982,12 @@ const ApiEvaluateUsageOnFailureRoute =
   ApiEvaluateUsageOnFailureRouteImport.update({
     id: '/api/evaluate-usage-on-failure',
     path: '/api/evaluate-usage-on-failure',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiEvaluateWrapFetchWireRoute =
+  ApiEvaluateWrapFetchWireRouteImport.update({
+    id: '/api/evaluate-wrap-fetch-wire',
+    path: '/api/evaluate-wrap-fetch-wire',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiFakeTextRoute = ApiFakeTextRouteImport.update({
@@ -2121,6 +2128,7 @@ export interface FileRoutesByFullPath {
   '/api/evaluate-http-status': typeof ApiEvaluateHttpStatusRoute
   '/api/evaluate-refusal': typeof ApiEvaluateRefusalRoute
   '/api/evaluate-usage-on-failure': typeof ApiEvaluateUsageOnFailureRoute
+  '/api/evaluate-wrap-fetch-wire': typeof ApiEvaluateWrapFetchWireRoute
   '/api/fake-text': typeof ApiFakeTextRoute
   '/api/file-source-wire': typeof ApiFileSourceWireRoute
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
@@ -2437,6 +2445,7 @@ export interface FileRoutesByTo {
   '/api/evaluate-http-status': typeof ApiEvaluateHttpStatusRoute
   '/api/evaluate-refusal': typeof ApiEvaluateRefusalRoute
   '/api/evaluate-usage-on-failure': typeof ApiEvaluateUsageOnFailureRoute
+  '/api/evaluate-wrap-fetch-wire': typeof ApiEvaluateWrapFetchWireRoute
   '/api/fake-text': typeof ApiFakeTextRoute
   '/api/file-source-wire': typeof ApiFileSourceWireRoute
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
@@ -2754,6 +2763,7 @@ export interface FileRoutesById {
   '/api/evaluate-http-status': typeof ApiEvaluateHttpStatusRoute
   '/api/evaluate-refusal': typeof ApiEvaluateRefusalRoute
   '/api/evaluate-usage-on-failure': typeof ApiEvaluateUsageOnFailureRoute
+  '/api/evaluate-wrap-fetch-wire': typeof ApiEvaluateWrapFetchWireRoute
   '/api/fake-text': typeof ApiFakeTextRoute
   '/api/file-source-wire': typeof ApiFileSourceWireRoute
   '/api/foreign-chunk-events': typeof ApiForeignChunkEventsRoute
@@ -3072,6 +3082,7 @@ export interface FileRouteTypes {
     | '/api/evaluate-http-status'
     | '/api/evaluate-refusal'
     | '/api/evaluate-usage-on-failure'
+    | '/api/evaluate-wrap-fetch-wire'
     | '/api/fake-text'
     | '/api/file-source-wire'
     | '/api/foreign-chunk-events'
@@ -3388,6 +3399,7 @@ export interface FileRouteTypes {
     | '/api/evaluate-http-status'
     | '/api/evaluate-refusal'
     | '/api/evaluate-usage-on-failure'
+    | '/api/evaluate-wrap-fetch-wire'
     | '/api/fake-text'
     | '/api/file-source-wire'
     | '/api/foreign-chunk-events'
@@ -3704,6 +3716,7 @@ export interface FileRouteTypes {
     | '/api/evaluate-http-status'
     | '/api/evaluate-refusal'
     | '/api/evaluate-usage-on-failure'
+    | '/api/evaluate-wrap-fetch-wire'
     | '/api/fake-text'
     | '/api/file-source-wire'
     | '/api/foreign-chunk-events'
@@ -4021,6 +4034,7 @@ export interface RootRouteChildren {
   ApiEvaluateHttpStatusRoute: typeof ApiEvaluateHttpStatusRoute
   ApiEvaluateRefusalRoute: typeof ApiEvaluateRefusalRoute
   ApiEvaluateUsageOnFailureRoute: typeof ApiEvaluateUsageOnFailureRoute
+  ApiEvaluateWrapFetchWireRoute: typeof ApiEvaluateWrapFetchWireRoute
   ApiFakeTextRoute: typeof ApiFakeTextRoute
   ApiFileSourceWireRoute: typeof ApiFileSourceWireRoute
   ApiForeignChunkEventsRoute: typeof ApiForeignChunkEventsRoute
@@ -5083,6 +5097,13 @@ declare module '@tanstack/react-router' {
       path: '/api/evaluate-usage-on-failure'
       fullPath: '/api/evaluate-usage-on-failure'
       preLoaderRoute: typeof ApiEvaluateUsageOnFailureRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/evaluate-wrap-fetch-wire': {
+      id: '/api/evaluate-wrap-fetch-wire'
+      path: '/api/evaluate-wrap-fetch-wire'
+      fullPath: '/api/evaluate-wrap-fetch-wire'
+      preLoaderRoute: typeof ApiEvaluateWrapFetchWireRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/fake-text': {
@@ -6603,6 +6624,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEvaluateHttpStatusRoute: ApiEvaluateHttpStatusRoute,
   ApiEvaluateRefusalRoute: ApiEvaluateRefusalRoute,
   ApiEvaluateUsageOnFailureRoute: ApiEvaluateUsageOnFailureRoute,
+  ApiEvaluateWrapFetchWireRoute: ApiEvaluateWrapFetchWireRoute,
   ApiFakeTextRoute: ApiFakeTextRoute,
   ApiFileSourceWireRoute: ApiFileSourceWireRoute,
   ApiForeignChunkEventsRoute: ApiForeignChunkEventsRoute,
