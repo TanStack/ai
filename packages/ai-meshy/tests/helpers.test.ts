@@ -294,6 +294,26 @@ describe('analyzeMeshyPrintability', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
+  for (const [field, wire] of [
+    ['intendedPrintHeightMm', 'intended_print_height_mm'],
+    ['intendedPrintLongestSideMm', 'intended_print_longest_side_mm'],
+  ] as const) {
+    it.each([NaN, Infinity, -Infinity, 0.99, 1000.01])(
+      `rejects ${field} = %s before any request`,
+      async (size) => {
+        const fetch = fakeFetch()
+        await expect(analyze(fetch, { [field]: size })).rejects.toThrow(field)
+        expect(fetch).not.toHaveBeenCalled()
+      },
+    )
+
+    it.each([1, 12.5, 1000])(`sends ${field} = %s unchanged`, async (size) => {
+      const fetch = fakeFetch(succeeded)
+      await analyze(fetch, { [field]: size })
+      expect(requestBody(fetch, 0)[wire]).toBe(size)
+    })
+  }
+
   it('analyzeMeshyPrintability throws before any request when both sizes are set', async () => {
     const fetch = fakeFetch()
 
@@ -304,42 +324,5 @@ describe('analyzeMeshyPrintability', () => {
       }),
     ).rejects.toThrow('not both')
     expect(fetch).not.toHaveBeenCalled()
-  })
-
-  it('analyzeMeshyPrintability throws before any request for a print size outside 1 to 1000', async () => {
-    for (const value of [NaN, Infinity, -Infinity, 0, 0.5, 1001, -10]) {
-      const fetch = fakeFetch()
-      await expect(
-        analyze(fetch, { intendedPrintHeightMm: value }),
-      ).rejects.toThrow(
-        'intendedPrintHeightMm must be between 1 and 1000',
-      )
-      expect(fetch).not.toHaveBeenCalled()
-    }
-    for (const value of [NaN, 0, 1001]) {
-      const fetch = fakeFetch()
-      await expect(
-        analyze(fetch, { intendedPrintLongestSideMm: value }),
-      ).rejects.toThrow(
-        'intendedPrintLongestSideMm must be between 1 and 1000',
-      )
-      expect(fetch).not.toHaveBeenCalled()
-    }
-  })
-
-  it('analyzeMeshyPrintability accepts the print size boundaries 1 and 1000', async () => {
-    const fetchHeight = fakeFetch(succeeded)
-    await expect(
-      analyze(fetchHeight, { intendedPrintHeightMm: 1 }),
-    ).resolves.toEqual(report)
-    expect(requestBody(fetchHeight, 0).intended_print_height_mm).toBe(1)
-
-    const fetchSide = fakeFetch(succeeded)
-    await expect(
-      analyze(fetchSide, { intendedPrintLongestSideMm: 1000 }),
-    ).resolves.toEqual(report)
-    expect(requestBody(fetchSide, 0).intended_print_longest_side_mm).toBe(
-      1000,
-    )
   })
 })
