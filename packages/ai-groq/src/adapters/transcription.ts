@@ -112,16 +112,58 @@ export class GroqTranscriptionAdapter<
     const effectiveFormat = responseFormat ?? 'verbose_json'
     const useVerbose = effectiveFormat === 'verbose_json'
 
+    // Reject invalid model options up front instead of sending them to Groq.
+    // A NaN/Infinity temperature would otherwise go out as the literal form
+    // values "NaN"/"Infinity", and an out-of-range value only fails after a
+    // network round trip with an opaque provider error.
+    const temperature = modelOptions?.temperature
+    if (
+      temperature !== undefined &&
+      (!Number.isFinite(temperature) || temperature < 0 || temperature > 1)
+    ) {
+      throw new Error(
+        `Groq transcription temperature must be a finite number between 0 and 1. ` +
+          `Received: ${String(temperature)}.`,
+      )
+    }
+
+    const timestampGranularities = modelOptions?.timestamp_granularities
+    if (timestampGranularities !== undefined) {
+      // Array.from materializes holes in a sparse array as undefined, so a
+      // hole is rejected instead of being sent as "undefined".
+      const granularities = Array.from(timestampGranularities)
+      if (
+        granularities.length === 0 ||
+        granularities.some(
+          (granularity) => granularity !== 'word' && granularity !== 'segment',
+        )
+      ) {
+        throw new Error(
+          `Groq transcription timestamp_granularities must be a non-empty ` +
+            `array containing only 'word' and/or 'segment'. ` +
+            `Received: ${JSON.stringify(granularities)}.`,
+        )
+      }
+      // Word/segment timestamps only come back in the verbose_json payload;
+      // with any other format the option would be silently dropped.
+      if (!useVerbose) {
+        throw new Error(
+          `Groq transcription timestamp_granularities requires ` +
+            `responseFormat='verbose_json'. Received responseFormat='${effectiveFormat}'.`,
+        )
+      }
+    }
+
     const form = new FormData()
     form.append('model', model)
     form.append('response_format', effectiveFormat)
     if (language !== undefined) form.append('language', language)
     if (prompt !== undefined) form.append('prompt', prompt)
-    if (modelOptions?.temperature !== undefined) {
-      form.append('temperature', String(modelOptions.temperature))
+    if (temperature !== undefined) {
+      form.append('temperature', String(temperature))
     }
-    if (modelOptions?.timestamp_granularities !== undefined) {
-      for (const g of modelOptions.timestamp_granularities) {
+    if (timestampGranularities !== undefined) {
+      for (const g of timestampGranularities) {
         form.append('timestamp_granularities[]', g)
       }
     }
