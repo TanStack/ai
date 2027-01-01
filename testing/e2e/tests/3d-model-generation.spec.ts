@@ -1,3 +1,4 @@
+import { analyzeMeshyPrintability } from '@tanstack/ai-meshy'
 import { test, expect } from './fixtures'
 import type { APIRequestContext } from '@playwright/test'
 
@@ -168,6 +169,22 @@ test.describe('generate3dModel activity (fal)', () => {
     expect(body.submitted).toEqual({ mesh_url: MESH_URL, image_url: IMAGE_URL })
     expect(body.result?.format).toBe('glb')
   })
+})
+
+test('Meshy rejects an invalid print height before creating a task', async () => {
+  let requests = 0
+  await expect(
+    analyzeMeshyPrintability({
+      apiKey: 'e2e-dummy',
+      model: meshPart.source,
+      intendedPrintHeightMm: Infinity,
+      fetch: async () => {
+        requests++
+        return new Response(null, { status: 400 })
+      },
+    }),
+  ).rejects.toThrow(/intendedPrintHeightMm/)
+  expect(requests).toBe(0)
 })
 
 test.describe('generate3dModel activity (meshy)', () => {

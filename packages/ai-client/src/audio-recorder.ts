@@ -250,11 +250,13 @@ export class AudioRecorder {
   }
 
   private async finalize(): Promise<void> {
-    const mimeType = this.recorder?.mimeType || 'audio/webm'
+    const recorder = this.recorder
+    const mimeType = recorder?.mimeType || 'audio/webm'
     const durationMs = Date.now() - this.startedAt
     try {
       const blob = new Blob(this.chunks, { type: mimeType })
       const base64 = arrayBufferToBase64(await blob.arrayBuffer())
+      if (this.recorder !== recorder) return
       const recording: AudioRecording = {
         blob,
         base64,
@@ -274,6 +276,7 @@ export class AudioRecorder {
       resolve?.(recording)
       this.setState('idle')
     } catch (err) {
+      if (this.recorder !== recorder) return
       this.handleError(
         err instanceof Error ? err : new Error('Failed to finalize recording'),
       )

@@ -37,7 +37,7 @@
           "label": "Devtools",
           "to": "getting-started/devtools",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-31"
         },
         {
           "label": "Agent Skills (TanStack Intent)",
@@ -783,13 +783,13 @@
           "label": "Managed MCP with chat()",
           "to": "tools/mcp-managed",
           "addedAt": "2026-06-05",
-          "updatedAt": "2026-11-18"
+          "updatedAt": "2026-12-31"
         },
         {
           "label": "Manual MCP",
           "to": "tools/mcp-manual",
           "addedAt": "2026-06-05",
-          "updatedAt": "2026-12-29"
+          "updatedAt": "2026-12-31"
         },
         {
           "label": "MCP Type Generation",
@@ -2131,7 +2131,7 @@
           "label": "OpenAI-Compatible",
           "to": "adapters/openai-compatible",
           "addedAt": "2026-06-01",
-          "updatedAt": "2026-12-31"
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "OpenAI-Compatible: Advanced",
@@ -2438,7 +2438,7 @@
           "label": "Custom Events Reference",
           "to": "protocol/custom-events",
           "addedAt": "2026-07-03",
-          "updatedAt": "2026-12-10"
+          "updatedAt": "2026-12-31"
         }
       ],
       "tab": "api"

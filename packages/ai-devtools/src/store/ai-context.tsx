@@ -6,6 +6,7 @@ import {
   applyHookEvent,
   clearHookRegistry,
   createHookRegistryState,
+  isForeignClientRuntimeEvent,
   markHookViewed,
   removeSavedFixture,
   replaceSavedFixtures,
@@ -34,6 +35,7 @@ import type {
   ContentPart,
   ContentPartSource,
   DevtoolsToolFixtureApplyEvent,
+  MCPServerSnapshot,
   RunLifecycleEvent,
   TokenUsage,
 } from '@tanstack/ai-event-client'
@@ -257,6 +259,8 @@ interface AIStoreState {
   memory: MemoryRegistryState
   compaction: CompactionRegistryState
   skills: SkillsRegistryState
+  /** MCP servers by hook id. */
+  mcp: Record<string, Array<MCPServerSnapshot>>
 }
 
 interface AIContextValue {
@@ -291,6 +295,7 @@ export const AIProvider: ParentComponent = (props) => {
     memory: createMemoryRegistryState(),
     compaction: createCompactionRegistryState(),
     skills: createSkillsRegistryState(),
+    mcp: {},
   })
 
   const streamToConversation = new Map<string, string>()
@@ -1301,6 +1306,10 @@ export const AIProvider: ParentComponent = (props) => {
             applySkillsSnapshot(skills, e.payload)
           }),
         )
+      }),
+      aiEventClient.on('mcp:snapshot', (e) => {
+        if (isForeignClientRuntimeEvent(e.payload)) return
+        setState('mcp', e.payload.hookId ?? '', e.payload.servers)
       }),
     )
 
