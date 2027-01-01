@@ -194,7 +194,7 @@ const memory = honcho({
 | `mem0()` | yes (`run_id`) | yes (`user_id` or `user` option) | **no** | ignored |
 | `honcho()` | yes (session key) | yes (peer id or `user` option) | yes (session and peer prefix) | ignored |
 
-An optional field matches exactly. A read with no `tenantId` does not match a record written with one. mem0 does not model tenants, so for multi-tenant isolation, put the tenant into the `user` option.
+An optional field matches exactly. A read with no `tenantId` does not match a record written with one. `redis()` also checks each loaded record's stored scope against the requested scope, so a stale index entry cannot surface another scope's record; the entry is removed from that index and the record is left in place for its own scope. mem0 does not model tenants, so for multi-tenant isolation, put the tenant into the `user` option.
 
 ## Third-party adapters
 

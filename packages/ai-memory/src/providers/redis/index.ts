@@ -3,6 +3,7 @@ import {
   isExpired,
   listRecordFacts,
   recallRecords,
+  sameScope,
   saveTurn,
 } from '../../internal/store'
 import type {
@@ -137,6 +138,7 @@ export function redis(options: RedisOptions): MemoryAdapter {
       const raws = await client.mget(...ids.map(recordKey))
       const out: Array<MemoryRecord> = []
       const stale: Array<string> = []
+      const foreign: Array<string> = []
       for (let i = 0; i < raws.length; i++) {
         const raw = raws[i] as string | null
         const id = ids[i] as string
@@ -153,11 +155,30 @@ export function redis(options: RedisOptions): MemoryAdapter {
           warnMalformedRow(id, err)
           continue
         }
+        // The index is only a pointer: a stale entry (for example left
+        // behind when a record id was rewritten under another scope) must
+        // not pull another tenant's or user's record into this scope. The
+        // in-memory adapter filters on the record's own scope; do the same
+        // here. Only the index entry is dropped — the record itself belongs
+        // to its own scope and is left in place, expired or not.
+        if (
+          typeof record !== 'object' ||
+          record === null ||
+          !record.scope ||
+          typeof record.scope !== 'object' ||
+          !sameScope(record.scope, scope)
+        ) {
+          foreign.push(id)
+          continue
+        }
         if (isExpired(record)) {
           stale.push(id)
           continue
         }
         out.push(record)
+      }
+      if (foreign.length > 0) {
+        await client.srem(idx, ...foreign)
       }
       if (stale.length > 0) {
         await client.srem(idx, ...stale)
