@@ -2,7 +2,6 @@ import { expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
 import { defineAgent } from '@tanstack/ai'
 import {
-  HARNESS_EVENTS,
   createHarnessHost,
   defineHarness,
   definePlugin,
@@ -26,6 +25,7 @@ import type {
   HarnessAgentContext,
   HarnessConfig,
   HarnessErrorCode,
+  HARNESS_EVENTS,
   HarnessEventValues,
   HarnessHost,
   HarnessInput,
@@ -41,6 +41,8 @@ import type {
   ReduceOptions,
   SessionMetadataOf,
 } from '../src'
+import type { InputState } from '../src/log'
+import type { QueuedTurn } from '../src/session/types'
 import type { InputSettlement } from '../src/types'
 import type {
   HarnessErrorCode as ClientErrorCode,
@@ -408,4 +410,32 @@ it('exports HarnessRecord, the union of the records that the harness logs', () =
   expectTypeOf<Transcript['add']>().toEqualTypeOf<Array<ModelMessage>>()
   expectTypeOf<'harness.tool.result'>().toExtend<HarnessRecord['type']>()
   expectTypeOf<'harness.erase'>().toExtend<HarnessRecord['type']>()
+})
+
+it('requires the payload of each logged input state', () => {
+  type Base = Pick<
+    InputState,
+    'inputId' | 'input' | 'at' | 'seq' | 'attempt' | 'abortRequested'
+  >
+  expectTypeOf<Base & { status: 'applied' }>().not.toExtend<InputState>()
+  expectTypeOf<Base & { status: 'joined' }>().not.toExtend<InputState>()
+  expectTypeOf<Base & { status: 'rejected' }>().not.toExtend<InputState>()
+  expectTypeOf<Base & { status: 'settled' }>().not.toExtend<InputState>()
+  expectTypeOf<
+    Base & { status: 'pending'; operationId: string }
+  >().not.toExtend<InputState>()
+  expectTypeOf<
+    Base & { status: 'settled'; into: string; settlement: InputSettlement }
+  >().toExtend<InputState>()
+})
+
+it('keeps queued turns distinct', () => {
+  type Turn = Pick<QueuedTurn, 'operation' | 'inputId'>
+  expectTypeOf<Turn & { kind: 'prompt' }>().not.toExtend<QueuedTurn>()
+  expectTypeOf<
+    Turn & { kind: 'resolve'; resume: [] }
+  >().not.toExtend<QueuedTurn>()
+  expectTypeOf<
+    Turn & { kind: 'reset'; reset: { note: string }; message: string }
+  >().not.toExtend<QueuedTurn>()
 })

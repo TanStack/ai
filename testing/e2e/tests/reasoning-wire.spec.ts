@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures'
+import type { APIRequestContext } from '@playwright/test'
 
 /**
  * Wire-format check for `chat({ reasoning: { level: 'medium' } })`.
@@ -16,7 +17,7 @@ type WireResponse = {
 }
 
 async function run(
-  request: import('@playwright/test').APIRequestContext,
+  request: APIRequestContext,
   provider: string,
   testId: string,
 ): Promise<WireResponse> {
@@ -31,6 +32,26 @@ async function run(
 }
 
 test.describe('chat({ reasoning }) — wire format', () => {
+  test('extendAdapter maps a custom OpenAI effort', async ({
+    request,
+    testId,
+  }) => {
+    const { bodies } = await run(request, 'custom-openai', testId)
+    expect(bodies[0]?.['model']).toBe('custom-openai')
+    expect(bodies[0]?.['reasoning']).toEqual({
+      effort: 'high',
+      summary: 'auto',
+    })
+  })
+
+  test('extendAdapter sends a custom Gemini thinking level', async ({
+    request,
+    testId,
+  }) => {
+    const { text } = await run(request, 'custom-gemini', testId)
+    expect(text).toBe('Thinking config accepted')
+  })
+
   test('openai sends reasoning.effort with a summary', async ({
     request,
     testId,

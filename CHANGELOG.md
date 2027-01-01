@@ -1,5 +1,7 @@
 # Changelog
 
+See [GitHub Releases](https://github.com/TanStack/ai/releases) for release notes and the package-specific `CHANGELOG.md` files.
+
 ## Reverts
 
 ### Revert: ci: sync config between projects (#53)

@@ -74,7 +74,7 @@ export async function POST(request: Request) {
 }
 ```
 
-`gemini-3.8-flash` takes text, images, audio, video, and documents. It supports thinking, built-in tools, structured output, and caching.
+`gemini-3.8-flash` takes text, images, audio, video, and documents. It supports thinking, built-in tools, structured output, and caching. During streaming, the adapter skips leading whitespace-only chunks before text starts or right after a tool call, and keeps subsequent whitespace-only chunks in that text segment.
 
 ## 4. Render the chat
 
@@ -135,7 +135,7 @@ const result = await generateImage({
 console.log(result.images);
 ```
 
-The sizes of each model, image edits, and the image options are on [Gemini: Advanced](./gemini-advanced#images). Transparent images, upscales, SVGs, and grounding are on [Gemini Image Features](../media/gemini-image-features). For a full app, see the [media generation example](https://github.com/TanStack/ai/tree/main/examples/ts-react-media).
+The sizes of each model, image edits, and the image options are on [Gemini: Advanced](./gemini-advanced#images). Transparent images, upscales, SVGs, and grounding are on [Gemini Image Features](../media/gemini-image-features). For a full app, see the [media generation example](https://github.com/TanStack/ai/tree/main/examples/ts-react-chat). Open **Media** and select **Nano Banana 3**.
 
 ## Video understanding
 
@@ -189,6 +189,25 @@ console.log(result.audio); // Base64 encoded audio
 ```
 
 For a dialogue with two voices, see [Speech with two speakers](./gemini-advanced#speech-with-two-speakers).
+
+
+## Live transcription
+
+`geminiLiveTranscription` streams speech-to-text for [`transcriptionSession()`](../media/live-transcription). Send audio as it arrives, for example from a phone call:
+
+```typescript
+import { transcriptionSession } from '@tanstack/ai'
+import { geminiLiveTranscription } from '@tanstack/ai-gemini'
+
+const session = await transcriptionSession({
+  adapter: geminiLiveTranscription('gemini-3.5-transcribe-live'),
+  audio: { encoding: 'mulaw', sampleRate: 8000 },
+})
+
+session.on('final', (event) => console.log(event.text))
+```
+
+It takes 16 kHz PCM, so the session converts phone audio for you. A session lasts up to 10 minutes.
 
 ## Embeddings
 
@@ -267,6 +286,42 @@ Tools that act:
 - `computerUseTool`: control a virtual desktop.
 
 Each tool, with a full sample, is on [Gemini: Advanced](./gemini-advanced#provider-tools). For which models take which tool, see [Provider Tools](../tools/provider-tools.md).
+
+## Computer use
+
+Pass `geminiText` and the tools from `createComputerUse` to `chat()`. Gemini can [switch between your desktop and a separate Chromium browser](../computer-use/drivers#let-the-model-switch-between-your-desktop-and-a-browser).
+
+**Run this only on a machine you control.** The model can see the screen and act in signed-in apps. For browser access alone, use [`playwrightComputer`](../computer-use/computer-use#2-give-the-model-a-browser).
+
+```ts
+import { chat, maxIterations } from '@tanstack/ai'
+import { localComputer } from '@tanstack/ai-computer-local'
+import { playwrightAdapter } from '@tanstack/ai-computer-playwright'
+import { createComputerUse } from '@tanstack/ai-computer-use'
+import { geminiText } from '@tanstack/ai-gemini'
+
+const computer = createComputerUse({
+  driver: localComputer({ browser: playwrightAdapter() }),
+})
+
+export function run(task: string, threadId: string) {
+  return chat({
+    adapter: geminiText('gemini-4-hydrogen'),
+    messages: [{ role: 'user', content: task }],
+    threadId,
+    tools: computer.tools,
+    middleware: [computer.middleware],
+    interrupts: [computer.interrupt],
+    agentLoopStrategy: maxIterations(15),
+  })
+}
+```
+
+Try "Open tanstack.com in the separate browser and tell me the page title." Call `await computer.close(threadId)` when the conversation ends.
+
+If Gemini asks for confirmation, the run pauses. [Show the approval card and resume the run](../computer-use/safety-checks). The adapter returns a screenshot with the result.
+
+Use `geminiText` for this setup. The experimental Interactions adapter does not support it. Add [`computerUseTool`](./gemini-advanced#computerusetool) only if you handle the actions yourself.
 
 ## Evaluate
 
@@ -367,6 +422,8 @@ What goes to Gemini:
 - `summary` sets `thinkingConfig.includeThoughts`, so the thinking text streams.
 - `geminiTextInteractions`: `generation_config.thinking_level` and `thinking_summaries`.
 
+For a custom model with `geminiText`, [declare its levels with `createModel`](../advanced/extend-adapter#set-reasoning-levels-for-a-custom-model).
+
 The levels of each model:
 
 | Model | Levels | `budgetTokens` |
@@ -448,7 +505,7 @@ Newest first. The package exports the full lists, for example `GeminiTextModels`
 These topics are on [Gemini: Advanced](./gemini-advanced):
 
 - Configuration and a proxy or gateway.
-- Stateful conversations with the Interactions API (experimental).
+- Conversation history with the experimental Interactions adapter.
 - Image sizes, image edits, and image options.
 - Video understanding options and speech with two speakers.
 - Every provider tool, with a full sample, and the API reference.

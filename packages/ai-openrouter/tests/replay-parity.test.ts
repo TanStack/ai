@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { HTTPClient } from '@openrouter/sdk'
 import { EventType } from '@tanstack/ai'
 import {
@@ -12,7 +12,10 @@ import { OpenRouterResponsesTextAdapter } from '../src/adapters/responses-text'
 
 const model = 'openai/gpt-5.5'
 const logger = resolveDebugOption(false)
-const chatChunk = (delta: unknown = { content: 'Done' }, finish = 'stop') => ({
+const chatChunk = (
+  delta: unknown = { content: 'Done' },
+  finish: string | null = 'stop',
+) => ({
   id: 'generation-real',
   model: 'provider-model',
   created: 1,
@@ -52,6 +55,30 @@ const responseEvent = (text = 'Done') => ({
   sequence_number: 1,
   response: response(text),
 })
+const toolCallDelta = [
+  {
+    index: 0,
+    id: 'call_1',
+    type: 'function',
+    function: { name: 'lookup', arguments: '{}' },
+  },
+]
+/** A restored tool call that carries the reasoning of its model call. */
+const toolCallWith = (reasoning: unknown) => [
+  {
+    id: 'call_1',
+    type: 'function' as const,
+    function: { name: 'lookup', arguments: '{}' },
+    metadata: { reasoning },
+  },
+]
+const toolResult = {
+  role: 'tool' as const,
+  toolCallId: 'call_1',
+  content: 'ok',
+}
+const toolCallStart = (chunks: Array<AdapterYieldChunk>) =>
+  chunks.find((c) => c.type === EventType.TOOL_CALL_START)
 const collect = async (stream: AsyncIterable<AdapterYieldChunk>) => {
   const chunks: Array<AdapterYieldChunk> = []
   for await (const chunk of stream) chunks.push(chunk)
@@ -61,7 +88,10 @@ const collect = async (stream: AsyncIterable<AdapterYieldChunk>) => {
 function sdk(
   api: 'chat' | 'responses',
   events?: Array<unknown>,
-  id: typeof model | 'aion-labs/aion-2.0' = model,
+  id:
+    | typeof model
+    | 'aion-labs/aion-2.0'
+    | '~anthropic/claude-haiku-latest' = model,
 ) {
   const bodies: Array<unknown> = []
   const requests: Array<Request> = []
@@ -122,6 +152,357 @@ function sdk(
 }
 
 describe('native OpenRouter replay parity', () => {
+  it('omits structured reasoning after switching to the model that served a fallback', async () => {
+    const mock = sdk('chat')
+    const fallback = 'openai/gpt-5.4'
+    await collect(
+      mock.adapter.chatStream({
+        threadId: 'thread-1',
+        logger,
+        model: fallback,
+        messages: [
+          {
+            role: 'assistant',
+            toolCalls: toolCallWith({
+              details: [{ type: 'reasoning.text', text: 'Earlier reasoning' }],
+            }),
+            content: 'Earlier reply',
+            thinking: [{ content: 'Earlier reasoning' }],
+            metadata: {
+              tanstack: {
+                source: {
+                  provider: 'openrouter',
+                  api: 'openai-completions',
+                  model,
+                },
+                model: fallback,
+              },
+            },
+          },
+          toolResult,
+          { role: 'user', content: 'Continue' },
+        ],
+      }),
+    )
+    expect(mock.bodies[0]).toMatchObject({
+      messages: [{ role: 'assistant' }, { role: 'tool' }, { role: 'user' }],
+    })
+    expect(JSON.stringify(mock.bodies[0])).not.toContain('"reasoning_details"')
+  })
+
+  it('replays structured reasoning when the provider echoes the requested variant', async () => {
+    const mock = sdk('chat')
+    const details = [{ type: 'reasoning.text', text: 'Earlier reasoning' }]
+    await collect(
+      mock.adapter.chatStream({
+        threadId: 'thread-1',
+        logger,
+        model,
+        modelOptions: { variant: 'thinking' },
+        messages: [
+          {
+            role: 'assistant',
+            toolCalls: toolCallWith({ details }),
+            content: 'Earlier reply',
+            metadata: {
+              tanstack: {
+                source: {
+                  provider: 'openrouter',
+                  api: 'openai-completions',
+                  model,
+                },
+                model: model + ':thinking',
+              },
+            },
+          },
+          toolResult,
+          { role: 'user', content: 'Continue' },
+        ],
+      }),
+    )
+    expect(mock.bodies[0]).toMatchObject({
+      model: model + ':thinking',
+      messages: [
+        { role: 'assistant', reasoning_details: details },
+        { role: 'tool' },
+        { role: 'user' },
+      ],
+    })
+  })
+
+  it('omits malformed reasoning details from restored history without falling back to text', async () => {
+    const mock = sdk('chat')
+    await collect(
+      mock.adapter.chatStream({
+        threadId: 'thread-1',
+        logger,
+        model,
+        messages: [
+          {
+            role: 'assistant',
+            toolCalls: toolCallWith({
+              details: [
+                { type: 'reasoning.text', text: 'valid-fragment' },
+                { type: 'reasoning.encrypted', data: { invalid: true } },
+              ],
+              text: 'fallback-reasoning',
+            }),
+            content: 'Earlier reply',
+            metadata: {
+              tanstack: {
+                source: {
+                  provider: 'openrouter',
+                  api: 'openai-completions',
+                  model,
+                },
+              },
+            },
+          },
+          toolResult,
+          { role: 'user', content: 'Continue' },
+        ],
+      }),
+    )
+    expect(mock.bodies[0]).toMatchObject({
+      messages: [
+        { role: 'assistant', content: 'Earlier reply' },
+        { role: 'tool' },
+        { role: 'user', content: 'Continue' },
+      ],
+    })
+    expect(JSON.stringify(mock.bodies[0])).not.toContain('"reasoning_details"')
+    expect(JSON.stringify(mock.bodies[0])).not.toContain('"reasoning"')
+  })
+
+  it('replays text fallback when restored details is an empty array', async () => {
+    const mock = sdk('chat')
+    await collect(
+      mock.adapter.chatStream({
+        threadId: 'thread-1',
+        logger,
+        model,
+        messages: [
+          {
+            role: 'assistant',
+            toolCalls: toolCallWith({ details: [], text: 'plain-reasoning' }),
+            content: 'Earlier reply',
+            metadata: {
+              tanstack: {
+                source: {
+                  provider: 'openrouter',
+                  api: 'openai-completions',
+                  model,
+                },
+              },
+            },
+          },
+          toolResult,
+          { role: 'user', content: 'Continue' },
+        ],
+      }),
+    )
+    expect(mock.bodies[0]).toMatchObject({
+      messages: [
+        {
+          role: 'assistant',
+          content: 'Earlier reply',
+          reasoning: 'plain-reasoning',
+        },
+        { role: 'tool' },
+        { role: 'user', content: 'Continue' },
+      ],
+    })
+    expect(JSON.stringify(mock.bodies[0])).not.toContain('"reasoning_details"')
+  })
+
+  it('drops reasoning when streamed reasoning_details is not an array', async () => {
+    const mock = sdk('chat', [
+      chatChunk(
+        {
+          reasoning: 'plain-fallback',
+          reasoning_details: { type: 'reasoning.text', text: 'not-an-array' },
+          content: 'Done',
+          tool_calls: toolCallDelta,
+        },
+        'stop',
+      ),
+    ])
+    const chunks = await collect(
+      mock.adapter.chatStream({
+        threadId: 'thread-1',
+        logger,
+        model,
+        messages: [{ role: 'user', content: 'Hi' }],
+      }),
+    )
+    expect(toolCallStart(chunks)).toBeDefined()
+    expect(toolCallStart(chunks)?.metadata?.reasoning).toBeUndefined()
+  })
+
+  it('ignores null entries during reasoning text extraction while still dropping malformed replay', async () => {
+    const mock = sdk('chat', [
+      chatChunk(
+        {
+          reasoning: 'plain-fallback',
+          reasoning_details: [null, { type: 'reasoning.text', text: 'Plan' }],
+          content: 'Done',
+          tool_calls: toolCallDelta,
+        },
+        'stop',
+      ),
+    ])
+    const chunks = await collect(
+      mock.adapter.chatStream({
+        threadId: 'thread-1',
+        logger,
+        model,
+        messages: [{ role: 'user', content: 'Hi' }],
+      }),
+    )
+    expect(chunks.some((c) => c.type === EventType.RUN_ERROR)).toBe(false)
+    expect(
+      chunks.find((c) => c.type === EventType.REASONING_MESSAGE_CONTENT),
+    ).toMatchObject({ delta: 'Plan' })
+    expect(
+      chunks.find((c) => c.type === EventType.TEXT_MESSAGE_CONTENT),
+    ).toMatchObject({ delta: 'Done' })
+    expect(toolCallStart(chunks)).toBeDefined()
+    expect(toolCallStart(chunks)?.metadata?.reasoning).toBeUndefined()
+  })
+
+  it('joins streamed reasoning fragments and stores them on the tool call', async () => {
+    const mock = sdk('chat', [
+      chatChunk(
+        {
+          reasoning_details: [
+            { type: 'reasoning.text', index: 0, text: 'Look up ' },
+            { type: 'reasoning.encrypted', index: 1, data: 'opaque-' },
+          ],
+        },
+        null,
+      ),
+      chatChunk(
+        {
+          reasoning_details: [
+            {
+              type: 'reasoning.text',
+              index: 0,
+              text: 'Boston',
+              signature: 'sig',
+            },
+            { type: 'reasoning.encrypted', index: 1, data: 'data' },
+          ],
+          content: 'Done',
+          tool_calls: toolCallDelta,
+        },
+        'stop',
+      ),
+    ])
+    const chunks = await collect(
+      mock.adapter.chatStream({
+        threadId: 'thread-1',
+        logger,
+        model,
+        messages: [{ role: 'user', content: 'Hi' }],
+      }),
+    )
+    expect(toolCallStart(chunks)?.metadata).toMatchObject({
+      reasoning: {
+        details: [
+          {
+            type: 'reasoning.text',
+            index: 0,
+            text: 'Look up Boston',
+            signature: 'sig',
+          },
+          { type: 'reasoning.encrypted', index: 1, data: 'opaque-data' },
+        ],
+      },
+    })
+  })
+
+  it('warns about late reasoning only when no later tool call holds it', async () => {
+    const warn = vi.spyOn(logger, 'warn')
+    const reasoning = (text: string) =>
+      chatChunk(
+        { reasoning_details: [{ type: 'reasoning.text', index: 0, text }] },
+        null,
+      )
+    const secondCall = [{ ...toolCallDelta[0], index: 1, id: 'call_2' }]
+    const run = async (events: Array<unknown>) => {
+      warn.mockClear()
+      const chunks = await collect(
+        sdk('chat', events).adapter.chatStream({
+          threadId: 'thread-1',
+          logger,
+          model,
+          messages: [{ role: 'user', content: 'Hi' }],
+        }),
+      )
+      return chunks.filter((c) => c.type === EventType.TOOL_CALL_START)
+    }
+    const between = await run([
+      reasoning('One '),
+      chatChunk({ tool_calls: toolCallDelta }, null),
+      reasoning('two'),
+      chatChunk({ tool_calls: secondCall }, 'tool_calls'),
+    ])
+    expect(between[1]?.metadata).toMatchObject({
+      reasoning: { details: [{ text: 'One two' }] },
+    })
+    expect(warn).not.toHaveBeenCalled()
+
+    await run([
+      reasoning('One '),
+      chatChunk({ tool_calls: toolCallDelta }, null),
+      reasoning('two'),
+      chatChunk({}, 'tool_calls'),
+    ])
+    expect(warn).toHaveBeenCalledOnce()
+    warn.mockRestore()
+  })
+
+  it.each([
+    ['anthropic/claude-haiku-5.5', true],
+    ['openai/gpt-5.5', false],
+  ])(
+    'for a ~ alias served by %s, replays reasoning: %s',
+    async (served, replays) => {
+      const alias = '~anthropic/claude-haiku-latest'
+      const mock = sdk('chat', undefined, alias)
+      const details = [{ type: 'reasoning.text', text: 'Earlier reasoning' }]
+      await collect(
+        mock.adapter.chatStream({
+          threadId: 'thread-1',
+          logger,
+          model: alias,
+          messages: [
+            {
+              role: 'assistant',
+              toolCalls: toolCallWith({ details }),
+              content: 'Earlier reply',
+              metadata: {
+                tanstack: {
+                  source: {
+                    provider: 'openrouter',
+                    api: 'openai-completions',
+                    model: alias,
+                  },
+                  model: served,
+                },
+              },
+            },
+            toolResult,
+            { role: 'user', content: 'Continue' },
+          ],
+        }),
+      )
+      expect(
+        JSON.stringify(mock.bodies[0]).includes('"reasoning_details"'),
+      ).toBe(replays)
+    },
+  )
+
   it.each(['chat', 'responses'] as const)(
     'replays foreign ordered thinking and IDs through %s',
     async (api) => {
@@ -147,7 +528,15 @@ describe('native OpenRouter replay parity', () => {
                 name: 'inspect',
                 arguments: '{ "n":9007199254740993,"nested":{"s":"ok"} }',
               },
-              metadata: { itemId: 'stale-item', namespace: 'tools' },
+              metadata: {
+                itemId: 'stale-item',
+                namespace: 'tools',
+                reasoning: {
+                  details: [
+                    { type: 'reasoning.encrypted', data: 'foreign-state' },
+                  ],
+                },
+              },
             },
           ],
           blockOrder: [
@@ -250,6 +639,7 @@ describe('native OpenRouter replay parity', () => {
         })
       expect(JSON.stringify(messages)).toBe(original)
       expect(JSON.stringify(mock.bodies)).not.toContain('signature-state')
+      expect(JSON.stringify(mock.bodies)).not.toContain('foreign-state')
     },
   )
 

@@ -22,6 +22,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
+import { isRunStatus } from '@tanstack/ai'
 import {
   defineAIPersistence,
   defineArtifactStore,
@@ -111,6 +112,7 @@ CREATE TABLE IF NOT EXISTS runs (
   driver_epoch integer,
   parent_run_id text,
   subagent_run_id text,
+  agent text,
   name text
 );
 CREATE TABLE IF NOT EXISTS interrupts (
@@ -254,6 +256,7 @@ const RUNS_ADDED_COLUMNS: ReadonlyArray<{ name: string; type: string }> = [
   { name: 'driver_epoch', type: 'integer' },
   { name: 'parent_run_id', type: 'text' },
   { name: 'subagent_run_id', type: 'text' },
+  { name: 'agent', type: 'text' },
   { name: 'name', type: 'text' },
 ]
 
@@ -314,6 +317,7 @@ interface RunRow {
   driver_epoch: number | null
   parent_run_id: string | null
   subagent_run_id: string | null
+  agent: string | null
   name: string | null
 }
 interface InterruptRow {
@@ -418,20 +422,18 @@ function createMessageStore(db: DatabaseSync) {
 // JSON blob would bury, and this file's convention reserves the `_json` suffix
 // for columns that really do hold serialized JSON.
 function mapRun(row: RunRow): RunRecord {
-  return {
+  const {
+    status,
+    parent_run_id: parentRunId,
+    subagent_run_id: subagentRunId,
+    name,
+    agent,
+  } = row
+  if (!isRunStatus(status)) throw new TypeError('Invalid run status')
+  const fields = {
     runId: row.run_id,
     threadId: row.thread_id,
-    status: row.status as RunStatus,
     startedAt: row.started_at,
-    ...(row.finished_at != null ? { finishedAt: row.finished_at } : {}),
-    ...(row.error != null
-      ? {
-          error: {
-            message: row.error,
-            ...(row.error_code != null ? { code: row.error_code } : {}),
-          },
-        }
-      : {}),
     ...(row.usage_json != null
       ? { usage: parseJson<TokenUsage>(row.usage_json) }
       : {}),
@@ -447,11 +449,38 @@ function mapRun(row: RunRow): RunRecord {
       ? { cancelRequested: row.cancel_requested !== 0 }
       : {}),
     ...(row.driver_epoch != null ? { driverEpoch: row.driver_epoch } : {}),
-    ...(row.parent_run_id != null ? { parentRunId: row.parent_run_id } : {}),
-    ...(row.subagent_run_id != null
-      ? { subagentRunId: row.subagent_run_id }
-      : {}),
-    ...(row.name != null ? { name: row.name } : {}),
+  }
+  const link =
+    typeof agent === 'string' && typeof subagentRunId === 'string'
+      ? {
+          kind: 'agent' as const,
+          agent,
+          subagentRunId,
+          ...(typeof parentRunId === 'string' ? { parentRunId } : {}),
+        }
+      : typeof parentRunId === 'string' &&
+          typeof subagentRunId === 'string' &&
+          typeof name === 'string'
+        ? { parentRunId, subagentRunId, name }
+        : {}
+  const run = { ...fields, ...link }
+  if (status === 'running' || status === 'interrupted')
+    return { ...run, status }
+  const finishedAt = row.finished_at
+  if (typeof finishedAt !== 'number')
+    throw new TypeError('Missing run finish time')
+  if (status !== 'failed') return { ...run, status, finishedAt }
+  return {
+    ...run,
+    status,
+    finishedAt,
+    error: {
+      message:
+        typeof row.error === 'string'
+          ? row.error
+          : 'The run failed without error details.',
+      ...(typeof row.error_code === 'string' ? { code: row.error_code } : {}),
+    },
   }
 }
 
@@ -459,8 +488,9 @@ function createRunStore(db: DatabaseSync) {
   const selectStmt = db.prepare('SELECT * FROM runs WHERE run_id = ?')
   const insertStmt = db.prepare(
     `INSERT INTO runs (
-       run_id, thread_id, status, started_at, parent_run_id, subagent_run_id, name
-     ) VALUES (?, ?, ?, ?, ?, ?, ?)
+       run_id, thread_id, status, started_at, parent_run_id, subagent_run_id, name,
+       agent, finished_at, error, error_code
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(run_id) DO NOTHING`,
   )
   const activeStmt = db.prepare(
@@ -505,18 +535,16 @@ function createRunStore(db: DatabaseSync) {
         input.parentRunId ?? null,
         input.subagentRunId ?? null,
         input.name ?? null,
+        input.kind === 'agent' && input.name === undefined
+          ? (input.agent ?? null)
+          : null,
+        input.finishedAt ?? null,
+        input.error?.message ?? null,
+        input.error?.code ?? null,
       )
       const created = selectStmt.get(input.runId) as RunRow | undefined
-      return Promise.resolve(
-        created
-          ? mapRun(created)
-          : {
-              runId: input.runId,
-              threadId: input.threadId,
-              status,
-              startedAt: input.startedAt,
-            },
-      )
+      if (!created) throw new Error('Missing run after insert')
+      return Promise.resolve(mapRun(created))
     },
     update(runId, patch) {
       // Build a dynamic SET from only the provided fields; empty patch is a
@@ -538,13 +566,18 @@ function createRunStore(db: DatabaseSync) {
         sets.push('status = ?')
         params.push(patch.status)
       }
-      if (patch.finishedAt !== undefined) {
+      if (patch.status === 'running' || patch.status === 'interrupted') {
+        sets.push('finished_at = NULL')
+      } else if (patch.finishedAt !== undefined) {
         sets.push('finished_at = ?')
         params.push(patch.finishedAt)
+      } else if (patch.status !== undefined) {
+        sets.push('finished_at = COALESCE(finished_at, ?)')
+        params.push(Date.now())
       }
-      if (patch.error !== undefined) {
-        // Both halves of the structured error move together, so a later failure
-        // with no `code` cannot leave a stale code from an earlier one behind.
+      if (patch.status !== undefined && patch.status !== 'failed') {
+        sets.push('error = NULL', 'error_code = NULL')
+      } else if (patch.error !== undefined) {
         sets.push('error = ?', 'error_code = ?')
         params.push(patch.error.message, patch.error.code ?? null)
       }

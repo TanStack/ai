@@ -163,6 +163,8 @@ Each interface extends the base `CustomEvent` (`type: 'CUSTOM'` and an optional 
 | `StructuredOutputCompleteEvent<T>` | `structured-output.complete` | `{ object: T; raw: string; reasoning?: string }` | Structured-output streaming, once with the validated object |
 | `UIResourceEvent` | `ui-resource` | `{ resource; serverId?: string; toolCallId: string; toolName: string; meta?: Record<string, unknown> }` | An MCP tool returns a `ui://` resource ([MCP Apps](../mcp/apps)) |
 
+In development, the [MCP tab](../getting-started/devtools#mcp-servers) reads a tagged `mcp:state` event from the stream. The client keeps that snapshot out of `onCustomEvent`. If your tool emits its own `mcp:state` event, your callback still receives it.
+
 Harness `*.session-id` events and the two `structured-output.*` events are always `CUSTOM` events. They are not fields on `RUN_FINISHED`.
 
 Where each group of events is shown in use:

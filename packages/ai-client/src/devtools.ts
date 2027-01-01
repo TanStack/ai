@@ -6,6 +6,11 @@ import {
 import { convertSchemaToJsonSchema } from '@tanstack/ai/client'
 import { DefaultChatClientEventEmitter } from './events'
 import {
+  isMcpSnapshot,
+  registerStreamingSnapshotScheduler,
+  scheduleStreamingSnapshot,
+} from './devtools-internal'
+import {
   createNoOpChatDevtoolsBridge,
   createNoOpGenerationDevtoolsBridge,
   createNoOpVideoDevtoolsBridge,
@@ -14,6 +19,7 @@ import type { AnyClientTool, StreamChunk } from '@tanstack/ai/client'
 import type {
   AIDevtoolsEventVisibility,
   CompactionMessagePreview,
+  MCPServerSnapshot,
   MemoryScopeLite,
 } from '@tanstack/ai-event-client'
 import type {
@@ -30,9 +36,23 @@ import type {
   UIMessage,
 } from './types'
 
-export interface AIDevtoolsDisplayOptions {
-  name?: string
-}
+import { createAIDevtoolsGenerationPreview } from './devtools-preview'
+import type {
+  AIDevtoolsClientMetadata,
+  AIDevtoolsGenerationPreview,
+  AIDevtoolsGenerationProgress,
+} from './devtools-preview'
+
+export {
+  createAIDevtoolsGenerationPreview,
+  type AIDevtoolsClientMetadata,
+  type AIDevtoolsDisplayOptions,
+  type AIDevtoolsGenerationMediaItem,
+  type AIDevtoolsGenerationPreview,
+  type AIDevtoolsGenerationPreviewInput,
+  type AIDevtoolsGenerationProgress,
+  type AIDevtoolsGenerationVideoJob,
+} from './devtools-preview'
 
 /**
  * Structural mirror of `MemoryStateEventValue` from `@tanstack/ai-memory` — the
@@ -187,58 +207,6 @@ function readCompactionStateValue(rawValue: unknown): {
   }
 }
 
-export interface AIDevtoolsClientMetadata extends AIDevtoolsDisplayOptions {
-  framework?: string
-  hookName: string
-  outputKind?: 'chat' | 'text' | 'structured' | 'image' | 'video' | 'audio'
-}
-
-export interface AIDevtoolsGenerationProgress {
-  value: number
-  message?: string
-}
-
-export interface AIDevtoolsGenerationMediaItem {
-  src: string
-  sourceType: 'url' | 'base64'
-  mimeType?: string
-  format?: string
-  duration?: number
-}
-
-export interface AIDevtoolsGenerationVideoJob {
-  jobId: string
-  status?: string
-  progress?: number
-  error?: string
-}
-
-export type AIDevtoolsGenerationPreview =
-  | {
-      kind: 'image'
-      items: Array<AIDevtoolsGenerationMediaItem>
-    }
-  | {
-      kind: 'audio'
-      items: Array<AIDevtoolsGenerationMediaItem>
-    }
-  | {
-      kind: 'video'
-      items: Array<AIDevtoolsGenerationMediaItem>
-      job?: AIDevtoolsGenerationVideoJob
-    }
-  | {
-      kind: 'text'
-      text: string
-    }
-  | {
-      kind: 'structured'
-      value: unknown
-    }
-  | {
-      kind: 'empty'
-    }
-
 export type AIDevtoolsGenerationRunStatus =
   | 'idle'
   | 'generating'
@@ -262,12 +230,6 @@ export interface AIDevtoolsGenerationRunSnapshot<TOutput = unknown> {
   videoStatus?: unknown
 }
 
-export interface AIDevtoolsGenerationPreviewInput {
-  outputKind?: AIDevtoolsClientMetadata['outputKind']
-  result: unknown
-  videoStatus?: unknown
-}
-
 export interface AIDevtoolsChatSnapshot {
   [key: string]: unknown
   messages: Array<UIMessage>
@@ -279,231 +241,6 @@ export interface AIDevtoolsChatSnapshot {
   activeRunIds: Array<string>
   queue?: Array<QueuedMessage>
   error?: string
-}
-
-export function createAIDevtoolsGenerationPreview(
-  input: AIDevtoolsGenerationPreviewInput,
-): AIDevtoolsGenerationPreview {
-  if (input.outputKind === 'image') {
-    return imagePreviewFromResult(input.result)
-  }
-
-  if (input.outputKind === 'audio') {
-    return audioPreviewFromResult(input.result)
-  }
-
-  if (input.outputKind === 'video') {
-    return videoPreviewFromResult(input.result, input.videoStatus)
-  }
-
-  if (input.outputKind === 'text') {
-    return textPreviewFromResult(input.result)
-  }
-
-  if (input.result === null || input.result === undefined) {
-    return { kind: 'empty' }
-  }
-
-  return {
-    kind: 'structured',
-    value: input.result,
-  }
-}
-
-type UnknownRecord = { [key: string]: unknown }
-
-function imagePreviewFromResult(result: unknown): AIDevtoolsGenerationPreview {
-  const record = asRecord(result)
-  const images = Array.isArray(record?.images) ? record.images : []
-  const items = images
-    .map((image) => mediaItemFromSource(image, 'image/png'))
-    .filter(isGenerationMediaItem)
-
-  if (items.length === 0 && result !== null && result !== undefined) {
-    const directItem = mediaItemFromSource(result, 'image/png')
-    if (directItem) {
-      items.push(directItem)
-    }
-  }
-
-  return { kind: 'image', items }
-}
-
-function audioPreviewFromResult(result: unknown): AIDevtoolsGenerationPreview {
-  const record = asRecord(result)
-  const audio = record?.audio
-  const resultContentType = stringField(record, 'contentType')
-  const format = stringField(record, 'format')
-  const mimeType = resultContentType ?? mimeTypeFromAudioFormat(format)
-
-  const items: Array<AIDevtoolsGenerationMediaItem> = []
-  const directItem =
-    typeof audio === 'string'
-      ? base64MediaItem(audio, mimeType, {
-          format,
-          duration: numberField(record, 'duration'),
-        })
-      : mediaItemFromSource(audio, mimeType, {
-          format,
-        })
-
-  if (directItem) {
-    items.push(directItem)
-  }
-
-  return { kind: 'audio', items }
-}
-
-function videoPreviewFromResult(
-  result: unknown,
-  videoStatus: unknown,
-): AIDevtoolsGenerationPreview {
-  const resultRecord = asRecord(result)
-  const statusRecord = asRecord(videoStatus)
-  const item =
-    mediaItemFromSource(result, 'video/mp4') ??
-    mediaItemFromSource(videoStatus, 'video/mp4')
-  const items = item ? [item] : []
-  const job = videoJobFromStatus(statusRecord ?? resultRecord)
-
-  return {
-    kind: 'video',
-    items,
-    ...(job ? { job } : {}),
-  }
-}
-
-function textPreviewFromResult(result: unknown): AIDevtoolsGenerationPreview {
-  const record = asRecord(result)
-  const text =
-    stringField(record, 'text') ??
-    stringField(record, 'summary') ??
-    stringField(record, 'content') ??
-    (typeof result === 'string' ? result : undefined)
-
-  if (text !== undefined) {
-    return { kind: 'text', text }
-  }
-
-  if (result === null || result === undefined) {
-    return { kind: 'empty' }
-  }
-
-  return {
-    kind: 'structured',
-    value: result,
-  }
-}
-
-function videoJobFromStatus(
-  record: UnknownRecord | undefined,
-): AIDevtoolsGenerationVideoJob | undefined {
-  const jobId = stringField(record, 'jobId')
-  if (!jobId) return undefined
-
-  return {
-    jobId,
-    ...(stringField(record, 'status')
-      ? { status: stringField(record, 'status') }
-      : {}),
-    ...(numberField(record, 'progress') !== undefined
-      ? { progress: numberField(record, 'progress') }
-      : {}),
-    ...(stringField(record, 'error')
-      ? { error: stringField(record, 'error') }
-      : {}),
-  }
-}
-
-function mediaItemFromSource(
-  value: unknown,
-  defaultMimeType: string,
-  extras: {
-    format?: string
-    duration?: number
-  } = {},
-): AIDevtoolsGenerationMediaItem | undefined {
-  const record = asRecord(value)
-  if (!record) return undefined
-
-  const explicitContentType =
-    stringField(record, 'contentType') ?? stringField(record, 'mimeType')
-  const duration = numberField(record, 'duration') ?? extras.duration
-  const format = stringField(record, 'format') ?? extras.format
-  const url = stringField(record, 'url')
-  if (url) {
-    return {
-      src: url,
-      sourceType: 'url',
-      ...(explicitContentType ? { mimeType: explicitContentType } : {}),
-      ...(format ? { format } : {}),
-      ...(duration !== undefined ? { duration } : {}),
-    }
-  }
-
-  const b64Json = stringField(record, 'b64Json')
-  if (!b64Json) return undefined
-
-  return base64MediaItem(b64Json, explicitContentType ?? defaultMimeType, {
-    format,
-    duration,
-  })
-}
-
-function base64MediaItem(
-  value: string,
-  mimeType: string | undefined,
-  extras: {
-    format?: string
-    duration?: number
-  } = {},
-): AIDevtoolsGenerationMediaItem {
-  const src = value.startsWith('data:')
-    ? value
-    : `data:${mimeType ?? 'application/octet-stream'};base64,${value}`
-
-  return {
-    src,
-    sourceType: 'base64',
-    ...(mimeType ? { mimeType } : {}),
-    ...(extras.format ? { format: extras.format } : {}),
-    ...(extras.duration !== undefined ? { duration: extras.duration } : {}),
-  }
-}
-
-function mimeTypeFromAudioFormat(format: string | undefined): string {
-  if (!format) return 'audio/mpeg'
-  if (format === 'mp3') return 'audio/mpeg'
-  return `audio/${format}`
-}
-
-function asRecord(value: unknown): UnknownRecord | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return undefined
-  }
-  return value as UnknownRecord
-}
-
-function stringField(
-  record: UnknownRecord | undefined,
-  field: string,
-): string | undefined {
-  const value = record?.[field]
-  return typeof value === 'string' && value.length > 0 ? value : undefined
-}
-
-function numberField(
-  record: UnknownRecord | undefined,
-  field: string,
-): number | undefined {
-  const value = record?.[field]
-  return typeof value === 'number' ? value : undefined
-}
-
-function isGenerationMediaItem(
-  value: AIDevtoolsGenerationMediaItem | undefined,
-): value is AIDevtoolsGenerationMediaItem {
-  return Boolean(value)
 }
 
 export interface AIDevtoolsToolFixture {
@@ -581,14 +318,19 @@ function getActiveBridgeRegistry(): Map<string, ActiveDevtoolsBridge> {
 }
 
 export class ClientDevtoolsBridge<TSnapshot extends object> {
+  readonly isEnabled: boolean = true
   protected readonly options: AIDevtoolsBridgeOptions<TSnapshot>
   private readonly unsubscribers: Array<Unsubscribe> = []
   private disposed = false
   private superseded = false
   private registered = false
+  private streamingSnapshotTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(options: AIDevtoolsBridgeOptions<TSnapshot>) {
     this.options = options
+    registerStreamingSnapshotScheduler(this, () => {
+      this.scheduleStreamingSnapshotInternal()
+    })
   }
 
   emitRegistered(): void {
@@ -615,6 +357,7 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
   }
 
   emitSnapshot(): void {
+    this.clearStreamingSnapshotTimer()
     if (!this.prepareForEmit()) {
       return
     }
@@ -626,6 +369,28 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
       // oxlint-disable-next-line eslint-js/no-restricted-syntax -- TSnapshot extends object is structurally compatible but TS can't see the missing index signature
       state: this.options.getSnapshot() as unknown as Record<string, unknown>,
     })
+  }
+
+  private clearStreamingSnapshotTimer(): void {
+    if (this.streamingSnapshotTimer !== null) {
+      clearTimeout(this.streamingSnapshotTimer)
+      this.streamingSnapshotTimer = null
+    }
+  }
+
+  private scheduleStreamingSnapshotInternal(): void {
+    if (this.disposed || this.superseded) return
+    if (this.streamingSnapshotTimer !== null) return
+    this.streamingSnapshotTimer = setTimeout(() => {
+      this.streamingSnapshotTimer = null
+      this.emitSnapshot()
+    }, 50)
+  }
+
+  private flushScheduledSnapshot(): void {
+    if (this.streamingSnapshotTimer === null) return
+    this.clearStreamingSnapshotTimer()
+    this.emitSnapshot()
   }
 
   emitToolsRegistered(): void {
@@ -660,6 +425,13 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
     status: AIDevtoolsRunStatus,
     options: { error?: string } = {},
   ): void {
+    if (
+      status === 'completed' ||
+      status === 'errored' ||
+      status === 'cancelled'
+    ) {
+      this.flushScheduledSnapshot()
+    }
     if (!this.prepareForEmit()) {
       return
     }
@@ -672,6 +444,7 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
   }
 
   deactivate(): void {
+    this.clearStreamingSnapshotTimer()
     const activeBridgeByHookId = getActiveBridgeRegistry()
     if (activeBridgeByHookId.get(this.options.hookId) === this) {
       activeBridgeByHookId.delete(this.options.hookId)
@@ -720,7 +493,7 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
     this.deactivate()
   }
 
-  private prepareForEmit(): boolean {
+  protected prepareForEmit(): boolean {
     if (this.disposed || this.superseded) {
       return false
     }
@@ -763,16 +536,24 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
     }
 
     this.unsubscribers.push(
-      aiEventClient.on('devtools:request-state', (event) => {
-        this.handleRequestState(event)
-      }),
+      aiEventClient.on(
+        'devtools:request-state',
+        (event) => {
+          this.handleRequestState(event)
+        },
+        { internal: true },
+      ),
     )
 
     if (this.options.applyToolFixture) {
       this.unsubscribers.push(
-        aiEventClient.on('devtools:tool-fixture:apply', (event) => {
-          void this.handleToolFixtureApply(event)
-        }),
+        aiEventClient.on(
+          'devtools:tool-fixture:apply',
+          (event) => {
+            void this.handleToolFixtureApply(event)
+          },
+          { internal: true },
+        ),
       )
     }
   }
@@ -842,6 +623,7 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
       | 'compaction:state'
       | 'compaction:ended'
       | 'skills:snapshot'
+      | 'mcp:snapshot'
       | AIDevtoolsRunEventType,
     visibility: AIDevtoolsEventVisibility = 'client-state',
     context: { runId?: string } = {},
@@ -907,6 +689,12 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
   }> = []
   /** Last transported `skills:state` value, replayed when a panel opens. */
   private lastSkillsStateValue: unknown = null
+  /** MCP servers of the last run, replayed when a panel opens. */
+  private readonly mcpServers = new Map<
+    string | undefined,
+    Array<MCPServerSnapshot>
+  >()
+  private mcpRunId: string | undefined
 
   constructor(options: ChatDevtoolsBridgeOptions) {
     super({
@@ -945,7 +733,6 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
     this.events.clientCreated(initialMessageCount)
     this.emitRegistered()
     this.emitToolsRegistered()
-    this.emitSnapshot()
   }
 
   notifyToolsChanged(): void {
@@ -981,6 +768,37 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
   observeChunk(chunk: StreamChunk): void {
     if (chunk.type === 'RUN_STARTED') {
       this.beginRun(chunk.runId, chunk.threadId)
+      // A handoff to the main agent starts the same run again. It keeps the
+      // servers of the subagents. A new run also sends an empty list, because
+      // the tab can still show the servers of an older client on this thread.
+      if (chunk.runId !== this.mcpRunId) {
+        this.mcpRunId = chunk.runId
+        this.mcpServers.clear()
+        this.emitMcpSnapshot()
+      }
+      return
+    }
+
+    // A child has its own run id. Its SUBAGENT_STARTED on this stream
+    // establishes ownership even when two agents have the same name.
+    if (chunk.type === 'SUBAGENT_STARTED') {
+      this.mcpServers.set(chunk.subagentRunId, [])
+      return
+    }
+    if (
+      chunk.type === 'CUSTOM' &&
+      chunk.name === 'mcp:state' &&
+      isMcpSnapshot(chunk.value)
+    ) {
+      const id = chunk.subagentRunId
+      if (
+        id === undefined
+          ? chunk.value.runId !== this.mcpRunId
+          : !this.mcpServers.has(id)
+      )
+        return
+      this.mcpServers.set(id, chunk.value.servers)
+      this.emitMcpSnapshot()
       return
     }
 
@@ -1133,6 +951,15 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
     })
   }
 
+  private emitMcpSnapshot(): void {
+    if (!this.prepareForEmit()) return
+    const runContext = { runId: this.mcpRunId }
+    emitAIDevtoolsEvent('mcp:snapshot', {
+      ...this.createEnvelope('mcp:snapshot', 'client-state', runContext),
+      servers: Array.from(this.mcpServers.values()).flat(),
+    })
+  }
+
   protected override onReplayState(): void {
     if (this.lastMemoryStateValue != null) {
       this.emitMemoryState(this.lastMemoryStateValue)
@@ -1143,6 +970,7 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
     if (this.lastSkillsStateValue != null) {
       this.emitSkillsState(this.lastSkillsStateValue)
     }
+    if (this.mcpServers.size > 0) this.emitMcpSnapshot()
   }
 
   getCurrentRunEventContext(): ChatClientRunEventContext | undefined {
@@ -1933,9 +1761,9 @@ export class VideoDevtoolsBridge<
     const merged: AIDevtoolsGenerationRunSnapshot<TOutput> = { ...target }
     if ('jobId' in patch) merged.jobId = patch.jobId ?? null
     if ('videoStatus' in patch) merged.videoStatus = patch.videoStatus ?? null
-    this.devtoolsRuns = this.devtoolsRuns.map((run) =>
-      run.id === runId ? merged : run,
-    )
+    const next = this.devtoolsRuns.slice()
+    next[index] = merged
+    this.devtoolsRuns = next
   }
 
   // Override so record* methods inherited from GenerationDevtoolsBridge
@@ -1984,6 +1812,11 @@ class ChatDevtoolsAwareEventEmitter extends DefaultChatClientEventEmitter {
     this.helper.emitSnapshot()
   }
 
+  private afterStreamingEmit(streamId?: string): void {
+    if (streamId) this.helper.recordStreamId(streamId)
+    scheduleStreamingSnapshot(this.helper)
+  }
+
   // -- methods with run context --------------------------------------------
 
   override textUpdated(
@@ -1998,7 +1831,7 @@ class ChatDevtoolsAwareEventEmitter extends DefaultChatClientEventEmitter {
       content,
       context ?? this.helper.getCurrentRunEventContext(),
     )
-    this.afterEmit(streamId)
+    this.afterStreamingEmit(streamId)
   }
 
   override thinkingUpdated(
@@ -2015,7 +1848,7 @@ class ChatDevtoolsAwareEventEmitter extends DefaultChatClientEventEmitter {
       delta,
       context ?? this.helper.getCurrentRunEventContext(),
     )
-    this.afterEmit(streamId)
+    this.afterStreamingEmit(streamId)
   }
 
   override messageAppended(
@@ -2049,7 +1882,7 @@ class ChatDevtoolsAwareEventEmitter extends DefaultChatClientEventEmitter {
       args,
       context ?? this.helper.getCurrentRunEventContext(),
     )
-    this.afterEmit(streamId)
+    this.afterStreamingEmit(streamId)
   }
 
   override structuredOutputChanged(
@@ -2070,7 +1903,7 @@ class ChatDevtoolsAwareEventEmitter extends DefaultChatClientEventEmitter {
       output,
       context ?? this.helper.getCurrentOrLastRunEventContext(),
     )
-    this.afterEmit(streamId)
+    this.afterStreamingEmit(streamId)
   }
 
   override approvalRequested(

@@ -310,6 +310,7 @@ If the server does not support that spec, the client uses the 2025 initialize ha
 The client keeps negotiation mode `auto`.
 `client.instructions` holds the server's instructions from the handshake, or `undefined` when the server sends none.
 Put them in the system prompt: `systemPrompts: client.instructions ? [client.instructions] : []`.
+`client.serverInfo` holds the server's name and version from the handshake.
 `client.request` takes the same arguments as the SDK `Client.request`, with the client's `requestOptions`. Use it for an MCP extension method: check `client.capabilities.extensions`, then pass the request and a result schema.
 `client.getDiscoverResult()` returns the protocol `2026-07-28` `server/discover` result. Pass it back as `prior: { kind: 'modern', discover }` to `createMCPClient` to skip that request. Key the saved result by user or token, and expire it yourself. With `prior`, connect sends no request, so auth and reachability errors show up on the first call.
 
@@ -420,11 +421,14 @@ const client = await createMCPClient({
 })
 ```
 
-Caveat: interactive authorization-code flows need `transport.finishAuth(code)`,
-and `createMCPClient` does not expose its internal transport. For redirect
-flows, construct the `StreamableHTTPClientTransport` yourself with the
-`authProvider`, keep a reference, call `finishAuth(code)` in the OAuth
-callback route, then pass the transport via the escape hatch above. For
+For interactive authorization-code flows, use `createMCPClientWithOAuthRedirect`
+in the start route and `finishMCPOAuthRedirect` (with `callbackParams`) in the
+callback route. Both take the same `tokenStore`. Scope its pending records to the
+browser session, and save and return every field unchanged (`expiresAt` is a
+number). `consumePending(state)` must compare and delete in one atomic
+operation. To build the `StreamableHTTPClientTransport` yourself, check the
+callback `state`, call `finishAuth`, then pass the transport to
+`createMCPClient`. For
 server-side providers backed by pre-provisioned/refreshable tokens, the
 config form is sufficient.
 Import `StreamableHTTPClientTransport` from `@modelcontextprotocol/client`.
@@ -675,6 +679,8 @@ Rather than calling `client.tools()` and `client.close()` yourself, pass the
 - `onDiscoveryError`: throw (or re-throw) to abort the entire call; return
   normally to skip that source and continue. Omitting the handler re-throws
   (fail-fast).
+- With `NODE_ENV=development`, the **MCP** tab of the TanStack AI devtools shows
+  each server, its tools, and its discovery error.
 
 **When to use `mcp` vs. the tools spread:**
 

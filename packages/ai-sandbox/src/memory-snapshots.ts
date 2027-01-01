@@ -1,3 +1,7 @@
+import {
+  createRunRecord,
+  updateRunRecord,
+} from '@tanstack/ai/adapter-internals'
 import type { ModelMessage } from '@tanstack/ai'
 import type {
   MemoryArtifactRecord as ArtifactRecord,
@@ -580,27 +584,16 @@ async function createMemorySandboxSnapshots(): Promise<{
         },
       },
       runs: {
-        createOrResume: async (input: {
-          runId: string
-          threadId: string
-          status?: RunRecord['status']
-          startedAt: number
-          parentRunId?: string
-          subagentRunId?: string
-          name?: string
-        }) => {
+        createOrResume: async (input) => {
           const existing = runs.get(input.runId)
           if (existing) return existing
-          const record: RunRecord = {
-            ...input,
-            status: input.status ?? 'running',
-          }
+          const record = createRunRecord(input)
           runs.set(record.runId, record)
           return record
         },
-        update: async (runId: string, patch: Partial<RunRecord>) => {
+        update: async (runId, patch) => {
           const value = runs.get(runId)
-          if (value) runs.set(runId, { ...value, ...patch })
+          if (value) runs.set(runId, updateRunRecord(value, patch))
         },
         get: async (runId: string) => runs.get(runId) ?? null,
         findActiveRun: async (threadId: string) =>

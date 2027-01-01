@@ -31,14 +31,14 @@ keywords:
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai @tanstack/ai-meshy
-vue: @tanstack/ai @tanstack/ai-meshy
-solid: @tanstack/ai @tanstack/ai-meshy
-svelte: @tanstack/ai @tanstack/ai-meshy
-preact: @tanstack/ai @tanstack/ai-meshy
-angular: @tanstack/ai @tanstack/ai-meshy
-vanilla: @tanstack/ai @tanstack/ai-meshy
-octane: @tanstack/ai @tanstack/ai-meshy
+react: @tanstack/ai @tanstack/ai-meshy zod@4
+vue: @tanstack/ai @tanstack/ai-meshy zod@4
+solid: @tanstack/ai @tanstack/ai-meshy zod@4
+svelte: @tanstack/ai @tanstack/ai-meshy zod@4
+preact: @tanstack/ai @tanstack/ai-meshy zod@4
+angular: @tanstack/ai @tanstack/ai-meshy zod@4
+vanilla: @tanstack/ai @tanstack/ai-meshy zod@4
+octane: @tanstack/ai @tanstack/ai-meshy zod@4
 
 <!-- ::end:tabs -->
 

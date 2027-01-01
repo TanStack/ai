@@ -34,7 +34,7 @@ import {
   restoreStrictValue,
 } from '../utils/tool-input-normalizer'
 import type {
-  OpenAIBaseTextAdapterOptions,
+  OpenAICompatibleTextAdapterOptions,
   StrictSchemaOptions,
   StructuredOutputCompatibility,
 } from '../utils/schema-converter'
@@ -50,12 +50,14 @@ import { convertToolsToResponsesFormat } from './responses-tool-converter'
 import {
   hostedShellCallIds,
   readUserExecutedCall,
+  readUserToolName,
   userToolRequestItem,
   userToolResultItem,
 } from './responses-user-tools'
 import type { OpenAIUserToolName } from './responses-user-tools'
 import type OpenAI from 'openai'
 import type { OpenAIClientLike } from '../client/index'
+import type { OpenaiPostResponsesBody } from '../generated/client/types'
 import type {
   StructuredOutputOptions,
   StructuredOutputResult,
@@ -425,6 +427,17 @@ function fromCompactedItem(
  * TanStack AI uses `call_id` as the canonical tool-call ID and carries the
  * item ID here so stateless follow-up requests can replay both values.
  */
+/**
+ * A failed first computer call has no screenshot to send. The API needs an
+ * image in every call output, so it gets one blank pixel. The failure
+ * message after the outputs explains the call.
+ */
+const NO_SCREENSHOT: ResponseComputerToolCallOutputScreenshot = {
+  type: 'computer_screenshot',
+  image_url:
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+}
+
 export interface OpenAIResponsesToolCallMetadata extends ProviderExecutedToolMetadata {
   itemId?: string
   /**
@@ -528,8 +541,9 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     }
   }
 
-  /** See {@link OpenAIBaseTextAdapterOptions.strictFallbackWarning}. */
+  /** See {@link OpenAICompatibleTextAdapterOptions.strictFallbackWarning}. */
   protected readonly strictFallbackWarning: boolean
+  private readonly strictTools: boolean
 
   /** The fetch that the adapter gave the client. */
   private readonly baseFetch: Fetch | undefined
@@ -548,7 +562,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     model: TModel,
     name: string,
     client: OpenAIClientLike,
-    options: OpenAIBaseTextAdapterOptions & {
+    options: OpenAICompatibleTextAdapterOptions & {
       fetch?: Fetch | undefined
       defaultModelOptions?: TProviderOptions | undefined
     } = {},
@@ -556,7 +570,9 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     super({ defaultModelOptions: options.defaultModelOptions }, model)
     this.name = name
     this.client = client
-    this.strictFallbackWarning = options.strictFallbackWarning ?? true
+    this.strictTools = options.strictTools ?? true
+    this.strictFallbackWarning =
+      this.strictTools && (options.strictFallbackWarning ?? true)
     this.baseFetch = options.fetch
   }
 
@@ -605,18 +621,17 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         `activity=chat provider=${this.name} model=${this.model} messages=${options.messages.length} tools=${options.tools?.length ?? 0} stream=true`,
         { provider: this.name, model: this.model },
       )
+      // @ts-expect-error public type mismatch: ResponseCreateParams vs OpenaiPostResponsesBody, input, tools, tool_choice and top_logprobs
+      const body: OpenaiPostResponsesBody & { stream: true } = {
+        ...requestParams,
+        stream: true,
+      }
       const response = await clientFor(
         this.client,
         options,
         this.baseFetch,
         (fetch) => this.withFetch(fetch),
-      ).responses.create(
-        {
-          ...requestParams,
-          stream: true,
-        },
-        extractRequestOptions(options.request),
-      )
+      ).responses.create(body, extractRequestOptions(options.request))
 
       yield* this.processStreamChunks(
         response,
@@ -714,35 +729,30 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       // Strip streaming-only fields a subclass override of mapOptionsToRequest
       // might have returned (parallel to chat-completions's structuredOutput
       // cleanup) — sending stream_options to a non-streaming call is a 4xx.
-      const {
-        stream: _stream,
-        stream_options: _streamOptions,
-        ...cleanParams
-      } = requestParams as Record<string, unknown>
-      void _stream
+      // `stream: false` below also wins over a `stream` from an override.
+      const { stream_options: _streamOptions, ...cleanParams } = requestParams
       void _streamOptions
       chatOptions.logger.request(
         `activity=structuredOutput provider=${this.name} model=${this.model} messages=${chatOptions.messages.length}`,
         { provider: this.name, model: this.model },
       )
+      // @ts-expect-error public type mismatch: ResponseCreateParams vs OpenaiPostResponsesBody, input, tools, tool_choice and top_logprobs
+      const body: OpenaiPostResponsesBody & { stream: false } = {
+        ...cleanParams,
+        stream: false,
+        // `mapOptionsToRequest` already moved a root `verbosity` onto `text`.
+        // Merge `format` onto that object so sibling fields survive (#2291).
+        text: {
+          ...(cleanParams.text ?? {}),
+          format: textFormat,
+        },
+      }
       const response = await clientFor(
         this.client,
         chatOptions,
         this.baseFetch,
         (fetch) => this.withFetch(fetch),
-      ).responses.create(
-        {
-          ...(cleanParams as Omit<ResponseCreateParams, 'stream'>),
-          stream: false,
-          // `mapOptionsToRequest` already moved a root `verbosity` onto `text`.
-          // Merge `format` onto that object so sibling fields survive (#2291).
-          text: {
-            ...((cleanParams.text ?? {}) as ResponseCreateParams['text']),
-            format: textFormat,
-          },
-        },
-        extractRequestOptions(chatOptions.request),
-      )
+      ).responses.create(body, extractRequestOptions(chatOptions.request))
 
       // Extract text content from the response. `stream: false` narrows the
       // SDK return type to `Response`, but the explicit annotation makes
@@ -860,6 +870,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     let responseCompleted = false
     // A refusal is reported once the terminal event brings the usage.
     let refusal: string | undefined
+    const refusalParts = new Map<string, string>()
     // GPT-5.x can send a `commentary` message before the `final_answer`
     // message. Its text is not part of the structured output.
     const commentaryItemIds = new Set<string>()
@@ -915,23 +926,22 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         { provider: this.name, model: this.model },
       )
 
+      // @ts-expect-error public type mismatch: ResponseCreateParams vs OpenaiPostResponsesBody, input, tools, tool_choice and top_logprobs
+      const body: OpenaiPostResponsesBody & { stream: true } = {
+        ...cleanParams,
+        stream: true,
+        // Same merge as structuredOutput: keep `text.verbosity` from
+        // `mapOptionsToRequest` and only override `text.format` (#2291).
+        text: {
+          ...(cleanParams.text ?? {}),
+          format: textFormat,
+        },
+      }
       const stream: AsyncIterable<
         ResponseStreamEvent | LegacyReasoningDeltaEvent
       > = await clientFor(this.client, chatOptions, this.baseFetch, (fetch) =>
         this.withFetch(fetch),
-      ).responses.create(
-        {
-          ...cleanParams,
-          stream: true,
-          // Same merge as structuredOutput: keep `text.verbosity` from
-          // `mapOptionsToRequest` and only override `text.format` (#2291).
-          text: {
-            ...(cleanParams.text ?? {}),
-            format: textFormat,
-          },
-        },
-        extractRequestOptions(chatOptions.request),
-      )
+      ).responses.create(body, extractRequestOptions(chatOptions.request))
 
       for await (const chunk of drainResponsesStream(stream)) {
         chatOptions.logger.provider(
@@ -962,12 +972,24 @@ export abstract class OpenAIBaseResponsesTextAdapter<
           continue
         }
 
-        if (chunk.type === 'response.refusal.delta') {
-          const delta =
-            typeof (chunk as { delta?: unknown }).delta === 'string'
-              ? (chunk as { delta: string }).delta
-              : ''
-          refusal = (refusal ?? '') + delta
+        if (
+          chunk.type === 'response.refusal.delta' ||
+          chunk.type === 'response.refusal.done'
+        ) {
+          // Some providers send a new item_id with every event, so the
+          // indexes identify the part.
+          const part = `${chunk.output_index}:${chunk.content_index}`
+          const streamed = refusalParts.get(part) ?? ''
+          // The text of the done event is final. It replaces the deltas.
+          refusalParts.set(
+            part,
+            chunk.type === 'response.refusal.done'
+              ? chunk.refusal || streamed
+              : typeof chunk.delta === 'string'
+                ? streamed + chunk.delta
+                : streamed,
+          )
+          refusal = [...refusalParts.values()].join('')
           continue
         }
 
@@ -1250,6 +1272,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       // `exactOptionalPropertyTypes` (see chatStream catch).
       const resolvedCode = isAbort ? 'aborted' : errorPayload.code
       const rawEvent = isAbort ? undefined : toRunErrorRawEvent(error)
+      const retryAfterMs = isAbort ? undefined : toRetryAfterMs(error)
       // Log before RUN_ERROR: chat() closes this generator at that yield.
       if (!isAbort) {
         chatOptions.logger.errors(`${this.name}.structuredOutputStream fatal`, {
@@ -1269,6 +1292,8 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         message: errorPayload.message,
         ...(resolvedCode !== undefined && { code: resolvedCode }),
         ...(rawEvent !== undefined && { rawEvent }),
+        ...(retryAfterMs !== undefined && { retryAfterMs }),
+        ...(!isAbort && toRunErrorDetails(error)),
         error: {
           message: errorPayload.message,
           ...(resolvedCode !== undefined && { code: resolvedCode }),
@@ -1292,6 +1317,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     ).responses.compact(
       {
         model: options.model,
+        // @ts-expect-error public type mismatch: ResponseInput (convertMessagesToInput) vs InputItem[], item_reference, additional_tools, mcp_list_tools and tool_search items
         input: this.convertMessagesToInput(options.messages, options.model),
         ...(prompts.length > 0 && {
           instructions: prompts.map((p) => p.content).join('\n'),
@@ -1388,6 +1414,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     input: unknown,
     tools: ReadonlyArray<AnyTool> | undefined,
   ): unknown {
+    if (!this.strictTools) return input
     return createToolInputNormalizer(tools, (schema, required, options) =>
       this.makeStructuredOutputCompatibleWithMap(schema, required, options),
     )(toolName, input)
@@ -1605,7 +1632,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     },
   ): AsyncIterable<AdapterYieldChunk> {
     const normalizeToolInput = createToolInputNormalizer(
-      options.tools,
+      this.strictTools ? options.tools : undefined,
       (schema, required, recordOptions) =>
         this.makeStructuredOutputCompatibleWithMap(
           schema,
@@ -1649,6 +1676,13 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     // A refusal (or unknown content part) RUN_ERROR waits for the terminal
     // event, so it can carry the usage that only that event reports.
     let pendingRunError: AdapterYieldChunk | undefined
+    // The refusal part that set pendingRunError. A streamed refusal opens
+    // empty, and its words arrive in later events of the same part. Some
+    // providers send a new item_id with every event, so the indexes match it.
+    let refusalPart:
+      | { output_index: number; content_index: number; openedEmpty: boolean }
+      | undefined
+    let streamedRefusal = ''
 
     const providerWebSearchCalls = new Map<
       string,
@@ -2175,6 +2209,27 @@ export abstract class OpenAIBaseResponsesTextAdapter<
             runFinishedEmitted = true
             return
           }
+          if (
+            refusalPart &&
+            (chunk.type === 'response.refusal.delta' ||
+              chunk.type === 'response.refusal.done') &&
+            chunk.output_index === refusalPart.output_index &&
+            chunk.content_index === refusalPart.content_index
+          ) {
+            if (chunk.type === 'response.refusal.done') {
+              // The text of the done event is final. It replaces the deltas.
+              streamedRefusal = chunk.refusal || streamedRefusal
+            } else if (
+              refusalPart.openedEmpty &&
+              typeof chunk.delta === 'string'
+            ) {
+              streamedRefusal += chunk.delta
+            }
+            pendingRunError = handleContentPart({
+              type: 'refusal',
+              refusal: streamedRefusal,
+            })
+          }
           continue
         }
 
@@ -2450,6 +2505,14 @@ export abstract class OpenAIBaseResponsesTextAdapter<
           // terminal event (see pendingRunError).
           if (partChunk.type === 'RUN_ERROR') {
             pendingRunError = partChunk
+            if (contentPart.type === 'refusal') {
+              streamedRefusal = contentPart.refusal || ''
+              refusalPart = {
+                output_index: chunk.output_index,
+                content_index: chunk.content_index,
+                openedEmpty: !contentPart.refusal,
+              }
+            }
             continue
           }
           yield partChunk
@@ -3313,6 +3376,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     return convertToolsToResponsesFormat(
       tools,
       this.makeStructuredOutputCompatible.bind(this),
+      this.strictTools,
     )
   }
 
@@ -3348,11 +3412,13 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     for (const [before, change] of split.at) {
       const changeItems: ResponseInput = []
       if (toolChannel && change.tools.length > 0) {
-        changeItems.push({
-          type: 'additional_tools',
-          role: 'developer',
-          tools: this.convertTools(change.tools),
-        })
+        const converted = this.convertTools(change.tools)
+        const tools = converted.filter(
+          (tool) => tool.type !== 'clock' && tool.type !== 'video_read',
+        )
+        // Subclasses may add tools that only the full request can send.
+        if (tools.length !== converted.length) return undefined
+        changeItems.push({ type: 'additional_tools', role: 'developer', tools })
       }
       if (channels.systemPrompts && change.systemPrompts.length > 0) {
         changeItems.push({
@@ -3406,6 +3472,7 @@ export abstract class OpenAIBaseResponsesTextAdapter<
       model: targetModel,
     }
     const itemIds = new Map<string, string>()
+    const computerCalls = new Set<string>()
     const usedCallIds = new Set<string>()
     const usedItemIds = new Set<string>()
     const normalizedCompositeIds = new Set<string>()
@@ -3426,6 +3493,8 @@ export abstract class OpenAIBaseResponsesTextAdapter<
           typeof metadata.itemId === 'string'
             ? metadata.itemId
             : undefined
+        if (readUserToolName(metadata) === 'computer')
+          computerCalls.add(call.id)
         if (itemId) itemIds.set(call.id, itemId)
         if (sameSource && itemId) usedItemIds.add(itemId)
       }
@@ -3455,17 +3524,19 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         }
         usedCallIds.add(callId)
         if (item === undefined) return callId
+        const prefix = computerCalls.has(id) ? 'cu' : 'fc'
         let itemId =
           source &&
           (source.provider !== target.provider || source.api !== target.api)
-            ? `fc_${hashToolCallId(item)}`
+            ? `${prefix}_${hashToolCallId(item)}`
             : normalizePart(item)
-        if (!itemId.startsWith('fc_')) itemId = normalizePart(`fc_${itemId}`)
-        if (itemId === 'fc') itemId = `fc_${hashToolCallId(item)}`
+        if (!itemId.startsWith(`${prefix}_`))
+          itemId = normalizePart(`${prefix}_${itemId}`)
+        if (itemId === prefix) itemId = `${prefix}_${hashToolCallId(item)}`
         let itemRetry = attempt
         while (usedItemIds.has(itemId)) {
           itemRetry++
-          itemId = `fc_${hashToolCallId(`${item}:${itemRetry}`)}`
+          itemId = `${prefix}_${hashToolCallId(`${item}:${itemRetry}`)}`
         }
         usedItemIds.add(itemId)
         const composite = `${callId}|${itemId}`
@@ -3492,7 +3563,8 @@ export abstract class OpenAIBaseResponsesTextAdapter<
     >()
     // A failed computer call has no screenshot of its own, so it sends the
     // newest one. A computer call output has no text, so the failure reasons
-    // go in one user message after the call outputs.
+    // and any text beside a screenshot go in one user message after the call
+    // outputs.
     let lastScreenshot: ResponseComputerToolCallOutputScreenshot | undefined
     const failures: Array<string> = []
     const pushFailures = () => {
@@ -3518,9 +3590,15 @@ export abstract class OpenAIBaseResponsesTextAdapter<
               screenshot: () => {
                 if (error !== undefined) {
                   failures.push(`Computer call ${owner.id} failed: ${error}`)
-                  return lastScreenshot ?? { type: 'computer_screenshot' }
+                  return lastScreenshot ?? NO_SCREENSHOT
                 }
                 lastScreenshot = this.screenshotOf(message.content)
+                for (const part of Array.isArray(message.content)
+                  ? message.content
+                  : []) {
+                  if (part.type === 'text')
+                    failures.push(`Computer call ${owner.id}: ${part.content}`)
+                }
                 return lastScreenshot
               },
               failed: error !== undefined,

@@ -60,6 +60,12 @@ describe('createMCPClient', () => {
     expect(client.instructions).toBe('Call get_weather before planning.')
   })
 
+  it('exposes the server name and version after connect', async () => {
+    const { clientTransport } = await makeServerWithWeatherTool()
+    await using client = await createMCPClientFromTransport(clientTransport)
+    expect(client.serverInfo).toEqual({ name: 'weather', version: '1.0.0' })
+  })
+
   it('leaves instructions undefined when the server sends none', async () => {
     const { clientTransport } = await makeServerWithWeatherTool()
     await using client = await createMCPClientFromTransport(clientTransport)

@@ -295,9 +295,11 @@ export async function* translateThreadEvents(
     item: { id: string; text: string },
     done: boolean,
   ): Generator<AdapterYieldChunk> {
-    yield* emitTextDelta(item.id, item.text)
-    lastAgentMessage = { id: item.id, text: item.text }
-    if (done) yield* endText(item.id)
+    // Codex restarts item IDs on each invocation, including resumed threads.
+    const messageId = `${runId}:${item.id}`
+    yield* emitTextDelta(messageId, item.text)
+    lastAgentMessage = { id: messageId, text: item.text }
+    if (done) yield* endText(messageId)
   }
 
   /** Returns true when it yielded a parse-failure RUN_ERROR. */

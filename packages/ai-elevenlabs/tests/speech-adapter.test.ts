@@ -22,7 +22,10 @@ vi.mock('../src/client', () => ({
   }),
 }))
 
-import { elevenlabsSpeech } from '../src/adapters/speech'
+import {
+  elevenlabsSpeech,
+  type ElevenLabsSpeechProviderOptions,
+} from '../src/adapters/speech'
 
 function makeLogger() {
   return {
@@ -68,7 +71,7 @@ describe('elevenlabsSpeech adapter', () => {
     expect(voiceId).toBe('voice-1')
     expect(body).toMatchObject({
       text: 'Hello there',
-      modelId: 'eleven_multilingual_v2',
+      model_id: 'eleven_multilingual_v2',
     })
     expect(result).toMatchObject({
       model: 'eleven_multilingual_v2',
@@ -134,7 +137,7 @@ describe('elevenlabsSpeech adapter', () => {
       logger: makeLogger(),
     })
 
-    expect(convertMock.mock.calls[0]![1].outputFormat).toBe('pcm_44100')
+    expect(convertMock.mock.calls[0]![2].output_format).toBe('pcm_44100')
     expect(result.format).toBe('pcm')
     expect(result.contentType).toBe('audio/pcm')
   })
@@ -154,9 +157,9 @@ describe('elevenlabsSpeech adapter', () => {
       logger: makeLogger(),
     })
 
-    expect(convertMock.mock.calls[0]![1].voiceSettings).toEqual({
+    expect(convertMock.mock.calls[0]![1].voice_settings).toEqual({
       stability: 0.4,
-      similarityBoost: 0.6,
+      similarity_boost: 0.6,
       speed: 1.25,
     })
   })
@@ -181,7 +184,7 @@ describe('elevenlabsSpeech adapter', () => {
       logger: makeLogger(),
     })
 
-    expect(convertMock.mock.calls[0]![1].outputFormat).toBe('pcm_44100')
+    expect(convertMock.mock.calls[0]![2].output_format).toBe('pcm_44100')
     expect(result).toMatchObject({ format: 'wav', contentType: 'audio/wav' })
     const wav = Buffer.from(result.audio, 'base64')
     expect(wav.length).toBe(44 + samples.length)
@@ -236,7 +239,7 @@ describe('elevenlabsSpeech adapter', () => {
         modelOptions: { outputFormat: 'mp3_22050_32' },
         logger: makeLogger(),
       })
-      expect(convertMock.mock.calls[0]![1].outputFormat).toBe('mp3_22050_32')
+      expect(convertMock.mock.calls[0]![2].output_format).toBe('mp3_22050_32')
       expect(result).toMatchObject({
         format: 'mp3',
         contentType: 'audio/mpeg',
@@ -283,10 +286,10 @@ describe('elevenlabsSpeech adapter', () => {
 
       expect(convertMock).not.toHaveBeenCalled()
       expect(dialogueConvertMock.mock.calls[0]![0]).toMatchObject({
-        modelId: 'eleven_v3',
+        model_id: 'eleven_v3',
         inputs: [
-          { text: 'Knock knock', voiceId: 'voice-a' },
-          { text: 'Who is there?', voiceId: 'voice-b' },
+          { text: 'Knock knock', voice_id: 'voice-a' },
+          { text: 'Who is there?', voice_id: 'voice-b' },
         ],
       })
       expect(result.audio).toBe(Buffer.from([7]).toString('base64'))
@@ -379,7 +382,7 @@ describe('elevenlabsSpeech adapter', () => {
       expect(convertMock).not.toHaveBeenCalled()
       const [voiceId, body] = convertWithTimestampsMock.mock.calls[0]!
       expect(voiceId).toBe('voice-a')
-      expect(body).toMatchObject({ text: 'hi', modelId: 'eleven_v3' })
+      expect(body).toMatchObject({ text: 'hi', model_id: 'eleven_v3' })
       expect(result.alignment?.unit).toBe('character')
       // Only the dialogue endpoint reports voice segments.
       expect(result.segments).toBeUndefined()
@@ -400,7 +403,7 @@ describe('elevenlabsSpeech adapter', () => {
         logger: makeLogger(),
       })
 
-      expect(convertWithTimestampsMock.mock.calls[0]![1].outputFormat).toBe(
+      expect(convertWithTimestampsMock.mock.calls[0]![2].output_format).toBe(
         'pcm_44100',
       )
       const bytes = Buffer.from(result.audio, 'base64')
@@ -428,6 +431,124 @@ describe('elevenlabsSpeech adapter', () => {
         elevenlabsSpeech('eleven_v3', { apiKey: 'k' }).capabilities,
       ).toEqual({ maxSpeakers: 10, timestamps: true })
     })
+  })
+})
+
+describe('elevenlabsSpeech option validation', () => {
+  beforeEach(() => {
+    convertMock.mockReset()
+    convertWithTimestampsMock.mockReset()
+    dialogueConvertMock.mockReset()
+    dialogueConvertWithTimestampsMock.mockReset()
+  })
+
+  function generate(
+    modelOptions: ElevenLabsSpeechProviderOptions,
+    speed?: number,
+  ) {
+    const adapter = elevenlabsSpeech('eleven_v3', { apiKey: 'k' })
+    return adapter.generateSpeech({
+      model: 'eleven_v3',
+      text: 'hi',
+      voice: 'v',
+      ...(speed !== undefined ? { speed } : {}),
+      modelOptions,
+      logger: makeLogger(),
+    })
+  }
+
+  it('rejects a NaN stability instead of sending it as JSON null', async () => {
+    await expect(
+      generate({ voiceSettings: { stability: Number.NaN } }),
+    ).rejects.toThrow(/voiceSettings\.stability.*between 0 and 1/)
+    expect(convertMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects out-of-range voice settings', async () => {
+    await expect(
+      generate({ voiceSettings: { similarityBoost: 1.5 } }),
+    ).rejects.toThrow(/voiceSettings\.similarityBoost/)
+    await expect(generate({ voiceSettings: { style: -0.1 } })).rejects.toThrow(
+      /voiceSettings\.style/,
+    )
+    await expect(
+      generate({ voiceSettings: { stability: Number.POSITIVE_INFINITY } }),
+    ).rejects.toThrow(/voiceSettings\.stability/)
+    expect(convertMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects a non-finite or non-positive speed', async () => {
+    await expect(generate({}, Number.NaN)).rejects.toThrow(/speed/)
+    await expect(generate({ voiceSettings: { speed: 0 } })).rejects.toThrow(
+      /voiceSettings\.speed/,
+    )
+    expect(convertMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects a fractional or out-of-range seed', async () => {
+    await expect(generate({ seed: 1.5 })).rejects.toThrow(/seed/)
+    await expect(generate({ seed: -1 })).rejects.toThrow(/seed/)
+    await expect(generate({ seed: 4294967296 })).rejects.toThrow(/seed/)
+    expect(convertMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects an out-of-range optimizeStreamingLatency', async () => {
+    await expect(generate({ optimizeStreamingLatency: 5 })).rejects.toThrow(
+      /optimizeStreamingLatency/,
+    )
+    await expect(generate({ optimizeStreamingLatency: 1.5 })).rejects.toThrow(
+      /optimizeStreamingLatency/,
+    )
+    expect(convertMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects more than three stitching request IDs', async () => {
+    await expect(
+      generate({ previousRequestIds: ['a', 'b', 'c', 'd'] }),
+    ).rejects.toThrow(/previousRequestIds.*at most 3/)
+    await expect(
+      generate({ nextRequestIds: ['a', 'b', 'c', 'd'] }),
+    ).rejects.toThrow(/nextRequestIds.*at most 3/)
+    expect(convertMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects a NaN stability on the dialogue endpoint too', async () => {
+    const adapter = elevenlabsSpeech('eleven_v3', { apiKey: 'k' })
+    await expect(
+      adapter.generateSpeech({
+        model: 'eleven_v3',
+        text: 'hi',
+        turns: [{ text: 'hi', voice: 'v' }],
+        modelOptions: { voiceSettings: { stability: Number.NaN } },
+        logger: makeLogger(),
+      }),
+    ).rejects.toThrow(/voiceSettings\.stability/)
+    expect(dialogueConvertMock).not.toHaveBeenCalled()
+  })
+
+  it('accepts boundary values and forwards them', async () => {
+    convertMock.mockResolvedValue(makeStream(new Uint8Array()))
+    await generate({
+      voiceSettings: {
+        stability: 0,
+        similarityBoost: 1,
+        style: 0,
+        useSpeakerBoost: false,
+      },
+      seed: 4294967295,
+      optimizeStreamingLatency: 4,
+      previousRequestIds: ['a', 'b', 'c'],
+    })
+    expect(convertMock).toHaveBeenCalledTimes(1)
+    const body = convertMock.mock.calls[0]![1]
+    expect(body.seed).toBe(4294967295)
+    expect(body.voice_settings).toMatchObject({
+      stability: 0,
+      similarity_boost: 1,
+      style: 0,
+      use_speaker_boost: false,
+    })
+    expect(convertMock.mock.calls[0]![2].optimize_streaming_latency).toBe(4)
   })
 })
 

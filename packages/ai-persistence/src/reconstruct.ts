@@ -5,7 +5,11 @@ import {
 } from '@tanstack/ai'
 import type { ModelMessage, TerminalRunStatus, UIMessage } from '@tanstack/ai'
 import { isChatOwnedPendingInterrupt } from './interrupt-ownership'
-import { attachSubagentCards } from './subagent-runs'
+import {
+  attachSubagentCards,
+  messageRunId,
+  withPendingApprovals,
+} from './subagent-runs'
 import { validateReconstructChatStores } from './types'
 import type {
   AIPersistence,
@@ -28,9 +32,9 @@ const MAX_PAGE_SIZE = 500
  * approvals, client-tool/generic waits) and the run they paused, or `null` —
  * so a reload (or another device) re-prompts the approval from the SERVER, not
  * from client storage. Resolved via `stores.interrupts.listPending`.
- * `page` is set only when the GET included a valid `limit`. `truncated` is true
- * when older UI messages exist. `cursor` is the opaque `before` token for the
- * next older window.
+ * `page` is set only when the GET (or `loadChat`) had a valid `limit`.
+ * `truncated` is true when older UI messages exist. `cursor` is the opaque
+ * `before` token for the next older window.
  */
 export interface ReconstructedChat {
   messages: Array<UIMessage>
@@ -111,6 +115,9 @@ export interface ReconstructChatOptions {
  * {@link ReconstructChatOptions.authorize} (or wrap the call in your own
  * session gate) before exposing it on a public route.
  *
+ * To get the same data as a plain object (for example in a route loader),
+ * use {@link loadChat}.
+ *
  * ```ts
  * export async function GET(request: Request) {
  *   return reconstructChat(persistence, request, {
@@ -128,17 +135,11 @@ export async function reconstructChat(
   options?: ReconstructChatOptions,
 ): Promise<Response> {
   validateReconstructChatStores(persistence)
-  const messageStore = persistence.stores.messages
-  if (!messageStore) {
-    // validateReconstructChatStores already throws; this narrows for TypeScript.
-    throw new Error('reconstructChat requires stores.messages.')
-  }
 
   const requestUrl = new URL(request.url)
   const param = options?.param ?? 'threadId'
   const threadId = requestUrl.searchParams.get(param) ?? ''
-  const pageSize = parsePageSize(requestUrl.searchParams.get('limit'))
-  const before = parseBefore(requestUrl.searchParams.get('before'))
+  const rawLimit = requestUrl.searchParams.get('limit')
 
   if (threadId && options?.authorize) {
     const decision = await options.authorize(threadId, request)
@@ -155,6 +156,84 @@ export async function reconstructChat(
       })
     }
   }
+
+  const body = await loadChat(persistence, threadId, {
+    limit: rawLimit == null ? undefined : Number(rawLimit),
+    before: requestUrl.searchParams.get('before') ?? undefined,
+    includeRuns: options?.includeRuns,
+  })
+  return new Response(JSON.stringify(body), {
+    headers: {
+      'content-type': 'application/json',
+      'cache-control': 'no-store',
+    },
+  })
+}
+
+/** Options for {@link loadChat}. */
+export interface LoadChatOptions {
+  /**
+   * Return only the newest `limit` UI messages, plus `page`. Must be a
+   * positive integer. Values above 500 are capped at 500. Other values
+   * (`0`, negative, `NaN`) are ignored and the full transcript is returned.
+   * This is the same rule as `?limit=` on `reconstructChat`.
+   */
+  limit?: number
+  /**
+   * The `page.cursor` from an earlier result. Loads the window that is older
+   * than this cursor. Used only together with `limit`. An empty string is
+   * ignored.
+   */
+  before?: string
+  /**
+   * Add the thread's finished runs to the result as `runs`. Needs a `runs`
+   * store that implements `listByThread`. Default: `false`.
+   */
+  includeRuns?: boolean
+}
+
+/**
+ * Load the hydrate data of a server-owned chat as a plain object. The result
+ * has the same shape as the JSON body of `reconstructChat`
+ * ({@link ReconstructedChat}). Use it where you need data, not a `Response`,
+ * for example in an SSR route loader.
+ *
+ * ⚠️ `loadChat` does **not** check access. It returns the full transcript of
+ * any `threadId` you give it. Before you call it, make sure that the current
+ * user owns the thread. `reconstructChat` has an `authorize` option for this.
+ * `loadChat` does not.
+ *
+ * Arguments:
+ * - `persistence` — the server persistence. Requires `stores.messages`.
+ * - `threadId` — the thread to load. An empty string or an unknown thread
+ *   gives an empty transcript with no active run and no interrupts.
+ * - `options` — optional paging (`limit`, `before`) and `includeRuns`. See
+ *   {@link LoadChatOptions}.
+ *
+ * ```ts
+ * export async function loader({ params, request }: LoaderArgs) {
+ *   const userId = await getSessionUserId(request)
+ *   // loadChat does not check access. Check it here first.
+ *   if (userId == null || !(await userOwnsThread(userId, params.threadId))) {
+ *     throw new Response('Forbidden', { status: 403 })
+ *   }
+ *   return loadChat(persistence, params.threadId, { limit: 50 })
+ * }
+ * ```
+ */
+export async function loadChat(
+  persistence: AIPersistence<ChatTranscriptStores>,
+  threadId: string,
+  options?: LoadChatOptions,
+) {
+  validateReconstructChatStores(persistence)
+  const messageStore = persistence.stores.messages
+  if (!messageStore) {
+    // validateReconstructChatStores already throws; this narrows for TypeScript.
+    throw new Error('loadChat requires stores.messages.')
+  }
+  const pageSize = clampPageSize(options?.limit)
+  const before = options?.before === '' ? undefined : options?.before
 
   // Resolve the active run BEFORE reading the transcript. `withPersistence`
   // persists the final transcript BEFORE marking a run complete, so observing
@@ -227,12 +306,17 @@ export async function reconstructChat(
             before,
           })
         : windowFromMessagePage(stored, pageSize)
-  const messages = await attachSubagentCards(
-    transcript.messages,
-    persistence.stores.runs,
-    messageStore,
-    threadId,
-    activePending,
+  // A call that waits for the user's approval shows it, as live, also before
+  // a client marks it from `interrupts`.
+  const messages = withPendingApprovals(
+    await attachSubagentCards(
+      transcript.messages,
+      persistence.stores.runs,
+      messageStore,
+      threadId,
+      activePending,
+    ),
+    activePending.map((record) => record.interruptId),
   )
   const runStore = persistence.stores.runs
   const runs =
@@ -264,12 +348,7 @@ export async function reconstructChat(
     ...('page' in transcript ? { page: transcript.page } : {}),
     ...(runs ? { runs } : {}),
   }
-  return new Response(JSON.stringify(body), {
-    headers: {
-      'content-type': 'application/json',
-      'cache-control': 'no-store',
-    },
-  })
+  return body
 }
 
 /**
@@ -306,17 +385,11 @@ function stampRunTimings(
   })
 }
 
-function parsePageSize(raw: string | null) {
-  if (raw == null) return
-  const pageSize = Number(raw)
-  const isValidPageSize = Number.isInteger(pageSize) && pageSize > 0
+function clampPageSize(limit: number | undefined) {
+  if (limit === undefined) return
+  const isValidPageSize = Number.isInteger(limit) && limit > 0
   if (!isValidPageSize) return
-  return Math.min(pageSize, MAX_PAGE_SIZE)
-}
-
-function parseBefore(raw: string | null) {
-  if (raw == null || raw === '') return
-  return raw
+  return Math.min(limit, MAX_PAGE_SIZE)
 }
 
 function threadMessages(
@@ -340,16 +413,32 @@ function pageFromCursor(cursor: string | undefined) {
   return truncatedPage(cursor)
 }
 
+/**
+ * The newest `pageSize` UI messages. A window that starts at main's answer
+ * to a handoff also takes that run's host row just before it: the reload
+ * puts the run's cards on the answer and drops the host row, so the two
+ * must be on one page.
+ */
 function newestUiWindow(messages: Array<UIMessage>, pageSize: number) {
-  const truncated = messages.length > pageSize
-  if (!truncated) {
+  let start = messages.length - pageSize
+  if (start > 0 && hostsAnswer(messages[start - 1], messages[start])) start--
+  if (start <= 0) {
     return { messages, page: completePage() }
   }
-  const uiWindow = messages.slice(messages.length - pageSize)
+  const uiWindow = messages.slice(start)
   return {
     messages: uiWindow,
     page: pageFromCursor(uiWindow[0]?.id),
   }
+}
+
+/** The host row of the run whose answer `answer` is. */
+function hostsAnswer(
+  host: UIMessage | undefined,
+  answer: UIMessage | undefined,
+) {
+  const runId = host && messageRunId(host)
+  return runId !== undefined && answer?.metadata?.tanstack?.run?.id === runId
 }
 
 function uiBeforeCursor(messages: Array<UIMessage>, cursor: string) {
@@ -360,18 +449,15 @@ function uiBeforeCursor(messages: Array<UIMessage>, cursor: string) {
 
 function windowFromMessagePage(page: MessagePage, pageSize: number) {
   const ui = modelMessagesToUIMessages(page.messages)
-  if (ui.length > pageSize) {
-    // Extra slice uses a library-minted cursor. Keeping the adapter cursor
-    // after dropping the oldest row would skip that row on the next GET.
-    return newestUiWindow(ui, pageSize)
+  // A window that drops rows mints a library cursor: the adapter cursor
+  // would skip the dropped rows on the next GET. A window that keeps every
+  // row (a handoff's host row joins the answer) keeps the adapter's page.
+  const window = ui.length > pageSize ? newestUiWindow(ui, pageSize) : null
+  if (window && window.messages.length < ui.length) return window
+  return {
+    messages: ui,
+    page: page.truncated ? pageFromCursor(page.cursor) : completePage(),
   }
-  if (page.truncated) {
-    return {
-      messages: ui,
-      page: pageFromCursor(page.cursor),
-    }
-  }
-  return { messages: ui, page: completePage() }
 }
 
 async function windowFromArray(input: {

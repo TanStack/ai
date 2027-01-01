@@ -106,6 +106,26 @@ describe('client tool abortSignal', () => {
     expect(connects).toBe(1)
   })
 
+  it('ignores sends and reloads after disposal without cancelling the server run', async () => {
+    const cancelRun = vi.fn(async () => {})
+    const connect = vi.fn(async function* () {
+      yield* createTextChunks('Hello')
+    })
+    const client = new ChatClient({
+      threadId: 'thread-1',
+      connection: { connect, cancelRun },
+    })
+    await client.sendMessage('go')
+    const messages = client.getMessages()
+    client.dispose()
+    await client.sendMessage('again')
+    await client.append({ role: 'user', content: 'another' })
+    await client.reload()
+    expect(client.getMessages()).toEqual(messages)
+    expect(connect).toHaveBeenCalledTimes(1)
+    expect(cancelRun).not.toHaveBeenCalled()
+  })
+
   it('aborts in-flight client tools and ignores late results on reload()', async () => {
     const { client, signals } = setup()
     void client.sendMessage('go')

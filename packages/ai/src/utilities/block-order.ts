@@ -64,6 +64,12 @@ export function orderedAssistantBlocks(
   if (typeof content !== 'string') return undefined
   const thinking = message.thinking ?? []
   const toolCalls = message.toolCalls ?? []
+  const toolCallsById = new Map<string, ToolCall>()
+  for (const candidate of toolCalls) {
+    if (!toolCallsById.has(candidate.id)) {
+      toolCallsById.set(candidate.id, candidate)
+    }
+  }
   const usedThinking = new Set<number>()
   const usedCalls = new Set<string>()
   const blocks: Array<OrderedAssistantBlock> = []
@@ -92,7 +98,7 @@ export function orderedAssistantBlocks(
       blocks.push({ type: 'text', text: content.slice(offset, end) })
       offset = end
     } else if (block.type === 'tool-call') {
-      const toolCall = toolCalls.find((candidate) => candidate.id === block.id)
+      const toolCall = toolCallsById.get(block.id)
       if (toolCall === undefined || usedCalls.has(block.id)) return undefined
       usedCalls.add(block.id)
       blocks.push({ type: 'tool-call', toolCall })

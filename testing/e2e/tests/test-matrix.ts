@@ -13,7 +13,7 @@ import { isSupported } from '../src/lib/feature-support'
  * stable to avoid unrelated churn in screenshots, logs, and grep filters.
  */
 
-export const providers: Provider[] = [
+export const providers: Array<Provider> = [
   'openai',
   'anthropic',
   'gemini',
@@ -25,6 +25,7 @@ export const providers: Provider[] = [
   'grok',
   'bedrock',
   'bedrock-responses',
+  'bedrock-converse',
   'openrouter',
   'openrouter-responses',
   'vercel-gateway',
@@ -37,6 +38,7 @@ export const providers: Provider[] = [
   'byteplus',
   'elevenlabs',
   'cartesia',
+  'cohere',
   'llmgateway',
   'cloudflare',
   'neon',

@@ -34,6 +34,7 @@ export default mergeConfig(
       './src/byok.ts',
       './src/compatible/index.ts',
       './src/siwc.ts',
+      './src/responses-socket.ts',
       './src/tools/index.ts',
     ],
     srcDir: './src',

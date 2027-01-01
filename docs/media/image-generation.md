@@ -234,8 +234,6 @@ Rules for the edit:
 - A free tier keeps a stored interaction for 1 day. A paid tier keeps it for 55 days.
 - If the edit needs a new reference image, add that image part on this call. Do not send the image from `first` again.
 
-The Interactions API is in Beta.
-
 ## Image-conditioned generation
 
 You want a new image that starts from an image you have: a restyle, an edit, or a mix of references. Pass `prompt` as an ordered array of text and image parts:

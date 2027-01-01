@@ -51,6 +51,7 @@ export {
   PunctuationStrategy,
   BatchStrategy,
   WordBoundaryStrategy,
+  SmoothStrategy,
   CompositeStrategy,
   parsePartialJSON,
   PartialJSONParser,
