@@ -172,7 +172,7 @@ export function VideoGenerator() {
 
 ## Cancel the provider job
 
-Pass `abortSignal` (or `timeout`) to a streaming `generateVideo()`. If it aborts after the provider accepts the job, `generateVideo()` asks the provider to cancel the job:
+Pass `abortSignal` (or `timeout`) to a streaming `generateVideo()`. If it aborts after the provider accepts the job, `generateVideo()` asks the provider to cancel the job. If you leave the iterator, abort before leaving it. Leaving without an abort keeps the job running:
 
 ```typescript
 import { generateVideo, toServerSentEventsResponse } from '@tanstack/ai'
