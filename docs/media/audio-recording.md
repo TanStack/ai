@@ -150,7 +150,7 @@ When they reject:
 
 - `start()` rejects when the user denies the microphone.
 - `stop()` rejects when the recorder fails.
-- `stop()` rejects with `Recording cancelled` if the recording is cancelled while a stop is in progress. This happens, for example, when the component unmounts during a recording.
+- `stop()` rejects with `Recording cancelled` if the recording is cancelled while a stop is in progress. This happens, for example, when the component unmounts during a recording. A later recording keeps its own audio and microphone stream.
 
 If you handle errors through the promises, `await start()` and `await stop()` in `try`/`catch`. Do not discard the promises with `void`.
 

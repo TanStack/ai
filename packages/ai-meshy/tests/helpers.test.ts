@@ -294,6 +294,26 @@ describe('analyzeMeshyPrintability', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
+  for (const [field, wire] of [
+    ['intendedPrintHeightMm', 'intended_print_height_mm'],
+    ['intendedPrintLongestSideMm', 'intended_print_longest_side_mm'],
+  ] as const) {
+    it.each([NaN, Infinity, -Infinity, 0.99, 1000.01])(
+      `rejects ${field} = %s before any request`,
+      async (size) => {
+        const fetch = fakeFetch()
+        await expect(analyze(fetch, { [field]: size })).rejects.toThrow(field)
+        expect(fetch).not.toHaveBeenCalled()
+      },
+    )
+
+    it.each([1, 12.5, 1000])(`sends ${field} = %s unchanged`, async (size) => {
+      const fetch = fakeFetch(succeeded)
+      await analyze(fetch, { [field]: size })
+      expect(requestBody(fetch, 0)[wire]).toBe(size)
+    })
+  }
+
   it('analyzeMeshyPrintability throws before any request when both sizes are set', async () => {
     const fetch = fakeFetch()
 

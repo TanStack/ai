@@ -46,6 +46,7 @@ import {
   visiblePreviewPartsForMessage,
 } from './preview-messages'
 import { GenerationPanel, GenerationPreview } from './GenerationPanel'
+import { McpPanel } from './McpPanel'
 import { MemoryPanel } from './MemoryPanel'
 import { CompactionPanel } from './CompactionPanel'
 import { SkillsPanel } from './SkillsPanel'
@@ -71,6 +72,7 @@ type DetailTab =
   | 'memory'
   | 'compaction'
   | 'skills'
+  | 'mcp'
 type MessagePart = NonNullable<Message['parts']>[number]
 const scrollAnimations = new WeakMap<HTMLElement, number>()
 
@@ -186,7 +188,8 @@ export const HookDetails: Component = () => {
       (activeTab() === 'tools' ||
         activeTab() === 'memory' ||
         activeTab() === 'compaction' ||
-        activeTab() === 'skills')
+        activeTab() === 'skills' ||
+        activeTab() === 'mcp')
     ) {
       setActiveTab('conversation')
     }
@@ -247,7 +250,9 @@ export const HookDetails: Component = () => {
     // primary pane; the secondary "User View" preview squeezes the tool
     // detail column to zero width on narrower hookDetails widths.
     if (
-      (activeTab() === 'tools' || activeTab() === 'skills') &&
+      (activeTab() === 'tools' ||
+        activeTab() === 'skills' ||
+        activeTab() === 'mcp') &&
       !isGenerationHook()
     )
       return false
@@ -344,6 +349,12 @@ export const HookDetails: Component = () => {
                 activeTab={activeTab()}
                 onSelect={setActiveTab}
               />
+              <TabButton
+                label="MCP"
+                tab="mcp"
+                activeTab={activeTab()}
+                onSelect={setActiveTab}
+              />
             </Show>
           </nav>
 
@@ -399,6 +410,9 @@ export const HookDetails: Component = () => {
               </Show>
               <Show when={activeTab() === 'skills'}>
                 <SkillsPanel />
+              </Show>
+              <Show when={activeTab() === 'mcp'}>
+                <McpPanel servers={state.mcp[activeHook().id]} />
               </Show>
             </main>
 
