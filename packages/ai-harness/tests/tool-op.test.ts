@@ -17,6 +17,7 @@ import {
   gate,
   messageTexts,
   mockAdapter,
+  storedThreadState,
   text,
   toolCall,
 } from './helpers'
@@ -289,6 +290,7 @@ describe('{ op: "tool" }', () => {
     }
     const crashLog = memoryLogStore()
     const resolveInputId = 'resolve-after-consume'
+    let operationId: string
 
     const host1 = createHarnessHost({ persistence: basePersistence })
     try {
@@ -309,7 +311,9 @@ describe('{ op: "tool" }', () => {
           { interruptId: wait.waitId, status: 'resolved', payload: true },
         ],
       })
-      await session1.operation(receipt.operationId ?? '')
+      if (!receipt.operationId) throw new Error('No approval operation.')
+      operationId = receipt.operationId
+      await session1.operation(operationId)
       await operation
     } finally {
       await host1.close()
@@ -339,8 +343,11 @@ describe('{ op: "tool" }', () => {
     try {
       const session2 = await host2.open(harness, { threadId })
       expect(await session2.settled({ inputId: resolveInputId })).toMatchObject(
-        { outcome: 'completed' },
+        { outcome: 'completed', operationId },
       )
+      const { runs, tree } = await storedThreadState(crashLog, { threadId })
+      expect(runs.get(operationId)?.status).toBe('completed')
+      expect(tree.get(operationId)?.status).toBe('completed')
       expect(calls).toHaveLength(0)
       expect(executed).toBe(1)
       const transcript = await session2.transcript()

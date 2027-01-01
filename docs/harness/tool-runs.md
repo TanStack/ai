@@ -49,11 +49,13 @@ const { text } = await run
 
 - The call goes through your middleware, the input check, and `permissions()`, the same as a model call.
 - The tool call and its result join the transcript, so the next chat turn sees them.
-- If the tool needs approval, call `session.resolve()` with the decision. Approval runs the tool. Rejection skips it. Neither calls the model, even after a restart. See [Ask before a tool runs](./permissions).
+- If the tool needs approval, call `session.resolve()` with the decision. Approval runs the tool. Rejection skips it. Neither calls the model. See [Ask before a tool runs](./permissions).
 - While an approval waits, `session.runTool()` is refused with `pending_interrupts`. Answer the approval first.
 - Pass `inputId` to make the run idempotent, as [`send`](./inputs) does.
 
-The tool keeps the credentials of the user who started it, even if someone else approves it. If a webhook starts the tool without a user, it stays anonymous.
+To answer an approval after a restart, use a [persistent session log](./durable-sessions#give-the-host-a-session-log). The example uses `memoryPersistence()`, which loses the log when the process stops.
+
+The tool uses the credentials of the user you pass to `session.runTool()`, even if someone else approves it. If you omit `user`, the tool uses the user who opened the session. A webhook runs the tool anonymously only if neither the call nor the session has a user.
 
 TypeScript types `args` from the input schema of a harness tool. `session.runTool({ name: 'fetchStats', args: { window: 1 } })` does not compile. A plugin tool takes any `args`, and its input schema checks them when the tool runs.
 
