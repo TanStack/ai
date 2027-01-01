@@ -1,3 +1,4 @@
+import { resolveRef } from '../validate-bindings'
 import type { ToolBinding } from '../types'
 
 /**
@@ -26,16 +27,22 @@ export function generateTypeStubs(
   const { includeDescriptions = true } = options
 
   const declarations: Array<string> = []
+  // Reserve input and output names before a reference can claim a later tool's type.
+  const usedNames = new Set<string>()
+  const tools = Object.entries(bindings).map(([name, binding]) => ({
+    name,
+    binding,
+    input: uniqueName(`${capitalize(name)}Input`, usedNames),
+    output: uniqueName(`${capitalize(name)}Output`, usedNames),
+  }))
 
-  for (const [name, binding] of Object.entries(bindings)) {
-    const inputTypeName = `${capitalize(name)}Input`
-    const outputTypeName = `${capitalize(name)}Output`
-
+  for (const { name, binding, input, output } of tools) {
     // Generate input type
-    const inputType = jsonSchemaToTypeScript(
+    const inputType = convertSchema(
       binding.inputSchema,
-      inputTypeName,
+      input,
       includeDescriptions,
+      usedNames,
     )
     if (inputType.declaration) {
       declarations.push(inputType.declaration)
@@ -44,10 +51,11 @@ export function generateTypeStubs(
     // Generate output type if present
     let outputTypeRef = 'unknown'
     if (binding.outputSchema) {
-      const outputType = jsonSchemaToTypeScript(
+      const outputType = convertSchema(
         binding.outputSchema,
-        outputTypeName,
+        output,
         includeDescriptions,
+        usedNames,
       )
       if (outputType.declaration) {
         declarations.push(outputType.declaration)
@@ -74,6 +82,13 @@ interface TypeResult {
   declaration: string
 }
 
+function uniqueName(base: string, usedNames: Set<string>): string {
+  let name = base
+  for (let i = 2; usedNames.has(name); i++) name = `${base}_${i}`
+  usedNames.add(name)
+  return name
+}
+
 /**
  * Convert a JSON Schema to a TypeScript type
  *
@@ -84,7 +99,44 @@ export function jsonSchemaToTypeScript(
   typeName: string,
   includeDescriptions = true,
 ): TypeResult {
-  const type = schemaToType(schema, includeDescriptions)
+  return convertSchema(
+    schema,
+    typeName,
+    includeDescriptions,
+    new Set([typeName]),
+  )
+}
+
+function convertSchema(
+  schema: Record<string, unknown>,
+  typeName: string,
+  includeDescriptions: boolean,
+  usedNames: Set<string>,
+): TypeResult {
+  const referenced = new Map<string, string>()
+  const declarations: Array<string> = []
+  const nameOf = (ref: string): string => {
+    if (ref === '#' && schema.type === 'object' && schema.properties) {
+      return typeName
+    }
+    const existing = referenced.get(ref)
+    if (existing) return existing
+    const target = resolveRef(ref, schema)
+    if (!target) return 'unknown'
+    const key = ref
+      .slice(ref.lastIndexOf('/') + 1)
+      .replace(/\P{ID_Continue}/gu, '_')
+    const name = uniqueName(`${typeName}_${key}`, usedNames)
+    referenced.set(ref, name) // Recursive references need the name immediately.
+    const type = schemaToType(
+      target as Record<string, unknown>,
+      includeDescriptions,
+      nameOf,
+    )
+    declarations.push(`type ${name} = ${type}`)
+    return name
+  }
+  const type = schemaToType(schema, includeDescriptions, nameOf)
 
   // For object schemas with properties, create a named interface. An enum or
   // const wins in schemaToType, so its literal type stays an inline alias
@@ -97,14 +149,16 @@ export function jsonSchemaToTypeScript(
   ) {
     return {
       name: typeName,
-      declaration: `interface ${typeName} ${type}`,
+      declaration: [`interface ${typeName} ${type}`, ...declarations].join(
+        '\n\n',
+      ),
     }
   }
 
   // For simple types or empty objects, create a type alias
   return {
     name: type,
-    declaration: '',
+    declaration: declarations.join('\n\n'),
   }
 }
 
@@ -114,6 +168,7 @@ export function jsonSchemaToTypeScript(
 function schemaToType(
   schema: Record<string, unknown>,
   includeDescriptions: boolean,
+  nameOf: (ref: string) => string,
 ): string {
   if (typeof schema !== 'object') {
     return 'unknown'
@@ -140,7 +195,7 @@ function schemaToType(
   if (schemaType === 'array') {
     const items = schema.items as Record<string, unknown> | undefined
     const itemType = items
-      ? schemaToType(items, includeDescriptions)
+      ? schemaToType(items, includeDescriptions, nameOf)
       : 'unknown'
     return `Array<${itemType}>`
   }
@@ -158,11 +213,11 @@ function schemaToType(
     const props = Object.entries(properties)
       .map(([key, propSchema]) => {
         const optional = required.has(key) ? '' : '?'
-        const propType = schemaToType(propSchema, includeDescriptions)
+        const propType = schemaToType(propSchema, includeDescriptions, nameOf)
         // Handle property names that need quoting
         const safeName = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key)
           ? key
-          : `"${key}"`
+          : JSON.stringify(key)
         const doc =
           includeDescriptions && typeof propSchema.description === 'string'
             ? `  /** ${propSchema.description.replace(/\*\//g, '*\\/')} */\n`
@@ -179,8 +234,15 @@ function schemaToType(
     const variants = (schema.anyOf || schema.oneOf) as Array<
       Record<string, unknown>
     >
-    return variants.map((v) => schemaToType(v, includeDescriptions)).join(' | ')
+    return variants
+      .map((v) => schemaToType(v, includeDescriptions, nameOf))
+      .join(' | ')
   }
+
+  // Handle references. Zod writes a described or optional one as allOf: [{ $ref }]
+  const allOf = schema.allOf as Array<Record<string, unknown>> | undefined
+  const ref = schema.$ref ?? (allOf?.length === 1 ? allOf[0]?.$ref : undefined)
+  if (typeof ref === 'string') return nameOf(ref)
 
   // Handle type arrays (e.g., ["string", "null"])
   if (Array.isArray(schemaType)) {

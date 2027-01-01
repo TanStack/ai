@@ -41,6 +41,22 @@ describe('Fal Transcription Adapter', () => {
     mockConfig = vi.fn()
   })
 
+  it.each([
+    [{ text: 0, output: 'Hello' }, 'Hello'],
+    [{ text: '', output: 'Hello' }, ''],
+    [{ output: {} }, ''],
+  ])('selects a string transcript from %o', async (data, expected) => {
+    mockSubscribe.mockResolvedValueOnce({ data, requestId: 'speech' })
+
+    const result = await generateTranscription({
+      adapter: createAdapter(),
+      threadId: 'thread-1',
+      audio: 'https://example.com/audio.mp3',
+    })
+
+    expect(result.text).toBe(expected)
+  })
+
   it('transcribes audio URL with correct API call', async () => {
     mockSubscribe.mockResolvedValueOnce({
       data: {

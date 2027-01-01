@@ -284,12 +284,12 @@ chat({
   modelOptions: { temperature: 0.7, top_p: 0.9, max_output_tokens: 1000 },
 })
 
-// Anthropic
+// Anthropic. temperature, top_p, and top_k are not accepted.
 chat({
   adapter: anthropicText('claude-sonnet-4-6'),
   messages,
   threadId: 'thread-1',
-  modelOptions: { temperature: 0.7, top_p: 0.9, max_tokens: 1000 },
+  modelOptions: { max_tokens: 1000 },
 })
 
 // Gemini — camelCase
@@ -314,20 +314,20 @@ chat({
 
 Per-provider sampling keys (all live inside `modelOptions`):
 
-| Provider          | Temperature   | Nucleus | Max output tokens                         |
-| ----------------- | ------------- | ------- | ----------------------------------------- |
-| OpenAI            | `temperature` | `top_p` | `max_output_tokens`                       |
-| Anthropic         | `temperature` | `top_p` | `max_tokens`                              |
-| Gemini            | `temperature` | `topP`  | `maxOutputTokens`                         |
-| Grok (xAI)        | `temperature` | `top_p` | `max_output_tokens`                       |
-| Groq              | `temperature` | `top_p` | `max_completion_tokens`                   |
-| OpenRouter (chat) | `temperature` | `topP`  | `maxCompletionTokens`                     |
-| Ollama            | `temperature` | `top_p` | `num_predict` (nested in `options`)       |
-| BytePlus          | `temperature` | `top_p` | `max_tokens` (or `max_completion_tokens`) |
+| Provider          | Temperature   | Nucleus      | Max output tokens                         |
+| ----------------- | ------------- | ------------ | ----------------------------------------- |
+| OpenAI            | `temperature` | `top_p`      | `max_output_tokens`                       |
+| Anthropic         | not accepted  | not accepted | `max_tokens`                              |
+| Gemini            | `temperature` | `topP`       | `maxOutputTokens`                         |
+| Grok (xAI)        | `temperature` | `top_p`      | `max_output_tokens`                       |
+| Groq              | `temperature` | `top_p`      | `max_completion_tokens`                   |
+| OpenRouter (chat) | `temperature` | `topP`       | `maxCompletionTokens`                     |
+| Ollama            | `temperature` | `top_p`      | `num_predict` (nested in `options`)       |
+| BytePlus          | `temperature` | `top_p`      | `max_tokens` (or `max_completion_tokens`) |
 
-`temperature` is the one key every provider names identically; token limits and
-some sampling options use provider-native names. Ollama nests all sampling under
-`modelOptions.options`.
+Most providers name the temperature key `temperature`. Anthropic does not
+accept `temperature`, `top_p`, or `top_k`. Token limits use provider-native
+names. Ollama nests all sampling under `modelOptions.options`.
 
 > **Anthropic `max_tokens` default:** Anthropic's API _requires_ `max_tokens`,
 > so the adapter always sends one. When you omit `modelOptions.max_tokens`, it

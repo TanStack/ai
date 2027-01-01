@@ -29,6 +29,7 @@ import type {
   MessageStore,
   MetadataStore,
   RunStore,
+  SessionIndexEntry,
   SessionIndexStore,
 } from '../src'
 
@@ -279,3 +280,14 @@ expectTypeOf(typedStores.stores.interrupts).toEqualTypeOf<InterruptStore>()
 expectTypeOf(typedStores.stores.runs).toEqualTypeOf<RunStore>()
 // @ts-expect-error metadata was not provided
 typedStores.stores.metadata
+
+type Session = Pick<
+  SessionIndexEntry,
+  'threadId' | 'members' | 'createdAt' | 'updatedAt'
+>
+expectTypeOf<
+  Session & { parentThreadId: string }
+>().toExtend<SessionIndexEntry>()
+expectTypeOf<
+  Session & { parentToolCallId: string }
+>().not.toExtend<SessionIndexEntry>()

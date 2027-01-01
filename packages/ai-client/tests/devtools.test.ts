@@ -9,6 +9,7 @@ import {
   createToolCallChunks,
 } from './test-utils'
 import type { AnyClientTool, StreamChunk } from '@tanstack/ai'
+import type { MCPServerSnapshot } from '@tanstack/ai-event-client'
 import type {
   ConnectConnectionAdapter,
   RunAgentInputContext,
@@ -109,6 +110,7 @@ describe('ChatClient devtools bridge', () => {
     initialMessages?: Array<UIMessage>
     mountDevtools?: boolean
     devtoolsName?: string
+    onCustomEvent?: (eventType: string) => void
   }) {
     const client = new ChatClient({
       threadId: options?.threadId ?? 'thread-1',
@@ -116,6 +118,9 @@ describe('ChatClient devtools bridge', () => {
       ...(options?.tools ? { tools: options.tools } : {}),
       ...(options?.initialMessages
         ? { initialMessages: options.initialMessages }
+        : {}),
+      ...(options?.onCustomEvent
+        ? { onCustomEvent: options.onCustomEvent }
         : {}),
       devtools: {
         ...(options?.devtoolsName ? { name: options.devtoolsName } : {}),
@@ -1717,6 +1722,206 @@ describe('ChatClient devtools bridge', () => {
     ])
 
     client.dispose()
+  })
+
+  describe('mcp:state', () => {
+    function mcpStateChunk(
+      runId: string,
+      ...servers: Array<MCPServerSnapshot>
+    ): Extract<StreamChunk, { type: 'CUSTOM' }> {
+      return {
+        type: EventType.CUSTOM,
+        timestamp: Date.now(),
+        name: 'mcp:state',
+        value: { type: 'tanstack.ai.mcp', runId, servers },
+      }
+    }
+
+    function latestServers() {
+      const payload = eventClientMock.emitted('mcp:snapshot').at(-1)?.[1] as
+        | { servers: Array<MCPServerSnapshot> }
+        | undefined
+      return payload?.servers
+    }
+
+    const docs = { prefix: 'docs', tools: [{ name: 'docs_search' }] }
+
+    it('passes app-defined mcp:state events through even when they contain servers', async () => {
+      const onCustomEvent = vi.fn()
+      const value = { servers: [docs] }
+      const client = createClient({
+        onCustomEvent,
+        connection: createRunTrackingAdapter(
+          [
+            [
+              runStartedChunk({ threadId: 'thread-1', runId: 'run-1' }),
+              {
+                type: EventType.CUSTOM,
+                name: 'mcp:state',
+                value,
+                timestamp: Date.now(),
+              },
+              runFinishedChunk({ threadId: 'thread-1', runId: 'run-1' }),
+            ],
+          ],
+          [],
+        ),
+      })
+      await client.sendMessage('hi')
+      expect(onCustomEvent).toHaveBeenCalledWith(
+        'mcp:state',
+        value,
+        expect.anything(),
+      )
+      expect(latestServers()).toEqual([])
+      client.dispose()
+    })
+
+    it('re-emits it as mcp:snapshot, replays it, and hides it from the app', async () => {
+      const onCustomEvent = vi.fn()
+      const client = createClient({
+        onCustomEvent,
+        connection: createRunTrackingAdapter(
+          [
+            [
+              runStartedChunk({ threadId: 'thread-1', runId: 'run-1' }),
+              mcpStateChunk('run-1', docs),
+              textContentChunk({ messageId: 'msg-1', delta: 'Hi' }),
+              runFinishedChunk({ threadId: 'thread-1', runId: 'run-1' }),
+            ],
+          ],
+          [],
+        ),
+      })
+
+      await client.sendMessage('hi')
+      expect(eventClientMock.emitted('mcp:snapshot').at(-1)).toEqual([
+        'mcp:snapshot',
+        expect.objectContaining({ hookId: 'thread-1', servers: [docs] }),
+      ])
+      expect(onCustomEvent).not.toHaveBeenCalled()
+
+      vi.clearAllMocks()
+      eventClientMock.dispatch('devtools:request-state', {})
+      await waitForCondition(() => latestServers() !== undefined)
+      expect(latestServers()).toEqual([docs])
+      expect(eventClientMock.emitted('mcp:snapshot').at(-1)?.[1]).toMatchObject(
+        { runId: 'run-1' },
+      )
+
+      client.dispose()
+    })
+
+    it('shows the servers of every agent of the last run', async () => {
+      const files = { prefix: 'files', agent: 'coder', tools: [] }
+      const web = { prefix: 'web', agent: 'researcher', tools: [] }
+      // Two nested subagents can have the same name.
+      const git = { prefix: 'git', agent: 'coder', tools: [] }
+      const client = createClient({
+        connection: createRunTrackingAdapter(
+          [
+            [
+              runStartedChunk({ threadId: 'thread-1', runId: 'run-1' }),
+              {
+                type: EventType.SUBAGENT_STARTED,
+                subagentRunId: 'child-1',
+                name: 'coder',
+                timestamp: Date.now(),
+              },
+              { ...mcpStateChunk('one', files), subagentRunId: 'child-1' },
+              {
+                type: EventType.SUBAGENT_STARTED,
+                subagentRunId: 'child-2',
+                name: 'coder',
+                timestamp: Date.now(),
+              },
+              { ...mcpStateChunk('two', git), subagentRunId: 'child-2' },
+              {
+                type: EventType.SUBAGENT_STARTED,
+                subagentRunId: 'child-3',
+                name: 'researcher',
+                timestamp: Date.now(),
+              },
+              { ...mcpStateChunk('three', web), subagentRunId: 'child-3' },
+              // The agent loop sends one of these after each tool step.
+              runFinishedChunk({ threadId: 'thread-1', runId: 'run-1' }),
+              {
+                ...mcpStateChunk('three', { ...web, error: 'fetch failed' }),
+                subagentRunId: 'child-3',
+              },
+              // A handoff to the main agent starts the same run again.
+              runStartedChunk({ threadId: 'thread-1', runId: 'run-1' }),
+              mcpStateChunk('run-1', docs),
+            ],
+            [
+              runStartedChunk({ threadId: 'thread-1', runId: 'run-2' }),
+              mcpStateChunk('run-2', docs),
+              mcpStateChunk('run-1', files),
+              { ...mcpStateChunk('three', web), subagentRunId: 'child-3' },
+              runFinishedChunk({ threadId: 'thread-1', runId: 'run-2' }),
+            ],
+            [
+              runStartedChunk({ threadId: 'thread-1', runId: 'run-3' }),
+              textContentChunk({ messageId: 'msg-3', delta: 'No MCP' }),
+              runFinishedChunk({ threadId: 'thread-1', runId: 'run-3' }),
+            ],
+          ],
+          [],
+        ),
+      })
+
+      await client.sendMessage('first')
+      expect(latestServers()).toEqual([
+        files,
+        git,
+        { ...web, error: 'fetch failed' },
+        docs,
+      ])
+
+      await client.sendMessage('second')
+      expect(latestServers()).toEqual([docs])
+
+      await client.sendMessage('third')
+      expect(latestServers()).toEqual([])
+
+      client.dispose()
+    })
+
+    it('leaves the list to a newer client on the same thread', async () => {
+      const older = createClient({
+        connection: createRunTrackingAdapter(
+          [
+            [
+              runStartedChunk({ threadId: 'thread-1', runId: 'run-1' }),
+              mcpStateChunk('run-1', docs),
+              runFinishedChunk({ threadId: 'thread-1', runId: 'run-1' }),
+            ],
+          ],
+          [],
+        ),
+      })
+      const newer = createClient({
+        connection: createRunTrackingAdapter(
+          [
+            [
+              runStartedChunk({ threadId: 'thread-1', runId: 'run-2' }),
+              runFinishedChunk({ threadId: 'thread-1', runId: 'run-2' }),
+            ],
+          ],
+          [],
+        ),
+      })
+
+      await older.sendMessage('hi')
+      expect(latestServers()).toBeUndefined()
+
+      // The tab can still show the servers of the older client.
+      await newer.sendMessage('hi')
+      expect(latestServers()).toEqual([])
+
+      older.dispose()
+      newer.dispose()
+    })
   })
 
   it('batches structured output update events while preserving final state', async () => {

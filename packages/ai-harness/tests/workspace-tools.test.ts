@@ -2214,3 +2214,113 @@ describe('real paths', () => {
     )
   })
 })
+
+describe('the cwd option', () => {
+  const encoder = new TextEncoder()
+
+  /** A monorepo at `/repo`, with a README.md at the root and in two packages. */
+  function monorepo() {
+    const { backend, files } = memoryBackend()
+    files.set('/repo/README.md', encoder.encode('root readme'))
+    files.set('/repo/packages/app/README.md', encoder.encode('app readme'))
+    files.set('/repo/packages/lib/README.md', encoder.encode('lib readme'))
+    return backend
+  }
+
+  /** A model reply that reads the relative path `README.md`. */
+  const readReadme = (id: string) => () =>
+    toolCall('read_file', { path: 'README.md' }, id)
+
+  it('starts relative paths in the cwd option, and names it in the prompt', async () => {
+    const { adapter, calls } = mockAdapter([
+      readReadme('c0'),
+      () => text('done'),
+    ])
+    const { host, session } = await openSession(adapter, [
+      workspaceTools({
+        root: '/repo',
+        backend: monorepo(),
+        cwd: 'packages/app',
+        web: false,
+      }),
+    ])
+
+    await session.send('read the readme')
+
+    expect(resultOf(calls, 'c0')).toBe('"1\\tapp readme"')
+    expect(JSON.stringify(calls[0].systemPrompts)).toContain(
+      'The working folder of this thread is /repo/packages/app.',
+    )
+    // The option is not a thread setting, so the thread stores no cwd.
+    expect(session.threadSettings().cwd).toBeUndefined()
+    await host.close()
+  })
+
+  it('lets the cwd setting of the thread win, and uses the option again when the setting is cleared', async () => {
+    const { adapter, calls } = mockAdapter([
+      readReadme('c0'),
+      () => text('done'),
+      readReadme('c1'),
+      () => text('done'),
+    ])
+    const { host, session } = await openSession(adapter, [
+      workspaceTools({
+        root: '/repo',
+        backend: monorepo(),
+        cwd: 'packages/app',
+        web: false,
+      }),
+    ])
+
+    await session.updateThreadSettings({ settings: { cwd: 'packages/lib' } })
+    await session.send('read the readme')
+    expect(resultOf(calls, 'c0')).toBe('"1\\tlib readme"')
+
+    await session.updateThreadSettings({ settings: { cwd: null } })
+    await session.send('read it again')
+    expect(resultOf(calls, 'c1')).toBe('"1\\tapp readme"')
+    await host.close()
+  })
+
+  it('starts in the cwd option in the root that bind gives each thread', async () => {
+    const backend = monorepo()
+    const { adapter, calls } = mockAdapter([
+      readReadme('c0'),
+      () => text('done'),
+    ])
+    const { host, session } = await openSession(adapter, [
+      workspaceTools({
+        workspace: { bind: async () => ({ ...backend, root: '/repo' }) },
+        cwd: 'packages/app',
+        web: false,
+      }),
+    ])
+
+    await session.send('read the readme')
+
+    expect(resultOf(calls, 'c0')).toBe('"1\\tapp readme"')
+    await host.close()
+  })
+
+  it('refuses a cwd option outside the workspace', async () => {
+    const { adapter, calls } = mockAdapter([
+      readReadme('c0'),
+      () => text('done'),
+    ])
+    const { host, session } = await openSession(adapter, [
+      workspaceTools({
+        root: '/repo/packages/app',
+        backend: monorepo(),
+        cwd: '../lib',
+        web: false,
+      }),
+    ])
+
+    await session.send('read the readme')
+
+    expect(resultOf(calls, 'c0')).toContain(
+      'The working folder ../lib is outside the workspace.',
+    )
+    await host.close()
+  })
+})

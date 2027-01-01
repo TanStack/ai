@@ -20,7 +20,6 @@ import type {
   AuthInfo,
   BearerAuthOptions,
   JsonSchemaType,
-  McpRequestContext,
   McpServerFactory,
   ServerContext,
   StandardSchemaWithJSON,
@@ -35,6 +34,8 @@ import {
 import type { SampleRequest, ToolInputRequest } from './context'
 import { ToolInputError, parseToolInput } from './input'
 import { isServedOverStdio, rememberServerOptions } from './registry'
+import { createListPublisher, ownerOf } from './list-changes'
+import type { ListChanges, PublishListChanged } from './list-changes'
 import { parseToolOutput } from './output'
 import type { MCPResourceContext, MCPResourceList } from './definitions'
 import { cancelTask, getTask, startTask, toCallToolResult } from './tasks'
@@ -109,6 +110,8 @@ export type MCPServerOptions = {
   tools?: ReadonlyArray<AnyServerTool>
   resources?: ReadonlyArray<McpResource>
   prompts?: ReadonlyArray<McpPrompt>
+  /** Enable subscriptions for the named lists on spec 2026 HTTP. */
+  listChanges?: ListChanges
   taskStore?: TaskStore
   /**
    * Bearer-token auth, in the shape the MCP SDK uses.
@@ -135,6 +138,17 @@ export type MCPServerOptions = {
    * not change the response.
    */
   onerror?: (error: Error) => void
+  /**
+   * Set to `true` to record one span for each MCP request and each
+   * notification, except `notifications/message`, through the global
+   * OpenTelemetry API. The SDK also records
+   * `mcp.server.operation.duration`. It is passed to each SDK
+   * `McpServer` this server builds. Nothing is recorded until the app
+   * registers an OpenTelemetry SDK. If the app registers a propagator,
+   * outgoing messages include trace context in `params._meta`. Needs
+   * `@modelcontextprotocol/server` 2.5 or later. Older versions ignore it.
+   */
+  openTelemetry?: boolean
   sample?: (request: SampleRequest) => Promise<unknown>
   waitUntil?: (promise: Promise<unknown>) => void
   /**
@@ -191,6 +205,8 @@ export type MCPServer<
   readonly tools: TTools
   readonly resources: TResources
   readonly prompts: TPrompts
+  /** Notify subscribers after updating the data served by the list. */
+  publishListChanged: PublishListChanged
   fetch: (request: Request) => Promise<Response>
   handle: (request: Request, options?: MCPHandleOptions) => Promise<Response>
 }
@@ -216,6 +232,9 @@ type LegacySessions = Map<string, LegacySession>
  * `options.tools` is a list of `toolDefinition().server()` tools.
  * `options.resources` uses `resourceDefinition().read()`.
  * `options.prompts` uses `promptDefinition().render()`.
+ * `options.listChanges` enables spec 2026 HTTP subscriptions. Update the
+ * definitions in `setup` or the resource template's `list` callback, then
+ * call `publishListChanged(list, authInfo)` for the affected caller.
  * `options.taskStore` keeps task records. The default store is in memory.
  * `options.auth` checks the bearer token with the SDK gate.
  * A missing or bad token gets a 401. A token without a required scope gets a 403.
@@ -292,6 +311,10 @@ export function createMCPServer<
       resources,
       schemas,
       taskStore,
+      lists:
+        ctx.era === 'modern' && !isServedOverStdio(mcpServer)
+          ? publisher.lists
+          : undefined,
       era: ctx.era === 'modern' ? '2026' : '2025',
       // Only the stateless leg builds a spec 2025 server here.
       sessionless: ctx.era !== 'modern',
@@ -301,6 +324,11 @@ export function createMCPServer<
         request === undefined ? undefined : contextByRequest.get(request),
     })
   }
+  const publisher = createListPublisher(
+    options.listChanges,
+    factory,
+    options.onerror,
+  )
   const modern = createMcpHandler(factory, {
     legacy: 'reject',
     keepAliveMs: 0,
@@ -316,6 +344,7 @@ export function createMCPServer<
     tools,
     resources,
     prompts,
+    publishListChanged: publisher.publish,
     /**
      * Serves one MCP HTTP request. This is a plain Fetch handler.
      *
@@ -394,6 +423,9 @@ export function createMCPServer<
         request.method === 'POST' &&
         request.headers.get('mcp-method') === 'subscriptions/listen'
       ) {
+        if (publisher.lists.size > 0 && !isServedOverStdio(mcpServer)) {
+          return publisher.listen(request, authInfo)
+        }
         const body: unknown = await request
           .clone()
           .json()
@@ -414,16 +446,6 @@ export function createMCPServer<
   }
   rememberServerOptions(mcpServer, options)
   return mcpServer
-}
-
-// Sessions and tasks belong to one caller: the client id plus the subject.
-function ownerOf(authInfo: McpRequestContext['authInfo']) {
-  if (authInfo === undefined) return undefined
-  const subject = authInfo.extra?.sub
-  return JSON.stringify([
-    authInfo.clientId,
-    typeof subject === 'string' ? subject : null,
-  ])
 }
 
 async function closeIdleSessions(sessions: LegacySessions) {
@@ -484,6 +506,7 @@ function buildMcpServer(input: {
   options: MCPServerOptions
   resources: ReadonlyArray<McpResource>
   schemas: CompiledSchemas
+  lists?: ReadonlySet<string>
   taskStore: TaskStore
   era: ProtocolYear
   sessionless: boolean
@@ -494,7 +517,12 @@ function buildMcpServer(input: {
 }) {
   const server = new McpServer(
     { name: input.options.name, version: input.options.version },
-    serverOptions(input.era, input.hasTaskTool),
+    serverOptions(
+      input.era,
+      input.hasTaskTool,
+      input.options.openTelemetry,
+      input.lists,
+    ),
   )
   if (input.options.onerror !== undefined) {
     server.server.onerror = input.options.onerror
@@ -519,12 +547,18 @@ function buildMcpServer(input: {
 }
 
 // Tasks exist on spec 2025-11-25 only. Spec 2026-07-28 has no tasks yet.
-function serverOptions(era: ProtocolYear, hasTaskTool: boolean) {
+function serverOptions(
+  era: ProtocolYear,
+  hasTaskTool: boolean,
+  openTelemetry: boolean | undefined,
+  lists: ReadonlySet<string> | undefined,
+) {
   return {
+    openTelemetry,
     capabilities: {
-      tools: { listChanged: false },
-      resources: { listChanged: false },
-      prompts: { listChanged: false },
+      tools: { listChanged: lists?.has('tools') ?? false },
+      resources: { listChanged: lists?.has('resources') ?? false },
+      prompts: { listChanged: lists?.has('prompts') ?? false },
       ...(hasTaskTool && era === '2025'
         ? { tasks: { requests: { tools: { call: {} } }, cancel: {} } }
         : {}),

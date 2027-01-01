@@ -53,3 +53,32 @@ describe.each(['chat', 'responses'] as const)('%s wrapFetch', (api) => {
     expect(await sentHeaders(api)).toBe('null Bearer test-key')
   })
 })
+
+it('keeps the headers that a custom client adds to the request', async () => {
+  let sent = ''
+  class SigningClient extends HTTPClient {
+    override async request(request: Request, init?: RequestInit) {
+      request.headers.set('x-signed', 'yes')
+      // What `fetch(request, init)` sends.
+      const { headers } = new Request(request, init)
+      sent = `${headers.get('x-wrapped')} ${headers.get('x-signed')}`
+      return new Response('', {
+        headers: { 'content-type': 'text/event-stream' },
+      })
+    }
+  }
+  const stream = new OpenRouterTextAdapter(
+    { apiKey: 'test-key', httpClient: new SigningClient() },
+    model,
+  ).chatStream({
+    threadId: 'thread-1',
+    logger,
+    model,
+    messages,
+    wrapFetch: addTag,
+  })
+  for await (const _ of stream) {
+    // drain
+  }
+  expect(sent).toBe('yes yes')
+})

@@ -2,7 +2,7 @@ import {
   convertSchemaToJsonSchema,
   validateWithStandardSchema,
 } from '@tanstack/ai/client'
-import { rejectClientResultMetadata } from './chat-client'
+import { rejectClientResultMetadata } from './client-tool-utils'
 import type { AnyClientTool } from '@tanstack/ai/client'
 import type {
   ClientContextOptionFromTools,

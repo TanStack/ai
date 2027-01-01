@@ -59,6 +59,22 @@ describe('Mistral chat({ reasoning }) request shape', () => {
     })
   })
 
+  it.each([
+    'mistral-5-flash',
+    'mistral-5-nano',
+    'mistral-5-0-flash',
+    'mistral-5-0-nano',
+  ] as const)('%s: low, high, and max, and low for off', async (model) => {
+    for (const level of ['low', 'high', 'max'] as const) {
+      expect(await send(model, on(level))).toMatchObject({
+        reasoning_effort: level,
+      })
+    }
+    expect(await send(model, on('off'))).toMatchObject({
+      reasoning_effort: 'low',
+    })
+  })
+
   it.each(['magistral-medium-latest', 'magistral-small-latest'] as const)(
     '%s: prompt_mode reasoning, and nothing for off',
     async (model) => {

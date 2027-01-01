@@ -60,12 +60,9 @@ export async function selectRelevantSnippets({
       } else if (Array.isArray(m.content)) {
         // Handle content parts (text, images, etc.)
         content = m.content
-          .map((part: unknown) => {
-            if (typeof part === 'string') return part
-            if (part && typeof part === 'object' && 'text' in part)
-              return (part as { text: string }).text
-            return '[non-text content]'
-          })
+          .map((part) =>
+            part.type === 'text' ? part.content : '[non-text content]',
+          )
           .join(' ')
       } else {
         content = '[complex content]'

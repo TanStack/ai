@@ -105,7 +105,9 @@ The replay branch works only when your `POST` records the stream. To record it, 
 
 Reload the page. `useChat` loads the thread from the server. Open the same `threadId` on another device, and you get the same chat.
 
-You do not fetch or seed the transcript yourself. You need no loader and no `initialMessages`. The `threadId` is the stable key, and the server finds everything from it.
+You do not need a loader or `initialMessages`. The `threadId` is the stable key, and the server finds everything from it.
+
+To show the chat on the first paint of a server-rendered page, load it in your route loader. See [Load a chat in a route loader](./load-chat-in-loader).
 
 ## Pick a stable thread id
 
@@ -130,6 +132,8 @@ Replay rebuilds reasoning, tool activity, and text from the durable log. This in
 | `false` or omitted | Nobody | Nothing | A chat that can start empty after a reload |
 
 The generation hooks take the same option, but as a boolean only. See [Generation persistence](./generation-persistence).
+
+Each mode has its own option to start the chat with messages. See [Which seed option](./load-chat-in-loader#which-seed-option).
 
 Client and server persistence are independent:
 
@@ -238,6 +242,8 @@ When the transcript appears depends on the adapter and the framework:
 
 You never handle a run id. A second device resumes the live run the same way the first tab does.
 
+`loadChat(persistence, threadId, { limit, before, includeRuns })` returns the same fields as a plain object, for a route loader. It does not check access. See [Load a chat in a route loader](./load-chat-in-loader).
+
 ### Show how long each turn took
 
 A live turn can time itself on the client. After a reload, that time is gone. Pass `includeRuns: true` to get it back from the server:
@@ -282,7 +288,13 @@ The next `sendMessage` does not send activity rows as model input.
 
 If a network error prevents delivery of a client tool result, call `retryInterrupts()`. If the server still reports the same pending batch, the same chat client sends the original result without another tool call.
 
-After a page reload, the client can run a pending tool again. If the tool changes data, use the tool call ID to prevent duplicate changes. Client tool executions stay hidden from `interrupts`.
+After a page reload, the client can run a pending tool again. Client tool executions stay hidden from `interrupts`.
+
+With `persistence: true`, two tabs or devices can restore the same pending call. If both register the `.client()` function and neither has a saved result, each can run the tool and submit a result. The server can reject one submission with a `conflict` error. The rejected client waits until the other client's run ends. Then it loads the outcome from the server, clears its error, and can send again. It does not run the tool a second time. This does not undo changes the tool made in either tab.
+
+The rejected client keeps checking while the other run is active. If the same call stays pending with no active run, the client stops after five retries (about 15 seconds if no run started). The pending call still blocks new messages. Remount the chat to reload the thread after the call is resolved.
+
+If the tool writes to a shared database, use `ctx.threadId` and `ctx.toolCallId` together as an idempotency key. For example, a unique constraint on that pair lets the database accept only one comment per tool call.
 
 Use `onInterruptStateChange` to tell restored interrupt state from live updates. This example requests cancellation for each restored batch.
 

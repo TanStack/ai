@@ -4,7 +4,7 @@ import {
   automaticPartsForMessage,
   collectInlineToolNames,
   resolveInterruptComponent,
-  selectChatUI,
+  selectChatInterrupts,
   selectMessageUI,
 } from '@tanstack/ai-client/ui'
 import type {
@@ -196,6 +196,8 @@ export type ChatUIChromeComponents<
 export type ChatUIPartsComponents<TOptions> = {
   [K in ChatUIPartKey]?: ComponentType<PartProps<TOptions, K>>
 } & {
+  /** Render a tool call with no matching entry in toolsComponents. */
+  unknownTool?: ComponentType<{ part: ToolCallPart; result?: ToolResultPart }>
   fallback?: ComponentType<PartProps<TOptions>>
 }
 
@@ -296,12 +298,23 @@ function createWarnOnce() {
   }
 }
 
+const EMPTY_INTERRUPTS: ReadonlyArray<ChatUIInterrupt> = []
+const EMPTY_SUBAGENTS: Array<SubagentHandle> = []
+
+function messageHasInteractivePart(message: UIMessage): boolean {
+  for (let i = 0; i < message.parts.length; i++) {
+    const type = message.parts[i]?.type
+    if (type === 'tool-call' || type === 'subagent') return true
+  }
+  return false
+}
+
 function readMessages<TOptions>(chat: ChatUIHost<TOptions>) {
   return chat.messages as ChatUIMessages<TOptions>
 }
 
 function readInterrupts<TOptions>(chat: ChatUIHost<TOptions>) {
-  return chat.interrupts ?? []
+  return chat.interrupts ?? EMPTY_INTERRUPTS
 }
 
 function queueItemEqual(
@@ -379,6 +392,21 @@ function withWidgets(
     if (component) out[key] = component
   }
   return out
+}
+
+/**
+ * The entry for `name`, without what a plain object inherits, such as
+ * `constructor`. It compares values because a `Proxy` map can answer for
+ * names that it does not own, so `Object.hasOwn` would skip its components.
+ */
+function widgetFor(
+  map: Record<string, ComponentType<any> | undefined>,
+  name: string,
+) {
+  const widget = map[name]
+  // `map` as the receiver makes `__proto__` resolve as it does on `map`.
+  const inherited: unknown = Reflect.get(Object.prototype, name, map)
+  return widget === inherited ? undefined : widget
 }
 
 function bindMap(
@@ -548,6 +576,15 @@ export function createChatUI<
     }) as ChatUIInterrupt & InterruptMixins<TOptions>
   }
 
+  const InterruptsContext =
+    createContext<ReadonlyArray<ChatUIInterrupt>>(EMPTY_INTERRUPTS)
+  const QueueContext = createContext<{
+    queue: ReadonlyArray<QueuedMessage>
+    cancelQueued: (id: string) => void
+  } | null>(null)
+  const SubagentsContext = createContext<Array<SubagentHandle>>(EMPTY_SUBAGENTS)
+  const MemoLayout = memo(Layout) as ComponentType<any>
+
   function Provider({
     chat,
     children,
@@ -555,7 +592,23 @@ export function createChatUI<
     chat: ChatUIHost<TOptions>
     children?: ReactNode
   }) {
-    return <ChatContext.Provider value={chat}>{children}</ChatContext.Provider>
+    const interruptsValue = readInterrupts(chat)
+    const queueValue = useMemo(
+      () => ({ queue: chat.queue, cancelQueued: chat.cancelQueued }),
+      [chat.queue, chat.cancelQueued],
+    )
+    const subagentsValue = chat.subagents ?? EMPTY_SUBAGENTS
+    return (
+      <ChatContext.Provider value={chat}>
+        <InterruptsContext.Provider value={interruptsValue}>
+          <QueueContext.Provider value={queueValue}>
+            <SubagentsContext.Provider value={subagentsValue}>
+              {children}
+            </SubagentsContext.Provider>
+          </QueueContext.Provider>
+        </InterruptsContext.Provider>
+      </ChatContext.Provider>
+    )
   }
 
   // Backstop for when the conditional `Input` type cannot be inferred (see the
@@ -583,21 +636,21 @@ export function createChatUI<
   function Chat({ chat }: { chat: ChatUIHost<TOptions> }) {
     return (
       <Provider chat={chat}>
-        <Layout {...(LayoutSlots as ComponentProps<ComponentType<any>>)} />
+        <MemoLayout {...(LayoutSlots as ComponentProps<ComponentType<any>>)} />
       </Provider>
     )
   }
 
   function Queue() {
-    const chat = useChatContext()
-    if (!QueueItemComponent) return null
-    const items = chat.queue
+    const slice = useContext(QueueContext)
+    if (!QueueItemComponent || !slice) return null
+    const items = slice.queue
     return (
       <>
         {items.map((item) => (
           <QueueItemView
             key={item.id}
-            cancelQueued={chat.cancelQueued}
+            cancelQueued={slice.cancelQueued}
             item={item}
           />
         ))}
@@ -688,30 +741,42 @@ export function createChatUI<
     )
   }
 
-  const MessageView = memo(function MessageView({
-    message,
-    interrupts,
-    inlineToolNames: names,
-    children,
-  }: {
-    message: ChatUIMessages<TOptions>[number]
-    interrupts: ReadonlyArray<ChatUIInterrupt>
-    inlineToolNames: ReadonlyArray<string>
-    children?: (parts: Array<ChatUISelectedPart>) => ReactNode
-  }) {
-    const selected = selectMessageUI(message, {
+  const MessageView = memo(
+    function MessageView({
+      message,
       interrupts,
       inlineToolNames: names,
-    })
-    if (children) return <>{children(selected.parts)}</>
-    return (
-      <MessageRenderContext.Provider
-        value={{ message, interrupts, inlineToolNames: names }}
-      >
-        <MessageComponent message={message} Parts={Parts} />
-      </MessageRenderContext.Provider>
-    )
-  })
+      children,
+    }: {
+      message: ChatUIMessages<TOptions>[number]
+      interrupts: ReadonlyArray<ChatUIInterrupt>
+      inlineToolNames: ReadonlyArray<string>
+      children?: (parts: Array<ChatUISelectedPart>) => ReactNode
+    }) {
+      const renderValue = useMemo(
+        () => ({ message, interrupts, inlineToolNames: names }),
+        [message, interrupts, names],
+      )
+      if (children) {
+        const selected = selectMessageUI(message, {
+          interrupts,
+          inlineToolNames: names,
+        })
+        return <>{children(selected.parts)}</>
+      }
+      return (
+        <MessageRenderContext.Provider value={renderValue}>
+          <MessageComponent message={message} Parts={Parts} />
+        </MessageRenderContext.Provider>
+      )
+    },
+    (prev, next) =>
+      prev.message === next.message &&
+      prev.children === next.children &&
+      prev.inlineToolNames === next.inlineToolNames &&
+      (prev.interrupts === next.interrupts ||
+        !messageHasInteractivePart(prev.message as UIMessage)),
+  )
 
   function Message({
     message,
@@ -720,14 +785,32 @@ export function createChatUI<
     message: ChatUIMessages<TOptions>[number]
     children?: (parts: Array<ChatUISelectedPart>) => ReactNode
   }) {
-    const chat = useChatContext()
+    const currentInterrupts = useContext(InterruptsContext)
     return (
       <MessageView
         children={children}
         inlineToolNames={inlineToolNames}
-        interrupts={readInterrupts(chat)}
+        interrupts={currentInterrupts}
         message={message}
       />
+    )
+  }
+
+  function InlineSubagentPart({
+    handle,
+    Component,
+  }: {
+    handle: SubagentHandle
+    Component: ComponentType<SubagentProps<TOptions>>
+  }) {
+    const scope = useMemo(() => ({ handle }), [handle])
+    return (
+      <SubagentRenderContext.Provider value={scope}>
+        <Component
+          Parts={SubagentMessages}
+          subagent={handle as SubagentProps<TOptions>['subagent']}
+        />
+      </SubagentRenderContext.Provider>
     )
   }
 
@@ -761,10 +844,14 @@ export function createChatUI<
     const widgets = useContext(WidgetsContext)
     if (selected.key === 'toolCall') {
       const name = selected.part.name
-      const Tool = widgets.tools[name] as
+      const Tool = widgetFor(widgets.tools, name) as
         | ComponentType<ToolProps<TOptions>>
         | undefined
       if (!Tool) {
+        const UnknownTool = widgets.parts.unknownTool
+        if (UnknownTool) {
+          return <UnknownTool part={selected.part} result={selected.result} />
+        }
         warn(`tool:${name}`, `[tanstack-ai-ui] Missing tools.${name} component`)
         return null
       }
@@ -790,16 +877,10 @@ export function createChatUI<
         return null
       }
       return (
-        <SubagentRenderContext.Provider
-          value={{ handle: selected.part.subagent }}
-        >
-          <Subagent
-            Parts={SubagentMessages}
-            subagent={
-              selected.part.subagent as SubagentProps<TOptions>['subagent']
-            }
-          />
-        </SubagentRenderContext.Provider>
+        <InlineSubagentPart
+          Component={Subagent}
+          handle={selected.part.subagent}
+        />
       )
     }
 
@@ -845,12 +926,12 @@ export function createChatUI<
     part: MessagePart | ChatUISelectedPart
     children?: (mixed: ChatUISelectedPart & PartMixins<TOptions>) => ReactNode
   }) {
-    const chat = useChatContext()
+    const currentInterrupts = useContext(InterruptsContext)
     const selected = isSelectedPart(part)
       ? part
       : selectMessageUI(
           { id: 'part', role: 'assistant', parts: [part] },
-          { interrupts: readInterrupts(chat), inlineToolNames: [] },
+          { interrupts: currentInterrupts, inlineToolNames: [] },
         ).parts[0]
     if (!selected) return null
     return (
@@ -864,21 +945,52 @@ export function createChatUI<
     )
   }
 
+  function InterruptsWithMessages({
+    currentInterrupts,
+    children,
+  }: {
+    currentInterrupts: ReadonlyArray<ChatUIInterrupt>
+    children?: (interrupts: ReadonlyArray<ChatUIInterrupt>) => ReactNode
+  }) {
+    const chat = useChatContext()
+    const filtered = selectChatInterrupts({
+      messages: readMessages(chat),
+      interrupts: currentInterrupts,
+      inlineToolNames,
+    })
+    if (children) return <>{children(filtered)}</>
+    return (
+      <>
+        {filtered.map((interrupt) => (
+          <Interrupt key={interrupt.id} interrupt={interrupt} />
+        ))}
+      </>
+    )
+  }
+
   function Interrupts({
     children,
   }: {
     children?: (interrupts: ReadonlyArray<ChatUIInterrupt>) => ReactNode
   } = {}) {
-    const chat = useChatContext()
-    const selected = selectChatUI({
-      messages: readMessages(chat),
-      interrupts: readInterrupts(chat),
-      inlineToolNames,
-    })
-    if (children) return <>{children(selected.interrupts)}</>
+    const currentInterrupts = useContext(InterruptsContext)
+    // Keep one component when inline tools filter the list, including the
+    // empty list. Switching to a fragment remounts the callback subtree.
+    if (inlineToolNames.length !== 0) {
+      return (
+        <InterruptsWithMessages
+          children={children}
+          currentInterrupts={currentInterrupts}
+        />
+      )
+    }
+    if (currentInterrupts.length === 0) {
+      return children ? <>{children(EMPTY_INTERRUPTS)}</> : null
+    }
+    if (children) return <>{children(currentInterrupts)}</>
     return (
       <>
-        {selected.interrupts.map((interrupt) => (
+        {currentInterrupts.map((interrupt) => (
           <Interrupt key={interrupt.id} interrupt={interrupt} />
         ))}
       </>
@@ -926,21 +1038,10 @@ export function createChatUI<
     )
   })
 
-  function readSubagentMessages() {
-    const scoped = useContext(SubagentRenderContext)
-    const chat = useChatContext()
-    if (scoped?.listed) {
-      const live = chat.subagents.find((item) => item.id === scoped.handle.id)
-      return (live ?? scoped.handle).messages
-    }
-    if (scoped) return scoped.handle.messages
-    const selected = useContext(PartContext)
-    if (selected?.key === 'subagent' && selected.part.type === 'subagent') {
-      return selected.part.subagent.messages
-    }
-    throw new Error(
-      '`Parts` must be rendered by a subagent component or `Subagents` item.',
-    )
+  function ListedSubagentMessages({ handle }: { handle: SubagentHandle }) {
+    const subagents = useContext(SubagentsContext)
+    const live = subagents.find((item) => item.id === handle.id)
+    return <SubagentMessagesBody messages={(live ?? handle).messages} />
   }
 
   const SubagentMessagesBody = memo(function SubagentMessagesBody({
@@ -948,15 +1049,14 @@ export function createChatUI<
   }: {
     messages: SubagentHandle['messages']
   }) {
-    const chat = useChatContext()
-    const interrupts = readInterrupts(chat)
+    const currentInterrupts = useContext(InterruptsContext)
     return (
       <>
         {messages.map((message) => (
           <AutomaticParts
             key={message.id}
             inlineToolNames={inlineToolNames}
-            interrupts={interrupts}
+            interrupts={currentInterrupts}
             message={message}
           />
         ))}
@@ -968,7 +1068,8 @@ export function createChatUI<
     partsComponents,
     toolsComponents,
   }: SubagentPartsProps<TOptions>) {
-    const messages = readSubagentMessages()
+    const scoped = useContext(SubagentRenderContext)
+    const selectedPart = useContext(PartContext)
     const outer = useContext(WidgetsContext)
     const widgets = useMemo(
       () =>
@@ -980,20 +1081,32 @@ export function createChatUI<
           : outer,
       [outer, partsComponents, toolsComponents],
     )
-    // ponytail: root `<Interrupts />` still lists an approval for a tool call
-    // inside a card, so it shows in both places. Hiding it needs `selectChatUI`
-    // to collect tool-call ids from nested subagent messages (its `callIds` is
-    // top-level only) plus the card tool names in `inlineToolNames`.
+    let body: ReactNode
+    if (scoped?.listed) {
+      body = <ListedSubagentMessages handle={scoped.handle} />
+    } else if (scoped) {
+      body = <SubagentMessagesBody messages={scoped.handle.messages} />
+    } else if (
+      selectedPart?.key === 'subagent' &&
+      selectedPart.part.type === 'subagent'
+    ) {
+      body = (
+        <SubagentMessagesBody messages={selectedPart.part.subagent.messages} />
+      )
+    } else {
+      throw new Error(
+        '`Parts` must be rendered by a subagent component or `Subagents` item.',
+      )
+    }
     return (
-      <WidgetsContext.Provider value={widgets}>
-        <SubagentMessagesBody messages={messages} />
-      </WidgetsContext.Provider>
+      <WidgetsContext.Provider value={widgets}>{body}</WidgetsContext.Provider>
     )
   }
 
   const SubagentListItem = memo(function SubagentListItem({
     handle,
   }: SubagentRowProps) {
+    const scope = useMemo(() => ({ handle, listed: true as const }), [handle])
     const Subagent = subagentComponents?.[handle.name] as
       | ComponentType<SubagentProps<TOptions>>
       | undefined
@@ -1005,7 +1118,7 @@ export function createChatUI<
       return null
     }
     return (
-      <SubagentRenderContext.Provider value={{ handle, listed: true }}>
+      <SubagentRenderContext.Provider value={scope}>
         <Subagent
           Parts={SubagentMessages}
           subagent={handle as SubagentProps<TOptions>['subagent']}
@@ -1019,8 +1132,7 @@ export function createChatUI<
   }: {
     children?: (subagents: Array<SubagentHandle>) => ReactNode
   } = {}) {
-    const chat = useChatContext()
-    const live = chat.subagents
+    const live = useContext(SubagentsContext)
     if (children) return <>{children(live)}</>
     if (live.length === 0) return null
     return (

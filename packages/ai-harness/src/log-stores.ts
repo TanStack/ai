@@ -1,3 +1,5 @@
+import { isTerminalRunStatus } from '@tanstack/ai'
+import { createRunRecord } from '@tanstack/ai/adapter-internals'
 import type {
   InterruptCommitEntry,
   InterruptRecord,
@@ -6,7 +8,7 @@ import type {
   RunStore,
 } from '@tanstack/ai-persistence'
 import type { LogWriter } from './log'
-import type { ClearableRunField, RunPatch } from './log-records'
+import type { ClearableRunField, RunPatch, ThreadRecord } from './log-records'
 
 /** What the stores need of a session's view of its log. */
 type LogView = Pick<LogWriter, 'state' | 'append'>
@@ -38,6 +40,39 @@ function clearedFields(patch: RunPatch) {
     .filter((field) => patch[field] === undefined)
 }
 
+/**
+ * The record of `RunStore.update(runId, patch)` on the log: none for a run
+ * that `runs` does not know. A caller that must change a run in the same
+ * append as other records, such as the settlement of its input, appends it
+ * with them, so a host that stops between two appends cannot keep one
+ * without the other.
+ */
+export function runUpdateRecords(
+  runs: ReadonlyMap<string, RunRecord>,
+  runId: string,
+  patch: RunPatch,
+): Array<ThreadRecord> {
+  const current = runs.get(runId)
+  if (!current) return []
+  // Save the time once so replay never reads the clock.
+  if (
+    patch.status &&
+    isTerminalRunStatus(patch.status) &&
+    patch.finishedAt === undefined
+  ) {
+    patch = { ...patch, finishedAt: current.finishedAt ?? Date.now() }
+  }
+  const unset = clearedFields(patch)
+  return [
+    {
+      type: 'harness.run.update',
+      runId,
+      patch,
+      ...(unset.length > 0 ? { unset } : {}),
+    },
+  ]
+}
+
 const byStartedAt = (a: RunRecord, b: RunRecord) => a.startedAt - b.startedAt
 const byRequestedAt = (a: InterruptRecord, b: InterruptRecord) =>
   a.requestedAt - b.requestedAt
@@ -49,7 +84,7 @@ const byRequestedAt = (a: InterruptRecord, b: InterruptRecord) =>
 export function activeRunIn(
   runs: ReadonlyMap<string, RunRecord>,
   threadId: string,
-) {
+): RunRecord | null {
   let active: RunRecord | null = null
   for (const run of runs.values()) {
     if (run.threadId !== threadId || run.status !== 'running') continue
@@ -88,23 +123,14 @@ export function logChatStores(writer: LogView) {
     createOrResume: async (input) => {
       const known = runsOf().get(input.runId)
       if (known) return known
-      const { status, ...fields } = input
-      const run: RunRecord = { ...fields, status: status ?? 'running' }
+      const run = createRunRecord(input)
       await writer.append([{ type: 'harness.run', run }])
       // A closed view writes nothing, so the fold can be without it.
       return runsOf().get(input.runId) ?? run
     },
     update: async (runId, patch) => {
-      if (!runsOf().has(runId)) return
-      const unset = clearedFields(patch)
-      await writer.append([
-        {
-          type: 'harness.run.update',
-          runId,
-          patch,
-          ...(unset.length > 0 ? { unset } : {}),
-        },
-      ])
+      const records = runUpdateRecords(runsOf(), runId, patch)
+      if (records.length > 0) await writer.append(records)
     },
     get: (runId) => Promise.resolve(runsOf().get(runId) ?? null),
     findActiveRun: (threadId) =>

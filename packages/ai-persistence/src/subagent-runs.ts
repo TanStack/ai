@@ -6,6 +6,7 @@ import {
   subagentHostMessageId,
   subagentInputOf,
   wireSubagentInfo,
+  withTanstackMetadata,
 } from '@tanstack/ai'
 import type {
   Interrupt,
@@ -283,7 +284,7 @@ export function storedSubagentInfo(
   return wireSubagentInfo(messages[0])
 }
 
-function messageRunId(message: UIMessage) {
+export function messageRunId(message: UIMessage) {
   const metadata = message.metadata
   if (!metadata || typeof metadata !== 'object') return
   const tanstack = metadata.tanstack
@@ -293,6 +294,46 @@ function messageRunId(message: UIMessage) {
 }
 
 type Runs = NonNullable<ChatTranscriptStores['runs']>
+
+/**
+ * A child message as the live card shows it: without the card data and the
+ * marker that the stored head message keeps.
+ */
+function withoutStoredCard(message: UIMessage): UIMessage {
+  if (!message.metadata) return message
+  const { [CHILD_KEY]: _marker, ...metadata } = message.metadata
+  const tanstack: unknown = metadata.tanstack
+  if (tanstack !== null && typeof tanstack === 'object') {
+    const { subagent: _card, ...rest } = tanstack as Record<string, unknown>
+    if (Object.keys(rest).length > 0) metadata.tanstack = rest
+    else delete metadata.tanstack
+  }
+  const { metadata: _old, ...plain } = message
+  return Object.keys(metadata).length > 0 ? { ...plain, metadata } : plain
+}
+
+/**
+ * `messages` with each tool call that waits for the user's approval as the
+ * live chat shows it: `approval-requested`, with its approval. The flow
+ * names an approval after its call.
+ */
+export function withPendingApprovals(
+  messages: Array<UIMessage>,
+  interruptIds: ReadonlyArray<string>,
+) {
+  return messages.map((message) => ({
+    ...message,
+    parts: message.parts.map((part) =>
+      part.type === 'tool-call' && interruptIds.includes(`approval_${part.id}`)
+        ? {
+            ...part,
+            state: 'approval-requested' as const,
+            approval: { id: `approval_${part.id}`, needsApproval: true },
+          }
+        : part,
+    ),
+  }))
+}
 
 async function childCard(
   child: RunRecord,
@@ -304,10 +345,14 @@ async function childCard(
   const subagentRunId = child.subagentRunId ?? child.runId
   const stored = await messageStore.loadThread(child.threadId)
   const info = storedSubagentInfo(stored)
-  const messages = modelMessagesToUIMessages(
-    stored.filter(
-      (message) => storedSubagentInfo([message])?.placeholder !== true,
+  const interruptIds = pending
+    .filter((record) => record.payload.subagentRunId === subagentRunId)
+    .map((record) => record.interruptId)
+  const messages = withPendingApprovals(
+    modelMessagesToUIMessages(withoutPlaceholder(stored)).map(
+      withoutStoredCard,
     ),
+    interruptIds,
   )
   const nested =
     runs.listByParentRun && depth < 8
@@ -333,9 +378,6 @@ async function childCard(
   }
   const failed = child.status === 'failed' || child.status === 'aborted'
   const error = info?.error ?? child.error
-  const interruptIds = pending
-    .filter((record) => record.payload.subagentRunId === subagentRunId)
-    .map((record) => record.interruptId)
   return {
     type: 'subagent',
     subagent: {
@@ -348,8 +390,14 @@ async function childCard(
           : child.status === 'interrupted'
             ? 'suspended'
             : 'finished',
+      ...(info?.description !== undefined && {
+        description: info.description,
+      }),
       ...(child.parentRunId !== undefined && {
         parentRunId: child.parentRunId,
+      }),
+      ...(info?.parentSubagentRunId !== undefined && {
+        parentSubagentRunId: info.parentSubagentRunId,
       }),
       ...(info?.parentToolCallId !== undefined && {
         parentToolCallId: info.parentToolCallId,
@@ -365,7 +413,8 @@ async function childCard(
 /**
  * Put stored subagent cards back on the transcript. A routed child sits on
  * the parent assistant message of its run. A child that a tool call started
- * sits on the message that holds that tool call.
+ * sits on the message that holds that tool call, before the tool results, in
+ * start order, as the live chat shows it.
  */
 export async function attachSubagentCards(
   messages: Array<UIMessage>,
@@ -389,35 +438,77 @@ export async function attachSubagentCards(
     }
   }
 
-  const cardsByRun = new Map<string, Array<SubagentPart>>()
-  const cardsByToolCall = new Map<string, Array<SubagentPart>>()
+  // A routed child's card goes on its run's host message. A child that a
+  // tool call started goes on that call's message, in start order: the order
+  // the store lists a run's children in, oldest first.
+  const cardsByRun = new Map<string | undefined, Array<SubagentPart>>()
+  const started: Array<{ toolCallId: string; card: SubagentPart }> = []
   for (const runId of parentRunIds) {
     for (const child of await runs.listByParentRun(runId)) {
       const card = await childCard(child, runs, messageStore, pending, 0)
       const toolCallId = card.subagent.parentToolCallId
-      const target = toolCallId === undefined ? cardsByRun : cardsByToolCall
-      const key = toolCallId ?? runId
-      target.set(key, [...(target.get(key) ?? []), card])
+      if (toolCallId === undefined)
+        cardsByRun.set(runId, [...(cardsByRun.get(runId) ?? []), card])
+      else started.push({ toolCallId, card })
     }
   }
-  if (cardsByRun.size === 0 && cardsByToolCall.size === 0) return messages
 
-  return messages.map((message) => {
-    if (message.role !== 'assistant') return message
-    const runId = messageRunId(message)
-    const routed = runId !== undefined ? cardsByRun.get(runId) : undefined
-    const started = message.parts.flatMap((part) =>
-      part.type === 'tool-call' ? (cardsByToolCall.get(part.id) ?? []) : [],
+  // After a handoff, main answers in the same run. Live, the run's first
+  // message takes the cards' message over, so the cards go on it and the
+  // host row goes.
+  const answerOf = new Map<UIMessage, string | undefined>()
+  for (const runId of cardsByRun.keys()) {
+    const answer = messages.find(
+      (message) => message.metadata?.tanstack?.run?.id === runId,
     )
-    if (!routed && started.length === 0) return message
-    const parts = routed
+    if (answer) answerOf.set(answer, runId)
+  }
+  const answered = new Set(answerOf.values())
+
+  return messages.flatMap((message) => {
+    const hostRunId = messageRunId(message)
+    if (answered.has(hostRunId)) return []
+    const routed = cardsByRun.get(answerOf.get(message) ?? hostRunId)
+    const cards = started.flatMap(({ toolCallId, card }) =>
+      message.parts.some(
+        (part) => part.type === 'tool-call' && part.id === toolCallId,
+      )
+        ? [card]
+        : [],
+    )
+    // The host row's text is the children's text, for the model. The cards
+    // show it, so the text and its mark (metadata.tanstack.subagentText) go.
+    // A handoff answer keeps its own text.
+    const showsCards = routed !== undefined && !answerOf.has(message)
+    const parts = showsCards
       ? message.parts.filter((part) => part.type !== 'text')
       : message.parts
-    return {
-      ...message,
-      parts: [...(routed ?? []), ...parts, ...started],
-    }
+    // A child starts before its tool call has a result.
+    const firstResult = parts.findIndex((part) => part.type === 'tool-result')
+    const cut = firstResult === -1 ? parts.length : firstResult
+    return [
+      {
+        ...(showsCards ? withoutFoldedMark(message) : message),
+        parts: [
+          ...(routed ?? []),
+          ...parts.slice(0, cut),
+          ...cards,
+          ...parts.slice(cut),
+        ],
+      },
+    ]
   })
+}
+
+/**
+ * A host message without the folded-text mark (metadata.tanstack.subagentText).
+ * A host message has `metadata.tanstack.runId` (see messageRunId), so
+ * `tanstack` is there and stays.
+ */
+function withoutFoldedMark(message: UIMessage): UIMessage {
+  const { tanstack, ...others } = message.metadata ?? {}
+  const { subagentText: _folded, ...rest } = tanstack
+  return { ...message, metadata: { ...others, tanstack: rest } }
 }
 
 /** A stored child transcript without its card-only placeholder. */
@@ -429,6 +520,7 @@ function withoutPlaceholder(messages: ReadonlyArray<ModelMessage>) {
 
 type ChildNote = {
   name: string
+  description?: string
   /** The thread and run that feed this note now. */
   threadId: string
   runId: string
@@ -509,6 +601,7 @@ export function createSubagentRunRecorder(stores: {
     note.savedAt = Date.now()
     const info: SubagentWireInfo = {
       name: note.name,
+      ...(note.description !== undefined && { description: note.description }),
       status: note.status,
       ...(note.parentSubagentRunId !== undefined && {
         parentSubagentRunId: note.parentSubagentRunId,
@@ -555,7 +648,12 @@ export function createSubagentRunRecorder(stores: {
 
   // The parent message for a routed run holds the children's text. It exists
   // even before any child writes text, so a reload can show a waiting card.
-  async function saveParent(threadId: string, runId: string) {
+  // A run that a child failed marks the message, as the live chat does.
+  async function saveParent(
+    threadId: string,
+    runId: string,
+    stopReason?: 'error',
+  ) {
     const notes = [...children.values()].filter(
       (note) =>
         note.parentRunId === runId &&
@@ -576,18 +674,20 @@ export function createSubagentRunRecorder(stores: {
       (message) => readModelRunId(message) === runId,
     )
     const host = stored[index]
+    const marked = (row: ModelMessage) =>
+      stopReason === undefined ? row : withTanstackMetadata(row, { stopReason })
     if (host) {
       const next = [...stored]
-      next[index] = { ...host, content }
+      next[index] = marked({ ...host, content })
       await stores.messages.saveThread(threadId, next)
       return
     }
-    const assistant: ModelMessage = {
+    const assistant = marked({
       id: assistantId(runId),
       role: 'assistant',
       content,
       metadata: { tanstack: { runId } },
-    }
+    })
     await stores.messages.saveThread(threadId, [...stored, assistant])
   }
 
@@ -654,6 +754,9 @@ export function createSubagentRunRecorder(stores: {
             ]
       children.set(id, {
         name: chunk.name,
+        ...(chunk.description !== undefined && {
+          description: chunk.description,
+        }),
         threadId: input.threadId,
         runId: input.runId,
         savedAt: 0,
@@ -920,13 +1023,13 @@ export function createSubagentRunRecorder(stores: {
   }
 
   /** Write the parent messages of this thread's routed children. */
-  async function saveParents(threadId: string) {
+  async function saveParents(threadId: string, stopReason?: 'error') {
     const runIds = new Set(
       [...children.values()]
         .filter((note) => note.threadId === threadId)
         .map((note) => note.parentRunId),
     )
-    for (const runId of runIds) await saveParent(threadId, runId)
+    for (const runId of runIds) await saveParent(threadId, runId, stopReason)
   }
 
   return {
@@ -1134,7 +1237,7 @@ export function createSubagentRunRecorder(stores: {
         aborted ? 'aborted' : 'failed',
         aborted ? undefined : { message },
       )
-      await saveParents(input.threadId)
+      await saveParents(input.threadId, aborted ? undefined : 'error')
       await stores.runs?.update(input.runId, {
         status: aborted ? 'aborted' : 'failed',
         finishedAt: Date.now(),

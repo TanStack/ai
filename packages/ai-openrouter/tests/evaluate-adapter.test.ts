@@ -153,6 +153,71 @@ describe('OpenRouterEvaluateAdapter', () => {
     })
   })
 
+  it('routes through a configured baseURL instead of openrouter.ai', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(wireBody()))
+
+    await decide({
+      adapter: createOpenRouterDecider('~typesafe/jev-latest', 'sk-or-test', {
+        baseURL: 'https://proxy.example.com/api/v1',
+      }),
+      state,
+      questions,
+    })
+
+    const { url } = await capturedRequest()
+    expect(url).toBe('https://proxy.example.com/api/alpha/decisions')
+  })
+
+  it('appends the decisions path to an origin-only baseURL', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(wireBody()))
+
+    await decide({
+      adapter: createOpenRouterDecider('~typesafe/jev-latest', 'sk-or-test', {
+        baseURL: 'https://proxy.example.com/',
+      }),
+      state,
+      questions,
+    })
+
+    const { url } = await capturedRequest()
+    expect(url).toBe('https://proxy.example.com/api/alpha/decisions')
+  })
+
+  it('preserves query parameters when rewriting baseURL pathname', async () => {
+    for (const [baseURL, expected] of [
+      [
+        'https://proxy.example.com/api/v1?tenant=acme',
+        'https://proxy.example.com/api/alpha/decisions?tenant=acme',
+      ],
+      [
+        'https://proxy.example.com/api/v1/?tenant=acme',
+        'https://proxy.example.com/api/alpha/decisions?tenant=acme',
+      ],
+      [
+        'https://proxy.example.com?tenant=acme',
+        'https://proxy.example.com/api/alpha/decisions?tenant=acme',
+      ],
+      [
+        'https://proxy.example.com/gateway/?tenant=acme',
+        'https://proxy.example.com/gateway/alpha/decisions?tenant=acme',
+      ],
+    ] as const) {
+      fetchMock.mockReset()
+      fetchMock.mockResolvedValue(jsonResponse(wireBody()))
+
+      await decide({
+        adapter: createOpenRouterDecider('~typesafe/jev-latest', 'sk-or-test', {
+          baseURL,
+        }),
+        state,
+        questions,
+      })
+
+      const { url } = await capturedRequest()
+      expect(url).toBe(expected)
+    }
+  })
+
   it('maps prompt_tokens and completion_tokens when input_tokens is absent', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({

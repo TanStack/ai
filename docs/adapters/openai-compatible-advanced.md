@@ -57,6 +57,24 @@ An explicit token limit in `modelOptions` wins over `maxLength`.
 
 Reasoning deltas stream as thinking content. Endpoints on the OpenAI spec from before July 2025 can still send the old event name `response.reasoning.delta`, which the spec replaced with `response.reasoning_text.delta`. The adapter reads both names the same way.
 
+## Keep tool arguments optional
+
+Set `strictTools: false` on `openaiCompatible` or `openaiCompatibleText` to keep optional fields out of `required`.
+
+```typescript
+import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
+
+const adapter = openaiCompatibleText("local-model", {
+  baseURL: "http://localhost:8000/v1",
+  apiKey: "not-needed",
+  strictTools: false,
+});
+```
+
+By default, the adapter uses strict mode for compatible schemas. Strict mode makes each optional field required and accepts `null` for a missing value.
+
+With `strictTools: false`, both Chat Completions and Responses send the original JSON Schema with `strict: false`. For example, the model can omit an optional city filter. This option only affects function tools. It leaves `outputSchema` unchanged.
+
 ## Reasoning levels
 
 `chat({ reasoning })` must know which levels your model takes. Add the levels to the `createModel` definition of the model. Then `chat({ reasoning })` sends the level as `reasoning_effort`:

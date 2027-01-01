@@ -105,10 +105,13 @@ test.describe('subagents', () => {
     await expect(card.getByTestId('root-text')).toHaveText(
       'Squids have three hearts.',
     )
-    // The card's own thinking widget, not the root one.
-    await expect(card.getByTestId('card-thinking')).toHaveText(
+    // The card's own thinking widget, not the root one. The second part is
+    // empty: OpenAI sends a reasoning item with no summary for the second model
+    // call. The adapter keeps it, because it carries the encrypted reasoning.
+    await expect(card.getByTestId('card-thinking')).toHaveText([
       'Look up the facts first.',
-    )
+      '',
+    ])
     await expect(card.getByTestId('root-thinking')).toHaveCount(0)
     // No card override for the tool, so the root widget renders it.
     await expect(card.getByTestId('root-tool')).toContainText('lookupFacts:')

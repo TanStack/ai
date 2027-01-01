@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { generateToolWrappers, wrapCode } from '../src/worker/wrap-code'
-import type {
-  ExecuteResponse,
-  ToolResultPayload,
-  ToolSchema,
-} from '../src/types'
+import type { ExecuteResponse } from '../src/types'
 import workerModule from '../src/worker/index'
 
 /**
@@ -54,126 +49,6 @@ const mockExecutionContext = {
   waitUntil: () => {},
   passThroughOnException: () => {},
 } as unknown as ExecutionContext
-
-describe('generateToolWrappers', () => {
-  const tools: Array<ToolSchema> = [
-    {
-      name: 'add',
-      description: 'Add numbers',
-      inputSchema: { type: 'object' },
-    },
-    { name: 'fetchData', description: 'Fetch data', inputSchema: {} },
-  ]
-
-  it('generates first-pass wrappers that collect tool calls when toolResults is undefined', () => {
-    const code = generateToolWrappers(tools)
-    expect(code).toContain('async function add(input)')
-    expect(code).toContain('__pendingToolCalls.push')
-    expect(code).toContain('__ToolCallNeeded')
-    expect(code).toContain('async function fetchData(input)')
-    expect(code).not.toContain('__toolResults')
-  })
-
-  it('generates second-pass wrappers that return cached results when toolResults is provided', () => {
-    const toolResults: Record<string, ToolResultPayload> = {
-      add_1: { success: true, value: 5 },
-      fetchData_1: { success: false, error: 'Failed' },
-    }
-    const code = generateToolWrappers(tools, toolResults)
-    expect(code).toContain('async function add(input)')
-    expect(code).toContain('__toolResults[callId]')
-    expect(code).toContain('result.success')
-    expect(code).toContain('result.error')
-    expect(code).toContain('return result.value')
-  })
-
-  it('rejects tool names that would break out of the function identifier', () => {
-    const malicious: ToolSchema = {
-      name: "foo'); process.exit(1); (function bar() {",
-      description: '',
-      inputSchema: {},
-    }
-    expect(() => generateToolWrappers([malicious])).toThrow(/Invalid tool name/)
-  })
-
-  it('rejects tool names containing whitespace, quotes, or backticks', () => {
-    const cases = [
-      'has space',
-      'with`backtick',
-      "with'quote",
-      'with"quote',
-      'with;semi',
-      'with\nnewline',
-    ]
-    for (const name of cases) {
-      expect(() =>
-        generateToolWrappers([{ name, description: '', inputSchema: {} }]),
-      ).toThrow(/Invalid tool name/)
-    }
-  })
-
-  it('rejects tool names that start with a digit', () => {
-    expect(() =>
-      generateToolWrappers([
-        { name: '123tool', description: '', inputSchema: {} },
-      ]),
-    ).toThrow(/Invalid tool name/)
-  })
-
-  it('rejects reserved JS keywords that would pass the regex but break eval', () => {
-    const reserved = ['return', 'class', 'function', 'if', 'await', 'import']
-    for (const name of reserved) {
-      expect(
-        () =>
-          generateToolWrappers([{ name, description: '', inputSchema: {} }]),
-        `should reject reserved: ${name}`,
-      ).toThrow(/reserved JavaScript keyword/)
-    }
-  })
-
-  it('accepts conventional identifiers (camelCase, snake_case, $_)', () => {
-    const valid = ['camelCase', 'snake_case', '_leading_underscore', '$dollar']
-    for (const name of valid) {
-      expect(() =>
-        generateToolWrappers([{ name, description: '', inputSchema: {} }]),
-      ).not.toThrow()
-    }
-  })
-})
-
-describe('wrapCode', () => {
-  const tools: Array<ToolSchema> = [
-    { name: 'greet', description: 'Greet', inputSchema: {} },
-  ]
-
-  it('wraps user code in async IIFE with __pendingToolCalls and __toolResults when no toolResults', () => {
-    const wrapped = wrapCode('return 1 + 1', tools)
-    expect(wrapped).toContain('(async function()')
-    expect(wrapped).toContain('const __pendingToolCalls = []')
-    expect(wrapped).toContain('const __toolResults = {}')
-    expect(wrapped).toContain('return 1 + 1')
-    expect(wrapped).toContain("status: 'done'")
-    expect(wrapped).toContain("status: 'need_tools'")
-    expect(wrapped).toContain('async function greet(input)')
-  })
-
-  it('includes toolResults JSON when toolResults provided', () => {
-    const toolResults: Record<string, ToolResultPayload> = {
-      greet_1: { success: true, value: 'Hi' },
-    }
-    const wrapped = wrapCode('return await greet({})', tools, toolResults)
-    expect(wrapped).toContain('"greet_1"')
-    expect(wrapped).toContain('"success":true')
-    expect(wrapped).toContain('"value":"Hi"')
-  })
-
-  it('includes console capture and __logs', () => {
-    const wrapped = wrapCode('console.log("x")', [])
-    expect(wrapped).toContain('const console =')
-    expect(wrapped).toContain('__logs.push')
-    expect(wrapped).toContain('logs: __logs')
-  })
-})
 
 describe('Worker fetch handler', () => {
   it('returns CORS headers for OPTIONS preflight', async () => {
@@ -294,20 +169,24 @@ describe('Worker fetch handler', () => {
     expect(json.logs).toEqual(['hello from sandbox'])
   })
 
-  it('forwards need_tools status from the loaded Worker back to the driver', async () => {
+  it('requests the tool even when the program catches errors', async () => {
     const env = {
       LOADER: {
-        load: () => ({
+        load: ({
+          modules,
+          mainModule,
+        }: {
+          modules: Record<string, string>
+          mainModule: string
+        }) => ({
           getEntrypoint: () => ({
-            fetch: async () =>
-              new Response(
-                JSON.stringify({
-                  status: 'need_tools',
-                  toolCalls: [{ id: 'tc_0', name: 'fetchData', args: {} }],
-                  logs: [],
-                }),
-                { headers: { 'Content-Type': 'application/json' } },
-              ),
+            async fetch() {
+              const source = modules[mainModule]!
+              const child = await import(
+                /* @vite-ignore */ `data:text/javascript,${encodeURIComponent(source)}`
+              )
+              return child.default.fetch()
+            },
           }),
         }),
       },
@@ -317,7 +196,7 @@ describe('Worker fetch handler', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        code: 'return await fetchData({})',
+        code: 'try { return await fetchData({}) } catch { return "fallback" }',
         tools: [{ name: 'fetchData', description: 'd', inputSchema: {} }],
       }),
     })

@@ -76,6 +76,7 @@ model ChatRun {
   parentRunId     String?  @map("parent_run_id")
   subagentRunId   String?  @map("subagent_run_id")
   name            String?
+  agent           String?
 
   @@index([threadId, status])
   @@index([threadId, startedAt])
@@ -192,20 +193,24 @@ function toInterruptStatus(value: string): InterruptStatus {
 // Records omit absent optionals so they compare cleanly against the reference
 // in-memory backend.
 function mapRun(row: ChatRun): RunRecord {
-  return {
+  const status = toRunStatus(row.status)
+  const parentRunId = row.parentRunId
+  const subagentRunId = row.subagentRunId
+  const link =
+    row.agent != null && subagentRunId != null
+      ? {
+          kind: 'agent' as const,
+          agent: row.agent,
+          subagentRunId,
+          ...(parentRunId != null ? { parentRunId } : {}),
+        }
+      : parentRunId != null && subagentRunId != null && row.name != null
+        ? { parentRunId, subagentRunId, name: row.name }
+        : {}
+  const run = {
     runId: row.runId,
     threadId: row.threadId,
-    status: toRunStatus(row.status),
     startedAt: Number(row.startedAt),
-    ...(row.finishedAt != null ? { finishedAt: Number(row.finishedAt) } : {}),
-    ...(row.error != null
-      ? {
-          error: {
-            message: row.error,
-            ...(row.errorCode != null ? { code: row.errorCode } : {}),
-          },
-        }
-      : {}),
     ...(row.usageJson != null
       ? { usage: parseJson<TokenUsage>(row.usageJson) }
       : {}),
@@ -217,9 +222,21 @@ function mapRun(row: ChatRun): RunRecord {
       ? { cancelRequested: row.cancelRequested }
       : {}),
     ...(row.driverEpoch != null ? { driverEpoch: row.driverEpoch } : {}),
-    ...(row.parentRunId != null ? { parentRunId: row.parentRunId } : {}),
-    ...(row.subagentRunId != null ? { subagentRunId: row.subagentRunId } : {}),
-    ...(row.name != null ? { name: row.name } : {}),
+    ...link,
+  }
+  if (status === 'running' || status === 'interrupted')
+    return { ...run, status }
+  if (row.finishedAt == null) throw new Error('Missing run finish time')
+  const finishedAt = Number(row.finishedAt)
+  if (status !== 'failed') return { ...run, status, finishedAt }
+  return {
+    ...run,
+    status,
+    finishedAt,
+    error: {
+      message: row.error ?? 'The run failed without error details.',
+      ...(row.errorCode != null ? { code: row.errorCode } : {}),
+    },
   }
 }
 
@@ -275,13 +292,17 @@ function createRunStore(db: PrismaClient): RunStore {
           threadId,
           status: status ?? 'running',
           startedAt: BigInt(startedAt),
-          ...(input.parentRunId !== undefined
-            ? { parentRunId: input.parentRunId }
-            : {}),
-          ...(input.subagentRunId !== undefined
-            ? { subagentRunId: input.subagentRunId }
-            : {}),
-          ...(input.name !== undefined ? { name: input.name } : {}),
+          parentRunId: input.parentRunId ?? null,
+          subagentRunId: input.subagentRunId ?? null,
+          name: input.name ?? null,
+          agent:
+            input.kind === 'agent' && input.name == null
+              ? (input.agent ?? null)
+              : null,
+          finishedAt:
+            input.finishedAt == null ? null : BigInt(input.finishedAt),
+          error: input.error?.message ?? null,
+          errorCode: input.error?.code ?? null,
         },
         update: {},
       })
@@ -291,12 +312,17 @@ function createRunStore(db: PrismaClient): RunStore {
     async update(runId, patch) {
       const data: Prisma.ChatRunUpdateManyMutationInput = {}
       if (patch.status !== undefined) data.status = patch.status
-      if (patch.finishedAt !== undefined) {
-        data.finishedAt = BigInt(patch.finishedAt)
+      if (patch.status === 'running' || patch.status === 'interrupted') {
+        data.finishedAt = null
+      } else if (patch.finishedAt !== undefined || patch.status !== undefined) {
+        data.finishedAt = BigInt(patch.finishedAt ?? Date.now())
       }
       // Both columns move together, so a later code-less failure cannot
       // leave a stale errorCode from an earlier one behind.
-      if (patch.error !== undefined) {
+      if (patch.status !== undefined && patch.status !== 'failed') {
+        data.error = null
+        data.errorCode = null
+      } else if (patch.error !== undefined) {
         data.error = patch.error.message
         data.errorCode = patch.error.code ?? null
       }

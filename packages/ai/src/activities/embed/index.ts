@@ -268,6 +268,8 @@ export async function embed<
   })
 
   try {
+    // createEmbeddings() runs as soon as it is passed to raceWithAbort.
+    // An already aborted signal must reject before that call.
     if (abortControls.signal?.aborted) {
       throw toAbortError(abortControls.signal.reason)
     }

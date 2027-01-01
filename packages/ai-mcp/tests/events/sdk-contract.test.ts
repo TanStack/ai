@@ -179,7 +179,7 @@ describe('MCP SDK contract for Events', () => {
     }
   })
 
-  it('records whether the HTTP transport sends Mcp-Name for events/subscribe params.name', async () => {
+  it('checks that the HTTP transport sends Mcp-Name for events/subscribe params.name', async () => {
     const events = createTestEventsServer()
     events.server.setRequestHandler(
       'events/subscribe',
@@ -241,7 +241,8 @@ describe('MCP SDK contract for Events', () => {
     })
 
     expect(observed.length).toBeGreaterThan(0)
-    // Decision record: SDK 2.1.0 MCP_NAME_HEADER_SOURCE has no events/* rows.
-    expect(observed.every((row) => row.mcpName === null)).toBe(true)
+    expect(observed.every((row) => row.mcpName === 'incident.created')).toBe(
+      true,
+    )
   })
 })

@@ -13,6 +13,9 @@ import type {
 } from '@modelcontextprotocol/client'
 import type { TransportConfig } from './transport'
 
+// Shared by the pool and chat without adding an option to custom sources.
+const MCP_SERVER_LISTING = Symbol.for('tanstack.ai.mcp.serverListing')
+
 export type MCPClientsConfig = Record<string, MCPClientOptions>
 
 export interface MCPClients<
@@ -151,7 +154,15 @@ export async function createMCPClients<
 
   const pool: MCPClients<TServers> = {
     clients,
-    async tools(options?: ToolsOptions): Promise<Array<McpServerTool>> {
+    async tools(
+      options?: ToolsOptions & {
+        /** @internal Report each listing before the pool flattens or rejects it. */
+        [MCP_SERVER_LISTING]?: (
+          client: object,
+          result: PromiseSettledResult<Array<McpServerTool>>,
+        ) => void
+      },
+    ): Promise<Array<McpServerTool>> {
       // Settle (like the connect path) so a single failing server is reported
       // by config key instead of rejecting with an unattributed SDK error.
       const entries = Object.entries(clients)
@@ -160,6 +171,13 @@ export async function createMCPClients<
           (c as MCPClient<ServerDescriptor>).tools(options),
         ),
       )
+      const report = options?.[MCP_SERVER_LISTING]
+      if (report) {
+        entries.forEach(([, client], i) => {
+          const result = results[i]
+          if (result) report(client, result)
+        })
+      }
       const failedNames = entries
         .map(([key], i) => (results[i]?.status === 'rejected' ? key : null))
         .filter((k): k is string => k !== null)

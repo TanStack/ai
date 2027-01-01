@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type {
   BytePlusTTS3AudioFormat,
   BytePlusTTS3Request,
@@ -8,6 +9,20 @@ import type {
   BytePlusTTSWatermark,
 } from './wire-types'
 import type { TTSResult } from '@tanstack/ai'
+
+const speechSpeed = z.number()
+
+// Check the value after clamping. Native overrides bypass the clamp.
+export function parseSpeechSpeed(
+  value: number,
+  field: 'speed' | 'speech_rate' | 'voice_settings.speed' = 'speed',
+) {
+  const result = speechSpeed.safeParse(value)
+  if (!result.success) {
+    throw new Error(`BytePlus ${field} must be a finite number.`)
+  }
+  return result.data
+}
 
 /**
  * Seed Speech voice identifier (`speaker` on the wire).

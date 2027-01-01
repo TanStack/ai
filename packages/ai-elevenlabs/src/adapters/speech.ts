@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { BaseTTSAdapter } from '@tanstack/ai/adapters'
 import {
   arrayBufferToBase64,
@@ -7,7 +8,8 @@ import {
 } from '../utils/client'
 import { createElevenLabsClient } from '../client/index'
 import type { ElevenLabs } from '@elevenlabs/elevenlabs-js'
-import type { ElevenLabsClient } from '../client/index'
+import type { ElevenLabsClient, ElevenLabsQuery } from '../client/index'
+import type { VoiceSettingsResponseModel } from '../generated/client/types'
 import type {
   CatalogVoice,
   ListVoicesOptions,
@@ -74,6 +76,35 @@ export interface ElevenLabsSpeechProviderOptions {
   enableLogging?: boolean
 }
 
+const unitRange = 'must be a finite number between 0 and 1'
+const unit = z.number(unitRange).min(0, unitRange).max(1, unitRange).optional()
+const positive = 'must be a finite number greater than 0'
+const speed = z.number(positive).positive(positive).optional()
+const requestIds = z
+  .array(z.string())
+  .max(3, 'accepts at most 3 request IDs')
+  .optional()
+const latency = 'must be an integer between 0 and 4'
+const speechOptions = z.object({
+  voiceSettings: z
+    .object({
+      stability: unit,
+      similarityBoost: unit,
+      style: unit,
+      speed,
+    })
+    .optional(),
+  speed,
+  seed: z.uint32('must be an integer between 0 and 4294967295').optional(),
+  optimizeStreamingLatency: z
+    .int(latency)
+    .min(0, latency)
+    .max(4, latency)
+    .optional(),
+  previousRequestIds: requestIds,
+  nextRequestIds: requestIds,
+})
+
 /**
  * ElevenLabs text-to-speech adapter built on the official
  * `@elevenlabs/elevenlabs-js` SDK.
@@ -136,6 +167,15 @@ export class ElevenLabsSpeechAdapter<
         optimizeStreamingLatency,
         enableLogging,
       } = options.modelOptions ?? {}
+      const result = speechOptions.safeParse({
+        ...options.modelOptions,
+        speed: options.speed,
+      })
+      if (!result.success) {
+        const [issue] = result.error.issues
+        if (!issue) throw result.error
+        throw new Error(`ElevenLabs ${issue.path.join('.')} ${issue.message}.`)
+      }
       const effectiveOutputFormat =
         outputFormat ?? inferOutputFormatFromResponseFormat(options.format)
       const wrapAsWav = outputFormat == null && options.format === 'wav'
@@ -152,14 +192,18 @@ export class ElevenLabsSpeechAdapter<
         arrayBufferToBase64(wrapAsWav ? wrapPcmAsWav(buffer) : buffer)
       const encodeAudioBase64 = (audioBase64: string) =>
         wrapAsWav ? encodeAudio(base64ToArrayBuffer(audioBase64)) : audioBase64
-      const base = {
-        modelId: this.model,
+      const query: ElevenLabsQuery = {
         ...(effectiveOutputFormat
-          ? { outputFormat: effectiveOutputFormat }
+          ? { output_format: effectiveOutputFormat }
           : {}),
-        ...(languageCode ? { languageCode } : {}),
+      }
+      const base = {
+        model_id: this.model,
+        ...(languageCode ? { language_code: languageCode } : {}),
         ...(seed != null ? { seed } : {}),
-        ...(applyTextNormalization ? { applyTextNormalization } : {}),
+        ...(applyTextNormalization
+          ? { apply_text_normalization: applyTextNormalization }
+          : {}),
       }
 
       // Four endpoints, picked by (turns?, timestamps?). The dialogue pair
@@ -168,7 +212,7 @@ export class ElevenLabsSpeechAdapter<
       if (options.turns) {
         const inputs = options.turns.map((turn) => ({
           text: turn.text,
-          voiceId: turn.voice,
+          voice_id: turn.voice,
         }))
         const dialogue = {
           ...base,
@@ -182,6 +226,7 @@ export class ElevenLabsSpeechAdapter<
           const response =
             await this.client.textToDialogue.convertWithTimestamps(
               dialogue,
+              query,
               requestOptions,
             )
           return {
@@ -196,6 +241,7 @@ export class ElevenLabsSpeechAdapter<
 
         const stream = await this.client.textToDialogue.convert(
           dialogue,
+          query,
           requestOptions,
         )
         return {
@@ -217,24 +263,32 @@ export class ElevenLabsSpeechAdapter<
         ...base,
         text: options.text,
         ...(voiceSettings
-          ? { voiceSettings: mapVoiceSettings(voiceSettings, options.speed) }
+          ? { voice_settings: mapVoiceSettings(voiceSettings, options.speed) }
           : options.speed != null
-            ? { voiceSettings: { speed: options.speed } }
+            ? { voice_settings: { speed: options.speed } }
             : {}),
-        ...(previousText ? { previousText } : {}),
-        ...(nextText ? { nextText } : {}),
-        ...(previousRequestIds ? { previousRequestIds } : {}),
-        ...(nextRequestIds ? { nextRequestIds } : {}),
-        ...(applyLanguageTextNormalization != null
-          ? { applyLanguageTextNormalization }
+        ...(previousText ? { previous_text: previousText } : {}),
+        ...(nextText ? { next_text: nextText } : {}),
+        ...(previousRequestIds
+          ? { previous_request_ids: previousRequestIds }
           : {}),
-        ...(enableLogging != null ? { enableLogging } : {}),
+        ...(nextRequestIds ? { next_request_ids: nextRequestIds } : {}),
+        ...(applyLanguageTextNormalization != null
+          ? {
+              apply_language_text_normalization: applyLanguageTextNormalization,
+            }
+          : {}),
+      }
+      const singleQuery: ElevenLabsQuery = {
+        ...query,
+        ...(enableLogging != null ? { enable_logging: enableLogging } : {}),
       }
 
       if (options.timestamps) {
         const response = await this.client.textToSpeech.convertWithTimestamps(
           voiceId,
           single,
+          singleQuery,
           requestOptions,
         )
         return {
@@ -249,10 +303,11 @@ export class ElevenLabsSpeechAdapter<
 
       const stream = await this.client.textToSpeech.convert(
         voiceId,
+        single,
         {
-          ...single,
+          ...singleQuery,
           ...(optimizeStreamingLatency != null
-            ? { optimizeStreamingLatency }
+            ? { optimize_streaming_latency: optimizeStreamingLatency }
             : {}),
         },
         requestOptions,
@@ -344,11 +399,11 @@ function toAlignmentFields(
 function mapVoiceSettings(
   settings: ElevenLabsVoiceSettings,
   speedOverride: number | undefined,
-): Record<string, unknown> {
+): VoiceSettingsResponseModel {
   return {
     ...(settings.stability != null ? { stability: settings.stability } : {}),
     ...(settings.similarityBoost != null
-      ? { similarityBoost: settings.similarityBoost }
+      ? { similarity_boost: settings.similarityBoost }
       : {}),
     ...(settings.style != null ? { style: settings.style } : {}),
     ...(speedOverride != null
@@ -357,7 +412,7 @@ function mapVoiceSettings(
         ? { speed: settings.speed }
         : {}),
     ...(settings.useSpeakerBoost != null
-      ? { useSpeakerBoost: settings.useSpeakerBoost }
+      ? { use_speaker_boost: settings.useSpeakerBoost }
       : {}),
   }
 }

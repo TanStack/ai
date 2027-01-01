@@ -2,4 +2,4 @@
 '@tanstack/ai': patch
 ---
 
-Skip the embedding adapter call when a request is already canceled or times out before the adapter starts.
+Preserve the cancellation reason and call `onAbort` once when embedding middleware cancels the request and then throws in `onStart`.
