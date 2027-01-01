@@ -3185,31 +3185,6 @@ export abstract class OpenAIBaseResponsesTextAdapter<
         return
       }
 
-      // The body had no event at all, for example an HTML page or a JSON error
-      // with status 200. The catch below reports it. An abort also ends the
-      // body, but that is not an error.
-      if (
-        !aguiState.hasEmittedRunStarted &&
-        !options.request?.signal?.aborted
-      ) {
-        aguiState.hasEmittedRunStarted = true
-        yield {
-          type: EventType.RUN_STARTED,
-          metadata: this.sourceMetadata(options.model),
-          runId: aguiState.runId,
-          threadId: aguiState.threadId,
-          model: options.model,
-          timestamp: Date.now(),
-          parentRunId: options.parentRunId,
-        }
-        throw Object.assign(
-          new Error(
-            `${this.name}.chatStream ended before the provider sent any event`,
-          ),
-          { code: 'incomplete-stream' },
-        )
-      }
-
       // The stream ended without a terminal event (e.g. a truncated
       // connection). Completion was never confirmed, so this is not a
       // successful stop (#1447). The partial text was already emitted.
@@ -3281,6 +3256,16 @@ export abstract class OpenAIBaseResponsesTextAdapter<
           ...(errorPayload.code !== undefined && { code: errorPayload.code }),
         },
       }
+      return
+    }
+
+    if (!aguiState.hasEmittedRunStarted && !options.request?.signal?.aborted) {
+      throw Object.assign(
+        new Error(
+          `${this.name}.chatStream ended before the provider sent any event`,
+        ),
+        { code: 'incomplete-stream' },
+      )
     }
   }
 
