@@ -294,7 +294,7 @@ export abstract class SessionRequests<
               message,
               inputId,
               user,
-              operator: true,
+              kind: 'operator',
             })
             return
           }
@@ -314,11 +314,11 @@ export abstract class SessionRequests<
           const sent = {
             user,
             context,
-            ...(wake ? { wake } : {}),
             ...(outputSchema ? { outputSchema } : {}),
           }
           if (running) {
             this.steerQueue.push({
+              ...(wake ? { wake } : {}),
               inputId,
               message,
               operation,
@@ -330,6 +330,7 @@ export abstract class SessionRequests<
             return
           }
           this.enqueueTurn({
+            kind: wake ? 'wake' : 'prompt',
             operation,
             message,
             inputId,
@@ -421,6 +422,7 @@ export abstract class SessionRequests<
             operation,
             inputId,
             user,
+            kind: 'tool',
             tool: { name, args, ...(meta ? { meta } : {}) },
           })
         },
@@ -505,7 +507,7 @@ export abstract class SessionRequests<
             ephemeral: options?.ephemeral,
             user,
             context,
-            isContinue: true,
+            kind: 'continue',
           })
         },
         (error: unknown) => {
@@ -784,6 +786,7 @@ export abstract class SessionRequests<
         // the owner's keys. A copy from an older version has no sender.
         const turn: QueuedTurn = {
           operation,
+          kind: 'resolve',
           resume,
           inputId,
           answers,
@@ -1408,7 +1411,12 @@ export abstract class SessionRequests<
   protected steerTurn(steer: WaitingSteer) {
     const operation = steer.operation ?? this.createTurnOperation()
     this.bindTurn(steer.inputId, operation)
-    const turn: QueuedTurn = { ...steer, operation }
+    const { wake, ...fields } = steer
+    const turn: QueuedTurn = {
+      ...fields,
+      operation,
+      kind: wake ? 'wake' : 'prompt',
+    }
     return turn
   }
 
@@ -1489,6 +1497,7 @@ export abstract class SessionRequests<
       operation,
       inputId,
       user,
+      kind: 'reset',
       reset: note !== undefined ? { note } : {},
     }
     this.queue.splice(

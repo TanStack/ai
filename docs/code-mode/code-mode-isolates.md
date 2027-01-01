@@ -276,29 +276,34 @@ The `worker_loader` binding works with `wrangler dev` on the Workers Free plan. 
 
 ## Daytona driver
 
-`@tanstack/ai-isolate-daytona` runs the code in a [Daytona](https://www.daytona.io/) sandbox with `sandbox.process.codeRun`. Your tools stay in your server process. The sandbox gets only the wrapped code and the tool results.
+`@tanstack/ai-isolate-daytona` runs the code in a [Daytona](https://www.daytona.io/) sandbox that your app creates. Your tools stay in your server process. The sandbox gets only the wrapped code and the tool results.
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai-isolate-daytona @daytona/sdk@^0.231.1
-vue: @tanstack/ai-isolate-daytona @daytona/sdk@^0.231.1
-solid: @tanstack/ai-isolate-daytona @daytona/sdk@^0.231.1
-svelte: @tanstack/ai-isolate-daytona @daytona/sdk@^0.231.1
-preact: @tanstack/ai-isolate-daytona @daytona/sdk@^0.231.1
-angular: @tanstack/ai-isolate-daytona @daytona/sdk@^0.231.1
-vanilla: @tanstack/ai-isolate-daytona @daytona/sdk@^0.231.1
-octane: @tanstack/ai-isolate-daytona @daytona/sdk@^0.231.1
+react: @tanstack/ai-isolate-daytona @daytona/sdk@^2.20.0
+vue: @tanstack/ai-isolate-daytona @daytona/sdk@^2.20.0
+solid: @tanstack/ai-isolate-daytona @daytona/sdk@^2.20.0
+svelte: @tanstack/ai-isolate-daytona @daytona/sdk@^2.20.0
+preact: @tanstack/ai-isolate-daytona @daytona/sdk@^2.20.0
+angular: @tanstack/ai-isolate-daytona @daytona/sdk@^2.20.0
+vanilla: @tanstack/ai-isolate-daytona @daytona/sdk@^2.20.0
+octane: @tanstack/ai-isolate-daytona @daytona/sdk@^2.20.0
 
 <!-- ::end:tabs -->
 
 You need `@daytona/sdk` only if your app creates the sandboxes with the official Daytona SDK.
+
+Set `DAYTONA_API_KEY` in your server environment. Then create a sandbox and give it to the driver:
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
 import { createDaytonaIsolateDriver } from '@tanstack/ai-isolate-daytona'
 
 const daytona = new Daytona()
-const sandbox = await daytona.create({ language: 'typescript' })
+const sandbox = await daytona.v2.create({
+  createTimeoutSeconds: 45, // throw if the sandbox does not start in time
+  lifecyclePolicy: { timeoutSeconds: 3600 }, // delete the sandbox after 1 hour
+})
 
 const driver = createDaytonaIsolateDriver({
   sandbox,
@@ -309,11 +314,34 @@ const driver = createDaytonaIsolateDriver({
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `sandbox` | `DaytonaSandboxLike` | none | Required. A Daytona sandbox that you own, or any object with `process.codeRun(code, params?, timeout?)`. |
+| `sandbox` | `DaytonaV2SandboxLike` or `DaytonaSandboxLike` | none | Required. A Daytona sandbox that you own, or any object with `runCode(code, options)` (v2) or `process.codeRun(code, params?, timeout?)` (v0). |
 | `timeout` | `number` | `30000` | Longest wall-clock time for the full execution, replay rounds included, in ms. |
 | `maxToolRounds` | `number` | `10` | Most tool callback rounds between the sandbox and your server. It stops code that asks for tools in a loop. |
 
-The sandbox must use a runtime that can run the JavaScript that Code Mode makes. Your app owns the sandbox lifecycle, file system, network, cleanup, and secret policy. A Code Mode context does not create or delete a Daytona sandbox.
+Your app owns the sandbox lifecycle, file system, network, cleanup, and secret policy. A Code Mode context does not create or delete a Daytona sandbox.
+
+A v2 sandbox has these rules:
+
+- **Lifetime.** By default, Daytona deletes the sandbox 5 minutes after it starts, also when it is busy. Set `lifecyclePolicy.timeoutSeconds` to keep it longer.
+- **Runtime.** The code runs on Deno, in a new kernel for each round. A kernel takes 1 to 2 seconds to start, and `timeout` includes this time.
+- **Image.** The default image works. An image based on musl, such as Alpine, needs its own `deno`.
+- **Output.** Daytona keeps the last 8 MiB of output. If a program returns more, the execution fails.
+
+### Use a Daytona v0 sandbox
+
+The driver also accepts a v0 sandbox. `@daytona/sdk` 2.x creates one with `daytona.v0`:
+
+```typescript
+import { Daytona } from '@daytona/sdk'
+import { createDaytonaIsolateDriver } from '@tanstack/ai-isolate-daytona'
+
+const daytona = new Daytona()
+const sandbox = await daytona.v0.create({ language: 'typescript' })
+
+const driver = createDaytonaIsolateDriver({ sandbox })
+```
+
+If you connect to a custom Daytona API URL, such as a self-hosted Daytona, install `@daytona/sdk@^0.244.0`. Then call `daytona.create()`. SDK 2.x connects only to Daytona Cloud.
 
 ## E2B driver
 
@@ -547,4 +575,4 @@ Code Mode passes the abort signal of the tool call as `options.signal`. When it 
 
 - The Node, Cloudflare, E2B, child process, and QuickJS drivers stop the run at once. After an abort, the Node and QuickJS contexts are disposed, the same as after a timeout.
 - The QuickJS on Bun driver stops the run between jobs. The context stays usable.
-- The Daytona driver returns at once and starts no more tool rounds. The Daytona SDK cannot cancel a `codeRun`, so a run that started continues in the sandbox until its `timeout`.
+- The Daytona driver returns at once and starts no more tool rounds. It also stops the code in a v2 sandbox. The Daytona SDK cannot cancel a v0 `codeRun`, so a run that started continues in the sandbox until its `timeout`.

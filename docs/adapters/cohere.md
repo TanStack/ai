@@ -247,6 +247,8 @@ const result = await embed({
 });
 ```
 
+Downloads refuse private, loopback and link-local addresses, including after a redirect: each redirect hop (up to five) is checked again before it is fetched. The check looks at the literal host, so only enable `allowUrlFetch` for URLs you trust or validate yourself.
+
 ### Behind a proxy
 
 Send every request through a gateway, such as Cloudflare AI Gateway or a corporate proxy, with `baseURL` and `defaultHeaders`. These two option names are the same on every TanStack AI adapter, so one gateway config works for all of them.

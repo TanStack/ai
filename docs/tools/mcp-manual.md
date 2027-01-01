@@ -306,6 +306,43 @@ export const Route = createFileRoute('/api/chat')({
 | Any other role | `{ role: 'user', content: text }` |
 | Content that is not text | throws `MCP prompt message has no text` |
 
+## Refresh a list
+
+Pass a callback to `createMCPClient` to hear about [list changes](../mcp/server#publish-list-changes). The client opens one `subscriptions/listen` stream for the supported lists on spec 2026.
+
+| Server publishes | Client callback | Fetch the current list |
+| --- | --- | --- |
+| `'tools'` | `onToolListChanged` | `mcp.tools()` |
+| `'resources'` | `onResourceListChanged` | `mcp.resources()` |
+| `'prompts'` | `onPromptListChanged` | `mcp.prompts()` |
+
+If the server reports tool changes, the client listens for them to clear its tool cache. Resource and prompt subscriptions require the matching callback.
+
+This example waits for one tool change. Call `enableCount()` on the [example server](../mcp/server#publish-list-changes) after the first list appears.
+
+```ts
+import { createMCPClient } from '@tanstack/ai-mcp'
+
+let onToolListChanged = () => {}
+const changed = new Promise<void>((resolve) => {
+  onToolListChanged = resolve
+})
+const mcp = await createMCPClient({
+  transport: { type: 'http', url: 'http://localhost:3000/api/mcp' },
+  onToolListChanged,
+})
+
+try {
+  console.log(await mcp.tools())
+  await changed
+  console.log(await mcp.tools())
+} finally {
+  await mcp.close()
+}
+```
+
+The second list includes `count_notes`. The call to `close()` ends the subscription.
+
 ## Send request context
 
 Pass `meta` to `callTool`, `readResource`, or `getPrompt`. The client sends it as the `_meta` of that request, so the MCP server knows who calls:

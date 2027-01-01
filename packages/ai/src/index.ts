@@ -526,6 +526,7 @@ export {
   InMemoryRunStore,
 } from './activities/chat/middleware/index'
 export type {
+  InMemoryRunStoreOptions,
   RunStatus,
   TerminalRunStatus,
   RunRecord,

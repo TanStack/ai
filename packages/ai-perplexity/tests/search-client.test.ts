@@ -109,6 +109,18 @@ describe('PerplexitySearchClient', () => {
     ])
   })
 
+  it('omits empty filters and trims a single query in a batch', async () => {
+    const fetchMock = mockFetch({ results: [] })
+    const client = new PerplexitySearchClient({ fetch: fetchMock })
+    await client.search({
+      query: ['  mars  '],
+      search_domain_filter: [],
+      search_after_date_filter: '',
+      search_before_date_filter: '',
+    })
+    expect(firstFetchBody(fetchMock)).toEqual({ query: ['mars'] })
+  })
+
   it('rejects more than 5 queries', async () => {
     const fetchMock = mockFetch({ results: [] })
     const client = new PerplexitySearchClient({ fetch: fetchMock })

@@ -34,6 +34,11 @@ async function setup(
     savePending: async (next: McpOAuthPending) => {
       pending = next
     },
+    consumePending: async (state: string) => {
+      if (pending?.state !== state) return false
+      pending = undefined
+      return true
+    },
   }
   store.saved = {
     client: { clientId: 'client-1', issuer: server.issuer },
@@ -318,12 +323,14 @@ describe('OAuth refresh of the redirect helper', () => {
   it('keeps the saved tokens when the server refuses a callback code', async () => {
     const { server, store } = await setup({ accessToken: 'stale' })
     const options = { url: server.url, callbackUrl, tokenStore: store }
-    const { status } = await createMCPClientWithOAuthRedirect(options)
-    expect(status).toBe('redirect')
+    const result = await createMCPClientWithOAuthRedirect(options)
+    if (result.status !== 'redirect') throw new Error('Expected a redirect')
+    const state =
+      new URL(result.authorizationUrl).searchParams.get('state') ?? ''
 
     await expect(
-      finishMCPOAuthRedirect({ ...options, code: 'wrong-code' }),
-    ).rejects.toThrow()
+      finishMCPOAuthRedirect({ ...options, code: 'wrong-code', state }),
+    ).rejects.toMatchObject({ code: 'invalid_grant' })
     expect(store.saved).toMatchObject({ accessToken: 'stale' })
   })
 })

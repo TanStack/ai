@@ -497,7 +497,11 @@ describe('translateThreadEvents', () => {
     expect(complete).toBeDefined()
     if (complete?.type === 'CUSTOM') {
       expect(complete.value).toEqual(
-        expect.objectContaining({ object: { ok: true }, raw: '{"ok":true}' }),
+        expect.objectContaining({
+          messageId: 'run-1:item-1',
+          object: { ok: true },
+          raw: '{"ok":true}',
+        }),
       )
     }
     expect(textDeltas(chunks)).toBe('{"ok":true}')

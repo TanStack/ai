@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { callDesk } from '@/lib/call-server'
 import type { DeskResult } from '@/lib/call-server'
@@ -38,6 +38,12 @@ function McpServerPage() {
       >
         {pending ? 'The call is in progress' : 'Call the server'}
       </button>
+      <Link
+        to="/live"
+        className="mt-6 block font-medium text-orange-200 underline"
+      >
+        Try live MCP lists
+      </Link>
       {error !== '' ? (
         <p className="mt-4 text-red-300" role="alert">
           {error}

@@ -29,6 +29,11 @@ async function setup(clientMetadataDocument: boolean) {
     savePending: async (next: McpOAuthPending) => {
       pending = next
     },
+    consumePending: async (state: string) => {
+      if (pending?.state !== state) return false
+      pending = undefined
+      return true
+    },
   }
   const options = {
     url: server.url,
@@ -41,15 +46,25 @@ async function setup(clientMetadataDocument: boolean) {
   const clientId = new URL(result.authorizationUrl).searchParams.get(
     'client_id',
   )
-  return { server, options, tokenStore, clientId }
+  return {
+    server,
+    options,
+    tokenStore,
+    clientId,
+    state: new URL(result.authorizationUrl).searchParams.get('state') ?? '',
+  }
 }
 
 describe('clientMetadataUrl', () => {
   it('is the client ID when the server supports metadata documents', async () => {
-    const { server, options, tokenStore, clientId } = await setup(true)
+    const { server, options, tokenStore, clientId, state } = await setup(true)
     expect(clientId).toBe(clientMetadataUrl)
 
-    const client = await finishMCPOAuthRedirect({ ...options, code: 'code-1' })
+    const client = await finishMCPOAuthRedirect({
+      ...options,
+      code: 'code-1',
+      state,
+    })
     cleanups.push(() => client.close())
 
     expect(server.seen.registrations).toEqual([])

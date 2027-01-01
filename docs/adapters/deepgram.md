@@ -19,14 +19,14 @@ keywords:
 
 <!-- ::start:tabs variant="package-manager" mode="install" -->
 
-react: @tanstack/ai @tanstack/ai-deepgram
-vue: @tanstack/ai @tanstack/ai-deepgram
-solid: @tanstack/ai @tanstack/ai-deepgram
-svelte: @tanstack/ai @tanstack/ai-deepgram
-preact: @tanstack/ai @tanstack/ai-deepgram
-angular: @tanstack/ai @tanstack/ai-deepgram
-vanilla: @tanstack/ai @tanstack/ai-deepgram
-octane: @tanstack/ai @tanstack/ai-deepgram
+react: @tanstack/ai @tanstack/ai-deepgram zod@4
+vue: @tanstack/ai @tanstack/ai-deepgram zod@4
+solid: @tanstack/ai @tanstack/ai-deepgram zod@4
+svelte: @tanstack/ai @tanstack/ai-deepgram zod@4
+preact: @tanstack/ai @tanstack/ai-deepgram zod@4
+angular: @tanstack/ai @tanstack/ai-deepgram zod@4
+vanilla: @tanstack/ai @tanstack/ai-deepgram zod@4
+octane: @tanstack/ai @tanstack/ai-deepgram zod@4
 
 <!-- ::end:tabs -->
 
@@ -85,5 +85,7 @@ Pass options in `modelOptions`:
 | `eotThreshold`   | Flux   | End-of-turn confidence threshold. Defaults to 0.7.       |
 | `eotTimeoutMs`   | Flux   | End the turn after this many ms of silence.              |
 | `params`         | All    | Other Deepgram query parameters, passed as is.           |
+
+The numeric options are checked before connecting: `endpointing` is `false` or a non-negative integer, `utteranceEndMs` is an integer from 1,000 to 5,000, `eotThreshold` is from 0.5 to 1, and `eotTimeoutMs` is an integer from 500 to 60,000. An out-of-range or `NaN` value throws instead of being sent to Deepgram, and so does a non-finite number in `params`.
 
 The adapter connects with the global `WebSocket`. On a runtime without one, pass a constructor as `WebSocket` in the second argument.

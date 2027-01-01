@@ -102,7 +102,7 @@
           "label": "Build an MCP Server",
           "to": "tutorials/mcp-server",
           "addedAt": "2026-09-22",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2026-12-29"
         },
         {
           "label": "Computer Use",
@@ -197,7 +197,8 @@
         {
           "label": "MCP Server",
           "to": "framework/react/examples/mcp-server",
-          "addedAt": "2026-09-22"
+          "addedAt": "2026-09-22",
+          "updatedAt": "2026-12-29"
         },
         {
           "label": "Computer Use",
@@ -783,7 +784,7 @@
           "label": "Manual MCP",
           "to": "tools/mcp-manual",
           "addedAt": "2026-06-05",
-          "updatedAt": "2026-12-08"
+          "updatedAt": "2026-12-29"
         },
         {
           "label": "MCP Type Generation",
@@ -801,7 +802,7 @@
           "label": "MCP Server Tools: Advanced",
           "to": "tools/mcp-advanced",
           "addedAt": "2026-10-21",
-          "updatedAt": "2026-12-25"
+          "updatedAt": "2026-12-26"
         },
         {
           "label": "MCP Events",
@@ -818,7 +819,7 @@
           "label": "Serve Tools over HTTP",
           "to": "mcp/server",
           "addedAt": "2026-09-22",
-          "updatedAt": "2026-12-25"
+          "updatedAt": "2026-12-29"
         },
         {
           "label": "Serve Resources and Prompts",
@@ -1006,7 +1007,7 @@
           "label": "Build a Chat Adapter",
           "to": "persistence/build-your-own-chat-adapter",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-11-18"
+          "updatedAt": "2026-12-29"
         },
         {
           "label": "Build a Generation Adapter",
@@ -1024,7 +1025,7 @@
           "label": "Store Reference",
           "to": "persistence/store-reference",
           "addedAt": "2026-08-04",
-          "updatedAt": "2026-11-21"
+          "updatedAt": "2026-12-29"
         },
         {
           "label": "How Persistence Works",
@@ -2125,7 +2126,7 @@
           "label": "OpenAI-Compatible",
           "to": "adapters/openai-compatible",
           "addedAt": "2026-06-01",
-          "updatedAt": "2026-12-31"
+          "updatedAt": "2027-01-01"
         },
         {
           "label": "OpenAI-Compatible: Advanced",

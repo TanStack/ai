@@ -111,13 +111,11 @@ export function redis(options: RedisOptions): MemoryAdapter {
   const client = options.redis
   const prefix = options.prefix ?? 'tanstack-ai:memory'
 
-  const scopeKey = (scope: MemoryScope): string => {
-    const tenant =
-      scope.tenantId != null && scope.tenantId !== '' ? scope.tenantId : '_'
-    const user =
-      scope.userId != null && scope.userId !== '' ? scope.userId : '_'
-    return `${escapeScopeValue(tenant)}:${escapeScopeValue(user)}:${escapeScopeValue(scope.threadId)}`
-  }
+  const encodeOptionalDim = (value: string | undefined): string =>
+    value != null && value !== '' ? escapeScopeValue(value) : '_'
+
+  const scopeKey = (scope: MemoryScope): string =>
+    `${encodeOptionalDim(scope.tenantId)}:${encodeOptionalDim(scope.userId)}:${escapeScopeValue(scope.threadId)}`
   const indexKey = (scope: MemoryScope): string =>
     `${prefix}:index:${scopeKey(scope)}`
   const recordKey = (id: string): string => `${prefix}:record:${id}`

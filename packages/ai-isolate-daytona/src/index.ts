@@ -25,6 +25,7 @@ export type {
   DaytonaCodeRunResponse,
   DaytonaProcessLike,
   DaytonaSandboxLike,
+  DaytonaV2SandboxLike,
 } from './types'
 
 export type {

@@ -49,12 +49,12 @@ complete worked `node:sqlite` walkthrough is
 Four logical records. Whatever the engine, keep these keys — the store methods
 look records up by exactly these:
 
-| Record    | Key                | Fields                                                                                                                                                                               |
-| --------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| thread    | `threadId`         | `messages` (array, full transcript)                                                                                                                                                  |
-| run       | `runId`            | `threadId`, `status`, `startedAt`, `finishedAt?`, `error?`, `usage?`, `parentRunId?`, `subagentRunId?`, `name?`, `sandboxKey?`, `detachedSince?`, `cancelRequested?`, `driverEpoch?` |
-| interrupt | `interruptId`      | `runId`, `threadId`, `status`, `requestedAt`, `resolvedAt?`, `payload`, `response?`                                                                                                  |
-| metadata  | `(namespace, key)` | `value`                                                                                                                                                                              |
+| Record    | Key                | Fields                                                                                                                                                                                         |
+| --------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| thread    | `threadId`         | `messages` (array, full transcript)                                                                                                                                                            |
+| run       | `runId`            | `threadId`, `status`, `startedAt`, `finishedAt?`, `error?`, `usage?`, `parentRunId?`, `subagentRunId?`, `name?`, `agent?`, `sandboxKey?`, `detachedSince?`, `cancelRequested?`, `driverEpoch?` |
+| interrupt | `interruptId`      | `runId`, `threadId`, `status`, `requestedAt`, `resolvedAt?`, `payload`, `response?`                                                                                                            |
+| metadata  | `(namespace, key)` | `value`                                                                                                                                                                                        |
 
 - Timestamps are **epoch milliseconds** (`number`) in records. Store them
   however the engine prefers and convert in the mapper.
@@ -120,9 +120,9 @@ history. They are engine-independent:
 
 Row mappers omit absent optionals
 (`...(row.sandbox_key != null ? { sandboxKey: row.sandbox_key } : {})`) so
-records compare cleanly against the reference in-memory backend. For a
-two-column `error`/`error_code` layout, the mapper is
-`...(row.error != null ? { error: { message: row.error, ...(row.error_code != null ? { code: row.error_code } : {}) } } : {})`.
+records compare cleanly against the reference in-memory backend. Only failed runs have an error.
+Only terminal runs have a finish time. Clear both fields when a run resumes.
+Store the agent name in a nullable `agent` column for harness runs.
 
 ## 4. Write `src/lib/chat-persistence.ts`
 
@@ -214,6 +214,7 @@ interface RunRow extends QueryResultRow {
   parent_run_id: string | null
   subagent_run_id: string | null
   name: string | null
+  agent: string | null
 }
 
 interface InterruptRow extends QueryResultRow {
@@ -241,22 +242,24 @@ async function rowsOf<T extends QueryResultRow>(
 }
 
 function mapRun(row: RunRow): RunRecord {
-  return {
+  const status = toRunStatus(row.status)
+  const parentRunId = row.parent_run_id
+  const subagentRunId = row.subagent_run_id
+  const link =
+    row.agent != null && subagentRunId != null
+      ? {
+          kind: 'agent' as const,
+          agent: row.agent,
+          subagentRunId,
+          ...(parentRunId != null ? { parentRunId } : {}),
+        }
+      : parentRunId != null && subagentRunId != null && row.name != null
+        ? { parentRunId, subagentRunId, name: row.name }
+        : {}
+  const run = {
     runId: row.run_id,
     threadId: row.thread_id,
-    status: toRunStatus(row.status),
     startedAt: epochMs(row.started_at),
-    ...(row.finished_at != null
-      ? { finishedAt: epochMs(row.finished_at) }
-      : {}),
-    ...(row.error != null
-      ? {
-          error: {
-            message: row.error,
-            ...(row.error_code != null ? { code: row.error_code } : {}),
-          },
-        }
-      : {}),
     ...(row.usage_json != null ? { usage: readJson(row.usage_json) } : {}),
     ...(row.sandbox_key != null ? { sandboxKey: row.sandbox_key } : {}),
     ...(row.detached_since != null
@@ -266,11 +269,21 @@ function mapRun(row: RunRow): RunRecord {
       ? { cancelRequested: row.cancel_requested }
       : {}),
     ...(row.driver_epoch != null ? { driverEpoch: row.driver_epoch } : {}),
-    ...(row.parent_run_id != null ? { parentRunId: row.parent_run_id } : {}),
-    ...(row.subagent_run_id != null
-      ? { subagentRunId: row.subagent_run_id }
-      : {}),
-    ...(row.name != null ? { name: row.name } : {}),
+    ...link,
+  }
+  if (status === 'running' || status === 'interrupted')
+    return { ...run, status }
+  if (row.finished_at == null) throw new Error('Missing run finish time')
+  const finishedAt = epochMs(row.finished_at)
+  if (status !== 'failed') return { ...run, status, finishedAt }
+  return {
+    ...run,
+    status,
+    finishedAt,
+    error: {
+      message: row.error ?? 'The run failed without error details.',
+      ...(row.error_code != null ? { code: row.error_code } : {}),
+    },
   }
 }
 
@@ -339,8 +352,8 @@ function createRunStore(db: Pool): RunStore {
       await db.query(
         `INSERT INTO chat_runs (
            run_id, thread_id, status, started_at,
-           parent_run_id, subagent_run_id, name
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+           parent_run_id, subagent_run_id, name, agent, finished_at, error, error_code
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
          ON CONFLICT (run_id) DO NOTHING`,
         [
           runId,
@@ -350,26 +363,19 @@ function createRunStore(db: Pool): RunStore {
           input.parentRunId ?? null,
           input.subagentRunId ?? null,
           input.name ?? null,
+          input.kind === 'agent' && input.name == null
+            ? (input.agent ?? null)
+            : null,
+          input.finishedAt ?? null,
+          input.error?.message ?? null,
+          input.error?.code ?? null,
         ],
       )
       // Re-read: a concurrent createOrResume may have won the race, and that
       // row is the authoritative one.
       const stored = await get(runId)
-      return (
-        stored ?? {
-          runId,
-          threadId,
-          status: status ?? 'running',
-          startedAt,
-          ...(input.parentRunId !== undefined
-            ? { parentRunId: input.parentRunId }
-            : {}),
-          ...(input.subagentRunId !== undefined
-            ? { subagentRunId: input.subagentRunId }
-            : {}),
-          ...(input.name !== undefined ? { name: input.name } : {}),
-        }
-      )
+      if (!stored) throw new Error('Missing run after insert')
+      return stored
     },
     // Patching an unknown runId is a no-op: never throws, never inserts.
     async update(runId, patch) {
@@ -381,10 +387,17 @@ function createRunStore(db: Pool): RunStore {
         sets.push(`${column} = ${ref}`)
       }
       if (patch.status !== undefined) set('status', patch.status)
-      if (patch.finishedAt !== undefined) set('finished_at', patch.finishedAt)
+      if (patch.status === 'running' || patch.status === 'interrupted') {
+        set('finished_at', null)
+      } else if (patch.finishedAt !== undefined || patch.status !== undefined) {
+        set('finished_at', patch.finishedAt ?? Date.now())
+      }
       // Both columns move together, so a later code-less failure cannot
       // leave a stale error_code from an earlier one behind.
-      if (patch.error !== undefined) {
+      if (patch.status !== undefined && patch.status !== 'failed') {
+        set('error', null)
+        set('error_code', null)
+      } else if (patch.error !== undefined) {
         set('error', patch.error.message)
         set('error_code', patch.error.code ?? null)
       }

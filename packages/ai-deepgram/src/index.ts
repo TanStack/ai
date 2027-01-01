@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { openLiveSocket } from '@tanstack/ai/adapter-internals'
 import { getApiKeyFromEnv } from '@tanstack/ai-utils'
 import type { WebSocketConstructor } from '@tanstack/ai/adapter-internals'
@@ -29,15 +30,15 @@ export type DeepgramLiveTranscriptionModel =
 export interface DeepgramLiveTranscriptionProviderOptions {
   /** Terms the model should recognize (Nova-3 and Flux). */
   keyterms?: Array<string>
-  /** Nova: milliseconds of silence that end an utterance, or `false`. */
+  /** Nova: milliseconds of silence that end an utterance: `false`, or a non-negative integer. */
   endpointing?: number | false
-  /** Nova: send a `turn-end` after this many ms with no new words. */
+  /** Nova: ms (1000 to 5000) with no new words before a `turn-end`. */
   utteranceEndMs?: number
   /** Nova: format numbers, dates, and so on. */
   smartFormat?: boolean
-  /** Flux: end-of-turn confidence threshold. Defaults to 0.7. */
+  /** Flux: end-of-turn confidence threshold, 0.5 to 1. Defaults to 0.7. */
   eotThreshold?: number
-  /** Flux: end the turn after this many ms of silence. Defaults to 5000. */
+  /** Flux: ms of silence (500 to 60000) that end the turn. Defaults to 5000. */
   eotTimeoutMs?: number
   /** Other query parameters, passed as is. */
   params?: Record<string, string | number | boolean>
@@ -73,6 +74,41 @@ interface DeepgramMessage {
 }
 
 const FLUX_RATES = [8000, 16000, 24000, 44100, 48000]
+
+const params = z
+  .record(
+    z.string(),
+    z.union(
+      [z.string(), z.boolean(), z.number()],
+      'must be a string, a boolean or a finite number',
+    ),
+  )
+  .optional()
+
+function milliseconds(min: number, max: number) {
+  const message = `must be an integer between ${min} and ${max}`
+  return z.int(message).min(min, message).max(max, message).optional()
+}
+
+const threshold = 'must be between 0.5 and 1'
+const fluxOptions = z.object({
+  eotThreshold: z
+    .number(threshold)
+    .min(0.5, threshold)
+    .max(1, threshold)
+    .optional(),
+  eotTimeoutMs: milliseconds(500, 60000),
+  params,
+})
+
+const endpointing = 'must be false or a non-negative integer'
+const novaOptions = z.object({
+  endpointing: z
+    .union([z.literal(false), z.int().nonnegative(endpointing)], endpointing)
+    .optional(),
+  utteranceEndMs: milliseconds(1000, 5000),
+  params,
+})
 
 /**
  * Deepgram live speech-to-text adapter for `transcriptionSession()`.
@@ -114,12 +150,18 @@ export function deepgramLiveTranscription<
         encoding,
         sample_rate: String(sampleRate),
       })
+      if (flux && options.language) {
+        throw new Error(
+          'Deepgram Flux does not take a language: the model sets it (flux-general-en or flux-general-multi). Remove `language`.',
+        )
+      }
+      const result = (flux ? fluxOptions : novaOptions).safeParse(opts)
+      if (!result.success) {
+        const [issue] = result.error.issues
+        if (!issue) throw result.error
+        throw new Error(`Deepgram ${issue.path.join('.')} ${issue.message}.`)
+      }
       if (flux) {
-        if (options.language) {
-          throw new Error(
-            'Deepgram Flux does not take a language: the model sets it (flux-general-en or flux-general-multi). Remove `language`.',
-          )
-        }
         if (opts.eotThreshold !== undefined)
           query.set('eot_threshold', String(opts.eotThreshold))
         if (opts.eotTimeoutMs !== undefined)
@@ -135,8 +177,9 @@ export function deepgramLiveTranscription<
         if (opts.smartFormat) query.set('smart_format', 'true')
       }
       for (const term of opts.keyterms ?? []) query.append('keyterm', term)
-      for (const [k, v] of Object.entries(opts.params ?? {}))
+      for (const [k, v] of Object.entries(opts.params ?? {})) {
         query.set(k, String(v))
+      }
 
       // Nova sends both `speech_final` and `UtteranceEnd`; emit one turn-end.
       let speaking = false

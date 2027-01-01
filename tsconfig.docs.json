@@ -36,6 +36,9 @@
       "@tanstack/highlight/themes/*": [
         "./node_modules/.kiira/node_modules/@tanstack/highlight/dist/themes/*.d.ts"
       ],
+      "@daytona/sdk": [
+        "./packages/ai-isolate-daytona/node_modules/@daytona/sdk/dist/esm/index.d.ts"
+      ],
       "@fal-ai/client": [
         "./node_modules/.kiira/node_modules/@fal-ai/client/src/index.d.ts",
         "./examples/ts-react-chat/node_modules/@fal-ai/client/src/index.d.ts"
