@@ -29,6 +29,57 @@ describe('parseSkill', () => {
     expect(r.metadata.description).toBe('line one line two')
   })
 
+  it.each([
+    ['on the next line', 'description:\n  Use for reports\n  or summaries.'],
+    ['continued', 'description: Use for reports\n  or summaries.'],
+    ['quoted', 'description: "Use for reports\n  or summaries."'],
+    [
+      'quoted on the next line',
+      "description:\n  'Use for reports\n  or summaries.'",
+    ],
+  ])('parses a description on several lines: %s', (_, description) => {
+    const r = parseSkill(md(`name: a\n${description}\nlicense: MIT`))
+    expect(r.metadata.description).toBe('Use for reports or summaries.')
+    expect(r.metadata.license).toBe('MIT')
+  })
+
+  it('keeps a colon in a description on the next line', () => {
+    const r = parseSkill(md('name: a\ndescription:\n  Use for: reports'))
+    expect(r.metadata.description).toBe('Use for: reports')
+  })
+
+  it.each(['alpha', '"alpha"'])(
+    'ignores an indented comment after the value %s',
+    (value) => {
+      const r = parseSkill(md(`name: ${value}\n  # note\ndescription: d`))
+      expect(r.metadata.name).toBe('alpha')
+    },
+  )
+
+  it('does not use a comment as the description', () => {
+    expect(() => parseSkill(md('name: a\ndescription:\n  # todo'))).toThrow(
+      SkillParseError,
+    )
+  })
+
+  it('keeps a line that starts with # inside quotes', () => {
+    const read = (value: string) =>
+      parseSkill(md(`name: a\ndescription: ${value}`)).metadata.description
+    expect(read('"Use for\n  #42"')).toBe('Use for #42')
+    // An escaped quote at the end of a line does not close the text.
+    expect(read('"Say \\"hi\\"\n  #42"')).toBe('Say "hi" #42')
+    expect(read("'Say ''hi''\n  #42'")).toBe("Say 'hi' #42")
+  })
+
+  it.each([
+    [String.raw`"Say \"hi\""`, 'Say "hi"'],
+    ["'Don''t use it'", "Don't use it"],
+    [String.raw`"Match \d"`, String.raw`Match \d`],
+  ])('reads the escapes in the quoted value %s', (value, expected) => {
+    const r = parseSkill(md(`name: a\ndescription: ${value}`))
+    expect(r.metadata.description).toBe(expected)
+  })
+
   it('parses list + map frontmatter fields', () => {
     const r = parseSkill(
       md(

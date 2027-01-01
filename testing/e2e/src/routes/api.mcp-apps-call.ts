@@ -27,6 +27,7 @@ export const Route = createFileRoute('/api/mcp-apps-call')({
           args?: unknown
           messageId?: unknown
           needsApproval?: unknown
+          serverDown?: unknown
         }
         try {
           body = (await request.json()) as typeof body
@@ -53,7 +54,18 @@ export const Route = createFileRoute('/api/mcp-apps-call')({
           prefix: 'widgets',
           ...(body.needsApproval === true ? { needsApproval: () => true } : {}),
         })
-        const handler = createMcpAppCallHandler({ clients: widgets })
+        // `serverDown` points the per-call reconnect at a closed port, as when
+        // the MCP server stops after the app started.
+        const down = {
+          transport: { type: 'http' as const, url: 'http://127.0.0.1:2/mcp' },
+          prefix: 'widgets',
+        }
+        const handler = createMcpAppCallHandler({
+          clients: widgets,
+          ...(body.serverDown === true
+            ? { store: { get: async () => down, set: async () => {} } }
+            : {}),
+        })
 
         try {
           const result = await handler({

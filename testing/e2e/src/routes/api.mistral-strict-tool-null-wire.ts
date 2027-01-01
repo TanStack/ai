@@ -142,6 +142,13 @@ export const Route = createFileRoute('/api/mistral-strict-tool-null-wire')({
             executedInput = input
             return { accepted: true }
           })
+          const saveRows = toolDefinition({
+            name: 'save_rows',
+            description: 'Save rows with any columns',
+            inputSchema: z.object({
+              rows: z.array(z.record(z.string(), z.string())),
+            }),
+          }).server(() => ({ saved: true }))
           const adapter = createMistralText('mistral-large-latest', DUMMY_KEY)
           const text: Array<string> = []
 
@@ -149,7 +156,7 @@ export const Route = createFileRoute('/api/mistral-strict-tool-null-wire')({
             threadId: 'mistral-strict-tool-null-wire',
             ...createChatOptions({ adapter }),
             messages: [{ role: 'user', content: 'Ask me a question' }],
-            tools: [askUser],
+            tools: [askUser, saveRows],
             agentLoopStrategy: maxIterations(3),
           })) {
             if (chunk.type === 'TEXT_MESSAGE_CONTENT') text.push(chunk.delta)

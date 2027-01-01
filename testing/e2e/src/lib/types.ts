@@ -12,6 +12,7 @@ export type Provider =
   | 'groq'
   | 'bedrock'
   | 'bedrock-responses'
+  | 'bedrock-converse'
   | 'openrouter'
   | 'openrouter-responses'
   | 'vercel-gateway'
@@ -24,6 +25,7 @@ export type Provider =
   | 'byteplus'
   | 'elevenlabs'
   | 'cartesia'
+  | 'cohere'
   | 'llmgateway'
   | 'cloudflare'
   | 'neon'
@@ -68,7 +70,7 @@ export type Feature =
   | 'stateful-interactions'
   | 'video-understanding'
 
-export const ALL_PROVIDERS: Provider[] = [
+export const ALL_PROVIDERS: Array<Provider> = [
   'openai',
   'anthropic',
   'gemini',
@@ -80,6 +82,7 @@ export const ALL_PROVIDERS: Provider[] = [
   'groq',
   'bedrock',
   'bedrock-responses',
+  'bedrock-converse',
   'openrouter',
   'openrouter-responses',
   'vercel-gateway',
@@ -92,6 +95,7 @@ export const ALL_PROVIDERS: Provider[] = [
   'byteplus',
   'elevenlabs',
   'cartesia',
+  'cohere',
   'llmgateway',
   'cloudflare',
   'neon',
@@ -101,7 +105,7 @@ export const ALL_PROVIDERS: Provider[] = [
   'zai',
 ]
 
-export const ALL_FEATURES: Feature[] = [
+export const ALL_FEATURES: Array<Feature> = [
   'chat',
   'one-shot-text',
   'reasoning',

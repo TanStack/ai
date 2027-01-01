@@ -31,7 +31,6 @@ import type {
   RunStore,
   StreamChunk,
   StreamDurability,
-  TerminalRunStatus,
 } from '@tanstack/ai'
 
 /** Whether a chunk is the terminal error event the chat engine emits. */
@@ -201,8 +200,9 @@ function safeLog(
  */
 async function finish(
   ctx: FinishContext,
-  status: TerminalRunStatus | 'interrupted',
-  error?: RunError,
+  ...[status, error]:
+    | ['failed', RunError]
+    | ['completed' | 'aborted' | 'interrupted']
 ): Promise<RunRecord> {
   // NOTE: every logger call below goes through `safeLog`. The logger is
   // consumer-supplied and is handed arbitrary thrown values, so a sink that
@@ -211,11 +211,12 @@ async function finish(
   // the run wedged at `'running'` with live tailers parked. The reporting
   // channel must never be able to break the guarantee it exists to report on.
   const { runs, durability, runId, logger } = ctx
-  const patch = {
-    status,
-    ...(status === 'interrupted' ? {} : { finishedAt: Date.now() }),
-    ...(error === undefined ? {} : { error }),
-  }
+  const patch =
+    status === 'interrupted'
+      ? { status }
+      : status === 'failed'
+        ? { status, error, finishedAt: Date.now() }
+        : { status, finishedAt: Date.now() }
   const local: RunRecord = {
     runId,
     threadId: ctx.threadId,

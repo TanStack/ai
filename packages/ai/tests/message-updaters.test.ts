@@ -388,6 +388,26 @@ describe('message-updaters', () => {
       })
     })
 
+    it('keeps no metadata when the bag holds only an empty tanstack bag', () => {
+      const result = updateToolResultPart(
+        [createMessage('msg-1')],
+        'msg-1',
+        'call-1',
+        '{"temperature":20}',
+        'complete',
+        undefined,
+        undefined,
+        { tanstack: {} },
+      )
+
+      expect(result[0]?.parts[0]).toEqual({
+        type: 'tool-result',
+        toolCallId: 'call-1',
+        content: '{"temperature":20}',
+        state: 'complete',
+      })
+    })
+
     it('should include metadata on a new tool result', () => {
       const messages = [createMessage('msg-1')]
       const metadata = { displayType: 'account-assets', accountId: 'A001' }
@@ -629,6 +649,36 @@ describe('message-updaters', () => {
         state: 'error',
         error: 'Tool execution failed',
       })
+    })
+
+    it('writes the result onto the row that owns the tool call when two assistants share an id', () => {
+      const messages = [
+        createMessage('msg-1', 'assistant', [
+          {
+            type: 'tool-call',
+            id: 'call-1',
+            name: 'lookup',
+            arguments: '{}',
+            state: 'input-complete',
+          },
+        ]),
+        createMessage('msg-1', 'assistant', [
+          { type: 'text', content: 'retry' },
+        ]),
+      ]
+      const result = updateToolResultPart(
+        messages,
+        'msg-1',
+        'call-1',
+        '{"ok":true}',
+        'complete',
+      )
+
+      expect(result[0]?.parts[1]).toMatchObject({
+        type: 'tool-result',
+        toolCallId: 'call-1',
+      })
+      expect(result[1]?.parts).toHaveLength(1)
     })
 
     it('should not modify other messages', () => {

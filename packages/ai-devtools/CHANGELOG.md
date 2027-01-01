@@ -1,5 +1,11 @@
 # @tanstack/ai-devtools-core
 
+## 1.1.2
+
+### Patch Changes
+
+- [#2588](https://github.com/TanStack/ai/pull/2588) [`c8c0500`](https://github.com/TanStack/ai/commit/c8c05009a6a5fbb73abfee3e5ef156718607dab5) - Drop the unused `@tanstack/ai` runtime dependency from `@tanstack/ai-devtools-core` and import `ContentPartSource` and `TokenUsage` types from `@tanstack/ai-event-client` instead. This prevents installing a second copy of `@tanstack/ai` when an app pins an older `@tanstack/ai` version alongside devtools.
+
 ## 1.1.1
 
 ### Patch Changes

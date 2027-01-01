@@ -7,3 +7,7 @@ const fake = {
   close: async () => {},
 }
 expectTypeOf(fake).toMatchTypeOf<MCPToolSource>()
+
+// Unrelated properties on a custom source do not participate in discovery.
+const custom = { ...fake, getInfo: () => ({ status: 'ok' }), clients: ['a'] }
+expectTypeOf(custom).toMatchTypeOf<MCPToolSource>()

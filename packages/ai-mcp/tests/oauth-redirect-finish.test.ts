@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { McpTokenSet } from '../src/oauth-redirect'
+import type { McpOAuthPending, McpTokenSet } from '../src/oauth-redirect'
 
 type AuthProvider = {
   saveClientInformation: (info: { client_id: string }) => void
@@ -19,6 +19,7 @@ type AuthProvider = {
 const createMCPClient = vi.fn()
 let lastProvider: AuthProvider | undefined
 let lastFinishAuthArgs: Array<unknown> | undefined
+let finishAuthCalls = 0
 
 vi.mock('@modelcontextprotocol/client', () => {
   class StreamableHTTPClientTransport {
@@ -31,6 +32,7 @@ vi.mock('@modelcontextprotocol/client', () => {
 
     async finishAuth(...args: Array<unknown>) {
       lastFinishAuthArgs = args
+      finishAuthCalls++
       this.authProvider.saveClientInformation({ client_id: 'client-1' })
       await this.authProvider.saveTokens({
         access_token: 'issued-token',
@@ -46,9 +48,40 @@ vi.mock('../src/client', () => ({
   createMCPClient: (...args: Array<unknown>) => createMCPClient(...args),
 }))
 
+const state = 'a'.repeat(64)
+
+function callbackStore() {
+  let stored: McpTokenSet | undefined
+  let pending: McpOAuthPending | undefined = {
+    state,
+    expiresAt: Date.now() + 60_000,
+    codeVerifier: 'verifier',
+    client: { clientId: 'client-1' },
+  }
+  return {
+    load: async () => stored,
+    save: async (tokens: McpTokenSet) => {
+      stored = tokens
+    },
+    clear: async () => {
+      stored = undefined
+    },
+    loadPending: async () => pending,
+    savePending: async (value: McpOAuthPending) => {
+      pending = value
+    },
+    consumePending: async (expectedState: string) => {
+      if (!pending || pending.state !== expectedState) return false
+      pending = undefined
+      return true
+    },
+  }
+}
+
 describe('finishMCPOAuthRedirect', () => {
   beforeEach(() => {
     createMCPClient.mockReset()
+    finishAuthCalls = 0
     lastProvider = undefined
     lastFinishAuthArgs = undefined
   })
@@ -56,22 +89,7 @@ describe('finishMCPOAuthRedirect', () => {
   it('exposes the issued bearer token to the post-callback connection', async () => {
     const { finishMCPOAuthRedirect } = await import('../src/oauth-redirect')
 
-    let stored: McpTokenSet | undefined
-    const tokenStore = {
-      load: async () => stored,
-      save: async (tokens: McpTokenSet) => {
-        stored = tokens
-      },
-      clear: async () => {
-        stored = undefined
-      },
-      loadPending: async () => ({
-        codeVerifier: 'verifier',
-        client: { clientId: 'client-1' },
-      }),
-      savePending: async () => {},
-      clearPending: async () => {},
-    }
+    const tokenStore = callbackStore()
 
     createMCPClient.mockImplementation(async () => {
       const tokens = await lastProvider!.tokens()
@@ -83,9 +101,10 @@ describe('finishMCPOAuthRedirect', () => {
       callbackUrl: 'https://app.example/callback',
       tokenStore,
       code: 'auth-code',
+      state,
     })
 
-    expect(stored?.accessToken).toBe('issued-token')
+    expect((await tokenStore.load())?.accessToken).toBe('issued-token')
     expect(client).toEqual({
       tokens: { access_token: 'issued-token', token_type: 'Bearer' },
     })
@@ -94,27 +113,13 @@ describe('finishMCPOAuthRedirect', () => {
   it('forwards callbackParams with code and iss to finishAuth', async () => {
     const { finishMCPOAuthRedirect } = await import('../src/oauth-redirect')
 
-    let stored: McpTokenSet | undefined
-    const tokenStore = {
-      load: async () => stored,
-      save: async (tokens: McpTokenSet) => {
-        stored = tokens
-      },
-      clear: async () => {
-        stored = undefined
-      },
-      loadPending: async () => ({
-        codeVerifier: 'verifier',
-        client: { clientId: 'client-1' },
-      }),
-      savePending: async () => {},
-      clearPending: async () => {},
-    }
+    const tokenStore = callbackStore()
 
     createMCPClient.mockImplementation(async () => ({}))
 
     const callbackParams = new URLSearchParams({
       code: 'auth-code',
+      state,
       iss: 'https://as.example/issuer',
     })
 
@@ -131,22 +136,7 @@ describe('finishMCPOAuthRedirect', () => {
   it('forwards code and iss to finishAuth', async () => {
     const { finishMCPOAuthRedirect } = await import('../src/oauth-redirect')
 
-    let stored: McpTokenSet | undefined
-    const tokenStore = {
-      load: async () => stored,
-      save: async (tokens: McpTokenSet) => {
-        stored = tokens
-      },
-      clear: async () => {
-        stored = undefined
-      },
-      loadPending: async () => ({
-        codeVerifier: 'verifier',
-        client: { clientId: 'client-1' },
-      }),
-      savePending: async () => {},
-      clearPending: async () => {},
-    }
+    const tokenStore = callbackStore()
 
     createMCPClient.mockImplementation(async () => ({}))
 
@@ -155,6 +145,7 @@ describe('finishMCPOAuthRedirect', () => {
       callbackUrl: 'https://app.example/callback',
       tokenStore,
       code: 'auth-code',
+      state,
       iss: 'https://as.example/issuer',
     })
 
@@ -162,6 +153,114 @@ describe('finishMCPOAuthRedirect', () => {
       'auth-code',
       'https://as.example/issuer',
     ])
+  })
+
+  it('consumes pending state before one of two concurrent callbacks can exchange', async () => {
+    const { finishMCPOAuthRedirect } = await import('../src/oauth-redirect')
+    const tokenStore = callbackStore()
+    const opts = {
+      url: 'https://mcp.example/mcp',
+      callbackUrl: 'https://app.example/callback',
+      tokenStore,
+      code: 'auth-code',
+      state,
+    }
+    const results = await Promise.allSettled([
+      finishMCPOAuthRedirect(opts),
+      finishMCPOAuthRedirect(opts),
+    ])
+
+    expect(results.map((result) => result.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ])
+    expect(finishAuthCalls).toBe(1)
+    expect(createMCPClient).toHaveBeenCalledTimes(1)
+    expect(await tokenStore.loadPending()).toBeUndefined()
+  })
+
+  it('rejects expired state before creating the transport', async () => {
+    const { finishMCPOAuthRedirect } = await import('../src/oauth-redirect')
+    const tokenStore = callbackStore()
+    const pending = await tokenStore.loadPending()
+    await expect(
+      finishMCPOAuthRedirect({
+        url: 'https://mcp.example/mcp',
+        callbackUrl: 'https://app.example/callback',
+        tokenStore: {
+          ...tokenStore,
+          loadPending: async () => pending && { ...pending, expiresAt: 0 },
+        },
+        code: 'auth-code',
+        state,
+      }),
+    ).rejects.toThrow(/invalid or expired/)
+    expect(lastProvider).toBeUndefined()
+  })
+
+  it.each([
+    ['state', { expiresAt: Date.now() + 60_000 }],
+    ['expiresAt', { state }],
+    // node-postgres returns a BIGINT column as a string.
+    ['expiresAt', { state, expiresAt: String(Date.now() + 60_000) }],
+    [
+      'codeVerifier',
+      { state, expiresAt: Date.now() + 60_000, codeVerifier: '' },
+    ],
+  ])(
+    'names a missing or invalid %s in a stored record',
+    async (field, fields) => {
+      const { finishMCPOAuthRedirect } = await import('../src/oauth-redirect')
+      // Records saved before the upgrade, or by a store that drops fields.
+      const record: McpOAuthPending = JSON.parse(
+        JSON.stringify({ codeVerifier: 'verifier', ...fields }),
+      )
+      await expect(
+        finishMCPOAuthRedirect({
+          url: 'https://mcp.example/mcp',
+          callbackUrl: 'https://app.example/callback',
+          tokenStore: { ...callbackStore(), loadPending: async () => record },
+          code: 'auth-code',
+          state,
+        }),
+      ).rejects.toThrow(`missing or invalid \`${field}\``)
+      expect(finishAuthCalls).toBe(0)
+    },
+  )
+
+  it('rejects a callback with more than one state', async () => {
+    const { finishMCPOAuthRedirect } = await import('../src/oauth-redirect')
+    const tokenStore = callbackStore()
+    await expect(
+      finishMCPOAuthRedirect({
+        url: 'https://mcp.example/mcp',
+        callbackUrl: 'https://app.example/callback',
+        tokenStore,
+        callbackParams: new URLSearchParams([
+          ['code', 'auth-code'],
+          ['state', state],
+          ['state', 'b'.repeat(64)],
+        ]),
+      }),
+    ).rejects.toThrow(/valid state/)
+    expect(finishAuthCalls).toBe(0)
+    expect((await tokenStore.loadPending())?.state).toBe(state)
+  })
+
+  it('preserves the pending transaction when state does not match', async () => {
+    const { finishMCPOAuthRedirect } = await import('../src/oauth-redirect')
+    const tokenStore = callbackStore()
+    await expect(
+      finishMCPOAuthRedirect({
+        url: 'https://mcp.example/mcp',
+        callbackUrl: 'https://app.example/callback',
+        tokenStore,
+        code: 'auth-code',
+        state: 'b'.repeat(64),
+      }),
+    ).rejects.toThrow(/invalid or expired/)
+    expect(lastProvider).toBeUndefined()
+    expect((await tokenStore.loadPending())?.state).toBe(state)
   })
 
   it('rejects saveTokens when access_token is empty', async () => {
@@ -179,7 +278,7 @@ describe('finishMCPOAuthRedirect', () => {
       },
       loadPending: async () => undefined,
       savePending: async () => {},
-      clearPending: async () => {},
+      consumePending: async () => false,
     }
 
     createMCPClient.mockImplementation(
@@ -219,7 +318,7 @@ describe('finishMCPOAuthRedirect', () => {
       },
       loadPending: async () => undefined,
       savePending: async () => {},
-      clearPending: async () => {},
+      consumePending: async () => false,
     }
 
     createMCPClient.mockImplementation(

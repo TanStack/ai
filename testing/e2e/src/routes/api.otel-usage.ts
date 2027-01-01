@@ -1,6 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { chat, createChatOptions, toolDefinition } from '@tanstack/ai'
 import { otelMiddleware } from '@tanstack/ai/middlewares/otel'
+import { fakeText } from '@tanstack/ai/testing'
+import { createToolBridgeCore } from '@tanstack/ai-sandbox'
 import { createOpenaiChatCompletions } from '@tanstack/ai-openai'
 import { createOpenRouterText } from '@tanstack/ai-openrouter'
 import { z } from 'zod'
@@ -28,6 +30,10 @@ const weatherTool = toolDefinition({
  * - `provider: 'multimodal'` → the `/openai-usage-details` mount with an
  *   image part and `captureContent: true`, so the spec can check the image
  *   URL survives into `gen_ai.input.messages` (#1525).
+ * - `provider: 'sandbox-bridge'` → no aimock mount. A `fakeText` adapter calls
+ *   `get_weather` through `createToolBridgeCore`, so the spec can check that
+ *   the bridged call gets an `execute_tool` span. Exempt from the aimock
+ *   policy: `fakeText` answers, never an LLM provider.
  *
  * The spec asserts the corresponding `gen_ai.usage.*` / `tanstack.ai.usage.*`
  * attributes land on the iteration and root spans.
@@ -49,6 +55,33 @@ export const Route = createFileRoute('/api/otel-usage')({
           // No/invalid body — default provider.
         }
 
+        const { tracer, spans } = createLocalCaptureTracer()
+        if (provider === 'sandbox-bridge') {
+          const adapter = fakeText()
+          adapter.setResponses([
+            async ({ request: call }) => {
+              const bridge = createToolBridgeCore(call.tools ?? [], {
+                threadId: call.threadId,
+              })
+              const reply = await bridge.callTool('get_weather', {
+                city: 'Paris',
+              })
+              const text = reply.content[0]!.text
+              if (reply.isError) throw new Error(text)
+              return { text }
+            },
+          ])
+          const { text } = await chat({
+            adapter,
+            threadId: 'otel-bridge',
+            messages: [{ role: 'user', content: 'Weather in Paris?' }],
+            tools: [weatherTool],
+            middleware: [otelMiddleware({ tracer })],
+            stream: false,
+          })
+          return Response.json({ text, spans })
+        }
+
         const adapter =
           provider === 'tool-loop'
             ? createTextAdapter('openai', undefined, undefined, testId).adapter
@@ -59,8 +92,6 @@ export const Route = createFileRoute('/api/otel-usage')({
               : createOpenaiChatCompletions('gpt-4o', DUMMY_KEY, {
                   baseURL: `${LLMOCK_DEFAULT_BASE}/openai-usage-details/v1`,
                 })
-
-        const { tracer, spans } = createLocalCaptureTracer()
 
         try {
           for await (const _chunk of chat({

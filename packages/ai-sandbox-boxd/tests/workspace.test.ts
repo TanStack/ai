@@ -6,7 +6,7 @@
  * machine is gone, reconstruct it from the snapshot without re-running setup.
  */
 import { afterAll, describe, expect, it } from 'vitest'
-import { Boxd } from '@boxd-sh/sdk'
+import { Boxd, NotFoundError } from '@boxd-sh/sdk'
 import {
   InMemorySandboxInstanceStore,
   defineSandbox,
@@ -80,8 +80,20 @@ describe.skipIf(!apiKey)(
       // after-setup snapshot instead of cloning and running setup again.
       const boxd = new Boxd({ apiKey })
       await boxd.machines.delete(first.id)
-      // The record flips to `destroyed` shortly after; resume() reads that.
-      while ((await boxd.machines.get(first.id)).status !== 'destroyed') {
+      // The record flips to `destroyed` shortly after, or is gone; resume()
+      // reads either as null.
+      const gone = () =>
+        boxd.machines.get(first.id).then(
+          (m) => m.status === 'destroyed',
+          (error: unknown) => {
+            if (error instanceof NotFoundError) return true
+            throw error
+          },
+        )
+      const deadline = Date.now() + 30_000
+      while (!(await gone())) {
+        if (Date.now() > deadline)
+          throw new Error('machine not gone after 30 s')
         await new Promise((r) => setTimeout(r, 250))
       }
       await boxd.close()

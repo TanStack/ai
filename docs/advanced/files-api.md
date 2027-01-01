@@ -203,6 +203,8 @@ fal storage is upload-only. `falFiles()` has no `get` or `delete`, so `getFile()
 
 `uploadFile()`, `getFile()`, and `deleteFile()` take an `abortSignal`. When it aborts, the call rejects. The adapter passes the signal to the provider request when the provider SDK can cancel it:
 
+If the signal is already aborted, a supported operation rejects with the signal's reason before invoking the adapter. After dispatch, cancellation does not guarantee that the provider stops the operation.
+
 ```typescript
 import { uploadFile } from "@tanstack/ai";
 import { openaiFiles } from "@tanstack/ai-openai";

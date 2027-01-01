@@ -31,6 +31,7 @@ import {
   createCartesiaSpeech,
   createCartesiaTranscription,
 } from '@tanstack/ai-cartesia'
+import { createCohereTranscription } from '@tanstack/ai-cohere'
 import {
   createBytePlusAudio,
   createBytePlusImage,
@@ -117,7 +118,7 @@ export function createImageAdapter(
         defaultHeaders: headers,
       }),
     openai: () =>
-      createOpenaiImage('gpt-image-1', DUMMY_KEY, {
+      createOpenaiImage('gpt-image-2', DUMMY_KEY, {
         baseURL: openaiUrl(aimockPort),
         defaultHeaders: headers,
       }),
@@ -272,6 +273,15 @@ export function createTranscriptionAdapter(
       createElevenLabsTranscription('scribe_v1', DUMMY_KEY, {
         baseUrl: llmockBase(aimockPort),
         headers,
+      }),
+    cohere: () =>
+      createCohereTranscription('cohere-transcribe-2.0', DUMMY_KEY, {
+        baseURL: llmockBase(aimockPort),
+        defaultHeaders: headers,
+        defaultModelOptions: {
+          timestampGranularities: ['word'],
+          transcriptMode: 'clean',
+        },
       }),
     cartesia: () =>
       createCartesiaTranscription('ink-whisper', DUMMY_KEY, {

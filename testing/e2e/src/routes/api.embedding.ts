@@ -123,9 +123,10 @@ export const Route = createFileRoute('/api/embedding')({
         await import('@/lib/llmock-server').then((m) => m.ensureLLMock())
         const body = await request.json()
         const data = body.forwardedProps ?? body
-        const { texts, provider, testId, aimockPort } = data as {
+        const { texts, provider, dimensions, testId, aimockPort } = data as {
           texts: Array<string>
           provider: Provider
+          dimensions?: number
           testId?: string
           aimockPort?: number
         }
@@ -141,7 +142,11 @@ export const Route = createFileRoute('/api/embedding')({
             )
           }
           // embed() is Promise-based — there is no streaming variant.
-          const result = await embed({ adapter, input: texts })
+          const result = await embed({
+            adapter,
+            input: texts,
+            ...(dimensions !== undefined && { dimensions }),
+          })
           return new Response(
             JSON.stringify({
               embeddings: result.embeddings.map((e) => e.vector),

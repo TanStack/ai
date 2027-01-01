@@ -155,7 +155,7 @@ export {
   type AIDevtoolsGenerationPreview,
   type AIDevtoolsGenerationProgress,
   type AIDevtoolsGenerationVideoJob,
-} from './devtools'
+} from './devtools-preview'
 export type {
   ExtractToolNames,
   ExtractToolInput,
@@ -225,11 +225,14 @@ export {
   PunctuationStrategy,
   BatchStrategy,
   WordBoundaryStrategy,
+  SmoothStrategy,
   CompositeStrategy,
   parsePartialJSON,
   PartialJSONParser,
   defaultJSONParser,
   type ChunkStrategy,
+  type SmoothStrategyOptions,
+  type TextSegmenter,
   type StreamProcessorOptions,
   type StreamProcessorEvents,
   type InternalToolCallState,

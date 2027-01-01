@@ -10,6 +10,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { OpenAIBaseResponsesTextAdapter } from '../src/adapters/responses-text'
 import OpenAI from 'openai'
+import { stubClient } from './stub-client'
 import type { AdapterYieldChunk, JSONSchema } from '@tanstack/ai'
 import { resolveDebugOption, type Logger } from '@tanstack/ai/adapter-internals'
 
@@ -27,13 +28,10 @@ type MockResponsesCreate = (
 
 let mockCreate: ReturnType<typeof vi.fn<MockResponsesCreate>>
 
-function makeStubClient(): OpenAI {
-  const client = new OpenAI({ apiKey: 'test-api-key' })
-  client.responses.create = ((
-    params: OpenAI.Responses.ResponseCreateParams,
-    options?: OpenAI.RequestOptions,
-  ) => mockCreate(params, options)) as typeof client.responses.create
-  return client
+function makeStubClient() {
+  return stubClient({
+    responses: (params, options) => mockCreate(params, options),
+  })
 }
 
 class TestAdapter extends OpenAIBaseResponsesTextAdapter<string> {
@@ -500,6 +498,8 @@ describe('OpenAIBaseResponsesTextAdapter.structuredOutputStream', () => {
       expect(runError).toBeDefined()
       expect(runError!.code).toBe('refusal')
     })
+    const firstPart = { item_id: 'msg_1', output_index: 0, content_index: 0 }
+    const secondPart = { ...firstPart, content_index: 1 }
     const usageOf = {
       usage: { input_tokens: 10, output_tokens: 20, total_tokens: 30 },
     }
@@ -513,6 +513,37 @@ describe('OpenAIBaseResponsesTextAdapter.structuredOutputStream', () => {
           eventCompleted(),
         ],
         'Model refused: cannot do this',
+      ],
+      [
+        'refusal',
+        [
+          eventCreated(),
+          { type: 'response.refusal.done', refusal: 'final text' },
+          eventCompleted(),
+        ],
+        'Model refused: final text',
+      ],
+      [
+        'refusal',
+        [
+          eventCreated(),
+          { ...firstPart, type: 'response.refusal.delta', delta: 'First. ' },
+          { ...secondPart, type: 'response.refusal.delta', delta: 'Draft.' },
+          { ...secondPart, type: 'response.refusal.done', refusal: 'Final.' },
+          eventCompleted(),
+        ],
+        'Model refused: First. Final.',
+      ],
+      [
+        'refusal',
+        [
+          eventCreated(),
+          { type: 'response.refusal.delta', delta: 'draft text' },
+          { type: 'response.refusal.delta' },
+          { type: 'response.refusal.done', refusal: '' },
+          eventCompleted(),
+        ],
+        'Model refused: draft text',
       ],
       [
         'server_error',

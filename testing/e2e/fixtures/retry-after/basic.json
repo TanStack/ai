@@ -5,7 +5,8 @@
       "response": {
         "error": {
           "message": "Rate limit exceeded",
-          "type": "rate_limit_error"
+          "type": "rate_limit_error",
+          "code": null
         },
         "status": 429,
         "retryAfter": 7

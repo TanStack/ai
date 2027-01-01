@@ -17,6 +17,7 @@ for (const [scenario, code] of [
       errorCount: 1,
       toolCallCount: 0,
       errorCode: code,
+      providerStopReason: code.toUpperCase(),
       usage: { promptTokens: 5, completionTokens: 3, totalTokens: 8 },
     })
     expect(result.events.at(-1)).toBe('RUN_ERROR')

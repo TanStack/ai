@@ -5,7 +5,11 @@ import {
 } from '@tanstack/ai'
 import { BaseVideoAdapter } from '@tanstack/ai/adapters'
 import { toRunErrorPayload } from '@tanstack/ai/adapter-internals'
-import { getGrokApiKeyFromEnv, withGrokDefaults } from '../utils/client'
+import {
+  getGrokApiKeyFromEnv,
+  grokRequest,
+  withGrokDefaults,
+} from '../utils/client'
 import {
   GROK_VIDEO_MAX_REFERENCE_AUDIOS,
   GROK_VIDEO_MAX_REFERENCE_IMAGES,
@@ -158,21 +162,6 @@ export class GrokVideoAdapter<
   ) {
     super({ defaultModelOptions }, model)
     this.clientConfig = withGrokDefaults(config)
-  }
-
-  private async request(
-    path: string,
-    init?: Omit<RequestInit, 'headers'>,
-  ): Promise<Response> {
-    // workerd's fetch must be invoked with this === globalThis
-    const fetchFn = this.clientConfig.fetch ?? globalThis.fetch.bind(globalThis)
-    return await fetchFn(`${this.clientConfig.baseURL}${path}`, {
-      ...init,
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${this.clientConfig.apiKey}`,
-      },
-    })
   }
 
   /**
@@ -531,7 +520,7 @@ export class GrokVideoAdapter<
     try {
       logger.request(logLine, { provider: this.name, model })
 
-      const response = await this.request(endpoint, {
+      const response = await grokRequest(this.clientConfig, endpoint, {
         method: 'POST',
         body: JSON.stringify(request),
         signal,
@@ -560,7 +549,8 @@ export class GrokVideoAdapter<
     jobId: string,
     signal?: AbortSignal,
   ): Promise<GrokVideoStatusResponse> {
-    const response = await this.request(
+    const response = await grokRequest(
+      this.clientConfig,
       `/videos/${jobId}`,
       signal && { signal },
     )

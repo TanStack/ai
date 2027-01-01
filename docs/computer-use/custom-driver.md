@@ -83,7 +83,7 @@ Your driver does only the small steps. The core builds the rest from them:
 - **Drags**: `move`, `mouseDown`, more `move` calls, then `mouseUp`.
 - **Modifier clicks and scrolls**: `keyDown` for each modifier, the action, then `keyUp` in reverse order.
 - **`hold_key` and `wait`**: the core holds the keys or waits, then continues.
-- **Key names**: the core changes OpenAI and Anthropic key names to `KeyboardEvent.key` names.
+- **Key names**: the core changes provider key names to `KeyboardEvent.key` names.
 - **Screenshots**: after a normal action, the core waits `screenshotDelay` ms and calls `screenshot()`. An OpenAI batch waits once, after the last action, then takes one screenshot. `zoom` and `cursor_position` return their own result, so the core does not call `screenshot()` for them.
 
 A driver is one machine. Every thread shares it, so it serves one conversation at a time. `createComputerUse` never closes it. To give each thread its own machine, write a [driver factory](#one-machine-for-each-thread).
@@ -117,6 +117,8 @@ Four methods are optional:
 - `cursorPosition()`: returns the mouse position as `{ x, y }`. Only `computer_toolset_20260801` turns on `cursor_position`, and only when the driver has this method.
 - `navigate(url)`: opens the URL. `computerUse.tools` then has the `navigate` tool. The tool accepts only `http:` and `https:` URLs.
 - `close()`: frees the machine. `createComputerUse` calls it only on a driver that a factory made.
+
+To mark screen areas that change on their own, such as a clock, set `volatileRegions` to rectangles in driver coordinates. With `guardScreenshots: true`, a change there still lets the action run. A click, move or scroll into such an area does not run. The model gets the new screen instead.
 
 For example, to add `cursorPosition`, add this function to `app/my-driver.ts`. It narrows the JSON from your agent before it returns it:
 

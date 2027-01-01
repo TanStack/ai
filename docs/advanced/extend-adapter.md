@@ -114,14 +114,43 @@ const stream = chat({
 })
 ```
 
+## Set reasoning levels for a custom model
+
+Pass `reasoning` to `createModel` for a custom Gemini or OpenAI model. Each key in `levels` is a level that `chat()` accepts. Each value tells the adapter what to send.
+
+```typescript
+import { chat, createModel, extendAdapter } from '@tanstack/ai'
+import { openaiText } from '@tanstack/ai-openai'
+
+const myOpenai = extendAdapter(openaiText, [
+  createModel('my-reasoner', {
+    reasoning: { levels: { low: 'low', high: 'high' }, budget: false },
+  }),
+])
+
+const stream = chat({
+  adapter: myOpenai('my-reasoner'),
+  messages: [{ role: 'user', content: 'Check this proof.' }],
+  threadId: 'thread-1',
+  reasoning: 'high',
+})
+
+for await (const chunk of stream) {
+  console.log(chunk)
+}
+```
+
+- `openaiText` sends `reasoning.effort: 'high'` and `reasoning.summary: 'auto'`.
+- `openaiChatCompletions` sends `reasoning_effort: 'high'`.
+- `geminiText` sends `thinkingLevel: 'HIGH'` in `thinkingConfig`. For a model that takes a token budget, set `budget: true` to use `budgetTokens`.
+
+Without a `reasoning` declaration, TypeScript rejects `reasoning` for your custom model on these adapters. The `features` flag alone gives the adapter no levels.
+
 ## How it works
 
-`extendAdapter` changes only the types. At runtime, it returns the original factory.
+`extendAdapter` passes your model ID to the factory. The provider checks the ID.
 
-- The library does not check your model names. The factory gets exactly what you pass.
-- The API of the provider decides if the model name is valid.
-- There is no runtime cost.
-- A custom model has no reasoning data, so `chat()` does not take a `reasoning` option for it.
+If you declare reasoning levels, the adapter uses them for that custom model only. Built-in models keep their own levels. Without any reasoning declarations, `extendAdapter` returns the original factory.
 
 ## Check what a model accepts
 
@@ -163,7 +192,7 @@ The input types are `'text'`, `'image'`, `'audio'`, `'video'`, and `'document'`.
 
 ### Capabilities-object form
 
-A model definition (`ExtendedModelDef`) has three required fields: `name`, `input`, and `modelOptions`. It also has two optional fields: `features` and `tools`.
+A model definition (`ExtendedModelDef`) has three required fields: `name`, `input`, and `modelOptions`. The other fields are optional.
 
 To set the typed `modelOptions`, the `features`, or the provider `tools`, give `createModel` a capabilities object as the second argument:
 
@@ -184,6 +213,7 @@ const reasoner = createModel('my-reasoner', {
 
 - `input`: the input types, the same as in the positional form. If you do not set it, the value is `['text']`.
 - `features`: the feature flags of the model, for example `'reasoning'` or `'structured_outputs'`.
+- `reasoning` maps the [reasoning levels](#set-reasoning-levels-for-a-custom-model) to provider values.
 - `tools`: the provider tools of the model, for example `'web_search'`.
 - `modelOptions`: a type brand for the provider options of the model. The value is not used at runtime. Declare an empty object with the type of the provider options.
 

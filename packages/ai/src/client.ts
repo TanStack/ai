@@ -253,6 +253,7 @@ export {
   parsePartialJSON,
   PartialJSONParser,
   PunctuationStrategy,
+  SmoothStrategy,
   StreamProcessor,
   WordBoundaryStrategy,
 } from './activities/chat/stream/index'
@@ -263,8 +264,10 @@ export type {
   JSONParser,
   ProcessorResult,
   ProcessorState,
+  SmoothStrategyOptions,
   StreamProcessorEvents,
   StreamProcessorOptions,
+  TextSegmenter,
   ToolCallState,
   ToolResultState,
 } from './activities/chat/stream/index'
@@ -278,6 +281,7 @@ export {
 } from './utilities/merge-metadata'
 export { fromSpecTokenUsage, toSpecTokenUsage } from './utilities/ag-ui-usage'
 export type { SpecTokenUsage } from './utilities/ag-ui-usage'
+export { CHUNK_PASS_THROUGH } from './activities/chat/stream/processor'
 export { normalizeStreamChunk } from './utilities/normalize-stream-chunk'
 export { restoreInboundChunk } from './utilities/restore-inbound-chunk'
 export type { AdapterYieldChunk } from './utilities/adapter-yield-chunk'

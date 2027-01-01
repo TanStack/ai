@@ -423,6 +423,47 @@ describe('formatter with a workspace for each thread', () => {
   })
 })
 
+describe('formatter with the cwd option of workspaceTools()', () => {
+  it('reads a written path from the cwd option, like the tools', async () => {
+    // No formatter config at the root. The write puts prettier.config.js
+    // in packages/app, so prettier is not a formatter of the project, and
+    // nothing asks.
+    const { backend, runs } = project({})
+    const { adapter } = mockAdapter([
+      () =>
+        toolCall(
+          'write_file',
+          { path: 'prettier.config.js', content: 'export default {}' },
+          'c0',
+        ),
+      () => text('done'),
+    ])
+    const host = createHarnessHost({ persistence: memoryPersistence() })
+    const session = await host.open(
+      defineHarness({
+        name: 'test/formatter-cwd',
+        adapter,
+        plugins: () => [
+          permissions({ root }),
+          workspaceTools({ root, backend, cwd: 'packages/app' }),
+          formatter({ root, backend }),
+        ],
+      }),
+      { threadId: 't' },
+    )
+    await session.runCommand({ name: 'mode', input: 'acceptEdits' })
+
+    await session.send('write the config')
+
+    expect(session.snapshot().pendingWaits).toEqual([])
+    expect(
+      await backend.stat(join(root, 'packages', 'app', 'prettier.config.js')),
+    ).toBeDefined()
+    expect(runs).toEqual([])
+    await host.close()
+  })
+})
+
 describe('formatter events', () => {
   /**
    * A session writes `let a=1` to `a.ts`, and a fake prettier puts spaces
