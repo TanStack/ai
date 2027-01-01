@@ -1,3 +1,4 @@
+import { loadPeer } from '#aws-sdk-loaders'
 import type { AwsCredentialIdentityProvider } from '@smithy/types'
 import type * as CredentialProviders from '@aws-sdk/credential-providers'
 
@@ -24,7 +25,7 @@ export type ResolvedBedrockAuth =
  */
 export async function importOptionalPeer<T>(mod: string): Promise<T> {
   try {
-    return (await import(/* @vite-ignore */ mod)) as T
+    return (await loadPeer(mod)) as T
   } catch (cause) {
     throw new Error(
       `@tanstack/ai-bedrock could not load "${mod}". It is an optional peer ` +

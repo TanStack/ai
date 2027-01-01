@@ -5,7 +5,10 @@
  * This is a self-contained module with implementation, types, and JSDoc.
  */
 
-import { devtoolsMiddleware } from '@tanstack/ai-event-client'
+import {
+  devtoolsMiddleware,
+  hasAIDevtoolsListeners,
+} from '@tanstack/ai-event-client'
 import { undoNullWidening } from '@tanstack/ai-utils'
 import type { NullWideningMap } from '@tanstack/ai-utils'
 import { streamToText } from '../../stream-to-response.js'
@@ -59,7 +62,10 @@ import {
   subagentHostMessageId,
 } from '../../utilities/subagent-wire'
 import { withDurabilityBatchHint } from '../../utilities/durability-batch'
-import { modelCallStepName } from '../../utilities/model-call-step'
+import {
+  isModelCallStep,
+  modelCallStepName,
+} from '../../utilities/model-call-step'
 import {
   normalizeStreamChunk,
   normalizeStreamChunkSingle,
@@ -173,6 +179,7 @@ import { provideRunDisconnect } from './middleware/run-disconnect'
 import { CapabilityRegistry } from './middleware/capabilities'
 import { validateCapabilities } from './middleware/validate'
 import { MCPManager, mergeMcpContextIntoMessages } from './mcp/manager'
+import { mcpStateChunk } from './mcp/devtools'
 import type {
   InterruptBinding,
   InterruptSubmissionError,
@@ -1275,7 +1282,6 @@ class TextEngine<
   /** The loop decision of a cut answer, from its tool phase (processToolCalls). */
   private cutAnswerContinues: boolean | undefined
   private streamStartTime = 0
-  private totalChunkCount = 0
   private currentMessageId: string | null = null
   private currentMessageCreatedAt: Date | null = null
   private streamIdentityCaptured = false
@@ -1507,7 +1513,9 @@ class TextEngine<
     // consumers still see TokenUsage and tool aliases.
     const allMiddleware: Array<
       ChatMiddleware<TContext, InterruptDefinition<any, any, any, any>>
-    > = [devtoolsMiddleware(), ...(config.middleware || [])]
+    > = hasAIDevtoolsListeners()
+      ? [devtoolsMiddleware(), ...(config.middleware || [])]
+      : [...(config.middleware || [])]
     this.middlewareRunner = new MiddlewareRunner(allMiddleware, logger)
     this.middlewareAbortController = new AbortController()
     this.toolAbortSignal = combineAbortSignals(
@@ -2541,8 +2549,6 @@ class TextEngine<
         break
       }
 
-      this.totalChunkCount++
-
       // A harness adapter sends each decision again at the start of each run.
       // A delta that changes no row is not sent and not saved again.
       let patchedActivityRecords: Array<ActivityRecord> | undefined
@@ -2553,7 +2559,16 @@ class TextEngine<
           patchedActivityRecords = patched.records
         }
       }
-      if (isAdapterStep(raw) || isChildRunEvent(raw)) continue
+      if (isAdapterStep(raw)) {
+        // A stored model-call step is the one the log already holds.
+        // An adapter's own step stays dropped, stored or not.
+        if (isStoredModelCallStep(raw)) {
+          yield* step.started(raw)
+          yield* step.finished(raw)
+        }
+        continue
+      }
+      if (isChildRunEvent(raw)) continue
 
       yield* this.startRun(raw)
       yield* step.started(raw)
@@ -2736,6 +2751,8 @@ class TextEngine<
    * with `asStoredReplay`. A step event that a stored chunk opens or closes
    * is in the event log too (it went out just before that chunk), so it gets
    * the same mark: the log and the live stream do not get it a second time.
+   * A stored model-call step (the host died before the chunk that opened
+   * it) takes the same path: the mark keeps it out of the log.
    */
   private modelStep() {
     const engine = this
@@ -5875,7 +5892,14 @@ class TextEngine<
         continue
       }
 
-      if (isAdapterStep(raw) || isChildRunEvent(raw)) continue
+      if (isAdapterStep(raw)) {
+        if (isStoredModelCallStep(raw)) {
+          yield* step.started(raw)
+          yield* step.finished(raw)
+        }
+        continue
+      }
+      if (isChildRunEvent(raw)) continue
       // A structured stream that opens with an error or text still starts
       // its run first, as streamModelResponse does. A Promise caller drops it.
       yield* this.startRun(raw)
@@ -7673,6 +7697,61 @@ async function applyMcpToTextOptions(
   }
 }
 
+/**
+ * `applyMcpToTextOptions` for the streaming paths. Returns the MCP state for
+ * the devtools. When discovery fails, it sends that state and then throws, so
+ * the devtools show which server stopped the run. No engine exists yet, so
+ * RUN_STARTED, which must be first, also comes from here.
+ */
+async function* applyMcpToStream(
+  mcpManager: MCPManager,
+  textOptions: Parameters<typeof applyMcpToTextOptions>[1],
+  run: {
+    threadId: string
+    runId?: string
+    subagentName?: string
+    abortController?: AbortController
+  },
+): AsyncGenerator<StreamChunk, ReturnType<MCPManager['snapshot']>, void> {
+  try {
+    await applyMcpToTextOptions(
+      mcpManager,
+      textOptions,
+      run.abortController?.signal,
+    )
+  } catch (error) {
+    const mcpState = mcpManager.snapshot(run.subagentName)
+    if (mcpState) {
+      const timestamp = Date.now()
+      const runId = run.runId ?? `run-${timestamp}`
+      yield {
+        type: EventType.RUN_STARTED,
+        threadId: run.threadId,
+        runId,
+        timestamp,
+      }
+      yield mcpStateChunk(mcpState, runId)
+    }
+    throw error
+  }
+  return mcpManager.snapshot(run.subagentName)
+}
+
+/**
+ * Sends the MCP state right after RUN_STARTED, because AG-UI allows no event
+ * before it. The engine sends RUN_STARTED once.
+ */
+async function* withMcpState(
+  run: AsyncIterable<StreamChunk>,
+  mcpState: NonNullable<ReturnType<MCPManager['snapshot']>>,
+): AsyncGenerator<StreamChunk> {
+  for await (const chunk of run) {
+    yield chunk
+    if (chunk.type === EventType.RUN_STARTED)
+      yield mcpStateChunk(mcpState, chunk.runId)
+  }
+}
+
 async function* runChatEngine(
   options: RuntimeTextActivityOptions<AnyTextAdapter, undefined, boolean>,
   engineRef: DeliveryEngineRef,
@@ -7696,13 +7775,8 @@ async function* runChatEngine(
       mcp.attachResources !== undefined)
       ? MCPManager.from(mcp)
       : null
-  if (mcpManager) {
-    await applyMcpToTextOptions(
-      mcpManager,
-      textOptions,
-      options.abortController?.signal,
-    )
-  }
+  const mcpState =
+    mcpManager && (yield* applyMcpToStream(mcpManager, textOptions, options))
 
   const engine = new TextEngine(
     {
@@ -7721,7 +7795,7 @@ async function* runChatEngine(
   engineRef.current = engine
 
   try {
-    yield* engine.run()
+    yield* mcpState ? withMcpState(engine.run(), mcpState) : engine.run()
   } finally {
     if (mcpManager) {
       await mcpManager.dispose()
@@ -8638,6 +8712,17 @@ function isAdapterStep(chunk: AdapterYieldChunk): boolean {
   return isStep && !isSubagentChunk(chunk)
 }
 
+/** A stored `model-call-N` STEP_STARTED. Alignment yields it when the log
+ * saved it and the adapter replay has no copy. An adapter's own step, and a
+ * stored STEP_FINISHED, are not this. */
+function isStoredModelCallStep(chunk: AdapterYieldChunk): boolean {
+  return (
+    isStoredReplayChunk(chunk) &&
+    chunk.type === EventType.STEP_STARTED &&
+    isModelCallStep(chunk.stepName)
+  )
+}
+
 async function* fallbackStructuredOutputStream(
   adapter: AnyTextAdapter,
   options: StructuredOutputOptions<Record<string, unknown>>,
@@ -8902,13 +8987,8 @@ async function* runStreamingStructuredOutputImpl<TSchema extends SchemaInput>(
       mcp.attachResources !== undefined)
       ? MCPManager.from(mcp)
       : null
-  if (mcpManager) {
-    await applyMcpToTextOptions(
-      mcpManager,
-      textOptions,
-      options.abortController?.signal,
-    )
-  }
+  const mcpState =
+    mcpManager && (yield* applyMcpToStream(mcpManager, textOptions, options))
 
   // Inputs may be UIMessages (from useChat) or ModelMessages (from server-side
   // callers). TextEngine handles the conversion uniformly.
@@ -8936,7 +9016,7 @@ async function* runStreamingStructuredOutputImpl<TSchema extends SchemaInput>(
   engineRef.current = engine
 
   try {
-    yield* engine.run()
+    yield* mcpState ? withMcpState(engine.run(), mcpState) : engine.run()
   } finally {
     if (mcpManager) {
       await mcpManager.dispose()

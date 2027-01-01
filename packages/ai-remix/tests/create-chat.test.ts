@@ -3,7 +3,7 @@ import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { ChatClient } from '@tanstack/ai-client'
 import { createChat } from '../src/create-chat'
 import type { AnyClientTool } from '@tanstack/ai-client'
-import type { Handle } from 'remix/ui'
+import type { Handle } from 'remix/component'
 import type { StreamChunk } from '@tanstack/ai/client'
 import type { CreateChatReturn } from '../src/types'
 

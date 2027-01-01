@@ -171,6 +171,7 @@ export class VideoGenerationClient<TOutput = VideoGenerateResult> {
   private devtoolsMounted = false
   private disposed = false
   private serverHydrationStarted = false
+  private hydrationEpoch = 0
 
   constructor(
     options: Omit<
@@ -636,6 +637,7 @@ export class VideoGenerationClient<TOutput = VideoGenerateResult> {
 
   dispose(): void {
     this.disposed = true
+    this.hydrationEpoch += 1
     // Teardown, NOT a user cancel (see GenerationClient.dispose): abort in-flight
     // delivery but keep the `running` snapshot resumable so a remount rejoins.
     if (this.abortController) {
@@ -1177,11 +1179,13 @@ export class VideoGenerationClient<TOutput = VideoGenerateResult> {
     if (!hydrate) return
     // A send that already started owns the client; don't stomp it.
     if (this.resumeSnapshot || this.isLoading || this.status !== 'idle') return
+    const epoch = this.hydrationEpoch
     void (async () => {
       let res: GenerationHydrationResult
       try {
         res = await hydrate(this.threadId)
       } catch (cause) {
+        if (this.disposed || this.hydrationEpoch !== epoch) return
         this.failHydration(
           createGenerationHydrationError(
             'the request to the server did not succeed',
@@ -1190,6 +1194,7 @@ export class VideoGenerationClient<TOutput = VideoGenerateResult> {
         )
         return
       }
+      if (this.disposed || this.hydrationEpoch !== epoch) return
       // No record for this thread — a fresh thread, not a failure.
       if (!res.resumeSnapshot) return
       const snapshot = parseGenerationResumeSnapshot(res.resumeSnapshot)
@@ -1240,7 +1245,7 @@ export class VideoGenerationClient<TOutput = VideoGenerateResult> {
     const joinRun = this.connection?.joinRun ?? this.joinRunHandler
     if (!joinRun) return
     if (this.rejoinedRunId === runId) return
-    if (this.isLoading || this.abortController) return
+    if (this.disposed || this.isLoading || this.abortController) return
     this.rejoinedRunId = runId
     const controller = new AbortController()
     this.abortController = controller

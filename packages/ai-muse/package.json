@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-muse",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Muse adapter for TanStack AI chat, tool calling, and structured outputs.",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -59,7 +59,7 @@
     "structured-outputs"
   ],
   "devDependencies": {
-    "@vitest/coverage-v8": "4.1.12",
+    "@vitest/coverage-v8": "5.1.2",
     "vite": "^8.4.6"
   },
   "peerDependencies": {

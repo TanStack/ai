@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-client",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Framework-agnostic headless client for TanStack AI chat, realtime sessions, streaming transports, and media generations.",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -80,7 +80,7 @@
   "devDependencies": {
     "@standard-schema/spec": "^1.1.0",
     "@tanstack/ai": "workspace:*",
-    "@vitest/coverage-v8": "4.1.12",
+    "@vitest/coverage-v8": "5.1.2",
     "vite": "^8.4.6",
     "zod": "^4.6.7"
   }

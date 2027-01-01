@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-isolate-quickjs-bun",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Native QuickJS sandbox driver for TanStack AI Code Mode TypeScript execution on Bun via bun:ffi.",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -66,6 +66,6 @@
   "devDependencies": {
     "@tanstack/ai-isolate-quickjs": "workspace:*",
     "@types/bun": "^1.5.0",
-    "@vitest/coverage-v8": "4.1.12"
+    "@vitest/coverage-v8": "5.1.2"
   }
 }

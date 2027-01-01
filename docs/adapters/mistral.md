@@ -2,10 +2,11 @@
 title: Mistral
 id: mistral-adapter
 order: 7
-description: "Use Mistral models in TanStack AI with @tanstack/ai-mistral: Mistral Large and Medium with vision, Magistral reasoning, Codestral, and Mistral embeddings."
+description: "Use Mistral models in TanStack AI with @tanstack/ai-mistral: Mistral 5, Mistral Large and Medium with vision, Magistral reasoning, Codestral, and Mistral embeddings."
 keywords:
   - tanstack ai
   - mistral
+  - mistral 5
   - mistral large
   - magistral
   - codestral
@@ -13,7 +14,7 @@ keywords:
   - llm
 ---
 
-The Mistral adapter calls Mistral Large, Mistral Medium, Magistral, and Codestral. It also creates embeddings.
+The Mistral adapter calls Mistral 5, Mistral Large, Mistral Medium, Magistral, and Codestral. It also creates embeddings.
 
 ## 1. Install
 
@@ -118,7 +119,7 @@ Incomplete arguments keep the raw `args` and have no `input`.
 
 ## Images in a message
 
-Send an image with the text to a vision model: `mistral-medium-latest` or `mistral-small-latest`.
+Send an image with the text to a vision model: `mistral-5-flash`, `mistral-5-nano`, `mistral-medium-latest`, or `mistral-small-latest`.
 
 ```typescript
 import { chat } from "@tanstack/ai";
@@ -235,10 +236,37 @@ const result = await embed({
 
 See the [Embeddings guide](../embeddings.md).
 
+## Live transcription
+
+`mistralLiveTranscription` streams speech-to-text with Voxtral for [`transcriptionSession()`](../media/live-transcription). Send audio as it arrives, for example from a phone call:
+
+```typescript
+import { transcriptionSession } from "@tanstack/ai";
+import { mistralLiveTranscription } from "@tanstack/ai-mistral";
+
+export async function transcribe(audio: AsyncIterable<Uint8Array>) {
+  const session = await transcriptionSession({
+    adapter: mistralLiveTranscription("voxtral-mini-transcribe-realtime-2602"),
+    audio: { encoding: "mulaw", sampleRate: 8000 },
+  });
+
+  session.on("final", (event) => console.log(event.text));
+  try {
+    for await (const chunk of audio) session.send(chunk);
+  } finally {
+    await session.close();
+  }
+}
+```
+
+- It takes PCM at 8 to 48 kHz, μ-law, and A-law.
+- Voxtral sends no `turn-end`. Detect pauses yourself, or use a provider that sends them.
+- Set `modelOptions.targetStreamingDelayMs` to trade speed for accuracy.
+
 ## What Mistral does not do
 
 - Image, audio, and video generation. Use [OpenAI](./openai), [Gemini](./gemini), or [fal.ai](./fal).
-- Text-to-speech and transcription. Use [OpenAI](./openai) or [ElevenLabs](./elevenlabs).
+- Text-to-speech and file transcription. Use [OpenAI](./openai) or [ElevenLabs](./elevenlabs).
 
 ## Models and options
 
@@ -280,7 +308,7 @@ import { chat } from "@tanstack/ai";
 import { mistralText } from "@tanstack/ai-mistral";
 
 const stream = chat({
-  adapter: mistralText("mistral-medium-latest"),
+  adapter: mistralText("mistral-5-flash"),
   messages: [{ role: "user", content: "Why is the sky blue?" }],
   threadId: "thread-1",
   reasoning: "high",
@@ -289,6 +317,7 @@ const stream = chat({
 
 What goes to Mistral:
 
+- `mistral-5-flash`, `mistral-5-nano`: `reasoning_effort`. They take `low`, `high`, and `max`. They always think, so there is no `off`.
 - `mistral-medium-latest`, `mistral-small-latest`: `reasoning_effort`. They take `off` (sent as `none`) and `high`.
 - `magistral-medium-latest`, `magistral-small-latest`: they take `off` and `high`. `high` sends `prompt_mode: "reasoning"`. `off` sends nothing.
 
@@ -298,11 +327,13 @@ The other models take no `reasoning`. The Magistral models stream their thinking
 
 | Group | Models |
 | --- | --- |
-| Chat | `mistral-large-latest` (flagship, 128k context), `mistral-medium-latest` (with vision), `mistral-small-latest` (fast, with vision), `ministral-8b-latest`, `ministral-3b-latest` |
+| Chat | `mistral-5-flash` (agents and code, 1M context, with vision), `mistral-5-nano` (small and low-cost, 1M context, with vision), `mistral-large-latest` (flagship, 128k context), `mistral-medium-latest` (with vision), `mistral-small-latest` (fast, with vision), `ministral-8b-latest`, `ministral-3b-latest` |
 | Code | `codestral-latest` (256k context) |
 | Reasoning | `magistral-medium-latest`, `magistral-small-latest` |
 | Embeddings | `mistral-embed`, `codestral-embed` |
 | Chat on Vertex | `mistral-medium-3`, `mistral-small-2503`, `codestral-2` |
+
+`mistral-5-0-flash` and `mistral-5-0-nano` are the ids with the full version number. They work the same as `mistral-5-flash` and `mistral-5-nano`.
 
 See the [model comparison](https://docs.mistral.ai/getting-started/models/compare) of Mistral for the full details. `adapter.inputModalities` lists the input kinds of the selected model. See [Check what a model accepts](../advanced/extend-adapter#check-what-a-model-accepts).
 

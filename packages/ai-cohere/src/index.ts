@@ -2,9 +2,8 @@
  * @module @tanstack/ai-cohere
  *
  * Cohere provider adapter for TanStack AI.
- * Provides tree-shakeable adapters for Cohere's v2/embed API (multimodal
- * embeddings) and v2/rerank API (document reranking) using plain fetch —
- * no SDK dependency.
+ * Provides tree-shakeable adapters for embeddings, reranking, and audio
+ * transcription using plain fetch.
  */
 
 // ============================================================================
@@ -28,6 +27,14 @@ export {
   type CohereRerankConfig,
 } from './adapters/rerank'
 
+export {
+  CohereTranscriptionAdapter,
+  createCohereTranscription,
+  cohereTranscription,
+  type CohereTranscriptionConfig,
+  type CohereTranscriptionProviderOptions,
+} from './adapters/transcription'
+
 // Client config + env helpers
 export { getCohereApiKeyFromEnv, type CohereClientConfig } from './utils/client'
 
@@ -48,4 +55,9 @@ export {
   type CohereRerankProviderOptions,
   type CohereRerankModelProviderOptionsByName,
   type InferCohereRerankProviderOptions,
+} from './model-meta'
+
+export {
+  COHERE_TRANSCRIPTION_MODELS,
+  type CohereTranscriptionModel,
 } from './model-meta'

@@ -6,6 +6,7 @@ import {
 import { convertSchemaToJsonSchema } from '@tanstack/ai/client'
 import { DefaultChatClientEventEmitter } from './events'
 import {
+  isMcpSnapshot,
   registerStreamingSnapshotScheduler,
   scheduleStreamingSnapshot,
 } from './devtools-internal'
@@ -18,6 +19,7 @@ import type { AnyClientTool, StreamChunk } from '@tanstack/ai/client'
 import type {
   AIDevtoolsEventVisibility,
   CompactionMessagePreview,
+  MCPServerSnapshot,
   MemoryScopeLite,
 } from '@tanstack/ai-event-client'
 import type {
@@ -491,7 +493,7 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
     this.deactivate()
   }
 
-  private prepareForEmit(): boolean {
+  protected prepareForEmit(): boolean {
     if (this.disposed || this.superseded) {
       return false
     }
@@ -534,16 +536,24 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
     }
 
     this.unsubscribers.push(
-      aiEventClient.on('devtools:request-state', (event) => {
-        this.handleRequestState(event)
-      }),
+      aiEventClient.on(
+        'devtools:request-state',
+        (event) => {
+          this.handleRequestState(event)
+        },
+        { internal: true },
+      ),
     )
 
     if (this.options.applyToolFixture) {
       this.unsubscribers.push(
-        aiEventClient.on('devtools:tool-fixture:apply', (event) => {
-          void this.handleToolFixtureApply(event)
-        }),
+        aiEventClient.on(
+          'devtools:tool-fixture:apply',
+          (event) => {
+            void this.handleToolFixtureApply(event)
+          },
+          { internal: true },
+        ),
       )
     }
   }
@@ -613,6 +623,7 @@ export class ClientDevtoolsBridge<TSnapshot extends object> {
       | 'compaction:state'
       | 'compaction:ended'
       | 'skills:snapshot'
+      | 'mcp:snapshot'
       | AIDevtoolsRunEventType,
     visibility: AIDevtoolsEventVisibility = 'client-state',
     context: { runId?: string } = {},
@@ -678,6 +689,12 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
   }> = []
   /** Last transported `skills:state` value, replayed when a panel opens. */
   private lastSkillsStateValue: unknown = null
+  /** MCP servers of the last run, replayed when a panel opens. */
+  private readonly mcpServers = new Map<
+    string | undefined,
+    Array<MCPServerSnapshot>
+  >()
+  private mcpRunId: string | undefined
 
   constructor(options: ChatDevtoolsBridgeOptions) {
     super({
@@ -751,6 +768,37 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
   observeChunk(chunk: StreamChunk): void {
     if (chunk.type === 'RUN_STARTED') {
       this.beginRun(chunk.runId, chunk.threadId)
+      // A handoff to the main agent starts the same run again. It keeps the
+      // servers of the subagents. A new run also sends an empty list, because
+      // the tab can still show the servers of an older client on this thread.
+      if (chunk.runId !== this.mcpRunId) {
+        this.mcpRunId = chunk.runId
+        this.mcpServers.clear()
+        this.emitMcpSnapshot()
+      }
+      return
+    }
+
+    // A child has its own run id. Its SUBAGENT_STARTED on this stream
+    // establishes ownership even when two agents have the same name.
+    if (chunk.type === 'SUBAGENT_STARTED') {
+      this.mcpServers.set(chunk.subagentRunId, [])
+      return
+    }
+    if (
+      chunk.type === 'CUSTOM' &&
+      chunk.name === 'mcp:state' &&
+      isMcpSnapshot(chunk.value)
+    ) {
+      const id = chunk.subagentRunId
+      if (
+        id === undefined
+          ? chunk.value.runId !== this.mcpRunId
+          : !this.mcpServers.has(id)
+      )
+        return
+      this.mcpServers.set(id, chunk.value.servers)
+      this.emitMcpSnapshot()
       return
     }
 
@@ -903,6 +951,15 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
     })
   }
 
+  private emitMcpSnapshot(): void {
+    if (!this.prepareForEmit()) return
+    const runContext = { runId: this.mcpRunId }
+    emitAIDevtoolsEvent('mcp:snapshot', {
+      ...this.createEnvelope('mcp:snapshot', 'client-state', runContext),
+      servers: Array.from(this.mcpServers.values()).flat(),
+    })
+  }
+
   protected override onReplayState(): void {
     if (this.lastMemoryStateValue != null) {
       this.emitMemoryState(this.lastMemoryStateValue)
@@ -913,6 +970,7 @@ export class ChatDevtoolsBridge extends ClientDevtoolsBridge<AIDevtoolsChatSnaps
     if (this.lastSkillsStateValue != null) {
       this.emitSkillsState(this.lastSkillsStateValue)
     }
+    if (this.mcpServers.size > 0) this.emitMcpSnapshot()
   }
 
   getCurrentRunEventContext(): ChatClientRunEventContext | undefined {

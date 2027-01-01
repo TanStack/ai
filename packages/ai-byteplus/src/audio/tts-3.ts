@@ -11,6 +11,7 @@
  * confirmed against the live endpoint.
  */
 import { arrayBufferToBase64, base64ToUint8Array } from '@tanstack/ai-utils'
+import { parseSpeechSpeed } from './tts-provider-options'
 import type { TTSAlignment, TTSOptions, TTSSegment } from '@tanstack/ai'
 import type { InternalLogger } from '@tanstack/ai/adapter-internals'
 import type { BytePlusTTS3ProviderOptions } from './tts-provider-options'
@@ -75,12 +76,14 @@ export function buildTTS3Request(
   const audioFormat = formatOverride ?? pickTTS3Format(format, logger)
   const sampleRate =
     audioFormat === 'ogg_opus' ? 48000 : (sample_rate ?? DEFAULT_SAMPLE_RATE)
-  const speedSetting =
-    voice_settings?.speed ??
-    (speed !== undefined ? clampTTS3Speed(speed, logger) : undefined)
-  const voiceSettings = {
-    ...voice_settings,
-    ...(speedSetting !== undefined && { speed: speedSetting }),
+  const voiceSettings = { ...voice_settings }
+  if (voiceSettings.speed !== undefined) {
+    voiceSettings.speed = parseSpeechSpeed(
+      voiceSettings.speed,
+      'voice_settings.speed',
+    )
+  } else if (speed !== undefined) {
+    voiceSettings.speed = clampTTS3Speed(speed, logger)
   }
   const enableSubtitle = enable_subtitle ?? (options.timestamps || undefined)
 
@@ -137,7 +140,7 @@ function pickTTS3Format(
 
 /** `voice_settings.speed` is a multiplier from 0.5 to 2.0. */
 function clampTTS3Speed(speed: number, logger: InternalLogger): number {
-  const clamped = Math.min(2, Math.max(0.5, speed))
+  const clamped = parseSpeechSpeed(Math.min(2, Math.max(0.5, speed)))
   if (clamped !== speed) {
     logger.warn(
       `Speed ${speed}× is outside the range BytePlus Seed TTS 3.0 documents (0.5×–2×) — clamping to ${clamped}.`,

@@ -87,6 +87,7 @@ function reasoningFor(model: NeonCatalogModel): ReasoningShape | undefined {
 function convertModels(): string {
   const anthropicIds = new Set<string>(ANTHROPIC_MODELS)
   const chat: Array<NeonCatalogModel> = []
+  const image: Array<string> = []
   const embedding: Array<string> = []
   const evaluate: Array<string> = []
   let unreleased = 0
@@ -106,6 +107,12 @@ function convertModels(): string {
       if (capabilities.embeddings) embedding.push(model.id)
       continue
     }
+    // image_generation is a Responses tool. Only image_output returns images directly.
+    if (capabilities.image_output) {
+      if (capabilities.chat !== 'not-served') image.push(model.id)
+      else unserved += 1
+      continue
+    }
     if (capabilities.chat !== 'not-served' || capabilities.responses) {
       chat.push(model)
     } else {
@@ -114,15 +121,9 @@ function convertModels(): string {
   }
 
   chat.sort((a, b) => a.id.localeCompare(b.id))
+  image.sort((a, b) => a.localeCompare(b))
   embedding.sort((a, b) => a.localeCompare(b))
   evaluate.sort((a, b) => a.localeCompare(b))
-
-  // image_generation is a Responses tool. Only image_output returns images directly.
-  const image = chat.filter(
-    (model) =>
-      model.capabilities?.image_output &&
-      model.capabilities.chat !== 'not-served',
-  )
 
   for (const [kind, rows] of Object.entries({
     chat,
@@ -218,7 +219,7 @@ export const NEON_EVALUATE_MODELS = ${formatStringArray(evaluate)}
 
 export type NeonEvaluateModel = (typeof NEON_EVALUATE_MODELS)[number]
 
-export const NEON_IMAGE_MODELS = ${formatStringArray(ids(image))}
+export const NEON_IMAGE_MODELS = ${formatStringArray(image)}
 
 export type NeonImageModel = (typeof NEON_IMAGE_MODELS)[number]
 

@@ -24,6 +24,7 @@ test.describe('providersFor', () => {
     const ciChat = providersFor('chat', { CI: '1' })
     expect(ciChat).toContain('grok')
     expect(ciChat).toContain('vertex')
+    expect(ciChat).toContain('bedrock-converse')
   })
 
   test('E2E_PROVIDERS=* chat includes providers outside the local default', () => {

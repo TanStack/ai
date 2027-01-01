@@ -17,7 +17,12 @@ import type {
   OpenAIModelInputModalitiesByName,
   OpenAIModelReasoningByName,
 } from '../model-meta'
-import type { Modality, ReasoningCapability, TextOptions } from '@tanstack/ai'
+import type {
+  Modality,
+  ModelReasoning,
+  ReasoningCapability,
+  TextOptions,
+} from '@tanstack/ai'
 import type { OpenAIMessageMetadataByModality } from '../message-types'
 import type { OpenAIClientConfig } from '../utils/client'
 import type { ExternalTextProviderOptions } from '../text/text-provider-options'
@@ -88,6 +93,10 @@ export class OpenAIChatCompletionsTextAdapter<
 > {
   override readonly kind = 'text' as const
   override readonly inputModalities = OPENAI_MODEL_INPUT_MODALITIES[this.model]
+  // Only unlisted models can supply their own reasoning levels.
+  '~customReasoning': ModelReasoning | undefined = this.inputModalities
+    ? false
+    : undefined
 
   constructor(
     config: OpenAIChatCompletionsConfig<TProviderOptions>,
@@ -100,7 +109,7 @@ export class OpenAIChatCompletionsTextAdapter<
 
   /** `chat({ reasoning })` goes out as `reasoning_effort`. */
   protected override modelReasoning(model: string) {
-    return OPENAI_MODEL_REASONING[model]
+    return OPENAI_MODEL_REASONING[model] ?? this['~customReasoning']
   }
 
   /** The request, plus the prompt cache fields for `chat({ promptCache })`. */

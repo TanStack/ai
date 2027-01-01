@@ -2,7 +2,7 @@
 title: Cohere
 id: cohere-adapter
 order: 11
-description: "Use Cohere in TanStack AI with @tanstack/ai-cohere: embed-v4.0 multimodal embeddings for semantic search and RAG, and rerank models to sort results by relevance."
+description: "Use Cohere in TanStack AI with @tanstack/ai-cohere: multimodal embeddings, document reranking, and audio transcription."
 keywords:
   - tanstack ai
   - cohere
@@ -16,9 +16,7 @@ keywords:
   - adapter
 ---
 
-The Cohere adapter embeds text and images, and it reranks documents for a query. This package has no `chat()`, `summarize()`, or media generation.
-
-For those, use [OpenAI](./openai), [Anthropic](./anthropic), or [Gemini](./gemini). The adapter calls the HTTP API of Cohere with `fetch`, with no SDK dependency.
+Use `embed()` for text and image vectors, `rerank()` to sort documents by relevance, or `generateTranscription()` to turn speech into text.
 
 ## 1. Install
 
@@ -43,7 +41,7 @@ Get a key from the [Cohere dashboard](https://dashboard.cohere.com/api-keys). Pu
 COHERE_API_KEY=your-cohere-api-key
 ```
 
-`cohereEmbedding` and `cohereRerank` read `COHERE_API_KEY`. To pass the key in code, see [Explicit API keys](#explicit-api-keys).
+`cohereEmbedding`, `cohereRerank`, and `cohereTranscription` read `COHERE_API_KEY`. To pass the key in code, see [Explicit API keys](#explicit-api-keys).
 
 ## 3. Embed documents
 
@@ -83,6 +81,38 @@ console.log(rerankedDocuments[0]); // 'rainy afternoon in the city'
 ```
 
 You now have both retrieval steps. For object documents, RAG pipelines, the options, and the result shape, see [Reranking](../rerank/rerank).
+
+## 5. Transcribe audio
+
+Call `generateTranscription()` with `cohereTranscription()` to get the text from an audio file.
+
+```typescript
+import { readFile } from 'node:fs/promises'
+import { generateTranscription } from '@tanstack/ai'
+import { cohereTranscription } from '@tanstack/ai-cohere'
+
+const audio = new File([await readFile('./recording.wav')], 'recording.wav', {
+  type: 'audio/wav',
+})
+
+const result = await generateTranscription({
+  adapter: cohereTranscription('cohere-transcribe-2.0'),
+  threadId: 'recording-transcription',
+  audio,
+  modelOptions: {
+    timestampGranularities: ['word'],
+    transcriptMode: 'clean',
+  },
+})
+
+console.log(result.text, result.words)
+```
+
+- If you know the language, set `language` to an ISO 639-1 code such as `en`. Cohere detects the language by default.
+- Set `transcriptMode` to `clean` to remove filler words and repetitions. The default is `verbatim`.
+- The default response format is `verbose_json`, which includes the duration and language. Set `responseFormat: 'json'` for text only and omit `timestampGranularities`.
+
+Cohere accepts FLAC, MP3, MPEG, MPGA, OGG, and WAV files up to 25 MB. For the shared call options, see [Transcription](../media/transcription).
 
 ## Multimodal embeddings
 
@@ -175,6 +205,8 @@ console.log(ranking);
 | `rerank-v3.5` | Reranking | Newest multilingual reranker. Recommended |
 | `rerank-english-v3.0` | Reranking | Tuned for English |
 | `rerank-multilingual-v3.0` | Reranking | Multilingual reranker |
+| `cohere-transcribe-2.0` | Transcription | Transcribe 2 |
+| `cohere-transcribe-2.0-nano` | Transcription | Smaller, faster model |
 
 ## Advanced
 
@@ -215,6 +247,8 @@ const result = await embed({
 });
 ```
 
+Downloads refuse private, loopback and link-local addresses, including after a redirect: each redirect hop (up to five) is checked again before it is fetched. The check looks at the literal host, so only enable `allowUrlFetch` for URLs you trust or validate yourself.
+
 ### Behind a proxy
 
 Send every request through a gateway, such as Cloudflare AI Gateway or a corporate proxy, with `baseURL` and `defaultHeaders`. These two option names are the same on every TanStack AI adapter, so one gateway config works for all of them.
@@ -238,12 +272,14 @@ const adapter = createCohereEmbedding("embed-v4.0", process.env.COHERE_API_KEY!,
 | `createCohereEmbedding(model, apiKey, config?)` | Embedding adapter with an explicit API key |
 | `cohereRerank(model, config?)` | Rerank adapter. Reads `COHERE_API_KEY` |
 | `createCohereRerank(model, apiKey, config?)` | Rerank adapter with an explicit API key |
+| `cohereTranscription(model, config?)` | Transcription adapter. Reads `COHERE_API_KEY` |
+| `createCohereTranscription(model, apiKey, config?)` | Transcription adapter with an explicit API key |
 
-Config for both adapters:
+### Adapter configuration
 
 - `config.baseURL`: the API base URL (default `https://api.cohere.com`). `baseUrl` is an alias.
 - `config.defaultHeaders`: extra request headers. `headers` is an alias.
-- `config.timeout`: request timeout in milliseconds for embedding and rerank API calls and image URL downloads. Default `30_000`.
+- `config.timeout`: request timeout in milliseconds for API calls and image URL downloads. Default `30_000`.
 - `config.allowUrlFetch` (embeddings only): download `http(s)` image URLs and send them as base64. Default `false`.
 
 For the full APIs, see the [Embeddings guide](../embeddings.md), the [Reranking guide](../rerank/rerank), and [Generation Hooks](../media/generation-hooks.md) for usage and lifecycle middleware.

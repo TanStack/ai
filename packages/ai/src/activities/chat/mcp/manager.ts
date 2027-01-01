@@ -1,5 +1,7 @@
 import type { AnyServerTool } from '../tools/tool-definition'
 import type { ContentPart, ModelMessage } from '../../../types'
+import { describeServer, isDevelopment } from './devtools'
+import type { ServerDiscovery } from './devtools'
 import { mcpPromptToMessages } from './prompt-messages'
 import { mcpResourceToContentPart } from './resource-parts'
 import type {
@@ -12,6 +14,9 @@ import type {
   MCPToolSource,
   McpResourceReadResult,
 } from './types'
+
+// Shared by the pool and chat without adding an option to custom sources.
+const MCP_SERVER_LISTING = Symbol.for('tanstack.ai.mcp.serverListing')
 
 /**
  * Bind a read of the source's resources onto a ui-linked tool's `metadata.mcp`
@@ -188,6 +193,9 @@ export class MCPManager {
     error: unknown,
     source: MCPToolSource,
   ) => void | Promise<void>
+  // Per discovery, even when concurrent chats share the same pool.
+  #discovery?: Array<ServerDiscovery>
+  #offered: Array<AnyServerTool> = []
 
   private constructor(options: ChatMCPOptions | undefined) {
     this.#sources = options?.clients ?? []
@@ -214,15 +222,33 @@ export class MCPManager {
     if (this.#sources.length === 0) return []
     const requestMeta = this.#requestMeta
     try {
+      const pools = isDevelopment()
+        ? this.#sources.map((): Array<ServerDiscovery> => [])
+        : undefined
       const settled = await Promise.allSettled(
-        this.#sources.map((s) =>
+        this.#sources.map((s, i) =>
           s.tools({
             lazy: this.#lazyTools,
             ...(signal && { signal }),
             ...(requestMeta && { requestMeta }),
+            ...(pools && {
+              [MCP_SERVER_LISTING]: (
+                client: object,
+                result: ServerDiscovery['result'],
+              ) => {
+                pools[i]?.push({ client, result })
+              },
+            }),
           }),
         ),
       )
+      this.#discovery = pools?.flatMap((members, i) => {
+        const client = this.#sources[i]
+        const result = settled[i]
+        return members.length || !client || !result
+          ? members
+          : [{ client, result }]
+      })
       const tools: Array<AnyServerTool> = []
       const zipped = this.#sources.map(
         (source, i) => [source, settled[i]] as const,
@@ -247,10 +273,26 @@ export class MCPManager {
         seen.add(t.name)
       }
       const ranked = rankTools(tools, this.#rankTools)
-      return applyMaxTools(ranked, this.#maxTools)
+      this.#offered = applyMaxTools(ranked, this.#maxTools)
+      return this.#offered
     } catch (err) {
       await this.dispose() // cleanup-on-failure (no-op if keep-alive)
       throw err
+    }
+  }
+
+  /** Diagnostics must never abort discovery or replace its original error. */
+  snapshot(agent: string | undefined) {
+    if (!this.#discovery?.length) return undefined
+    try {
+      const lazyNames = new Set(
+        this.#offered.filter((tool) => tool.lazy).map((tool) => tool.name),
+      )
+      return this.#discovery.map((member) =>
+        describeServer(member, lazyNames, agent),
+      )
+    } catch {
+      return undefined
     }
   }
 
