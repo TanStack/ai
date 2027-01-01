@@ -501,6 +501,36 @@ export function durableStream(
   const maxReadFailures = options.reconnect?.maxReadFailures ?? 10
   const readRetryDelayMs = options.reconnect?.delayMs ?? 250
   const operationTimeoutMs = options.operationTimeoutMs ?? 30_000
+  // These three bound the reconnect loop and the operation timers, so an
+  // invalid value must fail here rather than silently unbound them: the
+  // retry check is `consecutiveReadFailures > maxReadFailures`, which is
+  // never true for `NaN` (or `Infinity`), and `setTimeout` clamps a `NaN`,
+  // negative, infinite, or over-`2^31 - 1` delay to about 1 ms — turning
+  // the retry delay into a busy loop and the operation timeout into an
+  // immediate abort. Same fail-fast shape as `producerEpoch` below.
+  if (!Number.isSafeInteger(maxReadFailures) || maxReadFailures < 0) {
+    throw new DurableStreamError(
+      `maxReadFailures must be a non-negative safe integer: ${maxReadFailures}`,
+    )
+  }
+  if (
+    !Number.isFinite(readRetryDelayMs) ||
+    readRetryDelayMs < 0 ||
+    readRetryDelayMs > 2_147_483_647
+  ) {
+    throw new DurableStreamError(
+      `reconnect.delayMs must be a finite number between 0 and 2147483647: ${readRetryDelayMs}`,
+    )
+  }
+  if (
+    !Number.isFinite(operationTimeoutMs) ||
+    operationTimeoutMs < 0 ||
+    operationTimeoutMs > 2_147_483_647
+  ) {
+    throw new DurableStreamError(
+      `operationTimeoutMs must be a finite number between 0 and 2147483647: ${operationTimeoutMs}`,
+    )
+  }
 
   // create / append / close go through this so a stalled backend can't hang the
   // operation forever. Each call gets a fresh timeout; long-poll `read` calls
