@@ -257,6 +257,7 @@ export function useCodingAgent() {
 ```
 
 - On a resumed session, the adapter sends only the latest user message. The agent already has the rest.
+- Without a session id, a new session starts. The adapter sends it the text of the earlier messages, without the tool calls and their results.
 - The event value also has `skills`: the skills that Claude Code loaded when it started. It is an empty array when Claude Code reports none.
 - Claude Code saves the session inside the sandbox. Resume works only when the next call runs in the same sandbox. See [Lifecycle & Snapshots](../sandbox/lifecycle).
 

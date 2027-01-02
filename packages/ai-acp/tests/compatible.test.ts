@@ -150,6 +150,31 @@ describe('buildAcpPrompt', () => {
     )
   })
 
+  // `useChat` sends such a turn without a `content` field, not with `null`.
+  it('skips an assistant tool-call-only turn that has no content field', () => {
+    const toolCallOnly = {
+      role: 'assistant',
+      toolCalls: [
+        {
+          id: 't1',
+          type: 'function',
+          function: { name: 'ls', arguments: '{}' },
+        },
+      ],
+    } as unknown as ModelMessage
+    const built = buildAcpPrompt(
+      [
+        ...msgs(['user', 'first']),
+        toolCallOnly,
+        ...msgs(['assistant', 'reply'], ['user', 'second']),
+      ],
+      undefined,
+    )
+    expect(built.prompt).toBe(
+      'Previous conversation:\nUser: first\nAssistant: reply\n\nsecond',
+    )
+  })
+
   it('sends just the message when there is no prior context', () => {
     expect(buildAcpPrompt(msgs(['user', 'only']), undefined)).toEqual({
       prompt: 'only',
