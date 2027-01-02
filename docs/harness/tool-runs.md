@@ -13,7 +13,7 @@ keywords:
   - expose
 ---
 
-A cron job or a webhook needs to run one tool, not hold a conversation. You want fresh stats every hour, or a tool that runs when a pull request opens. A full model turn is waste, and the model could pick the wrong tool. `session.tool` runs one tool with no model. The call still goes through your middleware, the input check, and `permissions()`, and the call and its result join the transcript.
+A cron job or a webhook needs to run one tool, not hold a conversation. You want fresh stats every hour, or a tool that runs when a pull request opens. A full model turn is waste, and the model could pick the wrong tool. `session.runTool()` runs one tool with no model. The call still goes through your middleware, the input check, and `permissions()`, and the call and its result join the transcript.
 
 ## Run a tool from server code
 
@@ -49,9 +49,13 @@ const { text } = await run
 
 - The call goes through your middleware, the input check, and `permissions()`, the same as a model call.
 - The tool call and its result join the transcript, so the next chat turn sees them.
-- A tool that asks for approval stops the turn with an interrupt. Resolve it as you resolve any approval. The resolve runs the tool, then ends the turn. It does not call the model. See [Ask before a tool runs](./permissions).
-- While an approval waits, `session.tool` is refused with `pending_interrupts`. Answer the approval first.
+- If the tool needs approval, call `session.resolve()` with the decision. Approval runs the tool. Rejection skips it. Neither calls the model. See [Ask before a tool runs](./permissions).
+- While an approval waits, `session.runTool()` is refused with `pending_interrupts`. Answer the approval first.
 - Pass `inputId` to make the run idempotent, as [`send`](./inputs) does.
+
+To answer an approval after a restart, use a [persistent session log](./durable-sessions#give-the-host-a-session-log). The example uses `memoryPersistence()`, which loses the log when the process stops.
+
+The tool uses the credentials of the user you pass to `session.runTool()`, even if someone else approves it. If you omit `user`, the tool uses the user who opened the session. A webhook runs the tool anonymously only if neither the call nor the session has a user.
 
 TypeScript types `args` from the input schema of a harness tool. `session.runTool({ name: 'fetchStats', args: { window: 1 } })` does not compile. A plugin tool takes any `args`, and its input schema checks them when the tool runs.
 
@@ -86,7 +90,7 @@ const saveReport = toolDefinition({
 }))
 ```
 
-This works for a model call and for `session.tool`. Your own `context` data stays as you sent it.
+This works for a model call and for `session.runTool()`. Your own `context` data stays as you sent it.
 
 ## Let a client run a tool
 

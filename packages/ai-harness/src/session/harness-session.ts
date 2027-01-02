@@ -2,7 +2,7 @@ import { EventType } from '@tanstack/ai'
 import { REDACTED_THINKING_ID_PREFIX } from '@tanstack/ai/adapter-internals'
 import { LogConflictError } from '@tanstack/ai-persistence'
 import { engineMessageStore, loggedRunOf, sessionMessageStore } from '../log'
-import { logChatStores } from '../log-stores'
+import { logChatStores, runUpdateRecords } from '../log-stores'
 import { mountPlugins } from '../plugins'
 import {
   CUT_OFF_NOTE,
@@ -1273,10 +1273,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
             inputId: input.inputId,
             kind: 'resolve',
             resume,
-            answers: this.interrupted,
-            user: this.interrupted.user ?? input.user,
-            ...(input.user ? { sender: input.user } : {}),
-            context: this.interrupted.context,
+            ...this.resolveOrigin(this.interrupted, input.user),
             ...this.resolveInterruptedExtras(input.inputId, decision.overrides),
           })
           continue
@@ -1406,24 +1403,44 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
         }
         continue
       }
-      if (run?.status === 'running') {
-        await runs.update(run.runId, {
-          status: 'failed',
-          finishedAt: now,
-          error: { message: 'The host stopped during this turn.' },
-        })
+      const sent = input.input
+      const tool =
+        sent.op === 'resolve' || sent.op === 'tool'
+          ? this.toolTurnOf(operationId)
+          : undefined
+      // A saved tool result ends the run. Record its status with the
+      // settlement so a second crash cannot leave the two out of sync.
+      const savedResult =
+        run?.status === 'running' &&
+        tool &&
+        hasToolResult(writer, tool.toolCallId)
+      const stopped = {
+        status: 'failed' as const,
+        finishedAt: now,
+        error: { message: 'The host stopped during this turn.' },
+      }
+      if (run?.status === 'running' && !savedResult) {
+        await runs.update(run.runId, stopped)
       }
       // The inputs that joined this turn settle with it, in one append.
       const joined = this.joinedInputs(operationId, input.inputId)
       const ended = (settlement: SettlementOutcome) =>
-        this.settle(
-          ...[input.inputId, ...joined].map((inputId) => ({
+        this.settleWith(
+          [input.inputId, ...joined].map((inputId) => ({
             inputId,
             operationId,
             ...settlement,
           })),
+          savedResult
+            ? runUpdateRecords(
+                writer.state.thread.runs,
+                operationId,
+                settlement.outcome === 'completed'
+                  ? { status: 'completed', finishedAt: now }
+                  : stopped,
+              )
+            : [],
         )
-      const sent = input.input
       // The first model call of a turn saves its message, under the id of
       // its input. A user message after the turn started is its message too.
       // A host that stopped before that call saved none.
@@ -1577,10 +1594,7 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
             inputId: input.inputId,
             kind: 'resolve',
             resume: remainingResume,
-            answers: this.interrupted,
-            user: this.interrupted.user ?? input.user,
-            ...(input.user ? { sender: input.user } : {}),
-            context: this.interrupted.context,
+            ...this.resolveOrigin(this.interrupted, input.user),
             ...this.resolveInterruptedExtras(input.inputId, decision.overrides),
           })
           continue
@@ -1599,6 +1613,17 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
         interrupted: this.harness.durability?.interruptedToolResult,
         truncated: this.harness.durability?.truncatedToolResult,
       })
+      // A consumed approval can outlive its interrupted snapshot. After
+      // transcript repair a finished tool has no model continuation.
+      if (tool && hasToolResult(writer, tool.toolCallId)) {
+        await this.settleRecoveredOperation(
+          writer,
+          operationId,
+          { outcome: 'completed' },
+          () => ended({ outcome: 'completed' }),
+        )
+        continue
+      }
       if (partial && (partial.text !== '' || partial.thinking.length > 0)) {
         const history = await this.messages.loadThread(this.threadId)
         const notes = [
@@ -1644,6 +1669,10 @@ export class SessionImpl<THarness extends AnyHarness = AnyHarness>
         user: input.user,
         ...('context' in sent ? { context: sent.context } : {}),
         ...this.recoveredExtras(input.inputId, decision.overrides),
+      }
+      if (tool) {
+        this.enqueueTurn({ ...recovered, kind: 'tool', ...tool })
+        continue
       }
       if (!('message' in sent)) {
         this.enqueueTurn({ ...recovered, kind: 'replay' })

@@ -2182,6 +2182,51 @@ export abstract class SessionState<
     if (wakes.length > 0) this.armSchedules()
   }
 
+  private inputOfRun(runId: string) {
+    const { inputs, thread } = this.writer.state
+    const id = thread.tree.get(runId)?.inputId
+    if (id !== undefined) return inputs.get(id)
+    // Older logs can lack the run node.
+    return [...inputs.values()].find((input) => input.operationId === runId)
+  }
+
+  /**
+   * Follow each resolve back to the input that started the tool. Only the
+   * input stores the arguments, trigger and execution user together. A
+   * resolve records who answered, which can be a different user.
+   */
+  protected toolTurnOf(runId: string) {
+    const seen = new Set<string>()
+    while (!seen.has(runId)) {
+      seen.add(runId)
+      const source = this.inputOfRun(runId)
+      if (!source) return undefined
+      const { input, inputId, user } = source
+      if (input.op === 'tool') {
+        return { tool: input, toolCallId: `tool-${inputId}`, user }
+      }
+      if (input.op !== 'resolve') return undefined
+      // One resolve answers the interrupts of a single run.
+      const [first] = input.resume
+      if (!first) return undefined
+      const parent = this.writer.state.thread.interrupts.get(first.interruptId)
+      if (!parent || parent.threadId !== this.threadId) return undefined
+      runId = parent.runId
+    }
+    return undefined
+  }
+
+  protected resolveOrigin(answers: InterruptedTurn, sender?: HarnessUser) {
+    // A tool started without a user must stay anonymous. Only a legacy
+    // non-tool turn can fall back to the person who answered.
+    return {
+      answers,
+      context: answers.context,
+      ...(sender ? { sender } : {}),
+      ...(this.toolTurnOf(answers.runId) ?? { user: answers.user ?? sender }),
+    }
+  }
+
   /**
    * Keep the snapshot in line with the pending interrupt records in the
    * fold of the log.
@@ -2230,9 +2275,8 @@ export abstract class SessionState<
         message: payload.message,
       })
     }
-    const savedInput = [...this.writer.state.inputs.values()].find(
-      (input) => input.operationId === runId,
-    )
+    const savedInput = runId ? this.inputOfRun(runId) : undefined
+    const tool = runId ? this.toolTurnOf(runId) : undefined
     const context =
       previous !== undefined && previous.runId === runId
         ? previous.context
@@ -2260,13 +2304,13 @@ export abstract class SessionState<
             previous.handoff
               ? { handoff: previous.handoff }
               : {}),
-            // An older interrupted record has no sender. The input of that
-            // run still has one. A record that names no user, and an input
-            // that names no user, stay with no user.
+            // A crash can leave only the sign-in interrupt of a resolve.
+            // Check credentials for the original tool user, even if absent.
             ...storedUser(
-              (previous !== undefined && previous.runId === runId
-                ? previous.user
-                : undefined) ?? savedInput?.user,
+              tool
+                ? tool.user
+                : ((previous?.runId === runId ? previous.user : undefined) ??
+                    savedInput?.user),
             ),
             ...(context !== undefined ? { context } : {}),
             ...(overrides !== undefined ? { overrides } : {}),

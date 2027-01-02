@@ -789,10 +789,7 @@ export abstract class SessionRequests<
           kind: 'resolve',
           resume,
           inputId,
-          answers,
-          user: answers.user ?? user,
-          ...(user ? { sender: user } : {}),
-          context: answers.context,
+          ...this.resolveOrigin(answers, user),
           ...(answers.overrides ? loggedExtras(answers.overrides) : {}),
         }
         const note = liveOnlyNote(inputId, answers.overrides)

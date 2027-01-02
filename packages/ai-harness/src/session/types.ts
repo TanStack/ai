@@ -563,9 +563,11 @@ export type QueuedTurn = {
       kind: 'resolve'
       resume: Array<RunAgentResumeItem>
       answers: InterruptedTurn
+      tool?: ToolTurn
+      toolCallId?: string
       sender?: HarnessUser
     }
-  | { kind: 'tool'; tool: ToolTurn }
+  | { kind: 'tool'; tool: ToolTurn; toolCallId?: string }
   | { kind: 'reset'; reset: { note?: string } }
   // A replay continues from the saved transcript without a new input.
   | { kind: 'continue' | 'replay' }

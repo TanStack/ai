@@ -78,8 +78,6 @@ import type {
   UIMessage,
 } from '@tanstack/ai'
 import type { AnyHarness } from '../define'
-import type { InputState } from '../log'
-import type { ToolTurn } from '../tool-turn'
 import type { AnyCommand } from '../commands'
 import type { ModelErrorContext } from '../turn'
 import type { MountedPlugins } from '../plugins'
@@ -669,14 +667,7 @@ export abstract class SessionTurn<
         return failEarly(error)
       }
     }
-    // A resolve of a `runTool()` turn. The stopped input is still `{ op:
-    // 'tool' }` in the log. Keep that tool, and the call id it used, so
-    // this turn ends when the tool has a result and no model runs.
-    const savedTool = turn.answers
-      ? resumedToolTurn(this.writer.state.inputs.values(), turn.answers.runId)
-      : undefined
-    const tool = savedTool?.tool ?? turn.tool
-    const toolCallInputId = savedTool?.inputId ?? turn.inputId
+    const { tool } = turn
     // While a person answers the thread, no model runs. A resolve and a
     // tool turn still run: they answer work that started before.
     const isHeld = this.humanHandoff() !== undefined && !turn.answers && !tool
@@ -886,7 +877,7 @@ export abstract class SessionTurn<
         )
       }
       const model = tool
-        ? new ToolTurnAdapter(tool, `tool-${toolCallInputId}`)
+        ? new ToolTurnAdapter(tool, turn.toolCallId ?? `tool-${turn.inputId}`)
         : (overrides?.adapter ??
           turnModel ??
           forced ??
@@ -2163,30 +2154,6 @@ function savedRouterPick(
  * new message. The run id goes to `metadata.harness.routedRunId`, so the
  * routed history of a later turn still finds the children of the pass.
  */
-/**
- * The `runTool()` input that started run `runId`, when the log still has it.
- * A resolve has its own input id, so the tool call id stays `tool-<inputId>`
- * of this input.
- */
-function resumedToolTurn(
-  inputs: Iterable<InputState>,
-  runId: string,
-): { inputId: string; tool: ToolTurn } | undefined {
-  for (const row of inputs) {
-    if (row.operationId !== runId || row.input.op !== 'tool') continue
-    const { name, args, meta } = row.input
-    return {
-      inputId: row.inputId,
-      tool: {
-        name,
-        ...(args !== undefined ? { args } : {}),
-        ...(meta ? { meta } : {}),
-      },
-    }
-  }
-  return undefined
-}
-
 function keptAnswer(message: ModelMessage, index: number) {
   const { metadata } = message
   const tanstack = isRecord(metadata) ? metadata.tanstack : undefined
