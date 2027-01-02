@@ -4,8 +4,8 @@
  * The standard e2e matrix mocks providers with aimock via per-test
  * `X-Test-Id` header isolation. Claude Code spawns its bundled runtime as a
  * subprocess, so that isolation can't be injected — this adapter is excluded
- * from the matrix. The argv test uses a fake CLI. Live smoke tests are gated
- * behind CLAUDE_CODE_E2E.
+ * from the matrix. The first two tests use a fake CLI. Live smoke tests are
+ * gated behind CLAUDE_CODE_E2E.
  *
  * Run with:
  *   CLAUDE_CODE_E2E=1 ANTHROPIC_API_KEY=sk-... \
@@ -16,8 +16,13 @@
 import { expect, test } from '@playwright/test'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { chat } from '@tanstack/ai'
+import {
+  chat,
+  chatParamsFromRequest,
+  toServerSentEventsResponse,
+} from '@tanstack/ai'
 import { claudeCodeText } from '@tanstack/ai-claude-code'
+import { ChatClient, fetchServerSentEvents } from '@tanstack/ai-client'
 import { defineSandbox, fileSkill, withSandbox } from '@tanstack/ai-sandbox'
 import { localProcessSandbox } from '@tanstack/ai-sandbox-local-process'
 import type {
@@ -112,6 +117,65 @@ test('claude-code preserves a spaced executable path and explicit CLI arguments'
     'project',
   ])
   expect(chunks.some((chunk) => chunk.type === 'RUN_FINISHED')).toBe(true)
+})
+
+test('claude-code answers a second message after a run that starts with a tool call', async ({}, testInfo) => {
+  test.skip(process.platform === 'win32', 'The fake CLI uses a POSIX shebang')
+  const executable = testInfo.outputPath('fake-claude')
+  await mkdir(dirname(executable), { recursive: true })
+  // Runs one command with no text before it, then answers with its own prompt.
+  await writeFile(
+    executable,
+    [
+      '#!/usr/bin/env node',
+      'const print = (line) => console.log(JSON.stringify(line))',
+      'let prompt = ""',
+      'process.stdin.on("data", (data) => (prompt += data))',
+      'process.stdin.on("end", () => {',
+      'const id = `toolu_${process.pid}`',
+      'print({ type: "assistant", message: { id: `${id}_call`, content: [{ type: "tool_use", id, name: "Bash", input: { command: "ls" } }] }, parent_tool_use_id: null })',
+      'print({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: id, content: "a.ts" }] }, parent_tool_use_id: null })',
+      'print({ type: "assistant", message: { id: `${id}_text`, content: [{ type: "text", text: `Prompt: ${prompt}` }] }, parent_tool_use_id: null })',
+      'print({ type: "result", subtype: "success", result: "", usage: { input_tokens: 1, output_tokens: 1 } })',
+      '})',
+    ].join('\n') + '\n',
+    { mode: 0o700 },
+  )
+
+  const client = new ChatClient({
+    threadId: 'thread-claude-code-second-message',
+    connection: fetchServerSentEvents('http://localhost/api/agent', {
+      fetchClient: async (url, init) => {
+        const { messages, threadId, runId } = await chatParamsFromRequest(
+          new Request(url, init),
+        )
+        return toServerSentEventsResponse(
+          chat({
+            adapter: claudeCodeText('haiku', {
+              claudeExecutable: executable,
+              extraArgs: [],
+              emitDiff: false,
+              authMode: 'host',
+            }),
+            middleware: [withSandbox(sandbox)],
+            messages,
+            threadId,
+            runId,
+          }),
+        )
+      },
+    }),
+  })
+
+  await client.sendMessage('List the files.')
+  await client.sendMessage('Which one is the largest?')
+
+  expect(client.getError()).toBeUndefined()
+  expect(client.getMessages().at(-1)?.parts.at(-1)).toMatchObject({
+    type: 'text',
+    content:
+      'Prompt: Previous conversation:\nUser: List the files.\nAssistant: Prompt: List the files.\n\nWhich one is the largest?',
+  })
 })
 
 test.describe('claude-code harness (gated live smoke)', () => {

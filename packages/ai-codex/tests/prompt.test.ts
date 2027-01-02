@@ -74,6 +74,32 @@ describe('buildPrompt', () => {
     )
   })
 
+  // `useChat` sends such a turn without a `content` field, not with `null`.
+  it('skips an assistant tool-call-only turn that has no content field', () => {
+    const { prompt } = buildPrompt(
+      [
+        user('list files'),
+        {
+          role: 'assistant',
+          toolCalls: [
+            {
+              id: 't1',
+              type: 'function',
+              function: { name: 'ls', arguments: '{}' },
+            },
+          ],
+        } as unknown as ModelMessage,
+        { role: 'tool', content: 'file-a', toolCallId: 't1' },
+        assistant('There is one file.'),
+        user('thanks, which one?'),
+      ],
+      undefined,
+    )
+    expect(prompt).toBe(
+      'Previous conversation:\nUser: list files\nAssistant: There is one file.\n\nthanks, which one?',
+    )
+  })
+
   it('extracts text from content-part arrays and ignores non-text parts', () => {
     const { prompt } = buildPrompt(
       [

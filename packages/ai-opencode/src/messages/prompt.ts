@@ -7,7 +7,7 @@ export interface BuiltPrompt {
 }
 
 function extractText(content: ModelMessage['content']): string {
-  if (content === null) return ''
+  if (content === null || content === undefined) return ''
   if (typeof content === 'string') return content
   return content
     .map((part) =>

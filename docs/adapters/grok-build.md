@@ -232,7 +232,7 @@ export function useCodingAgent() {
 }
 ```
 
-On a resumed session, the adapter sends only the latest user message. The agent already has the rest.
+On a resumed session, the adapter sends only the latest user message. The agent already has the rest. Without a session id, a new session starts. The adapter sends it the text of the earlier messages, without the tool calls and their results.
 
 ## Give the agent your own tools
 

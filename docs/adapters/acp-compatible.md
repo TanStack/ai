@@ -277,7 +277,7 @@ export async function POST(request: Request) {
 }
 ```
 
-On a resumed session, the adapter sends only the last user message. The agent already has the rest. For the client half, see [Resume a session](./claude-code#resume-a-session) on the Claude Code page. Use your `<name>.session-id` as the event name.
+On a resumed session, the adapter sends only the last user message. The agent already has the rest. Without a session id, a new session starts. The adapter sends it the text of the earlier messages, without the tool calls and their results. For the client half, see [Resume a session](./claude-code#resume-a-session) on the Claude Code page. Use your `<name>.session-id` as the event name.
 
 ## Typed output
 
