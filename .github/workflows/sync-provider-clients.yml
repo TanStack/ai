@@ -30,13 +30,20 @@ jobs:
           persist-credentials: true # sync job pushes regenerated clients
 
       - name: Continue the sync branch if it exists
+        id: branch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           branch=refs/remotes/origin/automated/sync-provider-clients
           if git show-ref --verify --quiet "$branch" && ! git merge-base --is-ancestor "$branch" HEAD; then
             git switch --detach "$branch"
-            git merge --no-edit origin/main
+            # A release deletes the changeset this branch edits. Drop it here;
+            # the commit step writes it again. Other conflicts still fail.
+            if ! git merge --no-edit origin/main; then
+              git rm --quiet --ignore-unmatch .changeset/sync-provider-clients.md
+              git commit --no-edit
+              echo "resolved=true" >> $GITHUB_OUTPUT
+            fi
           fi
 
       - name: Setup Tools
@@ -48,9 +55,12 @@ jobs:
 
       - name: Check for package changes
         id: changes
+        env:
+          RESOLVED: ${{ steps.branch.outputs.resolved }}
         run: |
           git add -- packages/
-          if git diff --cached --quiet -- packages/; then
+          # A resolved merge must be pushed even when nothing was regenerated.
+          if git diff --cached --quiet -- packages/ && [ "$RESOLVED" != "true" ]; then
             echo "changed=false" >> $GITHUB_OUTPUT
           else
             echo "changed=true" >> $GITHUB_OUTPUT
@@ -77,7 +87,7 @@ jobs:
           }
           NODE
           git add -- .changeset/
-          git commit -m "chore: sync provider clients"
+          git diff --cached --quiet || git commit -m "chore: sync provider clients"
           # GITHUB_TOKEN pushes do not start the PR Test / E2E workflows.
           # After this job, a maintainer must run those checks from the
           # Actions tab or push an empty commit to automated/sync-provider-clients.
