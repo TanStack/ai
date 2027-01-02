@@ -283,6 +283,7 @@ import { Route as ApiSandboxBridgeActivityRouteImport } from './routes/api.sandb
 import { Route as ApiSandboxDurabilityRouteImport } from './routes/api.sandbox-durability'
 import { Route as ApiSandboxFilePersistenceRouteImport } from './routes/api.sandbox-file-persistence'
 import { Route as ApiSandboxLocalProcessExecRouteImport } from './routes/api.sandbox-local-process-exec'
+import { Route as ApiSandboxSetupEnvRouteImport } from './routes/api.sandbox-setup-env'
 import { Route as ApiSandboxToolHistoryRouteImport } from './routes/api.sandbox-tool-history'
 import { Route as ApiSandboxedChatToolRouteImport } from './routes/api.sandboxed-chat-tool'
 import { Route as ApiServerToolStoreWireRouteImport } from './routes/api.server-tool-store-wire'
@@ -1788,6 +1789,11 @@ const ApiSandboxLocalProcessExecRoute =
     path: '/api/sandbox-local-process-exec',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiSandboxSetupEnvRoute = ApiSandboxSetupEnvRouteImport.update({
+  id: '/api/sandbox-setup-env',
+  path: '/api/sandbox-setup-env',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSandboxToolHistoryRoute = ApiSandboxToolHistoryRouteImport.update({
   id: '/api/sandbox-tool-history',
   path: '/api/sandbox-tool-history',
@@ -2290,6 +2296,7 @@ export interface FileRoutesByFullPath {
   '/api/sandbox-durability': typeof ApiSandboxDurabilityRoute
   '/api/sandbox-file-persistence': typeof ApiSandboxFilePersistenceRoute
   '/api/sandbox-local-process-exec': typeof ApiSandboxLocalProcessExecRoute
+  '/api/sandbox-setup-env': typeof ApiSandboxSetupEnvRoute
   '/api/sandbox-tool-history': typeof ApiSandboxToolHistoryRoute
   '/api/sandboxed-chat-tool': typeof ApiSandboxedChatToolRoute
   '/api/server-tool-store-wire': typeof ApiServerToolStoreWireRoute
@@ -2609,6 +2616,7 @@ export interface FileRoutesByTo {
   '/api/sandbox-durability': typeof ApiSandboxDurabilityRoute
   '/api/sandbox-file-persistence': typeof ApiSandboxFilePersistenceRoute
   '/api/sandbox-local-process-exec': typeof ApiSandboxLocalProcessExecRoute
+  '/api/sandbox-setup-env': typeof ApiSandboxSetupEnvRoute
   '/api/sandbox-tool-history': typeof ApiSandboxToolHistoryRoute
   '/api/sandboxed-chat-tool': typeof ApiSandboxedChatToolRoute
   '/api/server-tool-store-wire': typeof ApiServerToolStoreWireRoute
@@ -2929,6 +2937,7 @@ export interface FileRoutesById {
   '/api/sandbox-durability': typeof ApiSandboxDurabilityRoute
   '/api/sandbox-file-persistence': typeof ApiSandboxFilePersistenceRoute
   '/api/sandbox-local-process-exec': typeof ApiSandboxLocalProcessExecRoute
+  '/api/sandbox-setup-env': typeof ApiSandboxSetupEnvRoute
   '/api/sandbox-tool-history': typeof ApiSandboxToolHistoryRoute
   '/api/sandboxed-chat-tool': typeof ApiSandboxedChatToolRoute
   '/api/server-tool-store-wire': typeof ApiServerToolStoreWireRoute
@@ -3250,6 +3259,7 @@ export interface FileRouteTypes {
     | '/api/sandbox-durability'
     | '/api/sandbox-file-persistence'
     | '/api/sandbox-local-process-exec'
+    | '/api/sandbox-setup-env'
     | '/api/sandbox-tool-history'
     | '/api/sandboxed-chat-tool'
     | '/api/server-tool-store-wire'
@@ -3569,6 +3579,7 @@ export interface FileRouteTypes {
     | '/api/sandbox-durability'
     | '/api/sandbox-file-persistence'
     | '/api/sandbox-local-process-exec'
+    | '/api/sandbox-setup-env'
     | '/api/sandbox-tool-history'
     | '/api/sandboxed-chat-tool'
     | '/api/server-tool-store-wire'
@@ -3888,6 +3899,7 @@ export interface FileRouteTypes {
     | '/api/sandbox-durability'
     | '/api/sandbox-file-persistence'
     | '/api/sandbox-local-process-exec'
+    | '/api/sandbox-setup-env'
     | '/api/sandbox-tool-history'
     | '/api/sandboxed-chat-tool'
     | '/api/server-tool-store-wire'
@@ -4208,6 +4220,7 @@ export interface RootRouteChildren {
   ApiSandboxDurabilityRoute: typeof ApiSandboxDurabilityRoute
   ApiSandboxFilePersistenceRoute: typeof ApiSandboxFilePersistenceRoute
   ApiSandboxLocalProcessExecRoute: typeof ApiSandboxLocalProcessExecRoute
+  ApiSandboxSetupEnvRoute: typeof ApiSandboxSetupEnvRoute
   ApiSandboxToolHistoryRoute: typeof ApiSandboxToolHistoryRoute
   ApiSandboxedChatToolRoute: typeof ApiSandboxedChatToolRoute
   ApiServerToolStoreWireRoute: typeof ApiServerToolStoreWireRoute
@@ -6169,6 +6182,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSandboxLocalProcessExecRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/sandbox-setup-env': {
+      id: '/api/sandbox-setup-env'
+      path: '/api/sandbox-setup-env'
+      fullPath: '/api/sandbox-setup-env'
+      preLoaderRoute: typeof ApiSandboxSetupEnvRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/sandbox-tool-history': {
       id: '/api/sandbox-tool-history'
       path: '/api/sandbox-tool-history'
@@ -6824,6 +6844,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSandboxDurabilityRoute: ApiSandboxDurabilityRoute,
   ApiSandboxFilePersistenceRoute: ApiSandboxFilePersistenceRoute,
   ApiSandboxLocalProcessExecRoute: ApiSandboxLocalProcessExecRoute,
+  ApiSandboxSetupEnvRoute: ApiSandboxSetupEnvRoute,
   ApiSandboxToolHistoryRoute: ApiSandboxToolHistoryRoute,
   ApiSandboxedChatToolRoute: ApiSandboxedChatToolRoute,
   ApiServerToolStoreWireRoute: ApiServerToolStoreWireRoute,

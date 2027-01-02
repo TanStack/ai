@@ -494,6 +494,39 @@ describe('createBootstrapShell', () => {
     expect(Object.keys(result.env)).toHaveLength(2)
   })
 
+  it('reads the single-quoted `export -p` of dash and busybox ash', async () => {
+    const fake = makeExecFakeHandle([
+      {
+        cmdOut: '',
+        rc: 0,
+        newCwd: '/app',
+        exports: [
+          "export PLAIN='x y'",
+          "export EMPTY=''",
+          "export QUOTE='it'\"'\"'s'",
+          "export LINES='one",
+          "two'",
+          "export SLASH='a\\nb'",
+          'export UNSET',
+          'export BASH="say \\"hi\\" for \\$5',
+          'bye"',
+        ],
+      },
+    ])
+    const shell = await createBootstrapShell(fake.handle)
+    await shell.run('true')
+
+    const state = await shell.forkState()
+    expect(state.env).toEqual({
+      PLAIN: 'x y',
+      EMPTY: '',
+      QUOTE: "it's",
+      LINES: 'one\ntwo',
+      SLASH: 'a\\nb',
+      BASH: 'say "hi" for $5\nbye',
+    })
+  })
+
   it('uses the exec-backed shell (no spawn) when writableStdin is false', async () => {
     const fake = makeExecFakeHandle([
       { cmdOut: 'installed', rc: 0, newCwd: '/work', exports: [] },

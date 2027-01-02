@@ -10,7 +10,7 @@
  * Cloudflare providers.
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, watch as watchFs } from 'node:fs'
+import { existsSync, realpathSync, watch as watchFs } from 'node:fs'
 import * as fsp from 'node:fs/promises'
 import * as path from 'node:path'
 import {
@@ -766,8 +766,26 @@ export class LocalProcessHandle implements SandboxHandle {
     return resolved
   }
 
+  /**
+   * The part of `p` below the root, when `p` is already a host path, such as
+   * the one that `pwd` prints in a sandbox shell (with symlinks resolved).
+   */
+  private fromHostRoot(p: string): string | undefined {
+    // A removed root has no real path, and a later write creates it again.
+    const roots = existsSync(this.root)
+      ? [this.root, realpathSync(this.root)]
+      : [this.root]
+    for (const root of roots) {
+      if (p === root || p.startsWith(root + path.sep)) {
+        return path.relative(root, p)
+      }
+    }
+    return undefined
+  }
+
   private resolveCwd(cwd: string | undefined): string {
-    return cwd ? this.resolve(cwd) : this.root
+    // A host path here is what `pwd` printed: don't join it to the root again.
+    return cwd ? this.resolve(this.fromHostRoot(cwd) ?? cwd) : this.root
   }
 
   /**

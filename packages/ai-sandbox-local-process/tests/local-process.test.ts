@@ -483,6 +483,35 @@ describe('local-process + bootstrap + ensure', () => {
     // this package already uses.
   }, 30_000)
 
+  it('runs parallel setup steps in the directory and env of the serial shell', async () => {
+    const sbx = await fresh()
+    // A linked root: `pwd` then prints a different path than the sandbox dir.
+    const link = `${sbx.id}-link`
+    await fsp.symlink(sbx.id, link)
+    const linked = await localProcessSandbox({ dir: link }).create({})
+    await bootstrapWorkspace(
+      linked,
+      defineWorkspace({
+        source: { type: 'none' },
+        setup: ({ serial, parallel }) => {
+          serial('mkdir app && cd app && export SETUP_VALUE="it\'s set"')
+          parallel(['printf %s "$SETUP_VALUE" > value.txt'])
+        },
+      }),
+    )
+    expect(await linked.fs.read('/workspace/app/value.txt')).toBe("it's set")
+    await fsp.unlink(link)
+    await sbx.destroy()
+  }, 30_000)
+
+  it('writes to an absolute path after the workspace was removed', async () => {
+    const sbx = await fresh()
+    await sbx.fs.remove('/workspace')
+    await sbx.fs.write('/result.txt', 'ok')
+    expect(await sbx.fs.read('/workspace/result.txt')).toBe('ok')
+    await sbx.destroy()
+  })
+
   it('ensure() creates a sandbox and resumes it on a second run', async () => {
     const def = defineSandbox({
       id: 'lp-repo',
