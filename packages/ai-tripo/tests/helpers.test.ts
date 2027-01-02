@@ -110,6 +110,18 @@ describe('checkTripoRig', () => {
     )
   })
 
+  it.each([Number.NaN, -1, Number.POSITIVE_INFINITY, 2_147_483_648])(
+    'rejects a pollInterval of %s before any request',
+    async (pollInterval) => {
+      const fetch = fakeFetch()
+
+      await expect(checkRig(fetch, glbUrl, { pollInterval })).rejects.toThrow(
+        `tripo: pollInterval must be a finite number between 0 and 2147483647 (received ${pollInterval}).`,
+      )
+      expect(fetch).not.toHaveBeenCalled()
+    },
+  )
+
   it('rejects with the abort reason during the wait and sends no more requests', async () => {
     const fetch = fakeFetch(
       { task_id: 'rc-1' },
