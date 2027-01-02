@@ -1,5 +1,39 @@
 # @tanstack/ai-mcp
 
+## 1.7.0
+
+### Minor Changes
+
+- [#2607](https://github.com/TanStack/ai/pull/2607) [`c862527`](https://github.com/TanStack/ai/commit/c8625279e7552e610532e384ec352b6f9122bc16) - The devtools have a new **MCP** tab. For a `chat({ mcp })` run, it shows each MCP server with its name and version, its tools, and the reason when tool discovery fails.
+
+  - `@tanstack/ai`: in development, `chat({ mcp })` sends its servers to the devtools as an `mcp:state` CUSTOM chunk. It sends the chunk only when `NODE_ENV` is `development`. The snapshot omits transport settings.
+  - `@tanstack/ai-client`: sends the tagged snapshot to the devtools. Your own `mcp:state` events still reach `onCustomEvent`.
+  - `@tanstack/ai-event-client`: new `mcp:snapshot` event, with the types `MCPSnapshotEvent`, `MCPServerSnapshot`, and `MCPToolSnapshot`.
+  - `@tanstack/ai-mcp`: `MCPClient` has `serverInfo`, the name and version that the server sends when the client connects.
+
+- [#2731](https://github.com/TanStack/ai/pull/2731) [`efab606`](https://github.com/TanStack/ai/commit/efab60606360258425dc3100ec3228bf71dd1e89) - Opt in to MCP list changes with `createMCPServer({ listChanges })`. Publish tool, resource, or prompt changes to subscribed HTTP clients and refresh the affected list from a client callback.
+
+- [#2539](https://github.com/TanStack/ai/pull/2539) [`be1b8e3`](https://github.com/TanStack/ai/commit/be1b8e370431e4acbb3c9c80d2b0a195fdfa7479) - Check short-lived, single-use OAuth state in the MCP redirect helper.
+
+  To upgrade a redirect token store:
+
+  - Add `consumePending` to your `McpTokenStore`, or to the `createUserMcpTokenStore` backend. It must atomically delete the record whose `state` matches, and return `true` only if it deleted a record.
+  - Implement the methods that load and save pending records. They are now required.
+  - Save and return every pending field, including the new `state` and `expiresAt`.
+  - Do not rely on `clearPending` or `deletePending` for cleanup. The helper no longer calls them.
+
+  A failed callback no longer deletes tokens that are already saved. A new authorization no longer reuses an expired pending record.
+
+  If you pass `code` directly to `finishMCPOAuthRedirect`, also pass the callback `state`. If a redirect is in progress during the upgrade, start it again.
+
+### Patch Changes
+
+- [#2684](https://github.com/TanStack/ai/pull/2684) [`bf0bb0b`](https://github.com/TanStack/ai/commit/bf0bb0b160399fc7f8cf42ba007cd18c6d097b0c) - `createHarnessMcpServer` built-in tools (`chat`, `steer`, `cancel`, `approve`, `reject`, `resolve`, `answer`, `status`, `append`) now refuse arguments they do not list, so a typo such as `attachment` fails instead of being dropped. Each `chat` attachment kind and each `resolve` decision is strict too. `chat` lists the `{ path }` attachment only when the server has `filePaths`, because a server without them refuses every path. The `decisions` argument of `resolve` now has a description.
+
+- Updated dependencies [[`9ef2381`](https://github.com/TanStack/ai/commit/9ef238130d64ce40bb5a2f0f9b671ba9d82f1cec), [`2e9ecdd`](https://github.com/TanStack/ai/commit/2e9ecdd292cd334550f4d5bb3172c6e4c0ce1d1f), [`c84fc6a`](https://github.com/TanStack/ai/commit/c84fc6a0dfec36a1efd99593fae67a9625c19222), [`1c8900b`](https://github.com/TanStack/ai/commit/1c8900bc300ecc88d4633699269e8e46346422e8), [`5a91c55`](https://github.com/TanStack/ai/commit/5a91c550c79f9bdb4d541ba11552bd37bad4797f), [`c862527`](https://github.com/TanStack/ai/commit/c8625279e7552e610532e384ec352b6f9122bc16), [`9ff6a19`](https://github.com/TanStack/ai/commit/9ff6a19a2e95e650a4175b522bf9befc7eee97be), [`a85c206`](https://github.com/TanStack/ai/commit/a85c206322bf8948853fc6562f53518a88e24645), [`ac8aace`](https://github.com/TanStack/ai/commit/ac8aacede0d7badf39f51b317b90981b7ba03788), [`9c8c1a8`](https://github.com/TanStack/ai/commit/9c8c1a8eecf9706724a01d45ad6cc101bdb7b78c), [`45b204c`](https://github.com/TanStack/ai/commit/45b204cb89039ca56e36a6f74b5d13134545b99d), [`ab9eca4`](https://github.com/TanStack/ai/commit/ab9eca496e8f59842375b5335fc28a0f6bed9ed0), [`882f4a9`](https://github.com/TanStack/ai/commit/882f4a9d2ff1d4af11a1eadceda82d3b265f0819)]:
+  - @tanstack/ai@1.18.0
+  - @tanstack/ai-harness@0.11.1
+
 ## 1.6.0
 
 ### Minor Changes

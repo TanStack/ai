@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-deepgram",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Deepgram adapter for TanStack AI live speech-to-text (Nova-3 and Flux).",
   "author": "Tanner Linsley",
   "license": "MIT",

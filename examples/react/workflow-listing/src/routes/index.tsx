@@ -102,7 +102,10 @@ function ListingPage() {
           setApprovalId(id)
           setPhase('approval')
         }
-        if (event.type === 'CUSTOM' && event.name === 'workflow.signal.awaited') {
+        if (
+          event.type === 'CUSTOM' &&
+          event.name === 'workflow.signal.awaited'
+        ) {
           setPhase('signal')
         }
       })
@@ -117,8 +120,7 @@ function ListingPage() {
     <div className="mx-auto flex min-h-screen max-w-2xl flex-col gap-4 p-4 text-white">
       <h1 className="text-xl">Publish a listing</h1>
       <p className="text-sm text-gray-400">
-        The draft is stored. Approval and the catalog event resume the same
-        run.
+        The draft is stored. Approval and the catalog event resume the same run.
       </p>
       <form
         className="flex gap-2"

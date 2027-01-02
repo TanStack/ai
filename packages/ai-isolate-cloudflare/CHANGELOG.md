@@ -1,5 +1,14 @@
 # @tanstack/ai-isolate-cloudflare
 
+## 1.1.3
+
+### Patch Changes
+
+- [#2787](https://github.com/TanStack/ai/pull/2787) [`cd2622e`](https://github.com/TanStack/ai/commit/cd2622e90af639a66beaa6811caf9c91bfe79eae) - Send each tool the input it had when the Code Mode program called it. Before, a program that changed one object between calls sent the last values with every call. An input that JSON cannot hold, such as a `BigInt`, now fails inside the program, so `try/catch` works. A Daytona v0 run now ends when the program ends, also when a timer is still active. Deploy your Cloudflare Worker again to get this fix.
+
+- Updated dependencies [[`cd2622e`](https://github.com/TanStack/ai/commit/cd2622e90af639a66beaa6811caf9c91bfe79eae)]:
+  - @tanstack/ai-isolate@1.3.1
+
 ## 1.1.2
 
 ### Patch Changes

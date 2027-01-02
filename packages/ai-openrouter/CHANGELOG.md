@@ -1,5 +1,24 @@
 # @tanstack/ai-openrouter
 
+## 1.5.0
+
+### Minor Changes
+
+- [#2569](https://github.com/TanStack/ai/pull/2569) [`5a91c55`](https://github.com/TanStack/ai/commit/5a91c550c79f9bdb4d541ba11552bd37bad4797f) - `decide()` takes a `wrapFetch` option, the same as `chat()` and `generateTranscription()`. It wraps the fetch of that one evaluate request, so a call can send its own headers, such as a trace id, or time the request. The evaluate adapters of OpenAI, Gemini, OpenRouter, TypeSafe, Ollaya, Neon, Cloudflare (REST path), and Vercel AI Gateway support it. When the adapter config has its own `fetch`, the wrapper wraps that `fetch`.
+
+### Patch Changes
+
+- [#2805](https://github.com/TanStack/ai/pull/2805) [`97df499`](https://github.com/TanStack/ai/commit/97df499e359b0f7954baed87404435aade507797) - Report a chat stream with no events as an error. When a server answered 200 with no stream event (LM Studio does this when the base URL has no `/v1`), the run ended with no event, and `useChat` showed no answer and no error. The adapters now emit `RUN_ERROR` with code `incomplete-stream`. This also fixes `openRouterResponsesText` for an empty stream.
+
+- [#2766](https://github.com/TanStack/ai/pull/2766) [`14f3747`](https://github.com/TanStack/ai/commit/14f3747499ea493e7c6edd8a9cd7bcbcadf7bcda) - Parse `baseURL` with `URL` in the OpenRouter decider adapter so trailing slash
+  normalization and `/v1` replacement apply to `pathname` while preserving query
+  parameters.
+
+- [#2778](https://github.com/TanStack/ai/pull/2778) [`c0fc7d3`](https://github.com/TanStack/ai/commit/c0fc7d3334d119f643f06f47e48355be00a75b87) - Send inline audio with the matching OpenRouter format.
+
+- Updated dependencies [[`9ef2381`](https://github.com/TanStack/ai/commit/9ef238130d64ce40bb5a2f0f9b671ba9d82f1cec), [`2e9ecdd`](https://github.com/TanStack/ai/commit/2e9ecdd292cd334550f4d5bb3172c6e4c0ce1d1f), [`1c8900b`](https://github.com/TanStack/ai/commit/1c8900bc300ecc88d4633699269e8e46346422e8), [`5a91c55`](https://github.com/TanStack/ai/commit/5a91c550c79f9bdb4d541ba11552bd37bad4797f), [`c862527`](https://github.com/TanStack/ai/commit/c8625279e7552e610532e384ec352b6f9122bc16), [`9ff6a19`](https://github.com/TanStack/ai/commit/9ff6a19a2e95e650a4175b522bf9befc7eee97be), [`a85c206`](https://github.com/TanStack/ai/commit/a85c206322bf8948853fc6562f53518a88e24645), [`ac8aace`](https://github.com/TanStack/ai/commit/ac8aacede0d7badf39f51b317b90981b7ba03788), [`9c8c1a8`](https://github.com/TanStack/ai/commit/9c8c1a8eecf9706724a01d45ad6cc101bdb7b78c), [`45b204c`](https://github.com/TanStack/ai/commit/45b204cb89039ca56e36a6f74b5d13134545b99d), [`ab9eca4`](https://github.com/TanStack/ai/commit/ab9eca496e8f59842375b5335fc28a0f6bed9ed0), [`882f4a9`](https://github.com/TanStack/ai/commit/882f4a9d2ff1d4af11a1eadceda82d3b265f0819)]:
+  - @tanstack/ai@1.18.0
+
 ## 1.4.2
 
 ### Patch Changes
