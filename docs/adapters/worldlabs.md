@@ -151,6 +151,8 @@ The package exports the list as `WORLDLABS_WORLD_MODELS`.
 
 Optional metadata: `displayName`, `seed`, `tags`, `disableRecaption`, and `permission`.
 
+The adapter rejects an empty `images` list, a non-finite `azimuth`, and — when `wait` is not `false` — a `pollIntervalMs` that is not a finite number greater than 0 and at most 2147483647, before it creates a job.
+
 ## Advanced
 
 ### What the result holds

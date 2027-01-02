@@ -44,6 +44,8 @@ type WorldOperation =
   | WorldlabsGetMarbleV1OperationsOperationIdResponse
 
 const DEFAULT_POLL_INTERVAL_MS = 2_000
+// `setTimeout` clamps a delay above this to about 1 ms instead of waiting.
+const MAX_POLL_INTERVAL_MS = 2_147_483_647
 
 /**
  * World Labs Marble adapter. Starts a world generation job and, by default,
@@ -84,6 +86,7 @@ export class WorldLabsWorldAdapter<
     )
 
     try {
+      validateWorldOptions(modelOptions)
       const started = await this.startGeneration({
         prompt,
         modelOptions,
@@ -224,6 +227,46 @@ export function createWorldLabsWorld<TModel extends WorldLabsWorldModel>(
   config?: Omit<WorldLabsWorldConfig, 'apiKey'>,
 ): WorldLabsWorldAdapter<TModel> {
   return new WorldLabsWorldAdapter(model, { ...config, apiKey })
+}
+
+// Reject options the wire format or the poll timer would silently mangle,
+// before the generate request creates (and bills) a job: an empty `images`
+// list still selects the multi-image prompt type, a non-finite `azimuth`
+// serialises to `null`, and a `pollIntervalMs` of Infinity or above
+// 2^31 - 1 passes the `> 0` check in `pollUntilDone` only for `setTimeout`
+// to clamp it to about 1 ms, turning the poll into a busy loop against the
+// operations endpoint. `pollIntervalMs` is only checked when the call will
+// actually poll.
+function validateWorldOptions(
+  options?: WorldLabsWorldProviderOptions,
+): void {
+  if (options?.images !== undefined) {
+    if (!Array.isArray(options.images) || options.images.length === 0) {
+      throw new Error(
+        'World Labs: modelOptions.images must contain at least one image.',
+      )
+    }
+    for (const [index, image] of options.images.entries()) {
+      if (image.azimuth !== undefined && !Number.isFinite(image.azimuth)) {
+        throw new Error(
+          `World Labs: modelOptions.images[${index}].azimuth must be a finite number (received ${image.azimuth}).`,
+        )
+      }
+    }
+  }
+
+  const pollIntervalMs = options?.pollIntervalMs
+  if (
+    options?.wait !== false &&
+    pollIntervalMs !== undefined &&
+    (!Number.isFinite(pollIntervalMs) ||
+      pollIntervalMs <= 0 ||
+      pollIntervalMs > MAX_POLL_INTERVAL_MS)
+  ) {
+    throw new Error(
+      `World Labs: modelOptions.pollIntervalMs must be a finite number greater than 0 and at most ${MAX_POLL_INTERVAL_MS} (received ${pollIntervalMs}).`,
+    )
+  }
 }
 
 function buildWorldPrompt(
