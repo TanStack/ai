@@ -40,3 +40,13 @@ export function createResponseStreamTextDecoder(): TextDecoder {
 
   return new globalThis.TextDecoder()
 }
+
+export function cancelUnusedResponse(result: unknown): void {
+  if (typeof Response === 'undefined' || !(result instanceof Response)) return
+  if (!result.body || result.body.locked) return
+  try {
+    void result.body.cancel().catch(() => {})
+  } catch {
+    // Cleanup must not change the outcome of a stopped run.
+  }
+}

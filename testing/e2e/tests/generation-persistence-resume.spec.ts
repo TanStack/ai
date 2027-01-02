@@ -77,6 +77,59 @@ test.describe('generation persistence (durable mid-run reload)', () => {
   })
 
   for (const kind of ['GenerationClient', 'VideoGenerationClient'] as const) {
+    for (const action of [
+      kind === 'GenerationClient' ? 'stop' : 'dispose',
+    ] as const) {
+      test(`${kind} closes a response delivered after ${action}`, async () => {
+        let closed!: () => void
+        const disconnected = new Promise<void>((resolve) => {
+          closed = resolve
+        })
+        const server = createServer((_request, response) => {
+          response.on('close', closed)
+          response.writeHead(200, { 'Content-Type': 'text/event-stream' })
+          response.write(': waiting\n\n')
+        })
+        await new Promise<void>((resolve) =>
+          server.listen(0, '127.0.0.1', resolve),
+        )
+        const address = server.address()
+        if (!address || typeof address === 'string')
+          throw new Error('Missing port')
+        let release!: () => void
+        const gate = new Promise<void>((resolve) => {
+          release = resolve
+        })
+        let arrived!: () => void
+        const responseArrived = new Promise<void>((resolve) => {
+          arrived = resolve
+        })
+        const fetcher = async () => {
+          const response = await fetch(`http://127.0.0.1:${address.port}/`)
+          arrived()
+          await gate
+          return response
+        }
+        const client =
+          kind === 'GenerationClient'
+            ? new GenerationClient({ threadId: 'late-response', fetcher })
+            : new VideoGenerationClient({ threadId: 'late-response', fetcher })
+        try {
+          const pending = client.generate({ prompt: 'test' })
+          await responseArrived
+          client[action]()
+          release()
+          await pending
+          await disconnected
+          expect(client.getError()).toBeUndefined()
+        } finally {
+          client.dispose()
+          server.closeAllConnections()
+          await new Promise<void>((resolve) => server.close(() => resolve()))
+        }
+      })
+    }
+
     test(`${kind} does not open a joinRun request when mount hydration settles after dispose`, async () => {
       let releaseHydration!: () => void
       const hydrationGate = new Promise<void>((resolve) => {
