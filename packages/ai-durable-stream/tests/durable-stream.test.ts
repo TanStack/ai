@@ -1606,6 +1606,51 @@ describe('durableStream takeover sequencing', () => {
       ),
     ).toThrow(/producerEpoch/)
   })
+
+  it('rejects reconnect and timeout options that would unbound the retry loop or timers', () => {
+    const server = makeProtocolServer()
+    const attempt = (options: Parameters<typeof durableStream>[1]) => () =>
+      durableStream(
+        new Request('https://app.test/api/chat?runId=run-bad-options'),
+        {
+          server: 'https://ds.test',
+          fetch: server.fetchStub,
+          ...options,
+        },
+      )
+
+    // `consecutiveReadFailures > NaN` is never true, so a NaN (or infinite)
+    // cap would retry a failing read forever instead of surfacing the error.
+    for (const maxReadFailures of [Number.NaN, -1, 1.5, Infinity]) {
+      expect(attempt({ reconnect: { maxReadFailures } })).toThrow(
+        /maxReadFailures/,
+      )
+    }
+    // `setTimeout` clamps these to about 1 ms: a busy retry loop for the
+    // delay, an immediate abort for the operation timeout.
+    for (const delayMs of [Number.NaN, -1, Infinity, 2_147_483_648]) {
+      expect(attempt({ reconnect: { delayMs } })).toThrow(/delayMs/)
+    }
+    for (const operationTimeoutMs of [
+      Number.NaN,
+      -1,
+      Infinity,
+      2_147_483_648,
+    ]) {
+      expect(attempt({ operationTimeoutMs })).toThrow(/operationTimeoutMs/)
+    }
+
+    // Boundary values stay accepted: no retries, no delay, and the largest
+    // delay `setTimeout` takes without clamping.
+    expect(
+      attempt({
+        reconnect: { maxReadFailures: 0, delayMs: 0 },
+        operationTimeoutMs: 2_147_483_647,
+      }),
+    ).not.toThrow()
+    // Nothing was sent for any of the rejected options.
+    expect(server.requests).toHaveLength(0)
+  })
 })
 
 describe('durableStream first-append seeding', () => {

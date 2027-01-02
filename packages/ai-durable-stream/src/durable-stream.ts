@@ -1,3 +1,4 @@
+import * as z from 'zod/mini'
 import { resolveResumeRunId } from '@tanstack/ai'
 import type {
   MemoryStreamInit,
@@ -501,6 +502,32 @@ export function durableStream(
   const maxReadFailures = options.reconnect?.maxReadFailures ?? 10
   const readRetryDelayMs = options.reconnect?.delayMs ?? 250
   const operationTimeoutMs = options.operationTimeoutMs ?? 30_000
+  // These three bound the reconnect loop and the operation timers, so an
+  // invalid value must fail here rather than silently unbound them: the
+  // retry check is `consecutiveReadFailures > maxReadFailures`, which is
+  // never true for `NaN` (or `Infinity`), and `setTimeout` clamps a `NaN`,
+  // negative, infinite, or over-`2^31 - 1` delay to about 1 ms — turning
+  // the retry delay into a busy loop and the operation timeout into an
+  // immediate abort. Same fail-fast shape as `producerEpoch` below.
+  const maxReadFailuresSchema = z
+    .number()
+    .check(z.int(), z.nonnegative(), z.lte(Number.MAX_SAFE_INTEGER))
+  const timerMsSchema = z.number().check(z.nonnegative(), z.lte(2_147_483_647))
+  if (!maxReadFailuresSchema.safeParse(maxReadFailures).success) {
+    throw new DurableStreamError(
+      `maxReadFailures must be a non-negative safe integer: ${maxReadFailures}`,
+    )
+  }
+  if (!timerMsSchema.safeParse(readRetryDelayMs).success) {
+    throw new DurableStreamError(
+      `reconnect.delayMs must be a finite number between 0 and 2147483647: ${readRetryDelayMs}`,
+    )
+  }
+  if (!timerMsSchema.safeParse(operationTimeoutMs).success) {
+    throw new DurableStreamError(
+      `operationTimeoutMs must be a finite number between 0 and 2147483647: ${operationTimeoutMs}`,
+    )
+  }
 
   // create / append / close go through this so a stalled backend can't hang the
   // operation forever. Each call gets a fresh timeout; long-poll `read` calls
