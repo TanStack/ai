@@ -2153,6 +2153,55 @@ describe('ChatClient devtools bridge', () => {
     client.dispose()
   })
 
+  it.each(['execution', 'validation'])(
+    'drops the tool result when clear interrupts %s',
+    async (phase) => {
+      let start!: () => void
+      let release!: () => void
+      const started = new Promise<void>((resolve) => {
+        start = resolve
+      })
+      const pending = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const tool = toolDefinition({
+        name: 'lookup',
+        description: 'Look up a value',
+        outputSchema: z.string().refine(async () => {
+          start()
+          await pending
+          return true
+        }),
+      }).client(async (_input, ctx) => {
+        if (phase === 'execution') {
+          start()
+          await pending
+          ctx?.abortSignal?.throwIfAborted()
+        }
+        return 'ok'
+      })
+      const client = createClient({
+        connection: createRunTrackingAdapter(
+          [
+            createToolCallChunks([
+              { id: 'one', name: 'lookup', arguments: '{}' },
+            ]),
+          ],
+          [],
+        ),
+        tools: [tool],
+      })
+      const done = client.sendMessage('go')
+      await started
+      client.clear()
+      release()
+      await done
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(eventClientMock.emitted('tools:result:added')).toHaveLength(0)
+      client.dispose()
+    },
+  )
+
   it('keeps delayed client tool results linked to their original run context', async () => {
     let resolveTool!: (output: unknown) => void
     let markToolStarted!: () => void
