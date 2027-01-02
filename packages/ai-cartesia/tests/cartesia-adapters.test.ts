@@ -9,44 +9,55 @@ const logger = resolveDebugOption(false)
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Cartesia adapters', () => {
-  it('sends Sonic speech options and returns audio', async () => {
-    const fetchMock = vi.fn(
-      async (_input: RequestInfo | URL, _init?: RequestInit) =>
-        new Response(new Uint8Array([1, 2, 3]), {
-          headers: { 'x-request-id': 'speech-1' },
-        }),
-    )
+  it.each([
+    [0.6, 0.5],
+    [1.2, 0.8],
+    [1.5, 2],
+  ])(
+    'sends Sonic speed %s and volume %s and returns audio',
+    async (speed, volume) => {
+      const fetchMock = vi.fn(
+        async (_input: RequestInfo | URL, _init?: RequestInit) =>
+          new Response(new Uint8Array([1, 2, 3]), {
+            headers: { 'x-request-id': 'speech-1' },
+          }),
+      )
 
-    const result = await createCartesiaSpeech('sonic-3.6', 'test-key', {
-      fetch: fetchMock,
-    }).generateSpeech({
-      model: 'sonic-3.6',
-      text: 'hello',
-      voice: 'voice-1',
-      speed: 1.2,
-      modelOptions: { language: 'en', volume: 0.8 },
-      logger,
-    })
+      const result = await createCartesiaSpeech('sonic-3.6', 'test-key', {
+        fetch: fetchMock,
+      }).generateSpeech({
+        model: 'sonic-3.6',
+        text: 'hello',
+        voice: 'voice-1',
+        speed,
+        modelOptions: { language: 'en', volume },
+        logger,
+      })
 
-    const [url, init] = fetchMock.mock.calls[0]!
-    expect(url).toBe('https://api.cartesia.ai/tts/bytes')
-    const headers = new Headers(init?.headers)
-    expect(headers.get('authorization')).toBe('Bearer test-key')
-    expect(headers.get('cartesia-version')).toBe('2026-08-14')
-    expect(JSON.parse(String(init?.body))).toMatchObject({
-      model_id: 'sonic-3.6',
-      transcript: 'hello',
-      voice: 'voice-1',
-      output_format: { container: 'mp3', sample_rate: 44100, bit_rate: 128000 },
-      language: 'en',
-      generation_config: { speed: 1.2, volume: 0.8 },
-    })
-    expect(result).toMatchObject({
-      id: 'speech-1',
-      audio: 'AQID',
-      format: 'mp3',
-    })
-  })
+      const [url, init] = fetchMock.mock.calls[0]!
+      expect(url).toBe('https://api.cartesia.ai/tts/bytes')
+      const headers = new Headers(init?.headers)
+      expect(headers.get('authorization')).toBe('Bearer test-key')
+      expect(headers.get('cartesia-version')).toBe('2026-08-14')
+      expect(JSON.parse(String(init?.body))).toMatchObject({
+        model_id: 'sonic-3.6',
+        transcript: 'hello',
+        voice: 'voice-1',
+        output_format: {
+          container: 'mp3',
+          sample_rate: 44100,
+          bit_rate: 128000,
+        },
+        language: 'en',
+        generation_config: { speed, volume },
+      })
+      expect(result).toMatchObject({
+        id: 'speech-1',
+        audio: 'AQID',
+        format: 'mp3',
+      })
+    },
+  )
 
   it.each([
     ['wav', 'wav'],
@@ -186,7 +197,13 @@ describe('Cartesia adapters', () => {
     ).rejects.toThrow('400 nope')
   })
 
-  it('rejects speed and volume outside the Cartesia range before fetch', async () => {
+  it.each([
+    [0.5, 0.4],
+    [1.6, 3],
+    [Number.NaN, Number.NaN],
+    [Infinity, Infinity],
+    [-Infinity, -Infinity],
+  ])('rejects speed %s and volume %s before fetch', async (speed, volume) => {
     const fetchMock = vi.fn(async () => new Response(new Uint8Array([1])))
     const speech = createCartesiaSpeech('sonic-3.6', 'test-key', {
       fetch: fetchMock,
@@ -196,7 +213,7 @@ describe('Cartesia adapters', () => {
         model: 'sonic-3.6',
         text: 'hello',
         voice: 'voice-1',
-        speed: 0.5,
+        speed,
         logger,
       }),
     ).rejects.toThrow('Cartesia speech speed must be from 0.6 to 1.5')
@@ -205,33 +222,7 @@ describe('Cartesia adapters', () => {
         model: 'sonic-3.6',
         text: 'hello',
         voice: 'voice-1',
-        modelOptions: { volume: 3 },
-        logger,
-      }),
-    ).rejects.toThrow('Cartesia speech volume must be from 0.5 to 2')
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it('rejects NaN speed and volume before fetch', async () => {
-    const fetchMock = vi.fn(async () => new Response(new Uint8Array([1])))
-    const speech = createCartesiaSpeech('sonic-3.6', 'test-key', {
-      fetch: fetchMock,
-    })
-    await expect(
-      speech.generateSpeech({
-        model: 'sonic-3.6',
-        text: 'hello',
-        voice: 'voice-1',
-        speed: Number.NaN,
-        logger,
-      }),
-    ).rejects.toThrow('Cartesia speech speed must be from 0.6 to 1.5')
-    await expect(
-      speech.generateSpeech({
-        model: 'sonic-3.6',
-        text: 'hello',
-        voice: 'voice-1',
-        modelOptions: { volume: Number.NaN },
+        modelOptions: { volume },
         logger,
       }),
     ).rejects.toThrow('Cartesia speech volume must be from 0.5 to 2')

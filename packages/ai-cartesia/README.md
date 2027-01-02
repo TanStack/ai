@@ -13,7 +13,7 @@
 Cartesia text-to-speech and batch transcription adapters for TanStack AI.
 
 ```bash
-pnpm add @tanstack/ai @tanstack/ai-cartesia
+pnpm add @tanstack/ai @tanstack/ai-cartesia zod@4
 ```
 
 Set `CARTESIA_API_KEY` on your server. Then generate speech:
