@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/ai-workflow",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Durable TanStack AI agent orchestration powered by TanStack Workflow.",
   "author": "",
   "license": "MIT",

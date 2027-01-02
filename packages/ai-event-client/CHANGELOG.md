@@ -1,5 +1,18 @@
 # @tanstack/ai-event-client
 
+## 1.3.0
+
+### Minor Changes
+
+- [#2553](https://github.com/TanStack/ai/pull/2553) [`2e9ecdd`](https://github.com/TanStack/ai/commit/2e9ecdd292cd334550f4d5bb3172c6e4c0ce1d1f) - Add `hasAIDevtoolsListeners()`, `aiEventClient.hasActiveListeners()`, and `{ internal?: boolean }` subscription tracking in `@tanstack/ai-event-client`, gate server DevTools middleware and instrumentation emission in `@tanstack/ai` behind active listeners, and mark client bridge control subscriptions as internal in `@tanstack/ai-client`.
+
+- [#2607](https://github.com/TanStack/ai/pull/2607) [`c862527`](https://github.com/TanStack/ai/commit/c8625279e7552e610532e384ec352b6f9122bc16) - The devtools have a new **MCP** tab. For a `chat({ mcp })` run, it shows each MCP server with its name and version, its tools, and the reason when tool discovery fails.
+
+  - `@tanstack/ai`: in development, `chat({ mcp })` sends its servers to the devtools as an `mcp:state` CUSTOM chunk. It sends the chunk only when `NODE_ENV` is `development`. The snapshot omits transport settings.
+  - `@tanstack/ai-client`: sends the tagged snapshot to the devtools. Your own `mcp:state` events still reach `onCustomEvent`.
+  - `@tanstack/ai-event-client`: new `mcp:snapshot` event, with the types `MCPSnapshotEvent`, `MCPServerSnapshot`, and `MCPToolSnapshot`.
+  - `@tanstack/ai-mcp`: `MCPClient` has `serverInfo`, the name and version that the server sends when the client connects.
+
 ## 1.2.0
 
 ### Minor Changes

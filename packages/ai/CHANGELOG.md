@@ -1,5 +1,45 @@
 # @tanstack/ai
 
+## 1.18.0
+
+### Minor Changes
+
+- [#2569](https://github.com/TanStack/ai/pull/2569) [`5a91c55`](https://github.com/TanStack/ai/commit/5a91c550c79f9bdb4d541ba11552bd37bad4797f) - `decide()` takes a `wrapFetch` option, the same as `chat()` and `generateTranscription()`. It wraps the fetch of that one evaluate request, so a call can send its own headers, such as a trace id, or time the request. The evaluate adapters of OpenAI, Gemini, OpenRouter, TypeSafe, Ollaya, Neon, Cloudflare (REST path), and Vercel AI Gateway support it. When the adapter config has its own `fetch`, the wrapper wraps that `fetch`.
+
+- [#2607](https://github.com/TanStack/ai/pull/2607) [`c862527`](https://github.com/TanStack/ai/commit/c8625279e7552e610532e384ec352b6f9122bc16) - The devtools have a new **MCP** tab. For a `chat({ mcp })` run, it shows each MCP server with its name and version, its tools, and the reason when tool discovery fails.
+
+  - `@tanstack/ai`: in development, `chat({ mcp })` sends its servers to the devtools as an `mcp:state` CUSTOM chunk. It sends the chunk only when `NODE_ENV` is `development`. The snapshot omits transport settings.
+  - `@tanstack/ai-client`: sends the tagged snapshot to the devtools. Your own `mcp:state` events still reach `onCustomEvent`.
+  - `@tanstack/ai-event-client`: new `mcp:snapshot` event, with the types `MCPSnapshotEvent`, `MCPServerSnapshot`, and `MCPToolSnapshot`.
+  - `@tanstack/ai-mcp`: `MCPClient` has `serverInfo`, the name and version that the server sends when the client connects.
+
+- [#2551](https://github.com/TanStack/ai/pull/2551) [`9ff6a19`](https://github.com/TanStack/ai/commit/9ff6a19a2e95e650a4175b522bf9befc7eee97be) - Add an optional `maxRuns` eviction cap to `InMemoryRunStore` via `InMemoryRunStoreOptions`, evicting the oldest terminal runs first while keeping active runs.
+
+- [#2739](https://github.com/TanStack/ai/pull/2739) [`882f4a9`](https://github.com/TanStack/ai/commit/882f4a9d2ff1d4af11a1eadceda82d3b265f0819) - Use the run status to narrow `RunRecord` and `RunLogRecord`. Terminal runs require `finishedAt`. Failed runs also require `error`. When a run resumes, the built-in stores clear both fields.
+
+  For chat child runs, supply `parentRunId`, `subagentRunId`, and `name` together. A session index entry with `parentToolCallId` requires `parentThreadId`. If your store extends one of these interfaces, use a type intersection instead.
+
+### Patch Changes
+
+- [#2803](https://github.com/TanStack/ai/pull/2803) [`9ef2381`](https://github.com/TanStack/ai/commit/9ef238130d64ce40bb5a2f0f9b671ba9d82f1cec) - Reject a `pollInterval` in `generate3dModel()` (`wait` and `stream` modes) that is NaN, negative, infinite, or over 2147483647 before any job is created. `setTimeout` clamps those values to about 1 ms, so the status poll became a busy loop against the provider instead of the interval the caller asked for.
+
+- [#2553](https://github.com/TanStack/ai/pull/2553) [`2e9ecdd`](https://github.com/TanStack/ai/commit/2e9ecdd292cd334550f4d5bb3172c6e4c0ce1d1f) - Add `hasAIDevtoolsListeners()`, `aiEventClient.hasActiveListeners()`, and `{ internal?: boolean }` subscription tracking in `@tanstack/ai-event-client`, gate server DevTools middleware and instrumentation emission in `@tanstack/ai` behind active listeners, and mark client bridge control subscriptions as internal in `@tanstack/ai-client`.
+
+- [#2813](https://github.com/TanStack/ai/pull/2813) [`1c8900b`](https://github.com/TanStack/ai/commit/1c8900bc300ecc88d4633699269e8e46346422e8) - Keep video download buffering cancellable on abort or timeout.
+
+- [#2798](https://github.com/TanStack/ai/pull/2798) [`a85c206`](https://github.com/TanStack/ai/commit/a85c206322bf8948853fc6562f53518a88e24645) - A client tool that the user denies through a local approval now has `outcome: 'denied'` on its `tool-result` part, as a call that `chat()` denies does. `StreamProcessor.addToolResult` takes an optional `outcome`.
+
+- [#2781](https://github.com/TanStack/ai/pull/2781) [`ac8aace`](https://github.com/TanStack/ai/commit/ac8aacede0d7badf39f51b317b90981b7ba03788) - Prevent file operations from calling adapters when the abort signal is already aborted.
+
+- [#2790](https://github.com/TanStack/ai/pull/2790) [`9c8c1a8`](https://github.com/TanStack/ai/commit/9c8c1a8eecf9706724a01d45ad6cc101bdb7b78c) - `PunctuationStrategy` now recognizes Unicode terminal punctuation. Replies with marks such as `。` and `؟` update as they stream.
+
+- [#2799](https://github.com/TanStack/ai/pull/2799) [`45b204c`](https://github.com/TanStack/ai/commit/45b204cb89039ca56e36a6f74b5d13134545b99d) - Preserve the cancellation reason and call `onAbort` once when embedding middleware cancels the request and then throws in `onStart`.
+
+- [#2809](https://github.com/TanStack/ai/pull/2809) [`ab9eca4`](https://github.com/TanStack/ai/commit/ab9eca496e8f59842375b5335fc28a0f6bed9ed0) - Keep image, audio, and summary result transforms within the activity deadline.
+
+- Updated dependencies [[`2e9ecdd`](https://github.com/TanStack/ai/commit/2e9ecdd292cd334550f4d5bb3172c6e4c0ce1d1f), [`c862527`](https://github.com/TanStack/ai/commit/c8625279e7552e610532e384ec352b6f9122bc16)]:
+  - @tanstack/ai-event-client@1.3.0
+
 ## 1.17.0
 
 ### Minor Changes

@@ -1,5 +1,18 @@
 # @tanstack/ai-isolate-daytona
 
+## 1.2.0
+
+### Minor Changes
+
+- [#2777](https://github.com/TanStack/ai/pull/2777) [`41c0b01`](https://github.com/TanStack/ai/commit/41c0b01186949d0ff65666cd9ae212b0069b7f69) - Run Code Mode in a Daytona v2 sandbox: pass the sandbox from `daytona.v2.create()` (`@daytona/sdk` 2.20 or later) to `createDaytonaIsolateDriver()`. On a timeout or an abort, the driver also stops the code in the v2 sandbox. v0 sandboxes work as before.
+
+### Patch Changes
+
+- [#2787](https://github.com/TanStack/ai/pull/2787) [`cd2622e`](https://github.com/TanStack/ai/commit/cd2622e90af639a66beaa6811caf9c91bfe79eae) - Send each tool the input it had when the Code Mode program called it. Before, a program that changed one object between calls sent the last values with every call. An input that JSON cannot hold, such as a `BigInt`, now fails inside the program, so `try/catch` works. A Daytona v0 run now ends when the program ends, also when a timer is still active. Deploy your Cloudflare Worker again to get this fix.
+
+- Updated dependencies [[`cd2622e`](https://github.com/TanStack/ai/commit/cd2622e90af639a66beaa6811caf9c91bfe79eae)]:
+  - @tanstack/ai-isolate@1.3.1
+
 ## 1.1.3
 
 ### Patch Changes

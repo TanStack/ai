@@ -1,5 +1,21 @@
 # @tanstack/ai-cohere
 
+## 1.3.1
+
+### Patch Changes
+
+- [#2766](https://github.com/TanStack/ai/pull/2766) [`14f3747`](https://github.com/TanStack/ai/commit/14f3747499ea493e7c6edd8a9cd7bcbcadf7bcda) - The Cohere embedding adapter's `allowUrlFetch` download now refuses more
+  internal targets and re-checks every redirect hop. `0.0.0.0/8`, the
+  `100.64.0.0/10` shared address space, `192.0.0.0/24` and `198.18.0.0/15`,
+  multicast/reserved IPv4, `localhost.` with a trailing dot, and IPv6
+  loopback/unique-local/link-local/site-local/multicast plus private addresses
+  embedded in IPv4-mapped (`::ffff:0:0/96`), NAT64 (`64:ff9b::/96`), and 6to4
+  (`2002::/16`) literals are blocked. Each redirect hop's literal host is checked
+  before fetching; DNS resolution is not validated, so hostnames that resolve to
+  private addresses are not blocked.
+- Updated dependencies [[`9ef2381`](https://github.com/TanStack/ai/commit/9ef238130d64ce40bb5a2f0f9b671ba9d82f1cec), [`2e9ecdd`](https://github.com/TanStack/ai/commit/2e9ecdd292cd334550f4d5bb3172c6e4c0ce1d1f), [`1c8900b`](https://github.com/TanStack/ai/commit/1c8900bc300ecc88d4633699269e8e46346422e8), [`5a91c55`](https://github.com/TanStack/ai/commit/5a91c550c79f9bdb4d541ba11552bd37bad4797f), [`c862527`](https://github.com/TanStack/ai/commit/c8625279e7552e610532e384ec352b6f9122bc16), [`9ff6a19`](https://github.com/TanStack/ai/commit/9ff6a19a2e95e650a4175b522bf9befc7eee97be), [`a85c206`](https://github.com/TanStack/ai/commit/a85c206322bf8948853fc6562f53518a88e24645), [`ac8aace`](https://github.com/TanStack/ai/commit/ac8aacede0d7badf39f51b317b90981b7ba03788), [`9c8c1a8`](https://github.com/TanStack/ai/commit/9c8c1a8eecf9706724a01d45ad6cc101bdb7b78c), [`45b204c`](https://github.com/TanStack/ai/commit/45b204cb89039ca56e36a6f74b5d13134545b99d), [`ab9eca4`](https://github.com/TanStack/ai/commit/ab9eca496e8f59842375b5335fc28a0f6bed9ed0), [`882f4a9`](https://github.com/TanStack/ai/commit/882f4a9d2ff1d4af11a1eadceda82d3b265f0819)]:
+  - @tanstack/ai@1.18.0
+
 ## 1.3.0
 
 ### Minor Changes
