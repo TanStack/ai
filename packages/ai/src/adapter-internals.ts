@@ -97,6 +97,7 @@ export {
   transformMessagesForReplay,
   hashToolCallId,
 } from './utilities/replay-messages'
+export { toAnthropicOutputSchema } from './utilities/anthropic-output-schema'
 export type {
   ReplayMessages,
   ReplayToolIdRule,

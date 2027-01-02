@@ -145,9 +145,13 @@ export const BEDROCK_MODEL_REASONING: Readonly<Record<string, ModelReasoning>> =
  */
 export const BEDROCK_CLAUDE_NO_FORCED_TOOL_FAMILIES: ReadonlyArray<string> = [
   'claude-fable-5-1',
+  'claude-fable-5-2',
   'claude-mythos-5-1',
+  'claude-mythos-5-2',
   'claude-opus-5-5',
+  'claude-opus-5-6',
   'claude-sonnet-5-5',
+  'claude-sonnet-5-6',
 ]
 
 /** Models supported by the Bedrock Rerank API, separate from the chat catalog. */

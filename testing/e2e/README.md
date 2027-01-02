@@ -497,13 +497,14 @@ E2E_PROVIDERS=bedrock-converse pnpm --filter @tanstack/ai-e2e test:e2e --grep be
 
 To record a new response from AWS, set `BEDROCK_API_KEY` or `AWS_BEARER_TOKEN_BEDROCK`, leave `LLMOCK_URL` unset and run `pnpm --filter @tanstack/ai-e2e record`. Open `/bedrock-converse/chat` on the local app. The recorder forwards requests to Bedrock in `us-east-1`. Live requests can incur charges.
 
-Five dedicated specs cover additional cases.
+Six dedicated specs cover additional cases.
 
 - Truncated tool calls at `length` and retry middleware hit native aimock replay with no mount prefix through the shared [fixtures/truncated-tool-call/basic.json](fixtures/truncated-tool-call/basic.json) fixture in [tests/bedrock-converse-truncated-tool-call.spec.ts](tests/bedrock-converse-truncated-tool-call.spec.ts).
 - Prompt cache `metadata.cachePoint` placement, cache usage counters, `requestMetadata`, and `serviceTier` run against the `/bedrock-converse-cache` mount in [tests/bedrock-converse-cache.spec.ts](tests/bedrock-converse-cache.spec.ts).
 - HTTP 400 `ValidationException` headers and `RUN_ERROR` reporting run against the `/bedrock-converse-error` mount in [tests/bedrock-converse-error.spec.ts](tests/bedrock-converse-error.spec.ts).
 - Streams that end without `messageStop` and complete streams run against the `/bedrock-converse-incomplete-stream` mount in [tests/bedrock-converse-incomplete-stream.spec.ts](tests/bedrock-converse-incomplete-stream.spec.ts).
 - Context overflow during structured streaming reports a run error and usage in [tests/bedrock-converse-structured-overflow.spec.ts](tests/bedrock-converse-structured-overflow.spec.ts).
+- Structured output on a Claude model that rejects a forced tool runs against the `/bedrock-converse-structured-no-forced-tool` mount in [tests/bedrock-converse-structured-no-forced-tool.spec.ts](tests/bedrock-converse-structured-no-forced-tool.spec.ts).
 
 Unit tests for the Converse translation layer and adapter live in [packages/ai-bedrock/tests/converse/](../../packages/ai-bedrock/tests/converse/).
 
