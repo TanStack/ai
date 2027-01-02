@@ -745,6 +745,10 @@ export class OllamaTextAdapter<TModel extends string> extends BaseTextAdapter<
                 ? ollamaImageFromUrl(part.source.value)
                 : ollamaImageBytes(part.source.value),
             )
+          } else if (msg.role === 'user') {
+            throw new Error(
+              `Ollama text adapter does not support content part of type '${part.type}'. Supported types: text, image.`,
+            )
           }
         }
       } else {

@@ -122,6 +122,8 @@ Each request also cleans the history:
 - An answer that failed or was aborted is left out, with its tool results.
 - A tool call with no result gets the result `No result provided`.
 
+Attachments in user messages stay in the request. Not every adapter can send every attachment. For example, `ollamaText` throws an error for a PDF. Remove the attachment from the messages first.
+
 All of this changes only the request. Your saved history stays the same. A message with no `source` counts as same-source, so its signatures go back as they are.
 
 ## Advanced

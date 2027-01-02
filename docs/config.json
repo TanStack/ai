@@ -1874,7 +1874,7 @@
           "label": "Multimodal Content",
           "to": "advanced/multimodal-content",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-12-26"
+          "updatedAt": "2027-01-02"
         },
         {
           "label": "Files API",
@@ -1892,7 +1892,7 @@
           "label": "Runtime Adapter Switching",
           "to": "advanced/runtime-adapter-switching",
           "addedAt": "2026-04-15",
-          "updatedAt": "2026-10-22"
+          "updatedAt": "2027-01-02"
         },
         {
           "label": "Tree-Shaking",
