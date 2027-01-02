@@ -33,9 +33,12 @@ export interface UthanaMotion3dProviderOptions {
    * built-in character id. Defaults to Uthana's "Tar".
    */
   character_id?: string
-  /** Files to download for each motion. Default `['fbx']`. */
+  /**
+   * Files to download for each motion. Must be a non-empty list with no
+   * duplicates. Default `['fbx']`.
+   */
   formats?: Array<UthanaMotion3dFormat>
-  /** Frame rate of the downloaded files. */
+  /** Frame rate of the downloaded files: 24, 30, or 60. */
   fps?: 24 | 30 | 60
   /** Uthana's faster mode. Default false. */
   fast?: boolean
@@ -80,6 +83,48 @@ function jobError(job: UthanaJob): string | undefined {
 
 function isFormat(value: string): value is UthanaMotion3dFormat {
   return value === 'fbx' || value === 'glb'
+}
+
+/**
+ * Reject options Uthana cannot honour before a job is created, so no job is
+ * billed for a clip the caller did not ask for. Without this, a non-finite
+ * `duration` serialises to `null` in the GraphQL variables and Uthana uses
+ * its default length, and an unsupported `fps` or `formats` value is stored
+ * in the job id only to be filtered out when the files are downloaded, which
+ * silently falls back to Uthana's default frame rate or to FBX.
+ */
+function validateMotionOptions(
+  duration: number | undefined,
+  modelOptions: UthanaMotion3dProviderOptions,
+) {
+  if (duration !== undefined && (!Number.isFinite(duration) || duration <= 0)) {
+    throw new Error(
+      `Uthana: duration must be a finite number greater than 0 (received ${duration}).`,
+    )
+  }
+  const { formats, fps } = modelOptions
+  if (fps !== undefined && fps !== 24 && fps !== 30 && fps !== 60) {
+    throw new Error(`Uthana: fps must be 24, 30, or 60 (received ${fps}).`)
+  }
+  if (formats !== undefined) {
+    if (
+      !Array.isArray(formats) ||
+      formats.length === 0 ||
+      Array.from(formats).some((format) => !isFormat(format))
+    ) {
+      const received = Array.isArray(formats)
+        ? formats.join(', ') || '[]'
+        : String(formats)
+      throw new Error(
+        `Uthana: formats must be a non-empty list containing only "fbx" and "glb" (received ${received}).`,
+      )
+    }
+    if (new Set(formats).size !== formats.length) {
+      throw new Error(
+        `Uthana: formats must not contain duplicates (received ${formats.join(', ')}).`,
+      )
+    }
+  }
 }
 
 /**
@@ -144,6 +189,7 @@ export class UthanaMotion3dAdapter<
   ): Promise<Motion3dJobResult> {
     const { logger } = options
     const modelOptions = { ...this.defaults, ...options.modelOptions }
+    validateMotionOptions(options.duration, modelOptions)
     logger.request(
       `activity=generate3dMotion provider=uthana model=${this.model}`,
       { provider: 'uthana', model: this.model },

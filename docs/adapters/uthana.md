@@ -199,7 +199,7 @@ Pass the id as a string literal.
 | `text-to-motion-3.0-lite` | 5 to 10 seconds | About $0.10 per second of motion |
 | `text-to-motion-3.0-mini` | 5 to 10 seconds | About $0.075 per second of motion |
 
-Prices are from the Uthana docs and can change. Set the length with `duration`, in seconds.
+Prices are from the Uthana docs and can change. Set the length with `duration`, in seconds. The adapter rejects a `duration` that is not a finite number greater than 0, an `fps` other than 24, 30, or 60, and a `formats` list that is empty, has duplicates, or holds anything but `'fbx'` and `'glb'`, before it creates a job.
 
 A 3.0 job makes a source video first. Then Uthana takes the motion out of that video. The job result names the generated video.
 
