@@ -1,7 +1,7 @@
 import { EventType } from '@tanstack/ai'
 import { isRecord } from '../utils'
 import { isHumanTarget } from '../log-records'
-import { InputStoredError } from '../log'
+import { InputStoredError, OfferRevokedError } from '../log'
 import { LogOwnedElsewhereError } from '../ownership'
 import { HARNESS_EVENTS, InputRejectedError } from '../types'
 import {
@@ -58,6 +58,11 @@ export type Admission =
   | { refused: string }
   | { rejected: string }
 
+export interface CancelBatch {
+  records: Array<HarnessRecord>
+  atWrite?: () => Array<HarnessRecord>
+}
+
 /** What `accept` stores with an input besides the input itself. */
 interface AcceptOptions {
   /**
@@ -77,12 +82,16 @@ interface AcceptOptions {
   offer?: () => Promise<OfferedHarnessInput>
   /** More records for the append of a new input. */
   records?: Array<HarnessRecord>
+  /** During `rejectIf`, `prepareCancel` sets `atWrite` for a waiting turn. */
+  cancel?: CancelBatch
   /**
    * Called once the input is new, before its append. A reason stores
    * `harness.input.rejected` in that same append and returns
    * `{ rejected: reason }`. Turn records are left out.
    */
-  rejectIf?: (input: HarnessInput) => string | undefined
+  rejectIf?: (
+    input: HarnessInput,
+  ) => string | undefined | Promise<string | undefined>
 }
 
 /** The offer that the next `accept` applies. See `applyOffer`. */
@@ -194,8 +203,11 @@ export abstract class SessionInputs<
       }
       case 'cancel': {
         const operationId = input.operationId ?? this.activeTurn?.id
-        return operationId === undefined
-          ? undefined
+        if (operationId === undefined) return undefined
+        // The sender owns the turn even when someone else answered a wait.
+        const turn = this.logWriter?.state.thread.tree.get(operationId)
+        return turn?.kind === 'turn'
+          ? { runId: operationId, ...idOf(turn.user) }
           : this.startedBy(operationId)
       }
       case 'cancelInput':
@@ -763,6 +775,8 @@ export abstract class SessionInputs<
       options.traceparent === undefined
         ? {}
         : { traceparent: options.traceparent }
+    // A faster access check must not let a retry claim the original cancel's id.
+    if (previous && input.op === 'cancel') await previous
     const known = this.knownAdmission(inputId, inputKey(input, sender.user))
     const consumes = offer ? [inputId] : []
     if (known) {
@@ -778,11 +792,21 @@ export abstract class SessionInputs<
     this.admitted.set(inputId, inputKey(input, sender.user))
     // The previous input with `rejectIf` is stored and applied first. See
     // `accept`.
-    if (previous) await previous
+    if (previous && input.op !== 'cancel') await previous
     // Before the append, so the decision and the record are one batch.
     // A crash then leaves the input absent, or rejected, never pending.
-    const reason = options.rejectIf?.(input)
+    let reason: string | undefined
     try {
+      // The previous owner may have saved more results since our last read.
+      if (
+        input.op === 'cancel' &&
+        options.rejectIf &&
+        !(await this.writer.own())
+      ) {
+        throw new LogOwnedElsewhereError(this.storeLogId)
+      }
+      const decision = options.rejectIf?.(input)
+      reason = decision instanceof Promise ? await decision : decision
       const records =
         reason !== undefined
           ? [{ type: 'harness.input.rejected' as const, inputId, reason }]
@@ -802,11 +826,15 @@ export abstract class SessionInputs<
           },
           ...records,
         ],
-        { consumes },
+        { consumes, atWrite: options.cancel?.atWrite },
       )
     } catch (error) {
       // Not stored, so a retry with the same id is a new input.
       this.admitted.delete(inputId)
+      if (error instanceof OfferRevokedError) {
+        await this.refuseOffer(inputId, 'revoked')
+        return { refused: 'revoked' }
+      }
       // Another host stored the id, and this host has its record now: the
       // input is a duplicate or a conflict.
       if (error instanceof InputStoredError) {
@@ -1121,6 +1149,7 @@ export abstract class SessionInputs<
           ignore(
             session.cancel({
               operationId: input.operationId,
+              results: input.results,
               inputId,
               ...asUser,
             }),
@@ -1466,7 +1495,10 @@ export abstract class SessionInputs<
     if (admission === 'offered') return { inputId, status: 'queued' }
     const kept = this.inputRecords.receipt(inputId)
     if (kept) return kept
-    const operationId = this.writer.state.inputs.get(inputId)?.operationId
+    const logged = this.writer.state.inputs.get(inputId)
+    if (logged?.status === 'rejected')
+      return { inputId, status: 'rejected', reason: rejectedReason(logged) }
+    const operationId = logged?.operationId
     return {
       inputId,
       status: 'accepted',

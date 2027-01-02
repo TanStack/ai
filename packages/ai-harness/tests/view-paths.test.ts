@@ -915,6 +915,74 @@ describe('session view inputs', () => {
 })
 
 describe('session view interrupts', () => {
+  it.each(['sending', 'offline'])(
+    'keeps the last client result on Stop (%s)',
+    async (mode) => {
+      const cancel = vi.fn(async () => accepted)
+      const held = gate()
+      const resolve = vi.fn(async () => {
+        if (mode === 'offline') throw new Error('offline')
+        await held.opened
+        return accepted
+      })
+      const snapshot = sessionSnapshot({
+        status: 'requires_action',
+        interrupts: [
+          {
+            id: 'tab',
+            reason: 'tanstack:client_tool_execution',
+            toolCallId: 'c1',
+            metadata: {
+              'tanstack:interruptBinding': {
+                v: 1,
+                kind: 'client-tool-execution',
+                interruptId: 'tab',
+                toolName: 'title',
+                toolCallId: 'c1',
+                outputSchemaHash: 'out',
+                responseSchemaHash: 'response',
+              },
+            },
+          },
+        ],
+      })
+      const { view } = await openView({
+        snapshot: () => snapshot,
+        resolve,
+        cancel,
+      })
+      view.store.get().clientTools[0]!.resolve('Known title')
+      expect(resolve).toHaveBeenCalledOnce()
+      if (mode === 'offline')
+        await waitFor(() =>
+          expect(view.store.get().clientTools).toHaveLength(1),
+        )
+      await view.cancel()
+      held.open()
+      expect(cancel).toHaveBeenCalledWith({
+        operationId: 'op-1',
+        results: [{ interruptId: 'tab', output: 'Known title' }],
+      })
+    },
+  )
+
+  it('targets only the known continuation when approval wins before the next snapshot', async () => {
+    const cancel = vi.fn(
+      async ({ operationId } = { operationId: '' }): Promise<Receipt> =>
+        operationId === 'op-2'
+          ? accepted
+          : { status: 'rejected', inputId: 'stop', reason: 'busy' },
+    )
+    const { view } = await openView({
+      snapshot: () => waiting,
+      resolve: async () => ({ ...accepted, operationId: 'op-2' }),
+      cancel,
+    })
+    view.approveAll()
+    await view.cancel()
+    expect(cancel).toHaveBeenLastCalledWith({ operationId: 'op-2' })
+  })
+
   it('answers an approval with edited arguments and an input request in one resolve', async () => {
     const snapshot = vi.fn(() => sessionSnapshot())
     snapshot.mockReturnValueOnce(stopped)

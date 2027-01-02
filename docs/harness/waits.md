@@ -123,6 +123,63 @@ The tool pays 40 and the turn finishes. Two inputs answer waits:
 
 Both are inputs. An answer that reaches another instance waits in the log until the owner takes it. `host.submit` stores an answer for a thread that has no open session.
 
+## Stop the turn
+
+Call `view.cancel()` to end the whole answer. To skip one tool and let the model answer, decline its approval.
+
+The view automatically sends any [client tool results](./custom-ui#run-a-tool-in-the-browser) it already has. If validation fails, the session records an error for that tool and keeps the other results.
+
+For client tools from a [plugin with `lifetime: 'turn'`](./plugins#clean-up-resources), Stop uses the JSON Schema saved with the wait. This schema can omit custom checks such as Zod's `.refine()`. Stop can then accept a result that `resolve` rejects.
+
+For a wait with `turn: true`, call `session.cancel({ operationId: wait.runId })` on the server or `client.cancel({ operationId: wait.runId })` in the browser. Without an id, `cancel()` only stops a running turn.
+
+Once the session accepts the stop, it keeps the text and finished results. It cancels the remaining calls and makes no more model calls for that turn. Queued prompts can run, and you can send a new prompt.
+
+You can stop a waiting turn this way when all its waits are approvals or client tools on the main turn. The session refuses other waits, including a child agent's wait or a handoff, with `unsupported_wait`.
+
+If the session accepts an approval first, `resolve` starts a new operation. While the view still shows the old wait, `view.cancel()` can stop the new operation if that view sent the approval. Cancelling that operation before the tool runs can leave the approval open. To end the answer, use the `runId` of the remaining wait.
+
+Upgrade every host and worker that shares the session log before you call `cancel` on a waiting turn. An older worker can take a queued request without closing the waits or saving the results. Before you roll back, stop sending these requests and drain any queued or scheduled ones.
+
+### Keep a browser result with `client.cancel()`
+
+If you use `client.cancel()` directly, include any finished client tool results in the request. Each entry in `results` takes the tool's `waitId` as `interruptId` and either `output` or an `error` string.
+
+Suppose the assistant calls two tools. The browser can read the page title immediately, but publishing the page needs approval.
+
+Find the `readPageTitle` call in the session snapshot. Save the title now so the Stop button can send it later.
+
+```ts
+import { createHarnessClient } from '@tanstack/ai-harness/client'
+
+const client = createHarnessClient({ url: '/api/harness', threadId: 'ticket-7' })
+const { pendingWaits } = await client.snapshot()
+const wait = pendingWaits.find(
+  (item) =>
+    item.turn &&
+    item.kind === 'client-tool' &&
+    item.interrupt?.metadata?.toolName === 'readPageTitle',
+)
+
+const stop = document.querySelector<HTMLButtonElement>('#stop')
+if (wait && stop) {
+  const pageTitle = document.title
+  stop.onclick = () =>
+    client.cancel({
+      operationId: wait.runId,
+      results: [{ interruptId: wait.waitId, output: pageTitle }],
+    })
+}
+```
+
+The transcript keeps the title. The session cancels the publish call.
+
+You need `cancel` access for the run and `answer` access to include results, even for a scheduled stop. With [`membersOnly()`](./shared-threads), members can stop their own runs. The thread owner can stop any run in the thread.
+
+In a shared thread, `host.sessions.unshare()` and [`host.revoke()`](./access#use-your-own-access-tables) invalidate the user's queued requests to stop a waiting turn. A request still on its way to the queue or already writing to storage can finish.
+
+Changing a role with `host.sessions.share()` leaves queued work in place. To cancel it too, call `host.revoke()`. This also stops the user's other work on the thread and removes their schedules.
+
 ## How a wait ends
 
 Each wait ends with one outcome:

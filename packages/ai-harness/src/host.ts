@@ -25,6 +25,7 @@ import {
   WORK_OPS,
   createInputId,
   createMessageId,
+  isOfferedInputRecord,
   offeredInputRecord,
   settledMessages,
   storedUser,
@@ -2666,6 +2667,22 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
       if (entry?.harness === undefined) return
       const harness = entry.harness
       const logId = logIdOf({ tenantId, logId: threadId })
+      const offer = (
+        inputId: string,
+        record: Parameters<LogStore['offerInput']>[0]['record'],
+      ) => logStore.offerInput({ logId, harness, inputId, record })
+      // Only the log owner can consume a Stop another host already queued.
+      const pending = await logStore.listOfferedInputs({ logId })
+      for (const { inputId, record } of pending) {
+        if (!isOfferedInputRecord(record) || record.user?.id !== userId)
+          continue
+        if (record.input.op !== 'cancel') continue
+        await offer(createInputId(), {
+          type: 'harness.offer.rejected',
+          inputId,
+          reason: 'revoked',
+        })
+      }
       const state = await loadLogState({
         store: logStore,
         logId,
@@ -2675,10 +2692,6 @@ export function createHarnessHost<U extends HarnessUser = HarnessUser>(
       /** The sessions here stopped the operations that they know. */
       const isKnownHere = (operationId: string) =>
         open.some((session) => session.operation(operationId) !== undefined)
-      const offer = (
-        inputId: string,
-        record: Parameters<LogStore['offerInput']>[0]['record'],
-      ) => logStore.offerInput({ logId, harness, inputId, record })
       for (const logged of root.inputs.values()) {
         const isTheirs =
           logged.user?.id === userId && WORK_OPS.has(logged.input.op)

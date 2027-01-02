@@ -1101,9 +1101,14 @@ export function createHarnessClient<THarness extends AnyHarness>(
         undefined,
         request?.signal,
       ),
-    cancel: ({ operationId } = {}, request) =>
+    cancel: ({ operationId, results, inputId } = {}, request) =>
       send(
-        { op: 'cancel', ...(operationId ? { operationId } : {}) },
+        {
+          op: 'cancel',
+          ...(operationId ? { operationId } : {}),
+          ...(results ? { results } : {}),
+          ...(inputId ? { inputId } : {}),
+        },
         undefined,
         request?.signal,
       ),

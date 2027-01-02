@@ -2166,6 +2166,13 @@ export abstract class SessionState<
   protected async saveInterrupted(turn: InterruptedTurn | undefined) {
     const logged = this.writer.state.thread.interrupted
     if (stableJson(logged) === stableJson(turn ?? null)) return
+    const records = this.interruptEndRecords(turn)
+    await this.writer.append(records)
+    if (records.length > 1) this.armSchedules()
+  }
+
+  protected interruptEndRecords(turn?: InterruptedTurn): Array<ThreadRecord> {
+    const logged = this.writer.state.thread.interrupted
     // The expiry wakes of the interrupts that ended: no worker must wake.
     const kept = new Set(turn?.interrupts.map((interrupt) => interrupt.id))
     const { schedules } = this.writer.state.thread
@@ -2175,11 +2182,7 @@ export abstract class SessionState<
         ? []
         : [{ type: 'harness.schedule.done' as const, scheduleId }]
     })
-    await this.writer.append([
-      { type: 'harness.interrupted', turn: turn ?? null },
-      ...wakes,
-    ])
-    if (wakes.length > 0) this.armSchedules()
+    return [{ type: 'harness.interrupted', turn: turn ?? null }, ...wakes]
   }
 
   /**

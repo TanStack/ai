@@ -516,6 +516,7 @@ describe('chat turns', () => {
       () => {},
     )
 
+    expect(session.snapshot().pendingWaits).toEqual([])
     const events = (await collect(turn.events({ from: '0' }))).map(
       ({ event }) => event,
     )

@@ -137,6 +137,10 @@ export async function authorizeInput({
   // A `human` wait takes an operator, not the user who waits for a person.
   const isHuman = action === 'answer' && wait?.kind === 'human'
   await authorize(isHuman ? 'operator' : action, run, wait)
+  // Supplying results writes to the transcript just like an answer.
+  if (input.op === 'cancel' && input.results?.length) {
+    await authorize('answer', run, wait)
+  }
 }
 
 /** @internal The action that `authorize` gets for an input. */
@@ -465,20 +469,32 @@ export function sessionHandle<THarness extends AnyHarness>({
     )
   }
   /**
-   * A call that stores no input: it runs after `authorize` allows `action`.
+   * A call that stores no input: check its action or the input it schedules.
    * With a guard, `runOf` gives the run that the call targets, when it
    * targets one.
    */
   const acting = <T>(
-    action: AccessAction,
+    action: AccessAction | HarnessInput,
     call: (target: Session<THarness>) => Promise<T>,
     runOf?: (
       target: Session<THarness>,
     ) => AccessRun | undefined | Promise<AccessRun | undefined>,
   ) => {
-    live(action)
+    live(typeof action === 'string' ? action : actionOf(action))
     return run(async (target) => {
-      if (guard) await guard.authorize(action, await runOf?.(target))
+      if (guard) {
+        const accessRun = await runOf?.(target)
+        if (typeof action === 'string') {
+          await guard.authorize(action, accessRun)
+        } else {
+          await authorizeInput({
+            authorize: guard.authorize,
+            input: action,
+            run: accessRun,
+            wait: undefined,
+          })
+        }
+      }
       return call(target)
     })
   }
@@ -633,7 +649,7 @@ export function sessionHandle<THarness extends AnyHarness>({
       // a cancel is checked with its run from the log, which must exist now.
       schedule: (options: Parameters<Session<THarness>['schedule']>[0]) =>
         acting(
-          actionOf(options.input),
+          options.input,
           (target) => target.schedule(as(options)),
           async (target) => {
             const found = await target.loggedRun(options.input)

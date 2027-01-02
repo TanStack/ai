@@ -270,6 +270,8 @@ export class InputStoredError extends Error {
   }
 }
 
+export class OfferRevokedError extends Error {}
+
 // The harness wrote every record of these types, so the fields are its own.
 function isHarnessRecord(record: LogRecord): record is HarnessRecord {
   return HARNESS_RECORD_TYPES.has(record.type)
@@ -1658,11 +1660,17 @@ export async function loggedTargetOf({
       }
       return { run: startedBy(wait.runId), wait: answered }
     }
-    case 'cancel':
+    case 'cancel': {
+      const { operationId } = input
+      if (operationId === undefined) return { run: null }
+      const turn = root.thread.tree.get(operationId)
       return {
         run:
-          input.operationId === undefined ? null : startedBy(input.operationId),
+          turn?.kind === 'turn'
+            ? { runId: operationId, ...by(turn.user) }
+            : startedBy(operationId),
       }
+    }
     case 'cancelInput': {
       const logged = inputs.find((item) => item.inputId === input.inputId)
       return {
@@ -1737,6 +1745,12 @@ function deltaKey(thread: string, operationId: string, event: StreamChunk) {
   return JSON.stringify([thread, operationId, rest])
 }
 
+interface AppendOptions {
+  consumes?: ReadonlyArray<string>
+  /** Build extra records after earlier writes have updated the transcript. */
+  atWrite?: () => ReadonlyArray<HarnessRecord>
+}
+
 /** A session's view of its log. It is also the session's {@link EventFeed}. */
 export interface LogWriter extends EventFeed {
   readonly threadId: string
@@ -1753,7 +1767,7 @@ export interface LogWriter extends EventFeed {
    */
   append: (
     records: ReadonlyArray<LogRecord>,
-    options?: { consumes?: ReadonlyArray<string> },
+    options?: AppendOptions,
   ) => Promise<void>
   /**
    * Offer `record` to the owner of the log, for a host that cannot write to
@@ -2232,14 +2246,10 @@ export class SharedLog<TState = unknown> {
       publish: (operationId, event) => {
         if (!isDropped()) this.publish(threadId, operationId, event)
       },
-      append: (records, appendOptions) =>
+      append: (records, options) =>
         isDropped()
           ? refused()
-          : this.append(
-              threadId,
-              redact(records),
-              appendOptions?.consumes ?? [],
-            ),
+          : this.append(threadId, records, redact, options),
       offer: (inputId, record) => this.offer(threadId, inputId, redact(record)),
       offered: () => this.offered(threadId),
       stage: (records, toolCallId) => {
@@ -2427,10 +2437,12 @@ export class SharedLog<TState = unknown> {
   private append(
     thread: string,
     records: ReadonlyArray<LogRecord>,
-    consumes: ReadonlyArray<string>,
+    redact: <T>(value: T) => T,
+    { consumes = [], atWrite }: AppendOptions = {},
   ) {
+    const redacted = redact(records)
     this.consumes.push(...consumes)
-    for (const record of records) {
+    for (const record of redacted) {
       // The records of a tool call land in the same append as its result.
       const toolCallId = resultCallOf(record)
       if (toolCallId !== undefined) {
@@ -2442,7 +2454,13 @@ export class SharedLog<TState = unknown> {
       this.pending.push(normalize(this.stamp(record, thread)))
     }
     this.pendingKey = undefined
-    return this.flush()
+    if (!atWrite) return this.flush()
+    const pending = this.takePending()
+    return this.enqueue(() => {
+      for (const record of redact(atWrite()))
+        pending.batch.push(normalize(this.stamp(record, thread)))
+      return this.write(pending.batch, pending.consumes)
+    })
   }
 
   private stage(
@@ -2717,6 +2735,12 @@ export class SharedLog<TState = unknown> {
     try {
       await this.appendOnce({ seq, epoch, batch, consumes })
     } catch (error) {
+      if (error instanceof OfferRevokedError) {
+        // Keep the events queued ahead of the refused input.
+        const first = batch.findIndex((r) => r.type === 'harness.input')
+        if (first > 0) await this.write(batch.slice(0, first))
+        throw error
+      }
       // Another host took the log: this host reads on.
       if (error instanceof OwnershipLostError) this.lose(error)
       else this.fail(error)
@@ -2871,20 +2895,48 @@ export class SharedLog<TState = unknown> {
       records: batch,
       ...(consumes.length > 0 ? { consumes } : {}),
     }
-    try {
-      await this.store.append(append)
-      return
-    } catch (error) {
-      if (await this.landed(write)) return
-      const isFinal =
-        error instanceof LogConflictError || error instanceof OwnershipLostError
-      if (isFinal) throw error
-    }
-    try {
-      await this.store.append(append)
-    } catch (error) {
-      if (await this.landed(write)) return
-      throw error
+    // A queued Stop can lose access during validation, behind another
+    // write, or before a failed write retries. Check at each attempt.
+    const stop =
+      consumes.length &&
+      batch.find((record) => {
+        if (!isHarnessRecord(record) || record.type !== 'harness.input')
+          return false
+        const { input, inputId } = record
+        if (input.op !== 'cancel' || !consumes.includes(inputId)) return false
+        // Even a rejected Stop can carry browser results in its input.
+        return (
+          input.results?.length ||
+          batch.some(
+            (r) => r.type === 'harness.input.applied' && r.inputId === inputId,
+          )
+        )
+      })
+    for (let attempt = 0; ; attempt++) {
+      try {
+        if (stop) {
+          const pending = await this.offered(threadOf(stop, this.rootThread))
+          if (
+            pending.some(
+              ({ record }) =>
+                record.type === 'harness.offer.rejected' &&
+                record.inputId === stop.inputId,
+            )
+          )
+            throw new OfferRevokedError()
+        }
+        await this.store.append(append)
+        return
+      } catch (error) {
+        if (error instanceof OfferRevokedError) throw error
+        if (await this.landed(write)) return
+        if (
+          attempt ||
+          error instanceof LogConflictError ||
+          error instanceof OwnershipLostError
+        )
+          throw error
+      }
     }
   }
 
