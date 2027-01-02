@@ -93,7 +93,7 @@ jobs:
               echo "skip $tag: no changelog entry"
               continue
             fi
-            gh release create "$tag" --title "$tag" --notes "$notes"
+            printf '%s' "$notes" | gh release create "$tag" --title "$tag" --notes-file -
             # Stay under GitHub's limit on content creation when backfilling.
             sleep 1
           done < <(git tag --list '@tanstack/*')

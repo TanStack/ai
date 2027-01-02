@@ -1,5 +1,5 @@
 // Prints the CHANGELOG.md section for a package tag, for use as the body of
-// its GitHub Release. This is the body changesets/action writes.
+// its GitHub Release. Link to the tagged changelog if the section is too long.
 // Prints nothing when the package or the version has no changelog entry.
 //
 // Usage: node scripts/release-notes.mjs @tanstack/ai@1.15.0
@@ -38,7 +38,14 @@ function main() {
     const manifest = readOptional(join(packages, dir, 'package.json'))
     if (!manifest || JSON.parse(manifest).name !== name) continue
     const changelog = readOptional(join(packages, dir, 'CHANGELOG.md'))
-    if (changelog) console.log(changelogSection(changelog, version))
+    if (!changelog) return
+    const notes = changelogSection(changelog, version)
+    // GitHub rejects release bodies over 125,000 characters.
+    console.log(
+      Array.from(notes).length > 125_000
+        ? `[Full changelog](https://github.com/TanStack/ai/blob/${tag}/packages/${dir}/CHANGELOG.md)`
+        : notes,
+    )
     return
   }
 }
