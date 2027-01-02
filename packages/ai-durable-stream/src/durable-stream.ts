@@ -1,3 +1,4 @@
+import * as z from 'zod/mini'
 import { resolveResumeRunId } from '@tanstack/ai'
 import type {
   MemoryStreamInit,
@@ -508,25 +509,21 @@ export function durableStream(
   // negative, infinite, or over-`2^31 - 1` delay to about 1 ms — turning
   // the retry delay into a busy loop and the operation timeout into an
   // immediate abort. Same fail-fast shape as `producerEpoch` below.
-  if (!Number.isSafeInteger(maxReadFailures) || maxReadFailures < 0) {
+  const maxReadFailuresSchema = z
+    .number()
+    .check(z.int(), z.nonnegative(), z.lte(Number.MAX_SAFE_INTEGER))
+  const timerMsSchema = z.number().check(z.nonnegative(), z.lte(2_147_483_647))
+  if (!maxReadFailuresSchema.safeParse(maxReadFailures).success) {
     throw new DurableStreamError(
       `maxReadFailures must be a non-negative safe integer: ${maxReadFailures}`,
     )
   }
-  if (
-    !Number.isFinite(readRetryDelayMs) ||
-    readRetryDelayMs < 0 ||
-    readRetryDelayMs > 2_147_483_647
-  ) {
+  if (!timerMsSchema.safeParse(readRetryDelayMs).success) {
     throw new DurableStreamError(
       `reconnect.delayMs must be a finite number between 0 and 2147483647: ${readRetryDelayMs}`,
     )
   }
-  if (
-    !Number.isFinite(operationTimeoutMs) ||
-    operationTimeoutMs < 0 ||
-    operationTimeoutMs > 2_147_483_647
-  ) {
+  if (!timerMsSchema.safeParse(operationTimeoutMs).success) {
     throw new DurableStreamError(
       `operationTimeoutMs must be a finite number between 0 and 2147483647: ${operationTimeoutMs}`,
     )
