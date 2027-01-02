@@ -3183,26 +3183,43 @@ export function withPersistence<TStores extends ChatTranscriptStores>(
         const cancelled =
           info.cancelRequested === true ||
           (runs !== undefined && (await wasCancelRequested(runs, ctx.runId)))
+        // A deadline ends an active run, but only explicit cancellation
+        // can retire a run that is already waiting for an interrupt.
         terminal =
-          cancelled || (!detachableRun(ctx) && state?.interrupted !== true)
+          cancelled ||
+          ((info.timedOut === true || !detachableRun(ctx)) &&
+            state?.interrupted !== true)
         if (terminal) {
-          if (cancelled && wantsInterrupts && persistence.stores.interrupts) {
-            // Explicit cancel ends the run for good: cancel any pending
-            // interrupts owned by this run so later messages are not blocked.
-            const pending = persistence.stores.interrupts.listPendingByRun
-              ? await persistence.stores.interrupts.listPendingByRun(ctx.runId)
-              : (
-                  await persistence.stores.interrupts.listPending(ctx.threadId)
-                ).filter((record) => record.runId === ctx.runId)
-            for (const record of pending) {
-              await persistence.stores.interrupts.cancel(record.interruptId)
+          const markAborted = async () => {
+            try {
+              await updateStreamingRows(ctx, 'aborted')
+            } finally {
+              await abortRun(runs, ctx.runId, state?.usage)
             }
           }
-          try {
-            await updateStreamingRows(ctx, 'aborted')
-          } finally {
-            await abortRun(runs, ctx.runId, state?.usage)
+          if (
+            (cancelled || info.timedOut) &&
+            wantsInterrupts &&
+            persistence.stores.interrupts
+          ) {
+            // Explicit cancellation must retire pending interrupts before
+            // committing the abort. A deadline is terminal even if that fails.
+            const interrupts = persistence.stores.interrupts
+            try {
+              const pending = interrupts.listPendingByRun
+                ? await interrupts.listPendingByRun(ctx.runId)
+                : (await interrupts.listPending(ctx.threadId)).filter(
+                    (record) => record.runId === ctx.runId,
+                  )
+              for (const record of pending) {
+                await interrupts.cancel(record.interruptId)
+              }
+            } catch (error) {
+              if (info.timedOut) await markAborted()
+              throw error
+            }
           }
+          await markAborted()
         }
       } finally {
         releasePendingClaims(

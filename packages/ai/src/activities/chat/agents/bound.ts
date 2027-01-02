@@ -116,6 +116,13 @@ export interface SubagentForward {
 }
 
 /**
+ * Internal symbol used to forward a parent `chat()` timeout signal into
+ * subagent `ctx.chat()` calls without starting a new timer.
+ * @internal
+ */
+export const PARENT_TIMEOUT_SIGNAL = Symbol('tanstack-ai:parent-timeout-signal')
+
+/**
  * What a host adds to every activity call an agent makes through `ctx`. Apps
  * using plain `chat({ subagents })` do not set it.
  *
@@ -164,6 +171,8 @@ export interface SubagentBinding {
    * uses it when the call gives no `promptCache`.
    */
   promptCache?: PromptCacheRetention
+  /** @internal Timeout-only signal inherited from an enclosing `chat({ timeout })`. */
+  [PARENT_TIMEOUT_SIGNAL]?: AbortSignal
   /**
    * The `debug` option for the model calls of a child agent that set no
    * `debug` of their own. A child's `ctx.chat({ subagents })` passes it down
@@ -386,6 +395,9 @@ export function createBoundActivities(
         parentSubagentRunId: input.parentSubagentRunId,
         ...(input.resume ? { resume: input.resume } : {}),
         ...(binding?.promptCache ? { promptCache: binding.promptCache } : {}),
+        ...(binding?.[PARENT_TIMEOUT_SIGNAL]
+          ? { [PARENT_TIMEOUT_SIGNAL]: binding[PARENT_TIMEOUT_SIGNAL] }
+          : {}),
         abortController,
         ...options,
         // A call that sets no `debug` of its own gets the host one.
@@ -401,6 +413,11 @@ export function createBoundActivities(
                   ...(binding?.keys ? { keys: binding.keys } : {}),
                   ...(binding?.debug !== undefined
                     ? { debug: binding.debug }
+                    : {}),
+                  ...(binding?.[PARENT_TIMEOUT_SIGNAL]
+                    ? {
+                        [PARENT_TIMEOUT_SIGNAL]: binding[PARENT_TIMEOUT_SIGNAL],
+                      }
                     : {}),
                   ...options.subagents.binding,
                   chatMiddleware: [

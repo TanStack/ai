@@ -75,8 +75,8 @@ interface AbortScenario {
 async function driveAbort(
   runId: string,
   scenario: AbortScenario,
+  persistence = memoryPersistence(),
 ): Promise<AIPersistence> {
-  const persistence = memoryPersistence()
   const runs = persistence.stores.runs
   if (!runs) throw new Error('memoryPersistence must provide a run store')
   const controller = new AbortController()
@@ -151,6 +151,218 @@ describe('chat onAbort status', () => {
     const run = await persistence.stores.runs!.get('detach-plain')
     expect(run?.status).toBe('running')
     expect(run?.finishedAt).toBeUndefined()
+  })
+
+  it('leaves the run open if an explicit cancel cannot retire pending interrupts', async () => {
+    const persistence = memoryPersistence()
+    const interrupts = persistence.stores.interrupts!
+    const runId = 'cancel-store-failure'
+    const cancel = vi
+      .spyOn(interrupts, 'cancel')
+      .mockRejectedValue(new Error('offline'))
+    await driveAbort(
+      runId,
+      {
+        detachable: true,
+        reason: RUN_CANCEL_REASON,
+        beforeAbort: async () => {
+          await interrupts.create({
+            interruptId: 'pending',
+            threadId: 't1',
+            runId,
+            payload: { toolCallId: 'tc-1', toolName: 'run', input: {} },
+            requestedAt: 4,
+          })
+        },
+      },
+      persistence,
+    )
+    expect(cancel).toHaveBeenCalledWith('pending')
+    expect((await persistence.stores.runs!.get(runId))?.status).toBe('running')
+  })
+
+  it('writes aborted when a detachable run times out (timedOut: true, cancelRequested: false)', async () => {
+    const persistence = memoryPersistence()
+    const runId = 'detach-timeout'
+    const adapter = {
+      kind: 'text',
+      name: 'mock',
+      model: 'test-model',
+      '~types': {},
+      chatStream: () =>
+        (async function* () {
+          yield {
+            type: EventType.RUN_STARTED,
+            runId,
+            threadId: 't1',
+            timestamp: 1,
+          } satisfies AdapterYieldChunk
+          await new Promise(() => {})
+        })(),
+      structuredOutput: () => Promise.reject(new Error('unused')),
+    } as unknown as AnyTextAdapter
+
+    const stream = chat({
+      adapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      threadId: 't1',
+      runId,
+      timeout: 30,
+      middleware: [
+        defineChatMiddleware({
+          name: 'test-detachable-publisher',
+          setup(ctx) {
+            provideDetachableRun(ctx, true)
+          },
+        }),
+        withPersistence(persistence),
+      ],
+    })
+
+    await expect(
+      (async () => {
+        for await (const _chunk of stream) {
+          // drain until timeout
+        }
+      })(),
+    ).rejects.toMatchObject({ name: 'TimeoutError' })
+
+    const run = await persistence.stores.runs!.get(runId)
+    expect(run?.status).toBe('aborted')
+    expect(run?.finishedAt).toBeTypeOf('number')
+  })
+
+  it('retires pending interrupts owned by an active run on timeout while keeping unrelated ones', async () => {
+    const persistence = memoryPersistence()
+    const runId = 'active-timeout-interrupts'
+    const adapter = {
+      kind: 'text',
+      name: 'mock',
+      model: 'test-model',
+      '~types': {},
+      chatStream: () =>
+        (async function* () {
+          yield {
+            type: EventType.RUN_STARTED,
+            runId,
+            threadId: 't1',
+            timestamp: 1,
+          } satisfies AdapterYieldChunk
+          await persistence.stores.interrupts!.create({
+            interruptId: 'int-active-1',
+            threadId: 't1',
+            runId,
+            payload: { toolCallId: 'tc-1', toolName: 'run', input: {} },
+            requestedAt: 1,
+          })
+          await persistence.stores.interrupts!.create({
+            interruptId: 'int-other-run',
+            threadId: 't1',
+            runId: 'other-run',
+            payload: { toolCallId: 'tc-2', toolName: 'other', input: {} },
+            requestedAt: 1,
+          })
+          await new Promise(() => {})
+        })(),
+      structuredOutput: () => Promise.reject(new Error('unused')),
+    } as unknown as AnyTextAdapter
+
+    const stream = chat({
+      adapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      threadId: 't1',
+      runId,
+      timeout: 30,
+      middleware: [withPersistence(persistence)],
+    })
+
+    await expect(
+      (async () => {
+        for await (const _chunk of stream) {
+          // drain until timeout
+        }
+      })(),
+    ).rejects.toMatchObject({ name: 'TimeoutError' })
+
+    const run = await persistence.stores.runs!.get(runId)
+    expect(run?.status).toBe('aborted')
+    const pending = await persistence.stores.interrupts!.listPending('t1')
+    expect(pending.map((r) => r.interruptId)).toEqual(['int-other-run'])
+  })
+
+  it('still writes aborted run status and updates streaming rows when interrupt cancellation fails on timeout', async () => {
+    const persistence = memoryPersistence()
+    const runId = 'timeout-interrupt-cancel-fails'
+    persistence.stores.interrupts!.cancel = async () => {
+      throw new Error('interrupt store unavailable')
+    }
+
+    const adapter = {
+      kind: 'text',
+      name: 'mock',
+      model: 'test-model',
+      '~types': {},
+      chatStream: () =>
+        (async function* () {
+          yield {
+            type: EventType.RUN_STARTED,
+            runId,
+            threadId: 't1',
+            timestamp: 1,
+          } satisfies AdapterYieldChunk
+          yield {
+            type: EventType.TEXT_MESSAGE_START,
+            messageId: 'm-stream-1',
+            role: 'assistant',
+            timestamp: 2,
+          } satisfies AdapterYieldChunk
+          yield {
+            type: EventType.TEXT_MESSAGE_CONTENT,
+            messageId: 'm-stream-1',
+            delta: 'partial',
+            timestamp: 3,
+          } satisfies AdapterYieldChunk
+          await persistence.stores.interrupts!.create({
+            interruptId: 'int-boom',
+            threadId: 't1',
+            runId,
+            payload: { toolCallId: 'tc-1', toolName: 'run', input: {} },
+            requestedAt: 4,
+          })
+          await new Promise(() => {})
+        })(),
+      structuredOutput: () => Promise.reject(new Error('unused')),
+    } as unknown as AnyTextAdapter
+
+    const stream = chat({
+      adapter,
+      messages: [{ role: 'user', content: 'hi' }],
+      threadId: 't1',
+      runId,
+      timeout: 30,
+      middleware: [withPersistence(persistence, { snapshotStreaming: true })],
+    })
+
+    await expect(
+      (async () => {
+        for await (const _chunk of stream) {
+          // drain until timeout
+        }
+      })(),
+    ).rejects.toMatchObject({ name: 'TimeoutError' })
+
+    const run = await persistence.stores.runs!.get(runId)
+    expect(run?.status).toBe('aborted')
+    expect(run?.finishedAt).toBeTypeOf('number')
+    const msgs = await persistence.stores.messages.loadThread('t1')
+    const assistant = msgs.find((m) => m.id === 'm-stream-1')
+    expect(
+      (
+        assistant?.metadata as
+          | { tanstack?: { stopReason?: string } }
+          | undefined
+      )?.tanstack?.stopReason,
+    ).toBe('aborted')
   })
 
   it('writes aborted for a plain disconnect on a non-detachable run', async () => {

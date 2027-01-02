@@ -134,41 +134,6 @@ function normalizePrompts(prompts: ChatMCPPrompt): Array<ChatMCPPromptRef> {
   return [prompts]
 }
 
-async function readUriFromSources(
-  sources: ReadonlyArray<MCPToolSource>,
-  uri: string,
-  requestMeta: MCPRequestMeta | undefined,
-): Promise<McpResourceReadResult | undefined> {
-  const errors: Array<unknown> = []
-  for (const source of sources) {
-    if (!source.readResource) continue
-    try {
-      const meta = await requestMeta?.({
-        method: 'resources/read',
-        serverId: undefined,
-        uri,
-      })
-      const result = await source.readResource(uri, {
-        ...(meta && { meta }),
-      })
-      // Match pool.readResource: only accept a result that includes the
-      // requested URI so a non-owning server does not stop the fallback.
-      if (result.contents.some((entry) => entry.uri === uri)) {
-        return result
-      }
-    } catch (error) {
-      errors.push(error)
-    }
-  }
-  if (errors.length > 0) {
-    throw new AggregateError(
-      errors,
-      `Failed to read MCP resource "${uri}" from any client`,
-    )
-  }
-  return undefined
-}
-
 /**
  * Encapsulates MCP tool discovery + connection lifecycle for chat().
  * Built from chat()'s `mcp` option; runners only call `discover()` then
@@ -193,6 +158,8 @@ export class MCPManager {
     error: unknown,
     source: MCPToolSource,
   ) => void | Promise<void>
+  #inFlightOps?: Map<MCPToolSource, Set<Promise<unknown>>>
+  #disposePromise?: Promise<void>
   // Per discovery, even when concurrent chats share the same pool.
   #discovery?: Array<ServerDiscovery>
   #offered: Array<AnyServerTool> = []
@@ -211,6 +178,30 @@ export class MCPManager {
     this.#onDiscoveryError = options?.onDiscoveryError
   }
 
+  #trackSourceOp<T>(
+    source: MCPToolSource,
+    fn: () => Promise<T>,
+    stopOnAbort?: AbortSignal,
+  ): Promise<T> {
+    // Only a run with a timeout can leave an operation behind to wait for.
+    if (!stopOnAbort) return fn()
+    const inFlight = (this.#inFlightOps ??= new Map())
+    stopOnAbort.throwIfAborted()
+    const promise = Promise.resolve(fn())
+    let ops = inFlight.get(source)
+    if (!ops) {
+      ops = new Set()
+      inFlight.set(source, ops)
+    }
+    ops.add(promise)
+    return promise.finally(() => {
+      ops.delete(promise)
+      if (ops.size === 0) {
+        inFlight.delete(source)
+      }
+    })
+  }
+
   /**
    * Discover + merge tools from all sources. Throws on a fatal discovery error
    * (no `onDiscoveryError`, or it re-threw) or a duplicate tool name; in that
@@ -218,8 +209,12 @@ export class MCPManager {
    * `signal` (the chat run signal) and `requestMeta` (when set) go to each
    * source's `tools()`.
    */
-  async discover(signal?: AbortSignal): Promise<Array<AnyServerTool>> {
+  async discover(
+    signal?: AbortSignal,
+    options?: { stopOnAbort?: AbortSignal },
+  ): Promise<Array<AnyServerTool>> {
     if (this.#sources.length === 0) return []
+    const stopOnAbort = options?.stopOnAbort
     const requestMeta = this.#requestMeta
     try {
       const pools = isDevelopment()
@@ -227,21 +222,27 @@ export class MCPManager {
         : undefined
       const settled = await Promise.allSettled(
         this.#sources.map((s, i) =>
-          s.tools({
-            lazy: this.#lazyTools,
-            ...(signal && { signal }),
-            ...(requestMeta && { requestMeta }),
-            ...(pools && {
-              [MCP_SERVER_LISTING]: (
-                client: object,
-                result: ServerDiscovery['result'],
-              ) => {
-                pools[i]?.push({ client, result })
-              },
-            }),
-          }),
+          this.#trackSourceOp(
+            s,
+            () =>
+              s.tools({
+                lazy: this.#lazyTools,
+                ...(signal && { signal }),
+                ...(requestMeta && { requestMeta }),
+                ...(pools && {
+                  [MCP_SERVER_LISTING]: (
+                    client: object,
+                    result: ServerDiscovery['result'],
+                  ) => {
+                    pools[i]?.push({ client, result })
+                  },
+                }),
+              }),
+            stopOnAbort,
+          ),
         ),
       )
+      stopOnAbort?.throwIfAborted()
       this.#discovery = pools?.flatMap((members, i) => {
         const client = this.#sources[i]
         const result = settled[i]
@@ -261,12 +262,20 @@ export class MCPManager {
             tools.push(t)
           }
         } else if (this.#onDiscoveryError) {
+          stopOnAbort?.throwIfAborted()
           // throw/reject inside handler ⇒ propagate (fail-fast); return ⇒ skip
-          await this.#onDiscoveryError(result.reason, source)
+          await this.#trackSourceOp(
+            source,
+            () =>
+              Promise.resolve(this.#onDiscoveryError?.(result.reason, source)),
+            stopOnAbort,
+          )
         } else {
+          stopOnAbort?.throwIfAborted()
           throw result.reason
         }
       }
+      stopOnAbort?.throwIfAborted()
       const seen = new Set<string>()
       for (const t of tools) {
         if (seen.has(t.name)) throw new MCPDuplicateToolNameError(t.name)
@@ -276,7 +285,9 @@ export class MCPManager {
       this.#offered = applyMaxTools(ranked, this.#maxTools)
       return this.#offered
     } catch (err) {
-      await this.dispose() // cleanup-on-failure (no-op if keep-alive)
+      if (!stopOnAbort?.aborted) {
+        await this.dispose() // cleanup-on-failure (no-op if keep-alive)
+      }
       throw err
     }
   }
@@ -300,27 +311,41 @@ export class MCPManager {
    * Resolve `attachResources` / `prompts` into messages and content parts.
    * Safe to call with no options — returns empty arrays.
    */
-  async resolveContext(signal?: AbortSignal): Promise<ChatMCPResolvedContext> {
+  async resolveContext(
+    signal?: AbortSignal,
+    options?: { stopOnAbort?: AbortSignal },
+  ): Promise<ChatMCPResolvedContext> {
+    const stopOnAbort = options?.stopOnAbort
     const promptMessages: Array<ModelMessage> = []
     const contentParts: Array<ContentPart> = []
 
     if (this.#prompts) {
       for (const ref of normalizePrompts(this.#prompts)) {
+        stopOnAbort?.throwIfAborted()
         let resolved = false
         const errors: Array<unknown> = []
         for (const source of this.#sources) {
-          if (!source.getPrompt) continue
+          stopOnAbort?.throwIfAborted()
+          const getPrompt = source.getPrompt
+          if (!getPrompt) continue
           try {
-            const prompt = await source.getPrompt(ref.name, ref.args, {
-              ...(signal && { signal }),
-            })
+            const prompt = await this.#trackSourceOp(
+              source,
+              () =>
+                getPrompt.call(source, ref.name, ref.args, {
+                  ...(signal && { signal }),
+                }),
+              stopOnAbort,
+            )
             promptMessages.push(...mcpPromptToMessages(prompt))
             resolved = true
             break
           } catch (error) {
+            stopOnAbort?.throwIfAborted()
             errors.push(error)
           }
         }
+        stopOnAbort?.throwIfAborted()
         if (!resolved) {
           throw new Error(
             errors.length > 0
@@ -335,16 +360,16 @@ export class MCPManager {
     }
 
     if (this.#attachResources) {
+      stopOnAbort?.throwIfAborted()
       const uris = await this.#resolveResourceUris(
         this.#attachResources,
         signal,
+        stopOnAbort,
       )
       for (const uri of uris) {
-        const result = await readUriFromSources(
-          this.#sources,
-          uri,
-          this.#requestMeta,
-        )
+        stopOnAbort?.throwIfAborted()
+        const result = await this.#readUriFromSources(uri, stopOnAbort)
+        stopOnAbort?.throwIfAborted()
         if (!result) {
           throw new Error(
             `Failed to read MCP resource "${uri}": no configured MCP server owns this uri`,
@@ -374,9 +399,55 @@ export class MCPManager {
     return { promptMessages, contentParts }
   }
 
+  async #readUriFromSources(
+    uri: string,
+    stopOnAbort?: AbortSignal,
+  ): Promise<McpResourceReadResult | undefined> {
+    const errors: Array<unknown> = []
+    const requestMeta = this.#requestMeta
+    for (const source of this.#sources) {
+      stopOnAbort?.throwIfAborted()
+      const readResource = source.readResource
+      if (!readResource) continue
+      try {
+        const meta = await requestMeta?.({
+          method: 'resources/read',
+          serverId: undefined,
+          uri,
+        })
+        stopOnAbort?.throwIfAborted()
+        const result = await this.#trackSourceOp(
+          source,
+          () =>
+            readResource.call(source, uri, {
+              ...(meta && { meta }),
+            }),
+          stopOnAbort,
+        )
+        // Match pool.readResource: only accept a result that includes the
+        // requested URI so a non-owning server does not stop the fallback.
+        if (result.contents.some((entry) => entry.uri === uri)) {
+          return result
+        }
+      } catch (error) {
+        stopOnAbort?.throwIfAborted()
+        errors.push(error)
+      }
+    }
+    stopOnAbort?.throwIfAborted()
+    if (errors.length > 0) {
+      throw new AggregateError(
+        errors,
+        `Failed to read MCP resource "${uri}" from any client`,
+      )
+    }
+    return undefined
+  }
+
   async #resolveResourceUris(
     attach: ChatMCPAttachResources,
     signal?: AbortSignal,
+    stopOnAbort?: AbortSignal,
   ): Promise<Array<string>> {
     if ('uris' in attach) return [...attach.uris]
     const max = attach.max ?? 8
@@ -393,22 +464,30 @@ export class MCPManager {
       )
     }
     for (const source of this.#sources) {
+      stopOnAbort?.throwIfAborted()
       const list = source.listResources ?? source.resources
       if (!list) continue
       listAttempts += 1
       try {
-        const listed = await list.call(source, {
-          ...(signal && { signal }),
-        })
+        const listed = await this.#trackSourceOp(
+          source,
+          () =>
+            list.call(source, {
+              ...(signal && { signal }),
+            }),
+          stopOnAbort,
+        )
         for (const item of listed) {
           if (uris.length >= max) return uris
           if (!uris.includes(item.uri)) uris.push(item.uri)
         }
       } catch (error) {
+        stopOnAbort?.throwIfAborted()
         listFailures += 1
         errors.push(error)
       }
     }
+    stopOnAbort?.throwIfAborted()
     if (
       uris.length === 0 &&
       listAttempts > 0 &&
@@ -424,13 +503,31 @@ export class MCPManager {
     return uris
   }
 
-  /** Close sources iff policy is 'close'. Idempotent; never throws. */
-  async dispose(): Promise<void> {
-    if (!this.#shouldClose || this.#sources.length === 0) return
-    // Wrap so a sync throw from close() becomes a rejection allSettled swallows.
-    await Promise.allSettled(
-      this.#sources.map((s) => Promise.resolve().then(() => s.close())),
-    )
+  /** Close managed sources. Only deadline races can leave operations in flight. */
+  dispose(): Promise<void> {
+    if (!this.#shouldClose || this.#sources.length === 0) {
+      return Promise.resolve()
+    }
+    const inFlight = this.#inFlightOps
+    if (!inFlight) {
+      return Promise.allSettled(
+        this.#sources.map((s) => Promise.resolve().then(() => s.close())),
+      ).then(() => undefined)
+    }
+    // A deadline can race with discovery cleanup. Share one close per source.
+    // Already-settled sources close promptly; sources still in flight inside
+    // discover() or resolveContext() defer their single close() until their
+    // own in-flight operations settle (disposeMcp bounds or detaches waiting).
+    this.#disposePromise ??= Promise.allSettled(
+      this.#sources.map((s) => {
+        const ops = inFlight.get(s)
+        if (ops && ops.size > 0) {
+          return Promise.allSettled([...ops]).then(() => s.close())
+        }
+        return Promise.resolve().then(() => s.close())
+      }),
+    ).then(() => undefined)
+    return this.#disposePromise
   }
 }
 
