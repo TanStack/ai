@@ -376,10 +376,26 @@ function harnessFor(request: Request) {
   }
 }
 
+// A request with the `x-harness-streams: <key>` header gets a handler with
+// the signal of that key. `POST .../close-streams` with the same header
+// aborts it, as a server that stops.
+// ponytail: one controller per key, kept for the life of the server.
+const streamClosers = new Map<string, AbortController>()
+function streamCloser(key: string) {
+  let closer = streamClosers.get(key)
+  if (!closer) {
+    closer = new AbortController()
+    streamClosers.set(key, closer)
+  }
+  return closer
+}
+
 function handlerFor(request: Request) {
   const { harness, host: hostOf } = harnessFor(request)
+  const streams = request.headers.get('x-harness-streams')
   // The `access.getUser` of the host reads the user of each request.
   return createHarnessHandler({
+    ...(streams ? { signal: streamCloser(streams).signal } : {}),
     host: hostOf,
     harness,
     // Each request makes a new handler, so a fixed secret keeps a signed URL
@@ -390,6 +406,25 @@ function handlerFor(request: Request) {
       ? { refusedThread: 'not_found' as const }
       : {}),
   })
+}
+
+/**
+ * Test only: `POST .../close-streams` aborts the signal of the key in the
+ * `x-harness-streams` header. So the handlers of that key end their streams.
+ */
+function closeStreams(request: Request) {
+  if (!getUser({ request })) {
+    return Response.json({ error: 'unauthorized' }, { status: 401 })
+  }
+  const key = request.headers.get('x-harness-streams')
+  if (!key) {
+    return Response.json(
+      { error: 'x-harness-streams is required' },
+      { status: 400 },
+    )
+  }
+  streamCloser(key).abort()
+  return new Response(null, { status: 204 })
 }
 
 /**
@@ -470,6 +505,7 @@ export const Route = createFileRoute('/api/harness-protocol/$')({
         const { pathname } = new URL(request.url)
         if (pathname.endsWith('/fork')) return forkThread(request)
         if (pathname.endsWith('/seed')) return seedThread(request)
+        if (pathname.endsWith('/close-streams')) return closeStreams(request)
         return handlerFor(request)(request)
       },
     },
