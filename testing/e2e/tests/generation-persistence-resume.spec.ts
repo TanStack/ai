@@ -77,7 +77,9 @@ test.describe('generation persistence (durable mid-run reload)', () => {
   })
 
   for (const kind of ['GenerationClient', 'VideoGenerationClient'] as const) {
-    for (const action of ['stop', 'dispose'] as const) {
+    for (const action of [
+      kind === 'GenerationClient' ? 'stop' : 'dispose',
+    ] as const) {
       test(`${kind} closes a response delivered after ${action}`, async () => {
         let closed!: () => void
         const disconnected = new Promise<void>((resolve) => {

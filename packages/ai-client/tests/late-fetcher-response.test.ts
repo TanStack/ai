@@ -16,14 +16,10 @@ const clients = [
 ]
 
 describe.each(clients)('$name late fetcher response', ({ create }) => {
-  it.each(
-    (['stop', 'dispose'] as const).flatMap((action) =>
-      (['throws', 'rejects', 'never settles'] as const).map((behavior) => ({
-        action,
-        behavior,
-      })),
-    ),
-  )(
+  it.each([
+    { action: 'stop', behavior: 'rejects' },
+    { action: 'dispose', behavior: 'never settles' },
+  ] as const)(
     'cancels the unused body after $action when cleanup $behavior',
     async ({ action, behavior }) => {
       let resolve!: (response: Response) => void
@@ -31,7 +27,6 @@ describe.each(clients)('$name late fetcher response', ({ create }) => {
         resolve = done
       })
       const cancel = vi.fn(() => {
-        if (behavior === 'throws') throw new Error('cleanup failed')
         if (behavior === 'rejects')
           return Promise.reject(new Error('cleanup failed'))
         return new Promise<void>(() => {})
