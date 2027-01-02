@@ -662,6 +662,17 @@ async function* runStreamingVideoGeneration<
   let settled = false
   // Set once the provider has a job, so an abort can ask it to stop the job.
   let jobId: string | undefined
+  let jobActive = false
+  const cancelJob = (id: string) => {
+    void (async () => adapter.cancelVideoJob?.(id))().catch(
+      (cancelError: unknown) =>
+        logger.errors('generateVideo cancelVideoJob failed', {
+          jobId: id,
+          error: cancelError,
+          source: 'generateVideo',
+        }),
+    )
+  }
   try {
     // Create the video generation job
     const jobResult = await raceWithAbort(
@@ -678,6 +689,7 @@ async function* runStreamingVideoGeneration<
     )
 
     jobId = jobResult.jobId
+    jobActive = true
 
     yield {
       type: 'CUSTOM',
@@ -695,6 +707,13 @@ async function* runStreamingVideoGeneration<
         adapter.getVideoStatus(jobResult.jobId, signalOptions),
         abortControls.signal,
       )
+
+      if (
+        statusResult.status === 'completed' ||
+        statusResult.status === 'failed'
+      ) {
+        jobActive = false
+      }
 
       yield {
         type: 'CUSTOM',
@@ -790,15 +809,7 @@ async function* runStreamingVideoGeneration<
       if (jobId !== undefined && abortControls.signal?.aborted) {
         // Best effort: the run already ends as aborted, so a failed cancel
         // is only logged. Not awaited, so a slow provider does not delay it.
-        const cancelledJobId = jobId
-        void (async () => adapter.cancelVideoJob?.(cancelledJobId))().catch(
-          (cancelError: unknown) =>
-            logger.errors('generateVideo cancelVideoJob failed', {
-              jobId: cancelledJobId,
-              error: cancelError,
-              source: 'generateVideo',
-            }),
-        )
+        cancelJob(jobId)
       }
       await runGenerationAbort(middleware, mwCtx, {
         reason: abortReasonMessage(error, abortControls.signal),
@@ -826,6 +837,9 @@ async function* runStreamingVideoGeneration<
   } finally {
     abortControls.clear()
     if (!settled) {
+      if (jobActive && jobId !== undefined && abortControls.signal?.aborted) {
+        cancelJob(jobId)
+      }
       // The consumer abandoned the stream (broke the `for await` loop or
       // disconnected) before completion, so the generator is being unwound at
       // a `yield` without reaching finish/error. Fire `onAbort` — a cancel, not
