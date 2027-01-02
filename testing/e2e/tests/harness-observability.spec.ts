@@ -4,7 +4,13 @@ import type { APIRequestContext } from '@playwright/test'
 import type { AttributeValue } from '@opentelemetry/api'
 import type { OperationReport, SessionEvent } from '@tanstack/ai-harness'
 
-type Scenario = 'wire' | 'gap' | 'tree' | 'lifecycle' | 'tracing'
+type Scenario =
+  | 'wire'
+  | 'gap'
+  | 'tree'
+  | 'lifecycle'
+  | 'tracing'
+  | 'otelContext'
 
 /** One frame of an SSE stream, with the `id` of its SSE event. */
 interface Read {
@@ -26,9 +32,11 @@ interface Read {
 
 interface RecordedSpan {
   name: string
+  kind?: number | null
   attributes: Record<string, AttributeValue>
   links: Array<{ context: unknown }> | null
   hasParent: boolean
+  parentName?: string | null
   ended: boolean
 }
 
@@ -377,6 +385,50 @@ test.describe('harness observability', () => {
       expect(otherCalls).toBe(0)
     } finally {
       await stop(request, runId)
+    }
+  })
+
+  test('otelMiddleware chat spans nest under harness.operation when a context manager is registered', async ({
+    request,
+  }) => {
+    const started = await Promise.all([
+      start(request, 'otelContext'),
+      start(request, 'otelContext'),
+    ])
+    try {
+      for (const { runId } of started) {
+        let traces: Traces | undefined
+        await expect
+          .poll(
+            async () => {
+              traces = await report<Traces>(request, runId)
+              return traces.spans.filter(
+                (span) => span.name === 'harness.operation' && span.ended,
+              ).length
+            },
+            { timeout: 20_000 },
+          )
+          .toBe(1)
+
+        const opSpan = traces!.spans.find(
+          (span) => span.name === 'harness.operation',
+        )
+        const chatRootSpan = traces!.spans.find(
+          (span) => span.name.startsWith('chat ') && span.kind === 0,
+        )
+        const chatIterationSpan = traces!.spans.find(
+          (span) => span.name.startsWith('chat ') && span.kind === 2,
+        )
+        expect(opSpan).toBeDefined()
+        expect(opSpan?.hasParent).toBe(false)
+        expect(chatRootSpan).toBeDefined()
+        expect(chatRootSpan?.hasParent).toBe(true)
+        expect(chatRootSpan?.parentName).toBe('harness.operation')
+        expect(chatIterationSpan).toBeDefined()
+        expect(chatIterationSpan?.parentName).toBe(chatRootSpan?.name)
+      }
+    } finally {
+      await Promise.all(started.map(({ runId }) => stop(request, runId)))
     }
   })
 })

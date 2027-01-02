@@ -211,6 +211,21 @@ export class OperationTracing {
   }
 
   /**
+   * Run `fn` with the `harness.operation` span of `operationId` active in
+   * OpenTelemetry context, so spans started inside the operation become its
+   * children when a context manager is registered. Without a tracer, or when
+   * the operation has no open span, `fn` runs unchanged.
+   */
+  inOperation<T>(operationId: string, fn: () => T): T {
+    if (!this.options.tracer || !otel) return fn()
+    const open = this.open.get(operationId)
+    if (!open || open.span === noopSpan) return fn()
+    const active = parentContext(open.span)
+    if (!active) return fn()
+    return otel.context.with(active, fn)
+  }
+
+  /**
    * Run the tracer or span calls `fn`. A tracer that throws is logged, so a
    * tracing bug never fails a run or the host.
    */
